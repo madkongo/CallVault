@@ -227,7 +227,7 @@ class UserSidecarRound2Test {
         val lines = listOf(true, true, false, false).map { UserSidecarBackoff.record(context, it) }
 
         assertNotNull(lines[0])
-        assertTrue("a second failure with the same wait is quiet or states the new wait", lines[1] == null || lines[1]!!.contains("min"))
+        assertTrue("a second failure with the same wait is quiet or states the new wait", lines[1] == null || lines[1]!!.render().contains("min"))
         assertNotNull("recovery is told", lines[2])
         assertNull(lines[3])
     }

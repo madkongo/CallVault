@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.userdata
 
 import android.content.Context
@@ -29,6 +27,9 @@ import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -309,15 +310,15 @@ object UserSidecarBackoff {
         context.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE).getInt(KEY_STREAK, 0)
 
     /** Records a run's result and returns the state change worth a log line (null when the state did not change). */
-    internal fun record(context: Context, failed: Boolean): String? {
+    internal fun record(context: Context, failed: Boolean): SafeLine? {
         val prefs = context.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
         val before = prefs.getInt(KEY_STREAK, 0)
         val after = if (failed) before + 1 else 0
         prefs.edit().putInt(KEY_STREAK, after).commit()
         return when {
-            before == 0 && after > 0 -> "user sidecar: writes are failing; retrying with a growing wait"
-            before > 0 && after == 0 -> "user sidecar: writes work again"
-            after > 0 && delayMinutes(after) != delayMinutes(before) -> "user sidecar: still failing; the next try waits ${delayMinutes(after)} min"
+            before == 0 && after > 0 -> SafeLine.of(LibraryLines.USERSIDECAR_FAILING)
+            before > 0 && after == 0 -> SafeLine.of(LibraryLines.USERSIDECAR_WORKING_AGAIN)
+            after > 0 && delayMinutes(after) != delayMinutes(before) -> SafeLine.of(LibraryLines.USERSIDECAR_STILL_FAILING, Arg.count(delayMinutes(after).toInt()))
             else -> null
         }
     }
@@ -343,7 +344,11 @@ class UserSidecarWorker(context: Context, params: WorkerParameters) : CoroutineW
             }
         }
         val change = UserSidecarBackoff.record(applicationContext, failed = failedNames.isNotEmpty())
-        if (change != null) DriveCopyJournal.record(applicationContext, change) // once per state change, not once per run
+        if (change != null) {
+            // Once per state change, not once per run.
+            val line: SafeLine = change
+            DriveCopyJournal.record(applicationContext, line)
+        }
         if (failedNames.isNotEmpty()) followUp(UserSidecarBackoff.delayMinutes(UserSidecarBackoff.streak(applicationContext)))
         return Result.success()
     }

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.userdata
 
 import android.content.Context
@@ -19,6 +17,9 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /** What the app has learned about one configured folder from its own attempts. */
 enum class FolderState { HEALTHY, TRANSIENT, PERSISTENT }
@@ -150,7 +151,8 @@ object FolderHealth {
             if (unannounced.isEmpty()) return@runCatchingSuspend
             val posted = FolderPausedNotice.post(context)
             unannounced.forEach { dao.markNotified(it.folderUri, it.episode) } // announced once per episode, posted or not
-            DriveCopyJournal.record(context, "user data: clean-up paused for ${paused.sumOf { it.openCalls }} call(s) in ${paused.size} unreachable folder(s); notice posted=$posted")
+            val openCalls = paused.sumOf { it.openCalls }
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.USERDATA_CLEANUP_PAUSED, Arg.count(openCalls), Arg.count(paused.size), Arg.flag(posted)))
         }.onFailure { AppLogger.w(TAG, "Could not update the paused-folder state: ${it.javaClass.simpleName}") }
     }
 }

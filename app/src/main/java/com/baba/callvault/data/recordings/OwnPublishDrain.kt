@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -22,6 +20,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -80,7 +81,7 @@ object OwnPublishDrain {
     /** One pass over the ledger. Never throws except for cancellation. */
     suspend fun drain(context: Context): Report {
         val read = OwnPublishLedger.read(context) ?: run {
-            UsbDebuggingEvents.record(context, "catalog: own-publish ledger unreadable; retried later")
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_OWN_PUBLISH_LEDGER_UNREADABLE))
             return Report(0, 0, 1, 0)
         }
         val done = ArrayList<OwnPublishLedger.Entry>()
@@ -99,7 +100,7 @@ object OwnPublishDrain {
         }
         if (!OwnPublishLedger.remove(context, done, dropUnreadable = true)) kept += done.size
         if (read.entries.isNotEmpty() || read.unreadable > 0) {
-            UsbDebuggingEvents.record(context, "catalog: own-publish drain recorded=$recorded gone=$gone kept=$kept unreadable=${read.unreadable}")
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_OWN_PUBLISH_DRAIN, Arg.count(recorded), Arg.count(gone), Arg.count(kept), Arg.count(read.unreadable)))
         }
         return Report(recorded, gone, kept, read.unreadable)
     }

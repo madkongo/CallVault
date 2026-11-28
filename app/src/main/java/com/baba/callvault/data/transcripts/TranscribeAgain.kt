@@ -16,7 +16,6 @@ import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -31,8 +30,6 @@ import kotlinx.coroutines.withContext
  */
 object TranscribeAgain {
     private const val TAG = "CV:TranscribeAgain"
-
-    @LegacyAlwaysOnLine
     suspend fun start(
         context: Context,
         displayName: String,

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.merge
 
 import android.content.Context
@@ -20,6 +18,9 @@ import com.baba.callvault.data.userdata.CarryPlan
 import com.baba.callvault.data.userdata.CarrySide
 import com.baba.callvault.data.userdata.UserDataCarrier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * Carries a merged recording's transcript, marks, tags, star and note across from its parts.
@@ -66,8 +67,7 @@ object MergeMetadata {
         val deletedParts: Set<String>? = com.baba.callvault.utils.runCatchingSuspend {
             parts.mapNotNull { part -> part.partName.takeIf { db.textDeleteDao().userDeleted(it) != null } }.toSet()
         }.getOrElse {
-            val failureClass = it.javaClass.simpleName
-            com.baba.callvault.system.diagnostics.CallEndLog.record(context, "merge: deleted-by-user marks unread ($failureClass); unfinished parts treated as deleted")
+            com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(LibraryLines.MERGE_DELETED_MARKS_UNREAD, Arg.cls(it)))
             null
         }
         if (segments.isNotEmpty()) {
@@ -127,8 +127,7 @@ object MergeMetadata {
         suspend fun carryMark() = com.baba.callvault.utils.runCatchingSuspend { db.textDeleteDao().carryUserDeleted(parts.map { it.partName }, mergedName) }
         val markCarried = carryMark().let { first -> if (first.isSuccess) first else carryMark() }
             .onFailure {
-                val failureClass = it.javaClass.simpleName
-                com.baba.callvault.system.diagnostics.CallEndLog.record(context, "merge: deleted-by-user mark not carried ($failureClass)")
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(LibraryLines.MERGE_DELETED_MARK_NOT_CARRIED, Arg.cls(it)))
             }
 
         // Deliberately NOT carried: the summary, which described half a conversation and would be

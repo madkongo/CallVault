@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -17,6 +15,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.CoroutineWorker
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.sync.withLock
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -164,7 +164,7 @@ internal object TranscriptionKick {
 
     private suspend fun kickTranscriptions(context: Context, reason: Reason, self: java.util.UUID?): Int {
         val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: run {
-            CallEndLog.record(context, "kick skipped: work list unread")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.KICK_SKIPPED_WORK_LIST_UNREAD))
             return 0
         }
         var kicked = 0
@@ -180,7 +180,7 @@ internal object TranscriptionKick {
      */
     private suspend fun kickSummaries(context: Context, reason: Reason): Int {
         val work = TranscriptionWorkList.byTag(context, com.baba.callvault.summary.SummaryScheduler.TAG_ALL) ?: run {
-            CallEndLog.record(context, "kick skipped: summary work list unread")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.KICK_SKIPPED_SUMMARY_LIST_UNREAD))
             return 0
         }
         var kicked = 0
@@ -266,7 +266,7 @@ internal object TranscriptionKick {
         val (unique, members) = uniqueWorkOf(context, info, tags.kind, name) ?: return@withLock false
         val unfinished = members.filterNot { it.state.isFinished }
         if (unfinished.size > 1) {
-            CallEndLog.record(context, "kick skipped: chain")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.KICK_SKIPPED_CHAIN))
             return@withLock false
         }
         if (unfinished.singleOrNull()?.id != info.id) return@withLock false

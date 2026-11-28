@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -23,6 +21,9 @@ import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.DriveCopier
 import com.baba.callvault.system.storage.DriveCopyClient
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -47,17 +48,19 @@ class DrivePresenceWorker(context: Context, params: WorkerParameters) : Coroutin
             throw e
         } catch (e: Exception) {
             // attempted_at is already written, so a pass that keeps throwing costs at most one an hour from list loads.
-            val errorClass = e.javaClass.simpleName // the class only, never the message
-            UsbDebuggingEvents.record(ctx, "drive: presence pass failed ($errorClass); nothing was judged; the next list load tries again")
+            UsbDebuggingEvents.record(ctx, SafeLine.of(LibraryLines.DRIVE_PRESENCE_FAILED, Arg.cls(e)))
             return Result.success()
         }
         if (report.stop != DrivePresencePass.Stop.COPIER_FAILED) return Result.success()
         val again = runAttemptCount < MAX_RETRIES
-        UsbDebuggingEvents.record(
-            ctx,
-            "drive: presence pass ended, the copier died or did not start; " +
-                if (again) "retry ${runAttemptCount + 1} of $MAX_RETRIES in about ${RETRY_MINUTES * (runAttemptCount + 1)} min" else "no more retries; the next list load tries again",
-        )
+        val retryRun = runAttemptCount + 1
+        val retryMinutes = (RETRY_MINUTES * retryRun).toInt()
+        val copierLine: SafeLine = if (again) {
+            SafeLine.of(LibraryLines.DRIVE_PRESENCE_COPIER_RETRY, Arg.count(retryRun), Arg.count(MAX_RETRIES), Arg.count(retryMinutes))
+        } else {
+            SafeLine.of(LibraryLines.DRIVE_PRESENCE_COPIER_NO_RETRY)
+        }
+        UsbDebuggingEvents.record(ctx, copierLine)
         return if (again) Result.retry() else Result.success()
     }
 

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -15,7 +13,9 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * A renamed recording keeps its queued work (G10 §3.2, N2-104, L6).
@@ -83,23 +83,23 @@ internal object RenameForwarding {
             null -> return Resolved.Unread
             false -> Unit
         }
-        val entries = runCatchingSuspend { prefs(context).all }.getOrNull() ?: return unusable(context, "unreadable")
+        val entries = runCatchingSuspend { prefs(context).all }.getOrNull() ?: return unusable(context, "unreadable", SafeLine.of(LibraryLines.RENAME_UNUSABLE_UNREADABLE))
         val seen = mutableSetOf(name)
         var current = name
         for (hop in 1..MAX_HOPS) {
             val raw = entries[current] ?: return Resolved.Gone
-            current = next(entries, current) ?: return unusable(context, if (raw is String) "corrupt" else "corrupt type")
-            if (!seen.add(current)) return unusable(context, "cycle")
+            current = next(entries, current) ?: return if (raw is String) unusable(context, "corrupt", SafeLine.of(LibraryLines.RENAME_UNUSABLE_CORRUPT)) else unusable(context, "corrupt type", SafeLine.of(LibraryLines.RENAME_UNUSABLE_CORRUPT_TYPE))
+            if (!seen.add(current)) return unusable(context, "cycle", SafeLine.of(LibraryLines.RENAME_UNUSABLE_CYCLE))
             when (catalogContains(context, current)) {
                 true -> {
-                    CallEndLog.record(context, "rename followed (hops=$hop)")
+                    CallEndLog.record(context, SafeLine.of(LibraryLines.RENAME_FOLLOWED, Arg.count(hop)))
                     return Resolved.Name(current, hop)
                 }
                 null -> return Resolved.Unread
                 false -> Unit
             }
         }
-        return unusable(context, "more than $MAX_HOPS hops")
+        return unusable(context, "more than $MAX_HOPS hops", SafeLine.of(LibraryLines.RENAME_UNUSABLE_HOPS, Arg.count(MAX_HOPS)))
     }
 
     /**
@@ -113,9 +113,8 @@ internal object RenameForwarding {
         Resolved.Gone, is Resolved.Unusable -> queued
     }
 
-    @LegacyAlwaysOnLine
-    private fun unusable(context: Context, reason: String): Resolved {
-        CallEndLog.record(context, "rename forwarding unusable ($reason)")
+    private fun unusable(context: Context, reason: String, line: SafeLine): Resolved {
+        CallEndLog.record(context, line)
         return Resolved.Unusable(reason)
     }
 

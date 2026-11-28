@@ -6,19 +6,18 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
 import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.TranscriptRekey
-import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import org.json.JSONObject
 import java.util.UUID
 
@@ -65,10 +64,9 @@ object ForgottenRecordings {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    @LegacyAlwaysOnLine
-    private fun journal(context: Context, line: String) {
-        AppLogger.i(TAG, line)
-        DriveCopyJournal.record(context, "forgotten call: $line")
+    private fun journal(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FORGOTTEN_PREFIXED, Arg.line(line)))
     }
 
     /**
@@ -84,10 +82,10 @@ object ForgottenRecordings {
         write(context, record)
         if (!mover(context, name, key)) {
             remove(context, key)
-            journal(context, "the data of ${CallEndLog.safeName(name)} could not be set aside; it stays under its name")
+            journal(context, SafeLine.of(LibraryLines.FORGOTTEN_DATA_NOT_SET_ASIDE, Arg.recording(name)))
             return null
         }
-        journal(context, "set aside the data of a forgotten call ${CallEndLog.safeName(name)} under its own key; nothing deleted")
+        journal(context, SafeLine.of(LibraryLines.FORGOTTEN_DATA_SET_ASIDE, Arg.recording(name)))
         return record
     }
 
@@ -149,21 +147,23 @@ object ForgottenRecordings {
         offerCandidates(context, RecordingCatalog.all(context)).firstOrNull { it.to.name == name }
 
     /** The user's explicit "No": this pair is never offered again, by notification or in the app. Committed. */
-    @LegacyAlwaysOnLine
     fun decline(context: Context, key: String, to: String) {
         declinedPrefs(context).edit().putLong(pairKey(key, to), System.currentTimeMillis()).commit()
-        journal(context, "the user declined to attach a forgotten call's data to a file")
+        journal(context, SafeLine.of(LibraryLines.FORGOTTEN_DECLINED))
     }
 
     private fun isDeclined(context: Context, m: ForgottenMatcher.Match) =
         declinedPrefs(context).contains(pairKey(m.forgotten.key, m.to.name))
 
     /** One line for the debug report: how many forgotten calls' data is being kept (the user's data, never deleted). */
-    fun reportLine(context: Context): String? {
+    fun reportLine(context: Context): String? = reportSafeLine(context)?.render()
+
+    /** [reportLine] as a typed line, for the always-on journal. */
+    fun reportSafeLine(context: Context): SafeLine? {
         val records = all(context)
         if (records.isEmpty()) return null
         val oldestDays = (System.currentTimeMillis() - records.minOf { it.forgottenAt }) / DAY_MS
-        return "${records.size} forgotten call(s) kept with their transcript and notes set aside; the oldest ${oldestDays.coerceAtLeast(0)} day(s). Nothing is deleted."
+        return SafeLine.of(LibraryLines.FORGOTTEN_KEPT_REPORT, Arg.count(records.size), Arg.count(oldestDays.coerceAtLeast(0).toInt()))
     }
 
     private const val DAY_MS = 24L * 60 * 60 * 1000
@@ -183,27 +183,26 @@ object ForgottenRecordings {
      * The user's tap: gives the call's data to the file now called [to]. Re-checks everything at the moment of the tap:
      * the file is catalogued, not being transcribed, and has no data of its own, and the record still has its data.
      */
-    @LegacyAlwaysOnLine
     suspend fun attach(context: Context, key: String, to: String): AttachResult {
-        if (all(context).none { it.key == key }) return refuse(context, "the record is gone", AttachResult.REFUSED_RECORD_GONE)
-        if (RecordingCatalog.contains(context, to) != true) return refuse(context, "the file is not catalogued", AttachResult.REFUSED_RECORD_GONE)
-        if (TranscriptionInFlight.isAmong(listOf(to))) return refuse(context, "the file is being transcribed", AttachResult.REFUSED_TRANSCRIBING)
+        if (all(context).none { it.key == key }) return refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_RECORD_GONE, AttachResult.REFUSED_RECORD_GONE)
+        if (RecordingCatalog.contains(context, to) != true) return refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_NOT_CATALOGUED, AttachResult.REFUSED_RECORD_GONE)
+        if (TranscriptionInFlight.isAmong(listOf(to))) return refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_TRANSCRIBING, AttachResult.REFUSED_TRANSCRIBING)
         if (!TranscriptRekey.hasData(context, key)) {
             remove(context, key)
-            return refuse(context, "the data is no longer there", AttachResult.REFUSED_RECORD_GONE)
+            return refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_DATA_GONE, AttachResult.REFUSED_RECORD_GONE)
         }
         if (!TranscriptRekey.rename(context, key, to)) {
-            return if (TranscriptRekey.hasData(context, to)) refuse(context, "the file already has data of its own", AttachResult.REFUSED_HAS_DATA)
-            else refuse(context, "the data could not be moved", AttachResult.REFUSED_RECORD_GONE)
+            return if (TranscriptRekey.hasData(context, to)) refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_HAS_DATA, AttachResult.REFUSED_HAS_DATA)
+            else refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_NOT_MOVED, AttachResult.REFUSED_RECORD_GONE)
         }
         remove(context, key)
-        journal(context, "the user attached a forgotten call's data to ${CallEndLog.safeName(to)}")
+        val shownTo = Arg.recording(to)
+        journal(context, SafeLine.of(LibraryLines.FORGOTTEN_ATTACHED, shownTo))
         return AttachResult.ATTACHED
     }
 
-    @LegacyAlwaysOnLine
-    private fun refuse(context: Context, why: String, result: AttachResult): AttachResult {
-        journal(context, "attach refused: $why")
+    private fun refuse(context: Context, why: LibraryLines, result: AttachResult): AttachResult {
+        journal(context, SafeLine.of(why))
         return result
     }
 }

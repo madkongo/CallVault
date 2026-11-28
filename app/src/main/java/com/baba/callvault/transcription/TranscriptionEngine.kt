@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -16,6 +14,7 @@ import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
@@ -152,14 +151,14 @@ object TranscriptionEngine {
      * Throws when whisper failed a pass nobody asked to stop, logging why first (C42).
      */
     private fun decodePass(
-        token: RunToken, spurious: (String) -> Unit,
+        token: RunToken, spurious: (SafeLine) -> Unit,
         ptr: Long, audio: FloatArray, threads: Int, language: String?, prompt: String?,
         vadModelPath: String?, settings: DecodeSettings, pass: Int, passes: Int,
     ): String? = runCatching {
         // The run's own sticky interrupt, read after a failed pass (never a global flag): a yield or a system stop makes
         // whisper's -6/-8/-9 read as interrupted, not as a failed pass (H3); a native abort nobody asked for is spurious.
         WhisperResult.runPass(
-            vadModelPath, { EngineAbortCheck.isInterrupted(token, EngineRuns.whisper, spurious) }, pass, passes, { AppLogger.w(TAG, it) },
+            vadModelPath, { EngineAbortCheck.isInterrupted(token, EngineRuns.whisper, spurious) }, pass, passes, { AppLogger.w(TAG, it.render()) },
         ) { vad ->
             WhisperNative.transcribe(ptr, audio, threads, language, prompt, vad, settings.beamSize, settings.maxTextCtx)
         }
@@ -206,7 +205,7 @@ object TranscriptionEngine {
             if (token.isInterrupted) return emptyList()
             whisperActive = true
             val vadUsed = try {
-                decodePass(token, { AppLogger.w(TAG, it) }, ptr, audio, preferredThreadCount(), language, prompt, vadModelPath, settings, 1, 1)
+                decodePass(token, { AppLogger.w(TAG, it.render()) }, ptr, audio, preferredThreadCount(), language, prompt, vadModelPath, settings, 1, 1)
             } finally {
                 whisperActive = false
             }
@@ -295,8 +294,8 @@ object TranscriptionEngine {
     ): List<TranscriptSegment> {
         // The handover in (r2 M1): this run becomes the holder, the native flag is cleared once, and this run's own sticky
         // interrupt is re-asserted. Never per pass (N2-118). The handover out is in the finally, before the permit goes.
-        val spurious: (String) -> Unit = { line ->
-            AppLogger.w(TAG, line)
+        val spurious: (SafeLine) -> Unit = { line ->
+            AppLogger.w(TAG, line.render())
             com.baba.callvault.system.diagnostics.CallEndLog.record(context, line)
         }
         try {

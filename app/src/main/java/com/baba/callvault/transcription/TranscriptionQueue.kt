@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import com.baba.callvault.utils.runCatchingSuspend
@@ -16,6 +14,9 @@ import com.baba.callvault.utils.AppLogger
 import android.content.Context
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.transcripts.TranscribeAgainBackup
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -93,13 +94,12 @@ object TranscriptionQueue {
         // Unreadable: nothing is queued this run (never "none deleted").
         val userDeleted: Set<String> = if (!TranscriptDatabase.exists(context)) emptySet() else {
             runCatchingSuspend { TranscriptDatabase.get(context).textDeleteDao().allUserDeleted().toSet() }.getOrElse {
-                val failureClass = it.javaClass.simpleName
-                CallEndLog.record(context, "transcription queue: deleted-by-user marks unread ($failureClass); nothing queued this run")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_QUEUE_MARKS_UNREAD, Arg.cls(it)))
                 return emptyList()
             }
         }
         val skippedDeleted = transcribable.count { it.displayName in userDeleted }
-        if (skippedDeleted > 0) CallEndLog.record(context, "transcription queue: $skippedDeleted recording(s) skipped: the user deleted their transcript")
+        if (skippedDeleted > 0) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_QUEUE_SKIPPED_DELETED, Arg.count(skippedDeleted)))
 
         val eligible = transcribable.filter { entry ->
             if (entry.displayName in userDeleted) return@filter false
@@ -175,7 +175,7 @@ object TranscriptionQueue {
         }
         val release = when (decision) {
             is StaleRowRelease.Decision.KeepAll -> {
-                if (decision.reason == "work list unread") CallEndLog.record(context, "stale rows kept: work list unread")
+                if (decision.reason == "work list unread") CallEndLog.record(context, SafeLine.of(LibraryLines.STALE_ROWS_KEPT_WORK_LIST_UNREAD))
                 AppLogger.i(TAG, "releaseStaleWork: ${stale.size} row(s) left alone (${decision.reason})")
                 return 0
             }

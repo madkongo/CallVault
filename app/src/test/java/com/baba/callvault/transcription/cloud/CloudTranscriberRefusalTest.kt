@@ -70,7 +70,7 @@ class CloudTranscriberRefusalTest {
     )
 
     private fun run(audio: CloudAudio, service: FakeService, maxWav: Long = UploadFormat.SINGLE_UPLOAD_MAX_BYTES) =
-        CloudUploadRun(groq, CloudTranscriptionClient(service), "k", "he", audio, refusals, { false }, { }, { alwaysOn += it }, maxWav).run()
+        CloudUploadRun(groq, CloudTranscriptionClient(service), "k", "he", audio, refusals, { false }, { }, { alwaysOn += it.render() }, maxWav).run()
 
     private fun rejected(block: () -> Unit): CloudError {
         try {
@@ -317,13 +317,31 @@ class CloudTranscriberRefusalTest {
     fun `a sequential cut that fails on the phone falls back to WAV with an always-on line and no mark (G10E-R1-G-L1)`() {
         val audio = object : CloudAudio by recording(12, declared = false) {
             override fun remuxSequential(outputFormat: Int, stop: () -> Boolean): SequentialRemux.Outcome =
-                SequentialRemux.Outcome.Refused("IOException")
+                SequentialRemux.Outcome.Refused.failed(java.io.IOException("x"))
         }
         val service = FakeService { _, _ -> CloudUploadKit.ok() }
         run(audio, service)
         assertTrue(service.requests.isNotEmpty() && service.requests.all { it == wav })
         assertEquals(Mark.NOT_MARKED, refusals.check(groq))
         assertEquals("cloud container: cut failed (IOException) → wav passes", alwaysOn.single { it.contains("cut failed") })
+    }
+
+    @Test
+    fun `a sequential cut that fails keeps each of our own reasons and any exception class (BabApps 484 round 2, M1)`() {
+        val cases = listOf(
+            SequentialRemux.Outcome.Refused.notOpened() to "recording not opened",
+            SequentialRemux.Outcome.Refused.noAudioTrack() to "no audio track",
+            SequentialRemux.Outcome.Refused.failed(java.io.FileNotFoundException("Dana.ogg")) to "FileNotFoundException",
+            SequentialRemux.Outcome.Refused.failed(java.io.EOFException()) to "EOFException",
+        )
+        for ((refused, word) in cases) {
+            alwaysOn.clear()
+            val audio = object : CloudAudio by recording(12, declared = false) {
+                override fun remuxSequential(outputFormat: Int, stop: () -> Boolean): SequentialRemux.Outcome = refused
+            }
+            run(audio, FakeService { _, _ -> CloudUploadKit.ok() })
+            assertEquals("cloud container: cut failed ($word) → wav passes", alwaysOn.single { it.contains("cut failed") })
+        }
     }
 
     @Test

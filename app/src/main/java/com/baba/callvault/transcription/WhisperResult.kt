@@ -8,7 +8,10 @@
 
 package com.baba.callvault.transcription
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+
 
 /**
  * Reads whisper's return code (C42).
@@ -42,19 +45,18 @@ object WhisperResult {
      * costs the trimming and not the transcript; the retry is logged through [log]. Any other failure,
      * or a retry that fails too, throws [PassFailedException].
      */
-    @LegacyAlwaysOnLine
     fun runPass(
         vadModelPath: String?,
         aborted: () -> Boolean,
         pass: Int,
         passes: Int,
-        log: (String) -> Unit,
+        log: (SafeLine) -> Unit,
         decode: (String?) -> Int,
     ): String? {
         val rc = decode(vadModelPath)
         // aborted() is read before the retry, so an interrupted run never makes the VAD-off native call (N2-118).
         if (rc == VAD_FAILED && vadModelPath != null && !aborted()) {
-            log("whisper pass $pass/$passes failed with the VAD (code $rc); decoding it again without VAD")
+            log(SafeLine.of(LibraryLines.WHISPER_VAD_RETRY, Arg.count(pass), Arg.count(passes), Arg.status(rc)))
             check(decode(null), aborted, pass, passes)
             return null
         }

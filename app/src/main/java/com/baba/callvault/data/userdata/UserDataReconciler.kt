@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.userdata
 
 import android.content.Context
@@ -26,6 +24,9 @@ import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.system.storage.DriveCopyProtocol
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * Applies [ReconcileRules] to recordings the app has just met under a name: the first-run seed, a rescan that catalogues
@@ -188,7 +189,7 @@ object UserDataReconciler {
         }
         if (adopted > 0 || rewritten > 0) {
             // Counts only: no name, tag or number.
-            DriveCopyJournal.record(context, "user data: adopted $adopted from sidecars, $rewritten sidecar(s) to rewrite, $ignored for other bytes")
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.USERDATA_ADOPTED, Arg.count(adopted), Arg.count(rewritten), Arg.count(ignored)))
             if (rewritten > 0) UserDataStore.requestWrite(context)
         }
         FolderHealth.refresh(context, now)
@@ -304,7 +305,7 @@ object UserDataReconciler {
                 ),
             )
         }.isSuccess
-        if (ok) DriveCopyJournal.record(context, "user data: a repaired 2.5.1 recording's original was hidden again from its sidecar's mark")
+        if (ok) DriveCopyJournal.record(context, SafeLine.of(LibraryLines.USERDATA_ORIGINAL_HIDDEN_AGAIN))
         return if (ok) Superseded.YES else Superseded.UNKNOWN
     }
 

@@ -56,7 +56,7 @@ class RemuxSequentialTest {
         val service = FakeService { _, _ -> CloudUploadKit.ok() }
         val alwaysOn = mutableListOf<String>()
         CloudUploadRun(
-            groq, CloudTranscriptionClient(service), "k", null, audio, ContainerRefusals(prefs), { false }, { }, { alwaysOn += it },
+            groq, CloudTranscriptionClient(service), "k", null, audio, ContainerRefusals(prefs), { false }, { }, { alwaysOn += it.render() },
         ).run()
 
         assertEquals(listOf("remuxSequential"), audio.calls)
@@ -117,7 +117,7 @@ class RemuxSequentialTest {
                 }
             }
         }, { false })
-        assertEquals(SequentialRemux.Outcome.Refused("IllegalStateException"), outcome)
+        assertEquals("IllegalStateException", (outcome as SequentialRemux.Outcome.Refused).reason.render())
         assertEquals(emptyList<String>(), dir.list()!!.toList())
     }
 
@@ -164,7 +164,7 @@ class RemuxSequentialTest {
                 }
             }
         }, { false })
-        assertEquals(SequentialRemux.Outcome.Refused("IllegalStateException"), outcome)
+        assertEquals("IllegalStateException", (outcome as SequentialRemux.Outcome.Refused).reason.render())
         assertEquals(listOf(1), abandoned)
         assertEquals(emptyList<String>(), dir.list()!!.toList())
     }

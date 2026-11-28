@@ -13,6 +13,7 @@ package com.baba.callvault.data.recordings
 import android.content.Context
 import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.data.recordings.db.DriveCheckBackoffEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -25,6 +26,9 @@ import com.baba.callvault.system.storage.DriveCopyClient
 import com.baba.callvault.system.storage.DriveCopyProtocol
 import com.baba.callvault.system.storage.DriveCopyProtocol.Presence
 import com.baba.callvault.system.storage.RecordingNames
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -70,17 +74,17 @@ internal class DrivePresencePass(
     }
 
     /** How a pass ended; [word] is what the always-on line says. */
-    enum class Stop(val word: String) {
-        DONE("done"),
-        CAP("cap"),
-        PRESENT("present"),
-        LOADING("loading"),
-        NO_FOLDER("no_folder"),
-        CATALOG_UNREADABLE("catalog_unreadable"),
-        COPIER_FAILED("copier_failed"),
-        TIMEOUTS("timeouts"),
-        CALL("call"),
-        STOPPED("stopped"),
+    enum class Stop(val word: String, val template: LibraryLines) {
+        DONE("done", LibraryLines.STOP_DONE),
+        CAP("cap", LibraryLines.STOP_CAP),
+        PRESENT("present", LibraryLines.STOP_PRESENT),
+        LOADING("loading", LibraryLines.STOP_LOADING),
+        NO_FOLDER("no_folder", LibraryLines.STOP_NO_FOLDER),
+        CATALOG_UNREADABLE("catalog_unreadable", LibraryLines.STOP_CATALOG_UNREADABLE),
+        COPIER_FAILED("copier_failed", LibraryLines.STOP_COPIER_FAILED),
+        TIMEOUTS("timeouts", LibraryLines.STOP_TIMEOUTS),
+        CALL("call", LibraryLines.STOP_CALL),
+        STOPPED("stopped", LibraryLines.STOP_STOPPED),
     }
 
     /** What one pass did, for the always-on line and the worker. [listed] is the listing's size, `loading` or `none`. */
@@ -101,9 +105,16 @@ internal class DrivePresencePass(
         /** A pass that went as far as it could: the next list load may wait [DrivePresenceStamps.CHECK_EVERY_MS]. */
         val completed: Boolean get() = !postponedMetered && stop in setOf(Stop.DONE, Stop.CAP, Stop.PRESENT)
 
-        fun line(): String =
-            "drive: presence pass rows=$rows other_tree=$otherTree listed=$listed opened=$opened gone=$gone unknown=$unknown " +
-                "backoff=$backoff marked=$marked doubted=$doubted stopped=${stop.word} postponed=${if (postponedMetered) "metered" else "none"}"
+        fun line(): String = safeLine().render()
+
+        /** The always-on line; [listed] is a count, `loading` or `none`. */
+        fun safeLine(): SafeLine = SafeLine.of(
+            LibraryLines.PRESENCE_PASS,
+            Arg.count(rows), Arg.count(otherTree),
+            listed.toIntOrNull()?.let { Arg.count(it) } ?: LibraryWords.word(if (listed == "loading") LibraryLines.WORD_LOADING else LibraryLines.WORD_NONE),
+            Arg.count(opened), Arg.count(gone), Arg.count(unknown), Arg.count(backoff), Arg.count(marked), Arg.count(doubted),
+            LibraryWords.word(stop.template), LibraryWords.word(if (postponedMetered) LibraryLines.WORD_METERED else LibraryLines.WORD_NONE),
+        )
     }
 
     /** What reading the folder through the copier gave. */
@@ -125,7 +136,8 @@ internal class DrivePresencePass(
         DrivePresenceStamps.recordAttempt(context, now())
         val report = pass(isStopped)
         if (report.completed) DrivePresenceStamps.recordChecked(context, now())
-        UsbDebuggingEvents.record(context, report.line())
+        val passLine: SafeLine = report.safeLine()
+        UsbDebuggingEvents.record(context, passLine)
         if (report.marked > 0) announceMarked(report.marked)
         dailySummary()
         report
@@ -262,9 +274,9 @@ internal class DrivePresencePass(
      * phone" holds because a mark needs a device copy ([RecordingDao.dropDriveAsGone]) and a marked row is never moved.
      */
     private fun announceMarked(marked: Int) {
-        UsbDebuggingEvents.record(context, "drive: $marked call(s) marked deleted in Drive after two checks a day apart; not re-uploaded")
+        UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.PRESENCE_MARKED_DELETED, Arg.count(marked)))
         val shown = runCatching { com.baba.callvault.system.health.SilentFailureNotifier.warnDriveCallsMarkedDeleted(context, marked) }.getOrDefault(false)
-        if (!shown) UsbDebuggingEvents.record(context, "drive: the marked-deleted notice could not be shown (no notification permission, or refused)")
+        if (!shown) UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.PRESENCE_NOTICE_NOT_SHOWN))
     }
 
     private suspend fun countUnknown(name: String) {
@@ -278,7 +290,8 @@ internal class DrivePresencePass(
         val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now()))
         if (!DrivePresenceStamps.takeSummaryDay(context, day)) return
         val waiting = com.baba.callvault.utils.runCatchingSuspend { db.driveCheckBackoffDao().waitingCount(KIND, now()) }.getOrNull()
-        UsbDebuggingEvents.record(context, "drive: presence backoff rows=${waiting ?: "unreadable"}")
+        val rows: Arg = if (waiting == null) LibraryWords.word(LibraryLines.WORD_UNREADABLE) else Arg.count(waiting)
+        UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.PRESENCE_BACKOFF_ROWS, rows))
     }
 
     companion object {

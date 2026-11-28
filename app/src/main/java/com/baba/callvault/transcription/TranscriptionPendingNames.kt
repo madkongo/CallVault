@@ -6,11 +6,10 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
@@ -18,7 +17,10 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.AfterCallPending
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -55,10 +57,10 @@ internal object TranscriptionPendingNames : AfterCallPending {
     }
 
     private suspend fun read(context: Context, rows: List<RecordingEntry>): Set<String>? {
-        val parkedBefore = parkedRuns(context) ?: return unknown(context, "the parked runs were unread")
-        val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: return unknown(context, "the work list was unread")
+        val parkedBefore = parkedRuns(context) ?: return unknown(context, LibraryLines.UNKNOWN_PARKED_UNREAD)
+        val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: return unknown(context, LibraryLines.UNKNOWN_WORK_LIST_UNREAD)
         afterWorkReadForTest()
-        val parkedAfter = parkedRuns(context) ?: return unknown(context, "the parked runs were unread")
+        val parkedAfter = parkedRuns(context) ?: return unknown(context, LibraryLines.UNKNOWN_PARKED_UNREAD)
         val engines = Engines(context)
         val named = HashSet<String>()
         var sweepLive = false
@@ -75,10 +77,10 @@ internal object TranscriptionPendingNames : AfterCallPending {
             if (name != null) { if (engines.ready(named = true, service = held.service)) named += name } else sweepLive = true
         }
         if (sweepLive && engines.ready(named = false, service = null)) {
-            named += sweepCandidates(context, rows) ?: return unknown(context, "the transcript states were unread")
+            named += sweepCandidates(context, rows) ?: return unknown(context, LibraryLines.UNKNOWN_STATES_UNREAD)
         }
         tellBlockers(context, engines.blocking, engines.anyReady)
-        return RenameForwarding.withForwardedNames(context, named) ?: unknown(context, "the rename forwarding was unread")
+        return RenameForwarding.withForwardedNames(context, named) ?: unknown(context, LibraryLines.UNKNOWN_FORWARDING_UNREAD)
     }
 
     private suspend fun parkedRuns(context: Context): List<TranscriptionParking.Parked>? =
@@ -116,11 +118,9 @@ internal object TranscriptionPendingNames : AfterCallPending {
         if (now.isEmpty() && !anyReady) return
         val before = told.getAndSet(now)
         if (before == now || (before == null && now.isEmpty())) return
-        CallEndLog.record(
-            context,
-            if (now.isEmpty()) "drive move: transcription can run again; calls it still needs keep their device copy"
-            else "drive move: transcription cannot run (${now.sortedBy { it.ordinal }.joinToString { it.line }}); untranscribed calls may move to Drive only",
-        )
+        val blockers = Arg.list(now.sortedBy { it.ordinal }.map { LibraryWords.word(it.template) }, ListSep.COMMA)
+        val line: SafeLine = if (now.isEmpty()) SafeLine.of(LibraryLines.DRIVE_MOVE_CAN_RUN_AGAIN) else SafeLine.of(LibraryLines.DRIVE_MOVE_CANNOT_RUN, blockers)
+        CallEndLog.record(context, line)
     }
 
     /** The [rows] a name-less sweep may still transcribe ([TranscriptionQueue.pending]'s states); null when they cannot be read. */
@@ -146,9 +146,8 @@ internal object TranscriptionPendingNames : AfterCallPending {
         told.set(null)
     }
 
-    @LegacyAlwaysOnLine
-    private fun unknown(context: Context, why: String): Set<String>? {
-        CallEndLog.record(context, "drive move: pending transcriptions unknown ($why); every device copy kept")
+    private fun unknown(context: Context, why: LibraryLines): Set<String>? {
+        CallEndLog.record(context, SafeLine.of(LibraryLines.DRIVE_MOVE_UNKNOWN, LibraryWords.word(why)))
         return null
     }
 }

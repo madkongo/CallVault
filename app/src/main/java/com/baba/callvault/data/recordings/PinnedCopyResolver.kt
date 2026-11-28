@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -22,6 +20,8 @@ import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.system.storage.DriveCopyProtocol
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -59,8 +59,8 @@ object PinnedCopyResolver {
     suspend fun resolve(context: Context, name: String, kind: CopyKind, pin: CopyPin): Resolution = withContext(Dispatchers.IO) {
         val resolved = runCatchingSuspend { find(context, name, kind, pin) }.getOrNull()
         if (resolved == null || !repoint(context, name, kind, resolved)) {
-            val side = if (kind == CopyKind.DEVICE) "device" else "drive"
-            CallEndLog.record(context, "delete: pinned copy unresolved ($side)")
+            val side = if (kind == CopyKind.DEVICE) LibraryLines.DELETE_PINNED_COPY_UNRESOLVED_DEVICE else LibraryLines.DELETE_PINNED_COPY_UNRESOLVED_DRIVE
+            CallEndLog.record(context, SafeLine.of(side))
             return@withContext Resolution.Unknown
         }
         Resolution.Resolved(resolved)

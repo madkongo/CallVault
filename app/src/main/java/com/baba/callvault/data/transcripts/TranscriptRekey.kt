@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.transcripts
 
 import android.content.Context
@@ -16,6 +14,8 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * Carries a recording's transcript, summary, speaker turns, note, shape, tags, star and marks over to its new name when
@@ -55,7 +55,7 @@ object TranscriptRekey {
                 }
                 if (!moved) {
                     AppLogger.w(TAG, "The data of a renamed recording was not moved; kept under its old name")
-                    com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: the data of a renamed recording was not moved; kept under its old name")
+                    com.baba.callvault.system.storage.DriveCopyJournal.record(context, SafeLine.of(LibraryLines.RENAME_RELINK_DATA_NOT_MOVED))
                 }
             }
     }

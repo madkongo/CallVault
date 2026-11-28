@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -15,6 +13,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.services.recording.CallActivity
 import com.baba.callvault.services.recording.CallActivity.AudioModeRead
@@ -22,6 +21,10 @@ import com.baba.callvault.services.recording.CallActivity.CallSignals
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DurablePrefs
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * What a heavy run stands aside for (G10 §4.1, M5): a call, a hot phone, Battery Saver.
@@ -58,7 +61,6 @@ internal object RunYield {
 
     const val LINE_MODE_2H = "audio mode held with no call signal for 2 h; transcription continues"
     const val LINE_MODE_6H = "audio mode held 6 h with unreadable call signals; transcription continues"
-    const val LINE_UNREAD = "yield read unread: "
 
     /** The verdict for a caller outside the transcription package (G10-D). */
     sealed interface YieldVerdict {
@@ -83,7 +85,7 @@ internal object RunYield {
         /** The episode to store (null = none). */
         val episode: Episode?,
         /** Always-on lines this read owes, each once per episode (2 h, 6 h) or once per run (unread, deduped by [Watch]). */
-        val lines: List<String>,
+        val lines: List<SafeLine>,
         /** True when every signal that can be unread was UNREAD. */
         val allUnread: Boolean,
     )
@@ -100,11 +102,11 @@ internal object RunYield {
         nowElapsedMs: Long,
     ): Decision {
         val strong = signals.strong
-        val lines = mutableListOf<String>()
+        val lines = mutableListOf<SafeLine>()
         val systemUnread = signals.audioMode == AudioModeRead.UNREAD &&
             signals.managedCall == null && signals.telecomInCall == null && signals.telephonyNotIdle == null
         val allUnread = systemUnread && strong.values.none { it == true }
-        if (allUnread) lines += LINE_UNREAD + unreadNames(signals)
+        if (allUnread) lines += SafeLine.of(LibraryLines.YIELD_READ_UNREAD, unreadNames(signals))
 
         var nextEpisode: Episode? = episode
         val callReason: YieldReason? = when {
@@ -120,13 +122,13 @@ internal object RunYield {
                 val age = nowElapsedMs - current.sinceElapsedMs
                 val reason = when {
                     age >= HARD_BOUND_MS -> {
-                        if (!updated.told6h) { lines += LINE_MODE_6H; updated = updated.copy(told6h = true) }
+                        if (!updated.told6h) { lines += SafeLine.of(LibraryLines.YIELD_MODE_6H); updated = updated.copy(told6h = true) }
                         null
                     }
                     unreadNowReadEarlier -> YieldReason.CALL
                     age < MODE_ONLY_MS -> YieldReason.CALL
                     else -> {
-                        if (!updated.told2h) { lines += LINE_MODE_2H; updated = updated.copy(told2h = true) }
+                        if (!updated.told2h) { lines += SafeLine.of(LibraryLines.YIELD_MODE_2H); updated = updated.copy(told2h = true) }
                         null
                     }
                 }
@@ -143,9 +145,11 @@ internal object RunYield {
         return Decision(reason, nextEpisode, lines, allUnread)
     }
 
-    private fun unreadNames(signals: CallSignals): String =
-        (listOf("mode".takeIf { signals.audioMode == AudioModeRead.UNREAD }) +
-            signals.strong.filterValues { it == null }.keys).filterNotNull().joinToString(",")
+    private fun unreadNames(signals: CallSignals): Arg = Arg.list(
+        (listOf("mode".takeIf { signals.audioMode == AudioModeRead.UNREAD }) + signals.strong.filterValues { it == null }.keys)
+            .filterNotNull().map { LibraryWords.signal(it) },
+        ListSep.COMMA_TIGHT,
+    )
 
     /**
      * One run's reader: the same table, its "unread" line written once per run. [verdict] reads every signal; with
@@ -158,6 +162,10 @@ internal object RunYield {
         fun verdict(context: Context, includeHotSaver: Boolean = true): YieldVerdict =
             reason(context, includeHotSaver)?.let { YieldVerdict.Yield(it) } ?: YieldVerdict.Continue
 
+        private fun tell(context: Context, line: SafeLine) {
+            CallEndLog.record(context, line)
+        }
+
         fun reason(context: Context, includeHotSaver: Boolean = true): YieldReason? {
             val raw = reader(context, includeHotSaver)
             val reading = raw.copy(signals = withoutStale(context, raw.signals))
@@ -169,11 +177,11 @@ internal object RunYield {
                 ).also { if (it.episode != before) EpisodeStore.write(context, it.episode) }
             }
             decision.lines.forEach { line ->
-                if (line.startsWith(LINE_UNREAD)) {
+                if (line.template == LibraryLines.YIELD_READ_UNREAD) {
                     if (toldUnread) return@forEach
                     toldUnread = true
                 }
-                CallEndLog.record(context, line)
+                tell(context, line)
             }
             return decision.reason?.takeIf { includeHotSaver || it == YieldReason.CALL }
         }

@@ -5,7 +5,6 @@
  *  The full license text is available in the LICENSE file at the root of this project.
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.data.userdata
 
@@ -21,6 +20,9 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -166,7 +168,7 @@ class UserSidecarBackfillWorker(context: Context, params: WorkerParameters) : Co
         FolderHealth.refresh(applicationContext) // drops a removed folder's state and settles the "clean-up is paused" notice
         if (report.written > 0 || report.failed > 0) {
             // Counts only: no name, tag or number.
-            DriveCopyJournal.record(applicationContext, "user data: wrote ${report.written} sidecar(s), ${report.failed} failed, more waiting=${report.moreWaiting}")
+            DriveCopyJournal.record(applicationContext, SafeLine.of(LibraryLines.USERDATA_SIDECARS_WRITTEN, Arg.count(report.written), Arg.count(report.failed), Arg.flag(report.moreWaiting)))
         }
         when {
             report.moreWaiting -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.MIN_CONTINUATION_MINUTES) // out of time, and it progressed: carry on in a minute

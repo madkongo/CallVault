@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -19,7 +17,6 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.userdata.UserDataReconciler
-import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.transcripts.TranscriptRekey
@@ -28,7 +25,9 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
@@ -53,7 +52,6 @@ object DeviceFolderRescan {
      * Catalogues a file the rescan found (G16 §4.2): FOUND, or UNKNOWN when the own-publish [ledger] (hashed names, read once per
      * rescan) says an own writer published it and its catalog write failed. Null [ledger]: read it now.
      */
-    @LegacyAlwaysOnLine
     internal suspend fun recordFound(
         context: Context, name: String, uri: android.net.Uri, sizeBytes: Long, lastModified: Long,
         ledger: Set<String>? = null,
@@ -179,14 +177,17 @@ object DeviceFolderRescan {
             // a tap. From the catalog, so it does not depend on the file being new in this scan.
             val offers = ForgottenRecordings.offerCandidates(context, RecordingCatalog.all(context))
             if (offers.isNotEmpty()) ForgottenAttachNotifier.offer(context, offers)
-            ForgottenRecordings.reportLine(context)?.let { DriveCopyJournal.record(context, "forgotten calls: $it") }
+            ForgottenRecordings.reportSafeLine(context)?.let { DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FORGOTTEN_CALLS_PREFIXED, Arg.line(it))) }
             plan.ambiguousUris.forEach {
-                journal(context, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${CallEndLog.safeName(Uri.decode(it).substringAfterLast('/'))}")
+                journal(context, SafeLine.of(LibraryLines.RESCAN_AMBIGUOUS_COPY, Arg.recording(Uri.decode(it).substringAfterLast('/'))))
             }
             journal(
                 context,
-                "Rescanned the device folder: ${plan.add.size - renamedTo.size - heldBackTo.size} added, ${relinked.size} re-linked after a rename, " +
-                    "${heldBack.size} held back, ${forgotten.size} of ${plan.forgetCandidates.size} missing forgotten (row only, data kept)",
+                SafeLine.of(
+                    LibraryLines.RESCAN_DONE,
+                    Arg.count(plan.add.size - renamedTo.size - heldBackTo.size), Arg.count(relinked.size),
+                    Arg.count(heldBack.size), Arg.count(forgotten.size), Arg.count(plan.forgetCandidates.size),
+                ),
             )
             Result(plan.add.size - renamedTo.size - heldBackTo.size, forgotten.size)
         }.getOrElse {
@@ -196,10 +197,9 @@ object DeviceFolderRescan {
     }
 
     /** To the debug log and to the always-on journal: a re-link or a forget changes what the user sees of a call. */
-    @LegacyAlwaysOnLine
-    private fun journal(context: Context, line: String) {
-        AppLogger.i(TAG, line)
-        DriveCopyJournal.record(context, "folder rescan: $line")
+    private fun journal(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FOLDER_RESCAN_PREFIXED, Arg.line(line)))
     }
 
     /**
@@ -221,7 +221,7 @@ object DeviceFolderRescan {
             if (entry != null && ForgottenRecordings.park(context, entry) == null && TranscriptRekey.hasData(context, entry.displayName)) {
                 // The data is still under the name and could not be set aside: forgetting the row now would leave it where a new
                 // file of that name could pick it up. The row stays; the next rescan tries again.
-                journal(context, "a missing call's data could not be set aside; its row is kept for the next rescan: ${CallEndLog.safeName(entry.displayName)}")
+                journal(context, SafeLine.of(LibraryLines.RESCAN_DATA_NOT_SET_ASIDE, Arg.recording(entry.displayName)))
                 return@forEach
             }
             RecordingCatalog.removeCopyByUri(context, uri.toUri(), reason = null)
@@ -242,17 +242,17 @@ object DeviceFolderRescan {
     ): RenameResult {
         val from = rename.from.displayName
         val to = rename.to.name
-        val shownFrom = CallEndLog.safeName(from)
+        val shownFrom = Arg.recording(from)
         if (TranscriptionInFlight.isAmong(listOf(from, to))) {
-            journal(context, "A renamed recording is being transcribed; it is re-linked at a later rescan: $shownFrom")
+            journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_TRANSCRIBING, shownFrom))
             return RenameResult.DEFERRED
         }
         if (RecordingCatalog.contains(context, from) != true) {
-            journal(context, "No catalog row for the old name of a renamed recording; nothing re-linked: $shownFrom")
+            journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_NO_ROW, shownFrom))
             return RenameResult.NOT_LINKED
         }
         if (!TranscriptRekey.rename(context, from, to)) {
-            journal(context, "The data of a renamed recording could not be moved; nothing re-linked: $shownFrom")
+            journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_DATA_NOT_MOVED, shownFrom))
             return RenameResult.NOT_LINKED
         }
         val moved = runCatchingSuspend {
@@ -260,7 +260,7 @@ object DeviceFolderRescan {
         }.getOrDefault(false)
         if (!moved) {
             val back = TranscriptRekey.rename(context, to, from)
-            journal(context, "The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): $shownFrom")
+            journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_ROW_NOT_MOVED, Arg.flag(back), shownFrom))
             return RenameResult.NOT_LINKED
         }
         // What else is keyed by the name. Each is best effort and logged; the call itself is already re-linked.
@@ -270,7 +270,7 @@ object DeviceFolderRescan {
             .onFailure { AppLogger.w(TAG, "Could not re-key a parked transcription run: ${it.message}") }
         // Work queued under the old name follows the recording (G10 §3.2, N2-104): its run, claim and both Stops resolve it.
         if (!runCatchingSuspend { com.baba.callvault.transcription.RenameForwarding.commit(context, from, to) }.getOrDefault(false)) {
-            journal(context, "The forwarding of a renamed recording could not be saved; its queued transcription may not follow it")
+            journal(context, SafeLine.of(LibraryLines.RESCAN_RENAME_FORWARDING_NOT_SAVED))
         }
         // The old name's finished passes (G10 §3.2, §4.4): their key holds the old name, so nothing can ever resume from them.
         com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(from))
@@ -285,7 +285,7 @@ object DeviceFolderRescan {
                 .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }
         }
         val sidecars = runCatchingSuspend { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
-        journal(context, "Re-linked a renamed recording: $shownFrom is now ${CallEndLog.safeName(to)} ($sidecars sidecar(s) renamed)")
+        journal(context, SafeLine.of(LibraryLines.RESCAN_RELINKED, shownFrom, Arg.recording(to), Arg.count(sidecars)))
         return RenameResult.RELINKED
     }
 

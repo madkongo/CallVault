@@ -135,8 +135,8 @@ object CloudAudioSource {
         val extractor = MediaExtractor()
         try {
             context.contentResolver.openFileDescriptor(uri, "r")?.use { extractor.setDataSource(it.fileDescriptor) }
-                ?: return SequentialRemux.Outcome.Refused("recording not opened")
-            val track = audioTrack(extractor) ?: return SequentialRemux.Outcome.Refused("no audio track")
+                ?: return SequentialRemux.Outcome.Refused.notOpened()
+            val track = audioTrack(extractor) ?: return SequentialRemux.Outcome.Refused.noAudioTrack()
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val buffer = ByteBuffer.allocate(BUFFER_BYTES)
@@ -156,11 +156,11 @@ object CloudAudioSource {
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e // an IllegalStateException too: never turned into a refusal and a WAV fallback
         } catch (e: java.io.IOException) {
-            return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
+            return SequentialRemux.Outcome.Refused.failed(e)
         } catch (e: IllegalArgumentException) {
-            return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
+            return SequentialRemux.Outcome.Refused.failed(e)
         } catch (e: IllegalStateException) {
-            return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
+            return SequentialRemux.Outcome.Refused.failed(e)
         } finally {
             extractor.release()
         }

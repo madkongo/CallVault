@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -15,6 +13,8 @@ import androidx.work.WorkManager
 import com.baba.callvault.data.UserWrites
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.withLock
 
@@ -59,7 +59,7 @@ object TranscriptionStops {
         // tag after the per-id ones, so a tap a kick rebuilds meanwhile is cancelled too: the Stop wins (r2 L2).
         TranscriptionKick.stopOrder.withLock {
             val taps = TranscriptionWorkList.byTag(context, TranscriptionTags.Kind.TAP.tag)
-            if (taps == null) CallEndLog.record(context, "transcription stop: work list unread")
+            if (taps == null) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_STOP_WORK_LIST_UNREAD))
             taps?.filterNot { it.state.isFinished }?.forEach {
                 workManager.cancelWorkById(it.id)
                 TranscriptionDeferrals.clear(context, it.id)

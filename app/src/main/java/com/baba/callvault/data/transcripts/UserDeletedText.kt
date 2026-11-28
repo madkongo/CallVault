@@ -6,13 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.transcripts
 
 import android.content.Context
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * The lasting "the user deleted this transcript" mark (BabApps #475; table `user_deleted_text`).
@@ -37,8 +38,7 @@ object UserDeletedText {
             throw e
         } catch (e: Exception) {
             // The tap itself still runs (a tap is never blocked by the mark); only automatic runs keep skipping it.
-            val failureClass = e.javaClass.simpleName
-            CallEndLog.record(context, "transcription request: deleted-by-user mark not cleared ($failureClass); automatic runs keep skipping it")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_REQUEST_DELETED_MARK_NOT_CLEARED, Arg.cls(e)))
         }
     }
 }

@@ -8,7 +8,10 @@
 
 package com.baba.callvault.transcription.cloud
 
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.transcription.ChunkPlan
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -66,8 +69,14 @@ internal object SequentialRemux {
     sealed interface Outcome {
         data class Pieces(val pieces: List<Piece>) : Outcome
 
-        /** Nothing usable was made; [reason] is ours (an exception's class at most, never its message). */
-        data class Refused(val reason: String) : Outcome
+        /** Nothing usable was made; [reason] is ours (a fixed word, or an exception's class and never its message). */
+        data class Refused(val reason: Arg) : Outcome {
+            companion object {
+                fun notOpened(): Refused = Refused(LibraryWords.word(LibraryLines.CLOUD_CUT_REASON_NOT_OPENED))
+                fun noAudioTrack(): Refused = Refused(LibraryWords.word(LibraryLines.CLOUD_CUT_REASON_NO_TRACK))
+                fun failed(e: Exception): Refused = Refused(Arg.cls(e))
+            }
+        }
 
         data object Stopped : Outcome
     }
@@ -115,7 +124,7 @@ internal object SequentialRemux {
             throw e
         } catch (e: Exception) {
             discard(open, done)
-            return Outcome.Refused(e.javaClass.simpleName)
+            return Outcome.Refused.failed(e)
         }
     }
 

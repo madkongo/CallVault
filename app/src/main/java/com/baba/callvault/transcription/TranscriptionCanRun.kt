@@ -19,6 +19,7 @@ import com.baba.callvault.transcription.model.ModelDownloadFailures
 import com.baba.callvault.transcription.model.ModelDownloadWorker
 import com.baba.callvault.transcription.model.ModelTransferWorker
 import com.baba.callvault.transcription.model.TranscriptionModel
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * Whether queued transcription work can make progress now, or which cause only the user can end (G10-F r2, G-M1). The same
@@ -29,11 +30,11 @@ import com.baba.callvault.transcription.model.TranscriptionModel
  */
 object TranscriptionCanRun {
 
-    enum class Blocker(val line: String) {
-        MODEL_MISSING("speech model missing"),
-        MODEL_DOWNLOAD_WAITING_FOR_WIFI("speech model download waiting for Wi-Fi"),
-        MODEL_DOWNLOAD_RETRYING("speech model download retrying after a failure"),
-        CLOUD_NOT_SET_UP("cloud service not set up"),
+    enum class Blocker(val line: String, val template: LibraryLines) {
+        MODEL_MISSING("speech model missing", LibraryLines.BLOCKER_MODEL_MISSING),
+        MODEL_DOWNLOAD_WAITING_FOR_WIFI("speech model download waiting for Wi-Fi", LibraryLines.BLOCKER_MODEL_DOWNLOAD_WIFI),
+        MODEL_DOWNLOAD_RETRYING("speech model download retrying after a failure", LibraryLines.BLOCKER_MODEL_DOWNLOAD_RETRY),
+        CLOUD_NOT_SET_UP("cloud service not set up", LibraryLines.BLOCKER_CLOUD_NOT_SET_UP),
     }
 
     /** What a check found. Only [Ready] ends a hold; [Arriving] and [Unknown] keep work held without claiming either way. */

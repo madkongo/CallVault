@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.merge
 
 import android.annotation.SuppressLint
@@ -25,6 +23,8 @@ import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /** The quiet "join these two parts?" notification, and its Join button. */
 internal object AppCallJoinNotifier {
@@ -43,7 +43,7 @@ internal object AppCallJoinNotifier {
     fun post(base: Context, suggestion: AppCallJoinSuggestion.Suggestion) {
         val context = LocalizedContext.of(base)
         if (!PermissionChecks.hasNotificationPermission(context)) {
-            DriveCopyJournal.record(base, "app-call join: no notification permission; the offer was not shown")
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_NO_NOTIFICATION_PERMISSION))
             return
         }
         ensureChannel(context)

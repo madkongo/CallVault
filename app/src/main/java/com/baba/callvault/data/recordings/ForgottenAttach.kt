@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.annotation.SuppressLint
@@ -23,6 +21,8 @@ import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * The quiet "this looks like your renamed recording: attach its transcript and notes?" offer. Posted at most once per
@@ -52,7 +52,7 @@ internal object ForgottenAttachNotifier {
             if (!post(context, m)) continue
             // Committed once it is really up: a process kill must not bring the same notification back.
             store.edit().putLong(pair, System.currentTimeMillis()).commit()
-            DriveCopyJournal.record(context, "forgotten call: offered to attach a forgotten call's data to a file that looks like it")
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FORGOTTEN_OFFERED))
             posted++
         }
         return posted
@@ -61,7 +61,7 @@ internal object ForgottenAttachNotifier {
     private fun post(base: Context, m: ForgottenMatcher.Match): Boolean {
         val context = LocalizedContext.of(base)
         if (!PermissionChecks.hasNotificationPermission(context)) {
-            DriveCopyJournal.record(base, "forgotten call: no notification permission; the offer was not shown")
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FORGOTTEN_NO_NOTIFICATION_PERMISSION))
             return false
         }
         ensureChannel(context)

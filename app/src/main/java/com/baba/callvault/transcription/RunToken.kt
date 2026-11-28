@@ -8,6 +8,10 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.LibraryWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -59,6 +63,14 @@ sealed class Interrupt(internal val rank: Int) {
         UserStop -> "UserStop"
         is SystemStop -> "SystemStop($reason)"
         is Yield -> "Yield(${reason.name})"
+    }
+
+    /** [code] as a typed line, for always-on lines: a code, never a name. */
+    fun codeLine(): SafeLine = when (this) {
+        is Delete -> SafeLine.of(LibraryLines.INTERRUPT_DELETE, Arg.code(scope))
+        UserStop -> SafeLine.of(LibraryLines.INTERRUPT_USER_STOP)
+        is SystemStop -> SafeLine.of(LibraryLines.INTERRUPT_SYSTEM_STOP, LibraryWords.stopReason(reason))
+        is Yield -> SafeLine.of(LibraryLines.INTERRUPT_YIELD, Arg.code(reason))
     }
 
     private companion object {
@@ -139,6 +151,11 @@ class RunToken(
 
     /** The pass position as `i/n`, for always-on lines. */
     val passLabel: String get() = if (passCount > 0) "$passIndex/$passCount" else "?/?"
+
+    /** [passLabel] as a typed argument. */
+    val passLabelArg: Arg
+        get() = if (passCount > 0) Arg.line(SafeLine.of(LibraryLines.PASS_LABEL, Arg.count(passIndex), Arg.count(passCount)))
+        else LibraryWords.word(LibraryLines.PASS_LABEL_UNKNOWN)
 
     override fun toString(): String = "RunToken(#$id, $kind, $engine, ${interrupt?.code ?: "clear"})"
 

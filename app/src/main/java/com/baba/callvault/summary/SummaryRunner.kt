@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.summary
 
 import android.content.Context
@@ -26,6 +24,8 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.DeleteStamps
 import com.baba.callvault.utils.AppLogger
 import androidx.room.withTransaction
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.flow.first
 
 /** A loaded model, for the length of one run. Substituted in tests. */
@@ -343,11 +343,11 @@ class SummaryRunner(
             throw e
         } catch (e: Exception) {
             AppLogger.w(TAG, "No summary stored: the store could not be read (${e.javaClass.simpleName})")
-            CallEndLog.record(context, "summary not stored: store unreadable")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.SUMMARY_NOT_STORED_UNREADABLE))
             return Outcome.STORE_UNREAD
         }
         when (result) {
-            Outcome.STAMP_BLOCKED -> CallEndLog.record(context, "summary not stored: deleted after request")
+            Outcome.STAMP_BLOCKED -> CallEndLog.record(context, SafeLine.of(LibraryLines.SUMMARY_NOT_STORED_DELETED))
             Outcome.TRANSCRIPT_CHANGED -> AppLogger.w(TAG, "No summary stored: the transcript was changed or deleted while summarising")
             Outcome.INTERRUPTED -> AppLogger.i(TAG, "No summary stored: the run was stopped before the store")
             else -> Unit

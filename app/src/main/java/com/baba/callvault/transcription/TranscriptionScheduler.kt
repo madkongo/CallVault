@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -29,7 +27,9 @@ import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -232,7 +232,12 @@ object TranscriptionScheduler {
         val read = DeleteStamps.requestSeqNow(context)
         // A Boolean, so no recording name flows into the always-on line (AlwaysOnLogScanGuardTest derives forwarders from that).
         val isQueueDrain = displayName == null
-        if (read.unread) CallEndLog.record(context, "transcription request: delete sequence unread" + if (isQueueDrain) "; read per recording" else "; flagged")
+        if (read.unread) {
+            CallEndLog.record(
+                context,
+                SafeLine.of(if (isQueueDrain) LibraryLines.TRANSCRIPTION_REQUEST_DELETE_SEQ_UNREAD_PER_RECORDING else LibraryLines.TRANSCRIPTION_REQUEST_DELETE_SEQ_UNREAD_FLAGGED),
+            )
+        }
         val unreadNamed = read.unread && displayName != null
         runNow(
             context, displayName, requiresCharging, language, userRequested, service,
@@ -455,13 +460,12 @@ object TranscriptionScheduler {
     internal fun parkForMobileData(context: Context, parked: TranscriptionParking.Parked) {
         TranscriptionParking.park(context, parked)
         enqueueParked(context, parked)
-        journal(context, "a cloud run was parked: mobile data is not allowed on this network")
+        journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_CLOUD_RUN_PARKED))
     }
 
-    @LegacyAlwaysOnLine
-    private fun journal(context: Context, line: String) {
-        AppLogger.i(TAG, line)
-        com.baba.callvault.system.storage.DriveCopyJournal.record(context, "transcription: $line")
+    private fun journal(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
+        com.baba.callvault.system.storage.DriveCopyJournal.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PREFIXED, Arg.line(line)))
     }
 
     /**
@@ -472,7 +476,7 @@ object TranscriptionScheduler {
         if (displayName == null) return
         val old = runCatching { RenameForwarding.withNamesForwardingTo(context, listOf(displayName)) - displayName }.getOrDefault(emptySet())
         old.forEach { WorkManager.getInstance(context).cancelUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + it) }
-        if (old.isNotEmpty()) journal(context, "a tap queued under an older name of the same recording was replaced by a new request")
+        if (old.isNotEmpty()) journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_TAP_REPLACED_OLDER_NAME))
     }
 
     /** A new request for [displayName] replaces its parked run: the same call must not be transcribed twice. */
@@ -480,7 +484,7 @@ object TranscriptionScheduler {
         val parked = TranscriptionParking.all(context).firstOrNull { it.displayName == displayName && displayName != null } ?: return
         TranscriptionParking.clear(context, parked.key)
         runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
-        journal(context, "a parked run was replaced by a new request for the same recording")
+        journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_REPLACED))
     }
 
     /**
@@ -524,7 +528,7 @@ object TranscriptionScheduler {
             if (parked.displayName != null && RecordingCatalog.contains(context, parked.displayName) == false) {
                 TranscriptionParking.clear(context, parked.key)
                 runCatching { workManager.cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
-                journal(context, "a parked cloud run was dropped: its recording is gone")
+                journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_DROPPED_GONE))
                 return@forEach
             }
             val states = runCatching {
@@ -534,7 +538,7 @@ object TranscriptionScheduler {
             enqueueParked(context, parked)
             requeued++
         }
-        if (requeued > 0) journal(context, "re-queued $requeued parked cloud run(s) under the current network rule")
+        if (requeued > 0) journal(context, SafeLine.of(LibraryLines.TRANSCRIPTION_PARKED_REQUEUED, Arg.count(requeued)))
         return requeued
     }
 
