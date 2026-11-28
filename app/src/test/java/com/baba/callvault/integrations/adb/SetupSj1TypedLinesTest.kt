@@ -134,7 +134,7 @@ class SetupSj1TypedLinesTest {
         val file = File(app.cacheDir, "wrong-server.jar").also { it.writeText("not the scrcpy server") }
         assertFalse(ServerExtractor.verifyServerHash(file))
         val line = journal().lines().single { it.contains("SHA-256 mismatch") }
-        assertTrue(line, Regex("""SHA-256 mismatch: expected=([0-9a-f]{10}|\?) actual=[0-9a-f]{10}$""").containsMatchIn(line))
+        assertTrue(line, Regex("""SHA-256 mismatch: expected=([0-9a-f]{5}:[0-9a-f]{5}|\?) actual=[0-9a-f]{5}:[0-9a-f]{5}$""").containsMatchIn(line))
     }
 
     // ---- mDNS ----

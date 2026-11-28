@@ -153,8 +153,8 @@ internal object ArgText {
     private const val BUILD_MAX = 40
     private const val DIGEST_BYTES = 32
     private const val DIGEST_HEX = 10
-    private val BUILD_FORM = Regex("[A-Za-z0-9 :_+?-]{1,$BUILD_MAX}")
-    private val DIGEST_FORM = Regex("[0-9a-f]{${DIGEST_HEX / 2}}:[0-9a-f]{${DIGEST_HEX / 2}}")
+    private val BUILD_FORM = Regex("[A-Za-z0-9 :_+?-]{1,40}")
+    private val DIGEST_FORM = Regex("[0-9a-f]{5}:[0-9a-f]{5}")
     private val BUILD_FIELDS = setOf("MODEL", "ID", "DISPLAY")
 
     /**
