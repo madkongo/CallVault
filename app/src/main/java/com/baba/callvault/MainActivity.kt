@@ -138,7 +138,7 @@ class MainActivity : AppCompatActivity() {
             when (appLockUi(lockEnabled, isUnlocked, promptDismissed)) {
                 AppLockUi.APP -> when (val gate = schemaGate) {
                     NewerDataGate.State.Checking -> Unit
-                    is NewerDataGate.State.Newer -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
+                    is NewerDataGate.State.Card -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
                     NewerDataGate.State.Usable -> appState.SaveableStateProvider(APP_STATE_KEY) {
                     AppNavigationScreen(
                         notificationDestination = notificationDestination,

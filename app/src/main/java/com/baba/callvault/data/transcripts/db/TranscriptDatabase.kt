@@ -425,9 +425,15 @@ abstract class TranscriptDatabase : RoomDatabase() {
             }
         }
 
-        /** [get], or null when the file is newer than this build (the guard has already logged it). For callers that skip. */
+        /** [get], or null when the file is refused (newer than this build, or held; the guard has already logged it). For callers that skip. */
         fun getOrNull(context: Context): TranscriptDatabase? =
-            if (SchemaGuard.isNewer(context, SchemaGuard.Db.TRANSCRIPTS)) null else get(context)
+            if (SchemaGuard.isRefused(context, SchemaGuard.Db.TRANSCRIPTS)) null else get(context)
+
+        /**
+         * Runs [block] only while this process has no instance (so no connection) of this database, holding the lock `get()` builds
+         * one under: nothing can open the files while [block] moves them (G17-C restore). Null when an instance exists.
+         */
+        internal fun <T> whileClosed(block: () -> T): T? = synchronized(this) { if (INSTANCE != null) null else block() }
 
         /**
          * The one builder configuration, so a test opens a file exactly as the app does. No destructive fallback (class KDoc), and the

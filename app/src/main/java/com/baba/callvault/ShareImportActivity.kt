@@ -117,7 +117,7 @@ class ShareImportActivity : AppCompatActivity() {
             when (appLockUi(AppLock.isEnabled(this), isUnlocked, promptDismissed)) {
                 AppLockUi.APP -> when (val gate = schemaGate) {
                     NewerDataGate.State.Checking -> Unit
-                    is NewerDataGate.State.Newer -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
+                    is NewerDataGate.State.Card -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
                     NewerDataGate.State.Usable -> CallVaultTheme(
                     darkTheme = darkTheme,
                     dynamicColor = preferences.isDynamicColorEnabled(),

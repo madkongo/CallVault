@@ -9,6 +9,7 @@
 package com.baba.callvault.ui.common
 
 import android.content.Context
+import com.baba.callvault.data.DataRestore
 import com.baba.callvault.data.LastRunVersion
 import com.baba.callvault.data.SchemaGuard
 import com.baba.callvault.utils.runCatchingSuspend
@@ -26,14 +27,35 @@ object NewerDataGate {
         /** Still reading (one read-only open per database, once per process). The window background shows meanwhile. */
         data object Checking : State
         data object Usable : State
-        data class Newer(val dbs: Map<SchemaGuard.Db, SchemaGuard.Verdict.Newer>, val savedBy: String?) : State
+
+        /** Every state that draws a card instead of the app. */
+        sealed interface Card : State
+
+        data class Newer(val dbs: Map<SchemaGuard.Db, SchemaGuard.Verdict.Newer>, val savedBy: String?) : Card
+
+        /** r2 M2/M3: a database is HELD (an interrupted step, or it could not be opened). Refused and kept, never a crash. */
+        data class Held(val dbs: Set<SchemaGuard.Db>) : Card
+
+        /** The restore path: data put aside earlier that this build can read. [corrupt]: one was set aside because it was damaged. */
+        data class Offer(val offers: List<DataRestore.Offer>, val corrupt: Boolean) : Card
     }
 
-    /** The verdict on IO. [savedBy] defaults to the newest CallVault that ever opened the data ([LastRunVersion]). */
+    /**
+     * The verdict on IO. A database the pre-read could not judge is opened for real first (r2 M3, [SchemaGuard.settle]), so a newer
+     * file the pre-read missed shows this card on every launch instead of crashing a screen. [savedBy] defaults to the newest
+     * CallVault that ever opened the data ([LastRunVersion]).
+     */
     suspend fun read(context: Context, savedBy: String? = null): State = withContext(Dispatchers.IO) {
         val app = context.applicationContext
-        val newer = runCatchingSuspend { SchemaGuard.newer(app) }.getOrDefault(emptyMap())
-        stateOf(newer, savedBy ?: if (newer.isEmpty()) null else LastRunVersion.name(app))
+        val refused = runCatchingSuspend { SchemaGuard.refused(app) }.getOrDefault(emptyMap())
+        val held = refused.filterValues { it is SchemaGuard.Verdict.Held }.keys
+        if (held.isNotEmpty()) return@withContext State.Held(held)
+        val newer = refused.mapNotNull { (db, v) -> (v as? SchemaGuard.Verdict.Newer)?.let { db to it } }.toMap()
+        if (newer.isNotEmpty()) return@withContext stateOf(newer, savedBy ?: LastRunVersion.name(app))
+        val offers = runCatchingSuspend { DataRestore.offers(app) }.getOrDefault(emptyList())
+        if (offers.isEmpty()) return@withContext State.Usable
+        val untold = runCatchingSuspend { DataRestore.untoldCorrupt(app) }.getOrDefault(emptySet())
+        State.Offer(offers, corrupt = offers.any { it.base in untold })
     }
 
     fun stateOf(newer: Map<SchemaGuard.Db, SchemaGuard.Verdict.Newer>, savedBy: String?): State =

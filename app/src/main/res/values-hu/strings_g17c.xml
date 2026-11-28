@@ -14,7 +14,23 @@
     <string name="newer_data_notif_text">Régebbi, mint a mentett adataid. Semmi sem törlődött. Koppints, hogy lásd, mi a teendő.</string>
     <string name="newer_data_set_aside">Ezek az adatok félretétele és új könyvtár kezdése</string>
     <string name="newer_data_set_aside_title">Félreteszed ezeket az adatokat?</string>
-    <string name="newer_data_set_aside_body">Azokat az adatokat, amelyeket ez a verzió nem tud olvasni, új néven félreteszi a CallVault tárhelyén. Semmi sem törlődik. Attól függően, melyik rész újabb, ez elrejti a jegyzeteidet, csillagaidat, címkéidet, átiratokat, összefoglalókat és az egyesítési adatokat. A CallVault ezután új könyvtárat kezd, és újra listázza a mappád felvételeit.\n\nA régi adatok visszaszerzéséhez egy újabb CallVault kell, amely felajánlja a visszaállításukat; ilyen még nincs. Addig megmaradnak, amíg nem törlöd a CallVault tárhelyét és nem távolítod el az alkalmazást.</string>
+    <string name="newer_data_set_aside_body">Azokat az adatokat, amelyeket ez a verzió nem tud olvasni, új néven félreteszi a CallVault tárhelyén. Semmi sem törlődik. Attól függően, melyik rész újabb, ez elrejti a jegyzeteidet, csillagaidat, címkéidet, átiratokat, összefoglalókat és az egyesítési adatokat. A CallVault ezután új könyvtárat kezd, és újra listázza a mappád felvételeit.\n\nA visszaszerzéshez nyiss meg egy CallVaultot, amely el tudja olvasni őket: induláskor felajánlja az adatok visszahozását. Addig megmaradnak, amíg nem törlöd a CallVault tárhelyét és nem távolítod el az alkalmazást.</string>
     <string name="newer_data_set_aside_confirm">Félreteszem</string>
     <string name="newer_data_set_aside_failed">Az adatokat még nem sikerült félretenni. Semmi sem törlődött. Küldj jelentést, hogy lássuk, miért.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">A CallVault megállt, mielőtt megnyitotta volna a könyvtáradat</string>
+    <string name="newer_data_held_body">A CallVault nem tudta biztonságosan megnyitni a könyvtárát, ezért a fájlokat pontosan úgy hagyta, ahogy vannak. Semmi sem törlődött. Próbáld újra, vagy küldj jelentést, hogy lássuk, miért.</string>
+    <string name="aside_offer_title">A korábban félretett adatok visszahozhatók</string>
+    <string name="aside_offer_body">Visszahozáskor a most használt könyvtár előbb új néven félrekerül, így semmi sem törlődik.</string>
+    <string name="aside_corrupt_title">A CallVault új könyvtárat kezdett</string>
+    <string name="aside_corrupt_body">Az Android sérültnek jelezte a könyvtárfájlt, ezért a CallVault új néven félretette, és újat kezdett. Semmi sem törlődött. A mappádban lévő felvételek újra megjelennek a listában. Ha a jelzés téves volt, visszahozhatod a régi könyvtárat.</string>
+    <string name="aside_corrupt_notif_text">A könyvtárfájlt sérültnek jelezték, és félrekerült. Semmi sem törlődött. Koppints a részletekért.</string>
+    <string name="aside_bring_back">A(z) %1$s napon félretett adatok visszahozása</string>
+    <string name="aside_part_recordings">Felvétellista: egyesítések, várakozó törlések és javítások</string>
+    <string name="aside_part_transcripts">Jegyzetek, csillagok, címkék, átiratok és összefoglalók</string>
+    <string name="aside_restore_confirm_body">A most használt könyvtár előbb új néven félrekerül, és a(z) %1$s napon félretett adatok lépnek a helyére. Semmi sem törlődik, és ugyanígy visszacserélheted.</string>
+    <string name="aside_restore_confirm">Visszahozás</string>
+    <string name="aside_restore_done">Az adatok visszakerültek.</string>
+    <string name="aside_restore_later">A CallVault következő indulásakor kerülnek vissza, például a telefon újraindítása után. Semmi sem törlődött.</string>
+    <string name="aside_restore_failed">Az adatokat nem sikerült visszahozni. Semmi sem törlődött. Küldj jelentést, hogy lássuk, miért.</string>
 </resources>

@@ -13,7 +13,23 @@
     <string name="newer_data_notif_text">It is older than your saved data. Nothing was deleted. Tap to see what to do.</string>
     <string name="newer_data_set_aside">Put this data aside and start a new library</string>
     <string name="newer_data_set_aside_title">Put this data aside?</string>
-    <string name="newer_data_set_aside_body">The data this version can\'t read is moved aside under a new name inside CallVault\'s storage. Nothing is deleted. Depending on which part is newer, that hides your notes, stars, tags, transcripts, summaries and merge details. CallVault then starts a new library and lists the recordings in your folder again.\n\nGetting the old data back needs a newer CallVault that offers to restore it, which is not available yet. Until then it stays kept as long as you don\'t clear CallVault\'s storage or uninstall it.</string>
+    <string name="newer_data_set_aside_body">The data this version can\'t read is moved aside under a new name inside CallVault\'s storage. Nothing is deleted. Depending on which part is newer, that hides your notes, stars, tags, transcripts, summaries and merge details. CallVault then starts a new library and lists the recordings in your folder again.\n\nTo get it back, open a CallVault that can read it: it offers to bring the data back when it starts. Until then it stays kept as long as you don\'t clear CallVault\'s storage or uninstall it.</string>
     <string name="newer_data_set_aside_confirm">Put it aside</string>
     <string name="newer_data_set_aside_failed">The data could not be put aside yet. Nothing was deleted. Send a report so we can see why.</string>
+    <!-- rf/g17c round 2: the held card, the restore path and the damaged-library set-aside. -->
+    <string name="newer_data_held_title">CallVault stopped before opening your library</string>
+    <string name="newer_data_held_body">CallVault could not open its library safely, so it left the files exactly as they are. Nothing was deleted. Try again, or send a report so we can see why.</string>
+    <string name="aside_offer_title">Data put aside earlier can be brought back</string>
+    <string name="aside_offer_body">Bringing it back first puts the library in use now aside under a new name, so nothing is deleted.</string>
+    <string name="aside_corrupt_title">CallVault started a new library</string>
+    <string name="aside_corrupt_body">Android reported the library file as damaged, so CallVault put it aside under a new name and started a new one. Nothing was deleted. The recordings in your folder are listed again. If the report was wrong, you can bring the old library back.</string>
+    <string name="aside_corrupt_notif_text">Its library file was reported damaged and was put aside. Nothing was deleted. Tap to see more.</string>
+    <string name="aside_bring_back">Bring back the data put aside on %1$s</string>
+    <string name="aside_part_recordings">Recordings list: merges, waiting deletes and repairs</string>
+    <string name="aside_part_transcripts">Notes, stars, tags, transcripts and summaries</string>
+    <string name="aside_restore_confirm_body">The library in use now is put aside under a new name first, and the data put aside on %1$s takes its place. Nothing is deleted, and you can swap back the same way.</string>
+    <string name="aside_restore_confirm">Bring it back</string>
+    <string name="aside_restore_done">The data is back.</string>
+    <string name="aside_restore_later">It comes back the next time CallVault starts, for example after the phone restarts. Nothing was deleted.</string>
+    <string name="aside_restore_failed">The data could not be brought back. Nothing was deleted. Send a report so we can see why.</string>
 </resources>

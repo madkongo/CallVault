@@ -14,7 +14,23 @@
     <string name="newer_data_notif_text">È più vecchio dei tuoi dati salvati. Non è stato eliminato nulla. Tocca per vedere cosa fare.</string>
     <string name="newer_data_set_aside">Metti da parte questi dati e inizia una nuova libreria</string>
     <string name="newer_data_set_aside_title">Mettere da parte questi dati?</string>
-    <string name="newer_data_set_aside_body">I dati che questa versione non può leggere vengono messi da parte con un nuovo nome nella memoria di CallVault. Non viene eliminato nulla. A seconda della parte più recente, vengono nascosti note, stelle, tag, trascrizioni, riepiloghi e dati di unione. CallVault inizia poi una nuova libreria ed elenca di nuovo le registrazioni della tua cartella.\n\nRecuperare i vecchi dati richiede un CallVault più recente che offra di ripristinarli, e non esiste ancora. Fino ad allora restano conservati finché non cancelli la memoria di CallVault e non lo disinstalli.</string>
+    <string name="newer_data_set_aside_body">I dati che questa versione non può leggere vengono messi da parte con un nuovo nome nella memoria di CallVault. Non viene eliminato nulla. A seconda della parte più recente, vengono nascosti note, stelle, tag, trascrizioni, riepiloghi e dati di unione. CallVault inizia poi una nuova libreria ed elenca di nuovo le registrazioni della tua cartella.\n\nPer recuperarli, apri un CallVault in grado di leggerli: all\'avvio offre di riportarli indietro. Fino ad allora restano conservati finché non cancelli la memoria di CallVault e non lo disinstalli.</string>
     <string name="newer_data_set_aside_confirm">Mettili da parte</string>
     <string name="newer_data_set_aside_failed">Non è stato ancora possibile mettere da parte i dati. Non è stato eliminato nulla. Invia un rapporto così vediamo perché.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault si è fermato prima di aprire la tua libreria</string>
+    <string name="newer_data_held_body">CallVault non è riuscito ad aprire la sua libreria in modo sicuro, quindi ha lasciato i file esattamente come sono. Non è stato eliminato nulla. Riprova o invia un rapporto così vediamo perché.</string>
+    <string name="aside_offer_title">I dati messi da parte in precedenza possono essere recuperati</string>
+    <string name="aside_offer_body">Per recuperarli, la libreria in uso ora viene prima messa da parte con un nuovo nome, quindi non viene eliminato nulla.</string>
+    <string name="aside_corrupt_title">CallVault ha iniziato una nuova libreria</string>
+    <string name="aside_corrupt_body">Android ha segnalato il file della libreria come danneggiato, quindi CallVault lo ha messo da parte con un nuovo nome e ne ha iniziato uno nuovo. Non è stato eliminato nulla. Le registrazioni nella tua cartella vengono elencate di nuovo. Se la segnalazione era sbagliata, puoi recuperare la vecchia libreria.</string>
+    <string name="aside_corrupt_notif_text">Il file della libreria è stato segnalato come danneggiato ed è stato messo da parte. Non è stato eliminato nulla. Tocca per saperne di più.</string>
+    <string name="aside_bring_back">Recupera i dati messi da parte il %1$s</string>
+    <string name="aside_part_recordings">Elenco registrazioni: unioni, eliminazioni in attesa e riparazioni</string>
+    <string name="aside_part_transcripts">Note, stelle, tag, trascrizioni e riassunti</string>
+    <string name="aside_restore_confirm_body">La libreria in uso ora viene prima messa da parte con un nuovo nome, e i dati messi da parte il %1$s prendono il suo posto. Non viene eliminato nulla e puoi tornare indietro allo stesso modo.</string>
+    <string name="aside_restore_confirm">Recupera</string>
+    <string name="aside_restore_done">I dati sono tornati.</string>
+    <string name="aside_restore_later">Torneranno al prossimo avvio di CallVault, ad esempio dopo il riavvio del telefono. Non è stato eliminato nulla.</string>
+    <string name="aside_restore_failed">Non è stato possibile recuperare i dati. Non è stato eliminato nulla. Invia un rapporto così vediamo perché.</string>
 </resources>

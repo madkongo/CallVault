@@ -14,7 +14,23 @@
     <string name="newer_data_notif_text">它比你儲存的資料舊。沒有刪除任何內容。輕觸查看該怎麼做。</string>
     <string name="newer_data_set_aside">將這些資料移到一旁並開始新的資料庫</string>
     <string name="newer_data_set_aside_title">將這些資料移到一旁？</string>
-    <string name="newer_data_set_aside_body">此版本無法讀取的資料會以新名稱移到 CallVault 儲存空間中的一旁。不會刪除任何內容。視哪一部分較新而定，這會隱藏你的筆記、星號、標籤、轉錄、摘要和合併資訊。之後 CallVault 會開始新的資料庫，並重新列出你資料夾中的錄音。\n\n要找回舊資料，需要一個提供還原功能的較新 CallVault，目前還沒有。在此之前，只要你不清除 CallVault 的儲存空間也不解除安裝，這些資料都會保留。</string>
+    <string name="newer_data_set_aside_body">此版本無法讀取的資料會以新名稱移到 CallVault 儲存空間中的一旁。不會刪除任何內容。視哪一部分較新而定，這會隱藏你的筆記、星號、標籤、轉錄、摘要和合併資訊。之後 CallVault 會開始新的資料庫，並重新列出你資料夾中的錄音。\n\n要找回它，請開啟一個能讀取它的 CallVault：它在啟動時會提出找回這些資料。在此之前，只要你不清除 CallVault 的儲存空間也不解除安裝，這些資料都會保留。</string>
     <string name="newer_data_set_aside_confirm">移到一旁</string>
     <string name="newer_data_set_aside_failed">暫時無法將資料移到一旁。沒有刪除任何內容。請傳送報告，讓我們查明原因。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault 在開啟你的資料庫之前停了下來</string>
+    <string name="newer_data_held_body">CallVault 無法安全地開啟它的資料庫，因此保留了檔案的原樣。沒有刪除任何內容。請再試一次，或傳送報告，讓我們查明原因。</string>
+    <string name="aside_offer_title">之前移到一旁的資料可以找回</string>
+    <string name="aside_offer_body">找回時，會先把現在使用的資料庫以新名稱移到一旁，因此不會刪除任何內容。</string>
+    <string name="aside_corrupt_title">CallVault 已開始一個新的資料庫</string>
+    <string name="aside_corrupt_body">Android 回報資料庫檔案已損壞，因此 CallVault 將其以新名稱移到一旁，並開始了一個新的。沒有刪除任何內容。你資料夾中的錄音會重新列出。如果該回報有誤，你可以找回舊的資料庫。</string>
+    <string name="aside_corrupt_notif_text">資料庫檔案被回報為已損壞，已移到一旁。沒有刪除任何內容。輕觸查看詳情。</string>
+    <string name="aside_bring_back">找回於 %1$s 移到一旁的資料</string>
+    <string name="aside_part_recordings">錄音清單：合併、待刪除和修復</string>
+    <string name="aside_part_transcripts">筆記、星號、標籤、逐字稿和摘要</string>
+    <string name="aside_restore_confirm_body">現在使用的資料庫會先以新名稱移到一旁，由 %1$s 移到一旁的資料取而代之。不會刪除任何內容，你也可以用同樣的方式換回來。</string>
+    <string name="aside_restore_confirm">找回</string>
+    <string name="aside_restore_done">資料已找回。</string>
+    <string name="aside_restore_later">資料會在 CallVault 下次啟動時找回，例如在手機重新啟動之後。沒有刪除任何內容。</string>
+    <string name="aside_restore_failed">無法找回資料。沒有刪除任何內容。請傳送報告，讓我們查明原因。</string>
 </resources>

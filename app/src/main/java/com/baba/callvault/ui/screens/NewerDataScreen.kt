@@ -44,20 +44,25 @@ import com.baba.callvault.ui.common.NewerDataGate
  * writing), calls are still recorded to the folder (the publishers keep running), and the newer build shows everything again (the
  * file is intact).
  *
+ * HELD (r2 M2/M3) draws the same card with its own words: the files were left exactly as they are; "Try again" reads them again.
+ *
  * The way out when the newer build cannot be had again is the user's own tap: "Put this data aside and start a new library", behind
  * a confirm that says what is hidden and how it could come back. Stateless apart from the dialog flag (saveable); the work runs in
  * the activity, never in this composition's scope.
  */
 @Composable
 fun NewerDataScreen(
-    state: NewerDataGate.State.Newer,
+    state: NewerDataGate.State.Card,
     isPreparingReport: Boolean,
     isSettingAside: Boolean,
     onOpenReleases: () -> Unit,
     onCheckForUpdates: () -> Unit,
+    onTryAgain: () -> Unit,
     onSendReport: () -> Unit,
     onSetAside: (Set<SchemaGuard.Db>) -> Unit,
 ) {
+    val held = state as? NewerDataGate.State.Held
+    val dbs: Set<SchemaGuard.Db> = held?.dbs ?: (state as? NewerDataGate.State.Newer)?.dbs?.keys.orEmpty()
     // Pinned (Q9): the confirm acts on exactly the databases it was opened for, by name, and survives a rotation.
     var confirmingFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
     Surface(modifier = Modifier.fillMaxSize().testTag("newer_data_card"), color = MaterialTheme.colorScheme.background) {
@@ -65,19 +70,28 @@ fun NewerDataScreen(
             modifier = Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.newer_data_title), style = MaterialTheme.typography.headlineSmall)
+            val newer = state as? NewerDataGate.State.Newer
+            Text(stringResource(if (held != null) R.string.newer_data_held_title else R.string.newer_data_title), style = MaterialTheme.typography.headlineSmall)
             Text(
-                text = state.savedBy?.let { stringResource(R.string.newer_data_body, it) } ?: stringResource(R.string.newer_data_body_no_version),
+                text = when {
+                    held != null -> stringResource(R.string.newer_data_held_body)
+                    newer?.savedBy != null -> stringResource(R.string.newer_data_body, newer.savedBy)
+                    else -> stringResource(R.string.newer_data_body_no_version)
+                },
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onOpenReleases, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.newer_data_releases)) }
-            OutlinedButton(onClick = onCheckForUpdates, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.newer_data_check)) }
+            if (held != null) {
+                Button(onClick = onTryAgain, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.unrepaired_action_retry)) }
+            } else {
+                Button(onClick = onOpenReleases, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.newer_data_releases)) }
+                OutlinedButton(onClick = onCheckForUpdates, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.newer_data_check)) }
+            }
             OutlinedButton(onClick = onSendReport, enabled = !isPreparingReport, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (isPreparingReport) R.string.setup_report_preparing else R.string.newer_data_report))
             }
             Spacer(Modifier.height(16.dp))
-            TextButton(onClick = { confirmingFor = state.dbs.keys.map { it.name } }, enabled = !isSettingAside, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { confirmingFor = dbs.map { it.name } }, enabled = !isSettingAside, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.newer_data_set_aside))
             }
         }
