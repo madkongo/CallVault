@@ -42,13 +42,10 @@ main/services/boot/AdbConnectionService.kt
 main/services/boot/BootReceiver.kt
 main/services/call/CallSessionManager.kt
 main/services/call/PhoneStateReceiver.kt
-main/services/recording/aftercall/AfterCallDecision.kt
-main/services/recording/aftercall/AfterCallWork.kt
 main/services/recording/AppCallMissWatch.kt
 main/services/recording/AppPauseWatch.kt
 main/services/recording/AudioRecordingEngine.kt
 main/services/recording/CallHoldProbe.kt
-main/services/recording/CarrierAnswerAbort.kt
 main/services/recording/DaemonKeepAliveService.kt
 main/services/recording/handoff/HandoffReceiver.kt
 main/services/recording/KeepAliveBackupAlarm.kt
@@ -62,7 +59,6 @@ main/services/recording/OrphanRecorderSession.kt
 main/services/recording/OtherRecorders.kt
 main/services/recording/PostStartWork.kt
 main/services/recording/RecordingForegroundService.kt
-main/services/recording/RecordingNotificationHelper.kt
 main/services/recording/ScrcpyLevelDecode.kt
 main/services/recording/ShizukuDownDiagnosis.kt
 main/services/recording/ShizukuWifiApproval.kt
@@ -97,8 +93,6 @@ main/system/storage/DriveCatchUpWorker.kt
 main/system/storage/DriveCopyHandler.kt
 main/system/storage/DurableKeep.kt
 main/system/storage/FolderProtection.kt
-main/system/storage/FreeSpaceMonitor.kt
-main/system/storage/InCallSpaceWatch.kt
 main/system/storage/RecordingFolderCheck.kt
 main/system/storage/repair/CutOffRepairRunner.kt
 main/system/storage/repair/CutOffRepairWorker.kt
