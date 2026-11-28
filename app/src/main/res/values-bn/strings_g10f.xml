@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">ট্রান্সক্রিপশন এখনও চালানো যাচ্ছে না: স্পিচ মডেলের ডাউনলোড Wi-Fi-এর অপেক্ষায়। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">ট্রান্সক্রিপশন এখনও চালানো যাচ্ছে না: স্পিচ মডেলের ডাউনলোড বারবার ব্যর্থ হচ্ছে এবং আবার চেষ্টা করা হচ্ছে। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">%1$s আবার ট্রান্সক্রাইব করা ব্যর্থ হয়েছে, এবং আগের ট্রান্সক্রিপ্ট ফিরিয়ে আনা যায়নি। আপনি ট্রান্সক্রিপ্ট থেকে আবার ট্রান্সক্রাইব করতে পারেন।</string>
 </resources>

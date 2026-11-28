@@ -124,6 +124,10 @@ class TranscriptionRunner(
     internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
+    /** Puts a redo's kept transcript back (true when there was one). A test seam, so a failing write can be shown (G10-F r4). */
+    @androidx.annotation.VisibleForTesting
+    internal var restoreBackup: suspend (String) -> Boolean = { name -> TranscribeAgainBackup.restore(context, dao, name) }
+
     /** The FAILED mark of a tap that found the call only in Drive (G10-F r2). A test seam, so a failing write can be shown. */
     @androidx.annotation.VisibleForTesting
     internal var driveOnlyMark: suspend (String, String, String?) -> Unit = { name, modelId, language ->
@@ -277,7 +281,14 @@ class TranscriptionRunner(
         val uri = row?.localUri?.toUri() ?: run {
             // Deleted between being queued and being reached, or only in Drive (the runner never downloads). A
             // "transcribe again" (#72) gets its finished row back rather than sitting queued.
-            val previousKept = TranscribeAgainBackup.restore(context, dao, displayName)
+            // Guarded (r4): a restore whose write fails must not end the run untold; it is then not "kept".
+            var restoreFailed = false
+            val previousKept = runCatchingSuspend { restoreBackup(displayName) }.getOrElse {
+                restoreFailed = true
+                val failureClass = it.javaClass.simpleName
+                CallEndLog.record(context, "transcription: the earlier transcript could not be put back ($failureClass) (${CallEndLog.safeName(displayName)})")
+                false
+            }
             val line = if (row == null) RunnerSkipLines.GONE else RunnerSkipLines.DRIVE_ONLY
             CallEndLog.record(context, "transcription $line (${CallEndLog.safeName(displayName)})")
             // G10-F r2 (G-M3): a tap is the user waiting for words. Only in Drive, it fails visibly with its cause (F2 will download
@@ -285,11 +296,18 @@ class TranscriptionRunner(
             if (row != null && token.kind == RunKind.TAP) {
                 withContext(NonCancellable) {
                     // Guarded (r3 L4): a failed write still tells the user; the row then keeps what it had.
-                    if (!previousKept) runCatchingSuspend { driveOnlyMark(displayName, modelId, language) }.onFailure {
+                    if (!previousKept && !restoreFailed) runCatchingSuspend { driveOnlyMark(displayName, modelId, language) }.onFailure {
                         val failureClass = it.javaClass.simpleName
                         CallEndLog.record(context, "transcription: the Drive-only failure could not be stored ($failureClass) (${CallEndLog.safeName(displayName)})")
                     }
-                    announce(displayName, if (previousKept) TranscriptNotice.Outcome.FailedPreviousKept else TranscriptNotice.Outcome.Failed)
+                    announce(
+                        displayName,
+                        when {
+                            restoreFailed -> TranscriptNotice.Outcome.FailedPreviousNotRestored
+                            previousKept -> TranscriptNotice.Outcome.FailedPreviousKept
+                            else -> TranscriptNotice.Outcome.Failed
+                        },
+                    )
                 }
             }
             return false

@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">Η μεταγραφή δεν μπορεί ακόμα να εκτελεστεί: η λήψη του μοντέλου ομιλίας περιμένει Wi-Fi. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">Η μεταγραφή δεν μπορεί ακόμα να εκτελεστεί: η λήψη του μοντέλου ομιλίας αποτυγχάνει συνεχώς και επαναλαμβάνεται. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Η νέα μεταγραφή του %1$s απέτυχε και η προηγούμενη μεταγραφή δεν μπόρεσε να επανέλθει. Μπορείτε να τη μεταγράψετε ξανά από τις Μεταγραφές.</string>
 </resources>

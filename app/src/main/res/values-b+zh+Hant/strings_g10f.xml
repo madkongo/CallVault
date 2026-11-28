@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">暫時無法轉錄：語音模型的下載正在等待 Wi-Fi。這段期間移到只存於 Drive 的通話不會自動轉錄。</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">暫時無法轉錄：語音模型下載一直失敗，正在重試。這段期間移到只存於 Drive 的通話不會自動轉錄。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">重新轉錄 %1$s 失敗，而且無法還原先前的轉錄。你可以在「轉錄」中再轉錄一次。</string>
 </resources>

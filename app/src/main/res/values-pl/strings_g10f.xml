@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">Transkrypcja nie może jeszcze działać: pobieranie modelu mowy czeka na Wi-Fi. Połączenia przeniesione w tym czasie tylko na Dysk nie są transkrybowane automatycznie.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">Transkrypcja nie może jeszcze działać: pobieranie modelu mowy ciągle się nie udaje i jest ponawiane. Połączenia przeniesione w tym czasie tylko na Dysk nie są transkrybowane automatycznie.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Ponowna transkrypcja %1$s nie powiodła się, a wcześniejszej transkrypcji nie udało się przywrócić. Możesz ją ponownie transkrybować w Transkrypcjach.</string>
 </resources>

@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">Transkription kann noch nicht laufen: Der Download des Sprachmodells wartet auf WLAN. Anrufe, die inzwischen nur noch in Drive liegen, werden nicht automatisch transkribiert.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">Transkription kann noch nicht laufen: Der Download des Sprachmodells schlägt immer wieder fehl und wird erneut versucht. Anrufe, die inzwischen nur noch in Drive liegen, werden nicht automatisch transkribiert.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Die erneute Transkription von %1$s ist fehlgeschlagen, und die frühere Transkription konnte nicht wiederhergestellt werden. Du kannst sie unter Transkripte erneut transkribieren.</string>
 </resources>

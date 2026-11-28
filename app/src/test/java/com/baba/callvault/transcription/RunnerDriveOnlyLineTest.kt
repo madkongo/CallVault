@@ -101,6 +101,19 @@ class RunnerDriveOnlyLineTest {
     }
 
     @Test
+    fun `a Drive-only redo whose restore write fails is still announced, as not restored (r4 L)`() = runBlocking {
+        RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        RenameForwarding.catalogContains = { _, _ -> true }
+        val told = mutableListOf<TranscriptNotice.Outcome>()
+        val runner = TranscriptionRunner(context, onFinished = { _, outcome -> told += outcome }) { _, _, _, _, _, _, _ -> error("must not decode") }
+        runner.restoreBackup = { throw IllegalStateException("disk I/O error") }
+
+        assertFalse(runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.TAP)))
+
+        assertEquals(listOf(TranscriptNotice.Outcome.FailedPreviousNotRestored), told)
+    }
+
+    @Test
     fun `an unattended run on a Drive-only recording only skips, and writes no failure`() = runBlocking {
         RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         RenameForwarding.catalogContains = { _, _ -> true }

@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">La transcription ne peut pas encore s’exécuter : le téléchargement du modèle vocal attend le Wi-Fi. Les appels déplacés entre-temps vers Drive uniquement ne sont pas transcrits automatiquement.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">La transcription ne peut pas encore s’exécuter : le téléchargement du modèle vocal échoue sans cesse et est relancé. Les appels déplacés entre-temps vers Drive uniquement ne sont pas transcrits automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">La nouvelle transcription de %1$s a échoué, et la transcription précédente n’a pas pu être rétablie. Vous pouvez la relancer depuis Transcriptions.</string>
 </resources>

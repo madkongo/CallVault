@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">رونویسی هنوز اجرا نمی‌شود: دانلود مدل گفتار منتظر Wi-Fi است. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">رونویسی هنوز اجرا نمی‌شود: دانلود مدل گفتار مدام ناموفق است و دوباره امتحان می‌شود. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">رونویسی دوبارهٔ %1$s ناموفق بود و رونویسی قبلی بازگردانده نشد. می‌توانید آن را از بخش رونویسی‌ها دوباره رونویسی کنید.</string>
 </resources>

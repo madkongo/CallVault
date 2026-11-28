@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">Розшифрування поки не може працювати: завантаження мовної моделі чекає на Wi-Fi. Дзвінки, перенесені тим часом лише на Диск, не розшифровуються автоматично.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">Розшифрування поки не може працювати: завантаження мовної моделі постійно не вдається й повторюється. Дзвінки, перенесені тим часом лише на Диск, не розшифровуються автоматично.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Повторне розшифрування %1$s не вдалося, а попереднє розшифрування не вдалося відновити. Його можна розшифрувати знову в розділі «Розшифрування».</string>
 </resources>

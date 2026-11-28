@@ -107,6 +107,7 @@ object TranscriptNotifier {
             TranscriptNotice.Outcome.StoredAndAudioDeleted -> stored(context, displayName, label, true)
             TranscriptNotice.Outcome.Failed -> failed(context, displayName, label)
             TranscriptNotice.Outcome.FailedPreviousKept -> failed(context, displayName, label, previousKept = true)
+            TranscriptNotice.Outcome.FailedPreviousNotRestored -> failed(context, displayName, label, previousLost = true)
             TranscriptNotice.Outcome.FailedNoSpeech -> failed(context, displayName, label, noSpeech = true)
         }
     }
@@ -151,6 +152,8 @@ object TranscriptNotifier {
         label: String,
         previousKept: Boolean = false,
         noSpeech: Boolean = false,
+        /** A redo failed and its earlier transcript could not be put back (G10-F r4): never told as kept. */
+        previousLost: Boolean = false,
     ) {
         val shade = TranscriptNotice.after(read(context, ID_FAILED), displayName)
         val one = shade.displayName
@@ -170,6 +173,8 @@ object TranscriptNotifier {
             },
             text = if (one == null) {
                 LocalizedContext.of(context).getString(R.string.transcript_notice_failed_many_text)
+            } else if (previousLost) {
+                LocalizedContext.of(context).getString(R.string.transcript_notice_failed_not_restored_text, label)
             } else if (previousKept) {
                 // "Tap to try again" would be wrong: nothing is waiting to be retried, the old text is back.
                 LocalizedContext.of(context).getString(R.string.transcript_notice_failed_kept_text, label)

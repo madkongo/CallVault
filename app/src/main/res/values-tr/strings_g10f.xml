@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">Transkripsiyon henüz çalışamıyor: konuşma modelinin indirmesi Wi-Fi bekliyor. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">Transkripsiyon henüz çalışamıyor: konuşma modelinin indirmesi sürekli başarısız oluyor ve yeniden deneniyor. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">%1$s yeniden yazıya dökülemedi ve önceki transkripsiyon geri yüklenemedi. Transkripsiyonlar bölümünden yeniden yazıya dökebilirsiniz.</string>
 </resources>

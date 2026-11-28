@@ -19,4 +19,5 @@
     <!-- G10-F r4 (R3-M1): a stalled speech model download; a redo whose earlier transcript could not be put back. -->
     <string name="transcription_cannot_run_download_wifi_drive">Transcription can\'t run yet: the speech model download is waiting for Wi-Fi. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
     <string name="transcription_cannot_run_download_retry_drive">Transcription can\'t run yet: the speech model download keeps failing and is being retried. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
+    <string name="transcript_notice_failed_not_restored_text">Transcribing %1$s again failed, and its earlier transcript could not be put back. You can transcribe it again from Transcripts.</string>
 </resources>

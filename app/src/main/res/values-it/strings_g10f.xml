@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">La trascrizione non può ancora partire: il download del modello vocale attende il Wi-Fi. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">La trascrizione non può ancora partire: il download del modello vocale continua a non riuscire e viene ritentato. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">La nuova trascrizione di %1$s non è riuscita e la trascrizione precedente non è stata ripristinata. Puoi trascriverla di nuovo da Trascrizioni.</string>
 </resources>

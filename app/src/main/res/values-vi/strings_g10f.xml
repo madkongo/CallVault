@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">Chưa thể phiên âm: việc tải mô hình giọng nói đang chờ Wi-Fi. Các cuộc gọi chuyển sang chỉ lưu trên Drive trong thời gian này sẽ không được phiên âm tự động.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">Chưa thể phiên âm: việc tải mô hình giọng nói liên tục thất bại và đang được thử lại. Các cuộc gọi chuyển sang chỉ lưu trên Drive trong thời gian này sẽ không được phiên âm tự động.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Phiên âm lại %1$s không thành công và không thể khôi phục bản phiên âm trước đó. Bạn có thể phiên âm lại từ mục Bản phiên âm.</string>
 </resources>

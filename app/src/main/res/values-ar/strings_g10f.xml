@@ -27,4 +27,6 @@
     <string name="transcription_cannot_run_download_wifi_drive">لا يمكن تشغيل النسخ بعد: تنزيل نموذج الكلام ينتظر شبكة Wi-Fi. المكالمات المنقولة إلى Drive فقط في هذه الأثناء لا تُنسخ تلقائيًا.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_download_retry_drive">لا يمكن تشغيل النسخ بعد: تنزيل نموذج الكلام يفشل باستمرار وتُعاد محاولته. المكالمات المنقولة إلى Drive فقط في هذه الأثناء لا تُنسخ تلقائيًا.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">فشلت إعادة نسخ %1$s، وتعذّر استرجاع النص السابق. يمكنك نسخه مرة أخرى من النصوص.</string>
 </resources>
