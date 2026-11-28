@@ -127,14 +127,18 @@ object CleartextConsent {
         private val configuredHost = hostOf(configuredUrl)
 
         /** What this policy (one send) claimed the one-run token for: each later request is checked against both (security r3 LOW-E). */
-        private var ownsOneRun = false
+        private var claimedOrigin: String? = null
+        private var claimedPrivate = false
 
         /** Only for a network whose key cannot be read (an OK that could be kept never reaches here), and for one send. */
         private fun oneRunAllows(ask: Status.Ask): Boolean {
             if (ask.networkKey != null) return false
-            if (ownsOneRun) return true
-            ownsOneRun = oneRun.claim(ask.origin, ask.isPrivate, oneRunName)
-            return ownsOneRun
+            val claimed = claimedOrigin
+            if (claimed != null) return claimed == ask.origin && claimedPrivate == ask.isPrivate
+            if (!oneRun.claim(ask.origin, ask.isPrivate, oneRunName)) return false
+            claimedOrigin = ask.origin
+            claimedPrivate = ask.isPrivate
+            return true
         }
 
         override fun check(url: URL): HttpsOnly.Check {

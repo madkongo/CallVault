@@ -190,4 +190,19 @@ class OneRunSendTest {
         assertTrue(token.claim(origin, isPrivate = true, name = "a.m4a"))
     }
 
+    @Test
+    fun `the claiming send is checked again on every hop, by origin and by class`() {
+        token.grant("nas.local:80", isPrivate = true, name = "a.m4a")
+        var addr = byteArrayOf(192.toByte(), 168.toByte(), 1, 5)
+        val resolver = CleartextHost.Resolver { listOf(addr) }
+        val policy = CleartextConsent.CustomServerPolicy("http://nas.local/v1", store, resolver, { null }, oneRun = token, oneRunName = "a.m4a")
+
+        assertEquals(allowed, policy.check(URL("http://nas.local/v1")))
+        assertEquals("another port", refused, policy.check(URL("http://nas.local:8080/v1")))
+        addr = byteArrayOf(8, 8, 8, 8)
+        assertEquals("the name now resolves public", refused, policy.check(URL("http://nas.local/v1")))
+        addr = byteArrayOf(192.toByte(), 168.toByte(), 1, 5)
+        assertEquals(allowed, policy.check(URL("http://nas.local/v1")))
+    }
+
 }
