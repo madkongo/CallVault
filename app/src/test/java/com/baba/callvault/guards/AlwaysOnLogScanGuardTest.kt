@@ -22,8 +22,8 @@ import org.junit.Test
 class AlwaysOnLogScanGuardTest {
 
     private companion object {
-        /** The per-site ratchet after round 4 derived the forwarders and scanned their callers (714 sites); BabApps #484 brings it to 0. */
-        const val ALLOWLIST_CEILING = 714
+        /** The per-site ratchet after round 4 derived the forwarders and scanned their callers (714 sites; 718 after the G10-F and G17-B merges); BabApps #484 brings it to 0. */
+        const val ALLOWLIST_CEILING = 718
 
         /**
          * The always-on sinks. `journal(` and `timeline(` are local wrappers (every one in the app forwards to

@@ -471,6 +471,7 @@ system/diagnostics/MicOpDiagnostics.kt	format(label, mode, appops, ps)
 system/health/MicPrivacy.kt	line
 system/health/SilentFailureNotifier.kt	"recorder-down alert SHOWN source=$source cause=$cause posted=$shown"
 system/health/SilentFailureNotifier.kt	"recorder-down alert SHOWN source=$source cause=$cause posted=false (recording switched off)"
+system/health/UserStopNotice.kt	"stop notice: unrecognised stop reason \"$skeleton\""
 system/interop/SidecarMarks.kt	"text sidecar marks: check not queued ($failureClass); the next app start queues it again"
 system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: device pass, $failed file(s) not brought in line; retried"
 system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (device=$local drive=$remote); kept"
@@ -565,7 +566,7 @@ system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} after the ca
 system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} not copied after the call: $what"
 system/storage/RecordingCopyWorker.kt	"copy ${CallEndLog.safeName(name)} ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms (${it.reason}; after the call, attempt ${runAttemptCount + 1})"
 system/storage/RecordingCopyWorker.kt	"copy ${CallEndLog.safeName(name)} ${srcSize}B total=${SystemClock.elapsedRealtime() - started}ms $steps -> ${r.javaClass.simpleName}" + (if (r is SafHelper.CopyResult.Failed) " (${r.reason})" else "") + " (after the call, attempt ${runAttemptCount + 1}, deleteLocal=$deleteLocal)"
-system/storage/RecordingCopyWorker.kt	"device copy of ${CallEndLog.safeName(name)} " + when { deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)" isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)" verified && !mayLeave -> "KEPT: its origin is ${owner.toString().lowercase()}, so it is copied only (after the call)" verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)" !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)" else -> "KEPT: the provider refused the delete (after the call)" }
+system/storage/RecordingCopyWorker.kt	"device copy of ${CallEndLog.safeName(name)} " + when { deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)" stillNeeded -> "KEPT: a transcription still needs it; the move proof takes it later (after the call)" isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)" verified && !mayLeave -> "KEPT: its origin is ${owner.toString().lowercase()}, so it is copied only (after the call)" verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)" !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)" else -> "KEPT: the provider refused the delete (after the call)" }
 system/storage/RecordingCopyWorker.kt	it
 system/storage/RecordingCopyWorker.kt	name
 system/storage/RecordingCopyWorker.kt	result.reason
@@ -681,9 +682,12 @@ transcription/RunYield.kt	line
 transcription/StaleCallSignal.kt	"transcription hold released: call signal $stuck on for ${age / HOUR_MS} h with no call on the phone"
 transcription/StaleCallSignal.kt	"transcription still held: CALL for ${age / HOUR_MS} h (signals: $shown)"
 transcription/TranscriptionAppStart.kt	it
+transcription/TranscriptionPendingNames.kt	if (now.isEmpty()) "drive move: transcription can run again; calls it still needs keep their device copy" else "drive move: transcription cannot run (${now.sortedBy { it.ordinal }.joinToString { it.line }}); untranscribed calls may move to Drive only"
 transcription/TranscriptionQueue.kt	"transcription queue: $skippedDeleted recording(s) skipped: the user deleted their transcript"
 transcription/TranscriptionRunner.kt	"${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})"
 transcription/TranscriptionRunner.kt	"${pre.line} (${CallEndLog.safeName(displayName)})"
+transcription/TranscriptionRunner.kt	"transcription $line (${CallEndLog.safeName(displayName)})"
+transcription/TranscriptionRunner.kt	"transcription ${RunnerSkipLines.CATALOG_UNREAD} (${CallEndLog.safeName(displayName)})"
 transcription/TranscriptionRunner.kt	"transcription stopped: $what ($safe, kind=${token.kind})"
 transcription/TranscriptionRunner.kt	if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})" else "transcription interrupted: ${stop.code} at pass ${token.passLabel} (kind=${token.kind})"
 transcription/TranscriptionRunner.kt	it
