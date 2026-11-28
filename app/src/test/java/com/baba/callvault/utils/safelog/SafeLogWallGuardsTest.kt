@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
 /**
@@ -17,13 +16,15 @@ class SafeLogWallGuardsTest {
     // ---- item 2: SafeLogApiInventoryTest ----
 
     /**
-     * Every public method of the API objects that takes a String, a CharSequence, a function, a ByteArray or a
-     * collection is listed in `guard-sites/SafeLogApi.tsv` with its golden test class; a new method fails, a stale row
-     * fails, and every named golden class must exist and hold a leak sample.
+     * An ALLOW-list (security M1, F0a r2): every bytecode-public method and constructor of the safe-log API (public and
+     * `internal`, which is public in bytecode) whose parameter types are not ALL on [Inventory.SAFE] is listed in
+     * `guard-sites/SafeLogApi.tsv` with its golden test class. So any new text-carrying shape (a String, `vararg String`,
+     * CharArray, Sequence, Any, a generic, a Reader …) fails until it is reviewed. A stale row fails, and every golden must
+     * exist and hold a leak sample.
      */
     @Test
-    fun everyTextTakingApiMethodIsListedWithItsGolden() {
-        val found = Inventory.signatures()
+    fun everyApiMethodTakingAnUnlistedTypeIsListedWithItsGolden() {
+        val found = Inventory.signatures(Inventory.apiClasses())
         val listed = Inventory.rows()
         assertEquals("SafeLogApi.tsv is out of date (a new door, or a stale row)", found.sorted(), listed.keys.sorted())
         for ((sig, golden) in listed) {
@@ -33,11 +34,41 @@ class SafeLogWallGuardsTest {
         }
     }
 
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class VarargDoor { fun raw(vararg p: String) = 0 }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class AnyDoor { fun raw(p: Any) = 0 }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class SequenceDoor { fun raw(p: Sequence<String>) = 0 }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class OtherDoors {
+        fun chars(p: CharArray) = 0
+        fun <T> generic(p: T) = 0
+        fun reader(p: java.io.Reader) = 0
+        fun builder(p: StringBuilder) = 0
+        fun ints(p: Set<String>) = 0
+    }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class SafeShapes {
+        fun ok(a: Int, b: Long, c: Arg, d: ListSep, e: Throwable, f: Set<Int>, g: List<Arg>, vararg h: Arg) = 0
+    }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    class CtorDoor(p: String)
+
+    /** The mutation samples: each unsafe shape is found, and a method of only safe types is not. */
     @Test
-    fun inventoryFindsATextTakingMethod() {
-        assertTrue(Inventory.takesText(String::class.java.getMethod("concat", String::class.java)))
-        assertTrue(!Inventory.takesText(Integer::class.java.getMethod("compareTo", Integer::class.java)))
-        assertTrue(Inventory.signatures().any { it.startsWith("Arg.Companion.recording(") })
+    fun inventoryFindsEveryUnlistedShape() {
+        for (door in listOf(VarargDoor::class.java, AnyDoor::class.java, SequenceDoor::class.java, CtorDoor::class.java)) {
+            assertEquals(door.simpleName, 1, Inventory.signatures(listOf(door.simpleName to door)).size)
+        }
+        assertEquals(5, Inventory.signatures(listOf("OtherDoors" to OtherDoors::class.java)).size)
+        assertEquals(emptyList<String>(), Inventory.signatures(listOf("SafeShapes" to SafeShapes::class.java)))
+        assertTrue(Inventory.signatures(Inventory.apiClasses()).any { it.startsWith("Arg.Companion.recording(") })
     }
 
     /** CallerName is never a factory's parameter: a value class compiles to a mangled name (`name-hash`). */
@@ -49,27 +80,39 @@ class SafeLogWallGuardsTest {
 
     object Inventory {
         fun apiClasses(): List<Pair<String, Class<*>>> = listOf(
+            "Arg" to Arg::class.java,
             "Arg.Companion" to Arg.Companion::class.java,
+            "SafeLine" to SafeLine::class.java,
             "SafeLine.Companion" to SafeLine.Companion::class.java,
+            "Vocabulary" to Vocabulary::class.java,
             "Vocabulary.Companion" to Vocabulary.Companion::class.java,
             "SafeWire" to SafeWire::class.java,
             "LogSalt" to LogSalt::class.java,
+            "FailureText" to FailureText::class.java,
+            "FailureText.Facts" to FailureText.Facts::class.java,
+            "RecordingName" to RecordingName::class.java,
+            "HostClass" to HostClass::class.java,
         )
 
-        private val TEXT_TYPES = listOf(
-            CharSequence::class.java, Function::class.java, ByteArray::class.java, Collection::class.java, Map::class.java,
-            Iterable::class.java,
+        private const val P = "com.baba.callvault.utils.safelog."
+
+        /** The parameter types that carry no free text, as their generic type names. */
+        val SAFE: Set<String> = setOf(
+            "int", "long", "double", "boolean",
+            "${P}Arg", "${P}Arg[]", "${P}SafeLine", "${P}templates.LogTemplate", "${P}ArgKind", "${P}ListSep", "${P}Vocabulary",
+            "${P}WireBudget", "${P}FailureText${'$'}Facts", "java.lang.Enum<?>", "java.lang.Throwable", "java.lang.Thread",
+            "kotlin.reflect.KClass<?>", "java.util.Set<java.lang.Integer>", "java.util.List<${P}Arg>", "java.util.List<? extends ${P}Arg>",
         )
 
-        fun takesText(m: Method): Boolean = m.parameterTypes.any { p ->
-            p == String::class.java || TEXT_TYPES.any { it.isAssignableFrom(p) } || p.name.startsWith("kotlin.jvm.functions.") ||
-                p.name.startsWith("kotlin.Function")
-        }
-
-        /** `Owner.method(param, types)`; an internal method's `$module` suffix is dropped, so the row does not depend on the variant. */
-        fun signatures(): List<String> = apiClasses().flatMap { (owner, cls) ->
-            cls.declaredMethods.filter { Modifier.isPublic(it.modifiers) && !it.isSynthetic && takesText(it) }
+        /** Bytecode-public, non-synthetic members: an internal method's `${'$'}module` suffix is dropped from its name. */
+        fun signatures(classes: List<Pair<String, Class<*>>>): List<String> = classes.flatMap { (owner, cls) ->
+            val methods = cls.declaredMethods.filter { Modifier.isPublic(it.modifiers) && !it.isSynthetic }
+                .filter { m -> m.genericParameterTypes.any { it.typeName !in SAFE } }
                 .map { m -> "$owner.${m.name.substringBefore('$')}(${m.parameterTypes.joinToString(",") { it.typeName }})" }
+            val ctors = cls.declaredConstructors.filter { Modifier.isPublic(it.modifiers) && !it.isSynthetic }
+                .filter { c -> c.genericParameterTypes.any { it.typeName !in SAFE } }
+                .map { c -> "$owner.<init>(${c.parameterTypes.joinToString(",") { it.typeName }})" }
+            methods + ctors
         }.distinct()
 
         fun rows(): Map<String, String> = File(GuardKit.moduleDir, "src/test/resources/guard-sites/SafeLogApi.tsv").readLines()
@@ -111,6 +154,14 @@ class SafeLogWallGuardsTest {
             "val line = SafeWire.decode(text, true)",
         )
         for (s in samples) assertTrue("missed: $s", Bypass.problems("main/x/Sample.kt", s).isNotEmpty())
+        // F0a r2: the test-only resets, the salt read and the first-wins installs.
+        for (s in listOf("Vocabulary.resetForTest()", "LogSalt.resetForTest()", "val s = LogSalt.current()", "LogSalt.install(salt)",
+            "Vocabulary.install(v)")) assertTrue("missed: $s", Bypass.problems("main/x/Sample.kt", s).isNotEmpty())
+        assertTrue(Bypass.problems("main/utils/safelog/Other.kt", "Vocabulary.resetForTest()").isNotEmpty())
+        assertEquals(emptyList<String>(), Bypass.problems("main/utils/safelog/SafeLog.kt", "internal fun resetForTest() = ref.set(null)"))
+        assertTrue(Bypass.problems("main/utils/safelog/Other.kt", "fun f() { resetForTest() }").isNotEmpty())
+        assertEquals(emptyList<String>(), Bypass.problems("main/services/X.kt", "internal fun resetForTest() {}\nfun g() = resetForTest()"))
+        assertEquals(emptyList<String>(), Bypass.problems("test/x/OtherTest.kt", "LogSalt.resetForTest(); Vocabulary.install(v)"))
         assertTrue(Bypass.problems("main/x/Sample.java", "class A { Object o = com.baba.callvault.utils.safelog.SafeLine.class; }").isNotEmpty())
         // The package itself: SafeWire.kt holds the marker, and its own tests hold every sample.
         assertEquals(emptyList<String>(), Bypass.problems("main/utils/safelog/SafeWire.kt", "private const val MARKER = $q\\u0001SL2\\u001F$q"))
@@ -128,6 +179,11 @@ class SafeLogWallGuardsTest {
         private val REFLECTION = Regex("""\bgetDeclaredConstructors?\b|\bdeclaredConstructors\b|\.constructors\b|\bprimaryConstructor\b|\bisAccessible\s*=\s*true|\bsetAccessible\s*\(|\btrySetAccessible\s*\(""")
         private val UNSAFE = Regex("""\bsun\.misc\.Unsafe\b|\bjdk\.internal\.misc\.Unsafe\b|\ballocateInstance\b""")
         private val MARKER = Regex("""\\u0001SL2|\u0001SL2""")
+        // Only the safe-log resets: other classes (AppCallMissWatch) have their own resetForTest.
+        private val RESET_CALL = Regex("""\b(?:Vocabulary|LogSalt)\s*\.\s*resetForTest\s*\(""")
+        private val OWN_RESET_CALL = Regex("""(?<!fun )\bresetForTest\s*\(""")
+        private val SALT_READ = Regex("""\bLogSalt\s*\.\s*current\b""")
+        private val INSTALL = Regex("""\b(?:LogSalt|Vocabulary)\s*\.\s*install\s*\(""")
         private val DECODE = Regex("""\bSafeWire\s*\.\s*decode\s*\(""")
         private val JAVA_NAMES = Regex("""safelog|SafeLine|SafeWire|LogTemplate""")
 
@@ -173,6 +229,14 @@ class SafeLogWallGuardsTest {
             if (UNSAFE.containsMatchIn(cl.masked)) out += "Unsafe / allocateInstance"
             if (!(ownMain && path.endsWith("/SafeWire.kt")) && MARKER.containsMatchIn(cl.code)) out += "the SafeWire marker outside SafeWire.kt"
             if (!ownMain && DECODE.containsMatchIn(cl.masked) && path !in SAFE_WIRE_SITES) out += "SafeWire.decode outside guard-sites/SafeWireSites.tsv"
+            // F0a r2 (security L5, general L9): test-only resets, the salt read and the first-wins installs stay closed.
+            if (path.startsWith("main/") && (RESET_CALL.containsMatchIn(cl.masked) || ownMain && OWN_RESET_CALL.containsMatchIn(cl.masked))) {
+                out += "resetForTest called from main code"
+            }
+            if (!ownMain && SALT_READ.containsMatchIn(cl.masked)) out += "LogSalt.current read outside utils/safelog"
+            if (path.startsWith("main/") && !ownMain && INSTALL.containsMatchIn(cl.masked) && path !in INSTALL_SITES) {
+                out += "LogSalt/Vocabulary.install outside guard-sites/SafeLogInstallSites.tsv"
+            }
             return out
         }
 
@@ -193,6 +257,11 @@ class SafeLogWallGuardsTest {
         }
 
         private fun literalsOf(line: String): List<String> = Regex(""""((?:[^"\\]|\\.)*)"""").findAll(line).map { it.groupValues[1] }.toList()
+
+        private val INSTALL_SITES: Set<String> by lazy {
+            File(GuardKit.moduleDir, "src/test/resources/guard-sites/SafeLogInstallSites.tsv").readLines()
+                .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }.toSet()
+        }
 
         private val SAFE_WIRE_SITES: Set<String> by lazy {
             File(GuardKit.moduleDir, "src/test/resources/guard-sites/SafeWireSites.tsv").readLines()
