@@ -74,6 +74,9 @@ object HeavyWorkNotification {
     /** Its own id, so a Drive copy and a transcription running together each keep their notification. */
     internal const val DRIVE_COPY_NOTIFICATION_ID = 43
 
+    /** The retention clean-up's own id (G16-D round 2, M1; assigned by the coordinator in AIDL-SLOTS.md). */
+    internal const val CLEAN_UP_NOTIFICATION_ID = 4748
+
     /**
      * The scheduled Drive copy, with a counter, a bar and "Stop for now" (chosen 2026-11-03, option C).
      *
@@ -121,8 +124,9 @@ object HeavyWorkNotification {
 
     /**
      * "Tidying up recordings" (G16 §5.3): the retention sweep's foreground notice on a phone where a freeze of the background work was
-     * measured in the last 30 days. Silent, on this channel, no Stop action (the sweep stops on its own `isStopped`). It shares
-     * transcription's id: no new id is taken (ids are assigned by the coordinator), and both are the same silent kind of notice.
+     * measured in the last 30 days. Silent, on this channel, no Stop action (the sweep stops on its own `isStopped`). Its own id
+     * ([CLEAN_UP_NOTIFICATION_ID]): WorkManager tracks foreground work by notification id, so sharing transcription's would let the
+     * first worker to end take the other's notice and foreground standing with it.
      */
     fun forCleanUp(base: Context): ForegroundInfo {
         val context = LocalizedContext.of(base)
@@ -137,7 +141,7 @@ object HeavyWorkNotification {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .build()
-        return ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        return ForegroundInfo(CLEAN_UP_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
     /** Idempotent: creating an existing channel updates nothing the user has since changed. */

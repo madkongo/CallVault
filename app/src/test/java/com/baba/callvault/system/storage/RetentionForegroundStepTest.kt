@@ -51,12 +51,22 @@ class RetentionForegroundStepTest {
     fun `the clean-up notice is silent, on the heavy-work channel, special use, with no Stop action`() {
         val info = HeavyWorkNotification.forCleanUp(context)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE, info.foregroundServiceType)
-        assertEquals(HeavyWorkNotification.NOTIFICATION_ID, info.notificationId)
+        assertEquals(4748, info.notificationId)
+        assertEquals(HeavyWorkNotification.CLEAN_UP_NOTIFICATION_ID, info.notificationId)
         assertEquals("heavy_work", info.notification.channelId)
         assertEquals(0, info.notification.actions?.size ?: 0)
         assertEquals("Tidying up recordings", info.notification.extras.getString(NotificationCompat.EXTRA_TITLE))
         val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel("heavy_work")
         assertEquals(NotificationManager.IMPORTANCE_MIN, channel.importance)
+    }
+
+    @Test
+    fun `the clean-up notice and the transcription notice are independent (round 2, M1)`() {
+        val cleanUp = HeavyWorkNotification.forCleanUp(context)
+        val transcription = HeavyWorkNotification.forWork(context, com.baba.callvault.R.string.heavy_work_notification_text)
+        val copy = HeavyWorkNotification.forDriveCheck(context)
+        assertTrue(setOf(cleanUp.notificationId, transcription.notificationId, copy.notificationId).size == 3)
+        assertTrue(cleanUp.notificationId != com.baba.callvault.system.storage.FreeSpaceMonitor.NOTIFICATION_ID)
     }
 
     @Test
