@@ -208,8 +208,8 @@ class G16cRound5Test {
     @Test
     fun `L1 - a proof's evidence holds the lastModified, and the check compares it`() = runBlocking<Unit> {
         preUpdateRow()
-        DriveEvidence.record(context, call, DriveSweepHarness.driveUri(call), size, DriveEvidence.PROOF, providerMtime = -1L)
-        assertNull("no lastModified: no evidence", RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveEvidenceKind)
+        DriveEvidence.record(context, call, DriveSweepHarness.driveUri(call), size, DriveEvidence.UPLOAD, providerMtime = -1L)
+        assertNull("an UPLOAD with no lastModified: no evidence", RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveEvidenceKind)
         DriveEvidence.record(context, call, DriveSweepHarness.driveUri(call), size, DriveEvidence.PROOF, providerMtime = mtime)
         val e = RecordingDatabase.get(context).recordingDao().findByName(call)!!
         assertEquals(mtime, e.driveEvidenceMtime)
@@ -228,5 +228,41 @@ class G16cRound5Test {
         TestListenableWorkerBuilder<SyncSweepWorker>(context).build().doWork()
         assertTrue(call in DriveSweepHarness.files)
         assertNull(RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveSizeBytes)
+    }
+
+    // ---- Round 5b ----
+
+    private fun row(n: String, bytes: Long, age: Long) = RecordingEntry(
+        n, localUri = DriveSweepHarness.deviceUri(n).toString(), localSizeBytes = bytes, driveUri = DriveSweepHarness.driveUri(n).toString(),
+        driveSizeBytes = bytes, lastModified = age, origin = RecordingOrigin.RECORDED,
+    )
+
+    @Test
+    fun `5b L1 - a passed proof with no readable lastModified is kept, flagged, and not re-proven the next night`() = runBlocking<Unit> {
+        preUpdateRow()
+        copier.stat = null // Drive answers no lastModified
+        val first = EvidenceOnDemand(context, DriveStillThere(context), 10L)
+        first.proveAll(listOf(RecordingDatabase.get(context).recordingDao().findByName(call)!!))
+        val e = RecordingDatabase.get(context).recordingDao().findByName(call)!!
+        assertEquals(DriveEvidence.NO_MTIME, e.driveEvidenceMtime)
+        assertTrue(DriveEvidence.isStrong(e))
+        val second = EvidenceOnDemand(context, DriveStillThere(context), 20L)
+        second.proveAll(listOf(e))
+        assertEquals("the second night proves nothing again", 1, copier.verifies)
+        DriveStillThere.statForTest = { DriveCopyProtocol.Stat(Presence.PRESENT, size, -1L) }
+        assertTrue("size only for that row", DriveStillThere(context).confirms(e))
+        assertTrue(com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().contains("a proof passed but Drive gave no lastModified"))
+    }
+
+    @Test
+    fun `5b L3 - a call over the remaining budget is skipped, smaller ones are still proven, and one larger than the budget is proven alone when first`() = runBlocking<Unit> {
+        val mb = 1024L * 1024
+        val rows = listOf(row(name(1), 400 * mb, 1L), row(name(2), 200 * mb, 2L), row(name(3), 50 * mb, 3L))
+        EvidenceOnDemand(context, DriveStillThere(context), 10L).proveAll(rows)
+        assertEquals("400 MB, then 200 MB skipped, then 50 MB", 2, copier.verifies)
+        copier.verifies = 0
+        val huge = listOf(row(name(4), 600 * mb, 1L), row(name(5), 10 * mb, 2L))
+        EvidenceOnDemand(context, DriveStillThere(context), 10L).proveAll(huge)
+        assertEquals("the oversized one alone; the budget is then spent", 1, copier.verifies)
     }
 }

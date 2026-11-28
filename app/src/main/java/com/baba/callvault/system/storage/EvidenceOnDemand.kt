@@ -44,8 +44,13 @@ internal class EvidenceOnDemand(private val context: Context, private val stillT
     suspend fun proveAll(candidates: List<RecordingEntry>): Int {
         val dao = RecordingDatabase.get(context).driveCheckBackoffDao()
         val waiting = runCatchingSuspend { dao.all(KIND).associateBy { it.displayName } }.getOrNull() ?: return 0
+        var overBudget = 0
         for (e in candidates.filter(::needsProof).sortedBy { it.lastModified }) {
-            if (attempts >= MAX_PROOFS || bytes + (e.localSizeBytes ?: 0L) > MAX_BYTES) break
+            if (attempts >= MAX_PROOFS) break
+            val sz = e.localSizeBytes ?: 0L
+            // Over what is left of the budget: skipped, never a stop, so smaller calls still get proven (round 5b). One call larger than
+            // the whole budget is proven alone when it is the first one this run reaches.
+            if (bytes + sz > MAX_BYTES && !(attempts == 0 && sz > MAX_BYTES)) { overBudget++; continue }
             if ((waiting[e.displayName]?.nextAt ?: 0L) > now) continue
             val outcome = CopyProof.verify(context, stillThere.copier(), e.displayName, e.localUri!!.toUri(), e.localSizeBytes!!, e.driveUri!!.toUri()) {
                 DriveCopyJournal.record(context, it)
@@ -63,7 +68,9 @@ internal class EvidenceOnDemand(private val context: Context, private val stillT
                 runCatchingSuspend { dao.upsert(DriveCheckBackoffEntry(e.displayName, KIND, count, now + backoffMs(count))) }
             }
         }
-        if (attempts > 0) UsbDebuggingEvents.record(context, "retention: on-demand Drive proofs tried=$attempts proven=$proven failed=${failed.size}")
+        if (attempts > 0 || overBudget > 0) {
+            UsbDebuggingEvents.record(context, "retention: on-demand Drive proofs tried=$attempts proven=$proven failed=${failed.size} over_budget=$overBudget")
+        }
         return proven
     }
 

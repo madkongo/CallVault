@@ -185,6 +185,7 @@ internal object KnownLogKeys {
         "other_recorders",
         "other_tree",
         "outputs",
+        "over_budget",
         "overruns",
         "package",
         "passes",

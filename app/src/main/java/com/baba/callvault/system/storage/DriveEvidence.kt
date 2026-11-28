@@ -31,13 +31,17 @@ object DriveEvidence {
      */
     const val UPLOAD_COUNTS = true
 
+    /** The stored lastModified of a PROOF taken when Drive gave none (round 5b): compare the size only. */
+    const val NO_MTIME = 0L
+
     /** Whether [entry]'s CURRENT Drive copy is backed by strong evidence for the device copy's size. */
     fun isStrong(entry: RecordingEntry): Boolean {
         val local = entry.localSizeBytes ?: return false
         val kindOk = entry.driveEvidenceKind == PROOF || (UPLOAD_COUNTS && entry.driveEvidenceKind == UPLOAD)
         // An UPLOAD also needs the document's lastModified from that moment (round 4b), so a later change can be seen.
         // Round 5 (L1): both kinds hold the document's lastModified, so the same-run check compares size AND lastModified.
-        val mtimeOk = (entry.driveEvidenceMtime ?: 0L) > 0L
+        // A PROOF whose lastModified could not be read is recorded with [NO_MTIME] (round 5b): the check then compares the size only.
+        val mtimeOk = (entry.driveEvidenceMtime ?: -1L) > 0L || (entry.driveEvidenceKind == PROOF && entry.driveEvidenceMtime == NO_MTIME)
         return kindOk && mtimeOk && entry.driveUri != null && entry.driveEvidenceUri == entry.driveUri && entry.driveEvidenceSize == local && local > 0L
     }
 
@@ -47,9 +51,14 @@ object DriveEvidence {
      */
     suspend fun record(context: Context, name: String, driveUri: Uri, localSize: Long, kind: String, providerSize: Long = localSize, providerMtime: Long = -1L) {
         if (localSize <= 0L || providerSize != localSize) return
-        if (providerMtime <= 0L) return
+        if (providerMtime <= 0L && kind == UPLOAD) return
+        val mtime = if (providerMtime > 0L) providerMtime else NO_MTIME
+        if (mtime == NO_MTIME) {
+            // A passed proof is never thrown away for want of a lastModified (it would re-download the file every night): kept, flagged.
+            com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, "drive: a proof passed but Drive gave no lastModified; the evidence compares the size only")
+        }
         runCatchingSuspend {
-            RecordingDatabase.get(context).recordingDao().setDriveEvidence(name, driveUri.toString(), localSize, kind, providerMtime.takeIf { it > 0L })
+            RecordingDatabase.get(context).recordingDao().setDriveEvidence(name, driveUri.toString(), localSize, kind, mtime)
         }
     }
 }

@@ -33,8 +33,9 @@ internal class DriveStillThere(private val context: Context) {
             stat.presence == DriveCopyProtocol.Presence.GONE -> false.also { gone++ }
             stat.presence != DriveCopyProtocol.Presence.PRESENT -> false.also { unknown++ }
             // Round 4b: an UPLOAD's evidence also holds the document's lastModified; it must be unchanged (and readable) too.
+            stat.size == expected && evidenceMtime == DriveEvidence.NO_MTIME -> true // no lastModified at the proof: size only (round 5b)
             stat.size == expected && evidenceMtime != null && stat.mtime == evidenceMtime -> true
-            evidenceMtime != null && stat.mtime <= 0L -> false.also { unknown++ }
+            evidenceMtime != null && stat.mtime <= 0L && stat.size == expected -> false.also { unknown++ }
             else -> false.also {
                 changed++
                 // The Drive copy changed since its evidence was taken: downgrade it, so nothing relies on it until a new proof or upload.
