@@ -171,7 +171,7 @@ class SummaryWorker(
             return Preflight.Done(Result.failure(workDataOf(KEY_ERROR to ERROR_MODEL_MISSING)))
         }
         // Unknown is not a call (S6): a read that throws lets the summary go, as the ticker's does.
-        if (runCatching { watch.reason(applicationContext, includeHotSaver = false) }.getOrNull() == YieldReason.CALL) {
+        if (runCatchingSuspend { watch.reason(applicationContext, includeHotSaver = false) }.getOrNull() == YieldReason.CALL) {
             CallEndLog.record(applicationContext, "summary deferred: call")
             return Preflight.Defer(TranscriptionDeferrals.Cause.YIELD)
         }

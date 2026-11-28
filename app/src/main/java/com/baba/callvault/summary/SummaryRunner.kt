@@ -408,7 +408,7 @@ class SummaryRunner(
      * number back as though it were a fact worth keeping.
      */
     private suspend fun contactNameFor(displayName: String): String =
-        runCatching {
+        com.baba.callvault.utils.runCatchingSuspend {
             RecordingsRepository.listRecordings(context)
                 .firstOrNull { it.displayName == displayName }
                 ?.contactName
