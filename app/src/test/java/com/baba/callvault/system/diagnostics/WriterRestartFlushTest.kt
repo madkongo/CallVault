@@ -74,6 +74,17 @@ class WriterRestartFlushTest {
         assertTrue(written.toString(), restart >= 0)
         assertTrue("the restart line comes first", restart < written.indexOf("queued at the death"))
         assertTrue(written.contains("next post"))
+        // Round 2 (Kotlin LOW1): the death is in the always-on crash journal too.
+        UsbDebuggingEvents.record(app, "sets the writer's context")
+        AlwaysOnWriter.flush()
+        val before = AlwaysOnWriter.restartCount
+        AlwaysOnWriter.killNextDrainForTest = true
+        AlwaysOnWriter.post(3L, sink, "after a second death")
+        waitFor("replaced again") { AlwaysOnWriter.restartCount > before }
+        waitFor("the crash journal holds the writer's death") {
+            CrashJournal.readForReport(app).orEmpty().let { it.contains("WriterKilledForTest") && it.contains(AlwaysOnWriter.THREAD_NAME) }
+        }
+        CrashJournal.clear(app)
     }
 
     @Test

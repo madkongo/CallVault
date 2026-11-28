@@ -95,6 +95,9 @@ object AlwaysOnWriter {
     private val taskFailures = AtomicInteger()
 
     @Volatile private var restartPending = false
+
+    /** The application context, for the writer thread's crash note; set by the first always-on file write. */
+    @Volatile internal var crashContext: android.content.Context? = null
     @Volatile private var lastCause = "unknown"
 
     /**
@@ -113,7 +116,12 @@ object AlwaysOnWriter {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, THREAD_NAME).apply {
             isDaemon = true
-            setUncaughtExceptionHandler { _, t -> lastCause = t.javaClass.simpleName }
+            // Round 2 (Kotlin LOW1): a writer death is recorded like any uncaught error, in the always-on crash journal, but never
+            // forwarded: it must not end the app, and the executor replaces the thread for the next task.
+            setUncaughtExceptionHandler { thread, t ->
+                lastCause = t.javaClass.simpleName
+                crashContext?.let { ctx -> runCatching { CrashJournal.record(ctx, thread, t) } }
+            }
             if (threadsStarted.getAndIncrement() > 0) {
                 restarts.incrementAndGet()
                 restartPending = true
