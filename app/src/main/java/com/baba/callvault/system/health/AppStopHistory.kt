@@ -316,8 +316,11 @@ object AppStopHistory {
         val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context).orEmpty()
         var traced = 0
         val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, HISTORY).flatMap {
+            // The description is Android's free text (an ANR names what it waited on): through the export redactor like every
+            // other free text in the report (G12-B, design W3-G12 §3.3 and §3.9). The rest of the line is typed fields.
             val line = exitLine(
-                time.format(Date(it.timestamp)), it.processName, it.reason, it.importance, it.pid, it.status, it.description,
+                time.format(Date(it.timestamp)), it.processName, it.reason, it.importance, it.pid, it.status,
+                it.description?.let(com.baba.callvault.utils.AppLogger::redactForReport),
             )
             // What the crash or ANR said, for the newest few: "crash" alone sent the vivo report (2026-11-20) to the code.
             val detail = if (traced < MAX_TRACED_EXITS) exitDetail(it, crashes).also { d -> if (d.isNotEmpty()) traced++ } else emptyList()
