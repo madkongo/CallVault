@@ -48,6 +48,14 @@ import com.baba.callvault.utils.AppLogger
  */
 class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
+    /** G16 §5.3 (#344): this run's gap lines, always on. Observation only: it never stops, skips or shortens a pass. */
+    private val gap by lazy {
+        WorkerGapLog(
+            "retention", { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, it) },
+            WorkerGapLog.PrefsFreezeStore(applicationContext),
+        )
+    }
+
     override suspend fun doWork(): Result {
         // Q36 (round 4): one same-run metadata check per phone-copy delete, through one copier for the run.
         val stillThere = DriveStillThere(applicationContext)
@@ -56,6 +64,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         } finally {
             stillThere.logOnce()
             stillThere.close()
+            gap.finish()
         }
     }
 
@@ -153,6 +162,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
         var stoppedEarly = false
         for (entry in catalogue) {
+            gap.tick("age")
             // A stop request ends the loop (R47): the first run on a big library is long, and WorkManager gives a
             // job only so long. What is left is found again by the next daily run.
             if (isStopped) { stoppedEarly = true; break }
@@ -178,12 +188,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                     if (entry.displayName in onDemand.failed) keptForDrive += entry.displayName
                 }
                 // Q36 (b): the Drive copy is still there, unchanged, by a check of its URI in this run (Device-only: no Drive involved).
-                else if (target != StorageTarget.LOCAL && !stillThere.confirms(entry)) keptUnproven++
-                else if (RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames)) deletedLocal++
+                else if (target != StorageTarget.LOCAL && !gap.timed { stillThere.confirms(entry) }) keptUnproven++
+                else if (gap.timed { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) }) deletedLocal++
             }
             val driveUri = entry.driveUri
             if (driveUri != null && RetentionPolicy.isExpired(ts, driveCutoff) && !isKept(keepDrive, entry, driveUri, entry.driveSizeBytes)) {
-                if (RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames)) deletedDrive++
+                if (gap.timed { RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames) }) deletedDrive++
             }
         }
 
@@ -310,6 +320,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
         var deleted = 0
         for (name in doomed) {
+            gap.tick("cap")
             if (isStopped) {
                 AppLogger.w(TAG, "Storage cap was asked to stop after $deleted of ${doomed.size}; the rest waits for the next run")
                 break
@@ -317,8 +328,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             val uri = uriByName[name] ?: continue
             // Q36 (b): Both/Drive mode, the Drive copy is confirmed by its URI in this run, else the phone copy stays.
             val entry = entries.firstOrNull { it.displayName == name } ?: continue
-            if (target != StorageTarget.LOCAL && !stillThere.confirms(entry)) continue
-            if (RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames)) deleted++
+            if (target != StorageTarget.LOCAL && !gap.timed { stillThere.confirms(entry) }) continue
+            if (gap.timed { RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames) }) deleted++
         }
 
         // Said plainly, because it is the one case where the setting visibly does not do what it
@@ -347,14 +358,15 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     private fun deleteExpired(items: List<RecordingItem>, cutoff: Long?, where: String): List<RecordingItem> {
         val deleted = mutableListOf<RecordingItem>()
         for (item in items) {
+            gap.tick(if (where == "device") "untracked_device" else "untracked_drive")
             if (isStopped) {
                 AppLogger.w(TAG, "Untracked $where pass was asked to stop; the rest is found again next run")
                 break
             }
             if (!RetentionPolicy.isExpired(item.lastModified, cutoff)) continue
-            val gone = runCatching {
-                DocumentFile.fromSingleUri(applicationContext, item.uri)?.delete() == true
-            }.getOrDefault(false)
+            val gone = gap.timed {
+                runCatching { DocumentFile.fromSingleUri(applicationContext, item.uri)?.delete() == true }.getOrDefault(false)
+            }
             if (gone) deleted += item
             else AppLogger.w(TAG, "Could not delete untracked $where copy '${item.displayName}'")
         }

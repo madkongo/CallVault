@@ -47,6 +47,9 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
 
     private fun journal(line: String) = DriveCopyJournal.record(applicationContext, line)
 
+    /** G16 §5.3: this run's gap lines, in the Drive journal beside the copy lines. Observation only. */
+    private val gap by lazy { WorkerGapLog("sync", ::journal, WorkerGapLog.PrefsFreezeStore(applicationContext)) }
+
     override suspend fun doWork(): Result {
         val sweepStart = SystemClock.elapsedRealtime()
         // Before any copier call: a press can only come from this run's own copy notification, which is posted
@@ -88,6 +91,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 )
             }
             if (again) Result.retry() else Result.success()
+        } finally {
+            gap.finish()
         }
     }
 
@@ -197,7 +202,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val listOutcome = DriveCopierListing.list(
             openCopier, copierProcess = { DriveDiagnostics.copierProcess(applicationContext) }, inCall = ::isCallInProgress, journal = ::journal,
         ) { tryList(it, driveFolderUri) }
-        val copier = listOutcome.copier
+        // Every copier call after the listing is timed into the gap log's in_call_ms (G16 §5.3); outcomes pass through unchanged.
+        val copier: DriveCopier = TimedCopier(listOutcome.copier, gap)
         val listed = listOutcome.listing
         if (listed == null) {
             val again = CloudCopyPolicy.shouldRetryListFailure(runAttemptCount)
@@ -368,6 +374,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         journal("sweep start: $total to copy, ready after ${copyStart - sweepStart}ms (Drive folder holds ${existingInDrive.size}), skipped $skipped empty and $stubs no-audio stub(s), copying in the :drive process")
         var stalls = 0
         for (entry in DriveSweepOrder.newestFirst(pending)) {
+            gap.tick("copy")
             // Between files, and also inside one: the copier call below is abandoned within about half a
             // second of the press, so "Stop for now" no longer waits out a file stuck in the provider.
             if (DriveCopyStop.isRequested()) { stoppedByUser = true; break }
@@ -495,7 +502,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 applicationContext, copier, now = System::currentTimeMillis, inCall = ::isCallInProgress,
                 stopped = { isStopped || DriveCopyStop.isRequested() }, journal = ::journal,
                 network = proofNetworkForTest ?: { com.baba.callvault.data.recordings.DrivePresencePass.Network.read(applicationContext) },
-                device = proofDeviceForTest ?: MoveProof.RealDevice(applicationContext),
+                device = proofDeviceForTest ?: MoveProof.RealDevice(applicationContext), tick = gap::tick,
             ).run(moveCandidates) { showChecking() }
             for (gone in proofs.gone) GoneUpload.upload(applicationContext, copier, gone, driveFolderUri, ::journal)
         }
