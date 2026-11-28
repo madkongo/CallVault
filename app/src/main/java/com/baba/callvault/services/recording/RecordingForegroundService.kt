@@ -634,7 +634,7 @@ class RecordingForegroundService : Service() {
 
         appPreferences = AppPreferences(this)
         phoneNumberManager = PhoneNumberManager.getInstance(this)
-        spaceWatch = com.baba.callvault.system.storage.InCallSpaceWatch.forService(applicationContext)
+        spaceWatch = com.baba.callvault.system.storage.InCallSpaceWatch.forService(applicationContext, serviceScope)
 
         AppLogger.d(TAG, "RecordingForegroundService initialized")
     }

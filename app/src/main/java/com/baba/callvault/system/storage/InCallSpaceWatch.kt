@@ -8,11 +8,14 @@
 
 package com.baba.callvault.system.storage
 
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
 /**
  * The low-space watch during a call (G16 §5.2, M7, M8), owned by RecordingForegroundService: created in its `onCreate`, started at
  * capture start with the session id, stopped in the stop path and in `onDestroy`, shut down in `onDestroy` and never recreated.
  *
- * Every [INTERVAL_MS] a tick reads the free space, keeps the session's minimum (M8: the wording at the end reads the minimum, not the
+ * Ticks run on the service's scope (Dispatchers.IO), not a thread of their own. Every [INTERVAL_MS] a tick reads the free space, keeps the session's minimum (M8: the wording at the end reads the minimum, not the
  * reading at stop), and below [LOW_BYTES] asks Android to free cached data ([freeCache], at most once per [ALLOCATE_EVERY_MS]) and
  * gives the existing once-per-episode warning ([warn]). A tick for a session that is no longer current returns at once.
  * Cost: 120 statfs per hour of call; a binder call only when low; no process spawn.
@@ -30,8 +33,8 @@ class InCallSpaceWatch(
     interface Ticker {
         /** Runs [task] now and then every [intervalMs]; the returned handle cancels it. */
         fun every(intervalMs: Long, task: () -> Unit): () -> Unit
-        /** Runs [task] once, on the ticker's thread. */
-        fun once(task: () -> Unit)
+        /** Runs [task] once, on the ticker's thread; false when it can no longer run anything (its owner is gone). */
+        fun once(task: () -> Unit): Boolean
         fun shutdown()
     }
 
@@ -71,7 +74,10 @@ class InCallSpaceWatch(
         val min = s.minFree.takeIf { it >= 0L }
         val line = "in-call free space: session=${s.id} min=${min?.let { "${it / MB} MB" } ?: "unknown"} " +
             "ticks=${s.ticks} unreadable=${s.unreadable} freed=${s.freed}"
-        runCatching { ticker.once { runCatching { log(line) } } }
+        // Off this thread when the ticker can still run it; written here when it cannot (onDestroy cancels the service scope before
+        // the stop path runs), so the line is never dropped (round 2, L1).
+        val queued = runCatching { ticker.once { runCatching { log(line) } } }.getOrDefault(false)
+        if (!queued) runCatching { log(line) }
         return min
     }
 
@@ -110,11 +116,11 @@ class InCallSpaceWatch(
         const val LOW_BYTES = 2 * FreeSpacePolicy.CUT_SHORT_BYTES
         private const val MB = 1024L * 1024
 
-        /** The service's watch: one daemon thread, its ticks on it; free space and the cache request as at call start. */
-        fun forService(context: android.content.Context): InCallSpaceWatch {
+        /** The service's watch, on its [scope] (IO); free space and the cache request as at call start. */
+        fun forService(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope): InCallSpaceWatch {
             val app = context.applicationContext
             return InCallSpaceWatch(
-                ExecutorTicker(),
+                ScopeTicker(scope),
                 freeBytes = { FreeSpaceMonitor.freeBytes(app) },
                 freeCache = { FreeSpaceMonitor.freeCachedData(app) },
                 warn = { FreeSpaceMonitor.check(app, logLine = false) },
@@ -124,28 +130,44 @@ class InCallSpaceWatch(
         }
     }
 
-    /** The real [Ticker]: a single-thread scheduled executor, its thread made lazily by the first task, never recreated. */
-    private class ExecutorTicker : Ticker {
-        private val executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "cv-space-watch").apply { isDaemon = true }
-        }
-
+    /**
+     * The real [Ticker] (round 2, M3): coroutines on the service's own scope, on Dispatchers.IO (a tick may make the blocking
+     * allocateBytes binder call). No thread of its own: the service cancels the scope in onDestroy, which ends every tick.
+     */
+    private class ScopeTicker(private val scope: kotlinx.coroutines.CoroutineScope) : Ticker {
         override fun every(intervalMs: Long, task: () -> Unit): () -> Unit {
-            val future = executor.scheduleWithFixedDelay({ task() }, 0L, intervalMs, java.util.concurrent.TimeUnit.MILLISECONDS)
-            return { future.cancel(false) }
+            val job = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                while (isActive) {
+                    task()
+                    kotlinx.coroutines.delay(intervalMs)
+                }
+            }
+            return { job.cancel() }
         }
 
-        override fun once(task: () -> Unit) {
-            executor.execute { task() }
+        override fun once(task: () -> Unit): Boolean {
+            if (!scope.isActive) return false
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) { task() }
+            return true
         }
 
-        override fun shutdown() {
-            executor.shutdownNow()
-        }
+        /** The scope is the service's; it is cancelled there, in onDestroy. */
+        override fun shutdown() = Unit
     }
 }
 
-/** Asks Android to free cached files so [need] bytes are available (G16 §5.2): the real calls behind one seam for tests. */
+
+/**
+ * Asks Android to free cached files so [need] bytes are available (G16 §5.2): the real calls behind one seam for tests.
+ *
+ * What this can clear of CallVault's own (round 2, L6); none holds a recording (staging, waiting and published files are in filesDir,
+ * the debug log and the copier's list in noBackupFilesDir):
+ * - merge-temp downloads: a failed merge with its message (MergeTempVanishTest);
+ * - cloud pass files and pieces: the pass fails and is retried (CloudPassVanishTest);
+ * - transcribe-passes checkpoints (PassCheckpoint): a cloud run re-sends its passes (a quota cost, no data loss);
+ * - updates/ APK: downloaded again; transcript share files and logs/ share copies: written again on the next tap;
+ * - ClipCutter clips: cut again; the scrcpy server jar only in the fallback when getExternalFilesDir is null: pushed again.
+ */
 internal object CacheFreeing {
 
     interface Volume {

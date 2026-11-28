@@ -54,4 +54,3 @@ system/updates/UpdatePackageReplacedReceiver.kt 1 # 1 raw Thread/HandlerThread/E
 transcription/TranscriptionEngine.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/RecorderWdWatchHost.kt 1 # the Wireless debugging watch's own looper thread (BabApps #454, G04-A r7): never the shared recorder-worker
 server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
-system/storage/InCallSpaceWatch.kt 1 # the in-call low-space watch (G16 §5.2, M7): one single-thread scheduled executor owned by RecordingForegroundService, made in onCreate, shut down in onDestroy, never recreated

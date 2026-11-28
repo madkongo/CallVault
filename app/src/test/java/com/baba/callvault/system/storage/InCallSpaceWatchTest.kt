@@ -38,7 +38,8 @@ class InCallSpaceWatchTest {
             tasks += task to cancelled
             return { cancelled[0] = true }
         }
-        override fun once(task: () -> Unit) { if (!shut) task() }
+        var refuseOnce = false
+        override fun once(task: () -> Unit): Boolean { if (shut || refuseOnce) return false; task(); return true }
         override fun shutdown() { shut = true }
         /** Fires every scheduled task that is not cancelled, as the executor would. */
         fun fire() = tasks.filter { !it.second[0] }.forEach { it.first() }
@@ -119,6 +120,24 @@ class InCallSpaceWatchTest {
         assertNull(watch.minFreeBytes(3L))
         watch.stop()
         assertEquals(listOf("in-call free space: session=3 min=unknown ticks=1 unreadable=1 freed=0"), lines)
+    }
+
+    @Test
+    fun `the session line is written even when the ticker can no longer run it (onDestroy cancelled the scope first)`() {
+        watch.start(4L)
+        ticker.fire()
+        ticker.refuseOnce = true
+        watch.shutdown()
+        assertEquals(1, lines.size)
+        assertTrue(lines.single(), lines.single().startsWith("in-call free space: session=4 min=500 MB ticks=1"))
+    }
+
+    @Test
+    fun `the watch runs on the service's scope, with no thread of its own (round 2, M3)`() {
+        val src = G16dSource.text("system/storage/InCallSpaceWatch.kt")
+        assertTrue(!src.contains("Executors.") && !src.contains("Thread("))
+        assertTrue(src.contains("Dispatchers.IO"))
+        assertTrue(G16dSource.body("services/recording/RecordingForegroundService.kt", "override fun onCreate()").contains("InCallSpaceWatch.forService(applicationContext, serviceScope)"))
     }
 
     @Test
