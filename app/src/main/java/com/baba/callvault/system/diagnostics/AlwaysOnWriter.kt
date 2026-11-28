@@ -96,7 +96,7 @@ object AlwaysOnWriter {
 
     @Volatile private var restartPending = false
 
-    /** The application context, for the writer thread's crash note; set by the first always-on file write. */
+    /** The application context, for the writer thread's crash note; set by every always-on file write. */
     @Volatile internal var crashContext: android.content.Context? = null
     @Volatile private var lastCause = "unknown"
 

@@ -48,7 +48,8 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
 
     /** Writes [line] at [atMs]: posted when called on the main thread, written at once otherwise. Never throws. */
     fun record(context: Context, line: String, atMs: Long) {
-        if (AlwaysOnWriter.crashContext == null) AlwaysOnWriter.crashContext = context.applicationContext ?: context
+        // The latest application context (one volatile write): the writer thread's crash note goes to this app's files.
+        AlwaysOnWriter.crashContext = context.applicationContext ?: context
         val text = if (oneLine) CallEndLog.singleLine(line) else line
         runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, l) }, text, lane) }
     }
