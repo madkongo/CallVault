@@ -111,6 +111,18 @@ internal object TranscriptionDeferrals {
     /** A summary work id's deferral count. Kept apart from a transcription id's, so each reader judges only its own. */
     const val SUMMARY_PREFIX = "summary:"
     private const val SUMMARY_CAUSE_PREFIX = "summary-cause:"
+    private const val SUMMARY_STORE_PREFIX = "summary-store:"
+
+    /**
+     * Counts one failed store of summary work [id] AFTER its generation (review G10-D r1 M2/M3): returns the count so far, so
+     * the worker can stop re-running a multi-minute generation into a store that keeps failing. Committed.
+     */
+    fun recordSummaryStoreFailure(context: Context, id: UUID): Int {
+        val p = prefs(context)
+        val n = p.getInt(SUMMARY_STORE_PREFIX + id, 0) + 1
+        p.edit().putInt(SUMMARY_STORE_PREFIX + id, n).commit()
+        return n
+    }
 
     /** Records one deferral of summary work [id], committed before the worker returns retry() (§3.9). */
     fun recordSummary(context: Context, id: UUID, cause: Cause) {
@@ -129,13 +141,14 @@ internal object TranscriptionDeferrals {
     }.getOrNull()
 
     fun clearSummary(context: Context, id: UUID) {
-        prefs(context).edit().remove(SUMMARY_PREFIX + id).remove(SUMMARY_CAUSE_PREFIX + id).commit()
+        prefs(context).edit().remove(SUMMARY_PREFIX + id).remove(SUMMARY_CAUSE_PREFIX + id).remove(SUMMARY_STORE_PREFIX + id).commit()
     }
 
     /** The id a summary entry's key is for, or null when [key] is not a summary entry. */
     private fun summaryIdOf(key: String): UUID? {
         val raw = when {
             key.startsWith(SUMMARY_CAUSE_PREFIX) -> key.removePrefix(SUMMARY_CAUSE_PREFIX)
+            key.startsWith(SUMMARY_STORE_PREFIX) -> key.removePrefix(SUMMARY_STORE_PREFIX)
             key.startsWith(SUMMARY_PREFIX) -> key.removePrefix(SUMMARY_PREFIX)
             else -> return null
         }
