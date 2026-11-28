@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -298,7 +299,7 @@ class PassCheckpointTest {
 
     // ── The runner's delete and keep rows ────────────────────────────────────────────────────
 
-    private suspend fun catalogued(name: String) = RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+    private suspend fun catalogued(name: String) = RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, RecordingOrigin.RECORDED)
 
     private fun runner(transcriber: Transcriber) =
         TranscriptionRunner(context, audioDurationMs = { 60_000L }, onFinished = { _, _ -> }, transcriber = transcriber)
