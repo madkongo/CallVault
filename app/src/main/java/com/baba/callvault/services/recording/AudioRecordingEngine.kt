@@ -458,7 +458,7 @@ class AudioRecordingEngine {
             if ((current != null && current !== mine) || !mine.isBinderAlive) { lost = true; break }
             // Bounded (round 2, M1): a recorder that is alive but does not answer must not hold this thread past the deadline.
             val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-finish-read", latePollReadCapMs) {
-                late.recorder.captureDiagnostics() ?: ""
+                com.baba.callvault.server.RecorderDiagnostics.read(late.recorder, appContext?.applicationInfo?.sourceDir)?.plain ?: ""
             }
             when (answer) {
                 is com.baba.callvault.integrations.adb.BoundedResult.Done -> last = answer.value
@@ -1297,7 +1297,7 @@ class AudioRecordingEngine {
             daemonRecording = true
             // The recorder says this capture's id as soon as it accepts the start (round 2, B1-2). One cheap read; null from an
             // older recorder (then the "newer than last" rule applies at release).
-            startFinishId = RecorderFinish.startedId(runCatching { service.captureDiagnostics() }.getOrNull())
+            startFinishId = RecorderFinish.startedId(runCatching { com.baba.callvault.server.RecorderDiagnostics.read(service, context.applicationInfo?.sourceDir)?.plain }.getOrNull())
             // Name the capture path the daemon is expected to take. This line used to assert "scrcpy"
             // unconditionally, which predates the direct AudioRecord path and sends whoever reads a bug
             // report to the wrong component — a VOICE_CALL/AAC recording goes direct, not through scrcpy.
@@ -1588,7 +1588,7 @@ class AudioRecordingEngine {
                 // daemon's own log reaches a report only via logcat, which exists only if debug
                 // logging was already on when the call happened (issue #28b). An older daemon has no
                 // such method, hence the guard; empty is the normal, healthy answer.
-                val diagnostics = runCatching { daemon.captureDiagnostics() }.getOrNull()
+                val diagnostics = runCatching { com.baba.callvault.server.RecorderDiagnostics.read(daemon, appContext?.applicationInfo?.sourceDir)?.plain }.getOrNull()
                 lastDiagnostics = diagnostics
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.

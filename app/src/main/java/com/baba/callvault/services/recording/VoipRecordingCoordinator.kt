@@ -463,7 +463,7 @@ object VoipRecordingCoordinator {
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
         // Bounded (round 5). TIMEOUT MEANING (round 6, R5-3): no id; the end then reads its line by the "newer than last" rule and
         // still waits while it says UNFINALISED, so an unread id never switches the finish gate off.
-        val idRead = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-id", START_ID_READ_CAP_MS) { service.captureDiagnostics() ?: "" }
+        val idRead = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-id", START_ID_READ_CAP_MS) { com.baba.callvault.server.RecorderDiagnostics.read(service, context.applicationInfo?.sourceDir)?.plain ?: "" }
             as? com.baba.callvault.integrations.adb.BoundedResult.Done
         voipStartFinishId = RecorderFinish.startedId(idRead?.value)
         // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
@@ -1312,7 +1312,7 @@ object VoipRecordingCoordinator {
         // when the normal way failed (vivo's constructor crash, the rebuild, a shell Application) goes to the
         // always-on log for every app call, recorded, failed or discarded. Nothing when every record was built
         // normally, or from an older recorder.
-        val diagnostics = runCatching { recorder?.captureDiagnostics() }
+        val diagnostics = runCatching { recorder?.let { com.baba.callvault.server.RecorderDiagnostics.read(it, context.applicationInfo?.sourceDir)?.plain } }
             .onFailure { AppLogger.w(TAG, "Could not read the app-call capture health: ${it.message}") }
             .getOrNull()
         CaptureRecoveryLog.callEndLine(diagnostics)?.let { CallEndLog.record(context, it) }
@@ -1366,7 +1366,7 @@ object VoipRecordingCoordinator {
                     val line = VoipFinishGate.await(
                         read = {
                             // Each read bounded: TIMEOUT MEANING "no answer this poll"; the gate's bound then decides.
-                            when (val a = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-finish-read", FINISH_READ_CAP_MS) { recorder.captureDiagnostics() ?: "" }) {
+                            when (val a = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-finish-read", FINISH_READ_CAP_MS) { com.baba.callvault.server.RecorderDiagnostics.read(recorder, context.applicationInfo?.sourceDir)?.plain ?: "" }) {
                                 is com.baba.callvault.integrations.adb.BoundedResult.Done -> a.value
                                 else -> null
                             }
