@@ -277,24 +277,35 @@ object AdbSettingsWriter {
     private fun callInProgress(context: Context): Boolean {
         val call = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
         if (!call) return false
-        // N2-010: only inside [liftingCallVeto], and only while its fresh look (asked here, right before this write) still finds nothing to protect.
-        val stillNothing = callVetoLift.get() ?: return true
-        val lifted = runCatching { stillNothing() }.getOrDefault(false)
-        say(context, if (lifted) "setting write during a call: allowed, nothing a write could drop (adbd stopped, no recorder answers, no local-fallback recording, no app-call session)"
-            else "setting write during a call: refused, the fresh look finds something to protect")
+        // N2-010: only inside [liftingCallVeto], and only while its look (asked here, right before this write) still allows it.
+        val lift = callVetoLift.get() ?: return true
+        val lifted = runCatching { lift.stillAllowed() }.getOrDefault(false)
+        // Said once per answer within one lift (the router asks up to three times per write, round 2 L4).
+        if (lift.lastSaid != lifted) {
+            lift.lastSaid = lifted
+            say(context, if (lifted) "setting write during a call: allowed, ${lift.why}" else "setting write during a call: refused, the fresh look finds something to protect")
+        }
         return !lifted
     }
 
-    /** The N2-010 lift of the call veto for the writes [block] makes on THIS thread; [stillNothingToProtect] is asked before each write. */
-    private val callVetoLift = ThreadLocal<(() -> Boolean)?>()
+    /** One lift of the call veto: the look asked before each write, the words for the log, and the last answer said. */
+    private class Lift(val stillAllowed: () -> Boolean, val why: String) { var lastSaid: Boolean? = null }
+
+    /** The N2-010 lift of the call veto for the writes [block] makes on THIS thread. */
+    private val callVetoLift = ThreadLocal<Lift?>()
 
     /**
-     * Runs [block] with the call veto lifted for its writes on this thread, each write re-asking [stillNothingToProtect] first (design W1-G04 §2.1).
-     * Only the revival's cycle uses it, and only after its guard found nothing to protect. Restored on every exit.
+     * Runs [block] with the call veto lifted for its writes on this thread, each write re-asking [stillAllowed] first (design W1-G04 §2.1).
+     * Used by the revival's cycle only: its off half after the guard found nothing to protect, and its on half, which puts back the cycle's own
+     * off and can drop nothing (round 2, M4). Restored on every exit.
      */
-    fun <T> liftingCallVeto(stillNothingToProtect: () -> Boolean, block: () -> T): T {
+    fun <T> liftingCallVeto(
+        stillAllowed: () -> Boolean,
+        why: String = "nothing a write could drop (adbd stopped, no recorder answers, no local-fallback recording, no app-call session)",
+        block: () -> T,
+    ): T {
         val before = callVetoLift.get()
-        callVetoLift.set(stillNothingToProtect)
+        callVetoLift.set(Lift(stillAllowed, why))
         try {
             return block()
         } finally {

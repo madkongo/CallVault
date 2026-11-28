@@ -46,8 +46,10 @@ class RevivalCallVetoWiringTest {
 
     /** Robolectric's clock stands still, and the revival waits for adbd against it: this moves it on, as time would. */
     @Volatile private var pumping = true
+    @Volatile private var adbdUpAfterOff = false
     private val clockPump = Thread {
         while (pumping) {
+            if (adbdUpAfterOff && Settings.Global.getInt(cr, "adb_wifi_enabled", -1) == 0) ShadowSystemProperties.override("init.svc.adbd", "running")
             ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(500))
             try { Thread.sleep(25) } catch (_: InterruptedException) { return@Thread }
         }
@@ -135,5 +137,15 @@ class RevivalCallVetoWiringTest {
             when (src[i]) { '{' -> depth++; '}' -> { depth--; if (depth == 0) return src.substring(start, i + 1) } }
         }
         error("unbalanced braces after $header")
+    }
+
+    @Test
+    fun `adbd coming back between the off and the on during a call still gets the on written (M4)`() {
+        // The pump plays init: the moment our 0 lands, adbd reads running again, so a re-asked "nothing to protect" would say no.
+        adbdUpAfterOff = true
+        assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "test ring"))
+        val log = events()
+        assertTrue(log, log.contains("setting write during a call: allowed, the on half of our own cycle puts back the off it just wrote"))
+        assertEquals("our own off is never left standing", 1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
     }
 }

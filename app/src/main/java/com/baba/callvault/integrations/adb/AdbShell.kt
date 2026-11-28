@@ -705,6 +705,8 @@ object AdbShell {
      * ping (never under a lock that a call start waits on: the revive lock is not one), the local-fallback lease and the app-call session.
      */
     internal fun nothingToProtectNow(context: Context): Boolean {
+        // A held binder is something to protect already: no ping (round 2, L3: a ping transacts, and this can run under the launcher's lock).
+        if (com.baba.callvault.server.RecorderConnection.isConnected) return false
         val ping = RecorderReach.ping { line -> trace(context, "ping:$line", line) }
         return NothingToProtect.of(
             adbd = adbdState(),
@@ -738,7 +740,11 @@ object AdbShell {
         if (offWaitMs > 0) Thread.sleep(offWaitMs)
         // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
         val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
-        val enabledOk = asOwnCycle { enableWirelessDebugging(context) }
+        // Round 2 (M4): the on half puts back the off this very cycle wrote, so it can drop nothing: a call that started meanwhile, or adbd
+        // reading RUNNING again, never leaves our own off standing. Only the off half is gated.
+        val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = "the on half of our own cycle puts back the off it just wrote") {
+            asOwnCycle { enableWirelessDebugging(context) }
+        }
         if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")
         // enableWirelessDebugging records the switch as ours; it was not necessarily.
         AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
