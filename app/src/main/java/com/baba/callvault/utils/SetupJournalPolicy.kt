@@ -26,48 +26,48 @@ package com.baba.callvault.utils
  * **Finished once setup works.** The moment a recorder is connected, the journal has done its job and
  * writes nothing more, so a healthy phone never pays for it beyond the first success.
  */
+/**
+ * The tags the setup journal keeps (BabApps #484 F0c, design W3-G12B2 §4.2): one constant per tag, in place of the three
+ * string sets. [writtenWhenSealed] tags are kept after the journal has ended; [neverThinned] tags are driven by what the
+ * user does, so a second attempt shows as its own lines. `CV:RecorderReadiness` is gone: nothing logs under it.
+ * `CV:DaemonKeepAlive` is deliberately absent: it re-warms on a timer, and at a fixed cap its loop would crowd out the one run
+ * this file exists to hold.
+ */
+enum class SetupTag(val tag: String, val writtenWhenSealed: Boolean = false, val neverThinned: Boolean = false) {
+    ADB_MDNS("CV:AdbMdns", neverThinned = true),
+    ADB_SHELL("CV:AdbShell"),
+    ADB_CONNECTION_MGR("CV:AdbConnectionMgr"),
+    ADB_CONNECTION_SERVICE("CV:AdbConnectionService"),
+    ADB_PAIRING("CV:AdbPairing", neverThinned = true),
+    CONNECT_PORT("CV:ConnectPort", neverThinned = true),
+    SETUP_REPORT("CV:SetupReport", neverThinned = true),
+    SETUP_SCREEN("CV:SetupScreen", neverThinned = true),
+    SETUP_MODE("CV:SetupMode", writtenWhenSealed = true, neverThinned = true),
+    RECORDER_LAUNCHER("CV:RecorderLauncher"),
+    RECORDER_BACKEND("CV:RecorderBackend"),
+    RECORDER_CONN("CV:RecorderConn"),
+    SHIZUKU_BACKEND("CV:ShizukuBackend"),
+    SERVER_EXTRACTOR("CV:ServerExtractor"),
+    GRANTS("CV:Grants"),
+    OFFLINE_RECORDING("CV:OfflineRecording"),
+    USB_DEFAULT("CV:UsbDefault"),
+    BOOT_RECEIVER("CV:BootReceiver"),
+    UPDATE_REPLACED_RECV("CV:UpdateReplacedRecv"),
+    CALLVAULT_APPLICATION("CV:CallVaultApplication"),
+    ;
+
+    companion object {
+        private val byTag: Map<String, SetupTag> = entries.associateBy { it.tag }
+
+        /** The constant for a tag string, or null when the journal does not keep that tag. */
+        fun of(tag: String): SetupTag? = byTag[tag]
+    }
+}
+
 object SetupJournalPolicy {
 
     /** Roughly two hundred lines of setup — enough for several failed attempts, small enough to send. */
     const val MAX_BYTES = 64L * 1024
-
-    /**
-     * The tags the journal keeps.
-     *
-     * Each one is part of getting a recorder running: finding the ADB service, talking to it, the
-     * daemon launch, the privileged grants, the modes, and the paths that repair themselves after a
-     * reboot or an update. `CV:DaemonKeepAlive` is deliberately absent — it re-warms on a timer, and
-     * at a fixed cap its loop would crowd out the one run this file exists to hold.
-     */
-    private val TAGS = setOf(
-        "CV:AdbMdns",
-        "CV:AdbShell",
-        "CV:AdbConnectionMgr",
-        "CV:AdbConnectionService",
-        "CV:AdbPairing",
-        "CV:ConnectPort",
-        "CV:SetupReport",
-        "CV:SetupScreen",
-        "CV:SetupMode",
-        "CV:RecorderLauncher",
-        "CV:RecorderBackend",
-        "CV:RecorderConn",
-        "CV:RecorderReadiness",
-        "CV:ShizukuBackend",
-        "CV:ServerExtractor",
-        "CV:Grants",
-        "CV:OfflineRecording",
-        "CV:UsbDefault",
-        "CV:BootReceiver",
-        "CV:UpdateReplacedRecv",
-        "CV:CallVaultApplication",
-    )
-
-    /**
-     * Written even after the journal has ended: a mode change is rare and tiny, and the reporter's log showed why it
-     * matters (Shizuku mode on 22 Oct, standalone by 15 Nov, nothing in between saying how). The size cap still holds.
-     */
-    private val WRITTEN_WHEN_SEALED = setOf("CV:SetupMode")
 
     /**
      * How long an identical line is kept out after it was last written.
@@ -78,16 +78,14 @@ object SetupJournalPolicy {
      */
     const val REPEAT_WINDOW_MS = 30 * 60_000L
 
-    /** Tags driven by what the user does, never thinned: a second pairing attempt must show up as its own lines. */
-    private val NEVER_THINNED = setOf(
-        "CV:AdbPairing", "CV:AdbMdns", "CV:SetupReport", "CV:ConnectPort", "CV:SetupScreen", "CV:SetupMode"
-    )
-
     /** Whether this line belongs in the journal. Cheap: it is asked of every log line in the app. */
-    fun shouldRecord(tag: String, isClosed: Boolean, bytesWritten: Long): Boolean =
-        (!isClosed || tag in WRITTEN_WHEN_SEALED) && bytesWritten < MAX_BYTES && tag in TAGS
+    fun shouldRecord(tag: String, isClosed: Boolean, bytesWritten: Long): Boolean {
+        val known = SetupTag.of(tag) ?: return false
+        return (!isClosed || known.writtenWhenSealed) && bytesWritten < MAX_BYTES
+    }
 
-    fun isNeverThinned(tag: String): Boolean = tag in NEVER_THINNED
+    /** Tags driven by what the user does, never thinned: a second pairing attempt must show up as its own lines. */
+    fun isNeverThinned(tag: String): Boolean = SetupTag.of(tag)?.neverThinned == true
 
     private val ADB_SERVICE_NAME = Regex("""\badb-[A-Za-z0-9]+-""")
 

@@ -34,12 +34,12 @@ class SetupTagLineGuardTest {
         private val CALL = Regex("""\bAppLogger\s*\.\s*([vdiwe])\s*\(""")
         private const val FINGERPRINT_CHARS = 100
 
-        /** The tags SetupJournalPolicy keeps, read from its source (the guard does not depend on the code it checks). */
+        /** The tags the journal keeps, read from the SetupTag enum in SetupJournalPolicy's source (the guard does not depend on the code it checks). */
         fun setupTags(policySource: String): Set<String> {
-            val at = policySource.indexOf("TAGS = setOf(")
-            require(at >= 0) { "SetupJournalPolicy no longer declares TAGS = setOf(" }
+            val at = policySource.indexOf("enum class SetupTag(")
+            require(at >= 0) { "SetupJournalPolicy no longer declares enum class SetupTag(" }
             val cl = GuardKit.clean(policySource)
-            val open = policySource.indexOf('(', at)
+            val open = policySource.indexOf('{', at)
             val body = cl.code.substring(open, GuardKit.matching(cl.masked, open))
             return Regex(""""(CV:\w+)"""").findAll(body).map { it.groupValues[1] }.toSet()
         }
@@ -77,6 +77,38 @@ class SetupTagLineGuardTest {
             return out
         }
 
+        private val SIMPLE = Regex("""[A-Za-z_]\w*""")
+        private val TYPE_DECL = Regex("""\b(?:object|class)\s+\w+""")
+
+        /** The body of each object or class in [cl]: the brace pair after its name, unless a blank line comes first (a class with no body). */
+        private fun typeBodies(cl: Cleaned): List<IntRange> = TYPE_DECL.findAll(cl.masked).mapNotNull { m ->
+            val open = cl.masked.indexOf('{', m.range.last)
+            if (open < 0 || cl.masked.substring(m.range.last, open).contains(Regex("""\n\s*\n"""))) return@mapNotNull null
+            val close = GuardKit.matching(cl.masked, open)
+            if (close > open) open..close else null
+        }.toList()
+
+        /**
+         * The constant [name] as seen from the call at [at]: the declaration in the innermost object or class that holds the call and
+         * declares it, else the file's own, so two `TAG` constants in one file each belong to their own object (F0c carry, StorageUsage.kt).
+         * A constant that names another is followed the same way. Null when the file declares none, and the caller falls back to [consts].
+         */
+        fun scoped(cl: Cleaned, at: Int, name: String, consts: Map<String, String>, path: String, depth: Int = 0): String? {
+            if (depth > 6) return null
+            val decl = Regex("""(?m)\b(?:const\s+)?val\s+${Regex.escape(name)}\s*(?::\s*String\s*)?=\s*(?:"([^"\n]*)"|([A-Za-z_][\w.]*))\s*(?://.*)?$""")
+            val decls = decl.findAll(cl.code).toList()
+            if (decls.isEmpty()) return null
+            val bodies = typeBodies(cl)
+            fun holder(pos: Int): IntRange? = bodies.filter { pos > it.first && pos < it.last }.minByOrNull { it.last - it.first }
+            val mine = bodies.filter { at > it.first && at < it.last }.sortedBy { it.last - it.first }.firstNotNullOfOrNull { h -> decls.firstOrNull { holder(it.range.first) == h } }
+                ?: decls.firstOrNull { holder(it.range.first) == null }
+                ?: return null
+            mine.groups[1]?.let { return it.value }
+            val ref = mine.groups[2]!!.value
+            return if (ref.contains('.')) consts[ref.split('.').takeLast(2).joinToString(".")]
+            else scoped(cl, mine.range.first, ref, consts, path, depth + 1) ?: consts["$path#$ref"]
+        }
+
         fun sites(path: String, src: String, setupTags: Set<String>, consts: Map<String, String>): List<Site> {
             val cl = GuardKit.clean(src)
             val out = mutableListOf<Site>()
@@ -89,7 +121,8 @@ class SetupTagLineGuardTest {
                 val tagExpr = (if (comma < 0) args else args.substring(0, comma)).trim()
                 val tag = when {
                     tagExpr.startsWith("\"") -> tagExpr.trim('"')
-                    else -> consts["$path#$tagExpr"] ?: consts[tagExpr.split('.').takeLast(2).joinToString(".")]
+                    else -> (if (SIMPLE.matches(tagExpr)) scoped(cl, m.range.first, tagExpr, consts, path) else null)
+                        ?: consts["$path#$tagExpr"] ?: consts[tagExpr.split('.').takeLast(2).joinToString(".")]
                 }
                 if (tag != null && tag !in setupTags) continue
                 val rest = if (comma < 0) "" else args.substring(comma + 1).replace(Regex("""\s+"""), " ").trim().take(FINGERPRINT_CHARS)
@@ -159,7 +192,7 @@ class SetupTagLineGuardTest {
         assertEquals(0, sites("a/AdbShell.kt", "fun f() { // AppLogger.i(TAG, \"x\")\n }").size)
         assertEquals(0, sites("a/AdbShell.kt", "fun f() { SetupLog.i(TAG, line) }").size)
         assertEquals(0, sites("a/AdbShell.kt", "fun f() { AppLogger.flush(TAG) }").size)
-        assertEquals(setOf("CV:A", "CV:B"), Scanner.setupTags("val TAGS = setOf(\n \"CV:A\",\n \"CV:B\", // c\n)"))
+        assertEquals(setOf("CV:A", "CV:B"), Scanner.setupTags("enum class SetupTag(val tag: String) {\n A(\"CV:A\"),\n B(\"CV:B\", neverThinned = true), // c\n}"))
     }
 
     /** General review M1 (F0b r2): a tag that is another constant is followed, across files, and one that cannot be resolved FAILS. */
@@ -202,6 +235,31 @@ class SetupTagLineGuardTest {
         val rows = rows()
         assertEquals("RecorderServerLauncher's 27 lines under CV:RecorderLauncher are rows (SJ2)", 27, rows.count { it[0] == "server/RecorderServerLauncher.kt" })
         assertTrue(rows.filter { it[2].startsWith("<unresolved tag: ") }.all { it[3].startsWith("reason: ") })
+    }
+
+    /** F0c carry (rv-g12b2-f0b-r2): two `TAG` constants in one file (StorageUsage.kt) each belong to their own object, never to the last one. */
+    @Test
+    fun twoTagConstantsInOneFileEachBelongToTheirOwnDeclaration() {
+        val tags = setOf("CV:Grants")
+        val src = "object A {\n    private const val TAG = \"CV:Grants\"\n    fun f() { AppLogger.i(TAG, \"in a\") }\n}\n" +
+            "object B {\n    private const val TAG = \"CV:Other\"\n    fun g() { AppLogger.i(TAG, \"in b\") }\n}\n"
+        val swapped = "object B {\n    private const val TAG = \"CV:Other\"\n    fun g() { AppLogger.i(TAG, \"in b\") }\n}\n" +
+            "object A {\n    private const val TAG = \"CV:Grants\"\n    fun f() { AppLogger.i(TAG, \"in a\") }\n}\n"
+        for (text in listOf(src, swapped)) {
+            val sites = Scanner.sites("x/Two.kt", text, tags, Scanner.consts(listOf("x/Two.kt" to text)))
+            assertEquals(sites.toString(), 1, sites.size)
+            assertTrue(sites.single().key, sites.single().key.contains("in a"))
+        }
+        // a top-level constant is still seen from an object that declares none of its own
+        val top = "private const val TAG = \"CV:Grants\"\nobject C {\n    fun f() { AppLogger.i(TAG, \"in c\") }\n}\n"
+        assertEquals(1, Scanner.sites("x/Top.kt", top, tags, Scanner.consts(listOf("x/Top.kt" to top))).size)
+    }
+
+    /** F0c (design §11 leak 5): no setup line writes an exception's message; a failure reads as its class and place (FailureText). */
+    @Test
+    fun noSetupLineCarriesAnExceptionMessage() {
+        val leaky = rows().filter { Regex("""\.message\b|\.localizedMessage\b""").containsMatchIn(it[2]) }.map { it.take(3).joinToString(" | ") }
+        assertEquals("a setup line prints an exception's message: use FailureText.describe(it) (design §11)", emptyList<String>(), leaky)
     }
 
     @Test

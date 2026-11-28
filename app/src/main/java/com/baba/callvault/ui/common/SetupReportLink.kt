@@ -8,6 +8,8 @@
 
 package com.baba.callvault.ui.common
 
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
@@ -132,7 +134,16 @@ fun SetupScreenWithReportLink(screenName: String, content: @Composable () -> Uni
     LaunchedEffect(screenName) {
         withContext(Dispatchers.IO) {
             if (SetupJournal.mayReopen(RecorderConnection.isConnected)) {
-                SetupJournal.reopenForNewSetup("the $screenName screen is showing")
+                SetupJournal.reopenForNewSetup(
+                    SafeLine.of(
+                        when (screenName) {
+                            "Disclaimer" -> SetupLines.REOPEN_DISCLAIMER
+                            "Permissions" -> SetupLines.REOPEN_PERMISSIONS
+                            "Wizard" -> SetupLines.REOPEN_WIZARD
+                            else -> SetupLines.REOPEN_OTHER
+                        },
+                    ),
+                )
             }
             SetupSnapshot.record(context, screenName)
         }
