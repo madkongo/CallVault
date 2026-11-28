@@ -194,7 +194,7 @@ object DriveCopyHandler {
             log("$where: COPY refused: the request was incomplete")
             return DriveCopyProtocol.failureReply("bad copy request")
         }
-        log("$where: COPY received '${r.name}' ${r.sourceSize}B lookup=${r.lookup}")
+        log("$where: COPY received ${CallEndLog.safeName(r.name)} ${r.sourceSize}B lookup=${r.lookup}")
         val timings = CopyTimings()
         val known = if (r.lookup) lookUp(context, r, timings, where, log) else SafHelper.KnownDest(r.existing, r.existingSize, r.staging)
         val result = SafHelper.copyFileToFolder(context, r.src, r.folder, r.name, r.mime, r.sourceSize, timings, known)
@@ -222,7 +222,7 @@ object DriveCopyHandler {
             is SafHelper.CopyResult.AlreadyPresent -> "already there"
             is SafHelper.CopyResult.Failed -> "FAILED (${result.reason})"
         }
-        log("$where: COPY done '${r.name}' $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else "")
+        log("$where: COPY done ${CallEndLog.safeName(r.name)} $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else "")
         // Round 4b (Q36): the document's lastModified, read from the provider after the stream was closed (as the size above), so the
         // evidence of a fresh upload can be checked for change later. Unreadable is -1: no UPLOAD evidence then.
         val driveMtime = when (result) {
@@ -251,7 +251,7 @@ object DriveCopyHandler {
     ): SafHelper.KnownDest? {
         val (listing, why) = timings.time("list") { SafHelper.listChildrenWithReason(context, r.folder) }
         if (listing == null) {
-            log("$where: COPY '${r.name}': the folder could not be listed (${why ?: "no reason given"}); looking the name up with findFile instead")
+            log("$where: COPY ${CallEndLog.safeName(r.name)}: the folder could not be listed (${why ?: "no reason given"}); looking the name up with findFile instead")
             return null
         }
         return knownDestFrom(listing, r.name) { log("$where: $it") }

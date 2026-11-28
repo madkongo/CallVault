@@ -957,7 +957,7 @@ object AdbShell {
                     },
                 )
                 if (host != null) {
-                    trace(context, "look-connected:${found.port}", "Connected to $host:${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
+                    trace(context, "look-connected:${found.port}", "Connected to the device itself (loopback or mDNS host) on port ${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
                     ConnectPortFinder.recordSuccess(context, found.port)
                 }
                 host != null

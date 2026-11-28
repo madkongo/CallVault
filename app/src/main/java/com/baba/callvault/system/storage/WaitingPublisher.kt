@@ -189,7 +189,7 @@ object WaitingPublisher {
                         .onFailure { env.record("queueing ${CallEndLog.safeName(file.name)} for repair failed: ${CallEndLog.describe(it)}; kept here") }
                         .getOrNull()
                     if (unplayableLogged.add(file.absolutePath)) {
-                        env.record("waiting recording ${file.name} does not play (it was not finished); kept here, not saved to the folder; repair state ${state ?: "not queued"}")
+                        env.record("waiting recording ${CallEndLog.safeName(file.name)} does not play (it was not finished); kept here, not saved to the folder; repair state ${state ?: "not queued"}")
                     }
                     return Outcome.DONE
                 }
