@@ -36,15 +36,25 @@ object RestartHandoff {
      */
     const val MARKER_FILE = "restart-handoff.outcome"
 
-    fun writeOutcome(context: Context, outcome: Outcome) {
-        runCatching { java.io.File(context.noBackupFilesDir, MARKER_FILE).writeText(outcome.name) }
+    /** A marker older than this is stale: it belongs to an earlier tap and is ignored and deleted. */
+    const val MARKER_MAX_AGE_MS = 2 * 60_000L
+
+    /** The marker holds the word and its write time: `WORD:epochMs`. */
+    fun writeOutcome(context: Context, outcome: Outcome, now: Long = System.currentTimeMillis()) {
+        runCatching { java.io.File(context.noBackupFilesDir, MARKER_FILE).writeText("${outcome.name}:$now") }
     }
 
-    /** The word the `:restart` process left, or null (none, unreadable, or not one of ours); the file is removed either way. */
-    fun takeOutcome(context: Context): Outcome? {
+    /**
+     * The word the `:restart` process left, or null (none, unreadable, not one of ours, or older than [MARKER_MAX_AGE_MS] at [now]);
+     * the file is removed either way.
+     */
+    fun takeOutcome(context: Context, now: Long = System.currentTimeMillis()): Outcome? {
         val file = java.io.File(context.noBackupFilesDir, MARKER_FILE)
-        val word = runCatching { if (file.isFile && file.length() <= 64) file.readText().trim() else null }.getOrNull()
+        val text = runCatching { if (file.isFile && file.length() <= 64) file.readText().trim() else null }.getOrNull()
         runCatching { file.delete() }
+        val word = text?.substringBefore(':')
+        val at = text?.substringAfter(':', "")?.toLongOrNull() ?: return null
+        if (now - at > MARKER_MAX_AGE_MS || at - now > MARKER_MAX_AGE_MS) return null
         return Outcome.entries.firstOrNull { it.name == word }
     }
 
@@ -80,11 +90,45 @@ object RestartHandoff {
     const val MAIN_ACTIVITY = "com.baba.callvault.MainActivity"
 
     /**
-     * What [RestartActivity] does (G17-C r4c): end the old process when [mayEnd], wait a bounded time until it is gone, and only
-     * then start MainActivity, which makes a fresh main process (that process takes the backup alarm back,
-     * [RestoreRestart.atProcessStart]). While the old process is still alive after the bound, MainActivity is NOT started (it would run
-     * inside the old process) and the alarm stays armed as the net. A start that threw also leaves the alarm armed.
+     * The hand-over as steps (G17-C r4c/e), so [RestartActivity] can poll from a main-thread Handler without ever blocking it:
+     * [begin] ends the old process when [mayEnd]; each [poll] says whether it is gone yet and, once it is, starts MainActivity (a
+     * fresh main process, which takes the backup alarm back when it arrives by [VIA_HANDOFF]). While the old process is still alive
+     * after [WAIT_STEPS] looks, MainActivity is NOT started (it would run inside the old process) and the alarm stays armed. A start
+     * that threw also leaves the alarm armed.
      */
+    class Handover(
+        private val intent: Intent,
+        private val ownPid: Int,
+        private val ownUid: Int,
+        private val packageName: String,
+        private val running: () -> List<Proc>?,
+        private val end: (Int) -> Unit,
+        private val startMain: (Intent) -> Unit,
+    ) {
+        private val oldPid = intent.getIntExtra(EXTRA_OLD_PID, -1)
+        private var looks = 0
+
+        /** NOT_OURS when the pid may not be ended (nothing was done); null once the old process has been ended. */
+        fun begin(): Outcome? {
+            if (!mayEnd(oldPid, ownPid, ownUid, packageName, runCatching(running).getOrNull())) return Outcome.NOT_OURS
+            end(oldPid)
+            return null
+        }
+
+        /** null = look again later; otherwise the end of the hand-over. */
+        fun poll(): Outcome? {
+            val list = runCatching(running).getOrNull()
+            if (list != null && list.none { it.pid == oldPid }) {
+                val main = Intent().setClassName(packageName, MAIN_ACTIVITY)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    .putExtra(EXTRA_VIA, VIA_HANDOFF)
+                return if (runCatching { startMain(main) }.isSuccess) Outcome.STARTED else Outcome.START_FAILED
+            }
+            return if (++looks > WAIT_STEPS) Outcome.STILL_ALIVE else null
+        }
+    }
+
+    /** The same steps run to the end with a blocking [pause] between looks (the tests; never on a main thread). */
     fun run(
         intent: Intent,
         ownPid: Int,
@@ -95,20 +139,12 @@ object RestartHandoff {
         pause: (Long) -> Unit,
         startMain: (Intent) -> Unit,
     ): Outcome {
-        val oldPid = intent.getIntExtra(EXTRA_OLD_PID, -1)
-        if (!mayEnd(oldPid, ownPid, ownUid, packageName, runCatching(running).getOrNull())) return Outcome.NOT_OURS
-        end(oldPid)
-        var gone = false
-        for (step in 0 until WAIT_STEPS) {
-            val list = runCatching(running).getOrNull()
-            if (list != null && list.none { it.pid == oldPid }) { gone = true; break }
+        val handover = Handover(intent, ownPid, ownUid, packageName, running, end, startMain)
+        handover.begin()?.let { return it }
+        while (true) {
+            handover.poll()?.let { return it }
             pause(WAIT_STEP_MS)
         }
-        if (!gone) return Outcome.STILL_ALIVE
-        val main = Intent().setClassName(packageName, MAIN_ACTIVITY)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            .putExtra(EXTRA_VIA, VIA_HANDOFF)
-        return if (runCatching { startMain(main) }.isSuccess) Outcome.STARTED else Outcome.START_FAILED
     }
 
     /** The live process list of this uid's packages. */

@@ -11,6 +11,8 @@ package com.baba.callvault.data
 import android.app.Activity
 import android.os.Bundle
 import android.os.Process
+import android.os.Handler
+import android.os.Looper
 
 /**
  * No UI. Runs in the `:restart` process (see [RestartHandoff]): ends the old process, waits until it is gone, starts MainActivity, finishes. A plain
@@ -19,21 +21,32 @@ import android.os.Process
 class RestartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val outcome = runCatching {
-            RestartHandoff.run(
-                intent, Process.myPid(), Process.myUid(), packageName,
-                running = { RestartHandoff.runningProcs(this) },
-                end = { RestartHandoff.endProcess(it) },
-                pause = { Thread.sleep(it) },
-                startMain = { startActivity(it) },
-            )
+        // No blocking wait on the main thread: the old process is ended here, then a main-thread Handler looks every
+        // WAIT_STEP_MS (3 s at most) until it is gone, starts MainActivity and finishes.
+        val handover = RestartHandoff.Handover(
+            intent, Process.myPid(), Process.myUid(), packageName,
+            running = { RestartHandoff.runningProcs(this) },
+            end = { RestartHandoff.endProcess(it) },
+            startMain = { startActivity(it) },
+        )
+        val first = runCatching { handover.begin() }
+        if (first.isFailure || first.getOrNull() != null) return finishWith(first.getOrNull() ?: RestartHandoff.Outcome.START_FAILED)
+        val handler = Handler(Looper.getMainLooper())
+        val look = object : Runnable {
+            override fun run() {
+                val outcome = runCatching { handover.poll() }
+                val done = if (outcome.isFailure) RestartHandoff.Outcome.START_FAILED else outcome.getOrNull()
+                if (done == null) handler.postDelayed(this, RestartHandoff.WAIT_STEP_MS) else finishWith(done)
+            }
         }
-        // This process starts no log (it must initialise nothing), so a hand-over that did not end in a start goes to logcat by its
-        // word and to the marker file. The backup alarm is still armed in every such case, and the tap's own always-on line was written before it.
-        if (outcome.getOrNull() != RestartHandoff.Outcome.STARTED) {
-            // The word also goes to a one-word marker file; the next main process (by the alarm) puts it in the always-on log.
-            RestartHandoff.writeOutcome(this, outcome.getOrNull() ?: RestartHandoff.Outcome.START_FAILED)
-            android.util.Log.w("CV:RestartActivity", "restart hand-over: ${outcome.getOrNull()?.name ?: outcome.exceptionOrNull()?.javaClass?.simpleName}")
+        handler.postDelayed(look, RestartHandoff.WAIT_STEP_MS)
+    }
+
+    /** This process starts no log (it must initialise nothing): a hand-over that did not end in a start goes to logcat and to the marker file. */
+    private fun finishWith(outcome: RestartHandoff.Outcome) {
+        if (outcome != RestartHandoff.Outcome.STARTED) {
+            RestartHandoff.writeOutcome(this, outcome)
+            android.util.Log.w("CV:RestartActivity", "restart hand-over: ${outcome.name}")
         }
         finish()
     }

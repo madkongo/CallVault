@@ -305,12 +305,15 @@ class RestoreRestartTest {
     }
 
     @Test
-    fun `the new main process takes the backup alarm back, and a relaunch that does fire only brings the task forward`() {
+    fun `only MainActivity arriving by the hand-over takes the backup alarm back, and a relaunch that does fire only brings the task forward`() {
         RestoreRestart.scheduleRelaunch(context)
         assertEquals(1, alarms.scheduledAlarms.size)
-        RestoreRestart.atProcessStart(context)
+        RestoreRestart.onArrival(context, null)
+        RestoreRestart.onArrival(context, RestartHandoff.VIA_ALARM)
+        assertEquals("a start with no proof (the keep-alive restart, a launcher start) leaves it armed", 1, alarms.scheduledAlarms.size)
+        RestoreRestart.onArrival(context, RestartHandoff.VIA_HANDOFF)
         assertEquals(0, alarms.scheduledAlarms.size)
-        RestoreRestart.atProcessStart(context)
+        RestoreRestart.onArrival(context, RestartHandoff.VIA_HANDOFF)
 
         RestoreRestart.scheduleRelaunch(context)
         val flags = shadowOf(alarms.scheduledAlarms.single().operation).savedIntent.flags
@@ -390,6 +393,22 @@ class RestoreRestartTest {
     }
 
     @Test
+    fun `a marker older than two minutes is ignored and deleted, and a stale one never makes a restart line`() {
+        RestartHandoff.writeOutcome(context, RestartHandoff.Outcome.STILL_ALIVE)
+        val later = System.currentTimeMillis() + RestartHandoff.MARKER_MAX_AGE_MS + 1_000
+        assertEquals(null, RestartHandoff.takeOutcome(context, later))
+        assertFalse(java.io.File(context.noBackupFilesDir, RestartHandoff.MARKER_FILE).exists())
+
+        RestartHandoff.writeOutcome(context, RestartHandoff.Outcome.STILL_ALIVE)
+        val said = arrival("ALARM")
+        assertTrue(said.single(), said.single().contains("STILL_ALIVE"))
+
+        java.io.File(context.noBackupFilesDir, RestartHandoff.MARKER_FILE).writeText("STILL_ALIVE:1")
+        assertTrue("an old stamp reads as UNKNOWN", arrival("ALARM").single().contains("UNKNOWN"))
+        assertEquals("an ordinary launch logs nothing", emptyList<String>(), arrival(null))
+    }
+
+    @Test
     fun `the hand-over start and the arrival record are wired in MainActivity`() {
         val main = java.io.File("src/main/java/com/baba/callvault/MainActivity.kt").readText()
         assertEquals("first creation and a new intent", 2, Regex("""RestoreRestart\.noteArrival\(""").findAll(main).count())
@@ -401,13 +420,25 @@ class RestoreRestartTest {
     }
 
     @Test
-    fun `every new main process takes the backup alarm back, right after the logger and never in the restart process`() {
+    fun `the application start never cancels the backup alarm, so a keep-alive restart cannot disarm it`() {
         val source = java.io.File("src/main/java/com/baba/callvault/CallVaultApplication.kt").readText()
-        val body = source.substring(source.indexOf("override fun onCreate()"))
-        val guard = body.indexOf("RestartHandoff.isRestartProcess")
-        val logger = body.indexOf("AppLogger.init(applicationContext)")
-        val cancel = body.indexOf("RestoreRestart.atProcessStart(applicationContext)")
-        assertTrue("guard, then logger, then the cancel", guard in 0 until logger && logger < cancel)
+        assertFalse(source.contains("atProcessStart"))
+        assertFalse(source.contains("cancelRelaunch"))
+    }
+
+    @Test
+    fun `the arrival is noted once, and the route is taken out of the intent`() {
+        val intent = android.content.Intent().putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_HANDOFF)
+        RestoreRestart.noteArrival(context, intent)
+        assertFalse("consumed, so a recents relaunch or onNewIntent does not log it again", intent.hasExtra(RestartHandoff.EXTRA_VIA))
+    }
+
+    @Test
+    fun `the restart process waits without blocking its main thread`() {
+        val code = java.io.File("src/main/java/com/baba/callvault/data/RestartActivity.kt").readText()
+        val thread = code.indexOf("Handler(Looper.getMainLooper())")
+        assertTrue("the wait is a main-thread Handler poll", thread >= 0 && code.contains("postDelayed"))
+        assertFalse("never a blocking sleep or a hand-made thread", Regex("""Thread\s*\.\s*sleep|Thread\s*\{|CoroutineScope\(""").containsMatchIn(code))
     }
 
     @Test

@@ -124,7 +124,7 @@ object RestoreRestart {
     }
 
     /**
-     * The tap. Re-checks [read] now; when ready, sets the relaunch and then ends this process (and the new main process takes the alarm back). Returns why it did not (the card
+     * The tap. Re-checks [read] now; when ready, sets the relaunch and then ends this process (and MainActivity's arrival by the hand-over takes the alarm back). Returns why it did not (the card
      * shows it); on success it does not return in production. IO thread.
      */
     fun restart(context: Context): Readiness {
@@ -144,7 +144,7 @@ object RestoreRestart {
             return Readiness.Waiting(Wait.NOT_SCHEDULED)
         }
         // 1. The backup alarm. 2. The hand-over, from this visible app: RestartActivity (process :restart) starts MainActivity and
-        // then ends this process (and the new main process takes the alarm back). A failure of either leaves this process running and the alarm taken back.
+        // then ends this process (and MainActivity's arrival by the hand-over takes the alarm back). A failure of either leaves this process running and the alarm taken back.
         val failure = runCatching { scheduleRelaunch(app) }.exceptionOrNull()
             ?: runCatching { (handoffOverride ?: ::startHandoff).invoke(app) }.exceptionOrNull()?.also { runCatching { cancelRelaunch(app) } }
         if (failure != null) {
@@ -180,15 +180,7 @@ object RestoreRestart {
         return PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, options)
     }
 
-    /**
-     * Called by every NEW main process, first thing after the logger: the relaunch worked (this process exists), so the backup
-     * alarm is taken back. A no-op when none is set. Never throws.
-     */
-    fun atProcessStart(app: Context) {
-        runCatching { cancelRelaunch(app.applicationContext) }
-    }
-
-    /** Takes the backup alarm back (a failed hand-over in the old process, or the new main process once it is up). */
+    /** Takes the backup alarm back (a failed hand-over in the old process, or MainActivity arriving by the hand-over). */
     internal fun cancelRelaunch(app: Context) {
         app.getSystemService(AlarmManager::class.java)?.cancel(relaunchIntent(app, null))
     }
@@ -224,10 +216,21 @@ object RestoreRestart {
      */
     fun noteArrival(app: Context, intent: Intent?) {
         val via = runCatching { intent?.getStringExtra(RestartHandoff.EXTRA_VIA) }.getOrNull() ?: return
+        // Taken out of the intent, so a recents relaunch or a later onNewIntent does not say it again.
+        runCatching { intent?.removeExtra(RestartHandoff.EXTRA_VIA) }
+        onArrival(app, via)
         ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatchingSuspend { SchemaGuard.settle(app) }
             recordArrival(app, via)
         }
+    }
+
+    /**
+     * MainActivity arrived by [via]. Only the hand-over proves the start worked, so only it takes the backup alarm back: a headless
+     * start (the keep-alive service's restart right after the kill) leaves the alarm armed to reopen the app. Never throws.
+     */
+    internal fun onArrival(app: Context, via: String?) {
+        if (via == RestartHandoff.VIA_HANDOFF) runCatching { cancelRelaunch(app.applicationContext) }
     }
 
     internal fun recordArrival(app: Context, via: String?) {
