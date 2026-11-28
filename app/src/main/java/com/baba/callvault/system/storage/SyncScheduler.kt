@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -23,6 +21,10 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -72,10 +74,11 @@ object SyncScheduler {
             workManager.cancelUniqueWork(WORK_NAME)
             scheduler.edit().remove(KEY_SIGNATURE).apply()
             AppLogger.i(TAG, "Periodic sweep cancelled (target=$target mode=$mode).")
-            DriveCopyJournal.record(context, "scheduler: periodic sweep CANCELLED (target=$target mode=$mode; was signature=${oldSignature ?: "none"})")
+            val was = if (oldSignature == null) DriveLogArgs.word(DriveLines.W_NONE_WORD) else signatureArg(oldSignature)
+            DriveCopyJournal.record(context, SafeLine.of(DriveLines.SCHED_CANCELLED, Arg.code(target), Arg.code(mode), was))
             // Only when Drive sync is really off. IMMEDIATE still copies to Drive after each call, and apply() runs at
             // every app start, so a notice about a still-active backup must stay (review N7).
-            if (target == StorageTarget.LOCAL) DriveBackupNotice.onDriveSyncOff(context, "target=$target")
+            if (target == StorageTarget.LOCAL) DriveBackupNotice.onDriveSyncOff(context, SafeLine.of(DriveLines.SYNC_OFF_TARGET, Arg.code(target)))
             return
         }
 
@@ -174,17 +177,37 @@ object SyncScheduler {
         firstRunMin: Long,
         enqueuedNow: Boolean?,
         nextMin: Long?,
-        readBackFailure: String? = null,
-    ): String = when {
+        readBackFailure: Throwable? = null,
+    ): SafeLine = when {
         decision.reason == Reason.CHANGED ->
-            "signature changed (from '${old ?: "none"}' to '$new') → re-enqueued, first run in $firstRunMin min (old request cancelled, run count reset)"
-        enqueuedNow == true ->
-            "signature unchanged ('$new') but no live request (none, cancelled or failed) → re-enqueued, first run in $firstRunMin min"
+            SafeLine.of(
+                DriveLines.SCHED_CHANGED, old?.let { signatureArg(it) } ?: DriveLogArgs.word(DriveLines.W_NONE_WORD), signatureArg(new),
+                Arg.count(firstRunMin.toInt()),
+            )
+        enqueuedNow == true -> SafeLine.of(DriveLines.SCHED_UNCHANGED_REENQUEUED, signatureArg(new), Arg.count(firstRunMin.toInt()))
         enqueuedNow == false ->
-            "signature unchanged → KEEP, next run in ${nextMin ?: "unknown"} min ('$new')"
+            SafeLine.of(DriveLines.SCHED_KEEP, nextMin?.let { Arg.count(it.toInt()) } ?: DriveLogArgs.word(DriveLines.W_UNKNOWN), signatureArg(new))
         else ->
-            "signature unchanged ('$new') → KEEP asked (leaves a live request alone, enqueues if none); " +
-                "WorkManager could not be read back: ${readBackFailure ?: "no reason"}"
+            SafeLine.of(DriveLines.SCHED_KEEP_ASKED, signatureArg(new), readBackFailure?.let { Arg.failure(it) } ?: DriveLogArgs.word(DriveLines.W_NO_REASON))
+    }
+
+    private val SIGNATURE_SHAPE = Regex("""([A-Z_]{1,20})/([A-Z_]{1,20})/(\d)(\d):(\d)(\d)(?:/day(\d))?/(net-connected|net-unmetered)""")
+
+    /**
+     * A schedule signature ([signature]) in a journal line, byte for byte: its mode and target as the enums they name, its
+     * zero-padded time as four digits, its weekday, and its network rule as one of the two words. A stored signature of any
+     * other shape prints `<signature>` (it can come from an older version; it is never copied through as text).
+     */
+    internal fun signatureArg(signature: String): Arg {
+        val m = SIGNATURE_SHAPE.matchEntire(signature) ?: return DriveLogArgs.word(DriveLines.W_SIGNATURE_OTHER)
+        val mode = SyncScheduleMode.entries.firstOrNull { it.name == m.groupValues[1] }
+        val target = StorageTarget.entries.firstOrNull { it.name == m.groupValues[2] }
+        if (mode == null || target == null) return DriveLogArgs.word(DriveLines.W_SIGNATURE_OTHER)
+        val digit = { i: Int -> Arg.count(m.groupValues[i].single() - '0') }
+        val day = m.groupValues[7].takeIf { it.isNotEmpty() }?.let { Arg.line(SafeLine.of(DriveLines.SIGNATURE_DAY, Arg.count(it.single() - '0'))) }
+            ?: DriveLogArgs.word(DriveLines.W_EMPTY)
+        val network = DriveLogArgs.word(if (m.groupValues[8] == "net-unmetered") DriveLines.W_NET_UNMETERED else DriveLines.W_NET_CONNECTED)
+        return Arg.line(SafeLine.of(DriveLines.SIGNATURE, Arg.code(mode), Arg.code(target), digit(3), digit(4), digit(5), digit(6), day, network))
     }
 
     private const val READ_BACK_TIMEOUT_SECONDS = 10L
@@ -234,24 +257,32 @@ object SyncScheduler {
                 val enqueuedNow = infos.any { it.id == requestId }
                 val nextMin = infos.firstOrNull { it.nextScheduleTimeMillis != Long.MAX_VALUE }
                     ?.let { (it.nextScheduleTimeMillis - System.currentTimeMillis()) / 60_000 }
-                val state = if (infos.isEmpty()) "scheduler: WorkManager reports no request after enqueue"
-                else infos.joinToString("; ") {
-                    val next = it.nextScheduleTimeMillis
-                    "scheduler: WorkManager reports state=${it.state} runAttemptCount=${it.runAttemptCount} next run in " +
-                        (if (next == Long.MAX_VALUE) "n/a" else "${(next - System.currentTimeMillis()) / 60_000} min")
-                }
+                val state = if (infos.isEmpty()) SafeLine.of(DriveLines.SCHED_NO_REQUEST)
+                else SafeLine.of(
+                    DriveLines.ARG_ONLY,
+                    Arg.list(
+                        infos.map {
+                            val next = it.nextScheduleTimeMillis
+                            Arg.line(
+                                SafeLine.of(
+                                    DriveLines.SCHED_REPORTS, DriveLogArgs.word(workStateWord(it.state)), Arg.count(it.runAttemptCount),
+                                    if (next == Long.MAX_VALUE) DriveLogArgs.word(DriveLines.W_NOT_AVAILABLE)
+                                    else Arg.line(SafeLine.of(DriveLines.SCHED_NEXT_MIN, Arg.count(((next - System.currentTimeMillis()) / 60_000).toInt()))),
+                                ),
+                            )
+                        },
+                        ListSep.SEMICOLON,
+                    ),
+                )
                 val moved = if (decision.reason == Reason.UNCHANGED && infos.size == 1 && enqueuedNow == false) reanchorIfDrifted(workManager, infos.single(), reanchor) else null
                 listOfNotNull(describe(decision, old, new, firstRunMin, enqueuedNow, nextMin), state, moved)
             }.getOrElse {
-                val why = "${it.javaClass.simpleName}: ${it.message}"
-                AppLogger.w(TAG, "Could not read the sweep request back from WorkManager: $why")
-                listOf(describe(decision, old, new, firstRunMin, null, null, why))
+                AppLogger.w(TAG, "Could not read the sweep request back from WorkManager: ${it.javaClass.simpleName}: ${it.message}")
+                listOf(describe(decision, old, new, firstRunMin, null, null, it))
             }
             lines.forEachIndexed { i, line ->
-                DriveCopyJournal.record(
-                    context,
-                    if (i == 0) "scheduler: $line, retry backoff linear ${CloudCopyPolicy.SWEEP_BACKOFF_MINUTES} min" else line,
-                )
+                val journalLine: SafeLine = if (i == 0) SafeLine.of(DriveLines.SCHED_FIRST_LINE, Arg.line(line), Arg.count(CloudCopyPolicy.SWEEP_BACKOFF_MINUTES.toInt())) else line
+                DriveCopyJournal.record(context, journalLine)
             }
         }, "cv-sync-sched-log").start()
     }
@@ -260,10 +291,21 @@ object SyncScheduler {
      * Off the main thread, from [logOutcome]: puts a drifted waiting request back on the chosen time. Returns the journal
      * line, or null when nothing was drifted.
      */
-    private fun reanchorIfDrifted(workManager: WorkManager, info: WorkInfo, r: Reanchor): String? =
-        PeriodicReanchor.reanchorIfDrifted(
+    private fun reanchorIfDrifted(workManager: WorkManager, info: WorkInfo, r: Reanchor): SafeLine? =
+        PeriodicReanchor.reanchor(
             workManager, info, WORK_NAME, initialDelayMillis(r.mode, r.hour, r.minute, r.dayOfWeek),
-        ) { delay -> buildRequest(r.mode, delay, r.constraints) }
+        ) { delay -> buildRequest(r.mode, delay, r.constraints) }?.let {
+            SafeLine.of(DriveLines.SCHED_REANCHORED, Arg.count(it.driftMin.toInt()), Arg.count(it.nextInMin.toInt()))
+        }
+
+    private fun workStateWord(state: WorkInfo.State): DriveLines = when (state) {
+        WorkInfo.State.ENQUEUED -> DriveLines.W_STATE_ENQUEUED
+        WorkInfo.State.RUNNING -> DriveLines.W_STATE_RUNNING
+        WorkInfo.State.SUCCEEDED -> DriveLines.W_STATE_SUCCEEDED
+        WorkInfo.State.FAILED -> DriveLines.W_STATE_FAILED
+        WorkInfo.State.BLOCKED -> DriveLines.W_STATE_BLOCKED
+        WorkInfo.State.CANCELLED -> DriveLines.W_STATE_CANCELLED
+    }
 
     /** Millis from now until the next occurrence of [hour]:[minute] (today if still ahead, else tomorrow). */
     private fun nextDailyDelayMillis(hour: Int, minute: Int): Long {

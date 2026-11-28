@@ -11,6 +11,9 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.NetworkType
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * T6 of G16 §4.1: the network each Drive job waits for, in one place. The copy workers (the after-call route, routeSidecar, the
@@ -28,6 +31,10 @@ object DriveNetworkRule {
 
     /** "net-connected" is the sweep's signature suffix since before G16, kept for the default so an update reschedules nothing. */
     fun signature(context: Context): String = if (networkType(context) == NetworkType.UNMETERED) "net-unmetered" else "net-connected"
+
+    /** [signature] as a journal fragment: one of two words. */
+    fun signatureLine(context: Context): SafeLine =
+        SafeLine.of(if (networkType(context) == NetworkType.UNMETERED) DriveLines.W_NET_UNMETERED else DriveLines.W_NET_CONNECTED)
 
     /** A Drive job started under the Wi-Fi-only rule: an unmetered network was there (the stale notice's evidence, L5). */
     fun recordStart(context: Context, now: Long = System.currentTimeMillis()) {

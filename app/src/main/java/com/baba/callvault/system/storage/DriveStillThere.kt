@@ -6,14 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * Q36 (round 4), part (b): right before retention or the size cap deletes a phone copy, ONE metadata check of the Drive copy by its
@@ -59,7 +60,7 @@ internal class DriveStillThere(private val context: Context) {
 
     fun logOnce() {
         if (gone + changed + unknown > 0) {
-            UsbDebuggingEvents.record(context, "retention: kept device copies whose Drive copy was not confirmed this run: gone=$gone changed=$changed unknown=$unknown")
+            UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.STILL_THERE_KEPT, Arg.count(gone), Arg.count(changed), Arg.count(unknown)))
         }
     }
 

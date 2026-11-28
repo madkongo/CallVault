@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -16,6 +14,9 @@ import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * "Upload again" (G16 §4.4, r3 N1): the user asks CallVault to upload the calls it stopped uploading because their Drive copies were
@@ -34,8 +35,8 @@ object DriveUploadAgain {
     /** Clears the marks of [snapshot]'s rows and re-queues them. Returns how many were cleared, or null when the write failed. */
     suspend fun run(context: Context, snapshot: Snapshot): Int? {
         val cleared = runCatchingSuspend { RecordingDatabase.get(context).recordingDao().clearMarkedDeletedUpTo(snapshot.at) }.getOrNull()
-            ?: return null.also { UsbDebuggingEvents.record(context, "drive: upload again could not clear the marks; nothing changed") }
-        UsbDebuggingEvents.record(context, "drive: upload again cleared $cleared mark(s) at the user's tap")
+            ?: return null.also { UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.UPLOAD_AGAIN_NOT_CLEARED)) }
+        UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.UPLOAD_AGAIN_CLEARED, Arg.count(cleared)))
         if (cleared == 0) return 0
         // Immediate: the catch-up re-queues them now. Daily/Weekly: the next scheduled sweep uploads them (its marks are gone). A second,
         // one-off sweep is NOT started beside the periodic one: two sweeps at once would share DriveCopyStop and could upload one file

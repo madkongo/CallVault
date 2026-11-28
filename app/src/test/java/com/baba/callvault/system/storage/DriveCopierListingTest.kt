@@ -8,6 +8,9 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import android.os.Bundle
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -45,9 +48,9 @@ class DriveCopierListingTest {
 
     private fun run(succeedOn: Int?) = runBlocking {
         DriveCopierListing.list(
-            ::open, copierProcess = { pidOf() }, inCall = { inCall }, exitWaitMs = 50L, pollMs = 5L, journal = { journal += it },
+            ::open, copierProcess = { pidOf() }, inCall = { inCall }, exitWaitMs = 50L, pollMs = 5L, journal = { journal += it.render() },
         ) { copier ->
-            if ((copier as FakeCopier).n == succeedOn) listing to "" else null to "${copier.where} died"
+            if ((copier as FakeCopier).n == succeedOn) listing to SafeLine.of(DriveLines.W_EMPTY) else null to SafeLine.of(DriveLines.LIST_OK, Arg.count(copier.n))
         }
     }
 
@@ -59,7 +62,8 @@ class DriveCopierListingTest {
         assertEquals(3, opened.size)
         assertSame(opened[2], out.copier) // the copies of this run go through the copier that listed
         assertTrue(opened[0].closed && opened[1].closed)
-        assertEquals(listOf("fake copier #1 died", "fake copier #2 died"), out.failures)
+        // The failure reason each fake gives is a template with its number (any one will do): "LIST ok, <n> entries".
+        assertEquals(listOf("LIST ok, 1 entries", "LIST ok, 2 entries"), out.failures.map { it.render() })
     }
 
     @Test
@@ -105,7 +109,7 @@ class DriveCopierListingTest {
 
     @Test
     fun `an unreadable process list is not taken for a process that has gone`() {
-        pidOf = { DriveDiagnostics.CopierProcess.Unknown("SecurityException: test") }
+        pidOf = { DriveDiagnostics.CopierProcess.Unknown(SafeLine.of(DriveLines.ARG_ONLY, Arg.cls(SecurityException::class))) }
 
         val out = run(succeedOn = 2)
 
@@ -119,7 +123,7 @@ class DriveCopierListingTest {
     fun `a process list that becomes unreadable during the wait stops the restart too`() {
         var reads = 0
         pidOf = {
-            if (reads++ == 0) DriveDiagnostics.CopierProcess.Running(1001) else DriveDiagnostics.CopierProcess.Unknown("no process list")
+            if (reads++ == 0) DriveDiagnostics.CopierProcess.Running(1001) else DriveDiagnostics.CopierProcess.Unknown(SafeLine.of(DriveLines.PROCESS_LIST_NONE))
         }
 
         val out = run(succeedOn = 2)

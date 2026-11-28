@@ -17,7 +17,9 @@ import android.system.OsConstants
 import com.baba.callvault.data.recordings.FileFingerprint
 import com.baba.callvault.system.storage.DriveCopyProtocol.ProofMode
 import com.baba.callvault.system.storage.DriveCopyProtocol.Verify
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.io.FileInputStream
 import java.io.InputStream
 import java.security.MessageDigest
@@ -29,10 +31,9 @@ import java.security.MessageDigest
  */
 internal object MoveProofReader {
 
-    @LegacyAlwaysOnLine
-    fun verify(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
+    fun verify(context: Context, data: Bundle, start: Long, log: (SafeLine) -> Unit): Bundle {
         val r = DriveCopyProtocol.readVerifyRequest(data)
-            ?: return DriveCopyProtocol.failureReply("bad verify request").also { log("$where: VERIFY refused: a malformed request") }
+            ?: return DriveCopyProtocol.failureReply("bad verify request").also { log(SafeLine.of(DriveLines.VERIFY_REFUSED)) }
         val fault = com.baba.callvault.server.DebugFaults.current().text(com.baba.callvault.server.DebugFaults.Fault.G16_MOVE_PROOF)
         val (answer, unseekable, bytes) = when (fault) {
             // Debug builds only (G16 §0): the answer for device runs.
@@ -48,17 +49,21 @@ internal object MoveProofReader {
             )
         }
         val ms = SystemClock.elapsedRealtime() - start
-        log("$where: VERIFY answered ${answer.name}${if (unseekable) " (unseekable)" else ""} bytes_read=$bytes ms=$ms mode=${r.mode.name}" +
-            (if (fault != null) " (debug fault $fault)" else ""))
+        log(
+            SafeLine.of(
+                DriveLines.VERIFY_ANSWERED, Arg.code(answer), DriveLogArgs.word(if (unseekable) DriveLines.W_UNSEEKABLE else DriveLines.W_EMPTY),
+                Arg.bytes(bytes), Arg.ms(ms), Arg.code(r.mode),
+                if (fault != null) Arg.line(SafeLine.of(DriveLines.W_DEBUG_FAULT_SUFFIX, DriveLogArgs.reasonText(fault))) else DriveLogArgs.word(DriveLines.W_EMPTY),
+            ),
+        )
         return DriveCopyProtocol.verifyReply(answer, bytes, ms, unseekable)
     }
 
     /** MSG_STAT (round 4): the document's size by URI, from one query here in the copier; the line carries no URI. */
-    @LegacyAlwaysOnLine
-    fun stat(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
+    fun stat(context: Context, data: Bundle, start: Long, log: (SafeLine) -> Unit): Bundle {
         @Suppress("DEPRECATION")
         val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)
-            ?: return DriveCopyProtocol.failureReply("bad stat request").also { log("$where: STAT refused: no document") }
+            ?: return DriveCopyProtocol.failureReply("bad stat request").also { log(SafeLine.of(DriveLines.STAT_REFUSED)) }
         var mtime = -1L
         val (answer, size) = try {
             context.contentResolver.query(
@@ -75,7 +80,7 @@ internal object MoveProofReader {
         } catch (e: Exception) {
             DriveCopyProtocol.Presence.UNKNOWN to -1L
         }
-        log("$where: STAT answered ${answer.name} in ${SystemClock.elapsedRealtime() - start}ms")
+        log(SafeLine.of(DriveLines.STAT_ANSWERED, Arg.code(answer), Arg.ms(SystemClock.elapsedRealtime() - start)))
         return DriveCopyProtocol.statReply(answer, size, mtime)
     }
 

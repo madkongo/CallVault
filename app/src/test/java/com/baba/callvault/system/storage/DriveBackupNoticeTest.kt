@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.templates.DriveLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
@@ -40,8 +42,8 @@ class DriveBackupNoticeTest {
     @Before
     fun setUp() {
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        DriveBackupNotice.onDriveSyncOff(context, "test reset")
-        DriveBackupNotice.onDriveReached(context, "test reset")
+        DriveBackupNotice.onDriveSyncOff(context, SafeLine.of(DriveLines.W_UNKNOWN))
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN))
         nm.cancelAll()
         DriveBackupNotice.clock = { now }
     }
@@ -59,20 +61,20 @@ class DriveBackupNoticeTest {
 
     @Test
     fun `the notice is posted on the last failed attempt, not again, and cleared when Drive answers`() {
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "the :drive process gave no answer")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals(1, shown())
         val text = shadowOf(shadowOf(nm).allNotifications.single()).contentText.toString()
         assertTrue(text, text.contains("Google Drive is not answering"))
 
         nm.cancelAll() // the user swipes it away
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "again")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals("posted once, not on every failed run", 0, shown())
 
-        DriveBackupNotice.onDriveReached(context, "listing ok")
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.FOLDER_UNREADABLE, "folder not usable")
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN))
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.FOLDER_UNREADABLE, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals("a new failure after a success is told again", 1, shown())
 
-        DriveBackupNotice.onDriveReached(context, "copy ok")
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN))
         assertNull(shadowOf(nm).allNotifications.firstOrNull())
     }
 
@@ -80,11 +82,11 @@ class DriveBackupNoticeTest {
     fun `a notice that could not be shown is not counted as posted`() {
         shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "no permission yet")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals(0, shown())
 
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "permission granted since")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals("the next give-up shows it, because nothing was shown before", 1, shown())
     }
 
@@ -96,19 +98,19 @@ class DriveBackupNoticeTest {
 
     @Test
     fun `turning Drive sync off clears a posted notice and lets a later failure post again`() {
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "no answer")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals(1, shown())
 
-        DriveBackupNotice.onDriveSyncOff(context, "storage switched to device-only")
+        DriveBackupNotice.onDriveSyncOff(context, SafeLine.of(DriveLines.W_UNKNOWN))
 
         assertEquals(0, shown())
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "after re-enabling")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals("the posted flag was reset", 1, shown())
     }
 
     @Test
     fun `turning Drive sync off with nothing posted does nothing`() {
-        DriveBackupNotice.onDriveSyncOff(context, "storage switched to device-only")
+        DriveBackupNotice.onDriveSyncOff(context, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals(0, shown())
     }
 
@@ -131,10 +133,10 @@ class DriveBackupNoticeTest {
         val text = shadowOf(shadowOf(nm).allNotifications.single()).contentText.toString()
         assertTrue(text, text.contains("Google Drive is not accepting copies"))
 
-        DriveBackupNotice.onDriveReached(context, "listing ok", byListing = true)
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN), byListing = true)
         assertEquals("a listing must not clear it", 1, shown())
 
-        DriveBackupNotice.onDriveReached(context, "copy ok")
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals(0, shown())
     }
 
@@ -152,15 +154,15 @@ class DriveBackupNoticeTest {
 
     @Test
     fun `a notice about listing is still cleared by a listing`() {
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "no answer")
-        DriveBackupNotice.onDriveReached(context, "listing ok", byListing = true)
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN), byListing = true)
         assertEquals(0, shown())
     }
 
     @Test
     fun `a copy in the middle of a spell restarts the count`() {
         repeat(CloudCopyPolicy.MAX_ATTEMPTS - 1) { DriveBackupNotice.onCopyRunEnd(context, driveProved = false, tried = 1, failures = 1) }
-        DriveBackupNotice.onDriveReached(context, "copy ok")
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN))
         DriveBackupNotice.onCopyRunEnd(context, driveProved = false, tried = 1, failures = 1)
         assertEquals(0, shown())
     }

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.templates.DriveLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.Manifest
 import android.app.Application
 import android.app.NotificationManager
@@ -40,7 +42,7 @@ class SyncSweepCrashNoticeTest {
     @Before
     fun setUp() {
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        DriveBackupNotice.onDriveReached(context, "test reset")
+        DriveBackupNotice.onDriveReached(context, SafeLine.of(DriveLines.W_UNKNOWN))
         nm.cancelAll()
         Robolectric.setupContentProvider(SyncSweepExactNameTest.SourceProvider::class.java, SyncSweepExactNameTest.SOURCE)
         AppPreferences(context).apply {

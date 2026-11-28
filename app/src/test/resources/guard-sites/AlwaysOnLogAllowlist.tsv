@@ -475,7 +475,6 @@ system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (devic
 system/phone/PhoneProfileReport.kt	it
 system/storage/CallGuard.kt	"checks wait for the call to end ($trigger; audio mode $mode, phone call $carrierCall)"
 system/storage/CallGuard.kt	"the audio mode has said 'in a call' for over ${STUCK_AFTER_MS / 60_000} min with no phone call " + "($skips checks skipped); checking anyway"
-system/storage/CopyProof.kt	"copy proof ${CallEndLog.safeName(name)}: $answer bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode"
 system/storage/CutOffRescueWorker.kt	"cut-off rescue job started (standby bucket $bucket)"
 system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(file.name)} holds no audio (${file.length()} bytes, under ${CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES}); removed, not published"
 system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(fileName)} matches no call in the call log" + (if (appCall) " (an app call never does)" else "") + if (completeCall) "; saved in full, so the status card gets no update for it yet" else ""
@@ -497,78 +496,13 @@ system/storage/CutOffRescueWorker.kt	p.mimeType
 system/storage/CutOffRescueWorker.kt	p.uri
 system/storage/CutOffRescueWorker.kt	report.line
 system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
-system/storage/DriveBackupNotice.kt	"copies failing, not yet told to the user: $why"
-system/storage/DriveBackupNotice.kt	"failed-copy spell ENDED after $before fruitless run(s): " + if (failures <= 0) "no copy failed this run" else "Drive holds a newer recording than the newest failure"
-system/storage/DriveBackupNotice.kt	"failed-copy spell ENDED after $runs fruitless run(s): a copy reached Drive ($how)"
-system/storage/DriveBackupNotice.kt	why
-system/storage/DriveCatchUpWorker.kt	it
-system/storage/DriveCatchUpWorker.kt	report.line()
-system/storage/DriveCopierListing.kt	"copier closed, waiting for its process (pid ${before.pid}) to end"
-system/storage/DriveCopierListing.kt	"copier restart DEFERRED: a call is in progress; the copier is kept as it is and this run makes no " + "more list attempts (the sweep lets go of it when the run ends, as every run does)"
-system/storage/DriveCopierListing.kt	"copier restart SKIPPED: the :drive process (pid ${exit.pid}) is still running ${exitWaitMs}ms after this run let go, " + "so another client (the after-call copy) holds it and a new bind would reach the same process; " + "no more list attempts this run"
-system/storage/DriveCopierListing.kt	"list through the copier FAILED (attempt $attempt of $attempts in this run): $why"
-system/storage/DriveCopierListing.kt	unreadable(before.why, "before letting go of the copier; it is kept as it is")
-system/storage/DriveCopierListing.kt	unreadable(exit.why, "while waiting for the old copier process to end")
-system/storage/DriveCopyClient.kt	"copier bind: bindService returned $bound"
-system/storage/DriveCopyClient.kt	"copier call $label abandoned: Stop for now pressed after ${SystemClock.elapsedRealtime() - start}ms"
-system/storage/DriveCopyClient.kt	"copier call failed: $why (copier process alive=${DriveDiagnostics.copierAlive(appContext)}, ${DriveDiagnostics.memory(appContext)})"
-system/storage/DriveCopyClient.kt	"copier reply DROPPED: $label call #$seq got a reply numbered #$got, which belongs to another call"
-system/storage/DriveCopyClient.kt	"copier send: $label threw ${CallEndLog.failureClass(it)}"
-system/storage/DriveCopyClient.kt	"could not send $label to the :drive process"
-system/storage/DriveCopyClient.kt	"no reply to $label within ${waited}ms (limit ${timeoutMs}ms)"
-system/storage/DriveCopyClient.kt	"the :drive process dropped the connection while $label was waiting, after ${SystemClock.elapsedRealtime() - start}ms; ${DriveDiagnostics.copierExits(appContext, 1)}"
-system/storage/DriveCopyClient.kt	Outcome.Died
-system/storage/DriveCopyClient.kt	Outcome.Died
-system/storage/DriveCopyClient.kt	Outcome.Died
-system/storage/DriveCopyClient.kt	Outcome.Died
-system/storage/DriveCopyClient.kt	Outcome.TimedOut
-system/storage/DriveCopyClient.kt	why
-system/storage/DriveCopyHandler.kt	"$where: $it after ${SystemClock.elapsedRealtime() - start}ms"
-system/storage/DriveCopyHandler.kt	"$where: $it"
-system/storage/DriveCopyHandler.kt	"$where: COPY ${CallEndLog.safeName(r.name)}: the folder could not be listed (${why ?: "no reason given"}); looking the name up with findFile instead"
-system/storage/DriveCopyHandler.kt	"$where: COPY done ${CallEndLog.safeName(r.name)} $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else ""
-system/storage/DriveCopyHandler.kt	"$where: COPY received ${CallEndLog.safeName(r.name)} ${r.sourceSize}B lookup=${r.lookup}"
-system/storage/DriveCopyHandler.kt	"$where: LIST failed after ${SystemClock.elapsedRealtime() - start}ms: $reason"
-system/storage/DriveCopyHandler.kt	"$where: PRESENCE answered ${answer.name} (exception: $thrown${if (fault != null) ", debug fault $fault" else ""}) in ${SystemClock.elapsedRealtime() - start}ms"
-system/storage/DriveCopyHandler.kt	"LIST failed: $problem"
-system/storage/DriveCopyHandler.kt	"LIST failed: $reason"
-system/storage/DriveCopyHandler.kt	"LIST failed: $reason"
-system/storage/DriveCopyHandler.kt	"folder not usable: $it"
-system/storage/DriveCopyHandler.kt	"list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes"
-system/storage/DriveCopyHandler.kt	caseOnlyNote(name, it)
 system/storage/DriveCopyHandler.kt	r.name
-system/storage/DriveCopyHandler.kt	r.name
-system/storage/DriveCopyRequeue.kt	"drive: network rule changed (${DriveNetworkRule.signature(context)}); queued copies cancelled=${cancel.size}" + (if (infos == null) " (the queue could not be read; the catch-up rebuilds the missing audio)" else "") + "; sidecar copies left queued; catch-up asked"
-system/storage/DriveCopyService.kt	"list reply serialised: $bytes bytes as a message, $entries entries" + if (file != null) ", listing carried in a file of ${reply.data.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes" else ", listing carried inline"
-system/storage/DriveCopyService.kt	"reply to message ${msg.what} could not be sent ($bytes bytes, $entries entries): $cause; sending a failure reply instead"
-system/storage/DriveStillThere.kt	"retention: kept device copies whose Drive copy was not confirmed this run: gone=$gone changed=$changed unknown=$unknown"
-system/storage/DriveUploadAgain.kt	"drive: upload again cleared $cleared mark(s) at the user's tap"
-system/storage/EvidenceOnDemand.kt	"retention: on-demand Drive proofs tried=$attempts proven=$proven failed=${failed.size} over_budget=$overBudget"
-system/storage/EvidenceOnDemand.kt	e.displayName
-system/storage/EvidenceOnDemand.kt	it
 system/storage/FolderProtection.kt	"alert ($why): waiting $count calls, $bytes bytes -> " + if (notice is FolderNotice.Post) (if (shown) "shown" else "NOT shown (no notification permission, or posting failed)") else "cleared"
 system/storage/FreeSpaceMonitor.kt	"free space low: ${free / (1024 * 1024)} MB left, warning " + if (shown) "shown" else "NOT shown (no notification permission, or posting failed)"
 system/storage/FreeSpaceMonitor.kt	CacheFreeing.run(CacheFreeing.Phone(context), threshold(context))
 system/storage/FreeSpaceMonitor.kt	FreeSpacePolicy.callStartLine(free, limit) + " " + volumeNote(context)
-system/storage/GoneUpload.kt	"copy $safe after a GONE proof: $why; the device copy is kept and the next run retries"
 system/storage/InCallSpaceWatch.kt	line
 system/storage/InCallSpaceWatch.kt	line
-system/storage/MoveProof.kt	"move proof $safe: $answer${if (reply?.unseekable == true) " (unseekable)" else ""}" + (if (reply == null) " (${outcome.javaClass.simpleName})" else "") + " bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode"
-system/storage/MoveProof.kt	if (deleted) "device copy of $safe removed: the Drive app holds an identical copy, first seen $hours h ago" else "device copy of $safe KEPT: the provider refused the delete"
-system/storage/MoveProof.kt	r.line()
-system/storage/MoveProofReader.kt	"$where: STAT answered ${answer.name} in ${SystemClock.elapsedRealtime() - start}ms"
-system/storage/MoveProofReader.kt	"$where: VERIFY answered ${answer.name}${if (unseekable) " (unseekable)" else ""} bytes_read=$bytes ms=$ms mode=${r.mode.name}" + (if (fault != null) " (debug fault $fault)" else "")
-system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} after the call: GAVE UP after ${runAttemptCount + 1} attempts ($reason); the device copy is kept"
-system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} after the call: failed ($reason); will retry (attempt ${runAttemptCount + 1} of ${CloudCopyPolicy.MAX_ATTEMPTS})"
-system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} not copied after the call: $what"
-system/storage/RecordingCopyWorker.kt	"copy ${CallEndLog.safeName(name)} ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms (${it.reason}; after the call, attempt ${runAttemptCount + 1})"
-system/storage/RecordingCopyWorker.kt	"copy ${CallEndLog.safeName(name)} ${srcSize}B total=${SystemClock.elapsedRealtime() - started}ms $steps -> ${r.javaClass.simpleName}" + (if (r is SafHelper.CopyResult.Failed) " (${r.reason})" else "") + " (after the call, attempt ${runAttemptCount + 1}, deleteLocal=$deleteLocal)"
-system/storage/RecordingCopyWorker.kt	"device copy of ${CallEndLog.safeName(name)} " + when { deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)" stillNeeded -> "KEPT: a transcription still needs it; the move proof takes it later (after the call)" isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)" verified && !mayLeave -> "KEPT: its origin is ${owner.toString().lowercase()}, so it is copied only (after the call)" verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)" !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)" else -> "KEPT: the provider refused the delete (after the call)" }
-system/storage/RecordingCopyWorker.kt	it
-system/storage/RecordingCopyWorker.kt	name
-system/storage/RecordingCopyWorker.kt	result.reason
-system/storage/RecordingCopyWorker.kt	result.uri
-system/storage/RecordingCopyWorker.kt	result.uri
 system/storage/RecordingFolderCheck.kt	"folder: " + AppLogger.redactForReport(line.replace(Regex("[\\r\\n]+"), " ")) + note
 system/storage/RecordingFolderCheck.kt	line
 system/storage/RescuedDuration.kt	"cut-off rescue: length of ${CallEndLog.safeName(name)} read as $ms ms; not stored, the list will read it later"
@@ -590,30 +524,6 @@ system/storage/StagedPublish.kt	"publish: provider reports ${reported ?: "no typ
 system/storage/StagingLeftoverSweep.kt	"publish: finished a staging file left by a killed publish: ${com.baba.callvault.system.diagnostics.CallEndLog.safeName(given)}" + if (row.caller == StagingRegister.Caller.MERGE) " (a merge, catalogued without its merge manifest)" else ""
 system/storage/StagingLeftoverSweep.kt	"temp sweep: a staging document is kept, not proven (caller=${row.caller})"
 system/storage/StagingLeftoverSweep.kt	"temp sweep: a staging document unchanged for 30 days is no longer re-checked; kept (caller=${row.caller})"
-system/storage/SyncScheduler.kt	"scheduler: periodic sweep CANCELLED (target=$target mode=$mode; was signature=${oldSignature ?: "none"})"
-system/storage/SyncScheduler.kt	"target=$target"
-system/storage/SyncScheduler.kt	if (i == 0) "scheduler: $line, retry backoff linear ${CloudCopyPolicy.SWEEP_BACKOFF_MINUTES} min" else line
-system/storage/SyncSweepWorker.kt	"copy ${CallEndLog.safeName(name)} ${sourceSize}B stopped by the user after ${fileMs}ms; left for the next run"
-system/storage/SyncSweepWorker.kt	"copy ${CallEndLog.safeName(name)} ${sourceSize}B total=${fileMs}ms $stepTimes -> ${describe(copyResult)}"
-system/storage/SyncSweepWorker.kt	"copy of $safe UNVERIFIED: Drive reports $driveSize bytes, the device file is $sourceSize; the device copy is not deleted on this evidence and the next sweep checks it again"
-system/storage/SyncSweepWorker.kt	"device copy of $safe ${if (deletedLocally) "DELETED after Drive reported $driveSize bytes" else "KEPT: the provider refused the delete"}"
-system/storage/SyncSweepWorker.kt	"device copy of $safe KEPT: Drive reports $driveSize bytes, the device file is $sourceSize (not verified)"
-system/storage/SyncSweepWorker.kt	"device copy of $safe KEPT: no proof in this run (${proofThisFile?.why}); the move proof decides later"
-system/storage/SyncSweepWorker.kt	"drive folder listed: ${listed.names.size} entries in ${SystemClock.elapsedRealtime() - sweepStart}ms (incl. start-up), via ${copier.where}"
-system/storage/SyncSweepWorker.kt	"list reply read: ${listing.names.size} entries from ${copier.where}${if (viaFile) " (through a file)" else ""} after ${ms}ms"
-system/storage/SyncSweepWorker.kt	"not copied to Drive: ${CallEndLog.safeName(name)} $why"
-system/storage/SyncSweepWorker.kt	"pace $done of $total, ${DriveCopyJournal.pace(done, SystemClock.elapsedRealtime() - copyStart)} files/min"
-system/storage/SyncSweepWorker.kt	"sweep begin: attempt ${runAttemptCount + 1}, target=$target, deleteLocal=${target == StorageTarget.DRIVE}, " + "constraints met (network CONNECTED required), network: ${DriveDiagnostics.network(applicationContext)}; " + "Drive folder ${DriveDiagnostics.uriTag(applicationContext, driveFolderUri)}: ${DriveDiagnostics.permission(applicationContext, driveFolderUri)}; " + "device folder ${DriveDiagnostics.uriTag(applicationContext, sourceFolderUri)}: ${DriveDiagnostics.permission(applicationContext, sourceFolderUri)}; " + "${DriveDiagnostics.memory(applicationContext)}"
-system/storage/SyncSweepWorker.kt	"sweep cancelled after ${SystemClock.elapsedRealtime() - sweepStart}ms: stopReason=${workerStopReason()}, attempt ${runAttemptCount + 1}"
-system/storage/SyncSweepWorker.kt	"sweep complete: copied=$copied failures=$failures skipped=$skipped stubs=$stubs deleteLocal=$deleteLocal deleted=$deleted kept=$kept unverified=$unverified foreign=$foreign gone_by_user=$goneByUser"
-system/storage/SyncSweepWorker.kt	"sweep end: ${describe(result)} after ${SystemClock.elapsedRealtime() - sweepStart}ms"
-system/storage/SyncSweepWorker.kt	"sweep interrupted: WorkManager asked it to stop after $done of $total (stopReason=${workerStopReason()})"
-system/storage/SyncSweepWorker.kt	"sweep not started: the copier could not list the Drive folder in ${listOutcome.failures.size} tries " + "(${listOutcome.failures.joinToString(" | ")}); copier process alive=${DriveDiagnostics.copierAlive(applicationContext)}, " + "${DriveDiagnostics.memory(applicationContext)}. " + if (again) "Retry ${runAttemptCount + 2} of ${CloudCopyPolicy.LIST_FAILURE_MAX_ATTEMPTS} in about $wait min." else "Attempt ${runAttemptCount + 1} was the last: waiting for the next scheduled time."
-system/storage/SyncSweepWorker.kt	"sweep start: $total to copy, ready after ${copyStart - sweepStart}ms (Drive folder holds ${existingInDrive.size}), skipped $skipped empty and $stubs no-audio stub(s), copying in the :drive process"
-system/storage/SyncSweepWorker.kt	"sweep stopped by the user after $done of $total (copied=$copied failures=$failures deleted=$deleted kept=$kept)"
-system/storage/SyncSweepWorker.kt	DriveCopyHandler.caseOnlyNote(name, it)
-system/storage/SyncSweepWorker.kt	listOutcome.failures.lastOrNull() ?: "no reason recorded"
-system/storage/SyncSweepWorker.kt	name
 system/storage/UnstarGuard.kt	"unstar: asked (verdict=${verdict.kind})"
 system/storage/UnstarGuard.kt	"unstar: kept starred (verdict=${ask.verdict.kind})"
 system/storage/UnstarGuard.kt	"unstar: unstarred despite warning (verdict=${ask.verdict.kind})"
@@ -647,17 +557,11 @@ system/storage/repair/OriginalRepairRunner.kt	"$line; no audio could be read, th
 system/storage/repair/OriginalRepairRunner.kt	"$line; the original is kept as it is, nothing published"
 system/storage/repair/OriginalRepairRunner.kt	"repair: $safe id=$id result=WAIT publish not settled (${published.why}); the original is untouched, tried again later"
 system/storage/repair/OriginalRepairRunner.kt	"repair: $safe result=FAILED(TOO_SLOW) after ${RepairState.MAX_ATTEMPTS} attempts; the original is kept as it is"
-system/storage/repair/OriginalRepairRunner.kt	entry
-system/storage/repair/OriginalRepairRunner.kt	id
 system/storage/repair/OriginalRepairRunner.kt	id
 system/storage/repair/OriginalRepairRunner.kt	id
 system/storage/repair/OriginalRepairRunner.kt	line
 system/storage/repair/OriginalRepairRunner.kt	line + if (byCall) " (a call started)" else if (byBound) " (TIMEOUT: past the ${CutOffRepairRunner.REPAIR_BOUND_MS / 60_000} min bound)" else " (stopped)"
 system/storage/repair/OriginalRepairRunner.kt	newId
-system/storage/repair/OriginalRepairRunner.kt	newId
-system/storage/repair/OriginalRepairRunner.kt	newId
-system/storage/repair/OriginalRepairRunner.kt	withId
-system/storage/repair/OriginalRepairRunner.kt	withId
 system/storage/repair/RepairFolder.kt	"repair: folder step $line"
 system/storage/repair/RepairOriginals.kt	"repair: $safe the user deleted the unplayable original: ${targets.size - (if (keepLocal) 1 else 0) - (if (keepDrive) 1 else 0)} " + "of ${targets.size} copies gone, ${stale.size} no longer tracked at their stored identity; the repaired recording keeps its data"
 system/storage/repair/RepairScanWorker.kt	it

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -17,6 +15,9 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * Evidence on demand (G16-C round 5, H1): when retention or the size cap would remove a phone copy whose Drive copy has no strong
@@ -34,6 +35,8 @@ internal class EvidenceOnDemand(private val context: Context, private val stillT
         private set
     private var attempts = 0
     private var bytes = 0L
+
+    private fun journal(line: SafeLine) = DriveCopyJournal.record(context, line)
 
     /** Whether [entry] is a row this pass would try to prove (Both/Drive, a listed copy of the device size, no strong evidence). */
     fun needsProof(entry: RecordingEntry): Boolean {
@@ -54,9 +57,7 @@ internal class EvidenceOnDemand(private val context: Context, private val stillT
             // the whole budget is proven alone when it is the first one this run reaches.
             if (bytes + sz > MAX_BYTES && !(attempts == 0 && sz > MAX_BYTES)) { overBudget++; continue }
             if ((waiting[e.displayName]?.nextAt ?: 0L) > now) continue
-            val outcome = CopyProof.verify(context, stillThere.copier(), e.displayName, e.localUri!!.toUri(), e.localSizeBytes!!, e.driveUri!!.toUri()) {
-                DriveCopyJournal.record(context, it)
-            }
+            val outcome = CopyProof.verify(context, stillThere.copier(), e.displayName, e.localUri!!.toUri(), e.localSizeBytes!!, e.driveUri!!.toUri(), ::journal)
             if (outcome.notRun) break // no unmetered network: nothing is attempted this run, nothing is a failure
             attempts++
             bytes += e.localSizeBytes
@@ -71,7 +72,7 @@ internal class EvidenceOnDemand(private val context: Context, private val stillT
             }
         }
         if (attempts > 0 || overBudget > 0) {
-            UsbDebuggingEvents.record(context, "retention: on-demand Drive proofs tried=$attempts proven=$proven failed=${failed.size} over_budget=$overBudget")
+            UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.ON_DEMAND_PROOFS, Arg.count(attempts), Arg.count(proven), Arg.count(failed.size), Arg.count(overBudget)))
         }
         return proven
     }

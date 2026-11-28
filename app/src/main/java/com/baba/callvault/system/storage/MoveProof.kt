@@ -19,11 +19,12 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.db.DriveCheckBackoffEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingOrigin
-import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyProtocol.ProofMode
 import com.baba.callvault.system.storage.DriveCopyProtocol.Verify
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * T4 of G16 §4.3 (#294, M1-M3): finishing a Drive-only move. A device copy listed in Drive with an equal size is removed only when
@@ -38,13 +39,13 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
  * validated network (L9). A stop, the budget or the cap leaves the rest UNKNOWN, uncounted; a timeout or an unknown answer counts
  * towards the `PROOF` back-off ([DrivePresencePass.backoffNextAt]); a definite answer clears it.
  */
-internal class MoveProof @LegacyAlwaysOnLine constructor(
+internal class MoveProof(
     private val context: Context,
     private val copier: DriveCopier,
     private val now: () -> Long,
     private val inCall: () -> Boolean,
     private val stopped: () -> Boolean,
-    private val journal: (String) -> Unit,
+    private val journal: (SafeLine) -> Unit,
     private val network: () -> DrivePresencePass.Network = { DrivePresencePass.Network.read(context) },
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
     private val mode: ProofMode = DriveCopyProtocol.PROOF_MODE,
@@ -63,8 +64,21 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
         val proofs: Int = 0, val moved: Int = 0, val different: Int = 0, val unknown: Int = 0, val backoff: Int = 0,
         val postponed: Boolean = false, val stoppedBy: String? = null, val gone: List<Candidate> = emptyList(),
     ) {
-        fun line() = "move proofs=$proofs moved=$moved different=$different gone=${gone.size} unknown=$unknown backoff=$backoff" +
-            (if (postponed) " move_proof=postponed" else "") + (stoppedBy?.let { " stopped=$it" } ?: "")
+        fun line(): SafeLine = SafeLine.of(
+            DriveLines.MOVE_REPORT, Arg.count(proofs), Arg.count(moved), Arg.count(different), Arg.count(gone.size), Arg.count(unknown), Arg.count(backoff),
+            DriveLogArgs.word(if (postponed) DriveLines.MOVE_POSTPONED_SUFFIX else DriveLines.W_EMPTY),
+            // The reasons a run stops are the four words this class sets; anything else reads `<other>`.
+            DriveLogArgs.word(
+                when (stoppedBy) {
+                    null -> DriveLines.W_EMPTY
+                    "stop" -> DriveLines.MOVE_STOPPED_STOP
+                    "budget" -> DriveLines.MOVE_STOPPED_BUDGET
+                    "call" -> DriveLines.MOVE_STOPPED_CALL
+                    "backoff_unreadable" -> DriveLines.MOVE_STOPPED_BACKOFF
+                    else -> DriveLines.MOVE_STOPPED_OTHER
+                },
+            ),
+        )
     }
 
     /** The app's side of a proof: the device file's key, its size and time now, and the delete (a test replaces it). */
@@ -85,9 +99,9 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
         val ripe = candidates.filter { it.seenAt != null && it.seenAt <= at && at - it.seenAt >= SIGHTING_AGE_MS }
         if (ripe.isEmpty()) return Report()
         val net = network()
-        if (!(net.validated && net.unmetered)) return Report(postponed = true).also { journal("move_proof=postponed: no unmetered validated network; ${ripe.size} device cop(ies) kept") }
+        if (!(net.validated && net.unmetered)) return Report(postponed = true).also { journal(SafeLine.of(DriveLines.MOVE_POSTPONED, Arg.count(ripe.size))) }
         val waiting = runCatchingSuspend { backoffDao.all(KIND).associateBy { it.displayName } }.getOrNull()
-            ?: return Report(stoppedBy = "backoff_unreadable").also { journal("move proofs not run: the back-off table could not be read") }
+            ?: return Report(stoppedBy = "backoff_unreadable").also { journal(SafeLine.of(DriveLines.MOVE_BACKOFF_UNREADABLE)) }
         val (held, ready) = ripe.partition { (waiting[it.name]?.nextAt ?: 0L) > at }
         var r = Report(backoff = held.size)
         val start = elapsed()
@@ -100,10 +114,10 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
             if (inCall()) { r = r.copy(stoppedBy = "call"); break }
             if (r.proofs == 0) onFirstProof()
             r = r.copy(proofs = r.proofs + 1)
-            val safe = CallEndLog.safeName(c.name)
+            val safe = Arg.recording(c.name)
             val key = runCatchingSuspend { device.key(c.deviceUri, c.deviceSize, mode) }.getOrNull()
             if (key == null) {
-                journal("move proof $safe: UNKNOWN (the device file could not be read) mode=$mode")
+                journal(SafeLine.of(DriveLines.MOVE_PROOF_UNREADABLE, safe, Arg.code(mode)))
                 countUnknown(c.name); r = r.copy(unknown = r.unknown + 1); continue
             }
             val timeout = minOf(if (mode == ProofMode.STREAMED) STREAMED_TIMEOUT_MS else CloudCopyPolicy.fileTimeoutMs(c.deviceSize), left)
@@ -112,9 +126,12 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
             val reply = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readVerifyReply(it.data) }
             val answer = reply?.answer ?: Verify.UNKNOWN
             journal(
-                "move proof $safe: $answer${if (reply?.unseekable == true) " (unseekable)" else ""}" +
-                    (if (reply == null) " (${outcome.javaClass.simpleName})" else "") +
-                    " bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode",
+                SafeLine.of(
+                    DriveLines.MOVE_PROOF_ANSWER, safe, Arg.code(answer),
+                    DriveLogArgs.word(if (reply?.unseekable == true) DriveLines.W_UNSEEKABLE else DriveLines.W_EMPTY),
+                    if (reply == null) Arg.line(SafeLine.of(DriveLines.MOVE_OUTCOME_SUFFIX, Arg.cls(outcome::class))) else DriveLogArgs.word(DriveLines.W_EMPTY),
+                    Arg.bytes(reply?.bytesRead ?: 0L), Arg.ms(reply?.ms ?: timeout), Arg.code(mode),
+                ),
             )
             when (answer) {
                 Verify.VERIFIED -> {
@@ -123,12 +140,12 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
                     // released) still needs the device copy. Pending now, or unknown, keeps it this run; a throw is unknown.
                     val stillNeeded = runCatchingSuspend { AfterCallPendingSeam.binding.pendingNow(context, c.name, now()) }.getOrDefault(true)
                     if (stillNeeded) {
-                        journal("move proof $safe: a transcription still needs it; kept")
+                        journal(SafeLine.of(DriveLines.MOVE_PROOF_STILL_NEEDED, safe))
                         continue
                     }
                     val now2 = runCatchingSuspend { device.reRead(c.deviceUri) }.getOrNull()
                     if (now2 == null || now2.first != c.deviceSize || now2.second != c.deviceMtime) {
-                        journal("move proof $safe: the device file changed or could not be re-read before the delete; kept")
+                        journal(SafeLine.of(DriveLines.MOVE_PROOF_CHANGED, safe))
                         countUnknown(c.name); r = r.copy(unknown = r.unknown + 1); continue
                     }
                     clearBackoff(c.name)
@@ -138,13 +155,13 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
                     RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = deleted, origin = RecordingOrigin.DRIVE_SEEN)
                     val hours = (at - c.seenAt!!) / HOUR_MS
                     journal(
-                        if (deleted) "device copy of $safe removed: the Drive app holds an identical copy, first seen $hours h ago"
-                        else "device copy of $safe KEPT: the provider refused the delete",
+                        if (deleted) SafeLine.of(DriveLines.MOVE_REMOVED, safe, Arg.count(hours.toInt()))
+                        else SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe),
                     )
                     if (deleted) r = r.copy(moved = r.moved + 1)
                 }
                 Verify.DIFFERENT -> {
-                    journal("Drive copy of $safe differs from the device file; device copy kept")
+                    journal(SafeLine.of(DriveLines.MOVE_PROOF_DIFFERENT, safe))
                     clearBackoff(c.name); clearSighting(c.name)
                     r = r.copy(different = r.different + 1)
                 }
@@ -155,7 +172,8 @@ internal class MoveProof @LegacyAlwaysOnLine constructor(
                 Verify.UNKNOWN -> { countUnknown(c.name); r = r.copy(unknown = r.unknown + 1) }
             }
         }
-        journal(r.line())
+        val reportLine: SafeLine = r.line()
+        journal(reportLine)
         return r
     }
 

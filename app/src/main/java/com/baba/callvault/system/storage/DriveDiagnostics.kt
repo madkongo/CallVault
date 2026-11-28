@@ -8,7 +8,6 @@
 
 package com.baba.callvault.system.storage
 
-import com.baba.callvault.system.diagnostics.CallEndLog
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
@@ -18,10 +17,10 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Process
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.SaltedKey
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * One-line answers to "what state was the phone in" for the always-on Drive journal ([DriveCopyJournal]).
@@ -35,99 +34,142 @@ object DriveDiagnostics {
     private const val COPIER = DriveCopyProtocol.PROCESS_SUFFIX
 
     /**
-     * A short stable tag for a tree URI: enough to tell two folders apart, nothing that names one. The key is
-     * [SaltedKey.render] of the URI with this install's log salt (G12-B0), the `k:` form the redactor protects; it never
-     * holds the URI.
+     * A short stable tag for a tree URI: enough to tell two folders apart, nothing that names one. The authority as a
+     * [Arg.uri] class, then the [Arg.key] (this install's log salt, G12-B0; `k:?` in the `:drive` process, which installs
+     * none); it never holds the URI.
      */
-    fun uriTag(context: Context, uri: Uri?): String =
-        if (uri == null) "none" else "${uri.authority}#${SaltedKey.render(uri.toString(), AppLogger.logSaltOf(context))}"
+    fun uriTag(uri: Uri?): SafeLine =
+        if (uri == null) SafeLine.of(DriveLines.TAG_NONE) else SafeLine.of(DriveLines.URI_TAG, Arg.uri(uri.toString()), Arg.key(uri.toString()))
 
     /**
      * Whether this process holds a persisted grant on [tree], and whether the system accepts it for this uid.
      * Asked in the app's main process AND inside `:drive`: a grant that exists in one and not the other is
      * the most likely reason the copier process could not list a folder the app could.
      */
-    fun permission(context: Context, tree: Uri?): String = runCatching {
-        if (tree == null) return@runCatching "no folder set"
+    fun permission(context: Context, tree: Uri?): SafeLine = runCatching {
+        if (tree == null) return@runCatching SafeLine.of(DriveLines.PERM_NO_FOLDER)
         val held = context.contentResolver.persistedUriPermissions
         val match = held.firstOrNull { it.uri == tree }
         val check = context.checkUriPermission(
             tree, Process.myPid(), Process.myUid(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
         )
-        val checkText = if (check == android.content.pm.PackageManager.PERMISSION_GRANTED) "granted" else "denied"
+        val checkText = Arg.line(SafeLine.of(if (check == android.content.pm.PackageManager.PERMISSION_GRANTED) DriveLines.W_GRANTED else DriveLines.W_DENIED))
         if (match != null) {
-            "persisted read=${match.isReadPermission} write=${match.isWritePermission} (${held.size} grants held), system check=$checkText"
+            SafeLine.of(DriveLines.PERM_PERSISTED, Arg.flag(match.isReadPermission), Arg.flag(match.isWritePermission), Arg.count(held.size), checkText)
         } else {
-            "NO persisted grant for this folder (${held.size} grants held), system check=$checkText"
+            SafeLine.of(DriveLines.PERM_NONE, Arg.count(held.size), checkText)
         }
-    }.getOrElse { "permission state unreadable (${CallEndLog.failureClass(it)})" }
+    }.getOrElse { SafeLine.of(DriveLines.PERM_UNREADABLE, Arg.failure(it)) }
 
     /** Free memory and the system's low-memory flag, plus this process's own heap. */
-    fun memory(context: Context): String = runCatching {
+    fun memory(context: Context): SafeLine = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         val rt = Runtime.getRuntime()
-        "avail=${info.availMem shr 20}MB of ${info.totalMem shr 20}MB, lowMemory=${info.lowMemory} (threshold ${info.threshold shr 20}MB), " +
-            "heap=${(rt.totalMemory() - rt.freeMemory()) shr 20}/${rt.maxMemory() shr 20}MB"
-    }.getOrElse { "memory unreadable (${CallEndLog.failureClass(it)})" }
+        SafeLine.of(
+            DriveLines.MEMORY,
+            Arg.count((info.availMem shr 20).toInt()), Arg.count((info.totalMem shr 20).toInt()), Arg.flag(info.lowMemory),
+            Arg.count((info.threshold shr 20).toInt()), Arg.count(((rt.totalMemory() - rt.freeMemory()) shr 20).toInt()),
+            Arg.count((rt.maxMemory() shr 20).toInt()),
+        )
+    }.getOrElse { SafeLine.of(DriveLines.MEMORY_UNREADABLE, Arg.failure(it)) }
 
     /** The active network's kind and whether the system has validated it. */
-    fun network(context: Context): String = runCatching {
+    fun network(context: Context): SafeLine = runCatching {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val net = cm.activeNetwork ?: return@runCatching "no active network"
-        val caps = cm.getNetworkCapabilities(net) ?: return@runCatching "active network has no capabilities"
+        val net = cm.activeNetwork ?: return@runCatching SafeLine.of(DriveLines.NET_NONE)
+        val caps = cm.getNetworkCapabilities(net) ?: return@runCatching SafeLine.of(DriveLines.NET_NO_CAPS)
         val kind = when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
-            else -> "other"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> DriveLines.W_WIFI
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> DriveLines.W_CELLULAR
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> DriveLines.W_ETHERNET
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> DriveLines.W_VPN
+            else -> DriveLines.W_OTHER
         }
-        "$kind internet=${caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)} " +
-            "validated=${caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)} " +
-            "metered=${!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)}"
-    }.getOrElse { "network unreadable (${CallEndLog.failureClass(it)})" }
+        SafeLine.of(
+            DriveLines.NETWORK, Arg.line(SafeLine.of(kind)),
+            Arg.flag(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)),
+            Arg.flag(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)),
+            Arg.flag(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)),
+        )
+    }.getOrElse { SafeLine.of(DriveLines.NETWORK_UNREADABLE, Arg.failure(it)) }
 
     /** True/false whether the copier process is running right now; "unknown" when the system will not say. */
-    fun copierAlive(context: Context): String = runCatching {
+    fun copierAlive(context: Context): SafeLine = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val procs = am.runningAppProcesses ?: return@runCatching "unknown (no process list)"
-        procs.any { it.processName?.endsWith(COPIER) == true }.toString()
-    }.getOrElse { "unknown (${CallEndLog.failureClass(it)})" }
+        val procs = am.runningAppProcesses ?: return@runCatching SafeLine.of(DriveLines.ALIVE_NO_LIST)
+        SafeLine.of(DriveLines.ARG_ONLY, Arg.flag(procs.any { it.processName?.endsWith(COPIER) == true }))
+    }.getOrElse { SafeLine.of(DriveLines.ALIVE_UNKNOWN, Arg.failure(it)) }
 
     /** What the process list says about the copier process: running (with its id), not running, or unknown. */
     sealed interface CopierProcess {
         data class Running(val pid: Int) : CopierProcess
         data object None : CopierProcess
         /** The process list could not be read; [why] says how. Never to be taken for [None]. */
-        data class Unknown(val why: String) : CopierProcess
+        data class Unknown(val why: SafeLine) : CopierProcess
     }
 
     /** The copier process as the system's process list shows it; [CopierProcess.Unknown] when that list cannot be read. */
     fun copierProcess(context: Context): CopierProcess = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val procs = am.runningAppProcesses ?: return@runCatching CopierProcess.Unknown("the system gave no process list")
+        val procs = am.runningAppProcesses ?: return@runCatching CopierProcess.Unknown(SafeLine.of(DriveLines.PROCESS_LIST_NONE))
         procs.firstOrNull { it.processName?.endsWith(COPIER) == true }?.let { CopierProcess.Running(it.pid) } ?: CopierProcess.None
     }.getOrElse {
         AppLogger.w("CV:DriveDiagnostics", "Could not read the process list: ${it.javaClass.simpleName}: ${it.message}")
-        CopierProcess.Unknown(CallEndLog.failureClass(it))
+        CopierProcess.Unknown(SafeLine.of(DriveLines.ARG_ONLY, Arg.failure(it)))
     }
 
     /**
      * The system's own record of how the copier process last ended, newest first (at most [limit]).
      * This is the only place a kill by Android shows: the process cannot write its own death.
      */
-    fun copierExits(context: Context, limit: Int = 3): String = runCatching {
+    /** One exit record as a line: the time first (after an `At` key the redactor keeps), then why, then the sizes. */
+    internal fun exitRow(timestamp: Long, reason: SafeLine, status: Int, importance: Int, rssMb: Int, description: String?): SafeLine = SafeLine.of(
+        DriveLines.EXIT_ROW, Arg.epochMs(timestamp), Arg.line(reason), Arg.status(status), Arg.count(importance), Arg.count(rssMb),
+        // The system's own description of the death: foreign text, so a skeleton, never raw.
+        description?.let { d -> Arg.skeleton(d) } ?: Arg.line(SafeLine.of(DriveLines.W_DASH)),
+    )
+
+    fun copierExits(context: Context, limit: Int = 3): SafeLine = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val stamp = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
         val rows = am.getHistoricalProcessExitReasons(context.packageName, 0, 0)
             .filter { it.processName?.endsWith(COPIER) == true }
             .take(limit)
-        if (rows.isEmpty()) "no exit record for the copier process"
-        else rows.joinToString("; ") {
-            "${stamp.format(Date(it.timestamp))} ${com.baba.callvault.system.health.AppStopHistory.exitReasonName(it.reason)} status=${it.status} importance=${it.importance} " +
-                "rss=${it.rss shr 20}MB desc=${it.description ?: "-"}"
-        }
-    }.getOrElse { "exit records unreadable (${CallEndLog.failureClass(it)})" }
+        if (rows.isEmpty()) SafeLine.of(DriveLines.EXITS_NONE)
+        else SafeLine.of(
+            DriveLines.ARG_ONLY,
+            Arg.list(
+                rows.map {
+                    Arg.line(exitRow(it.timestamp, exitReasonLine(it.reason), it.status, it.importance, (it.rss shr 20).toInt(), it.description))
+                },
+                ListSep.SEMICOLON,
+            ),
+        )
+    }.getOrElse { SafeLine.of(DriveLines.EXITS_UNREADABLE, Arg.failure(it)) }
+
+    /** [ApplicationExitInfo] reason names, as [com.baba.callvault.system.health.AppStopHistory.exitReasonName] spells them. */
+    private fun exitReasonLine(reason: Int): SafeLine =
+        exitReasonWord(reason)?.let { SafeLine.of(it) } ?: SafeLine.of(DriveLines.EXIT_REASON_CODE, Arg.status(reason))
+
+    private fun exitReasonWord(reason: Int): DriveLines? = when (reason) {
+        ApplicationExitInfo.REASON_UNKNOWN -> DriveLines.EXIT_UNKNOWN
+        ApplicationExitInfo.REASON_EXIT_SELF -> DriveLines.EXIT_EXIT_SELF
+        ApplicationExitInfo.REASON_SIGNALED -> DriveLines.EXIT_SIGNALED
+        ApplicationExitInfo.REASON_LOW_MEMORY -> DriveLines.EXIT_LOW_MEMORY
+        ApplicationExitInfo.REASON_CRASH -> DriveLines.EXIT_CRASH
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> DriveLines.EXIT_CRASH_NATIVE
+        ApplicationExitInfo.REASON_ANR -> DriveLines.EXIT_ANR
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> DriveLines.EXIT_INITIALIZATION_FAILURE
+        ApplicationExitInfo.REASON_PERMISSION_CHANGE -> DriveLines.EXIT_PERMISSION_CHANGE
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> DriveLines.EXIT_EXCESSIVE_RESOURCE_USAGE
+        ApplicationExitInfo.REASON_USER_REQUESTED -> DriveLines.EXIT_USER_REQUESTED
+        ApplicationExitInfo.REASON_USER_STOPPED -> DriveLines.EXIT_USER_STOPPED
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> DriveLines.EXIT_DEPENDENCY_DIED
+        ApplicationExitInfo.REASON_OTHER -> DriveLines.EXIT_OTHER
+        ApplicationExitInfo.REASON_FREEZER -> DriveLines.EXIT_FREEZER
+        ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> DriveLines.EXIT_PACKAGE_STATE_CHANGE
+        ApplicationExitInfo.REASON_PACKAGE_UPDATED -> DriveLines.EXIT_PACKAGE_UPDATED
+        else -> null
+    }
 }

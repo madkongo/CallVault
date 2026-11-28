@@ -22,7 +22,7 @@ class CaseOnlyNotePrivacyTest {
         val note = DriveCopyHandler.caseOnlyNote(
             "20261106_100000.000+0200_in_Dana Shapiro.ogg",
             "20261106_100000.000+0200_in_dana shapiro.ogg",
-        )
+        ).render()
         assertEquals(
             "stamp=20261106100000000.ogg dir=in: Drive holds stamp=20261106100000000.ogg dir=in, which differs only in case; not treated as this recording's copy",
             note,

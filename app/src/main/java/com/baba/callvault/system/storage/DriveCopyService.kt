@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -21,7 +19,9 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * Does the Drive copy in a process of its own (`:drive`).
@@ -49,7 +49,7 @@ class DriveCopyService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        journal("copier service created (pid ${Process.myPid()}), ${DriveDiagnostics.memory(applicationContext)}")
+        journal(SafeLine.of(DriveLines.SERVICE_CREATED, Arg.pid(Process.myPid()), Arg.line(DriveDiagnostics.memory(applicationContext))))
         thread = HandlerThread("cv-drive-copy").also { it.start() }
         messenger = Messenger(object : Handler(thread.looper) {
             // Counted when queued (on the binder thread), so a message still waiting counts as work (review C146).
@@ -76,7 +76,7 @@ class DriveCopyService : Service() {
                     // Inside the copier process, where the persisted grant for the folder is read from.
                     DriveCopyHandler.handle(applicationContext, msg.what, msg.data)
                 }.getOrElse {
-                    journal("message ${msg.what} failed outside the handler: ${CallEndLog.failureClass(it)}")
+                    journal(SafeLine.of(DriveLines.SERVICE_MESSAGE_FAILED, Arg.count(msg.what), Arg.failure(it)))
                     DriveCopyProtocol.failureReply(CallEndLog.failureClass(it))
                 }
                 send(msg, reply)
@@ -96,19 +96,19 @@ class DriveCopyService : Service() {
         if (isList) {
             val file = reply.data.getString(DriveCopyProtocol.K_LIST_FILE)
             journal(
-                "list reply serialised: $bytes bytes as a message, $entries entries" +
-                    if (file != null) ", listing carried in a file of ${reply.data.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes" else ", listing carried inline",
+                if (file != null) SafeLine.of(DriveLines.SERVICE_LIST_REPLY_FILE, Arg.count(bytes), Arg.count(entries), Arg.bytes(reply.data.getLong(DriveCopyProtocol.K_LIST_BYTES)))
+                else SafeLine.of(DriveLines.SERVICE_LIST_REPLY_INLINE, Arg.count(bytes), Arg.count(entries)),
             )
         }
         val sent = runCatching { msg.replyTo?.send(reply) }
         val failure = sent.exceptionOrNull() ?: return
         val cause = CallEndLog.failureClass(failure)
-        journal("reply to message ${msg.what} could not be sent ($bytes bytes, $entries entries): $cause; sending a failure reply instead")
+        journal(SafeLine.of(DriveLines.SERVICE_REPLY_NOT_SENT, Arg.count(msg.what), Arg.count(bytes), Arg.count(entries), Arg.failure(failure)))
         reply.data.getString(DriveCopyProtocol.K_LIST_FILE)?.let { runCatching { java.io.File(it).delete() } }
         val small = DriveCopyProtocol.replyTo(msg)
         small.data = DriveCopyProtocol.failureReply(DriveCopyProtocol.tooLargeReason(entries, bytes, cause))
         runCatching { msg.replyTo?.send(small) }
-            .onFailure { journal("the failure reply for message ${msg.what} could not be sent either: ${CallEndLog.failureClass(it)}") }
+            .onFailure { journal(SafeLine.of(DriveLines.SERVICE_FAILURE_REPLY_NOT_SENT, Arg.count(msg.what), Arg.failure(it))) }
     }
 
     private fun parcelSize(b: Bundle): Int {
@@ -117,28 +117,27 @@ class DriveCopyService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder {
-        journal("copier bound")
+        journal(SafeLine.of(DriveLines.SERVICE_BOUND))
         return messenger.binder
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        journal("copier unbound by the app")
+        journal(SafeLine.of(DriveLines.SERVICE_UNBOUND))
         return super.onUnbind(intent)
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        journal("onTrimMemory level=$level, ${DriveDiagnostics.memory(applicationContext)}")
+        journal(SafeLine.of(DriveLines.SERVICE_TRIM_MEMORY, Arg.count(level), Arg.line(DriveDiagnostics.memory(applicationContext))))
     }
 
     @Deprecated("Deprecated in Java")
     override fun onLowMemory() {
         super.onLowMemory()
-        journal("onLowMemory, ${DriveDiagnostics.memory(applicationContext)}")
+        journal(SafeLine.of(DriveLines.SERVICE_LOW_MEMORY, Arg.line(DriveDiagnostics.memory(applicationContext))))
     }
 
-    @LegacyAlwaysOnLine
-    private fun journal(line: String) = DriveCopyJournal.record(applicationContext, line, fromCopier = true)
+    private fun journal(line: SafeLine) = DriveCopyJournal.record(applicationContext, line, fromCopier = true)
 
     override fun onDestroy() {
         // The only exit this process chooses for itself; a kill by the system leaves no line here and shows in
@@ -147,12 +146,12 @@ class DriveCopyService : Service() {
         // connection to Drive) alive for as long as the provider takes; ending the process is the only way
         // to stop it now.
         if (inFlight.shouldKillOnDestroy()) {
-            journal("copier service destroyed with ${inFlight.count()} message(s) unanswered; ending the process (pid ${Process.myPid()})")
+            journal(SafeLine.of(DriveLines.SERVICE_DESTROYED_BUSY, Arg.count(inFlight.count()), Arg.pid(Process.myPid())))
             Process.killProcess(Process.myPid())
         } else {
             // Idle: no work is dropped, so no kill (a kill each time fills Android's exit history, review C146). The
             // process may be cached and reused by the next bind, which builds a fresh service and thread.
-            journal("copier service destroyed while idle; keeping the process (pid ${Process.myPid()})")
+            journal(SafeLine.of(DriveLines.SERVICE_DESTROYED_IDLE, Arg.pid(Process.myPid())))
             thread.quitSafely()
         }
         super.onDestroy()

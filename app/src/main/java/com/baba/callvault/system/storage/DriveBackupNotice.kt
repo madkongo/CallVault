@@ -7,8 +7,6 @@
  */
 
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -16,7 +14,9 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * "Drive backup isn't working": the user-visible end of a sweep that could not list the Drive folder.
@@ -95,15 +95,18 @@ object DriveBackupNotice {
         if (after == 0) {
             if (before > 0) {
                 prefs.edit().remove(KEY_SPELL_START).apply()
-                DriveCopyJournal.record(context, "failed-copy spell ENDED after $before fruitless run(s): " + if (failures <= 0) "no copy failed this run" else "Drive holds a newer recording than the newest failure")
+                DriveCopyJournal.record(context, SafeLine.of(if (failures <= 0) DriveLines.BN_SPELL_ENDED_NO_FAILURE else DriveLines.BN_SPELL_ENDED_NEWER, Arg.count(before)))
             }
             return
         }
         val now = clock()
         val start = prefs.getLong(KEY_SPELL_START, 0L).takeIf { it > 0L } ?: now.also { prefs.edit().putLong(KEY_SPELL_START, it).apply() }
-        val why = "of $tried recording(s) tried, $failures failed and nothing newer reached Drive; fruitless run $after of ${CloudCopyPolicy.MAX_ATTEMPTS}, spell ${(now - start) / 3_600_000} h old (needs ${MIN_SPELL_MS / 3_600_000} h)"
+        val why = SafeLine.of(
+            DriveLines.BN_WHY_COPIES, Arg.count(tried), Arg.count(failures), Arg.count(after), Arg.count(CloudCopyPolicy.MAX_ATTEMPTS),
+            Arg.count(((now - start) / 3_600_000).toInt()), Arg.count((MIN_SPELL_MS / 3_600_000).toInt()),
+        )
         if (!isCopySpellGivingUp(after, now - start)) {
-            DriveCopyJournal.record(context, "copies failing, not yet told to the user: $why")
+            DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_COPIES_FAILING_NOT_TOLD, Arg.line(why)))
             return
         }
         onGaveUp(context, Reason.COPIES_FAILING, why)
@@ -113,8 +116,7 @@ object DriveBackupNotice {
      * The sweep spent its last attempt without listing the Drive folder, or crashed on it; [why] is the journal's
      * reason, [detail] fills [Reason.ERROR]'s text (the error's name).
      */
-    @LegacyAlwaysOnLine
-    fun onGaveUp(context: Context, reason: Reason, why: String, detail: String? = null) {
+    fun onGaveUp(context: Context, reason: Reason, why: SafeLine, detail: String? = null) {
         val prefs = prefs(context)
         when (decide(prefs.getBoolean(KEY_POSTED, false), Event.GAVE_UP)) {
             Action.POST -> {
@@ -123,17 +125,14 @@ object DriveBackupNotice {
                 if (!SilentFailureNotifier.warnDriveBackupBroken(context, text)) {
                     // Not remembered as posted: the next give-up tries again.
                     AppLogger.w(TAG, "Drive backup notice could NOT be shown ($reason): $why")
-                    DriveCopyJournal.record(
-                        context,
-                        "user notice NOT shown (no notification permission, or the system refused it); tried again at the next give-up. Cause: $why",
-                    )
+                    DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_NOT_SHOWN, Arg.line(why)))
                     return
                 }
                 prefs.edit().putBoolean(KEY_POSTED, true).putBoolean(KEY_POSTED_FOR_COPIES, reason == Reason.COPIES_FAILING).apply()
                 AppLogger.w(TAG, "Drive backup notice POSTED ($reason): $why")
-                DriveCopyJournal.record(context, "user notice POSTED: Drive backup isn't working ($reason); cause: $why")
+                DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_POSTED, Arg.code(reason), Arg.line(why)))
             }
-            else -> DriveCopyJournal.record(context, "user notice already posted for this failure spell; not posted again ($reason)")
+            else -> DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_ALREADY_POSTED, Arg.code(reason)))
         }
     }
 
@@ -142,35 +141,33 @@ object DriveBackupNotice {
      * failed-copy spell. A listing ([byListing]) clears only a notice about listing; one about failing copies stays until
      * a copy works, or it would flicker away on the next run's listing while every copy still fails (review N6).
      */
-    @LegacyAlwaysOnLine
-    fun onDriveReached(context: Context, how: String, byListing: Boolean = false) {
+    fun onDriveReached(context: Context, how: SafeLine, byListing: Boolean = false) {
         val prefs = prefs(context)
         val runs = prefs.getInt(KEY_FAILED_RUNS, 0)
         if (!byListing && runs != 0) {
             prefs.edit().putInt(KEY_FAILED_RUNS, 0).remove(KEY_SPELL_START).apply()
-            DriveCopyJournal.record(context, "failed-copy spell ENDED after $runs fruitless run(s): a copy reached Drive ($how)")
+            DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_SPELL_ENDED_COPY, Arg.count(runs), Arg.line(how)))
         }
         if (byListing && prefs.getBoolean(KEY_POSTED_FOR_COPIES, false)) {
-            DriveCopyJournal.record(context, "Drive listed again ($how), but the copies-failing notice stays until a copy works")
+            DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_LISTED_AGAIN, Arg.line(how)))
             return
         }
         if (decide(prefs.getBoolean(KEY_POSTED, false), Event.REACHED) != Action.CLEAR) return
         SilentFailureNotifier.clearDriveBackupBroken(context)
         prefs.edit().putBoolean(KEY_POSTED, false).putBoolean(KEY_POSTED_FOR_COPIES, false).apply()
         AppLogger.i(TAG, "Drive backup notice CLEARED: $how")
-        DriveCopyJournal.record(context, "user notice CLEARED: Drive reached again ($how)")
+        DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_CLEARED, Arg.line(how)))
     }
 
     /** Drive sync was switched off (device-only / immediate): a posted notice is about a backup that no longer runs. */
-    @LegacyAlwaysOnLine
-    fun onDriveSyncOff(context: Context, why: String) {
+    fun onDriveSyncOff(context: Context, why: SafeLine) {
         val prefs = prefs(context)
         if (prefs.getInt(KEY_FAILED_RUNS, 0) != 0) prefs.edit().putInt(KEY_FAILED_RUNS, 0).remove(KEY_SPELL_START).apply()
         if (!prefs.getBoolean(KEY_POSTED, false)) return
         SilentFailureNotifier.clearDriveBackupBroken(context)
         prefs.edit().putBoolean(KEY_POSTED, false).putBoolean(KEY_POSTED_FOR_COPIES, false).apply()
         AppLogger.i(TAG, "Drive backup notice CLEARED: Drive sync turned off ($why)")
-        DriveCopyJournal.record(context, "user notice CLEARED: Drive sync turned off ($why)")
+        DriveCopyJournal.record(context, SafeLine.of(DriveLines.BN_CLEARED_OFF, Arg.line(why)))
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

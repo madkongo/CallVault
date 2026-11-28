@@ -6,11 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
-import com.baba.callvault.system.diagnostics.CallEndLog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -23,7 +20,9 @@ import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -57,7 +56,7 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
 
-    override val where: String get() = "the :drive process"
+    override val where: String get() = DriveLogArgs.DRIVE_PROCESS
 
     @Volatile private var service: Messenger? = null
     @Volatile private var connection: ServiceConnection? = null
@@ -80,13 +79,21 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
     @Volatile var lastFailure: String = ""
         private set
 
-    @LegacyAlwaysOnLine
-    private fun journal(line: String) = DriveCopyJournal.record(appContext, line)
+    /** [lastFailure] as a typed journal fragment (BabApps #484): what the sweep's list line prints; null while none has failed. */
+    @Volatile var lastFailureLine: SafeLine? = null
+        private set
 
-    @LegacyAlwaysOnLine
-    private fun fail(outcome: Outcome, why: String): Outcome {
-        lastFailure = why
-        journal("copier call failed: $why (copier process alive=${DriveDiagnostics.copierAlive(appContext)}, ${DriveDiagnostics.memory(appContext)})")
+    private fun journal(line: SafeLine) = DriveCopyJournal.record(appContext, line)
+
+    private fun fail(outcome: Outcome, why: SafeLine): Outcome {
+        lastFailure = why.render()
+        lastFailureLine = why
+        journal(
+            SafeLine.of(
+                DriveLines.CLIENT_CALL_FAILED, Arg.line(why),
+                Arg.line(DriveDiagnostics.copierAlive(appContext)), Arg.line(DriveDiagnostics.memory(appContext)),
+            ),
+        )
         return outcome
     }
 
@@ -115,25 +122,25 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, binder: IBinder) {
                 service = Messenger(binder)
-                journal("copier bind: connected after ${SystemClock.elapsedRealtime() - bindStartedAt}ms")
+                journal(SafeLine.of(DriveLines.CLIENT_BIND_CONNECTED, Arg.ms(SystemClock.elapsedRealtime() - bindStartedAt)))
                 connected.complete(true)
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
                 service = null
-                journal("copier bind: the :drive process went away (onServiceDisconnected) after ${SystemClock.elapsedRealtime() - bindStartedAt}ms; ${DriveDiagnostics.copierExits(appContext, 1)}")
+                journal(SafeLine.of(DriveLines.CLIENT_BIND_DISCONNECTED, Arg.ms(SystemClock.elapsedRealtime() - bindStartedAt), Arg.line(DriveDiagnostics.copierExits(appContext, 1))))
                 pending?.complete(null)
             }
 
             override fun onBindingDied(name: ComponentName) {
                 service = null
-                journal("copier bind: binding died (onBindingDied) after ${SystemClock.elapsedRealtime() - bindStartedAt}ms; ${DriveDiagnostics.copierExits(appContext, 1)}")
+                journal(SafeLine.of(DriveLines.CLIENT_BIND_DIED, Arg.ms(SystemClock.elapsedRealtime() - bindStartedAt), Arg.line(DriveDiagnostics.copierExits(appContext, 1))))
                 pending?.complete(null)
                 connected.complete(false)
             }
 
             override fun onNullBinding(name: ComponentName) {
-                journal("copier bind: the service returned no binder (onNullBinding)")
+                journal(SafeLine.of(DriveLines.CLIENT_BIND_NULL_BINDING))
                 connected.complete(false)
             }
         }
@@ -141,27 +148,27 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
         val bound = try {
             appContext.bindService(Intent(appContext, DriveCopyService::class.java), conn, Context.BIND_AUTO_CREATE)
         } catch (t: Throwable) {
-            journal("copier bind: bindService threw ${CallEndLog.failureClass(t)}")
+            journal(SafeLine.of(DriveLines.CLIENT_BIND_THREW, Arg.failure(t)))
             false
         }
-        journal("copier bind: bindService returned $bound")
+        journal(SafeLine.of(DriveLines.CLIENT_BIND_RETURNED, Arg.flag(bound)))
         return bound
     }
 
     /** Sends [what] with [data] and waits at most [timeoutMs] for the answer. */
     override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): Outcome {
         val label = when (what) {
-            DriveCopyProtocol.MSG_LIST -> "LIST"
-            DriveCopyProtocol.MSG_PRESENCE -> "PRESENCE"
-            else -> "COPY"
+            DriveCopyProtocol.MSG_LIST -> DriveLines.W_LIST
+            DriveCopyProtocol.MSG_PRESENCE -> DriveLines.W_PRESENCE
+            else -> DriveLines.W_COPY
         }
         if (service == null) {
             if (!bind()) {
-                return fail(Outcome.Died, "bindService refused (the system would not start the :drive process)")
+                return fail(Outcome.Died, SafeLine.of(DriveLines.CLIENT_WHY_BIND_REFUSED))
             }
             val up = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { connected.await() }
             if (up != true) {
-                val why = if (up == null) "the :drive process did not connect within ${CONNECT_TIMEOUT_MS}ms" else "the :drive service refused the connection"
+                val why = if (up == null) SafeLine.of(DriveLines.CLIENT_WHY_NO_CONNECT, Arg.ms(CONNECT_TIMEOUT_MS)) else SafeLine.of(DriveLines.CLIENT_WHY_REFUSED_CONNECTION)
                 close()
                 return fail(Outcome.Died, why)
             }
@@ -170,15 +177,15 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
         pending = done
         val seq = ++lastSeq
         val replyTo = Messenger(ReplyHandler(Looper.getMainLooper(), seq, done) { got ->
-            journal("copier reply DROPPED: $label call #$seq got a reply numbered #$got, which belongs to another call")
+            journal(SafeLine.of(DriveLines.CLIENT_REPLY_DROPPED, DriveLogArgs.word(label), Arg.seq(seq), Arg.seq(got)))
         })
         val sent = runCatching {
             service?.send(Message.obtain(null, what).also { it.data = data; it.arg1 = seq; it.replyTo = replyTo })
-        }.onFailure { journal("copier send: $label threw ${CallEndLog.failureClass(it)}") }
+        }.onFailure { journal(SafeLine.of(DriveLines.CLIENT_SEND_THREW, DriveLogArgs.word(label), Arg.failure(it))) }
             .isSuccess && service != null
         if (!sent) {
             close()
-            return fail(Outcome.Died, "could not send $label to the :drive process")
+            return fail(Outcome.Died, SafeLine.of(DriveLines.CLIENT_WHY_SEND, DriveLogArgs.word(label)))
         }
         val start = SystemClock.elapsedRealtime()
         while (true) {
@@ -188,7 +195,7 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
                 val reply = done.await()
                 if (reply == null) {
                     close()
-                    return fail(Outcome.Died, "the :drive process dropped the connection while $label was waiting, after ${SystemClock.elapsedRealtime() - start}ms; ${DriveDiagnostics.copierExits(appContext, 1)}")
+                    return fail(Outcome.Died, SafeLine.of(DriveLines.CLIENT_WHY_DROPPED, DriveLogArgs.word(label), Arg.ms(SystemClock.elapsedRealtime() - start), Arg.line(DriveDiagnostics.copierExits(appContext, 1))))
                 }
                 return Outcome.Reply(reply)
             }
@@ -196,14 +203,15 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
                 pending = null
                 close()
                 lastFailure = "stopped by the user"
-                journal("copier call $label abandoned: Stop for now pressed after ${SystemClock.elapsedRealtime() - start}ms")
+                lastFailureLine = SafeLine.of(DriveLines.CLIENT_WHY_STOPPED)
+                journal(SafeLine.of(DriveLines.CLIENT_ABANDONED, DriveLogArgs.word(label), Arg.ms(SystemClock.elapsedRealtime() - start)))
                 return Outcome.Stopped
             }
             val waited = SystemClock.elapsedRealtime() - start
             if (waited > timeoutMs) {
                 pending = null
                 close()
-                return fail(Outcome.TimedOut, "no reply to $label within ${waited}ms (limit ${timeoutMs}ms)")
+                return fail(Outcome.TimedOut, SafeLine.of(DriveLines.CLIENT_WHY_TIMEOUT, DriveLogArgs.word(label), Arg.ms(waited), Arg.ms(timeoutMs)))
             }
         }
     }
