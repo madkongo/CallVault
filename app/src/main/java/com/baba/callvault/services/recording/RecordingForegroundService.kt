@@ -74,6 +74,8 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.system.diagnostics.ProbePath
 import com.baba.callvault.system.storage.FreeSpaceMonitor
 import com.baba.callvault.system.storage.FreeSpacePolicy
 import com.baba.callvault.system.storage.MinDurationPolicy
@@ -85,7 +87,13 @@ import com.baba.callvault.data.transcripts.FlagRepository
 import com.baba.callvault.data.transcripts.CapturedSpeakerTurns
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.DecisionLines
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -277,13 +285,20 @@ class RecordingForegroundService : Service() {
      * R3-M1: runs a SHARED write (the notice, the service state, stopping the service) only while [serial] is still the live
      * start; an earlier start unwinding after a STOP and a newer START never touches the newer one. Says so when it skips.
      */
-    @LegacyAlwaysOnLine
-    private inline fun ifStillCurrent(serial: Long, what: String, block: () -> Unit) {
+    private inline fun ifStillCurrent(serial: Long, what: StartStep, block: () -> Unit) {
         if (serials.isCurrent(serial)) {
             block()
         } else {
-            CallEndLog.record(applicationContext, "call start #$serial is no longer the live start; its $what is skipped (R3-M1)")
+            CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_NOT_LIVE, CallWords.serial(serial), CallWords.word(what.word)))
         }
+    }
+
+    /** The shared write a start skips when it is no longer the live one, as the line has always named it. */
+    private enum class StartStep(val word: CallLines) {
+        HANDOFF_SERVICE_STOP(CallLines.FGS_STEP_HANDOFF_STOP),
+        ERROR_NOTICE_AND_STOP(CallLines.FGS_STEP_ERROR_NOTICE_STOP),
+        ERROR_NOTICE(CallLines.FGS_STEP_ERROR_NOTICE),
+        STANDBY_AND_STOP(CallLines.FGS_STEP_STANDBY_STOP),
     }
 
     /**
@@ -414,7 +429,7 @@ class RecordingForegroundService : Service() {
      * over. Returns the always-on line for every branch except the plain phone call; the caller writes it off the main thread,
      * after the foreground post (Kotlin L3), so no file write runs before `startForeground`.
      */
-    private fun appCallAtStart(): Pair<RecordingPolicy.AppCallAtStart, String?> {
+    private fun appCallAtStart(): Pair<RecordingPolicy.AppCallAtStart, SafeLine?> {
         val voipEnabled = AppPreferences(this).isVoipRecordingEnabled()
         val recording = VoipRecordingCoordinator.isRecording
         val arm = VoipArmState.snapshot()
@@ -426,22 +441,22 @@ class RecordingForegroundService : Service() {
             armPhase = arm.phase,
         )
         if (verdict == RecordingPolicy.AppCallAtStart.CARRIER) return verdict to null
-        val decided = if (verdict == RecordingPolicy.AppCallAtStart.STAND_DOWN) "stand down" else "hand off"
-        val holds = when (arm.phase) {
-            VoipArmState.Phase.ARMED -> "an armed call"
-            VoipArmState.Phase.EXCLUDED_BY_RULE -> "a call the user's rule excludes"
-            VoipArmState.Phase.IDLE -> "no call"
-        }
-        return verdict to "#469 start: looks like an app call; $decided (app-call recording=$recording, " +
-            "detector registered=${arm.registered}, holds $holds)"
+        val decided = CallWords.word(if (verdict == RecordingPolicy.AppCallAtStart.STAND_DOWN) CallLines.FGS_DECIDED_STAND_DOWN else CallLines.FGS_DECIDED_HAND_OFF)
+        val holds = CallWords.word(
+            when (arm.phase) {
+                VoipArmState.Phase.ARMED -> CallLines.FGS_HOLDS_ARMED
+                VoipArmState.Phase.EXCLUDED_BY_RULE -> CallLines.FGS_HOLDS_EXCLUDED
+                VoipArmState.Phase.IDLE -> CallLines.FGS_HOLDS_NONE
+            },
+        )
+        return verdict to SafeLine.of(CallLines.FGS_APPCALL_START, decided, Arg.flag(recording), Arg.flag(arm.registered), holds)
     }
 
     /**
      * One always-on line written off the main thread (Kotlin L3). ATOMIC: it starts even if the service is destroyed (and its scope
      * cancelled) right after, and the write itself does not suspend, so the line is never lost to a quick stop.
      */
-    @LegacyAlwaysOnLine
-    private fun logOffMain(line: String) {
+    private fun logOffMain(line: SafeLine) {
         serviceScope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { CallEndLog.record(applicationContext, line) }
     }
 
@@ -564,7 +579,7 @@ class RecordingForegroundService : Service() {
                 AppCallMissWatch.onHandOffEnded(watchToken, outcome)
             } finally {
                 withContext(Dispatchers.Main + NonCancellable) {
-                    ifStillCurrent(run.serial, "#469 hand-off service stop") { stopRecordingSessionAndService() }
+                    ifStillCurrent(run.serial, StartStep.HANDOFF_SERVICE_STOP) { stopRecordingSessionAndService() }
                     // Cleared after the stop, on main, and only if it is still this run: no START slips in between (L1).
                     if (handOff === run) handOff = null
                 }
@@ -613,11 +628,7 @@ class RecordingForegroundService : Service() {
                 )
             ) {
                 selfManagedStart = true
-                CallEndLog.record(
-                    applicationContext,
-                    "phone-call recording started for what looks like a self-managed app call (Telecom: no managed call, " +
-                        "audio mode in-communication, app-call recording off, manual=$manual); it is probably silent and will be discarded quietly if so",
-                )
+                CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_SELF_MANAGED_START, Arg.flag(manual)))
             }
         }
     }
@@ -737,7 +748,7 @@ class RecordingForegroundService : Service() {
                 // Checked here rather than at OFFHOOK because the telephony state arrives ~230 ms BEFORE
                 // the VoIP call is detected, so there is nothing to see yet at that point.
                 if (sameCallAsHandOff()) {
-                    CallEndLog.record(applicationContext, "#469 a second START during this call's hand-off is ignored (same call)")
+                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_SECOND_START_IGNORED))
                     return START_NOT_STICKY
                 }
                 if (appCall == RecordingPolicy.AppCallAtStart.HAND_OFF) {
@@ -805,7 +816,7 @@ class RecordingForegroundService : Service() {
                         // ADB, storage, …). Prefixing "ADB connection failed" mislabels e.g. a SAF storage
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
                         // the technical detail; specific causes are reported via PipelineInitializationException.
-                        ifStillCurrent(budget.serial, "error notice and service stop") {
+                        ifStillCurrent(budget.serial, StartStep.ERROR_NOTICE_AND_STOP) {
                             notificationHelper.showErrorNotification(getString(R.string.recording_error_start_failed) + "\n" + e.localizedMessage)
                             stopRecordingSessionAndService()
                         }
@@ -825,7 +836,7 @@ class RecordingForegroundService : Service() {
                     // start (a new serial, so its notice, state write and service stop are all skipped) and is then applied as
                     // usual: the new call keeps its Record notice.
                     synchronized(startLock) { serials.onNewCallAnnounced() }
-                    CallEndLog.record(applicationContext, "carrier wait #$waitingSerial: a new call was announced (STANDBY); the wait ends and the standby is applied")
+                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CARRIER_WAIT_STANDBY, CallWords.serial(waitingSerial)))
                 }
                 currentState = RecordingServiceState.Standby(currentMeta, quiet = quietStandby)
                 serviceScope.launch(Dispatchers.IO) {
@@ -1001,7 +1012,7 @@ class RecordingForegroundService : Service() {
             if (!serials.isCurrent(budget.serial)) {
                 // R3-M1: the pipeline started after a STOP and a newer START: this capture is the old call's, begun after
                 // it ended. Its own resources go; nothing shared (the state, the notice, the service) is touched.
-                CallEndLog.record(applicationContext, "call start #${budget.serial}: the capture began after a newer start was accepted; discarding it (R3-M1)")
+                CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_START_DISCARD_NEWER_AFTER, CallWords.serial(budget.serial)))
                 activeSession.cancel(this)
                 activeSession.abandonClaim()
                 return
@@ -1030,7 +1041,7 @@ class RecordingForegroundService : Service() {
             }
             if (!becameActive) {
                 // General L2: a newer start was accepted just before this one became Active. Its own capture goes; nothing shared.
-                CallEndLog.record(applicationContext, "call start #${budget.serial}: a newer start was accepted just before this one became active; discarding it (R3-M1)")
+                CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_START_DISCARD_NEWER_BEFORE, CallWords.serial(budget.serial)))
                 activeSession.cancel(this)
                 activeSession.abandonClaim()
                 return
@@ -1074,19 +1085,19 @@ class RecordingForegroundService : Service() {
                     // shared clean-up runs. No capture of any kind follows: both sides or nothing.
                     // R3-M1: the notice first; the line then says what happened.
                     val shown = runCatching { notificationHelper.showErrorNotification(e.userFriendlyMessage) }.isSuccess
-                    CallEndLog.record(
-                        applicationContext,
-                        "call start #${budget.serial}: ended by the next call's STANDBY while waiting; its not-recorded notice " +
-                            if (shown) "is shown" else "could not be posted",
+                    val standbyLine: SafeLine = SafeLine.of(
+                        if (shown) CallLines.FGS_START_ENDED_BY_STANDBY_SHOWN else CallLines.FGS_START_ENDED_BY_STANDBY_NOT_POSTED,
+                        CallWords.serial(budget.serial),
                     )
+                    CallEndLog.record(applicationContext, standbyLine)
                     testEvents?.invoke(TEST_EVENT_ENDED_NOTICE)
                 } else {
-                    ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
+                    ifStillCurrent(budget.serial, StartStep.ERROR_NOTICE) { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
                 }
             }
             // Ensure partial resources are cleaned up: this start's own engine, always (R3-M1).
             activeSession.cancel(this)
-            ifStillCurrent(budget.serial, "Standby state and service stop") {
+            ifStillCurrent(budget.serial, StartStep.STANDBY_AND_STOP) {
                 currentState = RecordingServiceState.Standby(metadata)
                 stopRecordingSessionAndService()
             }
@@ -1192,11 +1203,11 @@ class RecordingForegroundService : Service() {
             val seen = sampler.tick()
             if (seen != lastSeen) {
                 if (seen.zeroRunUnsupported && !lastSeen.zeroRunUnsupported) {
-                    CallEndLog.record(applicationContext, "capture zero run not readable (the recorder predates it): no hold probing, and this call will not be judged part silent")
+                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_ZERO_RUN_UNREADABLE))
                 }
                 if (seen.micBlockedAtMs.size > lastSeen.micBlockedAtMs.size) publish { it.copy(micBlocked = true) }
                 if (seen.micReadsGaveUp && !lastSeen.micReadsGaveUp) {
-                    CallEndLog.record(applicationContext, "capture mic read: gave up after ${CallGuardSampler.MAX_FAILED_READS} failed reads this call")
+                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_MIC_READS_GAVE_UP, Arg.count(CallGuardSampler.MAX_FAILED_READS)))
                 }
                 lastSeen = seen
                 publish { it.copy(guard = seen) }
@@ -1206,7 +1217,7 @@ class RecordingForegroundService : Service() {
                 val outcome = runCatching { OtherRecorders.read(applicationContext, startedWallMs, System.currentTimeMillis()) }
                     .getOrElse { OtherRecorders.Outcome.Failed(it::class) }
                 if (outcome !is OtherRecorders.Outcome.Read) {
-                    CallEndLog.record(applicationContext, "other recorders during the call: ${OtherRecorders.describe(outcome)}")
+                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_OTHER_RECORDERS, Arg.line(OtherRecorders.describe(outcome))))
                 }
                 publish { it.copy(otherRecorders = (outcome as? OtherRecorders.Outcome.Read)?.packages) }
             }
@@ -1513,7 +1524,7 @@ class RecordingForegroundService : Service() {
                 droppedTailMs = activeSession.droppedTailMs,
                 connection = if (connectionNeedsCallLog) {
                     runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
-                        .onFailure { CallEndLog.record(applicationContext, "call-log lookup failed: ${CallEndLog.describe(it)}; the connection is unknown") }
+                        .onFailure { CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CALL_LOG_LOOKUP_FAILED, Arg.failure(it))) }
                         .getOrDefault(Connection.Unknown)
                 } else null,
             )
@@ -1526,7 +1537,7 @@ class RecordingForegroundService : Service() {
                         // is not finished, failed or cancelled is NO reading; one that returned more than 3 s after the capture ended is dropped
                         // (withEndMicReading) and the line says so.
                         val taken = read.await(END_MIC_JOIN_MS)
-                        CallEndLog.record(applicationContext, "call end ${EndMicRead.describe(taken, resolved.captureEndElapsedMs())}")
+                        CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CALL_END, Arg.line(EndMicRead.describe(taken, resolved.captureEndElapsedMs()))))
                         val reading = taken?.state.blockedOrNull()
                         if (taken == null || reading == null) resolved else resolved.withEndMicReading(reading, taken.takenAtElapsedMs)
                     }
@@ -1536,7 +1547,7 @@ class RecordingForegroundService : Service() {
                     // The encoder never finished and its file does not open: not a recording, not Verified, and the raw audio is
                     // kept (never deleted). Said at once and counted as a failed call.
                     AppLogger.e(TAG, "The late handoff file does not open; the raw audio is kept and the call counts as failed")
-                    CallEndLog.record(applicationContext, "call counted as failed: the recording could not be finished, raw audio kept")
+                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_COUNTED_FAILED))
                     notificationHelper.showErrorNotification(getString(R.string.recording_error_late_finish_failed))
                     recordHealth(0L, "the unfinished recording", mix, mix.callAtMs)
                     return@afterRelease
@@ -1892,7 +1903,7 @@ class RecordingForegroundService : Service() {
         // both capture paths.
         val minSeconds: Int = AppPreferences(this).getMinDurationSeconds()
         if (minSeconds > 0) {
-            val durationMs: Long = CallEndLog.timedProbe(applicationContext, "carrier", name) {
+            val durationMs: Long = CallEndLog.timedProbe(applicationContext, Arg.code(ProbePath.carrier), name) {
                 AudioDecoder.durationMs(applicationContext, uri)
             }
             if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
@@ -1901,10 +1912,8 @@ class RecordingForegroundService : Service() {
                     "Discarding '$name': ${durationMs}ms is under the ${minSeconds}s minimum."
                 )
                 // Always on (G12-A1, design §2.2): the call's one outcome line, so a missing recording is answerable with logging off.
-                CallEndLog.decision(
-                    applicationContext,
-                    "phone call outcome: DISCARDED (too_short: $durationMs ms under the $minSeconds s minimum) ${CallEndLog.safeName(name)}",
-                )
+                val tooShortLine: SafeLine = SafeLine.of(DecisionLines.PHONE_OUTCOME_TOO_SHORT, Arg.ms(durationMs), Arg.count(minSeconds), Arg.recording(name))
+                CallEndLog.decision(applicationContext, tooShortLine)
                 SafHelper.deleteDocument(doc, "the too-short recording '$name'")
                 // Deliberately no notification. The whole point of the setting is not being told
                 // about a misdial; a user who turned it on has already said they do not want these.
@@ -1999,9 +2008,12 @@ class RecordingForegroundService : Service() {
         val plan = NoFileReport.plan(engine.capturedNothing, mix.neverStarted(captureNeverStartedNotified), capturedMs)
         CallEndLog.record(
             applicationContext,
-            "carrier call ended with no file: capturedNothing=${engine.capturedNothing} ran=${capturedMs}ms " +
-                "daemonLost=${mix.lost(daemonLossNotified)} neverStarted=${mix.neverStarted(captureNeverStartedNotified)} " +
-                "-> notify=${plan.notify} health=${plan.recordHealth}",
+            SafeLine.of(
+                CallLines.FGS_NO_FILE,
+                Arg.flag(engine.capturedNothing), Arg.ms(capturedMs),
+                Arg.flag(mix.lost(daemonLossNotified)), Arg.flag(mix.neverStarted(captureNeverStartedNotified)),
+                Arg.flag(plan.notify), Arg.flag(plan.recordHealth),
+            ),
         )
         if (plan.notify) notifyEmptyCapture(mix.lost(daemonLossNotified))
         if (plan.recordHealth) recordHealth(0L, "the empty capture", mix, mix.callAtMs)
@@ -2021,11 +2033,18 @@ class RecordingForegroundService : Service() {
             daemonLossKnown = lost,
             folderOnPhoneStorage = FreeSpaceMonitor.folderOnPhoneStorage(applicationContext),
         )
+        val freeNow: Arg = if (free < 0) {
+            CallWords.word(CallLines.FGS_FREE_UNKNOWN)
+        } else {
+            Arg.line(SafeLine.of(CallLines.FGS_FREE_MB, Arg.count((free / (1024 * 1024)).toInt())))
+        }
         CallEndLog.record(
             applicationContext,
-            "recording empty: ${if (free < 0) "free space unknown" else "${free / (1024 * 1024)} MB free"}, " +
-                "lowAtCallStart=${FreeSpaceMonitor.lowAtCallStart}, daemonLost=$lost, " +
-                "${FreeSpaceMonitor.volumeNote(applicationContext)} -> $cause",
+            SafeLine.of(
+                CallLines.FGS_EMPTY_RECORDING,
+                freeNow, CallWords.triState(FreeSpaceMonitor.lowAtCallStart), Arg.flag(lost),
+                Arg.line(FreeSpaceMonitor.volumeNote(applicationContext)), Arg.code(cause),
+            ),
         )
         if (cause == FreeSpacePolicy.EmptyCause.STORAGE_FULL) {
             if (!lost) notificationHelper.showErrorNotification(getString(R.string.storage_full_empty_text))
@@ -2049,16 +2068,15 @@ class RecordingForegroundService : Service() {
      * A free-space warning when a call ends with almost no room left. It does NOT claim the call was cut short: a
      * complete long call also ends on a nearly full phone. The file is kept as it is (review R2).
      */
-    @LegacyAlwaysOnLine
     private fun warnIfCutShortByFullStorage(name: String, lost: Boolean = daemonLossNotified) {
         val free = FreeSpaceMonitor.freeBytes(applicationContext)
         if (!FreeSpacePolicy.mayHaveBeenCutShort(free)) return
-        CallEndLog.record(applicationContext, "call ended with only ${free / (1024 * 1024)} MB free: ${CallEndLog.safeName(name)} free space is very low (warned the user; the file is kept, its length was not checked)")
+        val shownName = Arg.recording(name)
+        CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CUT_SHORT, Arg.count((free / (1024 * 1024)).toInt()), shownName))
         if (!lost) notificationHelper.showErrorNotification(getString(R.string.storage_full_cut_short_text))
     }
 
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
-    @LegacyAlwaysOnLine
     private fun reportMixOutcome(name: String, mix: MixResult, judged: JudgedCall) {
         reportCarrierLevels(name, mix, judged)
         // The file is kept, as an app call that came out one-sided is, and the health card records it as one-sided.
@@ -2077,24 +2095,30 @@ class RecordingForegroundService : Service() {
      * levels (so "why was my call flagged / not flagged" can be answered from a report), and a silent call is said so,
      * never stored as a success. The file is kept: the user may still want to look at it.
      */
-    @LegacyAlwaysOnLine
     private fun reportCarrierLevels(name: String, mix: MixResult, judged: JudgedCall) {
         if (mix.appCallMix) return
         val levels = mix.levels
         if (levels == null) {
-            CallEndLog.record(applicationContext, "carrier capture levels: not measured for ${CallEndLog.safeName(name)} (a capture path that does not measure, or an older recorder)")
+            val shownName = Arg.recording(name)
+            CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_LEVELS_NOT_MEASURED, shownName))
             return
         }
         // The data the verdict read, not a second verdict: the verdict line says what it made of it.
-        CallEndLog.record(
-            applicationContext,
-            "carrier capture levels for ${CallEndLog.safeName(name)}: ${levels.line().removePrefix(CaptureLevels.PREFIX).trim()} " +
-                "route=${mix.route} connected=${mix.callConnected} mic_access=${if (mix.micBlocked) "OFF in quick settings" else "not off"}" +
-                (if (judged.outcome is CallOutcome.Failed && (judged.outcome as CallOutcome.Failed).reason in noSoundReasons) {
-                    " other_recorders=${mix.otherRecorders?.joinToString(",", "[", "]") ?: "not read"} " +
-                        BootCallMarker.line(mix.firstCallSinceBoot, mix.uptimeAtStartMs)
-                } else ""),
+        val noSound = judged.outcome is CallOutcome.Failed && (judged.outcome as CallOutcome.Failed).reason in noSoundReasons
+        val noSoundTail: Arg = if (noSound) {
+            val recorders: Arg = mix.otherRecorders
+                ?.let { pkgs -> Arg.line(SafeLine.of(CallLines.OTHER_REC_LIST, Arg.list(pkgs.map { Arg.pkg(it) }, ListSep.COMMA_TIGHT))) }
+                ?: CallWords.word(CallLines.FGS_RECORDERS_NOT_READ)
+            Arg.line(SafeLine.of(CallLines.FGS_LEVELS_NO_SOUND_TAIL, recorders, Arg.line(BootCallMarker.line(mix.firstCallSinceBoot, mix.uptimeAtStartMs))))
+        } else {
+            CallWords.word(CallLines.WORD_EMPTY)
+        }
+        val micAccess = CallWords.word(if (mix.micBlocked) CallLines.FGS_MIC_OFF_QUICK_SETTINGS else CallLines.MIC_ACCESS_NOT_OFF)
+        val levelsLine: SafeLine = SafeLine.of(
+            CallLines.FGS_LEVELS_LINE,
+            Arg.recording(name), Arg.line(CaptureLevelsLine.of(levels)), Arg.code(mix.route), Arg.flag(mix.callConnected), micAccess, noSoundTail,
         )
+        CallEndLog.record(applicationContext, levelsLine)
         if (mix.lost(daemonLossNotified)) return
         // The notice is the verdict's, the same one the Home card is built from (BabApps #432).
         VerdictNotice.noticeRes(judged.outcome)?.let { notificationHelper.showErrorNotification(getString(it)) }
@@ -2108,10 +2132,10 @@ class RecordingForegroundService : Service() {
      * True (and the call counted as seen, with one log line) when the file is a header-only stub of a call that never connected:
      * nothing to keep and nothing to warn about. The caller deletes the stub.
      */
-    @LegacyAlwaysOnLine
     private fun discardNotConnectedStub(name: String, judged: JudgedCall, trustedSize: Boolean): Boolean {
         if (!trustedSize || !CallVerdict.isDiscardableStub(judged.facts, judged.outcome)) return false
-        CallEndLog.decision(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)} (the header-only stub is not kept)")
+        val stubLine: SafeLine = SafeLine.of(DecisionLines.PHONE_VERDICT_STUB, Arg.recording(name), Arg.line(CallVerdict.evidence(judged.facts, judged.outcome)))
+        CallEndLog.decision(applicationContext, stubLine)
         runCatching { SetupHealthStore(applicationContext).observeCall(System.currentTimeMillis()) }
             .onFailure { AppLogger.w(TAG, "Could not note the call that never connected as seen: ${it.message}") }
         return true
@@ -2147,7 +2171,7 @@ class RecordingForegroundService : Service() {
         // Meet or Slack call does not (audit #9). Detached scope, like the other end-of-call steps: the service stops now.
         CoroutineScope(Dispatchers.IO).launch {
             val row = carrierRowFor(mix.startedAtMs)
-            CallEndLog.record(applicationContext, "silent self-managed-looking phone-call recording: call-log carrier row=$row")
+            CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_SELF_MANAGED_ROW, Arg.code(row)))
             if (RecordingPolicy.discardsSilentSelfManagedCall(mix.selfManagedStart, mix.silence, lost, row)) {
                 discardSilentSelfManaged(target, mix)
             } else {
@@ -2187,16 +2211,13 @@ class RecordingForegroundService : Service() {
      * real carrier call wrongly named self-managed can still be found in a report.
      */
     private fun discardSilentSelfManaged(target: FinishedFile, mix: MixResult) {
-        val levels = mix.levels?.line()?.removePrefix(CaptureLevels.PREFIX)?.trim() ?: "?"
+        val levels: Arg = mix.levels?.let { Arg.line(CaptureLevelsLine.of(it)) } ?: CallWords.word(CallEndLines.UNREAD_VALUE)
         val name = when (target) {
             is FinishedFile.Document -> DocumentFile.fromSingleUri(applicationContext, target.uri)?.name
             is FinishedFile.Waiting -> target.file.name
         }
-        CallEndLog.decision(
-            applicationContext,
-            "self-managed app call (Telecom: no managed call, audio mode in-communication, app-call recording off): its silent " +
-                "phone-call recording ${name?.let { CallEndLog.safeName(it) } ?: ""} is discarded quietly, no notice; levels: $levels",
-        )
+        val recording: Arg = name?.let { Arg.recording(it) } ?: CallWords.word(CallLines.WORD_EMPTY)
+        CallEndLog.decision(applicationContext, SafeLine.of(DecisionLines.PHONE_SELF_MANAGED_DISCARDED, recording, levels))
         when (target) {
             is FinishedFile.Document ->
                 SafHelper.deleteDocument(DocumentFile.fromSingleUri(applicationContext, target.uri), "the silent self-managed call recording")
@@ -2243,13 +2264,13 @@ class RecordingForegroundService : Service() {
      * cannot be written leaves the previous state rather than corrupting it. Always writes one CallEndLog line with the evidence
      * the verdict was built from, so a report can answer "why was this call flagged, or not".
      */
-    @LegacyAlwaysOnLine
     private fun recordHealth(
         sizeBytes: Long, name: String, mix: MixResult, callAtMs: Long?,
         judged: JudgedCall = mix.judged(sizeBytes, daemonLossNotified),
     ) {
         runCatching {
-            CallEndLog.decision(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)}")
+            val verdictLine: SafeLine = SafeLine.of(DecisionLines.PHONE_VERDICT, Arg.recording(name), Arg.line(CallVerdict.evidence(judged.facts, judged.outcome)))
+            CallEndLog.decision(applicationContext, verdictLine)
             // The same dead channel on call after call is structural, not a lost side: one line when it repeats.
             val track = judged.facts.track
             val dead = track?.let { CallVerdict.deadChannel(it, 0, it.windows) }
@@ -2276,7 +2297,10 @@ class RecordingForegroundService : Service() {
      */
     private fun readConnectionFromCallLog(mix: MixResult, startedAtWallMs: Long?, number: String?): Connection {
         if (startedAtWallMs == null || !PermissionChecks.hasCallLogPermission(applicationContext)) {
-            CallEndLog.record(applicationContext, "call-log lookup: not possible (${if (startedAtWallMs == null) "the start is not known" else "no call-log permission"})")
+            val impossible: SafeLine = SafeLine.of(
+                if (startedAtWallMs == null) CallLines.FGS_LOG_NOT_POSSIBLE_NO_START else CallLines.FGS_LOG_NOT_POSSIBLE_NO_PERMISSION,
+            )
+            CallEndLog.record(applicationContext, impossible)
             return Connection.Unknown
         }
         val deadline = android.os.SystemClock.elapsedRealtime() + CALL_LOG_CONNECTION_BOUND_MS
@@ -2288,9 +2312,19 @@ class RecordingForegroundService : Service() {
             val out = read.connection != Connection.Unknown
             if (out || android.os.SystemClock.elapsedRealtime() + CALL_LOG_RETRY_MS >= deadline) {
                 // Never the number: what the lookup saw.
+                val connection = CallWords.word(
+                    when (read.connection) {
+                        is Connection.Yes -> CallLines.FGS_LOG_CONNECTED
+                        Connection.No -> CallLines.FGS_LOG_NEVER_CONNECTED
+                        Connection.Unknown -> CallLines.WORD_UNKNOWN
+                    },
+                )
                 CallEndLog.record(
                     applicationContext,
-                    "call-log lookup: rows_seen=${read.rowsSeen} matched=${read.matched} duration_s=${read.durationSeconds} tries=$tries -> ${when (read.connection) { is Connection.Yes -> "connected"; Connection.No -> "never connected"; Connection.Unknown -> "unknown" }}",
+                    SafeLine.of(
+                        CallLines.FGS_LOG_LOOKUP,
+                        Arg.count(read.rowsSeen), Arg.count(read.matched), Arg.seconds(read.durationSeconds), Arg.count(tries), connection,
+                    ),
                 )
                 return read.connection
             }
@@ -2299,7 +2333,7 @@ class RecordingForegroundService : Service() {
             } catch (e: InterruptedException) {
                 // Put the flag back for whoever interrupted, and say the answer is not known: the after-call steps still run.
                 Thread.currentThread().interrupt()
-                CallEndLog.record(applicationContext, "call-log lookup: interrupted after $tries tries; the connection is unknown")
+                CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_LOG_INTERRUPTED, Arg.count(tries)))
                 return Connection.Unknown
             }
         }

@@ -37,16 +37,26 @@ class OutcomeLinesToDecisionsTest {
     fun `the five outcome lines are decisions`() {
         val rfs = "services/recording/RecordingForegroundService.kt"
         listOf(
-            rfs to "phone call outcome: DISCARDED (too_short: ${'$'}durationMs ms under the ${'$'}minSeconds s minimum)",
-            rfs to "(the header-only stub is not kept)",
-            rfs to "call verdict for ${'$'}{CallEndLog.safeName(name)}: ${'$'}{CallVerdict.evidence(judged.facts, judged.outcome)}\")",
-            rfs to "self-managed app call (Telecom: no managed call, audio mode in-communication, app-call recording off): its silent ",
-            "services/recording/WaitingCallSteps.kt" to "waiting recording under the minimum duration",
+            rfs to "decision(applicationContext, tooShortLine)",
+            rfs to "decision(applicationContext, stubLine)",
+            rfs to "decision(applicationContext, verdictLine)",
+            rfs to "DecisionLines.PHONE_SELF_MANAGED_DISCARDED",
+            "services/recording/WaitingCallSteps.kt" to "DecisionLines.PHONE_WAITING_UNDER_MINIMUM",
         ).forEach { (file, needle) -> assertEquals("$file: $needle", "decision", sinkOf(file, needle)) }
     }
 
     @Test
+    fun `each hoisted decision line is built from its decision template`() {
+        val src = G16dSource.text("services/recording/RecordingForegroundService.kt")
+        listOf(
+            "val tooShortLine: SafeLine = SafeLine.of(DecisionLines.PHONE_OUTCOME_TOO_SHORT,",
+            "val stubLine: SafeLine = SafeLine.of(DecisionLines.PHONE_VERDICT_STUB,",
+            "val verdictLine: SafeLine = SafeLine.of(DecisionLines.PHONE_VERDICT,",
+        ).forEach { assertTrue(it, src.contains(it)) }
+    }
+
+    @Test
     fun `the scan pin reads a record call as a record`() {
-        assertEquals("record", sinkOf("services/recording/RecordingForegroundService.kt", "carrier call ended with no file: capturedNothing="))
+        assertEquals("record", sinkOf("services/recording/RecordingForegroundService.kt", "CallLines.FGS_NO_FILE"))
     }
 }

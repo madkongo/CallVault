@@ -40,14 +40,14 @@ class CarrierDecisionLineTest {
             "phone call decision: NOT STARTED (master_off: recording is switched off in the app) dir=in callAt=1764230400123 " +
                 "settings=[master=off calls=on auto=in:on,out:off fromAnswer=off minLen=0s anonIn=off xcIn=off xcOut=off " +
                 "contactsIn=OFF contactsOut=ONLY_SELECTED/3]",
-            CarrierDecision.line(CarrierDecision.Code.MASTER_OFF, RecordingDirection.INCOMING, 1_764_230_400_123L, settings),
+            CarrierDecision.line(CarrierDecision.Code.MASTER_OFF, RecordingDirection.INCOMING, 1_764_230_400_123L, settings).render(),
         )
     }
 
     @Test
     fun `each code's words`() {
         fun line(code: CarrierDecision.Code, rule: CarrierDecision.Rule? = null) =
-            CarrierDecision.line(code, RecordingDirection.OUTGOING, 1L, settings, rule)
+            CarrierDecision.line(code, RecordingDirection.OUTGOING, 1L, settings, rule).render()
         assertTrue(line(CarrierDecision.Code.CALLS_OFF).startsWith("phone call decision: NOT STARTED (calls_off: phone-call recording is off) dir=out"))
         assertTrue(line(CarrierDecision.Code.RECORD).startsWith("phone call decision: RECORD (auto-record on for this direction) "))
         assertTrue(line(CarrierDecision.Code.RECORD_AT_ANSWER).startsWith("phone call decision: RECORD_AT_ANSWER (starts when the call is answered) "))
@@ -61,7 +61,7 @@ class CarrierDecisionLineTest {
     @Test
     fun `an unreadable setting or time reads as a question mark, never a guess`() {
         val unread = settings.copy(master = null, minLenSeconds = null, contactsOut = IgnoreContactsMode.SELECTED, contactsOutCount = null, contactsIn = null)
-        val line = CarrierDecision.line(CarrierDecision.Code.RECORD, null, 0L, unread)
+        val line = CarrierDecision.line(CarrierDecision.Code.RECORD, null, 0L, unread).render()
         assertTrue(line, line.contains("dir=? callAt=? settings=[master=? "))
         assertTrue(line, line.contains("minLen=? "))
         assertTrue(line, line.contains("contactsIn=? contactsOut=SELECTED/?]"))
@@ -70,7 +70,7 @@ class CarrierDecisionLineTest {
     @Test
     fun `callAt survives the redactor, wall does not`() {
         val at = 1_764_230_400_123L
-        val cleaned = AlwaysOnRedactor.clean(CarrierDecision.line(CarrierDecision.Code.OFFER, RecordingDirection.INCOMING, at, settings))
+        val cleaned = AlwaysOnRedactor.clean(CarrierDecision.line(CarrierDecision.Code.OFFER, RecordingDirection.INCOMING, at, settings).render())
         assertTrue(cleaned, cleaned.contains("callAt=$at"))
         assertFalse("the §0 rule: an epoch under another key is taken for a number", AlwaysOnRedactor.clean("wall=$at").contains("$at"))
     }

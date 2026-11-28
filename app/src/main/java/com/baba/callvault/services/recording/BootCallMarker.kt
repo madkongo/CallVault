@@ -10,6 +10,10 @@ package com.baba.callvault.services.recording
 
 import android.content.Context
 import android.provider.Settings
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * "The first call since the phone booted" (BabApps #410, G9): some Pixels (Tensor and older) record the first call after a
@@ -27,8 +31,11 @@ object BootCallMarker {
         storedBootCount != NONE && currentBootCount != NONE && storedBootCount != currentBootCount
 
     /** The words for the always-on verdict line. */
-    fun line(first: Boolean?, uptimeMs: Long): String =
-        "first_call_since_boot=${first ?: "unknown"} uptime_at_start_min=${if (uptimeMs >= 0) uptimeMs / 60_000L else "unknown"}"
+    fun line(first: Boolean?, uptimeMs: Long): SafeLine = SafeLine.of(
+        CallLines.BOOT_LINE,
+        first?.let { Arg.flag(it) } ?: CallWords.word(CallLines.WORD_UNKNOWN),
+        if (uptimeMs >= 0) Arg.count((uptimeMs / 60_000L).toInt()) else CallWords.word(CallLines.WORD_UNKNOWN),
+    )
 
     /**
      * Notes that a call is starting now and says whether it is the first one of this boot (null when that is not known).

@@ -10,6 +10,9 @@ package com.baba.callvault.services.call
 
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingDirection
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DecisionLines
 
 /**
  * A phone call's one decision line (G12-A1, design §2.2, N2-087, BabApps #442): what CallSessionManager decided for the call,
@@ -21,24 +24,22 @@ import com.baba.callvault.data.recordings.RecordingDirection
  */
 object CarrierDecision {
 
-    private const val NOT_STARTED = "NOT STARTED"
-
-    enum class Code(val word: String, val key: String, val why: String) {
-        MASTER_OFF(NOT_STARTED, "master_off", "recording is switched off in the app"),
-        CALLS_OFF(NOT_STARTED, "calls_off", "phone-call recording is off"),
-        RECORD("RECORD", "record", "auto-record on for this direction"),
-        RECORD_AT_ANSWER("RECORD_AT_ANSWER", "record_at_answer", "starts when the call is answered"),
-        OFFER("OFFER", "offer", "auto-record off for this direction; recorded only if Record is tapped"),
-        OFFER_QUIET("OFFER_QUIET", "offer_quiet", "recorded only if Record is tapped"),
+    enum class Code(val wordLine: DecisionLines, val causeLine: DecisionLines) {
+        MASTER_OFF(DecisionLines.PHONE_WORD_NOT_STARTED, DecisionLines.PHONE_CAUSE_MASTER_OFF),
+        CALLS_OFF(DecisionLines.PHONE_WORD_NOT_STARTED, DecisionLines.PHONE_CAUSE_CALLS_OFF),
+        RECORD(DecisionLines.PHONE_WORD_RECORD, DecisionLines.PHONE_CAUSE_RECORD),
+        RECORD_AT_ANSWER(DecisionLines.PHONE_WORD_RECORD_AT_ANSWER, DecisionLines.PHONE_CAUSE_RECORD_AT_ANSWER),
+        OFFER(DecisionLines.PHONE_WORD_OFFER, DecisionLines.PHONE_CAUSE_OFFER),
+        OFFER_QUIET(DecisionLines.PHONE_WORD_OFFER_QUIET, DecisionLines.PHONE_CAUSE_OFFER_QUIET),
     }
 
     /** The rule that skipped a call ([AutoRecord.ruleSkip]), as a literal. */
-    enum class Rule(val text: String) {
-        ANONYMOUS(AutoRecord.RULE_ANONYMOUS),
-        CROSS_COUNTRY(AutoRecord.RULE_CROSS_COUNTRY),
-        CONTACTS(AutoRecord.RULE_CONTACTS),
-        RECORD_ONLY(AutoRecord.RULE_RECORD_ONLY),
-        OTHER("another rule"),
+    enum class Rule(val text: String, val wordLine: DecisionLines) {
+        ANONYMOUS(AutoRecord.RULE_ANONYMOUS, DecisionLines.PHONE_RULE_ANONYMOUS),
+        CROSS_COUNTRY(AutoRecord.RULE_CROSS_COUNTRY, DecisionLines.PHONE_RULE_CROSS_COUNTRY),
+        CONTACTS(AutoRecord.RULE_CONTACTS, DecisionLines.PHONE_RULE_CONTACTS),
+        RECORD_ONLY(AutoRecord.RULE_RECORD_ONLY, DecisionLines.PHONE_RULE_RECORD_ONLY),
+        OTHER("another rule", DecisionLines.PHONE_RULE_OTHER),
         ;
 
         companion object {
@@ -93,23 +94,29 @@ object CarrierDecision {
         }
 
         /** `master=on calls=on auto=in:on,out:off fromAnswer=off minLen=0s anonIn=off xcIn=off xcOut=off contactsIn=OFF contactsOut=ONLY_SELECTED/3`. */
-        fun render(): String =
-            "master=${onOff(master)} calls=${onOff(calls)} auto=in:${onOff(autoIn)},out:${onOff(autoOut)} " +
-                "fromAnswer=${onOff(fromAnswer)} minLen=${minLenSeconds?.let { "${it}s" } ?: "?"} anonIn=${onOff(anonIn)} " +
-                "xcIn=${onOff(crossCountryIn)} xcOut=${onOff(crossCountryOut)} " +
-                "contactsIn=${contacts(contactsIn, contactsInCount)} contactsOut=${contacts(contactsOut, contactsOutCount)}"
+        fun render(): SafeLine = SafeLine.of(
+            DecisionLines.PHONE_SETTINGS,
+            onOff(master), onOff(calls), onOff(autoIn), onOff(autoOut),
+            onOff(fromAnswer), minLenSeconds?.let { Arg.line(SafeLine.of(DecisionLines.PHONE_MIN_LEN, Arg.count(it))) } ?: unread(), onOff(anonIn),
+            onOff(crossCountryIn), onOff(crossCountryOut),
+            contacts(contactsIn, contactsInCount), contacts(contactsOut, contactsOutCount),
+        )
 
-        private fun onOff(v: Boolean?): String = when (v) {
-            true -> "on"
-            false -> "off"
-            null -> "?"
+        private fun word(t: DecisionLines): Arg = Arg.line(SafeLine.of(t))
+
+        private fun unread(): Arg = word(DecisionLines.PHONE_UNREAD)
+
+        private fun onOff(v: Boolean?): Arg = when (v) {
+            true -> word(DecisionLines.PHONE_ON)
+            false -> word(DecisionLines.PHONE_OFF)
+            null -> unread()
         }
 
-        private fun contacts(mode: AppPreferences.IgnoreContactsMode?, count: Int?): String = when (mode) {
-            null -> "?"
-            AppPreferences.IgnoreContactsMode.NONE -> "OFF"
-            AppPreferences.IgnoreContactsMode.ALL -> "ALL"
-            else -> "${mode.name}/${count ?: "?"}"
+        private fun contacts(mode: AppPreferences.IgnoreContactsMode?, count: Int?): Arg = when (mode) {
+            null -> unread()
+            AppPreferences.IgnoreContactsMode.NONE -> word(DecisionLines.PHONE_CONTACTS_OFF)
+            AppPreferences.IgnoreContactsMode.ALL -> word(DecisionLines.PHONE_CONTACTS_ALL)
+            else -> Arg.line(SafeLine.of(DecisionLines.PHONE_CONTACTS_MODE_COUNT, Arg.code(mode), count?.let { Arg.count(it) } ?: unread()))
         }
     }
 
@@ -117,16 +124,22 @@ object CarrierDecision {
      * `phone call decision: NOT STARTED (master_off: recording is switched off in the app) dir=in callAt=… settings=[…]`.
      * [callAt] is the call's first broadcast this process saw, epoch ms; 0 when unknown (said as `?`).
      */
-    fun line(code: Code, direction: RecordingDirection?, callAt: Long, settings: Settings, rule: Rule? = null): String {
-        val why = if (code == Code.OFFER_QUIET) "rule ${rule?.text ?: "?"}; ${code.why}" else code.why
-        val dir = when (direction) {
-            RecordingDirection.INCOMING -> "in"
-            RecordingDirection.OUTGOING -> "out"
-            null -> "?"
+    fun line(code: Code, direction: RecordingDirection?, callAt: Long, settings: Settings, rule: Rule? = null): SafeLine {
+        // The OFFER_QUIET cause names the rule that skipped the call, as a word of ours, or `?`.
+        val cause: Arg = if (code == Code.OFFER_QUIET) {
+            Arg.line(SafeLine.of(code.causeLine, rule?.let { Arg.line(SafeLine.of(it.wordLine)) } ?: Arg.line(SafeLine.of(DecisionLines.PHONE_UNREAD))))
+        } else {
+            Arg.line(SafeLine.of(code.causeLine))
         }
-        val at = if (callAt > 0L) callAt.toString() else "?"
-        // A NOT STARTED names its cause key (master_off, calls_off); the other words are their own key (design §2.2's table).
-        val cause = if (code.word == NOT_STARTED) "${code.key}: $why" else why
-        return "phone call decision: ${code.word} ($cause) dir=$dir callAt=$at settings=[${settings.render()}]"
+        val dir: DecisionLines = when (direction) {
+            RecordingDirection.INCOMING -> DecisionLines.PHONE_DIR_IN
+            RecordingDirection.OUTGOING -> DecisionLines.PHONE_DIR_OUT
+            null -> DecisionLines.PHONE_UNREAD
+        }
+        val at: Arg = if (callAt > 0L) Arg.epochMs(callAt) else Arg.line(SafeLine.of(DecisionLines.PHONE_AT_UNKNOWN))
+        return SafeLine.of(
+            DecisionLines.PHONE_DECISION,
+            Arg.line(SafeLine.of(code.wordLine)), cause, Arg.line(SafeLine.of(dir)), at, Arg.line(settings.render()),
+        )
     }
 }

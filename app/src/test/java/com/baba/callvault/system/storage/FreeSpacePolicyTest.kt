@@ -69,9 +69,9 @@ class FreeSpacePolicyTest {
 
     @Test
     fun `the call-start log line has free space and the threshold and no names`() {
-        val line = FreeSpacePolicy.callStartLine(free = 250 * mb, threshold = 300 * mb)
+        val line = FreeSpacePolicy.callStartLine(free = 250 * mb, threshold = 300 * mb).render()
         assertEquals("free space at call start: 250 MB (warn below 300 MB) LOW", line)
-        assertEquals("free space at call start: unknown", FreeSpacePolicy.callStartLine(-1L, 300 * mb))
+        assertEquals("free space at call start: unknown", FreeSpacePolicy.callStartLine(-1L, 300 * mb).render())
     }
 
     // Review R2 rework: the storage wording must not hide the real cause of an empty file.

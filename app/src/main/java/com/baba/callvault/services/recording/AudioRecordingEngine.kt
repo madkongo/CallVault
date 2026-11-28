@@ -42,6 +42,7 @@ import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.CallWords
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -49,7 +50,11 @@ import com.baba.callvault.system.storage.WaitingRecordings
 import com.baba.callvault.integrations.scrcpy.ServerExtractor
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.RecordingFileNameFormatter
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
+import com.baba.callvault.utils.safelog.templates.CallLines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +77,20 @@ class AudioRecordingEngine {
 
     companion object {
         private const val TAG = "CV:AudioRecordingEngine"
+
+        /**
+         * The capture path's word for the route lines, from the flags [CallEndLog.capturePathName] reads; the same table, as
+         * typed words (CallPathSafeLogGoldenTest holds the two equal for every flag combination).
+         */
+        internal fun pathWord(appCallMix: Boolean, handoff: Boolean, daemon: Boolean, expectsDirect: Boolean): Arg = CallWords.word(
+            when {
+                appCallMix -> CallEndLines.CAPTURE_PATH_APP_CALL_MIX
+                handoff -> CallEndLines.CAPTURE_PATH_HANDOFF
+                daemon && expectsDirect -> CallEndLines.CAPTURE_PATH_DAEMON_DIRECT
+                daemon -> CallEndLines.CAPTURE_PATH_DAEMON_SCRCPY
+                else -> CallEndLines.CAPTURE_PATH_LOCAL_SCRCPY
+            },
+        )
 
         /** How often the daemon-mode liveness watch re-checks that the daemon's binder is alive. */
         private const val DAEMON_LIVENESS_POLL_MS = 2000L
@@ -345,7 +364,8 @@ class AudioRecordingEngine {
         AppLogger.e(TAG, "Kept the raw audio of a recording that could not be finished: ${if (moved) target.path else "left at ${staged.path}"}")
         // G02-E: the repair worker takes it from there (it waits while a call is up, before taking anything).
         if (moved) com.baba.callvault.system.storage.repair.CutOffRepairWorker.kick(ctx)
-        CallEndLog.record(ctx, "handoff stop: the encoder never finished and its file does not open; the raw audio is kept (${CallEndLog.safeName(staged.name)}${if (moved) "" else ", could not be moved, left in place"}), the call is counted as failed")
+        val rawKept: SafeLine = SafeLine.of(if (moved) CallLines.ENG_RAW_KEPT else CallLines.ENG_RAW_KEPT_NOT_MOVED, Arg.recording(staged.name))
+        CallEndLog.record(ctx, rawKept)
         return moved
     }
 
@@ -416,7 +436,7 @@ class AudioRecordingEngine {
             // staged file for the cut-off rescue (which waits until it has been quiet) and say so.
             Thread.currentThread().interrupt()
             AppLogger.e(TAG, "The wait for the handoff encoder was interrupted; nothing is closed, the file is left for the rescue worker")
-            appContext?.let { CallEndLog.record(it, "handoff stop: the wait for the encoder was interrupted; the file was left open for it and for the rescue") }
+            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_HANDOFF_WAIT_INTERRUPTED)) }
             lateStaging?.let { LiveStagingFiles.release(it) }
             lateStaging = null
             finishState = FinishState.UNKNOWN
@@ -432,7 +452,8 @@ class AudioRecordingEngine {
             AppLogger.i(TAG, "The handoff encoder finished after the call ended; closing and publishing the file now")
         } else {
             AppLogger.e(TAG, "The handoff encoder did not confirm its file (ended=$ended eos=${result?.end?.eosReached} mux=${result?.end?.muxStopOk}); closing the file and checking it")
-            appContext?.let { CallEndLog.record(it, "handoff stop: the encoder ${if (ended) "ended without confirming its file" else "had not finished its file ${waitMs / 1000} s after the call ended"}; checking whether it opens") }
+            val unconfirmed: SafeLine = if (ended) SafeLine.of(CallLines.ENG_HANDOFF_ENDED_UNCONFIRMED) else SafeLine.of(CallLines.ENG_HANDOFF_NOT_FINISHED_AFTER, Arg.seconds(waitMs / 1000))
+            appContext?.let { CallEndLog.record(it, unconfirmed) }
         }
         lateEncoder = null
         takeDroppedTail(waitForDrainMs = 1_000L) // the drain reports just after the encoder's end of file: waited for, bounded
@@ -473,7 +494,7 @@ class AudioRecordingEngine {
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 AppLogger.e(TAG, "The wait for the recorder's finish was interrupted; the file is left for the rescue worker")
-                appContext?.let { CallEndLog.record(it, "recorder stop: the wait for its file to be finished was interrupted; the file was left for the rescue") }
+                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_RECORDER_WAIT_INTERRUPTED)) }
                 lateStaging?.let { LiveStagingFiles.release(it) }
                 lateStaging = null
                 lateRecorder = null
@@ -491,7 +512,8 @@ class AudioRecordingEngine {
             AppLogger.i(TAG, "The recorder finished the file after the call ended; publishing it now")
         } else {
             AppLogger.e(TAG, "The recorder did not confirm its file finished (lost=$lost); checking whether it opens")
-            appContext?.let { CallEndLog.record(it, "recorder stop: the file was not confirmed finished ${if (lost) "(the recorder went away)" else "within ${waitMs / 1000} s"}; checking whether it opens") }
+            val unconfirmed: SafeLine = if (lost) SafeLine.of(CallLines.ENG_RECORDER_UNCONFIRMED_LOST) else SafeLine.of(CallLines.ENG_RECORDER_UNCONFIRMED_WAITED, Arg.seconds(waitMs / 1000))
+            appContext?.let { CallEndLog.record(it, unconfirmed) }
         }
         return publishLate(confirmed)
     }
@@ -568,6 +590,9 @@ class AudioRecordingEngine {
     /** The capture path this session took, for the always-on call-end log ([CallEndLog.capturePathName]). */
     fun capturePathName(): String =
         CallEndLog.capturePathName(isAppCallMix, handoffMode, daemonMode, daemonExpectsDirect)
+
+    /** The capture path's word as a typed argument, from the same flags as [capturePathName]; [pathWord] holds the table. */
+    private fun capturePathArg(): Arg = pathWord(isAppCallMix, handoffMode, daemonMode, daemonExpectsDirect)
 
     /** Which capture path this session took, for the verdict. A handoff whose encoder was still writing at release is the late one. */
     fun capturePath(): CapturePath = when {
@@ -663,11 +688,11 @@ class AudioRecordingEngine {
         if (ms == 0L) return
         if (ms < 0L) {
             if (droppedTailMs == 0L) droppedTailMs = HandoffReceiver.DROPPED_TAIL_UNKNOWN
-            appContext?.let { CallEndLog.record(it, "resilient recording: whether the end of the call was saved is unknown (the capture drain had not reported)") }
+            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_TAIL_UNKNOWN)) }
             return
         }
         droppedTailMs = droppedTailMs.coerceAtLeast(0L) + ms
-        appContext?.let { CallEndLog.record(it, "resilient recording: the end of the call was not saved ($ms ms; the encoder had fallen behind)") }
+        appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_TAIL_NOT_SAVED, Arg.ms(ms))) }
     }
 
     /** How long one late-poll read of the recorder may take (round 2, M1). TIMEOUT MEANING: no answer this poll; keep polling. */
@@ -747,11 +772,11 @@ class AudioRecordingEngine {
             return
         }
         if (verdict == CaptureStartCheck.Verdict.STARTED && sinceStart > CAPTURE_START_CHECK_MS + CAPTURE_WRITE_RECHECK_MS / 2) {
-            appContext?.let { CallEndLog.record(it, "capture start: first bytes in this call's file only after about ${sinceStart}ms (slow start, not a failure)") }
+            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_CAPTURE_SLOW_START, Arg.ms(sinceStart))) }
         }
         if (verdict == CaptureStartCheck.Verdict.NOTHING_WRITTEN) {
             AppLogger.e(TAG, "The recorder says it is recording, but nothing reached this call's file; this call is not being recorded")
-            appContext?.let { CallEndLog.record(it, "capture start FAILED: recorder recording but this call's file is still empty after ${sinceStart}ms") }
+            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_CAPTURE_EMPTY_FILE, Arg.ms(sinceStart))) }
             onCaptureNeverStarted?.invoke()
             return
         }
@@ -762,7 +787,12 @@ class AudioRecordingEngine {
                     "selected codec or bit rate refusing to configure on this device — nothing will " +
                     "be recorded for this call.",
             )
-            appContext?.let { CallEndLog.record(it, "capture start FAILED: recorder alive but not recording (at ${sinceStart}ms, bytes=${bytes ?: "?"})") }
+            val notRecording: SafeLine = if (bytes == null) {
+                SafeLine.of(CallLines.ENG_CAPTURE_NOT_RECORDING_NOBYTES, Arg.ms(sinceStart))
+            } else {
+                SafeLine.of(CallLines.ENG_CAPTURE_NOT_RECORDING, Arg.ms(sinceStart), Arg.bytes(bytes))
+            }
+            appContext?.let { CallEndLog.record(it, notRecording) }
             onCaptureNeverStarted?.invoke()
         }
     }
@@ -1082,7 +1112,7 @@ class AudioRecordingEngine {
         bitRate: Int,
         isCancelled: () -> Boolean
     ): Boolean {
-        val verdict = bringUpForCall(context, "app-call mix")
+        val verdict = bringUpForCall(context, StartPath.APP_CALL_MIX)
         val connected = com.baba.callvault.server.CallBringUp.isUp(verdict.outcome)
         if (isCancelled()) {
             AppLogger.w(TAG, "Call ended before the daemon was ready; aborting app-call capture start")
@@ -1093,13 +1123,13 @@ class AudioRecordingEngine {
         }
         // W3-G06 §2.4: verified right before the start; one more bring-up at once when the host is gone.
         val service = PathReverify.hostForStart(connected, verdict.host, { RecorderConnection.service }) {
-            RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: app-call mix re-verify failed; one more bring-up: up=$it") }
+            RecorderBackend.ensureRunning(context).also { up -> CallEndLog.record(context, SafeLine.of(CallLines.ENG_REVERIFY_APP_MIX, Arg.flag(up))) }
         }
         if (service == null) {
             AppLogger.w(WifiCallRoute.TAG, "App-call capture: daemon unavailable (connected=$connected)")
             return false
         }
-        if (admitStart(context, "app-call mix")) {
+        if (admitStart(context, StartPath.APP_CALL_MIX)) {
             // No liveness poll runs on this path (the session is already ours and watched elsewhere), so there is
             // no binder to compare against.
             daemonRecording = true
@@ -1146,16 +1176,26 @@ class AudioRecordingEngine {
      * W3-G06 §2.3 (general M4): one call-path bring-up and its always-on line, so every call says which row it took and how long it
      * waited: `call bring-up: <path> <FAST|BROUGHT_UP|NOT_UP|CANCELLED> in <ms> ms`, plus a dropped dead binder.
      */
-    @LegacyAlwaysOnLine
-    private fun bringUpForCall(context: Context, which: String): com.baba.callvault.server.CallBringUp.Result {
+    private fun bringUpForCall(context: Context, which: StartPath): com.baba.callvault.server.CallBringUp.Result {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val r = com.baba.callvault.server.CallBringUp.ensure(context)
-        CallEndLog.record(
-            context,
-            "call bring-up: $which ${r.outcome} in ${android.os.SystemClock.elapsedRealtime() - t0} ms" +
-                if (r.droppedDead) "; the held recorder binder was dead and was dropped first" else "",
+        val upLine: SafeLine = SafeLine.of(
+            if (r.droppedDead) CallLines.ENG_BRING_UP_DEAD_BINDER else CallLines.ENG_BRING_UP,
+            CallWords.word(which.word), Arg.code(r.outcome), Arg.ms(android.os.SystemClock.elapsedRealtime() - t0),
         )
+        CallEndLog.record(context, upLine)
         return r
+    }
+
+    /** The three start paths the bring-up and the admit line name, as the lines have always printed them. */
+    private enum class StartPath(val label: String, val word: CallLines) {
+        APP_CALL_MIX("app-call mix", CallLines.ENG_PATH_APP_CALL_MIX),
+        DAEMON("daemon", CallLines.ENG_PATH_DAEMON),
+        HANDOFF("handoff", CallLines.ENG_PATH_HANDOFF),
+        ;
+
+        /** Prints as its label, so the recorder-session label `call start, app-call mix` keeps its bytes. */
+        override fun toString(): String = label
     }
 
     /** Why the carrier wait ended with nothing recorded, for the failure's technical line (Q25). */
@@ -1194,18 +1234,18 @@ class AudioRecordingEngine {
             daemonMode = true
             isAppCallMix = true
             currentCodecEnum = codecEnum
-            noteLateStart(context, waitedMs, "on the app-call mix")
+            noteLateStart(context, waitedMs, CallLines.ENG_LATE_HOW_APP_MIX)
             return WifiCallRoute.Route.APP_CALL_MIX
         }
-        if (route == WifiCallRoute.Route.APP_CALL_MIX) CallEndLog.record(context, "late carrier capture on a Wi-Fi call: may be silent")
+        if (route == WifiCallRoute.Route.APP_CALL_MIX) CallEndLog.record(context, SafeLine.of(CallLines.ENG_LATE_CARRIER_WIFI))
         if (startDaemonPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)) {
             daemonMode = true
             currentCodecEnum = codecEnum
-            noteLateStart(context, waitedMs, "on the daemon path; resilient recording not re-tried")
+            noteLateStart(context, waitedMs, CallLines.ENG_LATE_HOW_DAEMON)
             return WifiCallRoute.Route.CALL_SOURCE
         }
         lastWaitEnd = "the recorder came up after ${waitedMs / 1000} s but the late start was refused"
-        CallEndLog.record(context, "carrier wait: $lastWaitEnd")
+        CallEndLog.record(context, SafeLine.of(CallLines.ENG_CARRIER_WAIT_REFUSED, Arg.seconds(waitedMs / 1000)))
         return null
     }
 
@@ -1213,10 +1253,9 @@ class AudioRecordingEngine {
     @Volatile var lateStartMs: Long = 0L
         private set
 
-    @LegacyAlwaysOnLine
-    private fun noteLateStart(context: Context, waitedMs: Long, how: String) {
+    private fun noteLateStart(context: Context, waitedMs: Long, how: CallLines) {
         lateStartMs = waitedMs
-        CallEndLog.record(context, "call start: the recorder came up ${waitedMs / 1000} s into the call; recording from now (late start $how)")
+        CallEndLog.record(context, SafeLine.of(CallLines.ENG_LATE_START, Arg.seconds(waitedMs / 1000), CallWords.word(how)))
     }
 
     /**
@@ -1254,7 +1293,7 @@ class AudioRecordingEngine {
         isCancelled: () -> Boolean
     ): Boolean {
         AppLogger.i(TAG, "Ensuring recorder daemon is running")
-        val verdict = bringUpForCall(context, "daemon")
+        val verdict = bringUpForCall(context, StartPath.DAEMON)
         val connected = com.baba.callvault.server.CallBringUp.isUp(verdict.outcome)
         abortIfDaemonSpared(context, connected)
         // ensureServerRunning can block for tens of seconds cold-starting the daemon; the call may have
@@ -1275,13 +1314,13 @@ class AudioRecordingEngine {
         // W3-G06 §2.4 (NH1): the host is verified right before the start. A host that died (or was replaced) since the bring-up gets
         // one more bring-up at once, then the start runs on the new host. Today the start threw DeadObject and went to the fallback.
         val service = PathReverify.hostForStart(connected, verdict.host, { RecorderConnection.service }) {
-            RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: daemon path re-verify failed; one more bring-up: up=$it") }
+            RecorderBackend.ensureRunning(context).also { up -> CallEndLog.record(context, SafeLine.of(CallLines.ENG_REVERIFY_DAEMON, Arg.flag(up))) }
         }
         if (service == null) {
             AppLogger.w(TAG, "Recorder daemon unavailable (connected=$connected)")
             return false
         }
-        if (admitStart(context, "daemon")) {
+        if (admitStart(context, StartPath.DAEMON)) {
             // Our own capture for this call is still running (item 6): it is the recording.
             daemonRecording = true
             rememberStartBinder(service)
@@ -1353,7 +1392,7 @@ class AudioRecordingEngine {
     ): Boolean {
         AppLogger.i(TAG, "Ensuring recorder daemon is running (handoff)")
         val t0 = System.currentTimeMillis()
-        val verdict = bringUpForCall(context, "handoff")
+        val verdict = bringUpForCall(context, StartPath.HANDOFF)
         val connected = com.baba.callvault.server.CallBringUp.isUp(verdict.outcome)
         AppLogger.i(TAG, "Handoff: ensureServerRunning=$connected in ${System.currentTimeMillis() - t0}ms")
         abortIfDaemonSpared(context, connected)
@@ -1368,14 +1407,14 @@ class AudioRecordingEngine {
         }
         // W3-G06 §2.4: verified right before the start; one more bring-up at once when the host is gone.
         val service = PathReverify.hostForStart(connected, verdict.host, { RecorderConnection.service }) {
-            RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: handoff re-verify failed; one more bring-up: up=$it") }
+            RecorderBackend.ensureRunning(context).also { up -> CallEndLog.record(context, SafeLine.of(CallLines.ENG_REVERIFY_HANDOFF, Arg.flag(up))) }
         }
         if (service == null) {
             AppLogger.w(TAG, "Handoff: recorder daemon unavailable (connected=$connected)")
             return false
         }
         // A leftover session's VOICE_CALL capture beside a new one drops the user's own side (Q39): settle it first.
-        if (admitStart(context, "handoff")) {
+        if (admitStart(context, StartPath.HANDOFF)) {
             // Item 6, a conscious choice: our own capture for this call is running. A handoff capture beside it would
             // be a second voice capture (Q39), so no handoff; the daemon path below keeps the running one.
             AppLogger.i(TAG, "Handoff: this call's own capture is still running in the recorder; not opening a second one")
@@ -1480,7 +1519,7 @@ class AudioRecordingEngine {
         if (handoffMode) {
             // #278 (G12-A1 round 2 L1): every capture path says its route at release. The handoff is the app's own capture of
             // the daemon's held track; the recorder writes no path line for it.
-            appContext?.let { ctx -> CallEndLog.record(ctx, "capture route: asked=${capturePathName()} actual=handoff (the app's own capture; no recorder path line)") }
+            appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_HANDOFF, capturePathArg())) }
             // Resilient-recording teardown: stop() flips the drain flag and BLOCKS until the app-side
             // encoder finalises the container trailer into outputPfd; only then close our fd handle. Then
             // best-effort ask the daemon to release its held track (ignored if the daemon already died —
@@ -1536,7 +1575,7 @@ class AudioRecordingEngine {
                 lateEncoder = HandoffReceiver.takeLateEncoder() ?: aliveAfterThrow
                 lateEncoderResult = HandoffReceiver.takeLateResult() ?: if (aliveAfterThrow != null) HandoffReceiver.encoderResultTask() else null
                 AppLogger.e(TAG, "Handoff encoder had not finished at release; it keeps the file open and it is published when it is done")
-                appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file at the end of the call; the file is finished in the background, then saved as usual") }
+                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_HANDOFF_NOT_FINISHED_AT_END)) }
                 lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
                 releaseSession()
                 return true
@@ -1620,12 +1659,12 @@ class AudioRecordingEngine {
             // No level record came back (the recorder fell back to scrcpy, or an older recorder): decode the file after the call.
             decodeWanted = !discard && !isAppCallMix && !finish.neverStarted && CaptureLevels.parse(lastDiagnostics) == null
             if (finish.neverStarted) {
-                appContext?.let { CallEndLog.record(it, "recorder stop: the capture never started on any path; nothing was written") }
+                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_RECORDER_NEVER_STARTED)) }
             }
             if (finish.waitLate && finish.id != null && daemon != null) {
                 lateRecorder = LateRecorderFinish(finish.id, daemon, finish.finalNow, lastDiagnostics)
                 AppLogger.w(TAG, "The recorder was still finishing the file at release; it is published when it is done")
-                appContext?.let { CallEndLog.record(it, "recorder stop: the file was still being finished at the end of the call; it is finished in the background, then saved as usual") }
+                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_RECORDER_STILL_FINISHING)) }
                 lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
                 daemonRecording = false
                 startBinder = null
@@ -1666,7 +1705,7 @@ class AudioRecordingEngine {
             else -> FinishState.UNFINALISED
         }
         // #278 (G12-A1): the local path has no recorder to ask.
-        appContext?.let { ctx -> CallEndLog.record(ctx, "capture route: asked=${capturePathName()} actual=local scrcpy (no recorder)") }
+        appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_LOCAL_SCRCPY, capturePathArg())) }
         runCatching { outputPfd?.close() }
         runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
         return finishRelease(discard)
@@ -1689,43 +1728,46 @@ class AudioRecordingEngine {
      * own recording (Q25) is kept and nothing new starts; a recorder still busy is a failed start, said so.
      */
     @LegacyAlwaysOnLine
-    private fun admitStart(context: Context, path: String): Boolean {
+    private fun admitStart(context: Context, startPath: StartPath): Boolean {
+        val startWord: Arg = CallWords.word(startPath.word)
         val t0 = android.os.SystemClock.elapsedRealtime()
-        var outcome = OrphanRecorderSession.resolve(context, "call start, $path", exclude = stagingFile)
+        var outcome = OrphanRecorderSession.resolve(context, "call start, $startPath", exclude = stagingFile)
         var verdict = startVerdict(outcome)
         if (verdict == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER) {
             // C1: the app call this phone call interrupted is being stopped on another thread. The phone call must
             // not be lost to that: wait (bounded) for the stop, then decide again.
             val freed = DaemonSessionOwnership.awaitOthersReleased(this, OWNER_RELEASE_WAIT_MS)
-            CallEndLog.record(context, "call start ($path): waited ${android.os.SystemClock.elapsedRealtime() - t0}ms " +
-                "for the app call's recording to stop (freed=$freed)")
-            outcome = OrphanRecorderSession.resolve(context, "call start, $path, after waiting", exclude = stagingFile)
+            CallEndLog.record(
+                context,
+                SafeLine.of(CallLines.ENG_START_WAITED, startWord, Arg.ms(android.os.SystemClock.elapsedRealtime() - t0), Arg.flag(freed)),
+            )
+            outcome = OrphanRecorderSession.resolve(context, "call start, $startPath, after waiting", exclude = stagingFile)
             verdict = startVerdict(outcome).takeUnless { it == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER }
                 ?: OrphanSessionPolicy.StartVerdict.FAIL_BUSY
         }
         val tookMs = android.os.SystemClock.elapsedRealtime() - t0
         if (outcome.action != OrphanSessionPolicy.Action.NONE) {
-            CallEndLog.record(context, "call start ($path): recorder session check ${outcome.action} -> $verdict in ${tookMs}ms")
+            CallEndLog.record(context, SafeLine.of(CallLines.ENG_START_SESSION_CHECK, startWord, Arg.code(outcome.action), Arg.code(verdict), Arg.ms(tookMs)))
         }
         when (verdict) {
             OrphanSessionPolicy.StartVerdict.START -> return false
             OrphanSessionPolicy.StartVerdict.KEEP_OWN -> {
                 // Item 6: the busy session is this engine's own capture for this very call (an app-call mix start that
                 // did not confirm, and did not confirm it stopped either). It is the call's recording: kept, never an error.
-                CallEndLog.record(context, "call start ($path): the recorder is still running this call's own earlier capture; keeping it")
+                CallEndLog.record(context, SafeLine.of(CallLines.ENG_START_KEEP_OWN, startWord))
                 return true
             }
             OrphanSessionPolicy.StartVerdict.FAIL_BUSY, OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER -> {
                 val why = "The recorder is still recording another session (action=${outcome.action}, " +
                     "still recording=${outcome.stillRecording ?: "?"}); it would ignore this call's start"
-                CallEndLog.record(context, "call start FAILED ($path): recorder busy with another session, action=${outcome.action}")
+                CallEndLog.record(context, SafeLine.of(CallLines.ENG_START_BUSY, startWord, Arg.code(outcome.action)))
                 throw PipelineInitializationException(
                     userFriendlyMessage = context.getString(R.string.recording_error_start_failed),
                     technicalLogMessage = why,
                 )
             }
             OrphanSessionPolicy.StartVerdict.ADOPT -> {
-                CallEndLog.record(context, "call start ($path): the recorder is already recording this call for the process the phone killed; keeping that recording")
+                CallEndLog.record(context, SafeLine.of(CallLines.ENG_START_ADOPT, startWord))
                 throw OrphanSessionKeptException("Recorder already recording a live call for a killed CallVault process; not starting a second recording")
             }
         }

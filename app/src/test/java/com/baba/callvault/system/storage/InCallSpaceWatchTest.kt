@@ -49,7 +49,7 @@ class InCallSpaceWatchTest {
 
     private val ticker = HandTicker()
     private val watch = InCallSpaceWatch(
-        ticker, freeBytes = { reads++; free }, freeCache = { allocations++ }, warn = { warnings++ }, log = { lines += it }, elapsed = { now },
+        ticker, freeBytes = { reads++; free }, freeCache = { allocations++ }, warn = { warnings++ }, log = { lines += it.render() }, elapsed = { now },
     )
 
     @Test
@@ -149,12 +149,12 @@ class InCallSpaceWatchTest {
             override fun allocate(bytes: Long) { if (refuse) throw IOException("no"); assertEquals(120 * mb, bytes); vol = bytes }
             override fun free() = vol
         }
-        assertEquals("free space: asked Android to free cached data: before=50 MB after=120 MB", CacheFreeing.run(volume, need = 300 * mb))
+        assertEquals("free space: asked Android to free cached data: before=50 MB after=120 MB", CacheFreeing.run(volume, need = 300 * mb).render())
         vol = 50 * mb
         volume.refuse = true
-        assertEquals("free space: Android could not free cached data (IOException): before=50 MB", CacheFreeing.run(volume, need = 300 * mb))
+        assertEquals("free space: Android could not free cached data (IOException): before=50 MB", CacheFreeing.run(volume, need = 300 * mb).render())
         vol = 130 * mb
-        assertEquals("free space: no cached data to free: before=130 MB allocatable=120 MB", CacheFreeing.run(volume, need = 300 * mb))
+        assertEquals("free space: no cached data to free: before=130 MB allocatable=120 MB", CacheFreeing.run(volume, need = 300 * mb).render())
     }
 
     @Test

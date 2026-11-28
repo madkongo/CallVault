@@ -28,7 +28,10 @@ import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.WaitingNote
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.system.diagnostics.ProbePath
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DecisionLines
 import java.io.File
 
 /**
@@ -51,16 +54,17 @@ object WaitingCallSteps {
      * @param outgoingForTurns what the normal path passes to [SpeakerTurnsRepository.collectAfterCall]: true only for an
      *   outgoing carrier call recorded from the call source.
      */
-    @LegacyAlwaysOnLine
     suspend fun atCallEnd(context: Context, file: File, name: String, path: String, outgoingForTurns: Boolean): Boolean {
         val minSeconds = AppPreferences(context).getMinDurationSeconds()
         if (minSeconds > 0) {
-            val durationMs = CallEndLog.timedProbe(context, path, name) { AudioDecoder.durationMs(context, Uri.fromFile(file)) }
+            // The two callers name the path "carrier" or "VoIP"; the closed enum prints exactly those words.
+            val probePath = Arg.code(ProbePath.of(path))
+            val durationMs = CallEndLog.timedProbe(context, probePath, name) { AudioDecoder.durationMs(context, Uri.fromFile(file)) }
             if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
                 AppLogger.i(TAG, "Discarding the waiting '$name': ${durationMs}ms is under the ${minSeconds}s minimum.")
                 LiveStagingFiles.release(file)
                 StagingNote.deleteWithNote(file)
-                CallEndLog.decision(context, "$path waiting recording under the minimum duration (${durationMs} ms); discarded")
+                CallEndLog.decision(context, SafeLine.of(DecisionLines.PHONE_WAITING_UNDER_MINIMUM, probePath, Arg.ms(durationMs)))
                 return false
             }
         }

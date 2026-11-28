@@ -6,11 +6,12 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -23,12 +24,12 @@ import kotlinx.coroutines.launch
  * gives the existing once-per-episode warning ([warn]). A tick for a session that is no longer current returns at once.
  * Cost: 120 statfs per hour of call; a binder call only when low; no process spawn.
  */
-class InCallSpaceWatch @LegacyAlwaysOnLine constructor(
+class InCallSpaceWatch(
     private val ticker: Ticker,
     private val freeBytes: () -> Long,
     private val freeCache: () -> Unit,
     private val warn: () -> Unit,
-    private val log: (String) -> Unit,
+    private val log: (SafeLine) -> Unit,
     private val elapsed: () -> Long,
 ) {
 
@@ -75,8 +76,14 @@ class InCallSpaceWatch @LegacyAlwaysOnLine constructor(
         cancel?.invoke()
         cancel = null
         val min = s.minFree.takeIf { it >= 0L }
-        val line = "in-call free space: session=${s.id} min=${min?.let { "${it / MB} MB" } ?: "unknown"} " +
-            "ticks=${s.ticks} unreadable=${s.unreadable} freed=${s.freed}"
+        val line: SafeLine = SafeLine.of(
+            CallLines.FS_IN_CALL,
+            Arg.seq(s.id.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()),
+            CallWords.megabytes(min ?: -1L),
+            Arg.count(s.ticks),
+            Arg.count(s.unreadable),
+            Arg.count(s.freed),
+        )
         // Off this thread when the ticker can still run it; written here when it cannot (onDestroy cancels the service scope before
         // the stop path runs), so the line is never dropped (round 2, L1).
         val queued = runCatching { ticker.once { runCatching { log(line) } } }.getOrDefault(false)
@@ -117,7 +124,6 @@ class InCallSpaceWatch @LegacyAlwaysOnLine constructor(
         const val INTERVAL_MS = 30_000L
         const val ALLOCATE_EVERY_MS = 5 * 60_000L
         const val LOW_BYTES = 2 * FreeSpacePolicy.CUT_SHORT_BYTES
-        private const val MB = 1024L * 1024
 
         /** The service's watch, on its [scope] (IO); free space and the cache request as at call start. */
         fun forService(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope): InCallSpaceWatch {
@@ -127,7 +133,7 @@ class InCallSpaceWatch @LegacyAlwaysOnLine constructor(
                 freeBytes = { FreeSpaceMonitor.freeBytes(app) },
                 freeCache = { FreeSpaceMonitor.freeCachedData(app) },
                 warn = { FreeSpaceMonitor.check(app, logLine = false) },
-                log = { com.baba.callvault.system.diagnostics.CallEndLog.record(app, it) },
+                log = { line: SafeLine -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) },
                 elapsed = android.os.SystemClock::elapsedRealtime,
             )
         }
@@ -185,24 +191,22 @@ internal object CacheFreeing {
      * Frees cached data for [need] bytes, capped by what is allocatable, and returns the always-on line saying what happened. The
      * IOException keeps the existing warning (the caller's); nothing here refuses or stops a recording.
      */
-    fun run(volume: Volume, need: Long): String {
+    fun run(volume: Volume, need: Long): SafeLine {
         val before = runCatching { volume.free() }.getOrDefault(-1L)
         val allocatable = runCatching { volume.allocatable() }.getOrElse {
-            return "free space: allocatable space unreadable (${it.javaClass.simpleName}): before=${mb(before)}"
+            return SafeLine.of(CallLines.FS_ALLOCATABLE_UNREADABLE, Arg.cls(it), CallWords.megabytes(before))
         }
         val target = minOf(need, allocatable)
-        if (target <= before) return "free space: no cached data to free: before=${mb(before)} allocatable=${mb(allocatable)}"
+        if (target <= before) return SafeLine.of(CallLines.FS_NO_CACHE, CallWords.megabytes(before), CallWords.megabytes(allocatable))
         return try {
             volume.allocate(target)
-            "free space: asked Android to free cached data: before=${mb(before)} after=${mb(runCatching { volume.free() }.getOrDefault(-1L))}"
+            SafeLine.of(CallLines.FS_ASKED, CallWords.megabytes(before), CallWords.megabytes(runCatching { volume.free() }.getOrDefault(-1L)))
         } catch (e: java.io.IOException) {
-            "free space: Android could not free cached data (IOException): before=${mb(before)}"
+            SafeLine.of(CallLines.FS_COULD_NOT_IO, CallWords.megabytes(before))
         } catch (e: RuntimeException) {
-            "free space: Android could not free cached data (${e.javaClass.simpleName}): before=${mb(before)}"
+            SafeLine.of(CallLines.FS_COULD_NOT_RT, Arg.cls(e), CallWords.megabytes(before))
         }
     }
-
-    private fun mb(bytes: Long) = if (bytes < 0L) "unknown" else "${bytes / (1024L * 1024)} MB"
 
     /** The phone's own volume (where staging and the app's files are), through [android.os.storage.StorageManager]. */
     class Phone(context: android.content.Context) : Volume {

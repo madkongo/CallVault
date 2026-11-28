@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.annotation.SuppressLint
@@ -26,6 +24,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Reads the phone's free space and acts on [FreeSpacePolicy] (review R2). Read-only and cheap (one stat call): run
@@ -68,9 +69,8 @@ object FreeSpaceMonitor {
     }.getOrDefault(true)
 
     /** Which volume the free-space figure is about, for the always-on log. */
-    fun volumeNote(context: Context): String =
-        if (folderOnPhoneStorage(context)) "volume=phone storage (app files; folder on phone)"
-        else "volume=phone storage (app files only; folder is on another volume, full-phone wording off)"
+    fun volumeNote(context: Context): SafeLine =
+        if (folderOnPhoneStorage(context)) SafeLine.of(CallLines.FS_VOLUME_PHONE) else SafeLine.of(CallLines.FS_VOLUME_OTHER)
 
     /** Whether the phone is full now (see [FreeSpacePolicy.isStorageFull]); false when the folder is on another volume. */
     fun isStorageFull(context: Context): Boolean =
@@ -99,7 +99,10 @@ object FreeSpaceMonitor {
             val limit = threshold(context)
             if (logLine) {
                 recordLowAtCallStart(free in 0 until limit)
-                CallEndLog.record(context, FreeSpacePolicy.callStartLine(free, limit) + " " + volumeNote(context))
+                CallEndLog.record(
+                    context,
+                    SafeLine.of(CallLines.FS_CALL_START_VOLUME, Arg.line(FreeSpacePolicy.callStartLine(free, limit)), Arg.line(volumeNote(context))),
+                )
                 // Prevention first (G16 §5.2): at call start, on this thread, Android is asked to clear cached data; the warning
                 // below then judges what is left. Nothing here holds up or refuses the recording.
                 if (free in 0 until limit) {
@@ -118,8 +121,11 @@ object FreeSpaceMonitor {
                 FreeSpacePolicy.Action.WARN -> {
                     val shown = postLowNotice(context, freeMb)
                     if (shown) prefs.edit().putLong(KEY_SHOWN_MB, freeMb).apply()
-                    CallEndLog.record(context, "free space low: ${free / (1024 * 1024)} MB left, warning " +
-                        if (shown) "shown" else "NOT shown (no notification permission, or posting failed)")
+                    val lowLine: SafeLine = SafeLine.of(
+                        if (shown) CallLines.FS_LOW_WARNED_SHOWN else CallLines.FS_LOW_WARNED_NOT_SHOWN,
+                        Arg.count((free / (1024 * 1024)).toInt()),
+                    )
+                    CallEndLog.record(context, lowLine)
                     prefs.edit().putBoolean(KEY_WARNED, true).apply()
                 }
                 FreeSpacePolicy.Action.REARM -> {
@@ -140,7 +146,7 @@ object FreeSpaceMonitor {
     fun freeCachedData(context: Context) {
         runCatching {
             CallEndLog.record(context, CacheFreeing.run(CacheFreeing.Phone(context), threshold(context)))
-        }.onFailure { CallEndLog.record(context, "free space: could not ask Android to free cached data (${CallEndLog.describe(it)})") }
+        }.onFailure { CallEndLog.record(context, SafeLine.of(CallLines.FS_FREE_CACHE_FAILED, Arg.failure(it))) }
     }
 
     /** Tells the user the phone is full: [textRes] on the errors channel. Returns whether it was handed to the system. */

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording.aftercall
 
 import android.content.Context
@@ -24,6 +22,9 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy.UnansweredAction
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -150,12 +151,15 @@ class AfterCallUnansweredWorker(ctx: Context, params: WorkerParameters) : Corout
         val action = AfterCallPolicy.unansweredAction(setting, facts)
         if (setting == AppPreferences.AfterCallUnanswered.DELETE_AFTER_24H && facts.stillPending && !facts.deleteRequested) {
             // Always on: the one place a call is ever deleted unasked, so the reason is on record (C104).
-            val verdict = (
-                "24-hour check under delete-if-unanswered: ${if (facts.shownAtMs > 0L) "question shown ${(facts.nowMs - facts.shownAtMs) / 60_000L} min ago" else "question never shown"}" +
-                    ", engaged=${facts.engaged} -> $action"
-                )
-            AppLogger.i("CV:AfterCall", verdict)
-            com.baba.callvault.system.storage.DriveCopyJournal.record(context, "after-call: $verdict")
+            val shown: Arg = if (facts.shownAtMs > 0L) {
+                Arg.line(SafeLine.of(CallLines.AFTERCALL_SHOWN_MIN_AGO, Arg.count(((facts.nowMs - facts.shownAtMs) / 60_000L).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt())))
+            } else {
+                Arg.line(SafeLine.of(CallLines.AFTERCALL_NEVER_SHOWN))
+            }
+            val verdict: SafeLine = SafeLine.of(CallLines.AFTERCALL_UNANSWERED_VERDICT, shown, Arg.flag(facts.engaged), Arg.code(action))
+            AppLogger.i("CV:AfterCall", verdict.render())
+            val journalLine: SafeLine = SafeLine.of(CallLines.AFTERCALL_JOURNAL, Arg.line(verdict))
+            com.baba.callvault.system.storage.DriveCopyJournal.record(context, journalLine)
         }
         when (action) {
             UnansweredAction.NOTHING -> Unit

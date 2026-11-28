@@ -62,13 +62,13 @@ class QuietStandbyNoticeTest {
 
     @Test fun `the choice itself, row by row`() {
         assertEquals(RecordingNotificationHelper.CHANNEL_ID_QUIET, QuietStandbyChannel.choose(NotificationManager.IMPORTANCE_LOW).channelId)
-        assertEquals(null, QuietStandbyChannel.choose(NotificationManager.IMPORTANCE_LOW).line)
+        assertEquals(null, QuietStandbyChannel.choose(NotificationManager.IMPORTANCE_LOW).line?.render())
         val blocked = QuietStandbyChannel.choose(NotificationManager.IMPORTANCE_NONE)
         assertEquals(RecordingNotificationHelper.CHANNEL_ID_SERVICE, blocked.channelId)
-        assertEquals("quiet standby: channel blocked by the user; posted on the recording channel", blocked.line)
+        assertEquals("quiet standby: channel blocked by the user; posted on the recording channel", blocked.line?.render())
         val missing = QuietStandbyChannel.choose(null)
         assertEquals(RecordingNotificationHelper.CHANNEL_ID_SERVICE, missing.channelId)
-        assertEquals("quiet standby: channel missing; posted on the recording channel", missing.line)
+        assertEquals("quiet standby: channel missing; posted on the recording channel", missing.line?.render())
     }
 
     @Test fun `the fallback line is written once per standby, not on every rebuild (r2 LOW)`() {

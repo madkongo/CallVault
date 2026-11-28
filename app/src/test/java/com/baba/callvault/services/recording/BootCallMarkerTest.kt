@@ -26,8 +26,8 @@ class BootCallMarkerTest {
 
     @Test
     fun `the verdict line flags the first call and carries the uptime in minutes`() {
-        assertEquals("first_call_since_boot=true uptime_at_start_min=3", BootCallMarker.line(true, 3 * 60_000L + 5_000L))
-        assertEquals("first_call_since_boot=false uptime_at_start_min=1500", BootCallMarker.line(false, 1500 * 60_000L))
-        assertEquals("first_call_since_boot=unknown uptime_at_start_min=unknown", BootCallMarker.line(null, -1L))
+        assertEquals("first_call_since_boot=true uptime_at_start_min=3", BootCallMarker.line(true, 3 * 60_000L + 5_000L).render())
+        assertEquals("first_call_since_boot=false uptime_at_start_min=1500", BootCallMarker.line(false, 1500 * 60_000L).render())
+        assertEquals("first_call_since_boot=unknown uptime_at_start_min=unknown", BootCallMarker.line(null, -1L).render())
     }
 }
