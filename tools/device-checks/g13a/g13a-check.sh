@@ -12,7 +12,7 @@ TEST=com.baba.callvault.testapp.g13a
 A() { if [ -n "$SERIAL" ]; then adb -s "$SERIAL" "$@"; else adb "$@"; fi; }
 sh() { A shell "$@"; }
 FAILS=0
-# Never `logcat -c` (it wipes the log other sessions on a shared device may need). A device-clock marker plus `logcat -d -t`
+# Never clear the log (`logcat` with the clear flag wipes the log other sessions on a shared device may need). A device-clock marker plus `logcat -d -t`
 # reads only what this run wrote. `mark_log` takes the marker (call it before the step whose lines you want).
 mark_log() { LT=$(A shell 'date +"%m-%d %H:%M:%S.000"' | tr -d '\r'); }
 mark_log
