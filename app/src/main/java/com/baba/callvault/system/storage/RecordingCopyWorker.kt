@@ -103,7 +103,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             else -> SafHelper.CopyResult.Failed(
                 if (outcome is DriveCopyClient.Outcome.TimedOut) "Drive gave no answer in time" else "the Drive copier process died",
             ).also {
-                DriveCopyJournal.record(applicationContext, "copy '$name' ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms: ${it.reason} (after the call, attempt ${runAttemptCount + 1})")
+                DriveCopyJournal.record(applicationContext, "copy '$name' ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms (${it.reason}; after the call, attempt ${runAttemptCount + 1})")
             }
         }
         if (copyResult !is SafHelper.CopyResult.Failed) {
