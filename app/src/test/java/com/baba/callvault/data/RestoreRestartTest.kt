@@ -118,6 +118,7 @@ class RestoreRestartTest {
         val expected = setOf(
             "CutOffRescueWorker", "WaitingRecordingsWorker", "FolderWatchWorker", "CutOffRepairWorker",
             "AfterCallDeleteWorker", "AfterCallKeepWorker", "AfterCallUnansweredWorker", "OwnPublishDrainWorker", "RecordingCopyWorker",
+            "TranscriptionWorker", "SummaryWorker",
         )
         assertEquals(expected, RestoreRestart.RECORDER_WORKERS)
     }
@@ -167,6 +168,13 @@ class RestoreRestartTest {
         assertTrue(shadowOf(alarm.operation).isActivity)
         val delay = alarm.triggerAtTime - now
         assertTrue("1-2 s out: $delay", delay in 1_000L..2_000L)
+    }
+
+    @Test
+    fun `a running transcription or summary worker is not idle`() {
+        listOf("TranscriptionWorker", "SummaryWorker").forEach { worker ->
+            assertEquals(worker, Wait.RECORDING, waits(idle().copy(recorderWork = setOf(worker))))
+        }
     }
 
     @Test

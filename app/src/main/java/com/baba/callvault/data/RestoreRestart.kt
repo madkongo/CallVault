@@ -72,6 +72,8 @@ object RestoreRestart {
         "CutOffRescueWorker", "WaitingRecordingsWorker", "FolderWatchWorker", "CutOffRepairWorker",
         "AfterCallDeleteWorker", "AfterCallKeepWorker", "AfterCallUnansweredWorker",
         "OwnPublishDrainWorker", "RecordingCopyWorker",
+        // Not the recorder, but a kill mid-run loses its progress: a running transcription or summary is not idle either (r3 L1).
+        "TranscriptionWorker", "SummaryWorker",
     )
 
     const val RELAUNCH_DELAY_MS = 1_500L
