@@ -1,6 +1,6 @@
 # tags: android-12.0.0_r1 android-16.0.0_r4 android-17.0.0_r1
 # repos: platform/frameworks/base platform/frameworks/av platform/system/core
-# counts: aosp=9383 report=17 names_removed=10 refused=0 size=9400
+# counts: aosp=9404 report=17 names_removed=20 refused=0 size=9421
 token	source	people	aosp_capitalised
 A11y	aosp	0	yes
 A2DP	aosp	0	yes
@@ -61,7 +61,6 @@ APerformanceHint_getThreadIds	aosp	0	yes
 APerformanceHint_sendHint	aosp	0	yes
 APerformanceHint_setThreads	aosp	0	yes
 ARC	aosp	0	yes
-ART	aosp	0	yes
 ARTIFICIAL	aosp	0	yes
 ASEC	aosp	0	yes
 ASM	aosp	0	yes
@@ -368,6 +367,7 @@ BufferItem	aosp	0	yes
 BufferSizeInFrames	aosp	0	yes
 Bugreport	aosp	0	yes
 Build	aosp	0	yes
+BuildId	aosp	0	yes
 Builder	aosp	0	yes
 Building	aosp	0	yes
 Bumping	aosp	0	yes
@@ -432,6 +432,7 @@ CaptionCommand	aosp	0	yes
 CarSystemUI	aosp	0	yes
 Carrier	aosp	0	yes
 Caught	aosp	0	yes
+Cause	aosp	0	yes
 Cbk	aosp	0	yes
 Cec	aosp	0	yes
 Cell	aosp	0	yes
@@ -467,6 +468,8 @@ Cloning	aosp	0	yes
 Closing	aosp	0	yes
 Cloud	aosp	0	yes
 Cluster	aosp	0	yes
+Cmd	aosp	0	yes
+Cmdline	aosp	0	yes
 Code	aosp	0	yes
 Codec	aosp	0	yes
 Collected	aosp	0	yes
@@ -557,7 +560,6 @@ CustomTls	aosp	0	yes
 Customizing	aosp	0	yes
 DB	aosp	0	yes
 DBG	aosp	0	yes
-DE	aosp	0	yes
 DEATH	aosp	0	yes
 DEEP	aosp	0	yes
 DEFAULT_DISPLAY	aosp	0	yes
@@ -567,7 +569,6 @@ DELETE_KEEP_DATA	aosp	0	yes
 DELIVERED	aosp	0	yes
 DELTA	aosp	0	yes
 DENIED	aosp	0	yes
-DENY	aosp	0	yes
 DESTROYED	aosp	0	yes
 DETECTED	aosp	0	yes
 DEVICE	aosp	0	yes
@@ -802,6 +803,7 @@ Exceeded	aosp	0	yes
 Exceeds	aosp	0	yes
 Exception	aosp	0	yes
 Excessive	aosp	0	yes
+Executable	aosp	0	yes
 Executing	aosp	0	yes
 Exempted	aosp	0	yes
 Exempting	aosp	0	yes
@@ -870,6 +872,7 @@ Falling	aosp	0	yes
 FastMixer	aosp	0	yes
 FastTrack	aosp	0	yes
 Fatal	aosp	0	yes
+Fault	aosp	0	yes
 Feature	aosp	0	yes
 Fetching	aosp	0	yes
 FgsTempAllowList	aosp	0	yes
@@ -956,7 +959,6 @@ Granting	aosp	0	yes
 GraphicBuffer	aosp	0	yes
 Groups	aosp	0	yes
 Guest	aosp	0	yes
-HAL	aosp	0	yes
 HAS_DRAWN	aosp	0	yes
 HAS_PHONE_NUMBER	aosp	0	yes
 HDMI	aosp	0	yes
@@ -1064,7 +1066,6 @@ IPlatformCompat	aosp	0	yes
 IPlayer	aosp	0	yes
 IPlayerShell	aosp	0	yes
 IPreferredMixerAttributesDispatcher	aosp	0	yes
-ISA	aosp	0	yes
 ISO	aosp	0	yes
 ISoundDose	aosp	0	yes
 ISoundDoseCallback	aosp	0	yes
@@ -1293,12 +1294,12 @@ MEDIA_CONTENT_CONTROL	aosp	0	yes
 MEDIA_DRM_INFO	aosp	0	yes
 MEDIA_ROUTING_CONTROL	aosp	0	yes
 MEETS	aosp	0	yes
-MEL	aosp	0	yes
 META_DATA_DEFAULT_AUTOBIND	aosp	0	yes
 MHz	aosp	0	yes
 MIDI	aosp	0	yes
 MIME	aosp	0	yes
 MIPS	aosp	0	yes
+MISSING	aosp	0	yes
 MIX	aosp	0	yes
 MIXER	aosp	0	yes
 MM	aosp	0	yes
@@ -1486,7 +1487,6 @@ OP_	aosp	0	yes
 OP_BLUETOOTH_CONNECT	aosp	0	yes
 OP_PLAY_AUDIO	aosp	0	yes
 OP_SYSTEM_EXEMPT_FROM_SUSPENSION	aosp	0	yes
-OR	aosp	0	yes
 OS	aosp	0	yes
 OTA	aosp	0	yes
 OTHER	aosp	0	yes
@@ -1533,7 +1533,6 @@ P010	aosp	0	yes
 P16	aosp	0	yes
 P210	aosp	0	yes
 PACKAGE_CHANGED	aosp	0	yes
-PAGE	aosp	0	yes
 PARAM_FORCE_VIRTUALIZATION_MODE	aosp	0	yes
 PARAM_SUPPORTED_CHANNEL_MASKS	aosp	0	yes
 PARAM_VIRTUALIZATION_MODE	aosp	0	yes
@@ -1674,6 +1673,7 @@ PowerStatsService	aosp	0	yes
 PowerStatsSpan	aosp	0	yes
 PowerStatsStore	aosp	0	yes
 Powering	aosp	0	yes
+Ppid	aosp	0	yes
 Pre	aosp	0	yes
 Predicted	aosp	0	yes
 Prediction	aosp	0	yes
@@ -1735,7 +1735,6 @@ Querying	aosp	0	yes
 Queue	aosp	0	yes
 Quick	aosp	0	yes
 Quiet	aosp	0	yes
-RAM	aosp	0	yes
 RARE	aosp	0	yes
 RAW	aosp	0	yes
 RAW_PRIVATE	aosp	0	yes
@@ -1899,6 +1898,7 @@ Returned	aosp	0	yes
 Returning	aosp	0	yes
 Reusing	aosp	0	yes
 Reviewing	aosp	0	yes
+Revision	aosp	0	yes
 Revoke	aosp	0	yes
 Revoking	aosp	0	yes
 Role	aosp	0	yes
@@ -2264,6 +2264,7 @@ Timeout	aosp	0	yes
 TimeoutKind	aosp	0	yes
 Timer	aosp	0	yes
 TimerQueue	aosp	0	yes
+Timestamp	aosp	0	yes
 TimestampSinceBootMs	aosp	0	yes
 Timezone	aosp	0	yes
 To	aosp	0	yes
@@ -2325,7 +2326,6 @@ UNABLE	aosp	0	yes
 UNAVAILABLE	aosp	0	yes
 UNDERRUN	aosp	0	yes
 UP	aosp	0	yes
-URI	aosp	0	yes
 URIs	aosp	0	yes
 USAGE_MEDIA	aosp	0	yes
 USAP	aosp	0	yes
@@ -2378,6 +2378,7 @@ Unloading	aosp	0	yes
 Unlocking	aosp	0	yes
 Unprepared	aosp	0	yes
 Unreachable	aosp	0	yes
+Unreadable	aosp	0	yes
 Unrecognised	aosp	0	yes
 Unrecognized	aosp	0	yes
 Unregister	aosp	0	yes
@@ -2976,6 +2977,7 @@ backgroundColor	aosp	0	no
 backing	aosp	0	no
 backingUp	aosp	0	no
 backs	aosp	0	no
+backtrace	aosp	0	no
 backup	aosp	0	no
 backupAgentCreated	aosp	0	no
 backward	aosp	0	no
@@ -3265,6 +3267,7 @@ category	aosp	0	no
 caught	aosp	0	no
 cause	aosp	0	no
 caused	aosp	0	no
+causes	aosp	0	no
 cb	aosp	0	no
 cbf	aosp	0	no
 cblk	aosp	0	no
@@ -3777,6 +3780,7 @@ declaring	aosp	0	no
 decode	aosp	0	no
 decoded	aosp	0	no
 decompress	aosp	0	no
+decreasing	aosp	0	no
 decrement	aosp	0	no
 decremented	aosp	0	no
 decryption	aosp	0	no
@@ -4227,6 +4231,7 @@ enterAudioFocusFreezeForTest	aosp	0	no
 enterFocusIsolation	aosp	0	no
 enterPictureInPictureMode	aosp	0	no
 entering	aosp	0	no
+entr	aosp	0	no
 entries	aosp	0	no
 entry	aosp	0	no
 enum	aosp	0	no
@@ -4244,6 +4249,7 @@ errors	aosp	0	no
 erver	report	3	no
 es	aosp	0	no
 escape	aosp	0	no
+esr	aosp	0	no
 established	aosp	0	no
 estimated	aosp	0	no
 estimating	aosp	0	no
@@ -4366,6 +4372,7 @@ faith	aosp	0	no
 fallback	aosp	0	no
 falling	aosp	0	no
 fallocate	aosp	0	no
+falls	aosp	0	no
 false	aosp	0	no
 far	aosp	0	no
 fast	aosp	0	no
@@ -4373,6 +4380,7 @@ fastForward	aosp	0	no
 fastTrackAvailMask	aosp	0	no
 faster	aosp	0	no
 fatal	aosp	0	no
+fault	aosp	0	no
 fd	aosp	0	no
 fdopen	aosp	0	no
 fdsan	aosp	0	no
@@ -4975,6 +4983,7 @@ idling	aosp	0	no
 idmap_path	aosp	0	no
 ids	aosp	0	no
 idx	aosp	0	no
+ies	aosp	0	no
 if	aosp	0	no
 iface	aosp	0	no
 ifaces	aosp	0	no
@@ -5445,6 +5454,7 @@ listed	aosp	0	no
 listen	aosp	0	no
 listener	aosp	0	no
 listeners	aosp	0	no
+listing	aosp	0	no
 literal	aosp	0	no
 live	aosp	0	no
 lived	aosp	0	no
@@ -6770,6 +6780,7 @@ ownerUserId	aosp	0	no
 ownership	aosp	0	no
 owning	aosp	0	no
 pJniStorage	aosp	0	no
+pac_enabled_keys	aosp	0	no
 pacakge	aosp	0	no
 pack	aosp	0	no
 package	aosp	0	no
@@ -6832,6 +6843,7 @@ pauseRecording	aosp	0	no
 paused	aosp	0	no
 pausing	aosp	0	no
 payload	aosp	0	no
+pc	aosp	0	no
 pcc	aosp	0	no
 pcm	aosp	0	no
 peer	aosp	0	no
@@ -6991,6 +7003,7 @@ potentially	aosp	0	no
 power	aosp	0	no
 powerMah	aosp	0	no
 powered	aosp	0	no
+ppid	aosp	0	no
 prctl	aosp	0	no
 pre	aosp	0	no
 preCreateInitialUserFlagInit	aosp	0	no
@@ -7020,6 +7033,7 @@ preferredCommunicationDevice	aosp	0	no
 preferredProfiles	aosp	0	no
 prefetch	aosp	0	no
 prefix	aosp	0	no
+prefixed	aosp	0	no
 preinstalled	aosp	0	no
 preload	aosp	0	no
 preloadInZygote	aosp	0	no
@@ -7077,6 +7091,7 @@ private	aosp	0	no
 privilege	aosp	0	no
 privileged	aosp	0	no
 privileges	aosp	0	no
+probability	aosp	0	no
 probably	aosp	0	no
 problem	aosp	0	no
 proc	aosp	0	no
@@ -7372,6 +7387,7 @@ regId	aosp	0	no
 region	aosp	0	no
 regionId	aosp	0	no
 regionTone	aosp	0	no
+regions	aosp	0	no
 register	aosp	0	no
 registerAudioPlaybackCallback	aosp	0	no
 registerAudioRecordingCallback	aosp	0	no
@@ -8598,6 +8614,7 @@ synchronized	aosp	0	no
 synchronous	aosp	0	no
 syncs	aosp	0	no
 sys	aosp	0	no
+sysTid	aosp	0	no
 sysconfig	aosp	0	no
 sysinfo	aosp	0	no
 system	aosp	0	no
@@ -8615,8 +8632,10 @@ tagName	aosp	0	no
 tagNumber	aosp	0	no
 tagType	aosp	0	no
 tagValue	aosp	0	no
+tagged_addr_ctrl	aosp	0	no
 tagging	aosp	0	no
 tags	aosp	0	no
+tail	aosp	0	no
 take	aosp	0	no
 takePicture	aosp	0	no
 takeTaskSnapshot	aosp	0	no
@@ -8967,6 +8986,7 @@ unmuted	aosp	0	no
 unmuting	aosp	0	no
 unnecessary	aosp	0	no
 unnotified	aosp	0	no
+unowned	aosp	0	no
 unpack	aosp	0	no
 unparcel	aosp	0	no
 unplugged	aosp	0	no
@@ -9023,6 +9043,7 @@ unused	aosp	0	no
 unusually	aosp	0	no
 unwind	aosp	0	no
 unwinder	aosp	0	no
+unwinds	aosp	0	no
 up	aosp	0	no
 upcoming	aosp	0	no
 updatableSystem	aosp	0	no

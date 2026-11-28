@@ -77,7 +77,7 @@ class VocabularyCleanTest {
 
     @Test
     fun eachRuleTrips() {
-        val names = setOf("Will", "Grace")
+        val names = setOf("Will", "Grace", "MEL")
         val meta = mapOf(
             "connected" to Meta("aosp", 0, false),
             "Will" to Meta("aosp", 0, true),
@@ -85,9 +85,11 @@ class VocabularyCleanTest {
             "flaky" to Meta("report", 2, false),
             "שלום" to Meta("aosp", 0, false),
             "x" to Meta("aosp", 0, false),
+            "MEL" to Meta("aosp", 0, true),
         )
         val found = problems(meta.keys, meta, names)
-        assertEquals(5, found.size)
+        assertEquals(6, found.size)
+        assertTrue(found.toString(), found.any { it.startsWith("'MEL'") })
         assertTrue(found.toString(), found.any { it.startsWith("'Will'") })
         assertTrue(found.toString(), found.any { it.startsWith("'Started'") })
         assertTrue(found.toString(), found.any { it.startsWith("'flaky'") })
@@ -115,7 +117,7 @@ class VocabularyCleanTest {
         token to Meta(source, people.toInt(), cap == "yes")
     }
 
-    /** The Title-case form of every listed name, as the build removes them (revision 5: capitalised forms only). */
+    /** The Title-case and ALL-CAPS forms of every listed name, as the build removes them (round 2: `MEL`, `ISA` too). */
     private fun readNames(f: File): Set<String> = f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
-        .map { it.lowercase().replaceFirstChar { c -> c.uppercase() } }.toSet()
+        .flatMap { listOf(it.lowercase().replaceFirstChar { c -> c.uppercase() }, it.uppercase()) }.toSet()
 }

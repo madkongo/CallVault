@@ -16,7 +16,7 @@ Mechanical, never hand-picked:
      person ("maintainer"), and one reporter's several devices are one person;
   3. ASCII only for report tokens; a capitalised report token only when AOSP logs it capitalised (so it is an AOSP
      token already): matching is case-sensitive;
-  4. minus a public first-names list (--names): the CAPITALISED form (Title case) of every name is removed,
+  4. minus a public first-names list (--names): the CAPITALISED forms (Title case and ALL CAPS) of every name are removed,
      even when AOSP logs them (Will, Mark, Grace); lower-case words (will, mark, hope) stay;
   5. minus every token that matches a number, e-mail, host or id rule; lengths 2-40.
 
@@ -67,7 +67,10 @@ SOURCE_EXT = (".java", ".kt", ".cpp", ".cc", ".c", ".h")
 LOG_CALL = re.compile(
     r"\b(?:Slog|Log|Slogf|EventLog)\s*\.\s*(?:v|d|i|w|e|wtf|wtfStack)\s*\(|"
     r"\b(?:ALOG[VDIWEF]|SLOG[VDIWEF]|ALOGW_IF|ALOGE_IF|ALOGV_IF|ALOGI_IF|ALOGD_IF|LOG_ALWAYS_FATAL(?:_IF)?|"
-    r"async_safe_format_log|async_safe_fatal|LOG_FATAL(?:_IF)?|PLOG|LOG)\s*\("
+    r"async_safe_format_log|async_safe_fatal|LOG_FATAL(?:_IF)?|PLOG|LOG)\s*\(|"
+    # debuggerd's own macros: `_LOG(log, logtype::HEADER, "…")` (tombstone.cpp) and `CB(should_log, "…")`
+    # (tombstone_proto_to_text.cpp), which print the DEBUG tag's tombstone lines.
+    r"\b(?:_LOG|CB)\s*\("
 )
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 # A format specifier and any letters stuck to it ("%server" is "%s" + "erver", "%dms" is "%d" + "ms"): the stuck part is
@@ -265,13 +268,14 @@ def main():
 
 
 def load_names(path):
-    """The capitalised (Title case) form of every listed name: `Will`, never `will`, and not an acronym such as `ART`."""
+    """The capitalised forms of every listed name, Title and ALL-CAPS (`Will`, `WILL`, `MEL`), never the lower case `will`."""
     out = set()
     with open(path, encoding="utf-8") as f:
         for line in f:
             n = line.strip()
             if n and not n.startswith("#") and n.isascii() and n.isalpha():
                 out.add(n.capitalize())
+                out.add(n.upper())
     return out
 
 
