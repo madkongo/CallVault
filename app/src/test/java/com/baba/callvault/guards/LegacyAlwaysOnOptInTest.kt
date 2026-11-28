@@ -101,7 +101,7 @@ class LegacyAlwaysOnOptInTest {
         assertTrue(globToRegex("integrations/adb/Adb*.kt").matches("integrations/adb/AdbShell.kt"))
         assertTrue(!globToRegex("integrations/adb/Adb*.kt").matches("integrations/adb/sub/AdbShell.kt"))
         assertTrue(HEADER.containsMatchIn("package x\n@file:OptIn(LegacyAlwaysOnLine::class)\nimport y"))
-        assertTrue(HEADER.containsMatchIn("@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class, Other::class)"))
+        assertTrue(HEADER.containsMatchIn("@file:OptIn(Other::class, qualified.LegacyAlwaysOnLine::class)"))
         assertTrue(!HEADER.containsMatchIn("// @file:OptIn(LegacyAlwaysOnLine::class)"))
     }
 
