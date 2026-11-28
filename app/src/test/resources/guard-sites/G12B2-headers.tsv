@@ -6,9 +6,6 @@ debug/debug/UserDataDebugReceiver.kt
 main/CallVaultApplication.kt
 main/data/AppPreferences.kt
 main/data/recordings/AudioImport.kt
-main/data/recordings/CatalogSeedWorker.kt
-main/data/recordings/DrivePresencePass.kt
-main/data/recordings/DurationBackfill.kt
 main/integrations/adb/AdbSettingsWriter.kt
 main/integrations/adb/AdbShell.kt
 main/integrations/adb/ModeChangeWdRelease.kt
