@@ -87,7 +87,7 @@ internal object TemplateText {
 /** The kinds of argument; the wire carries the name. */
 enum class ArgKind {
     COUNT, SEQ, MS, BYTES, SECONDS, PID, UID, PORT, ERRNO, STATUS, EPOCH, DEC, ID, FLAG, CODE, CLASS, FAIL, REC, HOST, SSID,
-    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST,
+    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST, DEVICE, ROM, DIGEST,
 }
 
 /** The separators a list may use: a fixed set, never caller text. */
@@ -175,6 +175,24 @@ class Arg private constructor(
         fun mime(text: String): Arg = Arg(ArgKind.MIME, ArgText.mime(text))
         fun lang(text: String): Arg = Arg(ArgKind.LANG, ArgText.lang(text))
         fun svcState(text: String): Arg = Arg(ArgKind.SVC, ArgText.svcState(text))
+        /**
+         * This phone's `Build.MODEL`, read here: the factory takes no text, so no caller can hand it any. Cut to safe characters and 40 of them.
+         * A hardware name, not private (BabApps #484 SJ1 round 1b).
+         */
+        fun deviceModel(): Arg = Arg(ArgKind.DEVICE, ArgText.buildText(ArgText.buildField("MODEL")))
+
+        /** This ROM's `Build.ID`, read here (no parameter); dots become colons so the redactor does not read it as a phone number. */
+        fun romBuild(): Arg = Arg(ArgKind.ROM, ArgText.buildText(ArgText.buildField("ID")))
+
+        /** This ROM's `Build.DISPLAY`, read here (no parameter); shaped as [romBuild]. */
+        fun romDisplay(): Arg = Arg(ArgKind.ROM, ArgText.buildText(ArgText.buildField("DISPLAY")))
+
+        /**
+         * The first 10 hex characters (5 bytes) of a SHA-256 digest as `12345:67890` (colon: see ArgText.digestHex), rendered here from its 32 bytes: enough to tell a stale file from a damaged
+         * one, and short of the 12-hex MAC rule so the redactor keeps it. Any other length prints `?`, so text cannot ride in as bytes.
+         */
+        fun digest(bytes: ByteArray): Arg = Arg(ArgKind.DIGEST, ArgText.digestHex(bytes))
+
         fun usbFunctions(text: String): Arg = Arg(ArgKind.USBFN, ArgText.usbFunctions(text))
         fun uri(text: String): Arg = Arg(ArgKind.URI, ArgText.uri(text))
         fun process(args: String, user: String?): Arg = Arg(ArgKind.PROC, ArgText.process(args, user))

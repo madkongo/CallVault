@@ -148,6 +148,37 @@ internal object ArgText {
         return parts.joinToString(",") { if (it in USB_FUNCTIONS) it else "<other:${it.length.coerceAtMost(LEN_MAX)}>" }
     }
 
+    // ---- the phone's own identity (BabApps #484 SJ1 round 1b) ----
+
+    private const val BUILD_MAX = 40
+    private const val DIGEST_BYTES = 32
+    private const val DIGEST_HEX = 10
+    private val BUILD_FORM = Regex("[A-Za-z0-9 :_+?-]{1,$BUILD_MAX}")
+    private val DIGEST_FORM = Regex("[0-9a-f]{${DIGEST_HEX / 2}}:[0-9a-f]{${DIGEST_HEX / 2}}")
+    private val BUILD_FIELDS = setOf("MODEL", "ID", "DISPLAY")
+
+    /**
+     * One of the phone's own `Build` fields, read by reflection so this package keeps no Android import (ApiPurityTest). The name is one of
+     * three constants of ours; anything else, or a JVM without the class, gives null (printed `?`).
+     */
+    fun buildField(name: String): String? = runCatching {
+        if (name !in BUILD_FIELDS) null else Class.forName("android.os." + "Build").getField(name).get(null) as? String
+    }.getOrNull()
+
+    /** A `Build` field: dots to colons, anything outside `[A-Za-z0-9 :_+-]` to `?`, 40 characters at most, `?` for null or empty. */
+    fun buildText(raw: String?): String {
+        val t = raw.orEmpty().trim().replace('.', ':').map { if (it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in " :_+-") it else '?' }
+            .joinToString("").take(BUILD_MAX)
+        return t.ifEmpty { "?" }
+    }
+
+    /**
+     * 10 lower-case hex of a SHA-256's first 5 bytes as `12345:67890`, `?` unless the input is exactly 32 bytes. The colon is on purpose: ten
+     * decimal digits in a row are a phone number to the report redactor (found by the round 1b journal test), and no number rule joins across `:`.
+     */
+    fun digestHex(bytes: ByteArray): String =
+        if (bytes.size != DIGEST_BYTES) "?" else bytes.take(DIGEST_HEX / 2).joinToString("") { "%02x".format(it) }.let { it.take(DIGEST_HEX / 2) + ":" + it.drop(DIGEST_HEX / 2) }
+
     private const val USB_PARTS_MAX = 16
     private val USB_OTHER = Regex("<other:\\d{1,5}>")
 
@@ -266,6 +297,8 @@ internal object ArgText {
         ArgKind.LANG -> text in LANGS || otherOf("lang", text)
         ArgKind.SVC -> text in SVC_STATES || otherOf("svc", text)
         ArgKind.USBFN -> text.split(',').let { p -> p.size <= USB_PARTS_MAX && p.all { it in USB_FUNCTIONS || USB_OTHER.matches(it) } } || otherOf("usbfn", text)
+        ArgKind.DEVICE, ArgKind.ROM -> BUILD_FORM.matches(text)
+        ArgKind.DIGEST -> text == "?" || DIGEST_FORM.matches(text)
         ArgKind.URI -> text == "<uri:file>" || otherOf("uri", text) ||
             (text.startsWith(CONTENT) && text.removePrefix(CONTENT) in URI_AUTHORITIES)
         ArgKind.PROC -> isProcess(text)
