@@ -105,4 +105,48 @@ class RecordingRiskNoticePolicyTest {
         assertEquals("• A\n• B", RecordingRiskNoticePolicy.noticeText(listOf("A", "B")))
         assertEquals("• A\n• B\n• C", RecordingRiskNoticePolicy.noticeText(listOf("A", "B", "C")))
     }
+
+    // --- G12-A3 (BabApps #442): an unreadable reason keeps the notice, on every trigger -------------------------------
+
+    private val posted = State(lastCheckAt = 7, lastPostedAt = now - 5 * day, lastPostedSet = setOf(BATTERY_LIMITS))
+
+    @Test
+    fun `an unreadable posted reason never cancels and does not move the check`() {
+        val d = RecordingRiskNoticePolicy.decide(posted, now, emptyList(), unknown = setOf(BATTERY_LIMITS), recordingOff = false)
+        assertEquals(Decision.Skip("readings unknown; notice kept", moveCheck = false), d)
+        assertEquals(posted, RecordingRiskNoticePolicy.nextState(posted, d, now))
+    }
+
+    @Test
+    fun `nothing posted and everything unreadable skips without moving the check`() {
+        val d = RecordingRiskNoticePolicy.decide(State(lastCheckAt = 7), now, emptyList(), unknown = setOf(BATTERY_LIMITS, BACKGROUND_RESTRICTED), recordingOff = false)
+        assertEquals(Decision.Skip("readings unknown", moveCheck = false), d)
+        assertEquals(State(lastCheckAt = 7), RecordingRiskNoticePolicy.nextState(State(lastCheckAt = 7), d, now))
+    }
+
+    @Test
+    fun `a posted reason that reads false while another is unreadable and was never posted cancels`() {
+        val d = RecordingRiskNoticePolicy.decide(posted, now, emptyList(), unknown = setOf(BACKGROUND_RESTRICTED), recordingOff = false)
+        assertTrue(d.toString(), d is Decision.Cancel)
+    }
+
+    @Test
+    fun `a posted reason unreadable beside a new holding one is kept in the set that is posted`() {
+        val state = posted.copy(lastPostedAt = now - 2 * day)
+        val d = RecordingRiskNoticePolicy.decide(state, now, listOf(BACKGROUND_RESTRICTED), unknown = setOf(BATTERY_LIMITS), recordingOff = false)
+        assertEquals(Decision.Post(listOf(BATTERY_LIMITS, BACKGROUND_RESTRICTED), updating = true), d)
+    }
+
+    @Test
+    fun `the same effective set as posted, one reason carried by an unknown, skips and does not move the check`() {
+        val state = posted.copy(lastPostedSet = setOf(BATTERY_LIMITS, BACKGROUND_RESTRICTED))
+        val d = RecordingRiskNoticePolicy.decide(state, now, listOf(BACKGROUND_RESTRICTED), unknown = setOf(BATTERY_LIMITS), recordingOff = false)
+        assertEquals(Decision.Skip("same reasons as the notice already posted", moveCheck = false), d)
+    }
+
+    @Test
+    fun `recording switched off still cancels when a reading is unknown`() {
+        val d = RecordingRiskNoticePolicy.decide(posted, now, emptyList(), unknown = setOf(BATTERY_LIMITS), recordingOff = true)
+        assertTrue(d is Decision.Cancel)
+    }
 }

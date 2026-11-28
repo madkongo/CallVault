@@ -1,5 +1,6 @@
 package com.baba.callvault.system.health
 
+import com.baba.callvault.system.health.RecordingRiskReasons.MicProblemRead.Known
 import com.baba.callvault.system.health.RecordingRiskReasons.Reading
 import com.baba.callvault.system.health.RiskReason.APP_HIBERNATION
 import com.baba.callvault.system.health.RiskReason.BACKGROUND_RESTRICTED
@@ -90,17 +91,46 @@ class RecordingRiskReasonsTest {
         val none = Reading(false, false, false, false)
         assertEquals(
             listOf(RiskReason.MIC_HELD_BY_OTHER),
-            RecordingRiskReasons.fromReading(none.copy(micProblem = com.baba.callvault.services.recording.MicHealProblem.Shown.HELD_BY_OTHER)),
+            RecordingRiskReasons.fromReading(none.copy(micProblem = Known(com.baba.callvault.services.recording.MicHealProblem.Shown.HELD_BY_OTHER))),
         )
-        val both = RecordingRiskReasons.fromReading(allHold.copy(micProblem = com.baba.callvault.services.recording.MicHealProblem.Shown.RESTART_FAILED))
+        val both = RecordingRiskReasons.fromReading(allHold.copy(micProblem = Known(com.baba.callvault.services.recording.MicHealProblem.Shown.RESTART_FAILED)))
         assertEquals(RiskReason.MIC_RESTART_FAILED, both.last())
         assertTrue(RecordingRiskReasons.forNotice(both).none { it == RiskReason.MIC_RESTART_FAILED })
-        assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(none.copy(micProblem = null)))
+        assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(none.copy(micProblem = Known(null))))
     }
 
     @Test
     fun `the apps own capture still running has its own card reason, not the other-holder one`() {
-        val r = RecordingRiskReasons.fromReading(Reading(false, false, false, false, micProblem = com.baba.callvault.services.recording.MicHealProblem.Shown.OWN_CAPTURE))
+        val r = RecordingRiskReasons.fromReading(Reading(false, false, false, false, micProblem = Known(com.baba.callvault.services.recording.MicHealProblem.Shown.OWN_CAPTURE)))
         assertEquals(listOf(RiskReason.MIC_OWN_CAPTURE), r)
+    }
+
+    // --- G12-A3 -----------------------------------------------------------------------------------------------------
+
+    @Test
+    fun `the notice-eligible reasons whose read failed are the unknown ones`() {
+        assertEquals(emptySet<RiskReason>(), RecordingRiskReasons.unknownForNotice(Reading(false, false, false, false)))
+        assertEquals(setOf(BATTERY_LIMITS), RecordingRiskReasons.unknownForNotice(Reading(null, false, false, false)))
+        assertEquals(setOf(BATTERY_LIMITS, BACKGROUND_RESTRICTED), RecordingRiskReasons.unknownForNotice(Reading(null, null, null, null)))
+        // Notifications cannot be in a notice; hibernation is parked: neither is an unknown that keeps one.
+        assertEquals(emptySet<RiskReason>(), RecordingRiskReasons.unknownForNotice(Reading(false, false, null, null)))
+    }
+
+    @Test
+    fun `an unreadable microphone problem is not the same as none`() {
+        val none = Reading(false, false, false, false, micProblem = Known(null))
+        val unreadable = none.copy(micProblem = RecordingRiskReasons.MicProblemRead.Unreadable)
+        assertEquals(false, RecordingRiskReasons.micUnreadable(none))
+        assertEquals(true, RecordingRiskReasons.micUnreadable(unreadable))
+        assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(unreadable))
+    }
+
+    @Test
+    fun `the card shows a posted reason that cannot be re-checked, and never one that was not posted`() {
+        val reading = Reading(batteryLimited = null, backgroundRestricted = null, hibernation = false, notificationsOff = true)
+        val card = RecordingRiskReasons.forCard(reading, posted = setOf(BATTERY_LIMITS))
+        assertEquals(listOf(BATTERY_LIMITS, NOTIFICATIONS_OFF), card.reasons)
+        assertEquals(setOf(BATTERY_LIMITS), card.unchecked)
+        assertEquals(emptySet<RiskReason>(), RecordingRiskReasons.forCard(reading, posted = emptySet()).unchecked)
     }
 }

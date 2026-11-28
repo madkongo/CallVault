@@ -355,6 +355,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val usbScreenLockRisk: Boolean = false,
         /** What the phone can do to stop calls being recorded, in priority order (R5); shown on the status card only when it would say ready. */
         val riskReasons: List<com.baba.callvault.system.health.RiskReason> = emptyList(),
+        /** Reasons in [riskReasons] that were posted and could not be re-read just now (G12-A3). */
+        val riskUnchecked: Set<com.baba.callvault.system.health.RiskReason> = emptySet(),
         /** True while the one-tap "set USB to Charging only" fix is running. */
         val usbFixInProgress: Boolean = false,
         /** The one-tap USB fix was declined because a recording is live — see [setUsbChargingOnly]. */
@@ -1043,7 +1045,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val updatedTo = preferences.getUpdateSuccessBannerVersion()
         val status = computeStatus()
         refreshMicToggle()
-        val riskReasons = com.baba.callvault.system.health.RecordingRiskReasons.read(appContext)
+        // One tri-state reading serves the card AND the notice, so they cannot disagree (G12-A3, review H2/M8).
+        val riskReading = com.baba.callvault.system.health.RecordingRiskReasons.readRaw(appContext)
+        val riskCard = com.baba.callvault.system.health.RecordingRiskReasons.forCard(
+            riskReading, com.baba.callvault.system.health.RecordingRiskNotice.postedSet(appContext),
+        )
         _uiState.update {
             it.copy(
                 status = status,
@@ -1057,13 +1063,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 showWhatsNew = pendingWhatsNew(updatedTo),
                 // Advisory when the USB default is a data mode (cheap cached read; never blocks/forces ADB).
                 usbScreenLockRisk = UsbDefaultConfig.isScreenLockRisk(appContext),
-                riskReasons = riskReasons,
+                riskReasons = riskCard.reasons,
+                riskUnchecked = riskCard.unchecked,
             )
         }
         evaluateKeepPairedAsk()
         // R5: a notice that no longer applies comes down as soon as the user is back on Home.
         com.baba.callvault.system.health.RecordingRiskNotice.evaluate(
-            appContext, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.HOME, reasons = riskReasons,
+            appContext, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.HOME, reading = riskReading,
         )
         // An install-over can drop WRITE_SECURE_SETTINGS while the daemon stays warm (recording still
         // works). Whenever the grant is missing, silently try to restore it over any transport that's

@@ -31,7 +31,7 @@ object RecordingRiskNoticePolicy {
         /** Post, or [updating] the notice that is already up, with these reasons. */
         data class Post(val reasons: List<RiskReason>, val updating: Boolean) : Decision
         data class Cancel(val why: String) : Decision
-        data class Skip(val why: String) : Decision
+        data class Skip(val why: String, val moveCheck: Boolean = true) : Decision
     }
 
     /** Whether a periodic check may run: the first ever, one a day on, after the clock went back, or at boot. */
@@ -41,20 +41,32 @@ object RecordingRiskNoticePolicy {
         return elapsed < 0 || elapsed >= DAY_MS
     }
 
-    /** [reasons] are the notice-eligible ones, in priority order. */
-    fun decide(state: State, now: Long, reasons: List<RiskReason>, recordingOff: Boolean): Decision {
+    /**
+     * [reasons] are the notice-eligible ones that hold, in priority order; [unknown] the notice-eligible ones whose read
+     * failed. An unknown reason that is in the posted set keeps the notice (it is carried into the effective set); an unknown
+     * is never a reason to cancel, and a skip caused by one leaves `lastCheckAt` alone, so the next tick reads again (G12-A3).
+     */
+    fun decide(state: State, now: Long, reasons: List<RiskReason>, unknown: Set<RiskReason> = emptySet(), recordingOff: Boolean): Decision {
         if (recordingOff) return Decision.Cancel("recording is switched off by the user")
-        if (reasons.isEmpty()) return Decision.Cancel("no reason holds")
-        if (reasons.toSet() == state.lastPostedSet) return Decision.Skip("same reasons as the notice already posted")
+        val carried = state.lastPostedSet intersect unknown
+        val effective = RiskReason.values().filter { it in reasons || it in carried }
+        if (effective.isEmpty()) {
+            // Every posted reason was positively read as gone (an unknown that was never posted cannot keep them).
+            if (state.lastPostedSet.isNotEmpty() || unknown.isEmpty()) return Decision.Cancel("no reason holds")
+            return Decision.Skip("readings unknown", moveCheck = false)
+        }
+        val keepCheck = carried.isNotEmpty()
+        if (reasons.isEmpty() && carried.isNotEmpty()) return Decision.Skip("readings unknown; notice kept", moveCheck = false)
+        if (effective.toSet() == state.lastPostedSet) return Decision.Skip("same reasons as the notice already posted", moveCheck = !keepCheck)
         val sincePost = now - state.lastPostedAt
-        if (state.lastPostedAt != 0L && sincePost in 0 until DAY_MS) return Decision.Skip("a notice was posted less than a day ago")
-        return Decision.Post(reasons, updating = state.lastPostedSet.isNotEmpty())
+        if (state.lastPostedAt != 0L && sincePost in 0 until DAY_MS) return Decision.Skip("a notice was posted less than a day ago", moveCheck = !keepCheck)
+        return Decision.Post(effective, updating = state.lastPostedSet.isNotEmpty())
     }
 
     fun nextState(state: State, decision: Decision, now: Long): State = when (decision) {
         is Decision.Post -> State(lastCheckAt = now, lastPostedAt = now, lastPostedSet = decision.reasons.toSet())
         is Decision.Cancel -> state.copy(lastCheckAt = now, lastPostedSet = emptySet())
-        is Decision.Skip -> state.copy(lastCheckAt = now)
+        is Decision.Skip -> if (decision.moveCheck) state.copy(lastCheckAt = now) else state
     }
 
     /** The notice's text: the reason itself when there is one, a bullet list when there are several. */
