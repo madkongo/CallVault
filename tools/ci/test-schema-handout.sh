@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cases for tools/ci/schema-versions.sh and tools/ci/check-schema-handout.sh (G17-C, N2-047, design W3-G17 §5.3).
-# The rule: a build whose schema is lower than a build already put on a phone at a LOWER versionCode must never be put on a
-# phone (Android refuses a lower code, so only "higher code, lower schema" is dangerous). Throw-away trees; no Gradle.
+# The rule: a build whose schema is lower than a build already put on a phone at a LOWER OR EQUAL versionCode must never be put on a
+# phone (Android accepts the same code with install -r; a lower code only with -d, which is never used). Throw-away trees; no Gradle.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 versions="$here/schema-versions.sh"
@@ -56,6 +56,8 @@ expect "equal schema at a higher code passes"            0 - "$check" 20740 "$ne
 expect "a lower-schema build at a higher code fails"     1 - "$check" 20740 "$older" "$ledger"
 expect "a lower transcripts schema alone fails"          1 - "$check" 20740 "$lowt" "$ledger"
 expect "a lower-code lower-schema build passes"          0 - "$check" 20725 "$older" "$ledger"
+expect "the SAME code with a lower schema fails (r2 L1)" 1 - "$check" 20730 "$older" "$ledger"
+expect "the same code with the same schema passes"       0 - "$check" 20730 "$newest" "$ledger"
 expect "an unreadable tree blocks (2)"                   2 - "$check" 20740 "$broken" "$ledger"
 expect "a missing ledger blocks (2)"                     2 - "$check" 20740 "$newest" "$tmp/no-ledger.txt"
 printf '20735 bad-line recordings.db=x\n' >> "$ledger"

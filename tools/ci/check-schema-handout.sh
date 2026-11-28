@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The hand-out guard (G17-C, N2-047, design W3-G17 §5.3). Run before ANY build is put on a phone.
-# Rule: a build whose schema is lower than any build already put on a phone at a LOWER versionCode must never be put on a phone.
-# Android refuses a lower code, so only "higher code, lower schema" is dangerous: that older code would open a newer database.
+# Rule: a build whose schema is lower than any build already put on a phone at a LOWER OR EQUAL versionCode must never be put on a
+# phone. Android accepts an install over the SAME code (adb install -r), so "same code, lower schema" is as dangerous as "higher
+# code, lower schema": that older code would open a newer database. A lower code is refused by Android only without -d: never use
+# `adb install -d` (or -r -d) on a phone that holds data; a debuggable build installed with -d goes down to any code.
 # Usage: check-schema-handout.sh <versionCode> <source tree> <ledger>
 #   The ledger (one per coordinator, outside the repo) holds one line per build put on a phone:
 #     <code> <name> recordings.db=<r> transcripts.db=<t>      (# comments allowed)
@@ -29,15 +31,15 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "${4:-}" in transcripts.db=*) ;; *) echo "unknown: ledger line $lineno: $line"; exit 2 ;; esac
   case "$lr" in ''|*[!0-9]*) echo "unknown: ledger line $lineno: $line"; exit 2 ;; esac
   case "$lt" in ''|*[!0-9]*) echo "unknown: ledger line $lineno: $line"; exit 2 ;; esac
-  if [ "$lc" -lt "$code" ] && { [ "$lr" -gt "$r" ] || [ "$lt" -gt "$t" ]; }; then
+  if [ "$lc" -le "$code" ] && { [ "$lr" -gt "$r" ] || [ "$lt" -gt "$t" ]; }; then
     conflicts="$conflicts
   $line"
   fi
 done < "$ledger"
 
 if [ -n "$conflicts" ]; then
-  echo "REFUSED: build $code ($mine) has an older schema than builds already put on a phone at a lower code:$conflicts"
+  echo "REFUSED: build $code ($mine) has an older schema than builds already put on a phone at a lower or equal code:$conflicts"
   echo "A phone holding one of them would open its newer database with this older code. Cut this build from newer source."
   exit 1
 fi
-echo "ok: build $code ($mine) is not older than any lower-code build in the ledger"
+echo "ok: build $code ($mine) is not older than any lower- or equal-code build in the ledger"
