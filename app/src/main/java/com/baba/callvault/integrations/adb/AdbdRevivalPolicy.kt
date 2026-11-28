@@ -180,6 +180,10 @@ class AdbdRevivalBackoff {
     @Synchronized
     fun onNotRunningSeen() { runningSinceMs = -1L }
 
+    /** Tests only: a fresh back-off (the revival's is process-wide). */
+    @Synchronized
+    internal fun resetForTest() { nextAllowedMs = 0L; lastDelayMs = 0L; runningSinceMs = -1L; cycleTimes.clear() }
+
     private fun prune(now: Long) {
         while (cycleTimes.isNotEmpty() && now - cycleTimes.first() >= WINDOW_MS) cycleTimes.removeFirst()
     }
@@ -197,14 +201,31 @@ class AdbdRevivalBackoff {
  * Switching Wireless debugging off and on restarts adbd and drops every shell child, the recorder included. So
  * never while a call is up (M4: a recording may be running, or about to start), and never while a recorder is
  * connected (it is the proof adbd is up, whatever `init.svc.adbd` says).
+ *
+ * N2-010 (design W1-G04 §2.1): a call does not veto a cycle when there is nothing a cycle could drop ([NothingToProtect]):
+ * adbd stopped, no recorder reachable, no local-fallback recording and no app-call session. Refusing then only keeps the call
+ * unrecorded. An unreadable call state (null) still counts as a call; only [NothingToProtect] overrides it.
  */
 object AdbdCycleGuard {
-    /** Why a cycle must not run now, or null when it may. */
-    fun blockReason(callInProgress: Boolean, recorderConnected: Boolean): String? = when {
-        callInProgress -> "a call is in progress (a cycle would drop the recorder)"
+    /** Why a cycle must not run now, or null when it may. [callInProgress] null = the call state could not be read. */
+    fun blockReason(callInProgress: Boolean?, recorderConnected: Boolean, nothingToProtect: Boolean = false): String? = when {
         recorderConnected -> "a recorder is connected, so adbd is up whatever its property says"
+        nothingToProtect -> null
+        callInProgress == null -> "the call state could not be read, so it counts as a call (a cycle would drop the recorder)"
+        callInProgress -> "a call is in progress (a cycle would drop the recorder)"
         else -> null
     }
+}
+
+/**
+ * N2-010: whether a Wireless-debugging cycle could drop anything at all. True only when every input positively says so:
+ * adbd reads STOPPED, no recorder binder is held, a ping of the recorder failed (no binder, a dead one, a timeout or a throw:
+ * [recorderPingAlive] false), no recording runs on the local ADB fallback, and no app-call (VoIP) session is up in this app.
+ * An adbd that reads RUNNING or UNKNOWN protects whatever may be running on it.
+ */
+object NothingToProtect {
+    fun of(adbd: AdbdState, recorderConnected: Boolean, recorderPingAlive: Boolean, localFallbackActive: Boolean, voipSessionActive: Boolean): Boolean =
+        adbd == AdbdState.STOPPED && !recorderConnected && !recorderPingAlive && !localFallbackActive && !voipSessionActive
 }
 
 /**

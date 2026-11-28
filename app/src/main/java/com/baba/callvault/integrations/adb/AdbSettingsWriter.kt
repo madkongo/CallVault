@@ -274,8 +274,33 @@ object AdbSettingsWriter {
     }
 
     /** A wrongly-held guess about the state of a call is worse than a refused write: any doubt reads as "a call". */
-    private fun callInProgress(context: Context): Boolean =
-        runCatching { CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
+    private fun callInProgress(context: Context): Boolean {
+        val call = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
+        if (!call) return false
+        // N2-010: only inside [liftingCallVeto], and only while its fresh look (asked here, right before this write) still finds nothing to protect.
+        val stillNothing = callVetoLift.get() ?: return true
+        val lifted = runCatching { stillNothing() }.getOrDefault(false)
+        say(context, if (lifted) "setting write during a call: allowed, nothing a write could drop (adbd stopped, no recorder answers, no local-fallback recording, no app-call session)"
+            else "setting write during a call: refused, the fresh look finds something to protect")
+        return !lifted
+    }
+
+    /** The N2-010 lift of the call veto for the writes [block] makes on THIS thread; [stillNothingToProtect] is asked before each write. */
+    private val callVetoLift = ThreadLocal<(() -> Boolean)?>()
+
+    /**
+     * Runs [block] with the call veto lifted for its writes on this thread, each write re-asking [stillNothingToProtect] first (design W1-G04 §2.1).
+     * Only the revival's cycle uses it, and only after its guard found nothing to protect. Restored on every exit.
+     */
+    fun <T> liftingCallVeto(stillNothingToProtect: () -> Boolean, block: () -> T): T {
+        val before = callVetoLift.get()
+        callVetoLift.set(stillNothingToProtect)
+        try {
+            return block()
+        } finally {
+            callVetoLift.set(before)
+        }
+    }
 
     private fun say(context: Context, line: String) {
         AppLogger.i(TAG, line)

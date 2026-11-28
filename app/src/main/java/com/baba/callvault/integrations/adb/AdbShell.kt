@@ -543,13 +543,17 @@ object AdbShell {
         streak = observeAdbd()
         // A cycle drops the recorder and restarts adbd: never during a call, never behind a connected recorder, and
         // not again soon after one that did not bring adbd back (M4, H2). Asked before AND after the settle wait.
+        var cycleDuringCall = false
         fun vetoCycle(): Boolean {
-            val blocked = AdbdCycleGuard.blockReason(
-                callInProgress = runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }
-                    .onFailure { logReadFailureOnce(context, "CallInProgressGate.isCallInProgress", it) }
-                    .getOrDefault(false),
-                recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
-            )
+            // An unreadable call state counts as a call (design §2.1): null, never false.
+            val call = runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }
+                .onFailure { logReadFailureOnce(context, "CallInProgressGate.isCallInProgress", it) }
+                .getOrNull()
+            val connected = com.baba.callvault.server.RecorderConnection.isConnected
+            // N2-010: asked only when a call (or an unreadable one) would veto; a cycle then drops nothing at all.
+            val nothing = call != false && !connected && nothingToProtectNow(context)
+            val blocked = AdbdCycleGuard.blockReason(callInProgress = call, recorderConnected = connected, nothingToProtect = nothing)
+            cycleDuringCall = blocked == null && call != false
             if (blocked != null) {
                 trace(context, "veto-guard:$blocked", "revival vetoed by guard after $reason; not cycling Wireless debugging: $blocked ($lastInputs)")
                 return true
@@ -601,7 +605,10 @@ object AdbShell {
             }
             AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {
                 trace(context, "cycle-start", "revival cycle START after $reason: Wireless debugging reads on while adbd is stopped; switching it off and on ($lastInputs)", always = true)
-                val cycle = runWdCycle(context, WD_CYCLE_OFF_MS)
+                // N2-010: the writer's own call veto is lifted for this cycle only while a fresh look still finds nothing to protect, at each write.
+                if (cycleDuringCall) trace(context, "cycled-during-call", "cycled during a call: no recorder existed to drop (adbd stopped, no recorder answers, no local-fallback recording, no app-call session)", always = true)
+                val cycle = if (cycleDuringCall) AdbSettingsWriter.liftingCallVeto({ nothingToProtectNow(context) }) { runWdCycle(context, WD_CYCLE_OFF_MS) }
+                else runWdCycle(context, WD_CYCLE_OFF_MS)
                 cycleOffResult = cycle.offText
                 if (!cycle.proceed) {
                     trace(context, "cycle-not-started:${cycle.offText}", "revival cycle NOT started after $reason: ${cycle.offText}; Wireless debugging is left as it is ($lastInputs)", always = true)
@@ -672,6 +679,30 @@ object AdbShell {
     }
 
     private val revivalBackoff = AdbdRevivalBackoff()
+
+    /** #391/#262: the one switch-on over an unreadable Wireless debugging was written during this stop; cleared when adbd reads running. */
+    private val wdUnknownEnableSpent = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Tests only: a fresh back-off and a fresh "one switch-on per stop" (both are process-wide). */
+    internal fun forgetRevivalStateForTest() {
+        revivalBackoff.resetForTest()
+        wdUnknownEnableSpent.set(false)
+    }
+
+    /**
+     * N2-010 (design §2.1): whether a cycle now could drop anything. Read fresh at every ask: adbd's property, the held binder, a bounded
+     * ping (never under a lock that a call start waits on: the revive lock is not one), the local-fallback lease and the app-call session.
+     */
+    internal fun nothingToProtectNow(context: Context): Boolean {
+        val ping = RecorderReach.ping { line -> trace(context, "ping:$line", line) }
+        return NothingToProtect.of(
+            adbd = adbdState(),
+            recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
+            recorderPingAlive = ping.alive,
+            localFallbackActive = com.baba.callvault.services.recording.LocalFallbackLease.shared.active,
+            voipSessionActive = runCatching { com.baba.callvault.services.recording.VoipRecordingCoordinator.isRecording }.getOrDefault(true),
+        )
+    }
 
     /** The off half of the revival cycle: whether to go on to the on half, and what to say about the write. */
     internal data class CycleOff(val proceed: Boolean, val text: String)
