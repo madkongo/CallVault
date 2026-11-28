@@ -100,7 +100,6 @@ services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	mime
 services/recording/AudioRecordingEngine.kt	name
 services/recording/AudioRecordingEngine.kt	why
-services/recording/CarrierRecorderWait.kt	"carrier wait: recorder up but no late start yet: $block; the gate is re-read every second"
 services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: Wi-Fi is up but there is still no connect service ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle " + "(wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} wifi=${WifiState.of(applicationContext)} " + "no-service streak=${ConnectServiceBackoff.shared.streak()}; connect: ${ConnectPortFinder.lastOutcome})"
 services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: the recorder is up ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle (connect: ${ConnectPortFinder.lastOutcome})"
 services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason"
@@ -186,8 +185,6 @@ services/recording/OrphanRecorderSession.kt	AndroidEnvironment(context.applicati
 services/recording/OrphanRecorderSession.kt	RecorderConnection.service?.let { BinderRecorder(it) }
 services/recording/OrphanRecorderSession.kt	RecorderConnection.service?.let { BinderRecorder(it) }
 services/recording/OrphanRecorderSession.kt	env
-services/recording/OwnCaptureHandOver.kt	"mic heal: own capture stopped; its file $name is in waiting storage and was finished there (kept=$kept); it is saved when a folder is usable"
-services/recording/OwnCaptureHandOver.kt	if (callEnded) "mic heal: own capture stopped; its file was handed to the rescue as saved in full (ran on $ranOn s after its call)" else "mic heal: own capture stopped; its file was handed to the rescue as stopped, not saved in full: $why"
 services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
@@ -303,7 +300,6 @@ system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: device pass, $
 system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (device=$local drive=$remote); kept"
 system/phone/PhoneProfileReport.kt	it
 system/storage/CallGuard.kt	"checks wait for the call to end ($trigger; audio mode $mode, phone call $carrierCall)"
-system/storage/CallGuard.kt	"the audio mode has said 'in a call' for over ${STUCK_AFTER_MS / 60_000} min with no phone call " + "($skips checks skipped); checking anyway"
 system/storage/CutOffRescueWorker.kt	"cut-off rescue job started (standby bucket $bucket)"
 system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(file.name)} holds no audio (${file.length()} bytes, under ${CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES}); removed, not published"
 system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(fileName)} matches no call in the call log" + (if (appCall) " (an app call never does)" else "") + if (completeCall) "; saved in full, so the status card gets no update for it yet" else ""

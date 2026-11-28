@@ -89,7 +89,6 @@ main/system/interop/TextSidecarRefreshWorker.kt
 main/system/interop/TranscriptSidecar.kt
 main/system/phone/PhoneProfileReport.kt
 main/system/storage/CutOffRescueWorker.kt
-main/system/storage/DriveCatchUpWorker.kt
 main/system/storage/DriveCopyHandler.kt
 main/system/storage/DurableKeep.kt
 main/system/storage/FolderProtection.kt
