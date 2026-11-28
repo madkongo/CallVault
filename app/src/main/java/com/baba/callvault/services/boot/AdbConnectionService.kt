@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.boot
 
 import android.app.Notification
@@ -25,7 +23,11 @@ import kotlinx.coroutines.launch
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.server.RecorderBackend
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.system.health.SilentFailureNotifier
 
 /**
@@ -59,7 +61,7 @@ class AdbConnectionService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         }.onFailure {
-            AppLogger.e(TAG, "startForeground failed", it)
+            SetupLog.e(SetupTag.ADB_CONNECTION_SERVICE, SafeLine.of(SetupLines.BOOT_SVC_FOREGROUND_FAILED), it)
             getSystemService(NotificationManager::class.java)
                 .notify(NOTIF_ID, buildNotification(getString(R.string.notif_startup_preparing)))
         }
@@ -73,7 +75,7 @@ class AdbConnectionService : Service() {
             // separate ensureConnected is needed.
             val started = runCatching { RecorderBackend.ensureRunning(applicationContext) }
                 .getOrDefault(false)
-            AppLogger.i(TAG, "Boot: recorder daemon connected=$started")
+            SetupLog.i(SetupTag.ADB_CONNECTION_SERVICE, SafeLine.of(SetupLines.BOOT_SVC_CONNECTED, Arg.flag(started)))
 
             // The one place this failure is genuinely invisible. Off Wi-Fi after a reboot the ADB
             // listener cannot be re-armed, so `started` is false and, until now, the entire user-facing
@@ -99,9 +101,11 @@ class AdbConnectionService : Service() {
                     }
                     BootAlertPolicy.Action.DEFER -> {
                         DeferredBootAlert.shared.defer(bootCompletedAtMs)
-                        val line = "boot alert held back: recorder not up, reason=$reason, ${sinceBoot / 1000}s after boot (grace ${BootAlertPolicy.BOOT_GRACE_MS / 1000}s); posted later if still down"
-                        AppLogger.i(TAG, line)
-                        runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, line) }
+                        val held = SafeLine.of(
+                            SetupLines.BOOT_SVC_ALERT_HELD, Arg.code(reason), Arg.seconds(sinceBoot / 1000), Arg.seconds(BootAlertPolicy.BOOT_GRACE_MS / 1000),
+                        )
+                        SetupLog.i(SetupTag.ADB_CONNECTION_SERVICE, held)
+                        runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, held) }
                     }
                 }
             }
@@ -128,7 +132,6 @@ class AdbConnectionService : Service() {
             .build()
 
     companion object {
-        private const val TAG = "CV:AdbConnectionService"
         private const val CHANNEL_ID = "adb_boot"
         internal const val NOTIF_ID = 4713
 

@@ -15,6 +15,9 @@ import com.baba.callvault.integrations.adb.WifiState
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuBackend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 
 /**
  * One line, written to the always-on setup journal every time a setup screen is shown, saying what the phone looked
@@ -33,58 +36,64 @@ object SetupSnapshot {
     /** Tag for mode changes: kept even while the journal is sealed, so a change months later is not lost. */
     const val MODE_TAG = "CV:SetupMode"
 
+    /** Every fact as its typed argument, so the line cannot carry a value the types do not allow (BabApps #484 SJ1). */
     class Facts(
-        val screen: String,
+        val screen: Arg,
         /** STANDALONE or SHIZUKU. */
-        val mode: String,
+        val mode: Arg,
         /** `adb_wifi_enabled` as read: -1 = the key is absent (hidden), 0 = off, 1 = on. */
-        val wirelessDebuggingRaw: String,
-        val wifi: String,
-        val romDisplay: String,
-        val romId: String,
-        val android: String,
-        val shizukuInstalled: String,
-        val shizukuRunning: String,
-        val shizukuPermission: String,
-        val recorderConnected: String,
+        val wirelessDebuggingRaw: Arg,
+        val wifi: Arg,
+        val android: Arg,
+        val shizukuInstalled: Arg,
+        val shizukuRunning: Arg,
+        val shizukuPermission: Arg,
+        val recorderConnected: Arg,
     )
 
-    /** The line itself. Pure, so a test can hold it to the facts the reviewer asked for. */
-    fun format(f: Facts): String =
-        "Setup screen shown: ${f.screen} | mode=${f.mode} | adb_wifi_enabled=${f.wirelessDebuggingRaw} (-1 = key absent) | " +
-            "wifi=${f.wifi} | rom=${f.romDisplay} (${f.romId}) ${f.android} | " +
-            "shizuku: installed=${f.shizukuInstalled} running=${f.shizukuRunning} permission=${f.shizukuPermission} | " +
-            "recorder connected=${f.recorderConnected}"
+    /**
+     * The line itself. Pure, so a test can hold it to the facts the reviewer asked for. The ROM build and the Android release
+     * are not on it any more: a typed line has no argument for a build string, and the report's own header prints "ROM Build",
+     * "ROM Fingerprint" and "Android Version" (AppLogger.writeReportHeader).
+     */
+    fun format(f: Facts): SafeLine = SafeLine.of(
+        SetupLines.SNAPSHOT, f.screen, f.mode, f.wirelessDebuggingRaw, f.wifi, f.android,
+        f.shizukuInstalled, f.shizukuRunning, f.shizukuPermission, f.recorderConnected,
+    )
+
+    /** The screen as the line names it: the three setup screens by name, any other as `a setup screen`. */
+    fun screenWord(screen: String): Arg = Arg.line(
+        SafeLine.of(
+            when (screen) {
+                "Disclaimer" -> SetupLines.SNAPSHOT_SCREEN_DISCLAIMER
+                "Permissions" -> SetupLines.SNAPSHOT_SCREEN_PERMISSIONS
+                "Wizard" -> SetupLines.SNAPSHOT_SCREEN_WIZARD
+                else -> SetupLines.SNAPSHOT_SCREEN_OTHER
+            },
+        ),
+    )
+
+    private val UNKNOWN_READ get() = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD))
 
     /** Reads every fact. Each read is its own guard: one that throws becomes "?" and never hides the others. */
     fun collect(context: Context, screen: String): Facts {
-        fun <T> read(block: () -> T): String = runCatching { block().toString() }.getOrDefault("?")
+        fun <T> read(block: () -> T, typed: (T) -> Arg): Arg = runCatching { typed(block()) }.getOrDefault(UNKNOWN_READ)
         return Facts(
-            screen = screen,
-            mode = read { AppPreferences(context).getPrivilegedMode().name },
-            wirelessDebuggingRaw = read { com.baba.callvault.integrations.adb.WirelessDebuggingReading.rawAppOr(context, -1) },
-            wifi = read { WifiState.of(context).name },
-            romDisplay = read { safeBuild(Build.DISPLAY) },
-            romId = read { safeBuild(Build.ID) },
-            android = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-            shizukuInstalled = read { ShizukuBackend.isInstalled(context) },
-            shizukuRunning = read { ShizukuBackend.isRunning() },
-            shizukuPermission = read { ShizukuBackend.hasPermission() },
-            recorderConnected = read { RecorderConnection.isConnected },
+            screen = screenWord(screen),
+            mode = read({ AppPreferences(context).getPrivilegedMode() }) { Arg.code(it) },
+            wirelessDebuggingRaw = read({ com.baba.callvault.integrations.adb.WirelessDebuggingReading.rawAppOr(context, -1) }) { Arg.status(it) },
+            wifi = read({ WifiState.of(context) }) { Arg.code(it) },
+            android = Arg.count(Build.VERSION.SDK_INT),
+            shizukuInstalled = read({ ShizukuBackend.isInstalled(context) }) { Arg.flag(it) },
+            shizukuRunning = read({ ShizukuBackend.isRunning() }) { Arg.flag(it) },
+            shizukuPermission = read({ ShizukuBackend.hasPermission() }) { Arg.flag(it) },
+            recorderConnected = read({ RecorderConnection.isConnected }) { Arg.flag(it) },
         )
     }
 
-    /**
-     * A build id with its dots turned into colons. Found on the emulator: the log redactor reads
-     * `DP11.261030.003` as a phone number (nine digits split by dots) and printed `[PHONE_REDACTED]` in its place,
-     * which would have blanked the very field asked for. Since G12-B0 underscores are number separators too (security
-     * R2-3), so the joiner is `:`, which no number rule joins across.
-     */
-    fun safeBuild(build: String): String = build.replace('.', ':')
-
     /** Collects and logs. Call from a worker thread: the reads touch settings and Shizuku. */
     fun record(context: Context, screen: String) {
-        runCatching { AppLogger.i(TAG, format(collect(context, screen))) }
+        runCatching { SetupLog.i(SetupTag.SETUP_SCREEN, format(collect(context, screen))) }
     }
 
     /**

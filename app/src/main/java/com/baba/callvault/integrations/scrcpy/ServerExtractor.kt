@@ -9,12 +9,15 @@
 
 package com.baba.callvault.integrations.scrcpy
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.WorkerThread
 import com.baba.callvault.BuildConfig
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -26,7 +29,7 @@ import java.security.MessageDigest
  */
 object ServerExtractor {
 
-    private const val TAG = "CV:ServerExtractor"
+    private val TAG = SetupTag.SERVER_EXTRACTOR
 
     /**
      * Ensures the scrcpy-server JAR exists at [serverPath] and has the expected SHA-256 hash.
@@ -42,10 +45,10 @@ object ServerExtractor {
     fun ensureServerFile(context: Context, serverPath: String): Boolean {
         val file = File(serverPath)
         if (file.exists() && verifyServerHash(file)) {
-            AppLogger.d(TAG, "Server file already present and verified at $serverPath")
+            SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_PRESENT))
             return true
         }
-        AppLogger.d(TAG, "Server file absent or hash mismatch, extracting from assets...")
+        SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_ABSENT))
         return extractFromAssets(context, file)
     }
 
@@ -66,13 +69,13 @@ object ServerExtractor {
             }
             val verified = verifyServerHash(destFile)
             if (verified) {
-                AppLogger.d(TAG, "Server extracted and verified: ${destFile.path}")
+                SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_DONE))
             } else {
-                AppLogger.w(TAG, "Server extraction succeeded but hash verification FAILED")
+                SetupLog.w(TAG, SafeLine.of(SetupLines.EXTRACT_HASH_FAILED))
             }
             verified
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Asset extraction failed: ${FailureText.describe(e)}")
+            SetupLog.w(TAG, SafeLine.of(SetupLines.EXTRACT_FAILED, Arg.failure(e)))
             false
         }
     }
@@ -108,7 +111,7 @@ object ServerExtractor {
      */
     fun verifyServerHash(file: File): Boolean {
         if (!file.exists()) {
-            AppLogger.e(TAG, "Cannot verify: file not found at ${file.path}")
+            SetupLog.e(TAG, SafeLine.of(SetupLines.EXTRACT_NOT_FOUND))
             return false
         }
 
@@ -129,14 +132,13 @@ object ServerExtractor {
             val actualHash = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
             val matches = actualHash.equals(ScrcpyConfig.EXPECTED_SERVER_SHA256, ignoreCase = true)
             if (!matches) {
-                // The first 10 hex of each digest: enough to tell a stale or damaged file, and short of the 12-hex bare
-                // MAC rule and the 16-hex id rule, so the redactor keeps it (G12-B0). A public file's digest, not a salted
-                // key; SaltedKeyLogGuardTest accepts a literal prefix of at most 10.
-                AppLogger.w(TAG, "SHA-256 mismatch: expected=${ScrcpyConfig.EXPECTED_SERVER_SHA256.take(10)} actual=${actualHash.take(10)}")
+                // The digests are not printed: a typed line has no argument for a hex string (BabApps #484 SJ1). The expected one is
+                // ScrcpyConfig.EXPECTED_SERVER_SHA256; the file on disk is the one that was just read.
+                SetupLog.w(TAG, SafeLine.of(SetupLines.EXTRACT_SHA_MISMATCH))
             }
             matches
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Hash verification error: ${FailureText.describe(e)}", e)
+            SetupLog.e(TAG, SafeLine.of(SetupLines.EXTRACT_VERIFY_ERROR, Arg.failure(e)), e)
             false
         }
     }

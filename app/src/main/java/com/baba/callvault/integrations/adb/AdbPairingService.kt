@@ -16,7 +16,6 @@
 
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -42,7 +41,12 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderBackend
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.SetupLines
 
 class AdbPairingService : Service() {
 
@@ -96,7 +100,7 @@ class AdbPairingService : Service() {
             runCatching {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             }.onFailure {
-                AppLogger.e(TAG, "startForeground failed", it)
+                SetupLog.e(LOG, SafeLine.of(SetupLines.PAIR_FOREGROUND_FAILED), it)
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
             }
         }
@@ -111,10 +115,10 @@ class AdbPairingService : Service() {
      * [beginWaitingForWd] — and only start discovery once the user toggles WD on.
      */
     private fun onStart(): Notification {
-        AppLogger.i(TAG, "ACTION_START (started=$started) at +${sinceCreateMs()}ms; ${wdReadForLog()}")
+        SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_ACTION_START, Arg.flag(started), Arg.ms(sinceCreateMs()), wdReadForLog()))
         if (started) return searchingNotification()
         return if (AdbShell.isWirelessDebuggingEnabled(applicationContext)) {
-            AppLogger.i(TAG, "Wireless debugging reads ON — starting pairing discovery now")
+            SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_WD_READS_ON))
             beginDiscovery()
             searchingNotification()
         } else {
@@ -134,12 +138,12 @@ class AdbPairingService : Service() {
      * the bare boolean [AdbShell.isWirelessDebuggingEnabled] cannot tell "off" from "hidden". So the raw read
      * (-1 = the key is absent), the two corroborating facts and the platform are all printed. Never throws.
      */
-    private fun wdReadForLog(): String {
-        val raw = runCatching { WirelessDebuggingReading.rawAppOr(applicationContext, -1).toString() }.getOrElse { "threw ${it.javaClass.simpleName}" }
-        val adbd = runCatching { AdbShell.adbdState().name }.getOrDefault("?")
-        val grant = runCatching { AdbShell.hasWriteSecureSettings(applicationContext) }.getOrDefault("?")
-        return "adb_wifi_enabled=$raw (-1 = key absent), init.svc.adbd=$adbd, WRITE_SECURE_SETTINGS=$grant, " +
-            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MODEL}"
+    private fun wdReadForLog(): Arg {
+        val raw = runCatching { Arg.status(WirelessDebuggingReading.rawAppOr(applicationContext, -1)) }
+            .getOrElse { Arg.line(SafeLine.of(SetupLines.PAIR_READ_THREW, Arg.cls(it))) }
+        val adbd = runCatching { Arg.code(AdbShell.adbdState()) }.getOrDefault(AdbWords.word(AdbLines.WORD_QUESTION))
+        val grant = runCatching { Arg.flag(AdbShell.hasWriteSecureSettings(applicationContext)) }.getOrDefault(AdbWords.word(AdbLines.WORD_QUESTION))
+        return Arg.line(SafeLine.of(SetupLines.PAIR_WD_READ, raw, adbd, grant, Arg.count(Build.VERSION.SDK_INT)))
     }
 
     /** Whether this phone's Wireless debugging read is untrustworthy, so every mDNS callback goes to the journal. */
@@ -153,9 +157,9 @@ class AdbPairingService : Service() {
         if (started) return
         started = true
         val begun = SystemClock.elapsedRealtime()
-        AppLogger.i(TAG, "Pairing discovery started at +${sinceCreateMs()}ms")
-        adbMdns = AdbMdns(this, AdbMdns.TLS_PAIRING, label = if (reportsNsd()) "discovery" else null) { port ->
-            AppLogger.i(TAG, "pairing service port: $port, ${SystemClock.elapsedRealtime() - begun}ms after discovery began")
+        SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_DISCOVERY_STARTED, Arg.ms(sinceCreateMs())))
+        adbMdns = AdbMdns(this, MdnsService.PAIRING, label = if (reportsNsd()) MdnsLabel.DISCOVERY else null) { port ->
+            SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_SERVICE_PORT, Arg.status(port), Arg.ms(SystemClock.elapsedRealtime() - begun)))
             if (port > 0) {
                 getSystemService(NotificationManager::class.java)
                     .notify(NOTIFICATION_ID, foundNotification(port))
@@ -171,19 +175,18 @@ class AdbPairingService : Service() {
      */
     private fun beginWaitingForWd() {
         if (wdObserver != null) return
-        AppLogger.i(TAG, "WD reads off (or hidden) — arming pairing; waiting for Wireless debugging to be turned on " +
-            "(setting may be hidden: ${reportsNsd()}, notification names the path: ${PairingWaitPolicy.usesPathWording(Build.VERSION.SDK_INT)})")
+        SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_WAITING_FOR_WD, Arg.flag(reportsNsd()), Arg.flag(PairingWaitPolicy.usesPathWording(Build.VERSION.SDK_INT))))
         val observer = object : ContentObserver(mainHandler) {
             override fun onChange(selfChange: Boolean) {
-                AppLogger.i(TAG, "adb_wifi_enabled changed at +${sinceCreateMs()}ms; ${wdReadForLog()}")
+                SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_WD_CHANGED, Arg.ms(sinceCreateMs()), wdReadForLog()))
                 if (AdbShell.isWirelessDebuggingEnabled(applicationContext)) {
-                    AppLogger.i(TAG, "Wireless debugging turned on — starting pairing discovery")
+                    SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_WD_TURNED_ON))
                     stopWaitingForWd()
                     beginDiscovery()
                     runCatching {
                         getSystemService(NotificationManager::class.java)
                             .notify(NOTIFICATION_ID, searchingNotification())
-                    }.onFailure { AppLogger.e(TAG, "notify(searching) after WD-on failed", it) }
+                    }.onFailure { SetupLog.e(LOG, SafeLine.of(SetupLines.PAIR_NOTIFY_FAILED), it) }
                 }
             }
         }
@@ -192,7 +195,7 @@ class AdbPairingService : Service() {
             val uri = Settings.Global.getUriFor("adb_wifi_enabled")
             contentResolver.registerContentObserver(uri, false, observer)
         }.onFailure {
-            AppLogger.e(TAG, "registerContentObserver(adb_wifi_enabled) failed", it)
+            SetupLog.e(LOG, SafeLine.of(SetupLines.PAIR_OBSERVER_FAILED), it)
             wdObserver = null
         }
         mainHandler.postDelayed(wdTimeoutRunnable, WD_WAIT_TIMEOUT_MS)
@@ -201,15 +204,10 @@ class AdbPairingService : Service() {
         // that is actually advertised proves it is on, so listen for one while waiting; if one shows up, carry
         // on into normal discovery. The probe changes no setting and posts nothing by itself.
         val probeStart = SystemClock.elapsedRealtime()
-        probe = AdbMdns(this, AdbMdns.TLS_PAIRING, label = if (reportsNsd()) "probe" else null) { port ->
+        probe = AdbMdns(this, MdnsService.PAIRING, label = if (reportsNsd()) MdnsLabel.PROBE else null) { port ->
             if (port > 0) mainHandler.post {
                 if (wdObserver == null || started) return@post
-                AppLogger.w(
-                    TAG,
-                    "A pairing service is advertised on port $port ${SystemClock.elapsedRealtime() - probeStart}ms " +
-                        "into the wait although Wireless debugging reads off — the setting is hidden from apps. " +
-                        "Going on with pairing. ${wdReadForLog()}"
-                )
+                SetupLog.w(LOG, SafeLine.of(SetupLines.PAIR_ADVERTISED_WHILE_OFF, Arg.status(port), Arg.ms(SystemClock.elapsedRealtime() - probeStart), wdReadForLog()))
                 stopWaitingForWd()
                 beginDiscovery()
                 runCatching {
@@ -219,7 +217,7 @@ class AdbPairingService : Service() {
         }.also { it.start() }
         // Heartbeats: what the setting reads while the user is in the system pairing dialog, with timings.
         for (delayMs in WAIT_HEARTBEATS_MS) mainHandler.postDelayed({
-            if (wdObserver != null) AppLogger.i(TAG, "Still waiting at +${sinceCreateMs()}ms; ${wdReadForLog()}")
+            if (wdObserver != null) SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_STILL_WAITING, Arg.ms(sinceCreateMs()), wdReadForLog()))
         }, delayMs)
     }
 
@@ -234,14 +232,14 @@ class AdbPairingService : Service() {
         probe = null
         wdObserver?.let { obs ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
-                .onFailure { AppLogger.d(TAG, "unregisterContentObserver ignored: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.d(LOG, SafeLine.of(SetupLines.PAIR_UNREGISTER_IGNORED, Arg.failure(it))) }
         }
         wdObserver = null
     }
 
     /** Safety net: WD never turned on within the timeout — tear down and stop the service. */
     private fun onWaitTimedOut() {
-        AppLogger.w(TAG, "Wireless debugging not enabled within timeout (+${sinceCreateMs()}ms) — stopping pairing service; ${wdReadForLog()}")
+        SetupLog.w(LOG, SafeLine.of(SetupLines.PAIR_WD_TIMEOUT, Arg.ms(sinceCreateMs()), wdReadForLog()))
         stopWaitingForWd()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -253,21 +251,24 @@ class AdbPairingService : Service() {
         pairingHandled = true
         CoroutineScope(Dispatchers.IO).launch {
             // The code itself is never logged, only its length.
-            AppLogger.i(TAG, "Pairing code submitted (${code.length} chars) to 127.0.0.1:$port at +${sinceCreateMs()}ms")
+            SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_CODE_SUBMITTED, Arg.count(code.length), Arg.port(port), Arg.ms(sinceCreateMs())))
             val pairStart = SystemClock.elapsedRealtime()
             val paired = runCatching {
                 AdbConnectionManager.getInstance(applicationContext).pair("127.0.0.1", port, code)
             }
-            AppLogger.i(
-                TAG,
-                "pair() returned ${paired.getOrNull() ?: "an exception (${paired.exceptionOrNull()?.javaClass?.simpleName})"} " +
-                    "after ${SystemClock.elapsedRealtime() - pairStart}ms"
+            val pairedFor = SystemClock.elapsedRealtime() - pairStart
+            SetupLog.i(
+                LOG,
+                paired.fold(
+                    onSuccess = { SafeLine.of(SetupLines.PAIR_RETURNED, Arg.flag(it), Arg.ms(pairedFor)) },
+                    onFailure = { SafeLine.of(SetupLines.PAIR_RETURNED_EXCEPTION, Arg.cls(it), Arg.ms(pairedFor)) },
+                ),
             )
             stopWaitingForWd()
             stopSearch()
             val nm = getSystemService(NotificationManager::class.java)
             if (paired.getOrNull() == true) {
-                AppLogger.i(TAG, "ADB pairing succeeded on port $port")
+                SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_SUCCEEDED, Arg.port(port)))
                 // Persist the paired flag so OnboardingStatus.adbConnected flips to true on the next
                 // refresh. pair() itself does not set this — only AdbShell.ensureConnected does, and
                 // we want the onboarding card to read "Granted" even before the first shell connect.
@@ -286,12 +287,15 @@ class AdbPairingService : Service() {
                     tapToOpen = true,
                 ))
                 runCatching { RecorderBackend.ensureRunning(applicationContext) }
-                    .onFailure { AppLogger.e(TAG, "ensureServerRunning after pairing failed", it) }
+                    .onFailure { SetupLog.e(LOG, SafeLine.of(SetupLines.PAIR_ENSURE_FAILED), it) }
             } else {
                 val failure = paired.exceptionOrNull()
                 val msg = failure?.message ?: "pair() returned false (wrong code?)"
-                val why = failure?.let { FailureText.describe(it) } ?: "pair() returned false (wrong code?)"
-                AppLogger.e(TAG, "ADB pairing failed on port $port: $why", failure)
+                SetupLog.e(
+                    LOG,
+                    failure?.let { SafeLine.of(SetupLines.PAIR_FAILED, Arg.port(port), Arg.failure(it)) } ?: SafeLine.of(SetupLines.PAIR_FAILED_WRONG_CODE, Arg.port(port)),
+                    failure,
+                )
                 nm.notify(NOTIFICATION_ID, resultNotification(getString(R.string.notif_pairing_failed_title), msg))
             }
             stopForeground(STOP_FOREGROUND_DETACH)
@@ -409,6 +413,7 @@ class AdbPairingService : Service() {
         // "CV:" like every other tag, and so named in SetupJournalPolicy. The old bare tag was not on that list, so
         // no pairing line ever reached the always-on setup journal (BabApps item 92).
         const val TAG = "CV:AdbPairing"
+        private val LOG = SetupTag.ADB_PAIRING
 
         /** Re-reads of the Wireless debugging setting while waiting, so a stuck wait shows what the phone said. */
         private val WAIT_HEARTBEATS_MS = longArrayOf(10_000L, 30_000L, 60_000L, 120_000L, 240_000L)

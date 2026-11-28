@@ -16,18 +16,38 @@
 
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LogTemplate
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 
 /**
- * Discovers an ADB mDNS service of [serviceType] and reports the resolved port via
+ * The two ADB mDNS services we look for, as a closed set: the log prints [logKey] where the NsdManager type string would go
+ * (`_adb-tls-connect._tcp`), so no text from the network reaches a line (BabApps #484 SJ1).
+ */
+enum class MdnsService(val type: String, override val logKey: String) : LogKeyed {
+    CONNECT("_adb-tls-connect._tcp", "connect"),
+    PAIRING("_adb-tls-pairing._tcp", "pairing"),
+}
+
+/** The name a discovery instance gives its NsdManager callbacks in the always-on journal (BabApps item 92): a closed set. */
+enum class MdnsLabel(override val logKey: String) : LogKeyed {
+    PROBE("probe"),
+    DISCOVERY("discovery"),
+}
+
+/**
+ * Discovers an ADB mDNS service of [service] and reports the resolved port via
  * [onPort]. A port of `-1` means the previously-found service was lost.
  *
  * Call [start] to begin discovery and [stop] when done. Discovery should be running
@@ -37,7 +57,7 @@ import java.net.ServerSocket
  */
 class AdbMdns(
     context: Context,
-    private val serviceType: String,
+    private val service: MdnsService,
     /** True while a run of failed searches is being kept quiet: the "Discovering" line is skipped too. */
     private val quiet: Boolean = false,
     /**
@@ -45,7 +65,7 @@ class AdbMdns(
      * level the always-on setup journal keeps. BabApps item 92: a phone where no pairing service was ever seen
      * needs to show whether discovery failed to start, found nothing, or found and lost something.
      */
-    private val label: String? = null,
+    private val label: MdnsLabel? = null,
     private val onPort: (Int) -> Unit,
 ) {
     private var registered = false
@@ -62,21 +82,27 @@ class AdbMdns(
         if (running) return
         running = true
         if (!registered) {
-            if (label != null) AppLogger.i(TAG, "[$label] discoverServices($serviceType) called")
-            else if (!quiet) AppLogger.d(TAG, "Discovering $serviceType")
-            nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+            if (label != null) note('i', SetupLines.MDNS_DISCOVER_CALLED, Arg.code(service))
+            else if (!quiet) SetupLog.d(TAG, SafeLine.of(SetupLines.MDNS_DISCOVERING, Arg.code(service)))
+            nsdManager.discoverServices(service.type, NsdManager.PROTOCOL_DNS_SD, listener)
         }
     }
 
-    private fun prefix(): String = label?.let { "[$it] " }.orEmpty()
-
-    /** One NsdManager callback, for the journal; nothing when this instance has no [label]. */
-    private fun note(level: Char, message: String) {
+    /** One NsdManager callback, for the journal; nothing when this instance has no [label]. The template starts with `[{}] `, which takes the label. */
+    private fun note(level: Char, template: LogTemplate, vararg args: Arg) {
         val name = label ?: return
+        val line = SafeLine.of(template, Arg.code(name), *args)
         when (level) {
-            'w' -> AppLogger.w(TAG, "[$name] $message")
-            else -> AppLogger.i(TAG, "[$name] $message")
+            'w' -> SetupLog.w(TAG, line)
+            else -> SetupLog.i(TAG, line)
         }
+    }
+
+    /** A line that is written with the label's prefix when there is a label and without it when there is none. */
+    private fun maybeLabelled(level: Char, labelled: LogTemplate, plain: LogTemplate, vararg args: Arg) {
+        if (label != null) return note(level, labelled, *args)
+        val line = SafeLine.of(plain, *args)
+        if (level == 'w') SetupLog.w(TAG, line) else SetupLog.i(TAG, line)
     }
 
     fun stop() {
@@ -89,23 +115,24 @@ class AdbMdns(
 
     private fun onDiscoveryStart() {
         registered = true
-        note('i', "discovery started for $serviceType")
+        note('i', SetupLines.MDNS_STARTED, Arg.code(service))
     }
 
     private fun onDiscoveryStop() {
         registered = false
-        note('i', "discovery stopped for $serviceType")
+        note('i', SetupLines.MDNS_STOPPED, Arg.code(service))
     }
 
     private fun onServiceFound(info: NsdServiceInfo) {
-        if (label != null) note('i', "onServiceFound ${info.serviceName} (${info.serviceType}); resolving")
-        else AppLogger.d(TAG, "Found ${info.serviceName} ($serviceType); resolving")
+        if (label != null) note('i', SetupLines.MDNS_SERVICE_FOUND, Arg.code(service))
+        else SetupLog.d(TAG, SafeLine.of(SetupLines.MDNS_SERVICE_FOUND_PLAIN, Arg.code(service)))
         nsdManager.resolveService(info, ResolveListener(this))
     }
 
     private fun onServiceLost(info: NsdServiceInfo) {
-        note('i', "onServiceLost ${info.serviceName}${if (info.serviceName == serviceName) " (the one we had accepted)" else ""}")
-        if (info.serviceName == serviceName) onPort(-1)
+        val wasAccepted = info.serviceName == serviceName
+        note('i', if (wasAccepted) SetupLines.MDNS_SERVICE_LOST_ACCEPTED else SetupLines.MDNS_SERVICE_LOST)
+        if (wasAccepted) onPort(-1)
     }
 
     /**
@@ -125,10 +152,11 @@ class AdbMdns(
             isLoopbackPortTaken = { isLoopbackPortTaken(port) },
         )
         if (verdict != MdnsServiceVerdict.ACCEPTED) {
-            AppLogger.w(TAG, "Dropped ${resolvedService.serviceName} at ${host?.let(TraceText::scrubHosts) ?: "no address"}:$port — $verdict")
+            val where = if (host == null) SetupLines.MDNS_DROPPED_NO_ADDRESS else SetupLines.MDNS_DROPPED
+            SetupLog.w(TAG, if (host == null) SafeLine.of(where, Arg.port(port), Arg.code(verdict)) else SafeLine.of(where, Arg.host(host), Arg.port(port), Arg.code(verdict)))
             return
         }
-        AppLogger.i(TAG, "Accepted ${resolvedService.serviceName} at ${TraceText.scrubHosts(host.orEmpty())}:$port")
+        SetupLog.i(TAG, SafeLine.of(SetupLines.MDNS_ACCEPTED, Arg.host(host.orEmpty()), Arg.port(port)))
         serviceName = resolvedService.serviceName
         resolvedHost = host
         onPort(port)
@@ -142,7 +170,7 @@ class AdbMdns(
                 networkInterface.inetAddresses.asSequence().any { it.hostAddress == hostAddress }
             }
     }.getOrElse {
-        AppLogger.w(TAG, "Could not enumerate this device's addresses: ${FailureText.describe(it)}")
+        SetupLog.w(TAG, SafeLine.of(SetupLines.MDNS_ENUMERATE_FAILED, Arg.failure(it)))
         false
     }
 
@@ -165,11 +193,11 @@ class AdbMdns(
     private class DiscoveryListener(private val adbMdns: AdbMdns) : NsdManager.DiscoveryListener {
         override fun onDiscoveryStarted(serviceType: String) = adbMdns.onDiscoveryStart()
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-            AppLogger.w(TAG, "${adbMdns.prefix()}Discovery could not start for $serviceType (error $errorCode)")
+            adbMdns.maybeLabelled('w', SetupLines.MDNS_START_FAILED_LABELLED, SetupLines.MDNS_START_FAILED, Arg.code(adbMdns.service), Arg.status(errorCode))
         }
         override fun onDiscoveryStopped(serviceType: String) = adbMdns.onDiscoveryStop()
         override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-            AppLogger.w(TAG, "${adbMdns.prefix()}Discovery could not stop for $serviceType (error $errorCode)")
+            adbMdns.maybeLabelled('w', SetupLines.MDNS_STOP_FAILED_LABELLED, SetupLines.MDNS_STOP_FAILED, Arg.code(adbMdns.service), Arg.status(errorCode))
         }
         override fun onServiceFound(serviceInfo: NsdServiceInfo) = adbMdns.onServiceFound(serviceInfo)
         override fun onServiceLost(serviceInfo: NsdServiceInfo) = adbMdns.onServiceLost(serviceInfo)
@@ -178,35 +206,33 @@ class AdbMdns(
     @Suppress("DEPRECATION")
     private class ResolveListener(private val adbMdns: AdbMdns) : NsdManager.ResolveListener {
         override fun onResolveFailed(nsdServiceInfo: NsdServiceInfo, i: Int) {
-            AppLogger.w(TAG, "Could not resolve ${nsdServiceInfo.serviceName} (error $i)")
+            SetupLog.w(TAG, SafeLine.of(SetupLines.MDNS_RESOLVE_FAILED, Arg.status(i)))
         }
         override fun onServiceResolved(nsdServiceInfo: NsdServiceInfo) =
             adbMdns.onServiceResolved(nsdServiceInfo)
     }
 
     companion object {
-        const val TLS_CONNECT = "_adb-tls-connect._tcp"
-        const val TLS_PAIRING = "_adb-tls-pairing._tcp"
-        private const val TAG = "CV:AdbMdns"
+        private val TAG = SetupTag.ADB_MDNS
 
         /** A failed search is reported at most this often while it keeps failing (issue #65's log). */
         private const val NOTHING_FOUND_LOG_INTERVAL_MS = 5 * 60_000L
         private val nothingFound = java.util.concurrent.ConcurrentHashMap<String, RepeatedWarning>()
 
         /**
-         * Blocks (up to [timeoutMs]) until an mDNS service of [serviceType] is found,
+         * Blocks (up to [timeoutMs]) until an mDNS service of [service] is found,
          * returning its port or null on timeout. Must be called off the main thread.
          */
-        fun discoverPort(context: Context, serviceType: String, timeoutMs: Long): Int? =
-            discoverEndpoint(context, serviceType, timeoutMs)?.second
+        fun discoverPort(context: Context, service: MdnsService, timeoutMs: Long): Int? =
+            discoverEndpoint(context, service, timeoutMs)?.second
 
         /** As [discoverPort], with the address the service resolved to (null when it gave none). */
-        fun discoverEndpoint(context: Context, serviceType: String, timeoutMs: Long): Pair<String?, Int>? {
+        fun discoverEndpoint(context: Context, service: MdnsService, timeoutMs: Long): Pair<String?, Int>? {
             val portRef = java.util.concurrent.atomic.AtomicInteger(-1)
             val latch = java.util.concurrent.CountDownLatch(1)
-            val warning = nothingFound.getOrPut(serviceType) { RepeatedWarning(NOTHING_FOUND_LOG_INTERVAL_MS) }
+            val warning = nothingFound.getOrPut(service.type) { RepeatedWarning(NOTHING_FOUND_LOG_INTERVAL_MS) }
             val quiet = warning.isQuiet(android.os.SystemClock.elapsedRealtime())
-            val mdns = AdbMdns(context, serviceType, quiet) { port ->
+            val mdns = AdbMdns(context, service, quiet) { port ->
                 if (port > 0) {
                     portRef.set(port)
                     latch.countDown()
@@ -220,8 +246,11 @@ class AdbMdns(
                     // above) and from a refused connection (logged by the caller).
                     // Reported once per few minutes while it keeps failing, with the count of quiet repeats.
                     warning.next(android.os.SystemClock.elapsedRealtime())?.let { repeats ->
-                        val more = if (repeats > 0) " ($repeats more times since the last report)" else ""
-                        AppLogger.w(TAG, "No $serviceType service accepted within ${timeoutMs}ms$more")
+                        SetupLog.w(
+                            TAG,
+                            if (repeats > 0) SafeLine.of(SetupLines.MDNS_NOTHING_ACCEPTED_REPEATS, Arg.code(service), Arg.ms(timeoutMs), Arg.count(repeats))
+                            else SafeLine.of(SetupLines.MDNS_NOTHING_ACCEPTED, Arg.code(service), Arg.ms(timeoutMs)),
+                        )
                     }
                     null
                 } else {

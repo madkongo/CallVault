@@ -11,7 +11,12 @@
 
 package com.baba.callvault
 
-import com.baba.callvault.utils.safelog.FailureText
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import android.app.Application
 import com.baba.callvault.system.storage.CutOffRescueWorker
@@ -120,11 +125,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         com.baba.callvault.integrations.adb.WirelessDebuggingRefusalLatch.attach(applicationContext)
         runCatching {
             com.baba.callvault.services.recording.SharedStatusNotice.clockStore = com.baba.callvault.services.recording.LiveClockPrefs(applicationContext)
-        }.onFailure { AppLogger.w(TAG, "Could not install the live-recording clock store: ${FailureText.describe(it)}") }
+        }.onFailure { setupFailure('w', SetupLines.APP_CLOCK_STORE_FAILED, it) }
         // The system lists app starts only from Android 15; keep our own list so a missed-call cause can tell whether
         // the app was running again after a stop (review C141). One small prefs write per main-process start.
         runCatching { com.baba.callvault.system.health.AppStartRing.record(applicationContext) }
-            .onFailure { AppLogger.w(TAG, "Could not record the app start time: ${FailureText.describe(it)}") }
+            .onFailure { setupFailure('w', SetupLines.APP_START_TIME_FAILED, it) }
 
         // The recording and error channels must exist before any app-call notice or alert uses them, including on a
         // phone that never records a phone call (review N22: a missing channel crashed every app call on a vivo).
@@ -160,8 +165,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 val keep = TranscriptionModel.entries.map { it.fileName }.toSet() +
                     SummaryModel.entries.map { it.fileName }.toSet()
                 val freed = ModelRepository.pruneOrphans(ModelRepository.modelsDir(applicationContext), keep)
-                if (freed > 0L) AppLogger.i(TAG, "Reclaimed $freed bytes of superseded model files")
-            }.onFailure { AppLogger.w(TAG, "Could not prune orphaned model files: ${FailureText.describe(it)}") }
+                if (freed > 0L) SetupLog.i(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_MODELS_RECLAIMED, Arg.bytes(freed)))
+            }.onFailure { setupFailure('w', SetupLines.APP_MODELS_PRUNE_FAILED, it) }
         }.apply { isDaemon = true; start() }
 
         // A downloaded update that was declined or never installed (about 70 MB) is dropped once it is no longer newer
@@ -170,9 +175,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // work too, and one thread fewer than a thread of its own (the threading ratchet allows none new here).
         Thread {
             runCatching { com.baba.callvault.system.updates.UpdateManager.pruneStaleDownloads(applicationContext) }
-                .onFailure { AppLogger.w(TAG, "Could not prune stale update downloads: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_DOWNLOADS_PRUNE_FAILED, it) }
             runCatching { com.baba.callvault.system.health.CrashTraceStore.saveNew(applicationContext) }
-                .onFailure { AppLogger.w(TAG, "Could not keep the native crash trace: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_CRASH_TRACE_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-update-cache-prune" }.start()
 
         // Keep or delete after the call: a reboot clears every notification and a killed process can lose
@@ -180,13 +185,13 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // This runs on every process start, boot included. Off the main thread: it reads a file per entry.
         Thread {
             runCatching { AfterCallDecision.reconcile(applicationContext) }
-                .onFailure { AppLogger.w(TAG, "Could not restore held after-call questions: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_AFTERCALL_RESTORE_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-after-call-restore" }.start()
 
         // Two maintainer test switches were removed (BabApps item 126): clear what a phone stored for them.
         Thread {
             runCatching { AppPreferences(applicationContext).clearRetiredTestSwitches() }
-                .onFailure { AppLogger.w(TAG, "Could not clear the retired test switches: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_TEST_SWITCHES_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-retired-switches" }.start()
 
         // Migration: pre-consolidation builds showed readiness from THREE sources (the transient launch
@@ -213,13 +218,13 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // been running throughout.
         Thread {
             runCatching { RecorderBackend.syncDiagnostics(applicationContext) }
-                .onFailure { AppLogger.d(TAG, "Diagnostics sync at start failed: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('d', SetupLines.APP_DIAG_SYNC_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-diag-sync" }.start()
 
         // Re-assert the "debug logging is on" reminder if the user left logging enabled across an
         // app restart, so the nudge to turn it back off survives process death.
         runCatching { DebugNotificationHelper.sync(applicationContext) }
-            .onFailure { AppLogger.w(TAG, "Debug notification sync failed: ${FailureText.describe(it)}") }
+            .onFailure { setupFailure('w', SetupLines.APP_DEBUG_NOTIF_FAILED, it) }
 
         // The phone's free space (review R2): one stat call, off the main thread; warns once when it runs low.
         // Not periodic: app start and each call start are the only moments it reads.
@@ -230,14 +235,14 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // Reconcile the daily retention sweep with the saved prefs (schedules it when retention is on,
         // cancels it when off). Idempotent; ensures the sweep persists across reinstalls/reboots.
         runCatching { RetentionScheduler.apply(applicationContext) }
-            .onFailure { AppLogger.w(TAG, "Retention scheduler apply failed: ${FailureText.describe(it)}") }
+            .onFailure { setupFailure('w', SetupLines.APP_RETENTION_FAILED, it) }
 
         // Reconcile the daily update check with the saved prefs (same idempotent pattern), then run
         // an immediate throttled check so a new release surfaces on app open, not just once a day.
         runCatching {
             UpdateScheduler.apply(applicationContext)
             UpdateScheduler.checkNowIfDue(applicationContext)
-        }.onFailure { AppLogger.w(TAG, "Update scheduler apply failed: ${FailureText.describe(it)}") }
+        }.onFailure { setupFailure('w', SetupLines.APP_UPDATE_SCHED_FAILED, it) }
 
         // Reconcile the periodic cloud sweep too. It was only ever applied when the wizard was
         // *finished*, while the cadence pref is written the moment it is tapped — so backing out of the
@@ -266,7 +271,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.transcripts.LibraryTextDeleter.atAppStart(applicationContext) }
         }
         runCatching { SyncScheduler.apply(applicationContext) }
-            .onFailure { AppLogger.w(TAG, "Sync scheduler apply failed: ${FailureText.describe(it)}") }
+            .onFailure { setupFailure('w', SetupLines.APP_SYNC_SCHED_FAILED, it) }
 
         // Release any transcript row left RUNNING by a run that no longer exists. A cancelled or
         // killed worker cannot tidy up after itself — whisper sits inside a blocking native call, so
@@ -283,14 +288,14 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                     // Each step on its own: a failure in one never skips the other. The queue's pass is prune -> release ->
                     // kick, in that order (G10 §3.7, r3 R3-1).
                     val released = runCatchingSuspend { com.baba.callvault.transcription.TranscriptionAppStart.run(applicationContext) }
-                        .getOrElse { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${FailureText.describe(it)}"); 0 }
+                        .getOrElse { setupFailure('w', SetupLines.APP_RELEASE_ROWS_FAILED, it); 0 }
                     runCatchingSuspend { com.baba.callvault.transcription.RunStore.settlePending(applicationContext) }
-                        .onFailure { AppLogger.w(TAG, "Settling pending transcript checks failed: ${it.javaClass.simpleName}") }
+                        .onFailure { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_SETTLE_FAILED, Arg.cls(it))) }
                     released
                 }
             }
-                .onSuccess { if (it > 0) AppLogger.i(TAG, "Released $it stale transcription row(s)") }
-                .onFailure { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${FailureText.describe(it)}") }
+                .onSuccess { if (it > 0) SetupLog.i(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_ROWS_RELEASED, Arg.count(it))) }
+                .onFailure { setupFailure('w', SetupLines.APP_RELEASE_ROWS_FAILED, it) }
         }.start()
 
         // The phone profile (maker, ROM, settings that decide whether calls are recorded) goes to the always-on log
@@ -307,9 +312,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // died during a call is decided and told (a prefs read; nothing when there is none).
         Thread {
             runCatching { UserStopNotice.onAppStart(applicationContext) }
-                .onFailure { AppLogger.w(TAG, "User-stop notice at start failed: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_USERSTOP_FAILED, it) }
             runCatching { com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true) }
-                .onFailure { AppLogger.w(TAG, "#469 leftover hand-off check at start failed: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_HANDOFF_CHECK_FAILED, it) }
         }.apply { isDaemon = true }.start()
 
         // If ADB was already paired, proactively bring up the persistent recorder daemon in the
@@ -329,11 +334,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             // Restoring is a no-op in a mode that still cannot do the thing, and keeps the record.
             val restored = prefs.restoreWhatModeCanDoAgain(mode)
             if (restored.isNotEmpty()) {
-                AppLogger.i(TAG, "Turned back on at start (supported in $mode): ${restored.joinToString()}")
+                SetupLog.i(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_MODE_RESTORED, Arg.code(mode), Arg.list(restored.map { Arg.code(it) }, ListSep.COMMA)))
             }
             val turnedOff = prefs.disableWhatModeCannotDo(mode)
             if (turnedOff.isNotEmpty()) {
-                AppLogger.i(TAG, "Turned off on start (unsupported in this mode or on Android ${android.os.Build.VERSION.SDK_INT}): ${turnedOff.joinToString()}")
+                SetupLog.i(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_MODE_TURNED_OFF, Arg.count(android.os.Build.VERSION.SDK_INT), Arg.list(turnedOff.map { Arg.code(it) }, ListSep.COMMA)))
             }
             // The ones the Android version rules out are said out loud, once (backlog #1) — the user chose them.
             val tooOld = turnedOff.filterNot { it.isAvailableOn(android.os.Build.VERSION.SDK_INT) }
@@ -343,7 +348,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                     tooOld.mapNotNull { capabilityLabel(it)?.let(::getString) },
                 )
             }
-        }.onFailure { AppLogger.w(TAG, "Capability reconcile failed: ${FailureText.describe(it)}") }
+        }.onFailure { setupFailure('w', SetupLines.APP_CAPABILITY_FAILED, it) }
 
         // The ring listener that lets an incoming app call be told from an outgoing one (BabApps item 113).
         // After the reconcile, so it never approves the listener for app calls the reconcile just turned off
@@ -369,12 +374,12 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // started it, and the foreground service is what keeps Android from hibernating the app. It runs in Shizuku mode too (process anchor, P1a); start() logs the decision once per change.
                 DaemonKeepAliveService.startAtAppStart(applicationContext)
             }
-        }.onFailure { AppLogger.d(TAG, "Nothing left over to clear: ${FailureText.describe(it)}") }
+        }.onFailure { setupFailure('d', SetupLines.APP_NOTHING_LEFT, it) }
 
         // Shizuku mode's Wi-Fi join watch (in the recorder): set it to match, if a recorder is already connected; a
         // recorder that connects later is armed by onDaemonReady (review N15).
         runCatching { com.baba.callvault.services.recording.WifiJoinWatch.sync(applicationContext) }
-            .onFailure { AppLogger.w(TAG, "Could not sync the Wi-Fi join watch: ${FailureText.describe(it)}") }
+            .onFailure { setupFailure('w', SetupLines.APP_WIFI_WATCH_FAILED, it) }
 
         // isPrivilegedTransportSetUp, not isAdbPaired: a Shizuku user never pairs, and gating on
         // pairing meant the app never bound Shizuku at startup — so the first call after a cold
@@ -390,7 +395,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // DaemonKeepAliveService notification — no separate notifier here, which previously
                 // produced a DUPLICATE readiness notification alongside the keep-alive one.
                 val started = runCatching { RecorderBackend.ensureRunning(applicationContext) }
-                    .onFailure { AppLogger.w(TAG, "Startup recorder-daemon warmup failed: ${FailureText.describe(it)}") }
+                    .onFailure { setupFailure('w', SetupLines.APP_WARMUP_FAILED, it) }
                     .getOrDefault(false)
                 // Clear only; never warn from here. The boot path raises the warning because nobody
                 // is looking then — but the app being open IS someone looking, and the Home status
@@ -401,7 +406,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // stopped when no call is up so its file is rescued, kept when it may be the live call's (C2, Q25).
                 if (started) {
                     runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, "app start") }
-                        .onFailure { AppLogger.e(TAG, "Orphan recorder check at start failed: ${FailureText.describe(it)}", it) }
+                        .onFailure { setupFailure('e', SetupLines.APP_ORPHAN_FAILED, it, true) }
                 }
                 ProcessScope.scope.launch {
                     SilentFailureNotifier.checkSyncHealth(applicationContext)
@@ -445,7 +450,7 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     if (AppPreferences(applicationContext).isVoipRecordingEnabled()) {
         Thread {
             runCatching { VoipCaptureController.sync(applicationContext) }
-                .onFailure { AppLogger.w("CV:CallVaultApplication", "VoIP re-arm failed: ${FailureText.describe(it)}") }
+                .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
     }
 }
@@ -457,4 +462,15 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
  */
 object ProcessScope {
     val scope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+}
+
+/** A start-up step that failed: the line is the template, the failure is its class and our first frame ([Arg.failure]); [withThrowable] also hands the exception to the debug log. */
+private fun setupFailure(level: Char, line: SetupLines, t: Throwable, withThrowable: Boolean = false) {
+    val typed = SafeLine.of(line, Arg.failure(t))
+    val cause = if (withThrowable) t else null
+    when (level) {
+        'd' -> SetupLog.d(SetupTag.CALLVAULT_APPLICATION, typed, cause)
+        'e' -> SetupLog.e(SetupTag.CALLVAULT_APPLICATION, typed, cause)
+        else -> SetupLog.w(SetupTag.CALLVAULT_APPLICATION, typed, cause)
+    }
 }
