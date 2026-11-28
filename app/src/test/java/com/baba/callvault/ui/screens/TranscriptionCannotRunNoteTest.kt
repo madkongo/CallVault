@@ -44,8 +44,10 @@ class TranscriptionCannotRunNoteTest {
     @Test
     fun `the mode note reads the cause off the main thread and shows it`() {
         val note = SourceBlock.after("ui/screens/SettingsTranscriptionSection.kt", Regex("""fun TranscriptionModeNote\("""))
-        assertTrue("the note does not ask whether transcription can run", note.contains("TranscriptionCanRun.blocker("))
-        assertTrue("the cause is not read on IO", note.contains("Dispatchers.IO"))
-        assertTrue("the note never shows the warning", note.contains("transcriptionCannotRunNoteRes("))
+        assertTrue("the note does not show the live warning", note.contains("TranscriptionCannotRunNote.flow("))
+        val live = SourceBlock.file("ui/screens/TranscriptionCannotRunNote.kt")
+        assertTrue("the live note does not ask whether transcription can run", live.contains("TranscriptionCanRun.blocker("))
+        assertTrue("the cause is not read on IO", live.contains("Dispatchers.IO"))
+        assertTrue("the live note never applies the rule", live.contains("transcriptionCannotRunNoteRes("))
     }
 }

@@ -28,6 +28,7 @@ import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.transcription.model.TranscriptionModelOffer
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.baba.callvault.transcription.TranscriptionLanguageChoice
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.ui.common.TranscriptionLabels
@@ -214,16 +215,13 @@ internal fun TranscriptionModeNote(preferences: AppPreferences, updateTrigger: I
     )
     // G10-F r2 (G-M1): automatic transcription that cannot run no longer keeps calls on the phone, so the user is told here,
     // where the mode is chosen. The engine check reads a file and the key store: off the main thread.
+    // Live (r3, R2-M1): read again when the model's download or import work changes and when the screen resumes, so a model that
+    // finishes installing, or a key set up elsewhere, clears it without leaving the screen.
     val context = LocalContext.current
-    val warning by androidx.compose.runtime.produceState<Int?>(null, updateTrigger, mode) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            transcriptionCannotRunNoteRes(
-                com.baba.callvault.transcription.TranscriptionCanRun.blocker(context),
-                preferences.getStorageTarget(),
-                mode,
-            )
-        }
-    }
+    val resumes = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { resumes.tryEmit(Unit) }
+    val warning by remember(updateTrigger, mode) { TranscriptionCannotRunNote.flow(context, resumes) }
+        .collectAsStateWithLifecycle(initialValue = null)
     warning?.let {
         androidx.compose.material3.Text(
             text = stringResource(it),
