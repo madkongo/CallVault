@@ -76,7 +76,8 @@ class CallEndLogTest {
             "20261110_101010.000+0200_in_Some Person.ogg", 11_700_000L, 4321L, IllegalStateException("db closed"),
         )
         assertTrue(line, line.contains("FAILED"))
-        assertTrue(line, line.endsWith("IllegalStateException")) // G12-B r2: class only, never the message
+        assertTrue(line, line.contains("IllegalStateException (at ")) // G12-B r3: class and our frame, never the message
+        assertFalse(line, line.contains("db closed"))
         assertTrue(line, line.contains("elapsed=4321ms"))
         assertTrue(line, line.contains("size=11700000"))
         assertFalse(line, line.contains("Person"))
@@ -115,7 +116,8 @@ class CallEndLogTest {
             adbd = "STOPPED",
         )
         assertTrue(line, line.startsWith("call start FAILED"))
-        assertTrue(line, line.contains("call start FAILED: IllegalStateException recorderConnected")) // G12-B r2: class only
+        assertTrue(line, line.contains("call start FAILED: IllegalStateException (at ")) // G12-B r3: class and our frame
+        assertFalse(line, line.contains("Neither the recorder daemon"))
         assertTrue(line, line.contains("recorderConnected=false"))
         assertTrue(line, line.contains("adbd=STOPPED"))
         assertFalse(line, line.contains("\n"))

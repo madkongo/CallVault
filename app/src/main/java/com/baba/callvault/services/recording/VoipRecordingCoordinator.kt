@@ -468,7 +468,7 @@ object VoipRecordingCoordinator {
                 android.os.SystemClock.elapsedRealtime()
             }
         }.onFailure {
-            CallEndLog.record(context, "app call: no recorder death watch (could not read the recorder binder: ${it.message}); a recorder death mid-call will not be told")
+            CallEndLog.record(context, "app call: no recorder death watch (could not read the recorder binder: ${CallEndLog.describe(it)}); a recorder death mid-call will not be told")
         }.getOrNull()?.also { w ->
             AppLogger.i(TAG, "Recorder death watch linked=${w.linked}")
             w.linkFailure?.let {

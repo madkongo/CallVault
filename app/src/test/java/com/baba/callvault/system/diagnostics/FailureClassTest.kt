@@ -9,6 +9,8 @@
 package com.baba.callvault.system.diagnostics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -26,8 +28,35 @@ class FailureClassTest {
         assertEquals("IOException (errno 28 ENOSPC)", CallEndLog.describe(full))
         val wrapped = IllegalStateException("copy of Dana's call", FileNotFoundException("/x/Dana.ogg: open failed: EACCES (Permission denied)"))
         assertEquals("IllegalStateException (errno 13 EACCES)", CallEndLog.failureClass(wrapped))
-        assertEquals("IllegalStateException", CallEndLog.describe(IllegalStateException("Dana Cohen 0544557278")))
+        // Round 3: not an I/O failure, so describe() gives our first frame instead of the message.
+        val ours = CallEndLog.describe(IllegalStateException("Dana Cohen 0544557278"))
+        assertTrue(ours, ours.startsWith("IllegalStateException (at FailureClassTest.theClassAndTheErrnoOnly:"))
+        assertFalse(ours, ours.contains("Dana") || ours.contains("0544557278"))
         // A word that only looks like an errno is not one.
         assertEquals("IOException", CallEndLog.failureClass(IOException("EDANA happened")))
+    }
+
+    /** Round 3 (G R2-M2): a linkage failure names what was missing only when it is a known class; never the message. */
+    @Test
+    fun aLinkageFailureNamesAKnownMissingClassOnly() {
+        val known = CallEndLog.describe(NoClassDefFoundError("Failed resolution of: Landroid/media/AudioManager\$OnModeChangedListener;"))
+        assertTrue(known, known.startsWith("NoClassDefFoundError (android.media.AudioManager\$OnModeChangedListener, at FailureClassTest."))
+        val unknown = CallEndLog.describe(UnsatisfiedLinkError("dlopen failed: library \"libDanaCohen.so\" not found"))
+        assertTrue(unknown, unknown.startsWith("UnsatisfiedLinkError ([name], at "))
+        assertFalse(unknown, unknown.contains("Dana"))
+        // An I/O failure keeps the class and errno only.
+        assertEquals("IOException (errno 13 EACCES)", CallEndLog.describe(IOException("open /x/Dana.ogg failed: EACCES")))
+    }
+
+    /** Round 3: a platform failure (thrown in android.media) still says where in OUR code it surfaced. */
+    @Test
+    fun aPlatformFailureSaysWhereInOurCode() {
+        val t = IllegalStateException("stop() called on an uninitialized AudioRecord").apply {
+            stackTrace = arrayOf(
+                StackTraceElement("android.media.AudioRecord", "stop", "AudioRecord.java", 1200),
+                StackTraceElement("com.baba.callvault.server.OrphanRecorderSession", "stopNow", "OrphanRecorderSession.kt", 189),
+            )
+        }
+        assertEquals("IllegalStateException (at OrphanRecorderSession.stopNow:189)", CallEndLog.describe(t))
     }
 }

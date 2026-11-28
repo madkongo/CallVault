@@ -58,11 +58,39 @@ object CallEndLog {
     private const val LOCAL_STAMP_CHARS = 19
 
     /**
-     * How a failure reads in an always-on line: its class, and the errno it carries when there is one
-     * ([failureClass]). Never its message (G12-B round 2, review S-M3): a message holds paths, file names and, through
-     * them, contacts, and the redactor cannot find a name it is not told about.
+     * How a failure reads in an always-on line (G12-B round 3, review G R2-M2), never with its message, which holds
+     * paths, file names and through them contacts:
+     * - an I/O, SAF or permission failure (an IOException or SecurityException in its chain): the class and the errno it
+     *   carries ([failureClass]);
+     * - anything else: the class and OUR first stack frame, `Class.method:line` (where in CallVault it failed);
+     * - a LinkageError or ClassNotFoundException also names what was missing, only when it is a platform, library or our
+     *   own class (`android.`, `androidx.`, `java.`, `javax.`, `kotlin.`, `kotlinx.`, `dalvik.`, `com.google.`,
+     *   `com.baba.`), else `[name]`.
      */
-    fun describe(failure: Throwable): String = failureClass(failure)
+    fun describe(failure: Throwable): String {
+        val cls = failure.javaClass.simpleName
+        if (causes(failure).any { it is java.io.IOException || it is SecurityException }) return failureClass(failure)
+        val parts = listOfNotNull(missingName(failure), ourFrame(failure)?.let { "at $it" })
+        return if (parts.isEmpty()) cls else "$cls (${parts.joinToString(", ")})"
+    }
+
+    private fun causes(t: Throwable): Sequence<Throwable> = generateSequence(t) { it.cause }.take(MAX_CAUSES)
+
+    /** The first frame in our own code, in the failure or its causes: `Class.method:line`. */
+    internal fun ourFrame(failure: Throwable): String? = causes(failure).flatMap { it.stackTrace.asSequence() }
+        .firstOrNull { it.className.startsWith(OUR_CODE) }
+        ?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+
+    /** The missing class or member of a linkage failure, when it is a known one; `[name]` for anything else. */
+    private fun missingName(failure: Throwable): String? {
+        if (failure !is LinkageError && failure !is ClassNotFoundException) return null
+        val msg = failure.message ?: return null
+        val found = KNOWN_CLASS.find(msg)?.value?.removePrefix("L")?.removeSuffix(";")?.replace('/', '.')
+        return found ?: "[name]"
+    }
+
+    private const val OUR_CODE = "com.baba."
+    private val KNOWN_CLASS = Regex("""L?(?:android|androidx|java|javax|kotlin|kotlinx|dalvik|com[./]google|com[./]baba)[./][A-Za-z0-9_$./]{1,160}""")
 
     /**
      * `IOException (errno 28 ENOSPC)`: the class, and the first errno name found in the failure's chain from a fixed set

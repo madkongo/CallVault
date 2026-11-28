@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -21,11 +22,9 @@ class UnavailablePartLogTest {
 
     @Test
     fun `the line names the part and the error`() {
-        assertEquals(
-            // G12-B r2: an always-on failure is its class (and errno), never its message.
-            "app-call detection unavailable: NoClassDefFoundError",
-            UnavailablePartLog.line("App-call detection", failure),
-        )
+        // G12-B r3: the class, the missing platform class (a known prefix only) and our first frame; never the message.
+        val line = UnavailablePartLog.line("App-call detection", failure)
+        assertTrue(line, line.startsWith("app-call detection unavailable: NoClassDefFoundError (android.media.AudioManager\$OnModeChangedListener, at "))
     }
 
     @Test
