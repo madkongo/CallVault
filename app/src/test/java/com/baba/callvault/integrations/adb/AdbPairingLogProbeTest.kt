@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,7 +86,13 @@ class AdbPairingLogProbeTest {
     fun `the code is named by its length only, and the only address is loopback`() {
         val text = Scanner.statements(file.readText()).joinToString("\n")
         assertTrue(text, text.contains("code.length"))
-        assertTrue(text, text.contains("to 127.0.0.1:\$port"))
+        // SJ1: the line is a typed template now; its fixed text holds the loopback address, and the port is the only argument for it.
+        assertTrue(text, text.contains("SetupLines.PAIR_CODE_SUBMITTED, Arg.count(code.length), Arg.port(port)"))
+        assertTrue(SetupLines.PAIR_CODE_SUBMITTED.text, SetupLines.PAIR_CODE_SUBMITTED.text.contains("to 127.0.0.1:{}"))
+        // No other template of this file's lines names an address.
+        val addresses = Regex("""\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}""")
+        val pairing = SetupLines.entries.filter { it.name.startsWith("PAIR_") }
+        assertEquals("only the code line names an address", listOf("PAIR_CODE_SUBMITTED"), pairing.filter { addresses.containsMatchIn(it.text) }.map { it.name })
     }
 
     @Test
@@ -111,6 +118,8 @@ class AdbPairingLogProbeTest {
             """AppLogger.i(TAG, "Pairing code submitted (${'$'}{code.length} chars) to 127.0.0.1:${'$'}port at +${'$'}{sinceCreateMs()}ms")""",
             """AppLogger.i(TAG, "ADB pairing succeeded on port ${'$'}port")""",
             """AppLogger.e(TAG, "startForeground failed", it)""",
+            """SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_CODE_SUBMITTED, Arg.count(code.length), Arg.port(port), Arg.ms(sinceCreateMs())))""",
+            """SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_SUCCEEDED, Arg.port(port)))""",
         )
         for (sample in allowed) {
             val found = Scanner.statements(sample).flatMap { Scanner.problems(it) }
