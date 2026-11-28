@@ -71,9 +71,13 @@ object CallEndLog {
         CallEndLines.CAPTURE_PATH,
         Arg.line(SafeLine.of(CAPTURE_PATHS[path] ?: CallEndLines.CAPTURE_PATH_OTHER)),
         closed(PrivilegedMode.entries.firstOrNull { it.name == mode }),
-        closed(ScrcpyAudioSource.entries.firstOrNull { it.cliKey == source }),
+        if (source == SOURCE_VOIP) Arg.line(SafeLine.of(CallEndLines.SOURCE_VOIP))
+        else closed(ScrcpyAudioSource.entries.firstOrNull { it.cliKey == source }),
         closed(ScrcpyAudioCodec.entries.firstOrNull { it.cliKey == codec }),
     )
+
+    /** A VoIP call has no scrcpy source: the coordinator names it `voip` and the line prints it as before. */
+    private const val SOURCE_VOIP = "voip"
 
     private fun closed(value: Enum<*>?): Arg = if (value != null) Arg.code(value) else Arg.line(SafeLine.of(CallEndLines.UNREAD_VALUE))
 

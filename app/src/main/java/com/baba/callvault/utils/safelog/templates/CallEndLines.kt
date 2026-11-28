@@ -26,6 +26,7 @@ enum class CallEndLines(override val text: String) : LogTemplate {
     CAPTURE_PATH_VOIP_DAEMON("VoIP (daemon startVoipRecording)"),
     CAPTURE_PATH_OTHER("<path>"),
     UNREAD_VALUE("?"),
+    SOURCE_VOIP("voip"),
     SHARE_IMPORT_PROVIDER_UNREADABLE("share import: provider unreadable"),
     PROVIDER_MORE_REFUSED("recorder provider: more refused callers"),
     PROVIDER_REFUSED_APP_KNOWN("recorder provider: refused a call from another app (known method) ×{}"),
