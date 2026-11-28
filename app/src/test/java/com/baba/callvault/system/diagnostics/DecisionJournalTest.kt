@@ -1,0 +1,130 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.diagnostics
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.system.diagnostics.battery.BatteryUseCollector
+import com.baba.callvault.utils.AppLogger
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * G12-A1 (design §2.1, §9 DecisionJournalTest): `CallEndLog.decision` writes both the shared file and `call_decisions.txt`; the
+ * decisions file's 256 KB trim runs on `cv-always-on` and keeps whole lines; the report prints it first among the always-on log
+ * sections, in event-time order, and says so when it is empty.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class DecisionJournalTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val decisions get() = File(app.filesDir, "call_decisions.txt")
+    private val shared get() = File(app.filesDir, "usb_debugging_events.txt")
+
+    @Before
+    fun setUp() {
+        AlwaysOnWriter.resetForTest()
+        decisions.delete()
+        shared.delete()
+        AlwaysOnFile.lastTrimThreadForTest = null
+    }
+
+    @After
+    fun tearDown() {
+        AlwaysOnWriter.resetForTest()
+        decisions.delete()
+        shared.delete()
+    }
+
+    @Test
+    fun `a decision reaches both files, a record only the shared one`() {
+        CallEndLog.decision(app, "phone call decision: OFFER (auto-record off for this direction; recorded only if Record is tapped)")
+        CallEndLog.record(app, "capture route: asked=x actual=direct")
+        val journal = CallDecisionJournal.readForReport(app).orEmpty()
+        val events = UsbDebuggingEvents.readForReport(app).orEmpty()
+        assertTrue(journal, journal.contains(" phone call decision: OFFER (auto-record off"))
+        assertFalse("no shared-file prefix in the decisions file", journal.contains("call: "))
+        assertFalse("only decisions in the decisions file", journal.contains("capture route"))
+        assertTrue(events, events.contains("call: phone call decision: OFFER"))
+        assertTrue(events, events.contains("call: capture route"))
+    }
+
+    @Test
+    fun `both files carry the same event time`() {
+        CallEndLog.decision(app, "phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer)")
+        val journalStamp = CallDecisionJournal.readForReport(app).orEmpty().take(23)
+        val eventStamp = UsbDebuggingEvents.readForReport(app).orEmpty().lines().first { it.contains("unanswered") }.take(23)
+        assertEquals(journalStamp, eventStamp)
+    }
+
+    @Test
+    fun `the 256 KB trim runs on cv-always-on and keeps whole lines`() {
+        decisions.writeText((1..3_000).joinToString("") { "2026-11-20 10:00:00.000 phone call decision: old $it ${"y".repeat(80)}\n" })
+        val appender = Thread { CallEndLog.decision(app, "phone call decision: the newest") }.apply { start() }
+        appender.join()
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (decisions.length() > 256 * 1024 && System.nanoTime() < deadline) Thread.sleep(5)
+
+        assertTrue("trimmed under the cap: ${decisions.length()}", decisions.length() <= 256 * 1024)
+        assertEquals(AlwaysOnWriter.THREAD_NAME, AlwaysOnFile.lastTrimThreadForTest)
+        val lines = decisions.readLines().filter { it.isNotEmpty() }
+        assertTrue(lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} phone call decision: """).containsMatchIn(it) })
+        assertTrue(lines.last().endsWith("phone call decision: the newest"))
+    }
+
+    private fun report(): String = runBlocking {
+        AppLogger.buildShareableReport(app) {
+            BatteryUseCollector.section(BatteryUseCollector.Fetched(null, "not read in this test"), "com.baba.callvault", 10234, null)
+        }
+    }!!.readText()
+
+    @Test
+    fun `the report prints the decisions first among the always-on log sections, by event time`() {
+        // Out of order in the file, as a posted main-thread line and an off-main one can be (review L2).
+        decisions.writeText(
+            "2026-11-20 10:00:05.000 phone call outcome: later line\n" +
+                "2026-11-20 10:00:01.000 phone call decision: earlier line\n",
+        )
+        shared.writeText("2026-11-20 10:00:03.000 event: a transport line\n2026-11-20 10:00:02.000 event: an older transport line\n")
+        val text = report()
+        val heading = text.indexOf("--- Call decisions and settings changes (always on) ---")
+        assertTrue(text, heading >= 0)
+        assertTrue("before the setup journal and the shared file", heading < text.indexOf("--- USB debugging switched off (always on) ---"))
+        assertTrue("sorted by event time", text.indexOf("earlier line", heading) < text.indexOf("later line", heading))
+        val usb = text.indexOf("--- USB debugging switched off (always on) ---")
+        assertTrue("the shared section is sorted too", text.indexOf("an older transport line", usb) < text.indexOf("a transport line", usb))
+        assertTrue("the writer's counters are in the header", text.contains("Always-on writer: restarts="))
+    }
+
+    @Test
+    fun `an empty decisions file is said, not left out`() {
+        assertNull(CallDecisionJournal.readForReport(app))
+        assertTrue(report().contains("--- Call decisions and settings changes (always on): no lines yet ---"))
+    }
+
+    @Test
+    fun `a stack trace stays with its entry when sorted`() {
+        val sorted = AppLogger.byEventTime(
+            "2026-11-20 10:00:02.000 second\n2026-11-20 10:00:01.000 first\n\tat a.B.c(B.kt:1)\n",
+        )
+        assertEquals("2026-11-20 10:00:01.000 first\n\tat a.B.c(B.kt:1)\n2026-11-20 10:00:02.000 second", sorted)
+    }
+}

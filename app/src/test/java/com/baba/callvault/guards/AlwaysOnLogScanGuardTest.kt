@@ -30,7 +30,7 @@ class AlwaysOnLogScanGuardTest {
          * DriveCopyJournal, TransportTimeline or UsbDebuggingEvents); a declaration (`fun journal(`) carries no template.
          */
         const val ALWAYS_ON_SINKS =
-            """CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
+            """CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
         val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
 
         /** A class name, which names code, never a person: `t.javaClass.simpleName`, `Foo::class.simpleName`. */
@@ -86,7 +86,7 @@ class AlwaysOnLogScanGuardTest {
      * must leave the file. BabApps #484 sweeps them to 0.
      */
     object Scanner {
-        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
+        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
         private val contextArg = Regex("""^(?:context|ctx|app|appContext|applicationContext|this|it\.context|requireContext\(\)|context\.applicationContext|this@\w+)$""")
         private val namedArg = Regex("""^[A-Za-z_]\w*\s*=(?!=)""")
         private val badName = Regex("""^(?:e|it|t|file|rec|entry|error|ex|throwable)$""")
@@ -144,7 +144,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         private const val BASE_SINKS =
-            """\b(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
+            """\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
 
         val derived: Sinks by lazy { derive(GuardKit.mainSources()) }
 
@@ -610,6 +610,23 @@ class AlwaysOnLogScanGuardTest {
             "Application.getProcessName()" to "our own process name (com.baba.callvault[:drive])",
             "workerStopReason()" to "WorkManager's stop reason, an Int code",
             "msg.what" to "a Message's what, an Int code of DriveCopyProtocol",
+            // G12-A1 (BabApps #442). Typed builders whose every rendered value is an enum, a number, a Boolean or a literal.
+            "CarrierDecision.line(code, direction, callAt, settings, rule)" to
+                "CarrierDecision.line: Code (enum: word, key, why literals), RecordingDirection (enum -> in/out/?), callAt (Long), " +
+                "Settings (a data class of Boolean?, Int? and IgnoreContactsMode? fields only, rendered as on/off/?, numbers, enum " +
+                "names and list COUNTS), Rule (enum: the AutoRecord.RULE_* literals or 'another rule'); no String input at all",
+            "VoipOutcome.line(VoipOutcome.Reason.MASTER_SWITCH_OFF, null, null)" to
+                "VoipOutcome.line with an enum reason outside NAMES_APP and null sizes: the kind word, the reason name and its why " +
+                "literal, and '?' twice; no app, no number",
+            "VoipOutcome.line(VoipOutcome.Reason.VOIP_SWITCHED_OFF, null, null)" to
+                "VoipOutcome.line with an enum reason outside NAMES_APP and null sizes: the kind word, the reason name and its why " +
+                "literal, and '?' twice; no app, no number",
+            "capturePathName()" to
+                "AudioRecordingEngine.capturePathName -> CallEndLog.capturePathName: one of five string literals chosen by Booleans",
+            "RouteRead.of(lastDiagnostics)" to
+                "RouteRead.of: one of fixed literals, or 'scrcpy (direct failed: <Class>)' where <Class> must match a plain " +
+                "identifier (letters, digits, _ and dollar, at most 64) (an exception class name, code), plus '(+n more)' with a count; the " +
+                "recorder's message is never printed",
             "ConnectPortFinder.lastOutcome" to "built in ConnectPortFinder from fixed text, port numbers, counts, an enum and the raw init.svc.mdnsd system property (a service state such as running/stopped): no person (round 4, S-L8)",
         )
     }
@@ -738,6 +755,16 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(0, Scanner.scan("enum class Mode { A }\nfun f(mode: Mode) { CallEndLog.record(ctx, \"mode ${'$'}mode\") }").size)
         assertEquals(1, Scanner.scan("""CallEndLog.record(ctx, "mode ${'$'}mode")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "x ${'$'}{it.message}")""").size)
+    }
+
+    /** G12-A1: the decisions sink and its journal are scanned like record; a moved line keeps its fingerprint (the expression). */
+    @Test
+    fun theDecisionSinksAreScanned() {
+        assertEquals(1, Scanner.scan("""CallEndLog.decision(ctx, "from ${'$'}contactName")""").size)
+        assertEquals(1, Scanner.scan("""CallDecisionJournal.record(ctx, "failed: ${'$'}{it.message}")""").size)
+        assertEquals(0, Scanner.scan("""CallEndLog.decision(ctx, "phone call outcome: DISCARDED ${'$'}{CallEndLog.safeName(name)}")""").size)
+        assertEquals(1, IdentifierScanner.scan("""CallEndLog.decision(ctx, "ap ${'$'}{wifi.ssid}")""").size)
+        assertEquals(1, MeasurementScanner.scan("""CallEndLog.decision(ctx, "size=${'$'}contact")""").size)
     }
 
     /** The G14 carry: the Drive journal and its local wrappers are always-on sinks; a class name passes, a name does not. */
