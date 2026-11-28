@@ -12,6 +12,7 @@ import android.content.Context
 import android.os.Looper
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
+import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.asExecutor
 
 /**
@@ -20,6 +21,13 @@ import kotlinx.coroutines.asExecutor
  * is said from the main-thread bind callback, and the file append must not run there.
  */
 internal object SwitchLog {
+    fun line(context: Context, line: SafeLine) {
+        val write = Runnable { runCatching { TransportTimeline.event(context, line) } }
+        if (Looper.myLooper() == Looper.getMainLooper()) Dispatchers.IO.asExecutor().execute(write) else write.run()
+        AppLogger.i("CV:ModeSwitch", line.render())
+    }
+
+
     fun line(context: Context, text: String) {
         val write = Runnable { runCatching { TransportTimeline.event(context, text) } }
         if (Looper.myLooper() == Looper.getMainLooper()) Dispatchers.IO.asExecutor().execute(write) else write.run()

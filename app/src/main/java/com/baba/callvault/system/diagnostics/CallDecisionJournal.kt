@@ -9,6 +9,7 @@
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.SafeLine
 
 /**
  * The always-on decisions file, `filesDir/call_decisions.txt` (G12-A1, design §2.1, BabApps #442): only the rare lines that
@@ -32,6 +33,9 @@ object CallDecisionJournal {
 
     /** One line at [atMs]; cleaned by [AlwaysOnRedactor.clean] before the file's lock, on the thread that writes. */
     fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
+
+    /** One [SafeLine] at [atMs]; built, cleaned and written on the thread that writes (design §3.1). */
+    fun record(context: Context, line: SafeLine, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
 
     /** The file, after a bounded flush of everything still queued. */
     fun readForReport(context: Context): String? = alwaysOnFile.readForReport(context)

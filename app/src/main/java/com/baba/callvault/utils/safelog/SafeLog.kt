@@ -25,9 +25,13 @@ import kotlin.reflect.KClass
  */
 class SafeLine private constructor(val template: LogTemplate, private val args: List<Arg>) {
 
-    private val rendered: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    private val renderedText = lazy(LazyThreadSafetyMode.PUBLICATION) {
         TemplateText.render(template.text, args.map { it.render() })
     }
+    private val rendered: String get() = renderedText.value
+
+    /** Whether the text has been built yet: a line posted to the writer is built there, not on the caller's thread (design §3.1). */
+    internal val isRendered: Boolean get() = renderedText.isInitialized()
 
     /**
      * One pass over the template's text: each `{}` takes the next argument's text verbatim (never scanned again, so an

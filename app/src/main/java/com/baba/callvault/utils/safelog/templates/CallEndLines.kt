@@ -9,6 +9,9 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class CallEndLines(override val text: String) : LogTemplate {
+    CALL_LINE("call: {}"),
+    PROBE_START("end-of-call duration probe start ({}): {}"),
+    PROBE_END("end-of-call duration probe end ({}): {} elapsed={}ms result={}ms"),
     ;
     override val area get() = "CALL_END"
 }

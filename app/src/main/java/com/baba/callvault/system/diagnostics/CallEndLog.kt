@@ -12,6 +12,9 @@ import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 
 /**
  * An always-on record of what happens to a recording at the end of a call, written whether or not debug
@@ -211,6 +214,44 @@ object CallEndLog {
             UsbDebuggingEvents.record(context, "call: $safe", at)
             AppLogger.i(TAG, safe)
         }
+    }
+
+    /**
+     * Writes [line] to the always-on file and to the ordinary log, as one line (BabApps #484, F0b). Never throws. On the main
+     * thread the file write is posted to `cv-always-on` with this moment's time, so a call's start never waits on a file.
+     */
+    fun record(context: Context, line: SafeLine) {
+        write(context, line, System.currentTimeMillis())
+    }
+
+    /** A call decision or outcome as a [SafeLine]: the shared file and the decisions file, with one event time. */
+    fun decision(context: Context, line: SafeLine) {
+        val at = System.currentTimeMillis()
+        write(context, line, at)
+        runCatching { CallDecisionJournal.record(context, line, at) }
+    }
+
+    private fun write(context: Context, line: SafeLine, at: Long) {
+        runCatching {
+            UsbDebuggingEvents.record(context, SafeLine.of(CallEndLines.CALL_LINE, Arg.line(line)), at)
+            AppLogger.i(TAG, singleLine(line.render()))
+        }
+    }
+
+    /** The end-of-call duration probe is about to start; [path] names the capture path (an enum of ours through [Arg.code]). */
+    fun probeStart(path: Arg, name: String): SafeLine = SafeLine.of(CallEndLines.PROBE_START, path, Arg.recording(name))
+
+    /** The end-of-call duration probe ended. A result of 0 means the container declared no duration, or the read failed. */
+    fun probeEnd(path: Arg, name: String, elapsedMs: Long, durationMs: Long): SafeLine =
+        SafeLine.of(CallEndLines.PROBE_END, path, Arg.recording(name), Arg.ms(elapsedMs), Arg.ms(durationMs))
+
+    /** [timedProbe] as a [SafeLine]: the recording's name goes through [Arg.recording] inside, so it can never print a person. */
+    inline fun timedProbe(context: Context, path: Arg, name: String, block: () -> Long): Long {
+        record(context, probeStart(path, name))
+        val t0 = SystemClock.elapsedRealtime()
+        val result = block()
+        record(context, probeEnd(path, name, SystemClock.elapsedRealtime() - t0, result))
+        return result
     }
 
     /** Runs [block], the end-of-call duration probe, with a start and an end line around it. */

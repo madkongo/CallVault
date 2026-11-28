@@ -12,6 +12,9 @@ import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 import android.os.PowerManager
 
 /**
@@ -84,6 +87,9 @@ object TransportTimeline {
             usbState = AdbShell.systemPropertyForReport("sys.usb.state"),
         ),
     )
+
+    /** [event] for a [SafeLine]: `event: <line>`, the same bytes as the String form. */
+    fun event(context: Context, line: SafeLine) = UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.EVENT, Arg.line(line)))
 
     /** A one-off event: a death, a relaunch and its outcome, a decision not to try. */
     fun event(context: Context, text: String) = UsbDebuggingEvents.record(context, "event: $text")

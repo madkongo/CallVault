@@ -9,6 +9,7 @@
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
 import java.io.RandomAccessFile
 import java.time.Instant
@@ -55,6 +56,15 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
     }
 
     /**
+     * [record] for a [SafeLine] (BabApps #484, F0b): posted unbuilt from the main thread and built on `cv-always-on`. A line is one
+     * entry: its line breaks become spaces when it is written.
+     */
+    fun record(context: Context, line: SafeLine, atMs: Long) {
+        AlwaysOnWriter.crashContext = context.applicationContext ?: context
+        runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, CallEndLog.singleLine(l)) }, line, lane) }
+    }
+
+    /**
      * The file's text after a bounded flush of the writer, or null when it is absent, empty or unreadable: its entries in the order
      * of their events' epoch times (round 2 L5), each line in the usual `yyyy-MM-dd HH:mm:ss.SSS text` form.
      */
@@ -71,7 +81,7 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
         if (!lockWithinFlush()) {
             // A flush (the crash handler's, a reader's) ran out of time on this file's lock: the line goes back to the writer,
             // which waits as long as it takes (round 2, Kotlin LOW2). Its time is kept; the report sorts by it.
-            AlwaysOnWriter.post(atMs, { at, l -> appendNow(context, at, l) }, raw, lane)
+            AlwaysOnWriter.repost(atMs, { at, l -> appendNow(context, at, l) }, raw, lane)
             return
         }
         val over = try {
