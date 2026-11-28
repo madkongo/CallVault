@@ -55,13 +55,76 @@ object AppStopHistory {
     data class ExitRecord(val atMillis: Long, val reason: Int, val description: String?, val pid: Int = 0)
 
     /**
-     * Whether an exit is the user stopping the app: Active apps -> Stop, or Settings -> Force stop. Both are
-     * USER_REQUESTED with "stop" in the description. Swiping the app out of Recents is also USER_REQUESTED but
-     * never says "stop", and does not end the recorder's host, so it is not counted.
+     * What a USER_REQUESTED exit was, read from the reason Android wrote into its description (BabApps #447,
+     * design W3-G17 §4.2). G07-D maps exits by these names; keep them.
      */
-    fun isUserStop(exit: ExitRecord): Boolean =
-        exit.reason == ApplicationExitInfo.REASON_USER_REQUESTED &&
-            exit.description?.contains("stop", ignoreCase = true) == true
+    enum class ExitClass {
+        /** No description at all. Not a user stop. */
+        NO_TEXT,
+
+        /** No "stop" in the text: a swipe out of Recents ("remove task"). Not a user stop. */
+        CLOSED,
+
+        /** Active apps -> Stop ("fully stop <pkg>/0 by user request") or Force stop / `am force-stop` ("... due to from pid N"). */
+        USER_STOP,
+
+        /** Android 11-13: the package manager's kill during an update ("stop <pkg> due to installPackageLI"). Not a user stop. */
+        APP_UPDATE,
+
+        /** The package manager's other kills (enable/disable, move, profile clear, hide ...). Not a user stop. */
+        PACKAGE_CHANGE,
+
+        /** "stop" with a reason we do not know (an OEM text, a future AOSP one). Counted as a user stop, as before. */
+        UNKNOWN_STOP,
+    }
+
+    private const val UPDATE_REASON = "installPackageLI"
+    private const val HIDING_REASON = "hiding pkg"
+    private val PACKAGE_CHANGE_REASONS = setOf(
+        "setEnabledSetting", "movePackageInternal", "clearApplicationProfileData", "loadPrivatePackagesInner", "deletePackageX",
+    )
+
+    /**
+     * The class of a USER_REQUESTED exit, or null for any other exit reason. Whether the text says "stop" is read on
+     * the whole description, as before; the forms are matched after a leading "[...] " tag (Android 16 writes
+     * "[STOP APP] ..." and "[FORCE STOP] ..."). Anything with "stop" that is not a known form stays a user stop
+     * ([ExitClass.UNKNOWN_STOP]): hiding the user's own stop would lose calls without a word (item 115).
+     */
+    fun classify(exit: ExitRecord): ExitClass? {
+        if (exit.reason != ApplicationExitInfo.REASON_USER_REQUESTED) return null
+        val description = exit.description ?: return ExitClass.NO_TEXT
+        if (!description.contains("stop", ignoreCase = true)) return ExitClass.CLOSED
+        val text = withoutTag(description)
+        if (text.startsWith("fully stop ") && text.endsWith(" by user request")) return ExitClass.USER_STOP
+        val reason = stopReason(text)
+        return when {
+            reason.startsWith("from pid ") -> ExitClass.USER_STOP
+            reason == UPDATE_REASON -> ExitClass.APP_UPDATE
+            reason in PACKAGE_CHANGE_REASONS || reason == HIDING_REASON || reason.startsWith("$HIDING_REASON ") -> ExitClass.PACKAGE_CHANGE
+            else -> ExitClass.UNKNOWN_STOP
+        }
+    }
+
+    /**
+     * Whether an exit is the user stopping the app: Active apps -> Stop, or Settings -> Force stop, plus any stop
+     * text we do not recognise. An update's or another package-manager kill is not (BabApps #447). Swiping the app
+     * out of Recents never says "stop", and does not end the recorder's host, so it is not counted.
+     */
+    fun isUserStop(exit: ExitRecord): Boolean = when (classify(exit)) {
+        ExitClass.USER_STOP, ExitClass.UNKNOWN_STOP -> true
+        else -> false
+    }
+
+    /** [description] without a leading "[...] " tag. */
+    private fun withoutTag(description: String): String {
+        val text = description.trim()
+        if (!text.startsWith("[")) return text
+        val end = text.indexOf("] ")
+        return if (end < 0) text else text.substring(end + 2).trim()
+    }
+
+    /** The text after " due to ", trimmed, or "" when there is none. */
+    private fun stopReason(text: String): String = text.substringAfter(" due to ", missingDelimiterValue = "").trim()
 
     /** The newest user stop, or null. */
     fun latestUserStop(exits: List<ExitRecord>): ExitRecord? = exits.filter(::isUserStop).maxByOrNull { it.atMillis }

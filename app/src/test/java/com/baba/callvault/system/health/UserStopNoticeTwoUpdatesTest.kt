@@ -1,0 +1,113 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.health
+
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.app.NotificationManager
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.RecordingState
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowActivityManager
+
+/**
+ * BabApps #447 (#289, N2-099, F4-3), through the real app-start wiring: on Android 11-13 an update's kill is
+ * USER_REQUESTED "stop <pkg> due to installPackageLI". The 2-minute window around the CURRENT install time hides only
+ * the newest update's kill; an earlier update inside the 3-day notice age was announced as "you stopped CallVault".
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [32])
+class UserStopNoticeTwoUpdatesTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val hour = 60L * 60 * 1000
+    private val now = System.currentTimeMillis()
+    private val ourPid = 4242
+    private val notifications get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
+
+    @Before
+    fun recordingOn() {
+        AppPreferences(context).setRecordingState(RecordingState.ACTIVE)
+    }
+
+    private fun exit(atMillis: Long, description: String) {
+        val am = shadowOf(context.getSystemService(ActivityManager::class.java)) as ShadowActivityManager
+        am.addApplicationExitInfo(
+            ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
+                .setTimestamp(atMillis).setReason(ApplicationExitInfo.REASON_USER_REQUESTED).setDescription(description)
+                .setPid(ourPid).setProcessName(context.packageName).build(),
+        )
+    }
+
+    private fun installedAt(atMillis: Long) {
+        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).lastUpdateTime = atMillis
+    }
+
+    private fun updateKill(atMillis: Long) = exit(atMillis, "stop ${context.packageName} due to installPackageLI")
+
+    @Test
+    fun `two updates an hour apart within 3 days give no notice, no card and no missed-call blame`() {
+        updateKill(now - 2 * hour)
+        updateKill(now - hour)
+        installedAt(now - hour)
+
+        UserStopNotice.onAppStart(context)
+
+        assertTrue("no stop notification", notifications.isEmpty())
+        assertNull("no Home card", UserStopNotice.cardStopAt(context))
+        assertEquals("nothing marked announced", 0L, AppPreferences(context).getStopNoticeNotifiedAt())
+        assertFalse("a call now is not blamed on a stop", AppStopHistory.wasForceStoppedDuring(context, now))
+    }
+
+    @Test
+    fun `a force stop after the two updates is still announced`() {
+        updateKill(now - 2 * hour)
+        updateKill(now - hour)
+        installedAt(now - hour)
+        exit(now - 10 * 60 * 1000, "[FORCE STOP] stop ${context.packageName} due to from pid 3887")
+
+        UserStopNotice.onAppStart(context)
+
+        assertEquals(1, notifications.size)
+        assertNotNull(UserStopNotice.cardStopAt(context))
+        assertEquals(now - 10 * 60 * 1000, AppPreferences(context).getStopNoticeNotifiedAt())
+    }
+
+    @Test
+    fun `with recording switched off nothing is announced or logged, and the stop is used up as before`() {
+        AppPreferences(context).setRecordingState(RecordingState.STOPPED)
+        val at = now - hour
+        exit(at, "stop ${context.packageName} due to oem cleaner 4711")
+
+        UserStopNotice.onAppStart(context)
+
+        assertTrue(notifications.isEmpty())
+        assertTrue(skeletonLines().isEmpty())
+        assertEquals(at, AppPreferences(context).getStopNoticeNotifiedAt())
+    }
+
+    private fun skeletonLines(): List<String> =
+        UsbDebuggingEvents.readForReport(context).orEmpty().lines()
+            .filter { "unrecognised stop reason" in it }
+            .map { it.substringAfter("call: ") }
+}
