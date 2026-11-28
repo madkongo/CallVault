@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * The daemon's answer to the app process dying while it records (2026-11-22).
  *
@@ -172,7 +174,7 @@ class CallEpisodes {
  * full (audit #5). Only a sign inside [PRE_ANSWER_WINDOW_MS] drops earlier episodes, and an app that never shows one is
  * counted exactly as before.
  */
-class CallEpisodeSampler(
+class CallEpisodeSampler @LegacyAlwaysOnLine constructor(
     private val read: () -> Boolean?,
     private val isRecording: () -> Boolean,
     private val isCurrent: () -> Boolean,
@@ -234,6 +236,7 @@ class CallEpisodeSampler(
 
 /** Starts the sampler thread without ever letting a failure to start leave the recording latch stuck. */
 object EpisodeSamplerLauncher {
+    @LegacyAlwaysOnLine
     fun launch(episodes: CallEpisodes, log: (String) -> Unit, detail: EpisodeDetail = EpisodeDetail(), starter: () -> Unit) {
         try {
             starter()

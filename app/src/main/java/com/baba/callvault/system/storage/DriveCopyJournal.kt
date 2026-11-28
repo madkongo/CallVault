@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.AppLogger
 import java.io.File
@@ -47,6 +48,7 @@ object DriveCopyJournal {
      *
      * A failure to write is itself reported to logcat: the journal is the one place a failure must not vanish.
      */
+    @LegacyAlwaysOnLine
     fun record(context: Context, rawLine: String, fromCopier: Boolean = false) = write(context, rawLine, fromCopier)
 
     private fun write(context: Context, rawLine: String, fromCopier: Boolean) = synchronized(lock) {

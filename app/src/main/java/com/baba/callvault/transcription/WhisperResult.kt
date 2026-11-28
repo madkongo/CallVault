@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * Reads whisper's return code (C42).
  *
@@ -40,6 +42,7 @@ object WhisperResult {
      * costs the trimming and not the transcript; the retry is logged through [log]. Any other failure,
      * or a retry that fails too, throws [PassFailedException].
      */
+    @LegacyAlwaysOnLine
     fun runPass(
         vadModelPath: String?,
         aborted: () -> Boolean,

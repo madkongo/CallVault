@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.interop
 
 import android.annotation.SuppressLint
@@ -24,6 +26,7 @@ import com.baba.callvault.system.storage.FolderOverlap
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 
 /**
@@ -283,6 +286,7 @@ class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : Coroutine
         return if (SidecarMarks.skippedNames(context).isEmpty()) Result.success() else retry("to-dos left")
     }
 
+    @LegacyAlwaysOnLine
     private fun retry(why: String): Result {
         val left = SidecarMarks.skippedNames(applicationContext).size
         CallEndLog.record(applicationContext, "text sidecar marks: check retries ($why); $left to-do(s) kept")

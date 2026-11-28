@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -30,6 +32,7 @@ import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.data.health.CallLogEntry
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.TimeUnit
@@ -134,6 +137,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
     }
 
     /** A saved-in-full call whose call-log entry was not there yet (log lag): look again, bounded. */
+    @LegacyAlwaysOnLine
     private fun retryObserve(name: String): Result {
         val started = inputData.getLong(KEY_OBSERVE_STARTED, -1L).takeIf { it >= 0 }
         val cutAt = inputData.getLong(KEY_OBSERVE_CUT, 0L)
@@ -316,6 +320,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          * [catalogued]: the caller wrote the library entry itself (G02-E's repair publish, with its own origin), so there is no
          * second upsert here (L1).
          */
+        @LegacyAlwaysOnLine
         internal suspend fun afterPublished(
             context: Context, fileName: String, uri: Uri, mimeType: String, bytes: Long, startedAt: Long?, cutAt: Long,
             completeCall: Boolean = false, ranOnSeconds: Int = 0, appCall: Boolean = false,
@@ -415,6 +420,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 null // gone: no other copy; any other error throws, and the row is kept
             }
             override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
+            @LegacyAlwaysOnLine
             override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
                 // The origin from the register's caller; the URI in our own register is the proof we wrote it (G16 §4.2).
                 RecordingCatalog.recordLocal(
@@ -443,6 +449,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }
             override fun callUp(): Boolean = com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)
             override fun elapsedMs(): Long = android.os.SystemClock.elapsedRealtime()
+            @LegacyAlwaysOnLine
             override fun record(line: String) = CallEndLog.record(context, line)
         }
 
@@ -506,6 +513,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          * After a cut-off recording is in the library: the health card (the call it belongs to was cut off, not "not
          * recorded") and the notice. Shared with the waiting publisher, which saves a cut-off the same way (F3).
          */
+        @LegacyAlwaysOnLine
         fun recordSaved(
             context: Context, fileName: String, startedAt: Long?, cutAt: Long, completeCall: Boolean = false,
             ranOnSeconds: Int = 0, appCall: Boolean = false, crashed: Boolean = false, savedMillis: Long = 0L,
@@ -627,6 +635,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }
         }
 
+        @LegacyAlwaysOnLine
         private fun scheduleObserve(context: Context, name: String, startedAt: Long?, cutAt: Long, attempt: Int) {
             runCatching {
                 val data = Data.Builder().putString(KEY_OBSERVE_NAME, name).putLong(KEY_OBSERVE_STARTED, startedAt ?: -1L)

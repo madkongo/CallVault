@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.app.Notification
@@ -78,6 +80,7 @@ import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.server.RecorderServerLauncher
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Persistent foreground service that keeps CallVault's privileged recorder daemon WARM — our
@@ -598,6 +601,7 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** One line of the always-on timeline, off the main thread (it reads several settings). */
+    @LegacyAlwaysOnLine
     private fun timelineSnapshot(alive: Boolean, why: String, writeSnapshot: Boolean = true) {
         Thread {
             if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
@@ -614,6 +618,7 @@ class DaemonKeepAliveService : Service() {
 
     /** A relaunch not attempted, written once per reason in a row so a long outage is one line, not hundreds. */
     @Volatile private var lastSkip: String? = null
+    @LegacyAlwaysOnLine
     private fun timelineSkip(reason: String) {
         if (reason == lastSkip) return
         lastSkip = reason
@@ -713,6 +718,7 @@ class DaemonKeepAliveService : Service() {
             set(value) { this@DaemonKeepAliveService.lastWirelessDebuggingOnAtMs = value }
         override val lastWifiLostAtMs: Long get() = this@DaemonKeepAliveService.lastWifiLostAtMs
         override fun usesAdb() = this@DaemonKeepAliveService.usesAdb()
+        @LegacyAlwaysOnLine
         override fun endBackoff(why: String) = this@DaemonKeepAliveService.endBackoff(why)
         override fun syncShellUsbRead() = this@DaemonKeepAliveService.syncShellUsbRead()
         override fun postToMain(work: () -> Unit) = this@DaemonKeepAliveService.postToMain(work)
@@ -792,11 +798,13 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** Ends the "no connect service" retry backoff because something that can change the answer happened. */
+    @LegacyAlwaysOnLine
     private fun endBackoff(why: String) {
         if (ConnectServiceBackoff.shared.reset()) journal("retry backoff ended: $why")
     }
 
     /** An always-on line (the journal in every debug report) that also goes to the debug log. */
+    @LegacyAlwaysOnLine
     private fun journal(text: String) {
         TransportTimeline.event(applicationContext, text)
         AppLogger.i(TAG, text)
@@ -893,6 +901,7 @@ class DaemonKeepAliveService : Service() {
      * the thread of the tick's timeline snapshot and from the relaunch thread. Tried again at EVERY tick while a marker is
      * pending (busy lock, another mode, a refused write); a stale marker never writes the switch, it only restores ownership.
      */
+    @LegacyAlwaysOnLine
     private fun recoverInterruptedToggle(why: String) {
         if (!isRunning) return
         AdbShell.recoverInterruptedJoinToggle(

@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -94,6 +95,7 @@ object WaitingRecordings {
      *
      * @param kind "phone call" or "app call", for the always-on log.
      */
+    @LegacyAlwaysOnLine
     fun create(context: Context, folderUri: Uri?, fileName: String, mimeType: String, why: String, kind: String): SafHelper.SafResult? {
         val admission = admission(context)
         if (admission != WaitingPolicy.Admission.OK) {
@@ -152,6 +154,7 @@ object WaitingRecordings {
      * ([LiveStagingFiles]) and unfinished until [ready], so it is never saved under a name the call log is about to
      * change. Never throws.
      */
+    @LegacyAlwaysOnLine
     fun end(context: Context, file: File, name: String, mimeType: String, kind: String): Boolean = runCatching {
         val bytes = if (file.exists()) file.length() else 0L
         if (bytes <= 0L) {
@@ -202,6 +205,7 @@ object WaitingRecordings {
      * The after-call steps of a waiting recording are done: mark it finished with what saving needs ([extras]), so the
      * publisher may take it, and tell the user. Never throws.
      */
+    @LegacyAlwaysOnLine
     fun ready(context: Context, file: File, mimeType: String, kind: String, extras: WaitingNote.Extras?, durable: Boolean = false) {
         runCatching {
             LiveStagingFiles.release(file)
@@ -227,6 +231,7 @@ object WaitingRecordings {
     }
 
     /** [end] and [ready] together, for a call with no after-call steps to run. Returns whether a recording is kept. */
+    @LegacyAlwaysOnLine
     fun finish(context: Context, file: File, finalName: String, mimeType: String, kind: String): Boolean {
         if (!end(context, file, finalName, mimeType, kind)) return false
         ready(context, file, mimeType, kind, WaitingNote.Extras(isVoip = kind == "app call", appCallMix = false, direction = null))
@@ -240,6 +245,7 @@ object WaitingRecordings {
      * already, and refusing would only leave it in staging. [finished]: no after-call steps follow (the cut-off rescue).
      * Returns the new file, or null when it could not be moved (the caller then keeps today's behaviour).
      */
+    @LegacyAlwaysOnLine
     fun adopt(
         context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean,
         /** Owned by a live call in this process (the call-end flow, which calls [ready] later). The rescue and the repair pass false. */

@@ -7,6 +7,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.app.Service
@@ -47,6 +49,7 @@ import com.baba.callvault.system.storage.WaitingRecordings
 import com.baba.callvault.integrations.scrcpy.ServerExtractor
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.RecordingFileNameFormatter
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -533,6 +536,7 @@ class AudioRecordingEngine {
      * still be up (review C33). The engine stops saying it is recording and tells the service once; a listener that throws
      * must not cost the rest. Nothing is closed here: the file keeps what was recorded and the call-end release finalises it.
      */
+    @LegacyAlwaysOnLine
     internal fun handoffCaptureEnded(line: String) {
         // compareAndSet: told once, and never once a release has begun (a hang-up can invalidate the track first).
         if (!handoffRecordingFlag.compareAndSet(true, false)) return
@@ -1142,6 +1146,7 @@ class AudioRecordingEngine {
      * W3-G06 §2.3 (general M4): one call-path bring-up and its always-on line, so every call says which row it took and how long it
      * waited: `call bring-up: <path> <FAST|BROUGHT_UP|NOT_UP|CANCELLED> in <ms> ms`, plus a dropped dead binder.
      */
+    @LegacyAlwaysOnLine
     private fun bringUpForCall(context: Context, which: String): com.baba.callvault.server.CallBringUp.Result {
         val t0 = android.os.SystemClock.elapsedRealtime()
         val r = com.baba.callvault.server.CallBringUp.ensure(context)
@@ -1208,6 +1213,7 @@ class AudioRecordingEngine {
     @Volatile var lateStartMs: Long = 0L
         private set
 
+    @LegacyAlwaysOnLine
     private fun noteLateStart(context: Context, waitedMs: Long, how: String) {
         lateStartMs = waitedMs
         CallEndLog.record(context, "call start: the recorder came up ${waitedMs / 1000} s into the call; recording from now (late start $how)")
@@ -1682,6 +1688,7 @@ class AudioRecordingEngine {
      * stopped (and rescued under its own name) and this start goes ahead; one that may be this live call's
      * own recording (Q25) is kept and nothing new starts; a recorder still busy is a failed start, said so.
      */
+    @LegacyAlwaysOnLine
     private fun admitStart(context: Context, path: String): Boolean {
         val t0 = android.os.SystemClock.elapsedRealtime()
         var outcome = OrphanRecorderSession.resolve(context, "call start, $path", exclude = stagingFile)

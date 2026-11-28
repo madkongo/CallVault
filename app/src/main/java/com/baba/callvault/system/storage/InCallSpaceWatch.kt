@@ -6,8 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -20,7 +23,7 @@ import kotlinx.coroutines.launch
  * gives the existing once-per-episode warning ([warn]). A tick for a session that is no longer current returns at once.
  * Cost: 120 statfs per hour of call; a binder call only when low; no process spawn.
  */
-class InCallSpaceWatch(
+class InCallSpaceWatch @LegacyAlwaysOnLine constructor(
     private val ticker: Ticker,
     private val freeBytes: () -> Long,
     private val freeCache: () -> Unit,

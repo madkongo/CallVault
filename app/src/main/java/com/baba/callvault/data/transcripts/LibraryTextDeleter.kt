@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.data.transcripts
 
 import android.content.Context
@@ -23,6 +25,7 @@ import com.baba.callvault.system.interop.TextSidecarRefresh
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
@@ -166,6 +169,7 @@ object LibraryTextDeleter {
         runCatching { cancels.summary(context, names) }.onFailure { logCancelFailure(context, "summary", it) }
     }
 
+    @LegacyAlwaysOnLine
     private fun logCancelFailure(context: Context, what: String, e: Throwable) {
         val failureClass = e.javaClass.simpleName
         CallEndLog.record(context, "text delete: $what cancel failed ($failureClass); the stamp still blocks a late store")

@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.VoipMissPolicy.NotReadyVerdict
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -68,6 +69,7 @@ class VoipNotReadyMiss {
 
     /** This call's not-ready start no longer stands ([why]): it was recorded after all, or it is not a miss. */
     @Synchronized
+    @LegacyAlwaysOnLine
     fun clear(why: String, env: Env) {
         if (pending == null) return
         pending = null

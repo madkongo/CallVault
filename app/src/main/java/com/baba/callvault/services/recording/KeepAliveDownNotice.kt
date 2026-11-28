@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.app.NotificationManager
@@ -22,6 +24,7 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * N2-018 / #421 (design G07 §2.1): "the keep-alive is down and Android will not start it by itself", posted from OUTSIDE the
@@ -183,11 +186,13 @@ internal object KeepAliveDownNotice {
     fun clear(context: Context) = SilentFailureNotifier.clearKeepAliveDown(context)
 
     /** Queues one always-on line on the worker (callers on main use this). */
+    @LegacyAlwaysOnLine
     fun logAsync(context: Context, line: String) {
         val app = context.applicationContext ?: context
         KeepAliveStartLog.worker { log(app, line) }
     }
 
+    @LegacyAlwaysOnLine
     private fun log(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) }

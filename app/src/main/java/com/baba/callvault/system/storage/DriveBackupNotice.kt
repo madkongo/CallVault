@@ -7,6 +7,8 @@
  */
 
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -14,6 +16,7 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * "Drive backup isn't working": the user-visible end of a sweep that could not list the Drive folder.
@@ -110,6 +113,7 @@ object DriveBackupNotice {
      * The sweep spent its last attempt without listing the Drive folder, or crashed on it; [why] is the journal's
      * reason, [detail] fills [Reason.ERROR]'s text (the error's name).
      */
+    @LegacyAlwaysOnLine
     fun onGaveUp(context: Context, reason: Reason, why: String, detail: String? = null) {
         val prefs = prefs(context)
         when (decide(prefs.getBoolean(KEY_POSTED, false), Event.GAVE_UP)) {
@@ -138,6 +142,7 @@ object DriveBackupNotice {
      * failed-copy spell. A listing ([byListing]) clears only a notice about listing; one about failing copies stays until
      * a copy works, or it would flicker away on the next run's listing while every copy still fails (review N6).
      */
+    @LegacyAlwaysOnLine
     fun onDriveReached(context: Context, how: String, byListing: Boolean = false) {
         val prefs = prefs(context)
         val runs = prefs.getInt(KEY_FAILED_RUNS, 0)
@@ -157,6 +162,7 @@ object DriveBackupNotice {
     }
 
     /** Drive sync was switched off (device-only / immediate): a posted notice is about a backup that no longer runs. */
+    @LegacyAlwaysOnLine
     fun onDriveSyncOff(context: Context, why: String) {
         val prefs = prefs(context)
         if (prefs.getInt(KEY_FAILED_RUNS, 0) != 0) prefs.edit().putInt(KEY_FAILED_RUNS, 0).remove(KEY_SPELL_START).apply()

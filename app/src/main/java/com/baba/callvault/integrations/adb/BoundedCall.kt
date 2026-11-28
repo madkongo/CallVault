@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -63,6 +64,7 @@ internal object BoundedCall {
         return true
     }
 
+    @LegacyAlwaysOnLine
     fun <T : Any> run(
         name: String,
         capMs: Long,
@@ -122,6 +124,7 @@ internal object BoundedCall {
      * Like [run], for work that opens something that must be closed (a shell stream). It is closed exactly once: by the
      * work when it ends, by the caller when it gives up, or, when it only opens after the caller gave up, right then.
      */
+    @LegacyAlwaysOnLine
     fun <R : AutoCloseable, T : Any> runWithResource(
         name: String,
         capMs: Long,

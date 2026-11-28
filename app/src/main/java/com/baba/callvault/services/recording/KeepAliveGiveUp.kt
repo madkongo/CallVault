@@ -6,12 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.system.storage.repair.CaptureClock
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -112,6 +115,7 @@ internal object KeepAliveGiveUp {
 
     private fun prefs(context: Context) = (context.applicationContext ?: context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    @LegacyAlwaysOnLine
     private fun log(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) }

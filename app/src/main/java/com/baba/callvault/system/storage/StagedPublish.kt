@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -58,7 +59,7 @@ data class PublishToken(val publishId: String, val stagingUri: String?, val fina
  *   URI no longer resolves) a name-family candidate, AND the expected size, AND the private copy's content key. An unreadable key is
  *   UNKNOWN (retry), never a mismatch that would publish a duplicate.
  */
-class StagedPublish(
+class StagedPublish @LegacyAlwaysOnLine constructor(
     private val saf: Saf,
     private val register: Reg,
     private val log: (String) -> Unit,

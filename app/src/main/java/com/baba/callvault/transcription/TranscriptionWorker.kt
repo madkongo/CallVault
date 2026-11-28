@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription
 
 import com.baba.callvault.system.net.HttpOneRun
@@ -22,6 +24,7 @@ import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -360,6 +363,7 @@ class TranscriptionWorker(
      * class outside the stopped case; a source-scan test holds it to that.
      */
     /** [cause] null is a real failure (429, 5xx, network): it spends the cloud budget and is never kicked (r2 N1, H1). */
+    @LegacyAlwaysOnLine
     private fun retryLater(reason: String, cause: TranscriptionDeferrals.Cause?): Result {
         if (!isPeriodic) return Result.retry().also { if (cause != null) TranscriptionDeferrals.record(applicationContext, id, cause) }
         AppLogger.i(TAG, "Nightly run cannot finish now ($reason); queueing a one-time retry")

@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -35,6 +37,7 @@ import com.baba.callvault.system.storage.WaitingPublisher
 import com.baba.callvault.system.storage.WaitingRecordings
 import com.baba.callvault.system.storage.WaitingRecordingsWorker
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -79,6 +82,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         override fun repairDir(): File = File(context.filesDir, ClockChangeLog.DIR).apply { mkdirs() }
         override fun stopped(): Boolean = isStopped()
         override fun newId(): String = UUID.randomUUID().toString()
+        @LegacyAlwaysOnLine
         override fun record(line: String) = CallEndLog.record(context, line)
         override fun kickPublisher() = WaitingRecordingsWorker.schedule(context)
 
@@ -109,6 +113,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         override fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result =
             RepairFolder.publish(context, folder, raw, out, name, mime, repairId, budgetMs, shouldStop)
 
+        @LegacyAlwaysOnLine
         override suspend fun afterPublished(raw: File, uri: String, name: String, mime: String) {
             if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(repairDir(), RepairDebugFaults.Fault.REPAIR_CRASH_AFTER_PUBLISH)) android.os.Process.killProcess(android.os.Process.myPid())
             val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { com.baba.callvault.utils.runCatchingSuspend { StagingNote.decode(it.readText()) }.getOrNull() }

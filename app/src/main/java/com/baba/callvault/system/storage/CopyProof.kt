@@ -14,6 +14,7 @@ import com.baba.callvault.data.recordings.DrivePresencePass
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyProtocol.Verify
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * The same-run proof every copy path needs before it removes a phone copy (Q36, round 3): a name lookup, a listing or a size the copier
@@ -36,6 +37,7 @@ internal object CopyProof {
     @androidx.annotation.VisibleForTesting
     @Volatile internal var deviceForTest: MoveProof.DeviceSide? = null
 
+    @LegacyAlwaysOnLine
     suspend fun verify(context: Context, copier: DriveCopier, name: String, deviceUri: Uri, deviceSize: Long, driveUri: Uri, journal: (String) -> Unit): Outcome {
         val net = networkForTest?.invoke() ?: DrivePresencePass.Network.read(context)
         if (!(net.validated && net.unmetered)) return Outcome(null, "no unmetered validated network for the proof")

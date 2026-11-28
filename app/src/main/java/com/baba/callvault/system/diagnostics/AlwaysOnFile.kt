@@ -9,6 +9,7 @@
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
 import java.io.RandomAccessFile
@@ -48,6 +49,7 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
     internal val lockForTest: java.util.concurrent.locks.ReentrantLock get() = lock
 
     /** Writes [line] at [atMs]: posted when called on the main thread, written at once otherwise. Never throws. */
+    @LegacyAlwaysOnLine
     fun record(context: Context, line: String, atMs: Long) {
         // The latest application context (one volatile write): the writer thread's crash note goes to this app's files.
         AlwaysOnWriter.crashContext = context.applicationContext ?: context

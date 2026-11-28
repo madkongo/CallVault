@@ -9,6 +9,7 @@
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 
 /**
@@ -32,6 +33,7 @@ object CallDecisionJournal {
     private val alwaysOnFile = AlwaysOnFile(FILE_NAME, MAX_BYTES, AlwaysOnWriter.JOURNAL_QUEUE_MAX, oneLine = true)
 
     /** One line at [atMs]; cleaned by [AlwaysOnRedactor.clean] before the file's lock, on the thread that writes. */
+    @LegacyAlwaysOnLine
     fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
 
     /** One [SafeLine] at [atMs]; built, cleaned and written on the thread that writes (design §3.1). */

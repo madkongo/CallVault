@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.annotation.SuppressLint
@@ -23,6 +25,7 @@ import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.OrphanStop
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -121,6 +124,7 @@ object OrphanRecorderSession {
         fun daemonCallEpisodes(): String? = null
         /** The recorder's bounded episode summary for the verdict line (offsets, unreadable and unsupported signals); null = an older recorder. */
         fun daemonCallEpisodeDetail(): String? = null
+        @LegacyAlwaysOnLine
         fun record(line: String)
     }
 
@@ -139,6 +143,7 @@ object OrphanRecorderSession {
     internal fun environmentFor(context: Context): Environment = AndroidEnvironment(context.applicationContext)
 
     /** The core, free of Android. Serialised: two triggers must never both stop, or decide on a half-stopped session. */
+    @LegacyAlwaysOnLine
     fun resolve(recorder: Recorder?, env: Environment, trigger: String, exclude: File? = null): Outcome = synchronized(lock) {
         if (recorder == null) {
             env.record("orphan session [$trigger]: no recorder connection; nothing to check")
@@ -250,6 +255,7 @@ object OrphanRecorderSession {
      * but nothing marked it, so the rescue would call a whole call "cut off". Marked here, with the same guards as an
      * app-side stop (not an app call, no later call in the log), so it is published as saved in full.
      */
+    @LegacyAlwaysOnLine
     private fun claimDaemonFinalised(env: Environment, trigger: String, exclude: File?) {
         val found = env.daemonFinalisedOrphan(exclude) ?: return
         val inCall = env.callInProgress()
@@ -287,10 +293,12 @@ object OrphanRecorderSession {
     }
 
     /** Android entry point. Blocking (a stop waits for the recorder to finalise the file): never on the main thread. */
+    @LegacyAlwaysOnLine
     fun resolve(context: Context, trigger: String, exclude: File? = null): Outcome =
         resolve(RecorderConnection.service?.let { BinderRecorder(it) }, AndroidEnvironment(context.applicationContext), trigger, exclude)
 
     /** [noteNoCallIfFree] then [resolve]; blocking, for a background thread after a call ended. */
+    @LegacyAlwaysOnLine
     fun settle(context: Context, trigger: String): Outcome {
         val env = AndroidEnvironment(context.applicationContext)
         noteNoCallIfFree(env)
@@ -298,6 +306,7 @@ object OrphanRecorderSession {
     }
 
     /** [settle] on a background thread, for triggers on the main thread. */
+    @LegacyAlwaysOnLine
     fun settleAsync(context: Context, trigger: String) {
         val app = context.applicationContext
         Thread {
@@ -491,6 +500,7 @@ object OrphanRecorderSession {
 
         override fun scheduleRescueNow(file: File) = CutOffRescueWorker.scheduleConfirmed(context, file)
 
+        @LegacyAlwaysOnLine
         override fun record(line: String) = CallEndLog.record(context, line)
     }
 }

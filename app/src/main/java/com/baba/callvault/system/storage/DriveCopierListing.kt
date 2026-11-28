@@ -9,6 +9,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.delay
 
 /**
@@ -48,6 +49,7 @@ internal object DriveCopierListing {
      * [inCall] says a phone or app call is in progress: no copier is restarted then, so binding and killing
      * processes never churns while the user is on a call; the run leaves it to the next retry.
      */
+    @LegacyAlwaysOnLine
     suspend fun list(
         open: () -> DriveCopier,
         copierProcess: () -> DriveDiagnostics.CopierProcess,

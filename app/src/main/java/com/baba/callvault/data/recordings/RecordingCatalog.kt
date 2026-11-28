@@ -21,6 +21,7 @@ import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -52,6 +53,7 @@ object RecordingCatalog {
      * [origin] says who put the file there (G16 §4.2); a writer passes its own origin and [localUri] is the URI its publish returned,
      * which is the proof [RecordingOrigin.merge] needs to replace a FOUND, DRIVE_SEEN, UNKNOWN or LEGACY row.
      */
+    @LegacyAlwaysOnLine
     suspend fun recordLocal(context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin) {
         recordLocalReporting(context, displayName, localUri, sizeBytes, lastModified, origin)
     }
@@ -60,6 +62,7 @@ object RecordingCatalog {
      * [recordLocal], returning what went wrong: null when the row was written, else the exception that
      * [recordLocal] swallows. For the end-of-call log, which has to say whether the write really happened.
      */
+    @LegacyAlwaysOnLine
     suspend fun recordLocalReporting(
         context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin,
         fromDrain: Boolean = false,
@@ -107,6 +110,7 @@ object RecordingCatalog {
      * it as UNKNOWN (copied, never moved or deleted) rather than FOUND (foreign), and [OwnPublishDrain] retries the write. If the ledger
      * cannot be written either, the always-on line says so: the file will then read as foreign until the user's switch (R3).
      */
+    @LegacyAlwaysOnLine
     private fun rememberOwnPublish(context: Context, displayName: String, localUri: Uri, origin: RecordingOrigin) {
         if (OwnPublishLedger.append(context, displayName, origin, localUri.toString())) {
             OwnPublishDrain.schedule(context)

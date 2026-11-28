@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.system.updates.UpdateReadyNotice
@@ -47,6 +49,7 @@ import com.baba.callvault.server.MicYield
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.VoipCallFacts
 import com.baba.callvault.data.recordings.RecordingDirection
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.isActive
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -734,6 +737,7 @@ object VoipRecordingCoordinator {
                 VoipRingMemory.verdict(callPackage, android.os.SystemClock.elapsedRealtime()) == VoipRingMemory.Verdict.ANSWERED_RING
             override fun setHeld(hold: Boolean): Boolean = holdEncode(context, hold, owner)
             override fun recordingFromNow(): Boolean = announceRecordingFromNow(context, owner)
+            @LegacyAlwaysOnLine
             override fun record(line: String) = CallEndLog.record(context, line)
             override fun debug(line: String) = AppLogger.i(TAG, line)
         }
@@ -824,6 +828,7 @@ object VoipRecordingCoordinator {
      * ending and discarding the staged file here leaves no trace.
      */
     @Synchronized
+    @LegacyAlwaysOnLine
     private fun onSwitchedOffAppFoundLate(context: Context, call: SafHelper.SafResult?, pkg: String, atMs: Long) {
         if (!recording || pending !== call) {
             CallEndLog.record(context, "app call identity: a late discard came after its call ended; nothing done")
@@ -837,6 +842,7 @@ object VoipRecordingCoordinator {
 
     /** The identity job named the call's app (a CONFIRMED read, M5): label, notification, direction and the caller lookup. */
     @Synchronized
+    @LegacyAlwaysOnLine
     private fun onIdentityRelabel(context: Context, call: SafHelper.SafResult?, pkg: String, manual: Boolean) {
         if (!recording || pending !== call) return
         val label = VoipAppLabels.labelFor(context, pkg)?.let { sanitiseForFileName(it) }?.takeIf { it.isNotEmpty() }
@@ -1232,6 +1238,7 @@ object VoipRecordingCoordinator {
             entry.displayName to (RecordingsRepository.parseName(entry.displayName).startedAtMillis
                 ?: entry.lastModified.takeIf { it > 0L })
         }
+        @LegacyAlwaysOnLine
         override fun record(line: String) = CallEndLog.record(context, line)
         override fun reportMiss() = reportMissed(context, R.string.voip_missed_not_ready, null)
     }
@@ -1838,6 +1845,7 @@ object VoipRecordingCoordinator {
      * its one outcome line. The details file, the keep-or-delete question, the library entry, transcription and the
      * Drive copy follow when it is saved into a folder (WaitingRecordingsWorker).
      */
+    @LegacyAlwaysOnLine
     private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence) {
         val size = file.length()
         ioLaunch {
@@ -1903,6 +1911,7 @@ object VoipRecordingCoordinator {
      * What this app call proved, from the one verdict. One always-on line carries the evidence; a failure the verdict names gets its
      * notice (the lost-side and microphone-off wording is the carrier path's).
      */
+    @LegacyAlwaysOnLine
     private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean, evidence: AppCallEvidence): CallOutcome {
         // The read was started at the stop and has been running in parallel with the publish; this joins it, bounded. Not finished, failed or
         // cancelled is NO reading (never "allowed"); a reading stamped when it returned, and one past 3 s after the stop is dropped and logged.
@@ -1932,6 +1941,7 @@ object VoipRecordingCoordinator {
      * Throws away a started app-call recording, with its outcome line (review N8). The only place a staged
      * recording is deleted without being published, so no discard goes unrecorded (VoipOutcomeTest guards it).
      */
+    @LegacyAlwaysOnLine
     private fun discardStarted(context: Context, saf: SafHelper.SafResult?, reason: VoipOutcome.Reason, recordedMs: Long?, what: String, app: String? = null) {
         logOutcome(context, reason, recordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), app)
         runCatching { saf?.descriptor?.close() }

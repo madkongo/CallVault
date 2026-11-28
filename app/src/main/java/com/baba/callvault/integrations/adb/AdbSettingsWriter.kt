@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -13,6 +15,7 @@ import android.os.Build
 import android.provider.Settings
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.server.DebuggingSettingWrite
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import io.github.muntashirakon.adb.AdbStream
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
@@ -164,6 +167,7 @@ object AdbSettingsWriter {
      * for a read already in flight), then the recorder's own read before its put (2 s), then the put (up to 12 s). About 19 s
      * with a hung recorder; a healthy one answers each step in milliseconds. A read that gets no answer never skips the write.
      */
+    @LegacyAlwaysOnLine
     fun write(context: Context, key: String, value: String, plan: WritePlan = WritePlan.SHELL_FIRST): SettingWriteResult {
         val app = context.applicationContext
         // Never on the main thread (BabApps #411 review): the read before the write waits on the recorder. Said, not thrown.
@@ -236,12 +240,14 @@ object AdbSettingsWriter {
     )
 
     /** One of the shell's reads through the recorder: `setting_adb_wifi_enabled` or `setting_adb_enabled`. Bounded; null when not readable. */
+    @LegacyAlwaysOnLine
     internal fun readAsShell(dumpKey: String, log: (String) -> Unit = {}): Int? = (readShell(dumpKey, log) as? ShellRead.Value)?.value
 
     /**
      * The shell's read, told apart: a value, an unreadable answer, no recorder at all (a settled "cannot know"), or no
      * information (busy, hung, died: ask again). A second read waits briefly for the first rather than coming back empty.
      */
+    @LegacyAlwaysOnLine
     internal fun readShell(dumpKey: String, log: (String) -> Unit = {}): ShellRead {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return ShellRead.NoRecorder
@@ -317,6 +323,7 @@ object AdbSettingsWriter {
         }
     }
 
+    @LegacyAlwaysOnLine
     private fun say(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) }

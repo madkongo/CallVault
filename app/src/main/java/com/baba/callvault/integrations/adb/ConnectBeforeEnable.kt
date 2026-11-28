@@ -8,6 +8,8 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * Rules for the quick look at a connect port that runs when `adb_wifi_enabled` reads off or absent, before
  * anything is written (C115, GitHub #40).
@@ -49,6 +51,7 @@ internal object ConnectBeforeEnable {
      * null. [connect] gets the host and its budget. The resolved address is only ever one mDNS accepted, and
      * [MdnsServiceVerdict] drops any that is not one of this phone's own addresses (L2).
      */
+    @LegacyAlwaysOnLine
     fun tryHosts(
         mdnsHost: String?,
         port: Int,

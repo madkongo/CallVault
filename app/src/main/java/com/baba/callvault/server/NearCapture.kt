@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * The near feeder's decision and swap, split from the thread and the AudioRecord so it can be driven with fakes.
  *
@@ -17,7 +19,7 @@ package com.baba.callvault.server
  * lock (the audit ids move in the same critical section), and only then release the record it replaced. A stop or
  * suspend that got in first leaves the slot rejecting the fresh record, which it releases itself (review C120).
  */
-internal class NearCapture<T : Any>(
+internal class NearCapture<T : Any> @LegacyAlwaysOnLine constructor(
     val slot: RecordSlot<T>,
     private val quiet: QuietMicStreak,
     private val mute: MicMuteWatch,

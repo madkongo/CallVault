@@ -28,6 +28,7 @@ import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.WaitingNote
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -50,6 +51,7 @@ object WaitingCallSteps {
      * @param outgoingForTurns what the normal path passes to [SpeakerTurnsRepository.collectAfterCall]: true only for an
      *   outgoing carrier call recorded from the call source.
      */
+    @LegacyAlwaysOnLine
     suspend fun atCallEnd(context: Context, file: File, name: String, path: String, outgoingForTurns: Boolean): Boolean {
         val minSeconds = AppPreferences(context).getMinDurationSeconds()
         if (minSeconds > 0) {

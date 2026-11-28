@@ -14,6 +14,8 @@
  *   result → post success / failure notification
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.app.Notification

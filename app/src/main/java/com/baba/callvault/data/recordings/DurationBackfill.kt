@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -24,6 +26,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.CallGuard
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 
 /**
@@ -71,6 +74,7 @@ internal object DurationBackfill {
      * until it changes or [FAILED_PROBE_RETRY_MIN] passes, with one always-on line per mark (the name through [CallEndLog.safeName]).
      * Returns the seconds, or null. [store] writes a length (the list pass writes each at once; the backfill collects a batch).
      */
+    @LegacyAlwaysOnLine
     suspend fun probeOne(
         context: Context, name: String, uri: Uri, size: Long, modified: Long, nowMs: Long, probe: (Uri) -> Long,
         store: suspend (String, Long) -> Unit,

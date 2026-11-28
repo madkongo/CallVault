@@ -23,6 +23,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyProtocol.ProofMode
 import com.baba.callvault.system.storage.DriveCopyProtocol.Verify
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * T4 of G16 §4.3 (#294, M1-M3): finishing a Drive-only move. A device copy listed in Drive with an equal size is removed only when
@@ -37,7 +38,7 @@ import com.baba.callvault.utils.runCatchingSuspend
  * validated network (L9). A stop, the budget or the cap leaves the rest UNKNOWN, uncounted; a timeout or an unknown answer counts
  * towards the `PROOF` back-off ([DrivePresencePass.backoffNextAt]); a definite answer clears it.
  */
-internal class MoveProof(
+internal class MoveProof @LegacyAlwaysOnLine constructor(
     private val context: Context,
     private val copier: DriveCopier,
     private val now: () -> Long,

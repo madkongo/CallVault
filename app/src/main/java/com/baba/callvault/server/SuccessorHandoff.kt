@@ -7,6 +7,8 @@
  */
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 private val NONCE_FORMAT = Regex("[0-9a-f]{16,64}")
 
 /** What the recorder was started with: its APK, the provider authority, and the one-time nonce of a self-started successor. */
@@ -104,6 +106,7 @@ internal object SuccessorArrival {
     var swapping: Boolean = false
         private set
 
+    @LegacyAlwaysOnLine
     fun handle(
         nonce: String?,
         consume: (String?) -> Boolean,
@@ -162,6 +165,7 @@ internal object SuccessorExit {
 
 /** After a respawn timed out: the nonce is withdrawn, then every other recorder (a late successor) is cleared. */
 internal object TimedOutCleanup {
+    @LegacyAlwaysOnLine
     fun run(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (String) -> Unit) {
         val withdrew = runCatching(cancel).getOrDefault(false)
         if (withdrew) {

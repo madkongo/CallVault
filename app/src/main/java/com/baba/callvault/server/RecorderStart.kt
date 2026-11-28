@@ -10,6 +10,7 @@ package com.baba.callvault.server
 
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.WeakHashMap
 
 /**
@@ -20,6 +21,7 @@ import java.util.WeakHashMap
 object RecorderApiLevel {
     private val cache = WeakHashMap<IBinder, Int>()
 
+    @LegacyAlwaysOnLine
     fun of(service: IRecorderService, log: (String) -> Unit): Int {
         val binder = service.asBinder()
         synchronized(cache) { cache[binder]?.let { return it } }
@@ -41,6 +43,7 @@ object RecorderApiLevel {
      * costs at most [PREFETCH_CAP_MS] on the callback thread), so the call-start path rarely pays for it. A timeout or a throw caches
      * nothing: the start probes again (r2 L1).
      */
+    @LegacyAlwaysOnLine
     fun prefetch(service: IRecorderService, log: (String) -> Unit) {
         com.baba.callvault.integrations.adb.BoundedCall.run("cv-recorder-level", PREFETCH_CAP_MS, log) { of(service, log) }
     }
@@ -56,6 +59,7 @@ object RecorderApiLevel {
  * The app's own copy of [journalFd] is closed on every exit (the recorder holds its received copy).
  */
 object RecorderStart {
+    @LegacyAlwaysOnLine
     fun recording(
         service: IRecorderService, source: String, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?,
         log: (String) -> Unit,
@@ -72,6 +76,7 @@ object RecorderStart {
         }
     }
 
+    @LegacyAlwaysOnLine
     fun voip(
         service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, log: (String) -> Unit,
     ): Boolean {

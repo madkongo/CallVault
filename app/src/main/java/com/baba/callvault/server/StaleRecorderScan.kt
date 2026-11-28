@@ -6,10 +6,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.server
 
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -37,7 +40,7 @@ import java.io.File
  *   walk, or `unknown:<why>`. `unreadable` counts the entries the walk or the re-verify could not read, so a blind walk
  *   is never mistaken for a clean one (r2 M-1).
  */
-internal class StaleRecorderScan(
+internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
     private val myPid: Int,
     private val kill: (Int) -> Unit,
     private val log: (String) -> Unit,

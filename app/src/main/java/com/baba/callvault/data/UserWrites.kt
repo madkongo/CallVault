@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.data
 
 import android.content.Context
@@ -20,6 +22,7 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
@@ -255,6 +258,7 @@ object UserWrites {
     /** Shows [text] from any thread. For a durable action's result the user must see (a text file that kept deleted words). */
     fun tell(context: Context, text: Int) = toast(context.applicationContext, text)
 
+    @LegacyAlwaysOnLine
     private fun logFailure(what: String, e: Throwable) {
         val context = appContext ?: return
         val failureClass = e.javaClass.simpleName

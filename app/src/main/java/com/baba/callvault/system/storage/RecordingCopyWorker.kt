@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -20,6 +22,7 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Copies a finished recording from the local SAF folder to the Drive SAF folder and, when the storage
@@ -76,6 +79,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         }
     }
 
+    @LegacyAlwaysOnLine
     private suspend fun copyWith(
         copier: DriveCopier, src: Uri, destFolder: Uri, name: String, mime: String, srcSize: Long,
         deleteLocal: Boolean, isSidecar: Boolean, fromCatchUp: Boolean,
@@ -135,6 +139,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
     }
 
     /** Records the Drive copy on the catalog row and drops the local source when the target is cloud-only. */
+    @LegacyAlwaysOnLine
     private suspend fun finish(
         copier: DriveCopier,
         name: String,
@@ -227,6 +232,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
      * Asks for another retry while the budget lasts, and reports an honest failure once it is spent —
      * rather than retrying until the end of time, which is what filled Drive with duplicates.
      */
+    @LegacyAlwaysOnLine
     private suspend fun giveUpOrRetry(name: String, reason: String, isSidecar: Boolean, fromCatchUp: Boolean): Result {
         if (!CloudCopyPolicy.isLastAttempt(runAttemptCount)) {
             AppLogger.w(TAG, "Copy of ${CallEndLog.safeName(name)} to Drive failed ($reason); retrying (attempt ${runAttemptCount + 1})")

@@ -19,6 +19,7 @@ import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -338,6 +339,7 @@ object SafHelper {
      * @param sourceSize    Byte length of the source, used to recognise a truncated earlier attempt.
      *                      Pass a non-positive value when it is unknown (nothing is then replaced).
      */
+    @LegacyAlwaysOnLine
     fun copyFileToFolder(
         context: Context,
         srcUri: Uri,

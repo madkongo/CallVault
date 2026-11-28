@@ -6,12 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -43,6 +46,7 @@ object DriveCopyHandler {
 
     fun handle(context: Context, what: Int, data: Bundle): Bundle {
         val where = "copier"
+        @LegacyAlwaysOnLine
         fun log(line: String) = DriveCopyJournal.record(context, line, fromCopier = true)
         val start = SystemClock.elapsedRealtime()
         return try {
@@ -63,12 +67,14 @@ object DriveCopyHandler {
         }
     }
 
+    @LegacyAlwaysOnLine
     private fun list(
         context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit,
     ): Bundle {
         @Suppress("DEPRECATION")
         val folder = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_FOLDER)
         log("$where: LIST received, folder=${DriveDiagnostics.uriTag(context, folder)}, ${DriveDiagnostics.permission(context, folder)}, ${DriveDiagnostics.memory(context)}")
+        @LegacyAlwaysOnLine
         fun fail(reason: String): Bundle {
             log("$where: LIST failed after ${SystemClock.elapsedRealtime() - start}ms: $reason")
             return DriveCopyProtocol.failureReply(reason)
@@ -84,6 +90,7 @@ object DriveCopyHandler {
      * is a failed listing flagged K_LOADING (G16 T3: no listing at all, never an empty one); any other failure is a plain failure.
      * [log] gets each outcome (the caller adds the timing).
      */
+    @LegacyAlwaysOnLine
     internal fun listFolderReply(
         context: Context,
         folder: android.net.Uri,
@@ -136,6 +143,7 @@ object DriveCopyHandler {
      * G16 §3.1: does the one Drive document in the request still exist? Opened here, in the copier, never in the app (C11, M11). The
      * journal line carries the answer and the exception class only: never the URI, which holds the recording's name.
      */
+    @LegacyAlwaysOnLine
     private fun presence(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
         @Suppress("DEPRECATION")
         val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)
@@ -188,6 +196,7 @@ object DriveCopyHandler {
         }
     }
 
+    @LegacyAlwaysOnLine
     private fun copy(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
         val r = DriveCopyProtocol.readCopyRequest(data)
         if (r == null) {
@@ -246,6 +255,7 @@ object DriveCopyHandler {
      * [SafHelper.copyFileToFolder] searches with `findFile` as before) only when that listing fails, with its
      * reason in the journal.
      */
+    @LegacyAlwaysOnLine
     private fun lookUp(
         context: Context, r: DriveCopyProtocol.Request, timings: CopyTimings, where: String, log: (String) -> Unit,
     ): SafHelper.KnownDest? {
@@ -280,6 +290,7 @@ object DriveCopyHandler {
     fun caseOnlyNote(name: String, other: String): String =
         "${CallEndLog.safeName(name)}: Drive holds ${CallEndLog.safeName(other)}, which differs only in case; not treated as this recording's copy"
 
+    @LegacyAlwaysOnLine
     fun knownDestFrom(
         listing: DriveCopyProtocol.Listing,
         name: String,

@@ -16,6 +16,7 @@ import com.baba.callvault.services.recording.RecordingForegroundService
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Sends the start / standby / stop command to [RecordingForegroundService] without ever throwing into the call
@@ -27,6 +28,7 @@ class RecordingServiceCommander(private val appContext: Context) {
      * @param extras adds this command's own extras (the STOP's late-number snapshot, #265; the quiet standby, #375).
      * @return false only when Android refused a start (sweep M6); a stop always answers true (its refusal has its own fallback).
      */
+    @LegacyAlwaysOnLine
     fun send(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}): Boolean {
         val intent = Intent(appContext, RecordingForegroundService::class.java).apply {
             this.action = action
@@ -40,6 +42,7 @@ class RecordingServiceCommander(private val appContext: Context) {
         return start(action, intent)
     }
 
+    @LegacyAlwaysOnLine
     private fun start(action: String, intent: Intent): Boolean {
         when (val outcome = ForegroundStartGuard.attempt { appContext.startForegroundService(intent) }) {
             ForegroundStartGuard.Outcome.Started -> {
@@ -63,6 +66,7 @@ class RecordingServiceCommander(private val appContext: Context) {
      * triggers cleanup (stopService would give the service very little time to finalise). If that is refused,
      * stopService is the last resort, and the result is logged. A refused stop is not a refused start: no flag, no notice.
      */
+    @LegacyAlwaysOnLine
     private fun stop(action: String, intent: Intent) {
         val outcome = ForegroundStartGuard.attempt { appContext.startService(intent) }
         if (outcome !is ForegroundStartGuard.Outcome.Refused) return

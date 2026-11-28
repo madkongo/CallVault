@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -14,6 +16,7 @@ import android.provider.Settings
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * DEBUG BUILDS ONLY: makes this phone look like it has Samsung Auto Blocker on, off, or unreadable, so the whole path
@@ -197,6 +200,7 @@ object AutoBlocker {
      * A debugging switch we turned on (written, answered ok) did not hold: adbd still reads stopped after the wait. Message
      * only (the evidence is shared with a network prompt, a slow adbd, a Wi-Fi drop). A revival thread, never the main thread.
      */
+    @LegacyAlwaysOnLine
     fun noteSymptom(context: Context, why: String, nowMs: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         AutoBlockerStore.prefs(app).edit().putLong(PREF_SYMPTOM_AT, nowMs).commit()
@@ -359,6 +363,7 @@ object AutoBlocker {
     private val unknownSaid = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** An unknown is said once per kind: a read that failed must not pass for a clean answer. */
+    @LegacyAlwaysOnLine
     private fun noteUnknownOnce(context: Context, what: String) {
         if (!unknownSaid.add(what)) return
         AppLogger.w(TAG, what)

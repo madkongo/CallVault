@@ -6,10 +6,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Where the recording-folder protection's parts meet (review C98, N5): the folder check, the calls kept while the
@@ -120,6 +123,7 @@ object FolderProtection {
     }
 
     /** Shows the alert for the state now, and says in the always-on log whether it reached the user. */
+    @LegacyAlwaysOnLine
     private fun notify(context: Context, why: String, folderGone: Boolean, refused: WaitingPolicy.Admission? = null) {
         val count = WaitingRecordings.count(context)
         val bytes = WaitingRecordings.totalBytes(context)

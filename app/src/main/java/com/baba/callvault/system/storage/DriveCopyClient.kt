@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -21,6 +23,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.SystemClock
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -77,8 +80,10 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
     @Volatile var lastFailure: String = ""
         private set
 
+    @LegacyAlwaysOnLine
     private fun journal(line: String) = DriveCopyJournal.record(appContext, line)
 
+    @LegacyAlwaysOnLine
     private fun fail(outcome: Outcome, why: String): Outcome {
         lastFailure = why
         journal("copier call failed: $why (copier process alive=${DriveDiagnostics.copierAlive(appContext)}, ${DriveDiagnostics.memory(appContext)})")

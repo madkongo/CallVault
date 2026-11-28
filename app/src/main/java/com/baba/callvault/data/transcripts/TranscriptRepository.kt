@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.transcripts
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import android.content.Context
@@ -113,6 +114,7 @@ object TranscriptRepository {
      * [language] is a per-recording pick (see
      * [com.baba.callvault.transcription.TranscriptionLanguageChoice]); null uses the setting.
      */
+    @LegacyAlwaysOnLine
     suspend fun transcribeNow(context: Context, displayName: String, language: String? = null) {
         // The delete sequence is read now, at the request (G11-A2, #441): a text delete made after this tap still wins.
         TranscriptionScheduler.requestNow(context, displayName, language = language, userRequested = true)
@@ -134,6 +136,7 @@ object TranscriptRepository {
      *
      * [language] is the language picked for this recording alone, null meaning "use the setting".
      */
+    @LegacyAlwaysOnLine
     suspend fun retry(context: Context, displayName: String, language: String? = null) = withContext(NonCancellable) {
         // NonCancellable (review r1 LOW): the row reset, the sequence read and the enqueue are one step; a caller cancelled
         // between them would leave a QUEUED row with no work.

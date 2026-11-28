@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -14,6 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import io.github.muntashirakon.adb.AdbPairingRequiredException
 import io.github.muntashirakon.adb.AdbStream
 
@@ -426,18 +429,21 @@ object AdbShell {
      * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
      * written when the decision at this [site] changes. Never put a network name, serial or address in [text].
      */
+    @LegacyAlwaysOnLine
     internal fun decision(context: Context, site: String, value: String, text: String) {
         AppLogger.i(TAG, text)
         if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
     }
 
     /** Debug-log [text] and, if the gate admits it, also write it to the always-on timeline. [key] is what makes two lines "the same". */
+    @LegacyAlwaysOnLine
     private fun trace(context: Context, key: String, text: String, always: Boolean = false, gate: TraceGate = traceGate) {
         AppLogger.i(TAG, text)
         if (gate.admit(key, always)) runCatching { TransportTimeline.event(context, text) }
     }
 
     /** A read that threw and was turned into its default: say so once, so it does not pass for a real answer. */
+    @LegacyAlwaysOnLine
     internal fun logReadFailureOnce(context: Context, what: String, e: Throwable) {
         val cause = TraceText.failureCause(e)
         if (readFailures.firstTime("$what|$cause")) {
@@ -479,6 +485,7 @@ object AdbShell {
             },
         ) { reviveLocked(context, reason, mayEnable) }
 
+    @LegacyAlwaysOnLine
     private fun reviveLocked(context: Context, reason: String, mayEnable: Boolean): AdbdRevival {
         var streak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0)
         var lastInputs = ""
@@ -1226,6 +1233,7 @@ object AdbShell {
      * [connectLock], so the caller returning false releases both locks and the next attempt gets a
      * clean run. We also drop the connection so the stranded thread can unwind if it is able to.
      */
+    @LegacyAlwaysOnLine
     private fun connectBounded(
         context: Context,
         what: String,
@@ -1875,6 +1883,7 @@ object AdbShell {
         runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
 
     /** An always-on line: the transport timeline in every report, and the debug log. */
+    @LegacyAlwaysOnLine
     private fun timeline(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) }
@@ -2226,6 +2235,7 @@ object AdbShell {
      * the app's embedded ADB connection, so releasing eagerly could cut it out from under a recording
      * being armed on another thread.
      */
+    @LegacyAlwaysOnLine
     fun <T> asAdbUser(context: Context, reason: String, block: () -> T): T {
         WirelessDebuggingLease.acquire()
         try {
@@ -2264,6 +2274,7 @@ object AdbShell {
      * shell, so dropping WD while it is the only transport kills the daemon. Measured on a Galaxy
      * S24 FE as a six-round relaunch loop that never reached "ready to record".
      */
+    @LegacyAlwaysOnLine
     fun releaseWirelessDebugging(context: Context, reason: String, ownDaemonStillUp: Boolean = true) {
         if (WirelessDebuggingReading.state(context) == WdState.OFF) {
             decision(context, "release", "ALREADY_OFF", "Wireless debugging release decision ALREADY_OFF after $reason: nothing to release")
@@ -2274,6 +2285,7 @@ object AdbShell {
         val plan = if (ownDaemonStillUp) wirelessDebuggingPlan(context) else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
         val release = releaseDecision(context, plan)
         // Always on, once per change of decision (BabApps #419); the reason of the caller rides on the line but is not part of the key.
+        @LegacyAlwaysOnLine
         fun said(why: String) = decision(context, "release", "$release|$plan", "Wireless debugging release decision $release after $reason (plan $plan): $why")
         when (release) {
             WirelessDebuggingRelease.LEAVE_SETTING_ON -> {

@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.CallStartBudget
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * W3-G06 §2.8 (#253): after every capture path and the local fallback failed, a phone call that is still up waits for the recorder
@@ -28,7 +29,7 @@ import com.baba.callvault.server.CallStartBudget
  *
  * Runs on the start's IO thread. Times come from [clock] and waits go through [sleep] (no wall clock in tests).
  */
-class CarrierRecorderWait(
+class CarrierRecorderWait @LegacyAlwaysOnLine constructor(
     private val budget: CallStartBudget,
     private val line: () -> Line,
     private val newCallAnnounced: () -> Boolean,

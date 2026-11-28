@@ -14,6 +14,7 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Review N9: a rescued (cut-off) recording shows its OWN length in the list. The call log knows only the one call it
@@ -23,6 +24,7 @@ import com.baba.callvault.utils.AppLogger
 object RescuedDuration {
     private const val TAG = "CV:RescuedDuration"
 
+    @LegacyAlwaysOnLine
     suspend fun store(
         context: Context, name: String, uri: Uri,
         probe: (Context, Uri) -> Long = AudioDecoder::durationMs,

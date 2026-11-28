@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * What a non-zero whisper pass means (G10 §2.1, r2 M1). Asked only after a pass returned non-zero:
  *
@@ -21,6 +23,7 @@ object EngineAbortCheck {
 
     const val SPURIOUS_ABORT = "SPURIOUS_ABORT"
 
+    @LegacyAlwaysOnLine
     fun isInterrupted(token: RunToken, handover: NativeHandover, log: (String) -> Unit): Boolean {
         if (token.isInterrupted) return true
         val nativeSet = runCatching { handover.abortWasSet() }.getOrDefault(false)

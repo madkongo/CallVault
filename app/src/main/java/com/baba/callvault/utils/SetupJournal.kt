@@ -9,6 +9,7 @@
 package com.baba.callvault.utils
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 
@@ -64,6 +65,7 @@ object SetupJournal {
      * Called from [AppLogger] on every log line in the app, so the refusal path does no work beyond a
      * set lookup and two volatile reads.
      */
+    @LegacyAlwaysOnLine
     fun record(tag: String, line: String) {
         if (!SetupJournalPolicy.shouldRecord(tag, closed, bytesWritten)) return
         val clean = AlwaysOnRedactor.clean(SetupJournalPolicy.scrub(line))

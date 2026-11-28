@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * Drives [RecorderDownAlertPolicy] for the keep-alive service (review R1): reads the clock and the master switch,
  * dispatches POST and CLEAR, and writes each alert shown or cleared, with its cause, to the always-on log.
@@ -15,7 +17,7 @@ package com.baba.callvault.services.recording
  * Every Android dependency is passed in so the wiring is tested at a desk. Not thread-safe: the service calls it
  * from its watchdog thread only.
  */
-class RecorderDownAlertRunner(
+class RecorderDownAlertRunner @LegacyAlwaysOnLine constructor(
     private val isSwitchedOff: () -> Boolean,
     private val nowMs: () -> Long,
     /** Names the cause and its reason sentence; asked only when an alert is about to be posted. */
@@ -63,6 +65,7 @@ class RecorderDownAlertRunner(
      * The keep-alive is ending (destroyed): its alert has no one left to clear it,
      * so take it down now. A no-op when none is up.
      */
+    @LegacyAlwaysOnLine
     fun onServiceStopping(why: String) {
         val wasAlerted = state.alerted
         state = RecorderDownAlertPolicy.State()

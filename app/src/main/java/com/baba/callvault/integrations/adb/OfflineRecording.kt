@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -14,6 +16,7 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlin.concurrent.withLock
 
 /**
@@ -120,6 +123,7 @@ object OfflineRecording {
      * Audit #15: closes a listener whose disarm had to wait for a call, once no call is up. Returns what was decided.
      * A request is cleared only after the close ran without throwing, so a failure is retried at the next look.
      */
+    @LegacyAlwaysOnLine
     internal fun runPendingDisarm(
         store: PendingDisarmStore, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
         screenOff: Boolean, msSinceCallEnded: Long?,
@@ -172,6 +176,7 @@ object OfflineRecording {
      * Looks at the pending disarm request; blocking ADB I/O when it acts, so call off the main thread. Cheap when nothing is
      * pending. [trigger] names who asked, for the log.
      */
+    @LegacyAlwaysOnLine
     fun runPendingDisarmIfDue(context: Context, trigger: String) {
         val store = PendingDisarmStore(context)
         if (!store.isPending) return
@@ -218,6 +223,7 @@ object OfflineRecording {
     }
 
     /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
+    @LegacyAlwaysOnLine
     fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) {
         if (!PendingDisarmStore(context).isPending) return
         Thread { runPendingDisarmNow(context, trigger, callJustEnded) }
@@ -225,6 +231,7 @@ object OfflineRecording {
     }
 
     /** The body of [runPendingDisarmAsync], on its worker thread. */
+    @LegacyAlwaysOnLine
     internal fun runPendingDisarmNow(context: Context, trigger: String, callJustEnded: Boolean) {
         // Held in Shizuku mode before the call-end stamp too (W3-G05 §6): nothing about the close is touched in that mode.
         PendingDisarmStore(context).let { if (it.isPending && heldForShizuku(context, it)) return }

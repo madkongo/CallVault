@@ -11,6 +11,7 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import android.os.Looper
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.asExecutor
@@ -28,6 +29,7 @@ internal object SwitchLog {
     }
 
 
+    @LegacyAlwaysOnLine
     fun line(context: Context, text: String) {
         val write = Runnable { runCatching { TransportTimeline.event(context, text) } }
         if (Looper.myLooper() == Looper.getMainLooper()) Dispatchers.IO.asExecutor().execute(write) else write.run()

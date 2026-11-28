@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -23,6 +25,7 @@ import com.baba.callvault.data.userdata.UserSidecar
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -62,6 +65,7 @@ object RepairOriginals {
 
     fun workDir(context: Context): File = File(File(context.filesDir, ClockChangeLog.DIR), OriginalRepairRunner.DIR)
 
+    @LegacyAlwaysOnLine
     private suspend inline fun locked(context: Context, name: String, what: String, block: () -> Boolean): Boolean {
         val key = lockFile(context, name)
         if (!RepairLocks.tryLock(key)) {
@@ -72,6 +76,7 @@ object RepairOriginals {
     }
 
     /** "Try again" on a failed repair: the attempts start over and it is pending again. */
+    @LegacyAlwaysOnLine
     suspend fun tryAgain(context: Context, name: String): Boolean = locked(context, name, "try again") {
         val e = dao(context).findPending(name) ?: return@locked false
         if (!e.state.startsWith(RepairPendingEntry.FAILED_PREFIX) || e.state == RepairPendingEntry.FAILED_PREFIX + OriginalRepairRunner.REKEY) return@locked false
@@ -81,6 +86,7 @@ object RepairOriginals {
     }
 
     /** "OK" on a repair whose data could not be moved: the row leaves the card, and the original is never queued again. */
+    @LegacyAlwaysOnLine
     suspend fun keptBothSeen(context: Context, name: String): Boolean = locked(context, name, "ok") {
         val e = dao(context).findPending(name) ?: return@locked false
         if (e.state != RepairPendingEntry.FAILED_PREFIX + OriginalRepairRunner.REKEY) return@locked false
@@ -88,6 +94,7 @@ object RepairOriginals {
     }
 
     /** "Sounds right" (D17, D5): the user listened to the repaired copy. Deletes nothing; the card then offers the original's delete. */
+    @LegacyAlwaysOnLine
     suspend fun soundsRight(context: Context, name: String): Boolean = locked(context, name, "sounds right") {
         val ok = runCatchingSuspend { dao(context).confirm(name) }.getOrDefault(0) > 0
         if (ok) CallEndLog.record(context, "repair: ${CallEndLog.safeName(name)} the user confirmed the repaired copy; the original stays until deleted")
@@ -100,6 +107,7 @@ object RepairOriginals {
      * cannot be read, because G01's last-copy cascade would take it (the move put everything under the repaired name). A copy that
      * survives stays on the card.
      */
+    @LegacyAlwaysOnLine
     suspend fun deleteOriginal(context: Context, name: String): Boolean = locked(context, name, "delete the original") {
         val safe = CallEndLog.safeName(name)
         val dao = dao(context)
@@ -225,6 +233,7 @@ object RepairOriginals {
      * under the name lock every writer of that `.json` takes. True when every folder was done. A file from a newer schema, or torn,
      * is never written over (logged, and counted as done: the Room mark still hides the original).
      */
+    @LegacyAlwaysOnLine
     suspend fun markSidecar(context: Context, original: String, repaired: String, io: SidecarFolderIo = UserSidecar.ioFactory(context)): Boolean =
         UserSidecar.withNameLock(original) {
             val prefs = AppPreferences(context)

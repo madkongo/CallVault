@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -16,6 +18,7 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * An app call's start, decided off the main thread (G03-A, BabApps #433 §2.3, §2.4, §2.5): what the worker hands the
@@ -115,6 +118,7 @@ internal class VoipStartEffects(
         act(run, read, confirmTookMs ?: 0L, call.trigger)
     }
 
+    @LegacyAlwaysOnLine
     override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) {
         CallEndLog.record(
             context,
@@ -134,6 +138,7 @@ internal class VoipStartEffects(
         act(run, read, 0L, TRIGGER_REVERSED)
     }
 
+    @LegacyAlwaysOnLine
     override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) {
         CallEndLog.record(
             context,
