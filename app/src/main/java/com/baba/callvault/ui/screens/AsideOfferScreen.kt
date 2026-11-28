@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,11 +67,19 @@ fun AsideOfferScreen(
     onRestart: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    var readiness by remember { mutableStateOf<RestoreRestart.Readiness?>(null) }
+    // Saveable, as a dialog file keeps its state across a recreation (G-5): "READY", a Wait name, or null before the first read.
+    var readinessWord by rememberSaveable { mutableStateOf<String?>(null) }
+    val readiness: RestoreRestart.Readiness? = readinessWord?.let { word ->
+        if (word == READY_WORD) RestoreRestart.Readiness.Ready
+        else RestoreRestart.Wait.entries.firstOrNull { it.name == word }?.let { RestoreRestart.Readiness.Waiting(it) }
+    }
     if (state.staged.isNotEmpty()) {
         LaunchedEffect(state.staged) {
             while (isActive) {
-                readiness = readReadiness()
+                readinessWord = when (val read = readReadiness()) {
+                    RestoreRestart.Readiness.Ready -> READY_WORD
+                    is RestoreRestart.Readiness.Waiting -> read.why.name
+                }
                 delay(READINESS_REFRESH_MS)
             }
         }
@@ -138,6 +145,8 @@ fun AsideOfferScreen(
 
 /** How often the card reads the restart's readiness again while a restore is staged (in-process reads and one bounded query). */
 internal const val READINESS_REFRESH_MS = 2_000L
+
+private const val READY_WORD = "READY"
 
 /** The words for why "Restart now" waits; null when there is nothing to say (nothing staged any more: the card reads the gate again). */
 internal fun restartWaitText(why: RestoreRestart.Wait): Int? = when (why) {
