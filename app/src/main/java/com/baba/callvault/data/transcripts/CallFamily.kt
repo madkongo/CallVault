@@ -25,6 +25,7 @@ import com.baba.callvault.utils.runCatchingSuspend
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -86,7 +87,9 @@ object CallFamily {
             if (ImportedRecording.isImported(displayName)) return Family.CARRIER
             if (!RecordingsRepository.isCarrierCall(displayName)) return Family.APP
             cache[displayName]?.let { return it }
-            val decided = CallFamilyMarks.read(context, displayName)?.let { if (it) Family.APP else Family.CARRIER }
+            // Off the main thread: the first read loads the marks file, and the forwarding read walks its entries (review G10-D r2).
+            val mark = withContext(Dispatchers.IO) { CallFamilyMarks.read(context, displayName) }
+            val decided = mark?.let { if (it) Family.APP else Family.CARRIER }
                 ?: fromDetailsFile(displayName)
             if (decided != Family.UNKNOWN) remember(displayName, decided)
             return decided
