@@ -106,7 +106,7 @@ object AutoBlocker {
         } catch (_: SecurityException) {
             AutoBlockerKeyRead.UNREADABLE
         } catch (e: RuntimeException) {
-            noteUnknownOnce(context, "reading $KEY_BLOCKED_ADB threw ${e.javaClass.simpleName}: ${e.message}")
+            noteUnknownOnce(context, "reading $KEY_BLOCKED_ADB threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(e)}")
             AutoBlockerKeyRead.UNREADABLE
         }
     }
@@ -120,7 +120,7 @@ object AutoBlocker {
         } catch (_: PackageManager.NameNotFoundException) {
             false
         } catch (e: RuntimeException) {
-            noteUnknownOnce(context, "looking for $PACKAGE threw ${e.javaClass.simpleName}: ${e.message}")
+            noteUnknownOnce(context, "looking for $PACKAGE threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(e)}")
             false
         }
     }

@@ -61,11 +61,11 @@ internal object ConnectBeforeEnable {
         for (host in hostsToTry(mdnsHost)) {
             val left = totalBudgetMs - (now() - startedAt)
             if (left <= 0) {
-                log("connect budget of ${totalBudgetMs}ms used up; not trying $host:$port")
+                log("connect budget of ${totalBudgetMs}ms used up; not trying port $port (host not logged)")
                 return null
             }
             if (connect(host, left)) return host
-            log("connect to $host:$port did not complete")
+            log("connect to port $port did not complete")
         }
         return null
     }

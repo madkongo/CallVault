@@ -31,7 +31,7 @@ class SafeFarAligner(chunkBytes: Int, private val log: (String) -> Unit) {
             out
         } catch (t: Throwable) {
             failed = true
-            log("VoIP echo: aligner failed, far side left as captured for this call: ${t.message}")
+            log("VoIP echo: aligner failed, far side left as captured for this call: ${t.javaClass.simpleName}")
             far
         }
     }

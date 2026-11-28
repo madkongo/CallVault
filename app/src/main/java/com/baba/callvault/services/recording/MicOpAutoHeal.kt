@@ -81,7 +81,7 @@ object MicOpAutoHeal {
     private fun persistBackoff(context: Context) {
         val text = respawnBackoff.export(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
         runCatching { context.getSharedPreferences(BACKOFF_PREFS, Context.MODE_PRIVATE).edit().putString(BACKOFF_KEY, text).commit() }
-            .onFailure { record(context, "could not save the respawn wait: ${it.javaClass.simpleName}: ${it.message}") }
+            .onFailure { record(context, "could not save the respawn wait: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
     }
 
     /** This object is process-wide state; a test starts from a clean one. */
@@ -127,7 +127,7 @@ object MicOpAutoHeal {
                 checkAndHeal(app, what)
             } catch (t: Throwable) {
                 // The always-on log, not logcat only: a check that threw is exactly what a report must show.
-                record(app, "check after $what failed: ${t.javaClass.simpleName}: ${t.message}")
+                record(app, "check after $what failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(t)}")
             } finally {
                 scheduled.set(false)
             }
@@ -224,7 +224,7 @@ object MicOpAutoHeal {
         override fun releaseInPlace(): StrayReleaseReport? {
             val service = RecorderConnection.service ?: return null
             val line = runCatching { service.releaseStrayCaptures() }.getOrElse {
-                record(context, "releaseStrayCaptures failed: ${it.javaClass.simpleName}: ${it.message}")
+                record(context, "releaseStrayCaptures failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}")
                 return null
             }
             return StrayReleaseReport.decode(line)
@@ -254,7 +254,7 @@ object MicOpAutoHeal {
             if (out.stoppedStaleLive) {
                 val late = com.baba.callvault.services.recording.handoff.HandoffReceiver.takeLateEncoder()
                 runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late) }
-                    .onFailure { record(context, "own capture stopped; the hand-over of its file failed: ${it.javaClass.simpleName}: ${it.message}") }
+                    .onFailure { record(context, "own capture stopped; the hand-over of its file failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
             }
             return AppSideOutcome(out.note, out.captureStillRunning)
         }
@@ -285,7 +285,7 @@ object MicOpAutoHeal {
         record(context, "respawn: asking the recorder for a successor (nonce $nonce, apk ${context.applicationInfo.sourceDir})")
         val answer = runCatching { old.respawnSuccessor(context.applicationInfo.sourceDir, nonce) }.getOrElse {
             RespawnHandshake.shared.cancel()
-            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, "the call failed: ${it.javaClass.simpleName}: ${it.message}")
+            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, "the call failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}")
         }
         if (answer == null) {
             RespawnHandshake.shared.cancel()
@@ -349,7 +349,7 @@ object MicOpAutoHeal {
             if (MicHealProblem.notifies(state)) SilentFailureNotifier.warnMicHeldByOther(context)
             else SilentFailureNotifier.clearMicHeldByOther(context)
             record(context, "problem state: ${MicHealProblem.encode(state).ifEmpty { "none" }} shown=${MicHealProblem.shown(state)}")
-        }.onFailure { record(context, "could not save the problem state: ${it.javaClass.simpleName}: ${it.message}") }
+        }.onFailure { record(context, "could not save the problem state: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
     }
 
     /** "Check again" on Home: runs the check now, in the background. */

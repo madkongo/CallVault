@@ -198,7 +198,7 @@ class CallEpisodeSampler(
             return false
         }
         val value = try { read() } catch (t: Exception) {
-            if (!readFailureLogged) { readFailureLogged = true; log("Call-episode sampler could not read the call signals: ${t.message}") }
+            if (!readFailureLogged) { readFailureLogged = true; log("Call-episode sampler could not read the call signals: ${t.javaClass.simpleName}") }
             null
         }
         val offsetSec = (now() - startedAt) / 1000
@@ -241,7 +241,7 @@ object EpisodeSamplerLauncher {
         } catch (t: Throwable) {
             detail.sampler(EpisodeDetail.SamplerState.FAILED)
             episodes.onPoll(null) // unreadable: the verdict falls back to cut off
-            log("Could not start the call-episode sampler (${t.javaClass.simpleName}: ${t.message}); an app call reads cut off")
+            log("Could not start the call-episode sampler (${t.javaClass.simpleName}); an app call reads cut off")
         }
     }
 }

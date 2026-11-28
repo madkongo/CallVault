@@ -138,7 +138,7 @@ object OfflineRecording {
                 PendingDisarmPolicy.Action.DISARM -> {
                     log("no call is up: closing the off-Wi-Fi listener that was left open when the setting was switched off during a call")
                     val closed = runCatching { disarm(veto) }
-                        .onFailure { log("pending close of the off-Wi-Fi listener failed (${it.javaClass.simpleName}: ${it.message}); will try again") }
+                        .onFailure { log("pending close of the off-Wi-Fi listener failed (${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}); will try again") }
                         .getOrDefault(false)
                     if (closed) {
                         store.clear()
