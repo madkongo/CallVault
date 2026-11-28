@@ -28,9 +28,10 @@ object TranscriptsPage {
      * @param failed   The last attempt did not finish. Kept visible rather than dropped: the
      *                 scheduler deliberately never retries a FAILED row, so a transcription that
      *                 died is invisible for ever unless something says so.
-     * @param ready    Finished, and therefore readable. **This group alone is what the hub counts**,
-     *                 and it holds every DONE row without exception, so the card's number and the
-     *                 page's list are the same set rather than two that happen to agree.
+     * @param ready    Readable: every DONE row without exception, plus an open "Transcribe again"
+     *                 (QUEUED or RUNNING, its old words kept, G10 §7.2), which is also in [working].
+     *                 **Its DONE rows are what the hub counts** ([readyCount]), so the card's number
+     *                 and the page's header are the same set rather than two that happen to agree.
      */
     data class Groups(
         val working: List<TranscriptEntry>,
@@ -50,6 +51,12 @@ object TranscriptsPage {
          */
         val waiting: List<String> = emptyList(),
     ) {
+        /**
+         * The Ready header's number: DONE rows only, exactly [com.baba.callvault.data.transcripts.LibraryCounts.transcribed], the
+         * hub card's count. A redo row in [ready] is also in [working] and is not counted twice (G10-F r2, K-M1).
+         */
+        val readyCount: Int get() = ready.count { it.state == TranscriptState.DONE }
+
         /** Nothing at all to show — the page's empty state, not merely "nothing readable". */
         val isEmpty: Boolean
             get() = working.isEmpty() && failed.isEmpty() && ready.isEmpty() && waiting.isEmpty()

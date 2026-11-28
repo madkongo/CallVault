@@ -87,9 +87,10 @@ import com.baba.callvault.ui.common.TranscriptAudio
  * ## What it shows, and why in that order
  *
  * The finished transcripts are the page, and their count is exactly what the hub's card says —
- * [TranscriptsPage.Groups.ready] is the same DONE rows [com.baba.callvault.data.transcripts.LibraryCounts.transcribed]
+ * [TranscriptsPage.Groups.readyCount] counts the same DONE rows [com.baba.callvault.data.transcripts.LibraryCounts.transcribed]
  * counts, so the card and the page agree by construction rather than by two queries that happen to
- * match. Above them sit the two things the app otherwise never says out loud:
+ * match. (Ready also lists an open "Transcribe again", whose old words are still readable; it is counted
+ * under working, never twice, G10 §7.2.) Above them sit the two things the app otherwise never says out loud:
  *
  *  - **what is being transcribed**, because a run is minutes of CPU the user asked for and the only
  *    other sign of it is a pill beside a title on whatever screen they happen to be on;
@@ -385,7 +386,7 @@ fun TranscriptsScreen(
 
                 item {
                     Text(
-                        text = stringResource(R.string.home_transcripts_count, groups.ready.size),
+                        text = stringResource(R.string.home_transcripts_count, groups.readyCount),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp),

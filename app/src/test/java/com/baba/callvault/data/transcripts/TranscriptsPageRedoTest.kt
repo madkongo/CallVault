@@ -106,6 +106,31 @@ class TranscriptsPageRedoTest {
         assertEquals(setOf(C), groups.selectableNames())
     }
 
+    // ---- the Ready count (K-M1, G-L1): DONE rows only, the hub's number ----
+
+    @Test
+    fun `the Ready count equals the hub's count while a redo is open`() = runBlocking {
+        val dao = TranscriptDatabase.get(context).transcriptDao()
+        dao.upsertTranscript(entry(A, TranscriptState.QUEUED))
+        dao.upsertTranscript(entry(B, TranscriptState.DONE))
+        dao.upsertTranscript(entry(C, TranscriptState.DONE))
+        TranscribeAgainBackup.save(context, entry(A, TranscriptState.DONE))
+        val entries = dao.allTranscripts()
+
+        val groups = TranscriptsPage.group(entries, redoNames = TranscriptRedo.names(context, entries))
+
+        assertEquals("the redo row is listed in Ready", 3, groups.ready.size)
+        assertEquals(LibraryCounts.transcribed(context).first(), groups.readyCount)
+        assertEquals(2, groups.readyCount)
+    }
+
+    @Test
+    fun `the Ready header counts readyCount`() {
+        val screen = SourceBlock.file("ui/screens/TranscriptsScreen.kt")
+        assertTrue("the header counts every Ready row, redo rows included", screen.contains("R.string.home_transcripts_count, groups.readyCount"))
+        assertFalse(screen.contains("R.string.home_transcripts_count, groups.ready.size"))
+    }
+
     // ---- the backup read ----
 
     @Test
