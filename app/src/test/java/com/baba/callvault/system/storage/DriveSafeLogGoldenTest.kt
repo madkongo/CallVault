@@ -303,6 +303,16 @@ class DriveSafeLogGoldenTest {
     }
 
     @Test
+    fun theCopierExitTimeSurvivesTheJournalRedactor() {
+        val at = 1_764_316_800_123L
+        val row = DriveDiagnostics.exitRow(at, SafeLine.of(DriveLines.EXIT_REASON_CODE, Arg.status(9)), 9, 100, 64, null)
+        DriveCopyJournal.record(context, SafeLine.of(DriveLines.SWEEP_COPIER_EXITS, Arg.line(SafeLine.of(DriveLines.ARG_ONLY, Arg.list(listOf(Arg.line(row)), ListSep.SEMICOLON)))))
+        val journal = DriveCopyJournal.readForReport(context).orEmpty()
+        assertTrue(journal, journal.contains(at.toString()))
+        assertFalse(journal, journal.contains("PHONE_REDACTED"))
+    }
+
+    @Test
     fun theDesignsLeakSamplesNeverReachTheDriveJournal() {
         val asset = File(GuardKit.moduleDir, "src/main/assets/safelog_vocabulary.txt").readBytes()
         Vocabulary.install(Vocabulary.fromAsset(asset))

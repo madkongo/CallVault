@@ -33,7 +33,7 @@ enum class DriveLines(override val text: String) : LogTemplate {
     ALIVE_UNKNOWN("unknown ({})"),
     PROCESS_LIST_NONE("the system gave no process list"),
     EXITS_NONE("no exit record for the copier process"),
-    EXIT_ROW("{} {} status={} importance={} rss={}MB desc={}"),
+    EXIT_ROW("exitedAt={} {} status={} importance={} rss={}MB desc={}"),
     EXITS_UNREADABLE("exit records unreadable ({})"),
     W_DASH("-"),
     EXIT_UNKNOWN("UNKNOWN"),

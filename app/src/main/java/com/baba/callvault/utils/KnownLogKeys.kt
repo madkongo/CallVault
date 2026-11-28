@@ -160,6 +160,7 @@ internal object KnownLogKeys {
         "errorCode",
         "exempt",
         "exit",
+        "exitedAt",
         "expected",
         "extra",
         "failed",

@@ -124,6 +124,13 @@ object DriveDiagnostics {
      * The system's own record of how the copier process last ended, newest first (at most [limit]).
      * This is the only place a kill by Android shows: the process cannot write its own death.
      */
+    /** One exit record as a line: the time first (after an `At` key the redactor keeps), then why, then the sizes. */
+    internal fun exitRow(timestamp: Long, reason: SafeLine, status: Int, importance: Int, rssMb: Int, description: String?): SafeLine = SafeLine.of(
+        DriveLines.EXIT_ROW, Arg.epochMs(timestamp), Arg.line(reason), Arg.status(status), Arg.count(importance), Arg.count(rssMb),
+        // The system's own description of the death: foreign text, so a skeleton, never raw.
+        description?.let { d -> Arg.skeleton(d) } ?: Arg.line(SafeLine.of(DriveLines.W_DASH)),
+    )
+
     fun copierExits(context: Context, limit: Int = 3): SafeLine = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val rows = am.getHistoricalProcessExitReasons(context.packageName, 0, 0)
@@ -134,14 +141,7 @@ object DriveDiagnostics {
             DriveLines.ARG_ONLY,
             Arg.list(
                 rows.map {
-                    Arg.line(
-                        SafeLine.of(
-                            DriveLines.EXIT_ROW, Arg.epochMs(it.timestamp), Arg.line(exitReasonLine(it.reason)), Arg.status(it.status),
-                            Arg.count(it.importance), Arg.count((it.rss shr 20).toInt()),
-                            // The system's own description of the death: foreign text, so a skeleton, never raw.
-                            it.description?.let { d -> Arg.skeleton(d) } ?: Arg.line(SafeLine.of(DriveLines.W_DASH)),
-                        ),
-                    )
+                    Arg.line(exitRow(it.timestamp, exitReasonLine(it.reason), it.status, it.importance, (it.rss shr 20).toInt(), it.description))
                 },
                 ListSep.SEMICOLON,
             ),
