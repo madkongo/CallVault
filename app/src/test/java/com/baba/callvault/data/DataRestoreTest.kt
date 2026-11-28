@@ -148,6 +148,20 @@ class DataRestoreTest {
     }
 
     @Test
+    fun `r3 - the re-read after a staged restore leaves the open library's files alone`() = runBlocking {
+        asideSetAtThisVersion()
+        liveLibrary()
+        RecordingDatabase.get(context).recordingDao().count() // Room is open
+        val main = File(dir, "recordings.db").readBytes().toList()
+
+        assertEquals(DataRestore.Outcome.Staged, DataRestore.restore(context, offer(), setCurrentAsideFirst = true, nowMs = now))
+
+        assertEquals("the guard's re-read changed nothing under the live connection", main, File(dir, "recordings.db").readBytes().toList())
+        assertTrue(names().contains(base))
+        assertEquals(SchemaGuard.Verdict.Ok, SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS))
+    }
+
+    @Test
     fun `an interrupted restore is finished by the next read, main file last`() {
         val set = asideSetAtThisVersion()
         AsideFiles.writeJournal(dir, "recordings.db", AsideFiles.Op.RESTORE, base)

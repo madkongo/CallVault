@@ -82,7 +82,7 @@ object DataRestore {
 
     internal fun markCorruptUntold(context: Context, base: String) {
         val p = prefs(context.applicationContext)
-        p.edit().putStringSet(KEY_CORRUPT_UNTOLD, untoldCorrupt(context) + base).commit()
+        save(p.edit().putStringSet(KEY_CORRUPT_UNTOLD, untoldCorrupt(context) + base))
     }
 
     /** "Not now": these offers stay away until the next app version; the damaged-library notice counts as told. */
@@ -90,7 +90,7 @@ object DataRestore {
         val app = context.applicationContext
         val p = prefs(app)
         val keys = p.getStringSet(KEY_DISMISSED, emptySet()).orEmpty() + offers.map { dismissKey(app, it.base) }
-        p.edit().putStringSet(KEY_DISMISSED, keys).putStringSet(KEY_CORRUPT_UNTOLD, emptySet()).commit()
+        save(p.edit().putStringSet(KEY_DISMISSED, keys).putStringSet(KEY_CORRUPT_UNTOLD, emptySet()))
     }
 
     /**
@@ -108,7 +108,7 @@ object DataRestore {
         when (outcome) {
             Outcome.Done -> {
                 DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORED, Arg.code(offer.db), Arg.skeleton("now")))
-                prefs(app).edit().putStringSet(KEY_CORRUPT_UNTOLD, untoldCorrupt(app) - offer.base).commit()
+                save(prefs(app).edit().putStringSet(KEY_CORRUPT_UNTOLD, untoldCorrupt(app) - offer.base))
             }
             Outcome.Staged -> DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORE_STAGED, Arg.code(offer.db)))
             Outcome.CurrentInTheWay -> refused(app, offer.db, "a library is in use")
@@ -193,6 +193,15 @@ object DataRestore {
         runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrDefault(0L)
 
     private fun prefs(app: Context) = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * r3 (general r2 L7): written to the disk at once off the main thread; on the main thread (the corruption handler can run inside
+     * a first open there) queued instead, so no disk write blocks the UI. These keys only decide what the card shows: the damaged
+     * library itself is already set aside and its notice posted.
+     */
+    private fun save(editor: android.content.SharedPreferences.Editor) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) editor.apply() else editor.commit()
+    }
 
     private fun refused(app: Context, db: SchemaGuard.Db, reason: String): Outcome {
         DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORE_REFUSED, Arg.code(db), Arg.skeleton(reason)))
