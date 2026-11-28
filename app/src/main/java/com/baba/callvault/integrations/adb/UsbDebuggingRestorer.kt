@@ -66,9 +66,23 @@ object UsbDebuggingRestorer {
         AppLogger.i(TAG, "USB debugging went off ($snapshot); decision=$decision")
         if (decision != UsbRestore.RESTORE) return false
 
-        Thread.sleep(SETTLE_MS)
+        settle(SETTLE_MS)
+        // Round 2 (M1): the paired off and the recorder's death land after the USB off; asked again right before the write (and in turnOn).
+        if (blockedNow(context)) return false
         UsbDebuggingEvents.addRestore(context, now)
-        return turnOn(context, why = "automatic")
+        return turnOn(context, why = AUTOMATIC)
+    }
+
+    private const val AUTOMATIC = "automatic"
+
+    /** Test seam: the settle wait. A test makes Auto Blocker strike inside it. */
+    @Volatile internal var settle: (Long) -> Unit = { Thread.sleep(it) }
+
+    /** A fresh Auto Blocker verdict right before an automatic write; a throw counts as blocking. Logged always on when it stops the write. */
+    private fun blockedNow(context: Context): Boolean {
+        val blocked = runCatching { AutoBlocker.isBlocking(context) }.getOrDefault(true)
+        if (blocked) UsbDebuggingEvents.record(context, "USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now (${AutoBlocker.cachedVerdict().text})")
+        return blocked
     }
 
     /**
@@ -77,13 +91,15 @@ object UsbDebuggingRestorer {
      */
     fun turnOn(context: Context, why: String, alsoChargingAdb: Boolean = false): Boolean {
         val cr = context.contentResolver
-        if (alsoChargingAdb && UsbOffSnapshot.chargingAdb(context) == 0) {
+        // The user's own tap is theirs; only the automatic restore re-asks Auto Blocker, right before each write.
+        if (alsoChargingAdb && UsbOffSnapshot.chargingAdb(context) == 0 && !(why == AUTOMATIC && AutoBlocker.isBlocking(context))) {
             val wrote = AdbSettingsWriter.write(context, UsbOffSnapshot.CHARGING_ADB, "1").written
             UsbDebuggingEvents.record(
                 context,
                 "  allow_charging_adb write=${if (wrote) "ok" else "refused"} now=${UsbOffSnapshot.chargingAdb(context)}",
             )
         }
+        if (why == AUTOMATIC && blockedNow(context)) return false
         val write = AdbSettingsWriter.write(context, AdbSettingsWriter.USB, "1")
         val wrote = write.written || write.alreadySet // already on: nothing to write
         if (!wrote) AppLogger.w(TAG, "Could not write adb_enabled: ${write.outcome} (${write.trail})")

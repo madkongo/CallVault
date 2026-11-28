@@ -123,4 +123,75 @@ class SwitchWriterStandDownTest {
         assertTrue(AdbShell.enableWirelessDebugging(context))
         assertEquals(1, wd())
     }
+
+    @Test
+    fun `Auto Blocker striking during the restorer's settle stops the write (M1)`() {
+        AutoBlockerFault.set(context, AutoBlockerFault.OFF)
+        val original = UsbDebuggingRestorer.settle
+        UsbDebuggingRestorer.settle = { AutoBlockerFault.set(context, AutoBlockerFault.ON) } // the block lands inside the 1.5 s settle
+        try {
+            assertFalse(UsbDebuggingRestorer.onUsbDebuggingOff(context, needsAdb = true))
+        } finally {
+            UsbDebuggingRestorer.settle = original
+        }
+        assertEquals("no adb_enabled write", 0, usb())
+        assertTrue(events(), events().contains("USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now"))
+    }
+
+    // --- M2: every caller of AdbSettingsWriter, enumerated from the sources ---
+
+    /** Callers that may write without asking Auto Blocker, each with its reason. A new caller fails until it checks or is listed here. */
+    private val exempt = mapOf(
+        "SettingsReliabilityRows.kt" to "the user's own tap on the USB debugging row in Settings",
+        "KeepPaired.kt" to "adb_allowed_connection_time is not a debugging switch; Auto Blocker does not answer it",
+    )
+
+    private val call = Regex("""AdbSettingsWriter\.(write|writeUsbDebugging)\(""")
+
+    /** The body of the function around [at]: the nearest fun declaration before it whose body braces enclose it (default-value lambdas skipped). */
+    private fun enclosing(src: String, at: Int): String {
+        var start = src.lastIndexOf("fun ", at)
+        while (start >= 0) {
+            // The body starts at the first brace after the parameter list's closing parenthesis.
+            val paren = src.indexOf('(', start)
+            var p = 0
+            var close = paren
+            for (i in paren until src.length) {
+                when (src[i]) { '(' -> p++; ')' -> { p--; if (p == 0) { close = i; break } } }
+            }
+            val open = src.indexOf('{', close)
+            var depth = 0
+            var end = -1
+            for (i in open until src.length) {
+                when (src[i]) { '{' -> depth++; '}' -> { depth--; if (depth == 0) { end = i; break } } }
+            }
+            if (end >= at) return src.substring(start, end + 1)
+            start = src.lastIndexOf("fun ", start - 1)
+        }
+        return ""
+    }
+
+    private fun ungated(name: String, src: String): List<String> = call.findAll(src).mapNotNull { m ->
+        val body = enclosing(src, m.range.first)
+        val line = src.substring(0, m.range.first).count { it == '\n' } + 1
+        if (body.contains("AutoBlocker.isBlocking(") || name in exempt) null else "$name:$line"
+    }.toList()
+
+    @Test
+    fun `every caller of AdbSettingsWriter checks Auto Blocker in the same function, or is listed with a reason`() {
+        val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.isDirectory }
+        val sites = root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "AdbSettingsWriter.kt" }
+            .flatMap { f -> ungated(f.name, f.readText()).asSequence() }.toList()
+        assertEquals("callers of AdbSettingsWriter that write without asking AutoBlocker.isBlocking", emptyList<String>(), sites)
+        val callers = root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "AdbSettingsWriter.kt" && call.containsMatchIn(it.readText()) }.count()
+        assertTrue("the scan finds the callers ($callers)", callers >= 5)
+    }
+
+    @Test
+    fun `the inventory trips on a sample caller with no check`() {
+        val sample = "object X {\n    fun restore(c: Context) {\n        AdbSettingsWriter.write(c, AdbSettingsWriter.WD, \"1\")\n    }\n}\n"
+        assertEquals(listOf("X.kt:3"), ungated("X.kt", sample))
+        val gated = sample.replace("AdbSettingsWriter.write", "if (AutoBlocker.isBlocking(c)) return\n        AdbSettingsWriter.write")
+        assertEquals(emptyList<String>(), ungated("X.kt", gated))
+    }
 }

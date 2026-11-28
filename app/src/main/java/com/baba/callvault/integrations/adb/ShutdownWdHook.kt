@@ -138,7 +138,10 @@ object ShutdownWdHook {
         var after: Int? = null
         var wrote = "no write"
         var maybeWritten = false
-        if (decision == ShutdownWdDecision.SWITCH_ON) {
+        // Round 2 (M2): Auto Blocker turns both switches off at any change; the shutdown write is skipped and said.
+        val autoBlocked = decision == ShutdownWdDecision.SWITCH_ON && runCatching { AutoBlocker.isBlocking(app) }.getOrDefault(true)
+        if (autoBlocked) wrote = "no write: Samsung Auto Blocker is blocking"
+        if (decision == ShutdownWdDecision.SWITCH_ON && !autoBlocked) {
             AdbShell.markOwnWirelessDebuggingWrite(1)
             val result = AdbSettingsWriter.write(app, AdbSettingsWriter.WD, "1")
             wrote = "write ${result.outcome}${result.route?.let { " via ${it.label}" }.orEmpty()}"

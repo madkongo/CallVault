@@ -759,6 +759,8 @@ object AdbShell {
      * switched it.
      */
     internal fun cycleOffWrite(context: Context): CycleOff {
+        // Round 2 (M2): every writer checks Samsung Auto Blocker right here, not only its callers.
+        if (AutoBlocker.isBlocking(context)) return CycleOff(false, "Samsung Auto Blocker is blocking; nothing written")
         markOwnWirelessDebuggingWrite(0)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_ONLY)
         return when (result.outcome) {
@@ -1522,6 +1524,7 @@ object AdbShell {
      * write, the user is asked to switch it on and is one tap from the row.
      */
     private fun writeWirelessDebuggingOn(context: Context): SettingWriteResult {
+        if (AutoBlocker.isBlocking(context)) return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking; nothing written")
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
         if (!result.written && !result.alreadySet) {
             AppLogger.w(TAG, "Could not switch Wireless debugging on: ${result.outcome} (${result.trail})")
@@ -1717,6 +1720,10 @@ object AdbShell {
      * Marked pending before the write and confirmed only once it was written.
      */
     private fun joinToggleOffWrite(context: Context): Boolean {
+        if (AutoBlocker.isBlocking(context)) {
+            timeline(context, "Join toggle: not started, Samsung Auto Blocker is blocking")
+            return false
+        }
         markOwnWirelessDebuggingWritePending(0)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_ONLY)
         if (result.written) {
@@ -1776,6 +1783,11 @@ object AdbShell {
         if (AdbSettingsWriter.appWriteState(context) == AppWriteState.BLOCKED) {
             return SettingWriteResult(WriteOutcome.BLOCKED, null, "this build refuses the app's own write")
         }
+        // Round 2 (M2): Auto Blocker answers any switch change by turning both off; the restore waits like a call wait (the marker stays).
+        if (AutoBlocker.isBlocking(context)) {
+            timeline(context, "Join toggle: restore waits, Samsung Auto Blocker is blocking")
+            return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking")
+        }
         markOwnWirelessDebuggingWritePending(1)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1", WritePlan.RESTORE_OWN_OFF)
         if (result.written) confirmOwnWirelessDebuggingWrite(1) else unmarkOwnWirelessDebuggingWrite(1)
@@ -1801,6 +1813,11 @@ object AdbShell {
                 return RestoreEnd.USER_OFF
             }
             if (isCallInProgress(context) || waitingForWifi(context)) {
+                renewMarker(context, marker)
+                return RestoreEnd.GAVE_UP
+            }
+            if (AutoBlocker.isBlocking(context)) {
+                timeline(context, "Join toggle: restore waits, Samsung Auto Blocker is blocking")
                 renewMarker(context, marker)
                 return RestoreEnd.GAVE_UP
             }
@@ -2132,6 +2149,10 @@ object AdbShell {
         if (WirelessDebuggingReading.state(context) == WdState.OFF) return true
         if (!hasWriteSecureSettings(context)) {
             decision(context, "disable", "NO_GRANT", "Wireless debugging disable decision NO_GRANT: WRITE_SECURE_SETTINGS is not granted, so it stays as it is")
+            return false
+        }
+        if (AutoBlocker.isBlocking(context)) {
+            decision(context, "disable", "AUTO_BLOCKER", "Wireless debugging disable decision AUTO_BLOCKER: Samsung Auto Blocker is blocking, so nothing is written")
             return false
         }
         markOwnWirelessDebuggingWrite(0)
