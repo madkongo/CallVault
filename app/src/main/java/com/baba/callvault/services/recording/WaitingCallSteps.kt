@@ -93,6 +93,8 @@ object WaitingCallSteps {
             // An app call, or a Wi-Fi call recorded as one, puts the near side on the left by construction.
             nearChannel = if (isVoip || extras?.appCallMix == true) "A" else SpeakerTurnsRepository.trustedMap(context).nearChannelKey(),
             simSlot = if (isVoip) null else simSlotFor(context, startedAt),
+            // The channel layout's family for a carrier name (#320); unknown extras write no marker.
+            appCallMix = if (isVoip) null else extras?.appCallMix,
         )
     }
 

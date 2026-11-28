@@ -379,7 +379,7 @@ class SummaryRunner(
 
         // Neutral labels are left exactly as they are. Even unnamed they earn their place: they tell
         // the model where the turns are, which is why the transcript keeps its line breaks at all.
-        val channelMap = SpeakerTurnsRepository.trustedMap(context)
+        val channelMap = SpeakerTurnsRepository.mapFor(context, displayName)
         if (channelMap == ChannelMap.UNKNOWN) return this
 
         val names = SpeakerNames(

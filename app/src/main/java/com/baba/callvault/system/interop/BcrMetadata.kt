@@ -62,12 +62,28 @@ object BcrMetadata {
         val durationSecsEncoded: Double?,
         val speakerTurns: String? = null,
         val nearChannel: String? = null,
+        /**
+         * Whether this carrier-named recording was captured as an app-call mix (Samsung Wi-Fi Calling, #45): its channels are
+         * then the app-call layout, user on A (G10 §6.4, #320). Null when not known; written only when known.
+         */
+        val appCallMix: Boolean? = null,
         /** 1-based SIM slot the call used, when the opt-in SIM label is on and the call log says; else null. */
         val simSlot: Int? = null,
         /** CallVault's own version, written as BCR writes its own (`app_version_*`). Null when not given. */
         val appVersionCode: Int? = null,
         val appVersionName: String? = null,
     )
+
+    private const val KEY_APP_CALL_MIX = "app_call_mix"
+
+    /**
+     * The details file's `callvault.app_call_mix` (G10 §6.4): true or false when the file says; false when the file has no
+     * marker (written before 2.5.2: such a recording stays in the carrier family); null when [json] cannot be parsed.
+     */
+    fun appCallMixOf(json: String): Boolean? = runCatching {
+        val block = JSONObject(json).optJSONObject("callvault") ?: return@runCatching false
+        if (block.has(KEY_APP_CALL_MIX)) block.getBoolean(KEY_APP_CALL_MIX) else false
+    }.getOrNull()
 
     /** The `callvault` block's schema version, so a reader can tell what to expect of it. */
     private const val CALLVAULT_BLOCK_VERSION = 2
@@ -136,6 +152,8 @@ object BcrMetadata {
         // A null, not a missing key: "we did not work out which channel is yours" is a statement the
         // reader can act on (fall back to neutral sides), where an absent field is merely ambiguous.
         callvault.put("near_channel", input.nearChannel ?: JSONObject.NULL)
+        // One boolean, so a reader can tell an app-call mix under a carrier name from a carrier capture (#320).
+        input.appCallMix?.let { callvault.put(KEY_APP_CALL_MIX, it) }
         // Absent, not null, when there are none (Shizuku, an older capture, a mono recording): the
         // key's presence is itself the signal that turns were measured at all.
         if (!input.speakerTurns.isNullOrBlank()) {

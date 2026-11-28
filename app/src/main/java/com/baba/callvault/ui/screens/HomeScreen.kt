@@ -152,6 +152,7 @@ import com.baba.callvault.ui.common.OfflineDialogMode
 import com.baba.callvault.ui.common.OfflineRecordingDialog
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.SpeakerNames
+import com.baba.callvault.data.transcripts.CallFamily
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.LibraryCounts
 import com.baba.callvault.data.transcripts.SummariesPage
@@ -2038,8 +2039,12 @@ fun HomeScreen(
         // it can be un-learned by deleting the calls that taught it.
         // Bumped by a swap so the names redraw without waiting for the sheet to be reopened.
         var speakerMapNonce by remember(displayName) { mutableIntStateOf(0) }
+        // Per call family (#320): an app call's own layout, never the carrier map; a Swap acts on this family only.
+        val speakerFamily by produceState<CallFamily.Family?>(null, displayName) {
+            value = CallFamily.of(context, displayName)
+        }
         val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce) {
-            value = SpeakerTurnsRepository.trustedMap(context)
+            value = SpeakerTurnsRepository.mapFor(context, displayName)
         }
         val speakersConfirmed = remember(speakerMapNonce) {
             AppPreferences(context).getSpeakerMapConfirmed()
@@ -2188,7 +2193,9 @@ fun HomeScreen(
             ),
             onChooseSpeakerMap = { chosen ->
                 val prefs = AppPreferences(context)
-                prefs.setSpeakerMapOverride(chosen.key)
+                // The family on screen (#320): the old key is the carrier family's now; unknown yet is carrier, as before.
+                if (speakerFamily == CallFamily.Family.APP) prefs.setSpeakerMapOverrideApp(chosen.key)
+                else prefs.setSpeakerMapOverride(chosen.key)
                 prefs.setSpeakerMapConfirmed(true)
                 speakerMapNonce++
             },

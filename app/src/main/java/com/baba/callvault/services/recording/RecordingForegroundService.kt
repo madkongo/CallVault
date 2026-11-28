@@ -1805,6 +1805,8 @@ class RecordingForegroundService : Service() {
             // The app-call capture puts the near side on the left by construction (#45).
             nearChannel = if (appCallMix) "A" else SpeakerTurnsRepository.trustedMap(applicationContext).nearChannelKey(),
             simSlot = simSlotFor(parsed.startedAtMillis ?: lastModified),
+            // Marked where the near channel is decided, so a reader knows the channel layout's family (#320).
+            appCallMix = appCallMix,
         )
     }
 

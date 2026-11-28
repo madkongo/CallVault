@@ -85,6 +85,8 @@ object MetadataSidecar {
         durationSecsEncoded: Double?,
         nearChannel: String?,
         simSlot: Int? = null,
+        /** An app-call mix under a carrier name (#45, #320); null when not known. */
+        appCallMix: Boolean? = null,
     ) {
         val prefs = AppPreferences(context)
         if (!prefs.isWriteMetadataFileEnabled()) return
@@ -133,6 +135,7 @@ object MetadataSidecar {
                     durationSecsEncoded = durationSecsEncoded,
                     speakerTurns = speakerTurns,
                     nearChannel = nearChannel,
+                    appCallMix = appCallMix,
                     simSlot = simSlot,
                     appVersionCode = com.baba.callvault.BuildConfig.VERSION_CODE,
                     appVersionName = com.baba.callvault.BuildConfig.VERSION_NAME,

@@ -423,6 +423,8 @@ class AppPreferences(context: Context) {
         /** Which switches *CallVault* turned off for the current mode, so a round trip can undo it. */
         MODE_AUTO_DISABLED("mode_auto_disabled"),
         SPEAKER_MAP_OVERRIDE("speaker_map_override"),
+        /** The app-call family's own answer (G10 §6.4, #320): app calls put the user on channel A by construction. */
+        SPEAKER_MAP_OVERRIDE_APP("speaker_map_override_app"),
         SPEAKER_MAP_CONFIRMED("speaker_map_confirmed"),
         APP_LOCK_ENABLED("app_lock_enabled"),
         ALLOW_SCREENSHOTS("allow_screenshots"),
@@ -1417,6 +1419,15 @@ class AppPreferences(context: Context) {
     fun getSpeakerMapOverride(): String? = getString(Key.SPEAKER_MAP_OVERRIDE, null)
 
     fun setSpeakerMapOverride(key: String?) = setString(Key.SPEAKER_MAP_OVERRIDE, key)
+
+    /**
+     * The same answer for app calls (G10 §6.4, #320): a Swap acts on the family of the transcript on screen, so correcting
+     * an app call never moves the carrier map, nor the other way round. Since 2.5.2 [getSpeakerMapOverride] is the carrier
+     * family's. Null means nothing has been said, and app calls stay "you on channel A".
+     */
+    fun getSpeakerMapOverrideApp(): String? = getString(Key.SPEAKER_MAP_OVERRIDE_APP, null)
+
+    fun setSpeakerMapOverrideApp(key: String?) = setString(Key.SPEAKER_MAP_OVERRIDE_APP, key)
 
     /**
      * Whether the user has ever answered the "is this right?" offer.
