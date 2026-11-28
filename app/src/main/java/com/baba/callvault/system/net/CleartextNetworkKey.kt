@@ -23,7 +23,10 @@ import com.baba.callvault.server.BssidPrivacy
  *
  * - Wi-Fi: the salted BSSID key ([BssidPrivacy.key], never the BSSID itself) when the BSSID is readable, else
  *   `wifi-h:<networkHandle>`, which lasts one connection (an unreadable Wi-Fi asks again after a reconnect: PIN-10). Mesh
- *   Wi-Fi has one BSSID per access point, so roaming between them asks again too.
+ *   Wi-Fi has one BSSID per access point, so roaming between them asks again too. Accepted limit (security r1 LOW-1): a
+ *   cloned BSSID (an "evil twin" access point) gives the same key, so an OK given at home holds there too. That adds no
+ *   exposure beyond plain http itself, which anyone on the path can already read; https is the protection, and the dialog
+ *   says so.
  * - Cellular: `cell:` + a salted one-way key of the carrier's MCC+MNC (security r1 LOW-2: a CGNAT or private address on one
  *   carrier is another device on the next one, or on the other SIM). The MCC+MNC is that network's subscription's
  *   (`TelephonyNetworkSpecifier`), else the default data SIM's, read with no permission; it is never logged or stored, only
