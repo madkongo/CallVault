@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Ο χώρος γέμισε: η εγγραφή αυτής της κλήσης σταμάτησε στο %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Η εγγραφή αυτής της κλήσης σταμάτησε να γράφεται στο %1$s.</string>
+    <string name="g16d_cleanup_title">Τακτοποίηση εγγραφών</string>
 </resources>

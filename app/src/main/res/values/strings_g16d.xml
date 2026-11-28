@@ -19,4 +19,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Storage full: this call\'s recording stopped at %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">This call\'s recording stopped writing at %1$s.</string>
+    <string name="g16d_cleanup_title">Tidying up recordings</string>
 </resources>

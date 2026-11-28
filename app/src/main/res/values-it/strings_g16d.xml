@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Memoria piena: la registrazione di questa chiamata si è fermata a %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La registrazione di questa chiamata ha smesso di essere scritta a %1$s.</string>
+    <string name="g16d_cleanup_title">Riordino delle registrazioni</string>
 </resources>

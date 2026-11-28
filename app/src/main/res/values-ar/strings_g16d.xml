@@ -32,4 +32,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">التخزين ممتلئ: توقف تسجيل هذه المكالمة عند %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">توقفت كتابة تسجيل هذه المكالمة عند %1$s.</string>
+    <string name="g16d_cleanup_title">جارٍ ترتيب التسجيلات</string>
 </resources>

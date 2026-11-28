@@ -26,4 +26,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Память заполнена: запись этого звонка остановилась на %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Запись этого звонка перестала сохраняться на %1$s.</string>
+    <string name="g16d_cleanup_title">Наводим порядок в записях</string>
 </resources>

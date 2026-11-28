@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Bộ nhớ đầy: bản ghi của cuộc gọi này đã dừng ở %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">Bản ghi của cuộc gọi này đã ngừng ghi ở %1$s.</string>
+    <string name="g16d_cleanup_title">Đang dọn dẹp bản ghi</string>
 </resources>

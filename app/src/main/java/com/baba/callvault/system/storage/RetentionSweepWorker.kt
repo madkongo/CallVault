@@ -88,6 +88,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
 
         val now = System.currentTimeMillis()
+        goForegroundIfFrozen(now)
         val localCutoff = RetentionPolicy.cutoffFor(localDays, now)
         val driveCutoff = RetentionPolicy.cutoffFor(driveDays, now)
 
@@ -270,6 +271,23 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             "retention: sweep ran (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap, kept for Drive=$keptUnproven)",
         )
         return Result.success()
+    }
+
+    /**
+     * G16 §5.3, the adaptive step: on a phone where this worker's gap log measured a freeze in the last 30 days, the sweep runs as
+     * foreground work (special use) once it has work. Best-effort and always told: a refusal (Android 12+ may refuse from the
+     * background) leaves the sweep running as before. Device run 7 decides whether the step stays ([WorkerGapLog.FOREGROUND_STEP_ON]).
+     */
+    private suspend fun goForegroundIfFrozen(now: Long) {
+        if (!WorkerGapLog.foregroundDue(WorkerGapLog.PrefsFreezeStore(applicationContext), "retention", now)) return
+        val outcome = com.baba.callvault.utils.runCatchingSuspend {
+            setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
+        }
+        com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
+            applicationContext,
+            "retention: freeze seen in the last 30 days; foreground " +
+                if (outcome.isSuccess) "on" else "refused (${outcome.exceptionOrNull()?.let { com.baba.callvault.system.diagnostics.CallEndLog.describe(it) }})",
+        )
     }
 
     /**

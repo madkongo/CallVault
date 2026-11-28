@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">儲存空間已滿：此通話的錄音在 %1$s 處停止。</string>
     <string name="g16d_recording_stopped_writing_at">此通話的錄音在 %1$s 處停止寫入。</string>
+    <string name="g16d_cleanup_title">正在整理錄音</string>
 </resources>

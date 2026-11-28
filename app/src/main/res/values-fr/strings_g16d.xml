@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Stockage plein : l’enregistrement de cet appel s’est arrêté à %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">L’enregistrement de cet appel a cessé d’être écrit à %1$s.</string>
+    <string name="g16d_cleanup_title">Rangement des enregistrements</string>
 </resources>

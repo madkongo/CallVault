@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">স্টোরেজ পূর্ণ: এই কলের রেকর্ডিং %1$s-এ থেমে গেছে।</string>
     <string name="g16d_recording_stopped_writing_at">এই কলের রেকর্ডিং %1$s-এ লেখা বন্ধ হয়ে গেছে।</string>
+    <string name="g16d_cleanup_title">রেকর্ডিং গোছানো হচ্ছে</string>
 </resources>

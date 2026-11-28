@@ -120,6 +120,9 @@ class WorkerGapLog(
         private const val PREFS = "worker_gap"
         private const val KEY_PREFIX = "freeze_seen_"
 
+        /** Device run 7 (G16 §8) decides this: if the OnePlus still freezes the worker in the foreground, the step goes. */
+        const val FOREGROUND_STEP_ON = true
+
         /** `awake`, `asleep` or `mixed` for a gap of [gapMs] during which the phone was awake for [awakeMs]. */
         fun classOf(gapMs: Long, awakeMs: Long): String = when {
             awakeMs * 10 >= gapMs * 8 -> AWAKE
@@ -134,6 +137,10 @@ class WorkerGapLog(
             // A stamp up to a day ahead is a small clock step back; one further ahead (a clock moved far back) is not trusted.
             return age in -CLOCK_SLACK_MS until FREEZE_TTL_MS
         }
+
+        /** Whether [worker] should run as foreground work now: a freeze was measured within the TTL, and the step is on. */
+        fun foregroundDue(store: FreezeStore, worker: String, now: Long): Boolean =
+            FOREGROUND_STEP_ON && freezeRecent(runCatching { store.seenAt(worker) }.getOrNull(), now)
     }
 }
 

@@ -20,4 +20,5 @@
     </plurals>
     <string name="g16d_storage_full_stopped_at">Almacenamiento lleno: la grabación de esta llamada se detuvo en %1$s.</string>
     <string name="g16d_recording_stopped_writing_at">La grabación de esta llamada dejó de escribirse en %1$s.</string>
+    <string name="g16d_cleanup_title">Ordenando las grabaciones</string>
 </resources>

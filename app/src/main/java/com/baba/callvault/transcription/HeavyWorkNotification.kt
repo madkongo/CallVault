@@ -119,6 +119,27 @@ object HeavyWorkNotification {
         return ForegroundInfo(DRIVE_COPY_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
+    /**
+     * "Tidying up recordings" (G16 §5.3): the retention sweep's foreground notice on a phone where a freeze of the background work was
+     * measured in the last 30 days. Silent, on this channel, no Stop action (the sweep stops on its own `isStopped`). It shares
+     * transcription's id: no new id is taken (ids are assigned by the coordinator), and both are the same silent kind of notice.
+     */
+    fun forCleanUp(base: Context): ForegroundInfo {
+        val context = LocalizedContext.of(base)
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(context.getString(R.string.g16d_cleanup_title))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .build()
+        return ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    }
+
     /** Idempotent: creating an existing channel updates nothing the user has since changed. */
     private fun ensureChannel(context: Context) {
         val channel = NotificationChannel(
