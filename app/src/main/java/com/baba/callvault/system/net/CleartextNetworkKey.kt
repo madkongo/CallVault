@@ -11,7 +11,10 @@ package com.baba.callvault.system.net
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.TelephonyNetworkSpecifier
 import android.net.wifi.WifiInfo
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.BssidPrivacy
 
@@ -21,7 +24,10 @@ import com.baba.callvault.server.BssidPrivacy
  * - Wi-Fi: the salted BSSID key ([BssidPrivacy.key], never the BSSID itself) when the BSSID is readable, else
  *   `wifi-h:<networkHandle>`, which lasts one connection (an unreadable Wi-Fi asks again after a reconnect: PIN-10). Mesh
  *   Wi-Fi has one BSSID per access point, so roaming between them asks again too.
- * - Cellular: `cell`.
+ * - Cellular: `cell:` + a salted one-way key of the carrier's MCC+MNC (security r1 LOW-2: a CGNAT or private address on one
+ *   carrier is another device on the next one, or on the other SIM). The MCC+MNC is that network's subscription's
+ *   (`TelephonyNetworkSpecifier`), else the default data SIM's, read with no permission; it is never logged or stored, only
+ *   its key. Unreadable → null (ask, keep nothing).
  * - A VPN: never one shared key (LOW-4: one `vpn` key would carry an OK for `192.168.1.5` from the home Wi-Fi to a stranger's,
  *   with LAN bypass). Keyed `vpn/` + the key of the network under the VPN, so the same Wi-Fi with the VPN on and off are two
  *   networks (security r1 LOW-2: `192.168.x.y` can be the office through the VPN and a home device without it).
@@ -49,6 +55,8 @@ object CleartextNetworkKey {
         val isForeground: Boolean = true,
         /** `NET_CAPABILITY_VALIDATED`: Android reached the internet through it. */
         val isValidated: Boolean = true,
+        /** A cellular network's carrier, MCC+MNC (5 or 6 digits), or null when unread. In memory only, never logged. */
+        val carrier: String? = null,
     )
 
     /** The BSSID Android hands out when the app may not see the real one. */
@@ -69,6 +77,11 @@ object CleartextNetworkKey {
         return candidates.filter { it.isWifi }.singleOrNull()
     }
 
+    /** MCC (3 digits) + MNC (2 or 3), digits only. */
+    private fun isCarrier(s: String): Boolean = s.length in CARRIER_DIGITS && s.all { it in '0'..'9' }
+
+    private val CARRIER_DIGITS = 5..6
+
     /** A VPN's key starts with this, so a network with the VPN on is never the same network with it off. */
     private const val VPN_PREFIX = "vpn/"
 
@@ -77,22 +90,31 @@ object CleartextNetworkKey {
             val bssid = net.bssid?.takeIf { it.isNotBlank() && !it.equals(REDACTED_BSSID, ignoreCase = true) }
             if (bssid != null && salt.isNotBlank()) "wifi:" + BssidPrivacy.key(bssid, salt) else "wifi-h:${net.handle}"
         }
-        net.isCellular -> "cell"
+        net.isCellular -> net.carrier?.takeIf { isCarrier(it) && salt.isNotBlank() }?.let { "cell:" + BssidPrivacy.key("cell:$it", salt) }
         else -> null
     }
+
+    /** The MCC+MNC of the cellular network [caps] describes: its own subscription, else the default data SIM. Null when unread. */
+    private fun carrierFor(context: Context, caps: NetworkCapabilities): String? = runCatching {
+        val subId = (caps.networkSpecifier as? TelephonyNetworkSpecifier)?.subscriptionId
+            ?.takeIf { it != SubscriptionManager.INVALID_SUBSCRIPTION_ID }
+            ?: SubscriptionManager.getDefaultDataSubscriptionId()
+        if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) return@runCatching null
+        context.getSystemService(TelephonyManager::class.java)?.createForSubscriptionId(subId)?.networkOperator?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     /** The key for the network this phone sends on now. Any failed read gives null (ask). */
     fun current(context: Context): String? = runCatching {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching null
-        val active = cm.activeNetwork?.let { n -> cm.getNetworkCapabilities(n)?.let { netOf(n.networkHandle, it) } }
+        val active = cm.activeNetwork?.let { n -> cm.getNetworkCapabilities(n)?.let { netOf(context, n.networkHandle, it) } }
         @Suppress("DEPRECATION")
         val all = cm.allNetworks.mapNotNull { n ->
-            cm.getNetworkCapabilities(n)?.takeIf { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }?.let { netOf(n.networkHandle, it) }
+            cm.getNetworkCapabilities(n)?.takeIf { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }?.let { netOf(context, n.networkHandle, it) }
         }
         keyOf(active, all, AppPreferences(context).getAccessPointKeySalt())
     }.getOrNull()
 
-    private fun netOf(handle: Long, caps: NetworkCapabilities) = Net(
+    private fun netOf(context: Context, handle: Long, caps: NetworkCapabilities) = Net(
         isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
         isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
         isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
@@ -100,5 +122,6 @@ object CleartextNetworkKey {
         handle = handle,
         isForeground = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND),
         isValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        carrier = if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) carrierFor(context, caps) else null,
     )
 }

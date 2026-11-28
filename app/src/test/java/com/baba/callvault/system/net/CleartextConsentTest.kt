@@ -154,7 +154,8 @@ class CleartextConsentTest {
 
     private val salt = "0123456789abcdef"
     private fun wifi(bssid: String?, handle: Long = 7) = Net(isVpn = false, isWifi = true, isCellular = false, bssid = bssid, handle = handle)
-    private val cell = Net(isVpn = false, isWifi = false, isCellular = true, bssid = null, handle = 9)
+    private val cell = Net(isVpn = false, isWifi = false, isCellular = true, bssid = null, handle = 9, carrier = "42501")
+    private val cellKey get() = CleartextNetworkKey.keyOf(cell, emptyList(), salt)!!
     private val vpn = Net(isVpn = true, isWifi = false, isCellular = false, bssid = null, handle = 11)
 
     @Test
@@ -165,7 +166,7 @@ class CleartextConsentTest {
         assertEquals(key, CleartextNetworkKey.keyOf(wifi("aa:bb:cc:dd:ee:ff", handle = 99), emptyList(), salt))
         assertEquals("wifi-h:7", CleartextNetworkKey.keyOf(wifi("02:00:00:00:00:00"), emptyList(), salt))
         assertEquals("wifi-h:7", CleartextNetworkKey.keyOf(wifi(null), emptyList(), salt))
-        assertEquals("cell", CleartextNetworkKey.keyOf(cell, emptyList(), salt))
+        assertTrue(cellKey.startsWith("cell:"))
         assertNull(CleartextNetworkKey.keyOf(null, emptyList(), salt))
     }
 
@@ -176,7 +177,7 @@ class CleartextConsentTest {
 
         assertEquals("vpn/" + CleartextNetworkKey.keyOf(wifi("aa:bb:cc:dd:ee:01"), emptyList(), salt), home)
         assertNotEquals(home, cafe)
-        assertEquals("vpn/cell", CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell), salt))
+        assertEquals("vpn/$cellKey", CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell), salt))
     }
 
     @Test
@@ -201,8 +202,20 @@ class CleartextConsentTest {
         val home = wifi("aa:bb:cc:dd:ee:01")
         val wifiKey = "vpn/" + CleartextNetworkKey.keyOf(home, emptyList(), salt)
 
-        assertEquals("vpn/cell", CleartextNetworkKey.keyOf(vpn, listOf(vpn, home.copy(isValidated = false), cell), salt))
+        assertEquals("vpn/$cellKey", CleartextNetworkKey.keyOf(vpn, listOf(vpn, home.copy(isValidated = false), cell), salt))
         assertEquals(wifiKey, CleartextNetworkKey.keyOf(vpn, listOf(vpn, home, cell), salt))
+    }
+
+    @Test
+    fun `cellular is keyed per carrier, never by the raw MCC and MNC, and an unread carrier asks`() {
+        val other = cell.copy(carrier = "310260")
+
+        assertNotEquals(cellKey, CleartextNetworkKey.keyOf(other, emptyList(), salt))
+        assertEquals(cellKey, CleartextNetworkKey.keyOf(cell.copy(handle = 77), emptyList(), salt))
+        assertTrue(!cellKey.contains("42501"))
+        assertNull(CleartextNetworkKey.keyOf(cell.copy(carrier = null), emptyList(), salt))
+        assertNull(CleartextNetworkKey.keyOf(cell.copy(carrier = ""), emptyList(), salt))
+        assertNull(CleartextNetworkKey.keyOf(cell.copy(carrier = "4250x"), emptyList(), salt))
     }
 
     @Test
