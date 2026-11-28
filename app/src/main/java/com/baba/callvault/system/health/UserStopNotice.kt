@@ -11,6 +11,7 @@ package com.baba.callvault.system.health
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.health.AppStopHistory.ExitRecord
 import com.baba.callvault.utils.AppLogger
 
@@ -43,9 +44,18 @@ object UserStopNotice {
             val prefs = AppPreferences(context)
             val stop = stopToNotify(AppStopHistory.exits(context), prefs.getStopNoticeNotifiedAt(), System.currentTimeMillis())
                 ?: return
+            // Switched off on purpose (the master switch): a stop then loses nothing, so say nothing; it is used up.
+            if (prefs.getRecordingState() == RecordingState.STOPPED) {
+                prefs.setStopNoticeNotifiedAt(stop.atMillis)
+                return
+            }
+            // A stop text we do not know is announced as before, and its shape logged so the next fix can name it
+            // (BabApps #447, DESIGN-CHECKLIST Q27). Marked announced only after the line: a crash repeats the line.
+            if (AppStopHistory.classify(stop) == AppStopHistory.ExitClass.UNKNOWN_STOP) {
+                val skeleton = AppStopHistory.stopReasonSkeleton(stop.description.orEmpty(), context.packageName)
+                CallEndLog.record(context, "stop notice: unrecognised stop reason \"$skeleton\"")
+            }
             prefs.setStopNoticeNotifiedAt(stop.atMillis)
-            // Switched off on purpose (the master switch): a stop then loses nothing, so say nothing.
-            if (prefs.getRecordingState() == RecordingState.STOPPED) return
             AppLogger.i(TAG, "The app was stopped by the user at ${stop.atMillis} (\"${stop.description}\"); telling the user")
             SilentFailureNotifier.noteStoppedByUser(context)
         }.onFailure { AppLogger.w(TAG, "Stop notice failed: ${it.message}") }

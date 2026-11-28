@@ -104,4 +104,22 @@ class ExitClassTest {
         val update = ExitRecord(2_000L, ApplicationExitInfo.REASON_USER_REQUESTED, "stop $pkg due to installPackageLI")
         assertEquals(forceStop, AppStopHistory.latestUserStop(listOf(update, forceStop)))
     }
+
+    // The skeleton (DESIGN-CHECKLIST Q27): known words kept, our package and every number replaced, at most 60 chars.
+
+    @Test
+    fun `the skeleton keeps the reason with the package and numbers replaced`() {
+        assertEquals("oem cleaner <n> for <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to oem cleaner 4711 for $pkg", pkg))
+    }
+
+    @Test
+    fun `a text without a reason gives the whole text as the skeleton, tag removed`() {
+        assertEquals("killed <n> stop <pkg>/<n>", AppStopHistory.stopReasonSkeleton("[VENDOR] killed 12 stop $pkg/0", pkg))
+    }
+
+    @Test
+    fun `the skeleton is cut at 60 characters`() {
+        val skeleton = AppStopHistory.stopReasonSkeleton("stop $pkg due to " + "x".repeat(200), pkg)
+        assertEquals(60, skeleton.length)
+    }
 }

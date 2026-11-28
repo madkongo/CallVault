@@ -94,6 +94,39 @@ class UserStopNoticeTwoUpdatesTest {
     }
 
     @Test
+    fun `an unrecognised stop is announced with one skeleton line, written before it is marked announced`() {
+        val at = now - hour
+        exit(at, "stop ${context.packageName} due to oem cleaner 4711")
+        val lineBeforeMark = mutableListOf<Boolean>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "stop_notice_notified_at") lineBeforeMark += skeletonLines().isNotEmpty()
+        }
+        val prefs = context.getSharedPreferences("callvault_prefs", Context.MODE_PRIVATE)
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            UserStopNotice.onAppStart(context)
+            UserStopNotice.onAppStart(context)
+        } finally {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+
+        assertEquals(1, notifications.size)
+        assertEquals(listOf("stop notice: unrecognised stop reason \"oem cleaner <n>\""), skeletonLines())
+        assertEquals("the line was there when the stop was marked announced", listOf(true), lineBeforeMark)
+        assertEquals(at, AppPreferences(context).getStopNoticeNotifiedAt())
+    }
+
+    @Test
+    fun `a known user stop writes no skeleton line`() {
+        exit(now - hour, "[STOP APP] fully stop ${context.packageName}/0 by user request")
+
+        UserStopNotice.onAppStart(context)
+
+        assertEquals(1, notifications.size)
+        assertTrue(skeletonLines().isEmpty())
+    }
+
+    @Test
     fun `with recording switched off nothing is announced or logged, and the stop is used up as before`() {
         AppPreferences(context).setRecordingState(RecordingState.STOPPED)
         val at = now - hour

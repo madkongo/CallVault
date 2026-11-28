@@ -83,6 +83,7 @@ object AppStopHistory {
     private val PACKAGE_CHANGE_REASONS = setOf(
         "setEnabledSetting", "movePackageInternal", "clearApplicationProfileData", "loadPrivatePackagesInner", "deletePackageX",
     )
+    private const val SKELETON_MAX = 60
 
     /**
      * The class of a USER_REQUESTED exit, or null for any other exit reason. Whether the text says "stop" is read on
@@ -113,6 +114,27 @@ object AppStopHistory {
     fun isUserStop(exit: ExitRecord): Boolean = when (classify(exit)) {
         ExitClass.USER_STOP, ExitClass.UNKNOWN_STOP -> true
         else -> false
+    }
+
+    /**
+     * The shape of an unrecognised stop text, safe for the always-on log (DESIGN-CHECKLIST Q27): the reason after
+     * " due to " (or the whole text, tag removed, when there is none), our package as `<pkg>`, every run of digits
+     * as `<n>`, at most 60 characters.
+     */
+    fun stopReasonSkeleton(description: String, packageName: String): String {
+        val text = withoutTag(description)
+        val masked = stopReason(text).ifEmpty { text }.replace(packageName, "<pkg>")
+        val out = StringBuilder()
+        var inDigits = false
+        for (c in masked) {
+            if (c.isDigit()) {
+                if (!inDigits) out.append("<n>")
+            } else {
+                out.append(c)
+            }
+            inDigits = c.isDigit()
+        }
+        return out.toString().take(SKELETON_MAX)
     }
 
     /** [description] without a leading "[...] " tag. */
