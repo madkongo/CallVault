@@ -10,4 +10,6 @@
     <string name="transcription_model_waiting_server">Server error, retrying</string>
     <string name="transcription_model_waiting_lost">Connection lost, retrying</string>
     <string name="transcription_model_waiting_pending">Waiting to download</string>
+    <!-- §7.2 (N2-134): deleting a transcript while its "Transcribe again" is queued or running. -->
+    <string name="transcript_delete_confirm_redo">The new transcription is cancelled.</string>
 </resources>

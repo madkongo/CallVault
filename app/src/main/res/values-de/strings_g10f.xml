@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">Verbindung unterbrochen, neuer Versuch läuft</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">Warte auf den Download</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Die neue Transkription wird abgebrochen.</string>
 </resources>

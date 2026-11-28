@@ -1356,8 +1356,13 @@ fun HomeScreen(
         // The search line's state lives here with the entries it searches, not in the screen: the
         // page is a branch of this composable and its query has to outlive a rotation the same way.
         val search = rememberPageSearch(TranscriptRepository.PageIndex.TRANSCRIPTS, version = entries)
-        val groups = remember(entries, uiState.transcribeOnly, search.query, search.excerpts) {
-            val all = TranscriptsPage.group(entries, uiState.transcribeOnly.map { it.displayName })
+        // The open "Transcribe again" runs (G10 §7.2): their old words stay readable in Ready. Read off the main thread; null
+        // (unread, and until the first read answers) keeps them in working only.
+        val redoNames by produceState<Set<String>?>(null, entries) {
+            value = com.baba.callvault.data.transcripts.TranscriptRedo.names(context, entries)
+        }
+        val groups = remember(entries, redoNames, uiState.transcribeOnly, search.query, search.excerpts) {
+            val all = TranscriptsPage.group(entries, uiState.transcribeOnly.map { it.displayName }, redoNames = redoNames)
             if (search.isActive) all.matching(search.excerpts.keys) else all
         }
 
@@ -2439,6 +2444,12 @@ fun HomeScreen(
     deleteTranscriptFor?.let { displayName ->
         val row = libraryRecordings.firstOrNull { it.displayName == displayName }
         val label = RecordingLabel.of(row) ?: RecordingLabel.forName(displayName)
+        // Pinned to this name (G10 §7.2): a redo queued or running for it is cancelled by the delete (LibraryTextDeleter's
+        // TRANSCRIPT cancel), and the dialog says so. Unknown (null, or not read yet) adds nothing.
+        val redoOpen by produceState<Boolean?>(null, displayName) {
+            value = com.baba.callvault.data.transcripts.TranscriptRedo.isOpen(context, displayName)
+        }
+        val redoNote = if (redoOpen == true) "\n\n" + stringResource(R.string.transcript_delete_confirm_redo) else ""
         DeleteRecordingDialog(
             name = label,
             title = stringResource(R.string.transcript_delete_confirm_title),
@@ -2454,7 +2465,7 @@ fun HomeScreen(
                     stringResource(R.string.transcript_delete_confirm_message_text_only, label)
 
                 else -> stringResource(R.string.transcript_delete_confirm_message, label)
-            },
+            } + redoNote,
             onConfirm = {
                 LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Transcripts)
                 // Deleted, so there is nothing to go back to — and nothing left on the page that was

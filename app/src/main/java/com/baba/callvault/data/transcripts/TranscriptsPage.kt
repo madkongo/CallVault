@@ -59,7 +59,8 @@ object TranscriptsPage {
          * that render a selection toggle — a working, failed or waiting row has no selectable line — so
          * select-all can never pick something the user could not pick by hand.
          */
-        fun selectableNames(): Set<String> = ready.mapTo(mutableSetOf()) { it.displayName }
+        fun selectableNames(): Set<String> =
+            ready.filter { it.state == TranscriptState.DONE }.mapTo(mutableSetOf()) { it.displayName }
 
         /**
          * The groups as the search line shows them: only the readable transcripts named in [names],
@@ -97,19 +98,27 @@ object TranscriptsPage {
      *   what is left is [Groups.waiting], which exists so that such a file is never in no list at
      *   all. Empty for a library that has never had one, which is every library until someone shares
      *   a voice note.
+     * @param redoNames the names with a "Transcribe again" open ([TranscribeAgainBackup], G10 §7.2): a QUEUED or RUNNING row
+     *   among them is in working AND in ready, because its old words are still there and readable. Null = the backup could
+     *   not be read: working only (unknown never shows a row as readable). Select-all never picks one (its words are being
+     *   replaced), see [Groups.selectableNames].
      */
     fun group(
         entries: List<TranscriptEntry>,
         transcribeOnly: List<String> = emptyList(),
+        redoNames: Set<String>? = emptySet(),
     ): Groups {
         val accounted = entries.mapTo(HashSet()) { it.displayName }
+        val redo = redoNames.orEmpty()
         return Groups(
-            working = entries.filter {
-                it.state == TranscriptState.QUEUED || it.state == TranscriptState.RUNNING
-            },
+            working = entries.filter { isWorking(it) },
             failed = entries.filter { it.state == TranscriptState.FAILED },
-            ready = entries.filter { it.state == TranscriptState.DONE },
+            ready = entries.filter { it.state == TranscriptState.DONE || (isWorking(it) && it.displayName in redo) },
             waiting = transcribeOnly.filterNot { it in accounted },
         )
     }
+
+    /** Queued or running: what the queue is about to produce, or is producing. */
+    fun isWorking(entry: TranscriptEntry): Boolean =
+        entry.state == TranscriptState.QUEUED || entry.state == TranscriptState.RUNNING
 }

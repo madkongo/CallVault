@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">সংযোগ বিচ্ছিন্ন, আবার চেষ্টা করা হচ্ছে</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">ডাউনলোডের অপেক্ষায়</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">নতুন ট্রান্সক্রিপশন বাতিল করা হবে।</string>
 </resources>

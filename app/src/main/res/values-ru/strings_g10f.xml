@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">Соединение потеряно, повтор</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">Ожидание загрузки</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Новая расшифровка отменяется.</string>
 </resources>

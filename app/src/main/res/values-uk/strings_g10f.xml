@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">З’єднання втрачено, повтор</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">Очікування завантаження</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Нове розшифрування скасовується.</string>
 </resources>

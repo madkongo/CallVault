@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">Conexão perdida, tentando de novo</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">Aguardando para baixar</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">A nova transcrição é cancelada.</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">Megszakadt a kapcsolat, újrapróbálás</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">Letöltésre vár</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Az új átirat megszakad.</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">连接中断，正在重试</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">正在等待下载</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">新的转录会被取消。</string>
 </resources>

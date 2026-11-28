@@ -70,6 +70,7 @@ import com.baba.callvault.data.transcripts.TranscriptStatus
 import com.baba.callvault.data.transcripts.TranscriptsPage
 import com.baba.callvault.data.transcripts.db.RecordingLabelEntry
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
+import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
 import com.baba.callvault.ui.common.CvCard
 import com.baba.callvault.ui.common.CvScaffold
@@ -336,6 +337,7 @@ fun TranscriptsScreen(
                         )
                     }
                     transcriptRows(
+                        keyPrefix = "working:",
                         entries = groups.working,
                         byName = byName,
                         // Nothing to open: the words do not exist yet. A card that took a tap and did
@@ -363,6 +365,7 @@ fun TranscriptsScreen(
                         )
                     }
                     transcriptRows(
+                        keyPrefix = "failed:",
                         entries = groups.failed,
                         byName = byName,
                         // The whole card retries, as well as the icon on it: a row that says it failed
@@ -389,6 +392,8 @@ fun TranscriptsScreen(
                     )
                 }
                 transcriptRows(
+                    keyPrefix = "ready:",
+                    asReady = true,
                     entries = groups.ready,
                     byName = byName,
                     onOpen = onOpen,
@@ -476,15 +481,27 @@ private fun LazyListScope.transcriptRows(
     percentFor: (String) -> Int,
     excerpts: Map<String, PageSearch.Excerpt> = emptyMap(),
     labels: Map<String, RecordingLabelEntry> = emptyMap(),
+    /**
+     * Each group's own key space (G10 §7.2): a "Transcribe again" that is queued or running is listed in working AND in Ready,
+     * and one key used twice in a lazy list throws.
+     */
+    keyPrefix: String,
+    /**
+     * Ready rows (G10 §7.2): an open redo there (QUEUED or RUNNING, its old words kept) is drawn as the finished transcript it
+     * still is, with the finished row's menu: Delete (which cancels the new run), Transcribe again, Share, Save. Never
+     * selectable: its words are being replaced.
+     */
+    asReady: Boolean = false,
 ) {
-    items(entries, key = { it.displayName }) { entry ->
+    items(entries, key = { keyPrefix + it.displayName }) { entry ->
         // Null when the transcript has outlived its recording, which is rare but real: the two are
         // separate databases and the delete cascade is called by hand. The row is still drawn — see
         // TranscriptsPage.group for why dropping it made the hub's count a lie — with the file's own
         // name and no date, so what is missing shows rather than being papered over.
         val item = byName[entry.displayName]
         val status = TranscriptStatus.of(entry.state)
-        val isDone = status == TranscriptStatus.DONE
+        val isFinishedRow = status == TranscriptStatus.DONE
+        val isDone = isFinishedRow || asReady
         LibraryNameRow(
             title = libraryRowTitle(item, labels[entry.displayName], entry.displayName),
             subtitle = libraryRowSubtitle(item, labels[entry.displayName]),
@@ -501,7 +518,7 @@ private fun LazyListScope.transcriptRows(
             selected = entry.displayName in selection.selected,
             // Only a finished transcript can be picked. A bulk share or delete over a queued, failed
             // or waiting row would mean nothing — there are no words there to send or destroy.
-            onToggleSelected = if (isDone) ({ selection.onToggle(entry.displayName) }) else null,
+            onToggleSelected = if (isFinishedRow) ({ selection.onToggle(entry.displayName) }) else null,
             excerpt = excerpts[entry.displayName],
             // A finished transcript needs no "open" icon — the card is the affordance, and a button
             // on a card that opens says it twice — so its slot carries the overflow menu instead.
@@ -510,7 +527,8 @@ private fun LazyListScope.transcriptRows(
                 {
                     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     LibraryRowMenu(
-                        menu = LibraryRowActions.forTranscript(entry.state, hasAudio = item != null),
+                        // A redo in Ready offers what a finished row does: its words are the finished transcript's.
+                        menu = LibraryRowActions.forTranscript(if (asReady) TranscriptState.DONE else entry.state, hasAudio = item != null),
                         formats = LibraryRowActions.formatsFor(LibraryRowActions.Page.Transcripts),
                         onShare = { onShare(entry.displayName) },
                         onSave = { format, includeNote -> onSave(entry.displayName, format, includeNote) },

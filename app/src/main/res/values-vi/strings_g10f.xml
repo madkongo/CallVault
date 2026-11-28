@@ -15,4 +15,6 @@
     <string name="transcription_model_waiting_lost">Mất kết nối, đang thử lại</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_pending">Đang chờ tải xuống</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Bản phiên âm mới sẽ bị hủy.</string>
 </resources>
