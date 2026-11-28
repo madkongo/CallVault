@@ -121,24 +121,64 @@ object AppStopHistory {
 
     /**
      * The shape of an unrecognised stop text, safe for the always-on log (DESIGN-CHECKLIST Q27): the reason after
-     * " due to " (or the whole text, tag removed, when there is none), our package as `<pkg>`, every run of digits
-     * as `<n>`, at most 60 characters.
+     * " due to " (or the whole text, tag removed, when there is none), with every dotted name (a package, ours or
+     * another app's, a host) and every token with an '@' as `<pkg>`, every run of digits as `<n>`, cut at 60
+     * characters between pieces (never inside a placeholder), then through the always-on redactor (rv-g17b-r1 M1).
      */
-    fun stopReasonSkeleton(description: String, packageName: String): String {
+    fun stopReasonSkeleton(description: String): String {
         val text = withoutTag(description)
-        val masked = stopReason(text).ifEmpty { text }.replace(packageName, "<pkg>")
-        val out = StringBuilder()
-        var inDigits = false
-        for (c in masked) {
-            if (c.isDigit()) {
-                if (!inDigits) out.append("<n>")
-            } else {
-                out.append(c)
-            }
-            inDigits = c.isDigit()
+        val pieces = skeletonPieces(stopReason(text).ifEmpty { text })
+        val cut = StringBuilder()
+        for (piece in pieces) {
+            if (cut.length + piece.length > SKELETON_MAX) break
+            cut.append(piece)
         }
-        return out.toString().take(SKELETON_MAX)
+        return com.baba.callvault.system.diagnostics.AlwaysOnRedactor.clean(cut.toString().trimEnd())
     }
+
+    /** [text] as pieces: single literal characters and the placeholders `<pkg>` and `<n>`. A char walk, no regex (Q33). */
+    private fun skeletonPieces(text: String): List<String> {
+        val pieces = mutableListOf<String>()
+        var i = 0
+        while (i < text.length) {
+            if (!isWordChar(text[i])) {
+                pieces += text[i].toString()
+                i++
+                continue
+            }
+            var end = i
+            while (end < text.length && isWordChar(text[end])) end++
+            var word = text.substring(i, end)
+            val trailingDots = word.length - word.trimEnd('.').length
+            word = word.trimEnd('.')
+            if (word.contains('@') || isDottedName(word)) pieces += PKG_MARK else pieces += digitsMasked(word)
+            repeat(trailingDots) { pieces += "." }
+            i = end
+        }
+        return pieces
+    }
+
+    private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c == '.' || c == '@' || c == '-'
+
+    /** Two or more dot-separated parts, each starting with a letter or '_': `com.other.app`, `cdn.example.org`. */
+    private fun isDottedName(word: String): Boolean {
+        val parts = word.split('.')
+        return parts.size >= 2 && parts.all { it.isNotEmpty() && (it[0].isLetter() || it[0] == '_') }
+    }
+
+    private fun digitsMasked(word: String): List<String> {
+        val out = mutableListOf<String>()
+        word.forEachIndexed { index, c ->
+            when {
+                !c.isDigit() -> out += c.toString()
+                index == 0 || !word[index - 1].isDigit() -> out += DIGITS_MARK
+            }
+        }
+        return out
+    }
+
+    private const val PKG_MARK = "<pkg>"
+    private const val DIGITS_MARK = "<n>"
 
     /** [description] without a leading "[...]" tag (with or without a space after it). */
     private fun withoutTag(description: String): String {

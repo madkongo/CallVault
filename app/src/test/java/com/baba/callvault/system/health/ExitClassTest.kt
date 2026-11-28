@@ -109,21 +109,54 @@ class ExitClassTest {
 
     @Test
     fun `the skeleton keeps the reason with the package and numbers replaced`() {
-        assertEquals("oem cleaner <n> for <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to oem cleaner 4711 for $pkg", pkg))
+        assertEquals("oem cleaner <n> for <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to oem cleaner 4711 for $pkg"))
     }
 
     @Test
     fun `a text without a reason gives the whole text as the skeleton, tag removed`() {
-        assertEquals("killed <n> stop <pkg>/<n>", AppStopHistory.stopReasonSkeleton("[VENDOR] killed 12 stop $pkg/0", pkg))
+        assertEquals("killed <n> stop <pkg>/<n>", AppStopHistory.stopReasonSkeleton("[VENDOR] killed 12 stop $pkg/0"))
     }
 
     @Test
     fun `the skeleton is cut at 60 characters`() {
-        val skeleton = AppStopHistory.stopReasonSkeleton("stop $pkg due to " + "x".repeat(200), pkg)
+        val skeleton = AppStopHistory.stopReasonSkeleton("stop $pkg due to " + "x".repeat(200))
         assertEquals(60, skeleton.length)
     }
 
-    // Round 2 (rv-g17b-r1 L1 + Kotlin LOWs): tags without a space, tagged package-manager kills, case.
+    // Round 2 (rv-g17b-r1 M1 + LOWs).
+
+    @Test
+    fun `a foreign package after due to is masked`() {
+        assertEquals("<pkg> clean <n>", AppStopHistory.stopReasonSkeleton("stop $pkg due to com.other.cleaner clean 12"))
+    }
+
+    @Test
+    fun `a foreign package in the whole-text fallback is masked`() {
+        assertEquals("stop <pkg> now", AppStopHistory.stopReasonSkeleton("[X] stop com.other.cleaner now"))
+    }
+
+    @Test
+    fun `an email-like token is masked whole`() {
+        assertEquals("sync for <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to sync for jane.doe@mail.example.com"))
+    }
+
+    @Test
+    fun `a host-like token is masked`() {
+        assertEquals("push from <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to push from cdn.example.org"))
+    }
+
+    @Test
+    fun `a sentence's final full stop is not a dotted name`() {
+        assertEquals("stop by vendor.", AppStopHistory.stopReasonSkeleton("stop by vendor."))
+    }
+
+    @Test
+    fun `the cut never splits a placeholder`() {
+        // Words, not one long run: the always-on redactor reads a long letter run as an id.
+        val words = "abcd ".repeat(11) + "xy" // 57 characters
+        assertEquals(words, AppStopHistory.stopReasonSkeleton("stop $pkg due to $words 123"))
+        assertEquals(words, AppStopHistory.stopReasonSkeleton("stop $pkg due to $words com.other.app"))
+    }
 
     @Test
     fun `a tag with no space after it is still removed`() {

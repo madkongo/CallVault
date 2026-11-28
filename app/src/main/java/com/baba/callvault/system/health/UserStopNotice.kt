@@ -52,7 +52,7 @@ object UserStopNotice {
             // A stop text we do not know is announced as before, and its shape logged so the next fix can name it
             // (BabApps #447, DESIGN-CHECKLIST Q27). Marked announced only after the line: a crash repeats the line.
             if (AppStopHistory.classify(stop) == AppStopHistory.ExitClass.UNKNOWN_STOP) {
-                val skeleton = AppStopHistory.stopReasonSkeleton(stop.description.orEmpty(), context.packageName)
+                val skeleton = AppStopHistory.stopReasonSkeleton(stop.description.orEmpty())
                 CallEndLog.record(context, "stop notice: unrecognised stop reason \"$skeleton\"")
             }
             prefs.setStopNoticeNotifiedAt(stop.atMillis)
