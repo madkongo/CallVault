@@ -225,6 +225,21 @@ class TranscriptionPendingNamesTest {
         assertEquals(emptySet<String>(), names())
     }
 
+    // ---- r3: the "can run again" line, and a download in progress ----
+
+    @Test
+    fun `a speech model download in progress keeps the hold, so calls do not move during it`() {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        TranscriptionScheduler.apply(context)
+        modelFile().delete()
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        com.baba.callvault.transcription.model.ModelDownloadWorker.enqueue(context, model)
+
+        assertEquals(NAMES.toSet(), names())
+        assertFalse(timeline().contains("transcription cannot run"))
+    }
+
     // ---- G-M3: the race window ----
 
     @Test
