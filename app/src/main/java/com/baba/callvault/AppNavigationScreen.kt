@@ -12,6 +12,7 @@ package com.baba.callvault
 import androidx.activity.compose.BackHandler
 import com.baba.callvault.ui.common.SettingsSidebar
 import androidx.compose.runtime.CompositionLocalProvider
+import com.baba.callvault.ui.screens.HttpOkQuestion
 import com.baba.callvault.ui.screens.LocalOpenSettingsGroup
 import com.baba.callvault.ui.screens.SettingsGroup
 import com.baba.callvault.ui.screens.SettingsGroups
@@ -181,6 +182,8 @@ fun AppNavigationScreen(
         if (notificationDestination == NotificationDestination.None) return@LaunchedEffect
         val target = HomeSection.forNotification(resolvedScreen, notificationDestination)
         if (target != null) goToSection(target)
+        // The http OK notice (W3-G13 §16.5): Settings opens at the custom server, below.
+        if (target != null && notificationDestination == NotificationDestination.HttpOk) HttpOkQuestion.request()
         AppLogger.d(
             "CV:Nav",
             "Opened from the ${notificationDestination.key} notification; showing $screenState" +
@@ -311,6 +314,10 @@ fun AppNavigationScreen(
                     settingsGroupRequest = group.key
                     settingsOpen = true
                 }
+
+                // The http OK notice asked for the custom server's question: Settings opens at its group (general r1 M1).
+                val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
+                LaunchedEffect(httpOkWanted) { if (httpOkWanted) openSettingsGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) }
 
                 CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup) {
                 SettingsSidebar(

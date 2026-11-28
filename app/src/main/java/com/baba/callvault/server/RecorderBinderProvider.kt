@@ -39,8 +39,10 @@ import com.baba.callvault.utils.AppLogger
  *
  * Exported=true is REQUIRED (and intentional in production): the shell-uid daemon is a non-app
  * process and can only reach an exported provider — this mirrors ShizukuProvider, which is likewise
- * exported so the privileged server can deliver its binder. The provider is a pure binder-delivery
- * channel (only `call("sendBinder")` is honoured); no app data is exposed.
+ * exported so the privileged server can deliver its binder. Like Shizuku's, it is guarded by
+ * INTERACT_ACROSS_USERS_FULL in the manifest (W3-G13 §2.4): shell holds it, root bypasses it, our own uid always
+ * passes, and any other app is refused by Android before our process is started. [call] still asks
+ * [RecorderCallerPolicy] first, for any caller that holds the permission without being one we trust.
  */
 class RecorderBinderProvider : ContentProvider() {
 
@@ -60,7 +62,11 @@ class RecorderBinderProvider : ContentProvider() {
      * unmarshals against the framework classloader and returns null (the classic Shizuku gotcha).
      */
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-        if (extras == null) { AppLogger.w(TAG, "Provider.call ignored method='$method' (null extras)"); return Bundle() }
+        // W3-G13 §2.4 (N2-094): who is calling is the FIRST thing asked, for every method, unknown ones and null extras
+        // included. The method string is the caller's own text and is never written anywhere.
+        val callingUid = Binder.getCallingUid()
+        if (!RecorderCallerPolicy.isTrusted(callingUid)) return refuse(callingUid, method)
+        if (extras == null) { AppLogger.w(TAG, "Provider.call ignored (null extras)"); return Bundle() }
         when (method) {
             METHOD_SEND_BINDER -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendBinder(extras)) }
             // Sweep M4: the reply says whether the app took the capture, so the recorder lets go of one nobody drains.
@@ -70,33 +76,39 @@ class RecorderBinderProvider : ContentProvider() {
             // Diagnostic only, and deliberately shell/self-only: it runs IN THE APP PROCESS, which is
             // the whole point — the question is what the APP's uid is allowed to do.
             METHOD_TRACK_A_PROBE, METHOD_TRACK_A_ARM, METHOD_TRACK_A_MEASURE -> {
-                val uid = Binder.getCallingUid()
-                if (!RecorderCallerPolicy.isTrusted(uid)) {
-                    AppLogger.w(TAG, "trackAProbe rejected: untrusted caller uid=$uid")
-                    return Bundle()
-                }
                 return when (method) {
                     METHOD_TRACK_A_ARM -> TrackAProbe.arm()
                     METHOD_TRACK_A_MEASURE -> TrackAProbe.measure(context!!, arg?.toIntOrNull() ?: 15)
                     else -> TrackAProbe.run()
                 }
             }
-            else -> AppLogger.w(TAG, "Provider.call ignored method='$method'")
+            else -> AppLogger.w(TAG, "Provider.call ignored an unknown method")
         }
         return Bundle()
+    }
+
+    /**
+     * The one refusal seam (G13-C builds on it): counted per uid, told on the always-on log at the 1st, 2nd, 4th … refusal
+     * ([ProviderRefusals]). sendBinder and sendHandoff still reply ACCEPTED=false (G06-B): an empty Bundle would read as
+     * "accepted" to an older recorder.
+     */
+    private fun refuse(callingUid: Int, method: String): Bundle {
+        val known = method in KNOWN_METHODS
+        val decision = ProviderRefusals.shared.note(callingUid, known)
+        context?.let { com.baba.callvault.system.diagnostics.ProviderRefusalLog.record(it, decision) }
+        return if (method == METHOD_SEND_BINDER || method == METHOD_SEND_HANDOFF) {
+            Bundle().apply { putBoolean(EXTRA_ACCEPTED, false) }
+        } else {
+            Bundle()
+        }
     }
 
     /** Resilient recording (Option B): receive the daemon-extracted IAudioRecord IBinder (+ cblk fd) and
      * hand it to the app-side capture controller, which holds the binder (keep-alive) + reads the ring. */
     private fun handleSendHandoff(extras: Bundle): Boolean {
-        // Only the privileged shell-uid daemon (or system) may deliver a handoff: onReceived feeds the
+        // Only the privileged shell-uid daemon may deliver a handoff (checked first in [call]): onReceived feeds the
         // cblk fd + geometry into native mmap/drain code, so an untrusted 3rd-party app must never reach
         // it. A rejected caller simply means no handoff arrives → the engine falls back to daemon mode.
-        val callingUid = Binder.getCallingUid()
-        if (!RecorderCallerPolicy.isTrusted(callingUid)) {
-            AppLogger.w(TAG, "sendHandoff rejected: untrusted caller uid=$callingUid")
-            return false
-        }
         extras.classLoader = BinderContainer::class.java.classLoader
         @Suppress("DEPRECATION")
         val binder: IBinder? = extras.getParcelable<BinderContainer>(EXTRA_BINDER)?.binder
@@ -118,11 +130,6 @@ class RecorderBinderProvider : ContentProvider() {
      * land in the log a report is made from, and may add an access point key.
      */
     private fun handleWifiJoinEvents(extras: Bundle): Bundle {
-        val callingUid = Binder.getCallingUid()
-        if (!RecorderCallerPolicy.isTrusted(callingUid)) {
-            AppLogger.w(TAG, "wifiJoinEvents rejected: untrusted caller uid=$callingUid")
-            return Bundle()
-        }
         val ctx = context ?: return Bundle()
         WifiJoinEvents.record(ctx, extras.getStringArray(EXTRA_WIFI_JOIN_EVENTS))
         return Bundle()
@@ -134,24 +141,14 @@ class RecorderBinderProvider : ContentProvider() {
      * recorder hosts get an answer; anyone else gets an empty Bundle, which the recorder reads as "not confirmed".
      */
     private fun handleWifiJoinApprovalConfig(): Bundle {
-        val callingUid = Binder.getCallingUid()
-        if (!RecorderCallerPolicy.isTrusted(callingUid)) {
-            AppLogger.w(TAG, "wifiJoinApprovalConfig rejected: untrusted caller uid=$callingUid")
-            return Bundle()
-        }
         val ctx = context ?: return Bundle()
         return ApprovalConfigBundle.write(WifiJoinWatch.approvalConfig(ctx))
     }
 
     /** Mirrors `ShizukuProvider.handleSendBinder`: read the container, store + link-to-death the binder. */
     private fun handleSendBinder(extras: Bundle): Boolean {
-        // Only our own recorder hosts may hand us a recorder. Any other app could otherwise swap in its
-        // own and receive the output file of every new recording (see [RecorderCallerPolicy]).
-        val callingUid = Binder.getCallingUid()
-        if (!RecorderCallerPolicy.isTrusted(callingUid)) {
-            AppLogger.w(TAG, "sendBinder rejected: untrusted caller uid=$callingUid")
-            return false
-        }
+        // Only our own recorder hosts may hand us a recorder (checked first in [call]). Any other app could otherwise swap
+        // in its own and receive the output file of every new recording (see [RecorderCallerPolicy]).
         // CRITICAL (Shizuku gotcha): set the classloader so BinderContainer deserialises to OUR class.
         extras.classLoader = BinderContainer::class.java.classLoader
 
@@ -316,5 +313,11 @@ class RecorderBinderProvider : ContentProvider() {
         /** Capture format keys, so the app-side drain + encoder match the daemon's AudioRecord. */
         const val EXTRA_SAMPLE_RATE = "com.baba.callvault.recorder.extra.SAMPLE_RATE"
         const val EXTRA_CHANNELS = "com.baba.callvault.recorder.extra.CHANNELS"
+
+        /** The methods this provider answers; any other is "unknown" in the refusal line (the name itself is never kept). */
+        private val KNOWN_METHODS = setOf(
+            METHOD_SEND_BINDER, METHOD_SEND_HANDOFF, METHOD_WIFI_JOIN_EVENTS, METHOD_WIFI_JOIN_APPROVAL_CONFIG,
+            METHOD_TRACK_A_PROBE, METHOD_TRACK_A_ARM, METHOD_TRACK_A_MEASURE,
+        )
     }
 }

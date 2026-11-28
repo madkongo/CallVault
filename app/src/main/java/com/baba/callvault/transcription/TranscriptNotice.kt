@@ -56,6 +56,12 @@ object TranscriptNotice {
          */
         FailedNoSpeech,
 
+        /**
+         * Nothing was sent: plain http to the custom server waits for the user's OK on this network (W3-G13 §16.5; general r1
+         * M1). Its own notice says where the OK is given, and the OK re-queues the recording ([HttpOkRequeue]).
+         */
+        FailedNeedsHttpOk,
+
         /** A "transcribe again" (#72) failed; the transcript it was to replace is back, unchanged. */
         FailedPreviousKept,
 

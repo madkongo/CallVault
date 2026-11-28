@@ -43,6 +43,13 @@ class AppPreferences(context: Context) {
         /** How many approved access points are remembered; a home mesh has a handful. */
         private const val MAX_APPROVED_ACCESS_POINTS = 64
 
+        /** How many networks an http OK for the custom server is kept for (W3-G13 §17.6). */
+        private const val MAX_HTTP_CONSENT_NETWORKS = 32
+
+        /** An http OK given while the host resolved PRIVATE, and one given for any address (security r1 MEDIUM-1). */
+        private const val HTTP_OK_PRIVATE = "P|"
+        private const val HTTP_OK_ANY = "A|"
+
         /**
          * How long an approval is trusted before the access point is approved again. CallVault cannot see Android's
          * trusted list, so a network removed from it would otherwise never be approved again.
@@ -419,6 +426,10 @@ class AppPreferences(context: Context) {
         TRANSCRIPTION_CLOUD_CONSENT("transcription_cloud_consent"),
         TRANSCRIPTION_CUSTOM_BASE_URL("transcription_custom_base_url"),
         TRANSCRIPTION_CUSTOM_MODEL("transcription_custom_model"),
+        // W3-G13 §2.5/§17.6: the user's OK to send over plain http to the custom URL's host, per network (salted keys, never a
+        // BSSID). Device-only, deliberately NOT in EXPORTABLE_KEYS: an OK is about this phone's networks. Void when the host changes.
+        TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST("transcription_custom_http_consent_host"),
+        TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS("transcription_custom_http_consent_networks"),
         PRIVILEGED_MODE("privileged_mode"),
         /** Which switches *CallVault* turned off for the current mode, so a round trip can undo it. */
         MODE_AUTO_DISABLED("mode_auto_disabled"),
@@ -1243,7 +1254,48 @@ class AppPreferences(context: Context) {
 
     fun getTranscriptionCustomBaseUrl(): String = getString(Key.TRANSCRIPTION_CUSTOM_BASE_URL).orEmpty()
 
-    fun setTranscriptionCustomBaseUrl(url: String) = setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
+    /** Also voids the http OKs (W3-G13 §2.5) when the new URL's host or port is not the one they were given for (r1 LOW-3). */
+    fun setTranscriptionCustomBaseUrl(url: String) {
+        setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
+        val consented = getCustomHttpConsentOrigin() ?: return
+        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) {
+            prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
+        }
+    }
+
+    /** The origin (`host:port`) the stored http OKs are for, or null when there are none. An OK stored by host alone never matches. */
+    fun getCustomHttpConsentOrigin(): String? = getString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST)?.takeIf { it.isNotBlank() }
+
+    /**
+     * The networks (salted keys) the http OK holds on, each with whether the host resolved PRIVATE when it was given (security
+     * r1 MEDIUM-1). Stored as `P|<key>` (private then) or `A|<key>` (any address); an entry in neither form reads as private,
+     * the narrower OK.
+     */
+    fun getCustomHttpConsentNetworks(): Map<String, Boolean> = getStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS)
+        .associate { entry ->
+            when {
+                entry.startsWith(HTTP_OK_ANY) -> entry.removePrefix(HTTP_OK_ANY) to false
+                entry.startsWith(HTTP_OK_PRIVATE) -> entry.removePrefix(HTTP_OK_PRIVATE) to true
+                else -> entry to true
+            }
+        }
+
+    /**
+     * Stores the user's OK for [origin] (`host:port`) on [networkKey], given while the host was [wasPrivate]. A different origin
+     * replaces the earlier OKs; a second OK on the same network replaces that network's. At most [MAX_HTTP_CONSENT_NETWORKS] networks are
+     * kept (a per-connection `wifi-h:` key would otherwise grow without end); past that the set starts again with this one,
+     * which only means asking again elsewhere.
+     */
+    fun grantCustomHttpConsent(origin: String, networkKey: String, wasPrivate: Boolean) {
+        val sameHost = getCustomHttpConsentOrigin() == origin
+        val before = if (sameHost) getCustomHttpConsentNetworks() - networkKey else emptyMap()
+        val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) emptyMap() else before
+        val after = (kept + (networkKey to wasPrivate)).map { (key, private) -> (if (private) HTTP_OK_PRIVATE else HTTP_OK_ANY) + key }.toSet()
+        prefs.edit {
+            putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, origin)
+            putStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id, after)
+        }
+    }
 
     fun getTranscriptionCustomModel(): String = getString(Key.TRANSCRIPTION_CUSTOM_MODEL).orEmpty()
 

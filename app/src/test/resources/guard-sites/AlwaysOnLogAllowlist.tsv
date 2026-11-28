@@ -191,7 +191,6 @@ services/call/PhoneStateReceiver.kt	"number: broadcast proven for this call ($st
 services/call/RecordingServiceCommander.kt	"stop fallback stopService: " + when (fallback) { ForegroundStartGuard.Outcome.Started -> "done" is ForegroundStartGuard.Outcome.Refused -> "refused ${fallback.cause.javaClass.simpleName}" }
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
-services/call/RecordingServiceCommander.kt	intent
 services/recording/AppCallMissWatch.kt	"#469 the call-evidence reads stopped at their ${MAX_SAMPLING_MS / 3_600_000L} h cap (R3-L1)"
 services/recording/AppCallMissWatch.kt	end
 services/recording/AppCallMissWatch.kt	evidence
@@ -704,13 +703,6 @@ transcription/cloud/CloudUploadRun.kt	"cloud passes: passes=${passes.size} seams
 transcription/cloud/CloudUploadRun.kt	"cloud resume: ${done.size} finished pass(es) kept, mode=$mode"
 transcription/cloud/CloudUploadRun.kt	"cloud resume: whole upload kept, mode=${CloudPassStore.WHOLE}"
 transcription/cloud/CloudUploadRun.kt	outcome.reason
-ui/common/FileNameFormatDialog.kt	template
-ui/screens/HomeScreen.kt	displayName
-ui/screens/HomeScreen.kt	language
-ui/screens/HomeScreen.kt	language
-ui/screens/HomeScreen.kt	name
-ui/screens/PlaybackScreen.kt	suggestion
-ui/screens/PlaybackScreen.kt	text
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
 utils/AppLogger.kt	"$time [$level] $tag: $message"

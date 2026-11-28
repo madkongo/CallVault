@@ -626,6 +626,24 @@ class TranscriptionRunnerTest {
         assertEquals(listOf("broken.ogg" to TranscriptNotice.Outcome.Failed), reported)
     }
 
+    @Test
+    fun a_send_waiting_for_the_http_OK_is_stored_with_its_code_and_told_as_such() = runBlocking {
+        // General r1 M1: the OK finds exactly these rows, and the notice says where it is given.
+        catalogued("waits.ogg")
+        val reported = mutableListOf<Pair<String, TranscriptNotice.Outcome>>()
+        val runner = TranscriptionRunner(
+            context,
+            onFinished = { name, outcome -> reported += name to outcome },
+            transcriber = { _, _, _, _, _, _, _ -> throw com.baba.callvault.transcription.cloud.CloudError.httpOkNeeded() },
+        )
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("waits.ogg"))
+
+        assertEquals(listOf("waits.ogg" to TranscriptNotice.Outcome.FailedNeedsHttpOk), reported)
+        assertEquals(TranscriptState.FAILED, transcript("waits.ogg")!!.transcript.state)
+        assertEquals(com.baba.callvault.transcription.cloud.CloudError.HTTP_OK_NEEDED, transcript("waits.ogg")!!.transcript.errorMessage)
+    }
+
     // ---- "Transcribe again" (#72): the old text must survive anything but a successful new run ----
 
     @Test

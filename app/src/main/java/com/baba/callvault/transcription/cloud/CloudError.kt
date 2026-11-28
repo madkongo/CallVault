@@ -50,6 +50,9 @@ class CloudError(
 
     val isRetryable: Boolean get() = kind.isRetryable
 
+    /** Waiting for the user's OK to send over plain http ([httpOkNeeded]). */
+    val isHttpOkNeeded: Boolean get() = message == HTTP_OK_NEEDED
+
     /**
      * What a refusal of the request (400 or 415 only) said about the container (G10 §5.2): [FormatRefusal.Reading.FORMAT]
      * only on a positive reading, NONE for a bare or ambiguous 400. Null for every other error: a 404 or 422 is usually a
@@ -147,6 +150,16 @@ class CloudError(
                 "and it is too large to try as WAV.",
             status,
         )
+
+        /**
+         * The stored cause of a send that waits for the user's OK to use plain http (W3-G13 §16.5; general r1 M1): a code, not
+         * words, so the row and the notice say it in the user's language with the place to give it, the re-queue after the OK
+         * finds exactly these recordings, and no host ever reaches the row or a log line.
+         */
+        const val HTTP_OK_NEEDED = "cv:http_ok_needed"
+
+        /** Nothing was sent: plain http to the custom server needs the user's OK on this network first. Not retried. */
+        fun httpOkNeeded(): CloudError = CloudError(Kind.NOT_SET_UP, HTTP_OK_NEEDED)
 
         fun notSetUp(service: String): CloudError = CloudError(
             Kind.NOT_SET_UP,

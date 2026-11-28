@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Gửi cuộc gọi không mã hóa?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Cuộc gọi và khóa của bạn được gửi tới %1$s qua http không mã hóa. Bất kỳ ai trên đường mạng đều có thể đọc nội dung được gửi. Hãy dùng https trừ khi máy chủ này nằm trong mạng hoặc VPN của riêng bạn.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Cuộc gọi và khóa của bạn được gửi tới %1$s trên mạng này qua http không mã hóa. Bất kỳ ai trên mạng này đều có thể đọc nội dung được gửi. Trên mạng khác, cùng địa chỉ có thể là thiết bị khác, nên CallVault sẽ hỏi lại ở đó.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault không phân biệt được mạng này với các mạng khác nên không thể nhớ sự đồng ý của bạn. Sự đồng ý chỉ áp dụng cho lần gửi này, và lần sau CallVault sẽ hỏi lại.</string>
+    <string name="g13a_http_notice_refused">Không thể gửi tới địa chỉ này qua http. Hãy dùng địa chỉ https hoặc địa chỉ trong mạng của bạn.</string>
+    <string name="g13a_http_notice_unresolved">Không phân giải được tên máy chủ nên chưa gửi gì. Hãy kiểm tra địa chỉ và mạng.</string>
+    <string name="g13a_http_consent_send_anyway">Vẫn gửi</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">Đang chờ bạn đồng ý gửi tới %1$s không mã hóa</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Máy chủ chép lời đã chuyển hướng cuộc gọi tới địa chỉ khác, nên CallVault không gửi.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Máy chủ đã cố chuyển việc truyền sang địa chỉ không mã hóa hoặc lặp vòng, nên CallVault đã dừng.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="share_import_not_another_apps_file">CallVault chỉ có thể nhập tệp mà một ứng dụng khác chia sẻ với nó.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Bản ghi lời đang chờ bạn đồng ý</string>
+    <string name="g13a_http_ok_many_title">Bản ghi lời đang chờ bạn đồng ý: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: chỉ được gửi tới máy chủ của bạn khi bạn đồng ý, vì địa chỉ của nó dùng http không mã hóa. Nhấn để đồng ý trong %2$s.</string>
+    <string name="g13a_http_ok_many_text">Các cuộc gọi này chỉ được gửi tới máy chủ của bạn khi bạn đồng ý, vì địa chỉ của nó dùng http không mã hóa. Nhấn để đồng ý trong %1$s.</string>
+    <string name="g13a_http_ok_row">Đang chờ bạn đồng ý gửi mà không mã hóa: %1$s</string>
+</resources>

@@ -89,7 +89,9 @@ enum class HomeSection(val key: String) {
                 NotificationDestination.Pairing,
                 NotificationDestination.Debug -> Hub
                 NotificationDestination.Transcript,
-                NotificationDestination.TranscriptFailed -> Transcripts
+                NotificationDestination.TranscriptFailed,
+                // Under the Settings panel the router opens at the custom server: the waiting rows are on this page.
+                NotificationDestination.HttpOk -> Transcripts
             }
         }
     }

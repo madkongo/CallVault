@@ -121,10 +121,11 @@ data class CloudEndpoint(
         /**
          * [raw] trimmed and without a trailing slash, or null unless it is an http(s) URL with a host.
          *
-         * Plain http is allowed for the custom server only (issue #67): people run their own server on
-         * their network or behind a VPN, where the link is already private. The built-in services are
-         * fixed https addresses and never take this path. The manifest's usesCleartextTraffic is what
-         * lets the request through; without it Android refuses http for this app.
+         * Plain http is accepted here for the custom server only (issue #67): people run their own server on
+         * their network or behind a VPN. Accepting the address is not sending to it: every send goes through
+         * HttpsOnly, which sends http only to loopback, or to this host with the user's OK for the current
+         * network (W3-G13 §2.5, §17.6; CleartextConsent). The built-in services are fixed https addresses.
+         * The manifest's usesCleartextTraffic lets the request through Android's own check.
          */
         fun validCustomBaseUrl(raw: String?): String? {
             val trimmed = raw?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: return null

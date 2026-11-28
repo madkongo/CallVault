@@ -578,6 +578,8 @@ class TranscriptionRunner(
                         displayName,
                         when {
                             previousKept -> TranscriptNotice.Outcome.FailedPreviousKept
+                            // Stored as FAILED with the code (CloudError.HTTP_OK_NEEDED), so the OK finds it and re-queues it.
+                            failure is CloudError && failure.isHttpOkNeeded -> TranscriptNotice.Outcome.FailedNeedsHttpOk
                             failure is TranscriptJunk.JunkTranscriptException -> TranscriptNotice.Outcome.FailedNoSpeech
                             else -> TranscriptNotice.Outcome.Failed
                         },

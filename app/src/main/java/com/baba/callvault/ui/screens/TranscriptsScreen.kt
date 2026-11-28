@@ -507,7 +507,9 @@ private fun LazyListScope.transcriptRows(
             title = libraryRowTitle(item, labels[entry.displayName], entry.displayName),
             // A failed row says why when the cause is one the user can act on (G10-F r2: a tap that found the call only in Drive).
             subtitle = failureCauseLabelOf(entry)?.let { cause ->
-                listOfNotNull(libraryRowSubtitle(item, labels[entry.displayName]), stringResource(cause)).joinToString(" · ")
+                // The one argument a cause may take is the place in Settings to act (the http OK); the others ignore it.
+                val place = com.baba.callvault.ui.common.HttpOkPlace.path(androidx.compose.ui.platform.LocalContext.current::getString)
+                listOfNotNull(libraryRowSubtitle(item, labels[entry.displayName]), stringResource(cause, place)).joinToString(" · ")
             } ?: libraryRowSubtitle(item, labels[entry.displayName]),
             // A missing row is the audio being gone, which is what the badge says first: it changes
             // what the row can do. Where the audio IS there, "imported" is read from the NAME rather
@@ -682,5 +684,7 @@ private fun QueueHeader(isRunning: Boolean, onOpenQueue: () -> Unit) {
 internal fun failureCauseLabelOf(entry: TranscriptEntry): Int? = when {
     entry.state != TranscriptState.FAILED -> null
     entry.errorMessage == com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_ONLY -> R.string.transcript_failed_drive_only
+    // W3-G13 §16.5 (general r1 M1): nothing was sent; it waits for the http OK, given at the place the words name.
+    entry.errorMessage == com.baba.callvault.transcription.cloud.CloudError.HTTP_OK_NEEDED -> R.string.g13a_http_ok_row
     else -> null
 }
