@@ -155,6 +155,27 @@ object SpeakerTurnsRepository {
             .getOrDefault(false)
     }
 
+    /**
+     * The map to label [displayName]'s transcript with, by its call family (G10 §6.4, #320): the display, summary and share
+     * sites use this; the call path keeps [trustedMap] and `NearChannel`.
+     * - app family ([CallFamily]): the user's app-family answer if given, else [ChannelMap.B_IS_FAR] (user on channel A, by
+     *   construction of the app-call capture);
+     * - carrier family: [trustedMap], as before.
+     */
+    suspend fun mapFor(
+        context: Context,
+        displayName: String,
+        /** Already resolved by the caller (a screen computes it once, a batch through one [CallFamily.Resolver]). */
+        family: CallFamily.Family? = null,
+    ): ChannelMap = when (family ?: CallFamily.of(context, displayName)) {
+        CallFamily.Family.APP ->
+            ChannelMap.fromKey(AppPreferences(context).getSpeakerMapOverrideApp()).takeUnless { it == ChannelMap.UNKNOWN }
+                ?: ChannelMap.B_IS_FAR
+        CallFamily.Family.CARRIER -> trustedMap(context)
+        // Not known: neutral labels, never a guess a summary would then store (review G10-D r1, kotlin L6).
+        CallFamily.Family.UNKNOWN -> ChannelMap.UNKNOWN
+    }
+
     suspend fun trustedMap(context: Context): ChannelMap {
         // Being told beats working it out. The user can see the transcript and knows which words are
         // theirs; nothing the app derives should be able to argue with that.

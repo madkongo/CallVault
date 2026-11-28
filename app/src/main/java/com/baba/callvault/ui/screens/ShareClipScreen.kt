@@ -158,7 +158,7 @@ internal fun ShareClipScreen(
         val read = transcript as? TranscriptRepository.TranscriptRead.Read
         val segments = read?.transcript?.segments.orEmpty()
         val names = SpeakerNames(
-            map = SpeakerTurnsRepository.trustedMap(context),
+            map = SpeakerTurnsRepository.mapFor(context, item.displayName),
             you = labels.you,
             contact = RecordingLabel.of(item) ?: item.displayName,
             sideA = labels.sideA,

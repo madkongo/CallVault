@@ -47,6 +47,16 @@ internal object TranscriptionDeferrals {
         SYSTEM_STOP,
         /** A yield (G10-C resolves it). */
         YIELD,
+        /**
+         * A summary waited for the heavy-model permit (G10-D §6.1): a transcription or another summary held it. Resolved by the
+         * permit's release (and a new process). Distinct from [SUMMARY], which is a transcription waiting on a summary.
+         */
+        PERMIT,
+        /**
+         * A summary's store failed AFTER its generation (review G10-D r2, G2-M1). Resolved by NO kick: only the back-off
+         * re-runs it, and [com.baba.callvault.summary.SummaryStoreFailures] ends it after a second failure.
+         */
+        STORE_WRITE_FAILED,
     }
 
     fun record(context: Context, id: UUID, cause: Cause) {
@@ -80,13 +90,18 @@ internal object TranscriptionDeferrals {
     }
 
     /**
-     * App-start prune (§3.7): drops the transcription entries (a bare id and its `sim:` entry) whose id is not in [liveIds],
-     * the unfinished transcription work. Entries of any other shape (the summaries' `summary:<id>`, G10-D) are not this
-     * reader's to judge and are kept. Returns how many entries were removed.
+     * App-start prune (§3.7, r3 R3-1): drops the transcription entries (a bare id, its `sim:` and `cause:` entries) whose id
+     * is not in [liveIds], the unfinished transcription work, and the summaries' `summary:<id>` entries whose id is not in
+     * [liveSummaryIds], the unfinished summary work. [live] is read AFTER the entries are taken, so an entry written by work
+     * that was enqueued meanwhile is always matched by the list (review G10-D r1, kotlin L4); it returns null when either
+     * work list was unread, and then nothing is pruned (§3.7). Returns how many entries were removed.
      */
-    fun prune(context: Context, liveIds: Set<UUID>): Int {
+    fun prune(context: Context, live: () -> Pair<Set<UUID>, Set<UUID>>?): Int {
         val p = prefs(context)
-        val drop = p.all.keys.filter { key ->
+        val keys = p.all.keys.toList()
+        val (liveIds, liveSummaryIds) = live() ?: return 0
+        val drop = keys.filter { key ->
+            summaryIdOf(key)?.let { return@filter it !in liveSummaryIds }
             val id = runCatching { UUID.fromString(key.removePrefix(SIM_PREFIX).removePrefix(CAUSE_PREFIX)) }.getOrNull()
             id != null && (key == id.toString() || key == SIM_PREFIX + id || key == CAUSE_PREFIX + id) && id !in liveIds
         }
@@ -98,6 +113,42 @@ internal object TranscriptionDeferrals {
 
     private const val SIM_PREFIX = "sim:"
     private const val CAUSE_PREFIX = "cause:"
+
+    // ---- Summaries (G10-D §3.9, §6.1): their own `summary:<id>` entries in the same file ----
+
+    /** A summary work id's deferral count. Kept apart from a transcription id's, so each reader judges only its own. */
+    const val SUMMARY_PREFIX = "summary:"
+    private const val SUMMARY_CAUSE_PREFIX = "summary-cause:"
+
+    /** Records one deferral of summary work [id], committed before the worker returns retry() (§3.9). */
+    fun recordSummary(context: Context, id: UUID, cause: Cause) {
+        val p = prefs(context)
+        p.edit().putInt(SUMMARY_PREFIX + id, p.getInt(SUMMARY_PREFIX + id, 0) + 1)
+            .putString(SUMMARY_CAUSE_PREFIX + id, cause.name).commit()
+    }
+
+    /** The summary's count for the kick guard: null when it cannot be read; absent is 0. */
+    fun summaryCountOrNull(context: Context, id: UUID): Int? =
+        runCatching { prefs(context).getInt(SUMMARY_PREFIX + id, 0) }.getOrNull()
+
+    /** The cause of summary [id]'s LAST deferral, or null (none recorded, or unreadable: then nothing kicks it). */
+    fun summaryLastCause(context: Context, id: UUID): Cause? = runCatching {
+        prefs(context).getString(SUMMARY_CAUSE_PREFIX + id, null)?.let { c -> Cause.entries.firstOrNull { it.name == c } }
+    }.getOrNull()
+
+    fun clearSummary(context: Context, id: UUID) {
+        prefs(context).edit().remove(SUMMARY_PREFIX + id).remove(SUMMARY_CAUSE_PREFIX + id).commit()
+    }
+
+    /** The id a summary entry's key is for, or null when [key] is not a summary entry. */
+    private fun summaryIdOf(key: String): UUID? {
+        val raw = when {
+            key.startsWith(SUMMARY_CAUSE_PREFIX) -> key.removePrefix(SUMMARY_CAUSE_PREFIX)
+            key.startsWith(SUMMARY_PREFIX) -> key.removePrefix(SUMMARY_PREFIX)
+            else -> return null
+        }
+        return runCatching { UUID.fromString(raw) }.getOrNull()
+    }
 
     /** The attempts that were real failures. */
     fun realAttempts(runAttemptCount: Int, deferrals: Int): Int = (runAttemptCount - deferrals).coerceAtLeast(0)

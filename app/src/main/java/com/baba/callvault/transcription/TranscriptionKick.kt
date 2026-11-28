@@ -42,9 +42,10 @@ import com.baba.callvault.utils.AppLogger
  * | a tap chain of more than one request (r2 M8) | no: REPLACE would drop the follow-up redo; line `kick skipped: chain` |
  * | the work list UNREAD | nothing; line `kick skipped: work list unread` |
  *
- * Taps and after-call runs only: the sweep has its own retry, 2.5.1 work cannot be rebuilt (§3.10), and the summaries'
- * side is G10-D's. Held runs (G10-C) are released through their own store: [kick] calls [TranscriptionHolds.release] first
- * for CALL_END, COOLED and SAVER_OFF.
+ * Taps, after-call runs and summaries (G10-D §6.1, `cv_summary_all`): the sweep has its own retry and 2.5.1 work cannot be
+ * rebuilt (§3.10). A summary's deferrals are its own `summary:<id>` entries; it is always single-member (KEEP), so it is
+ * REPLACEd under `cv_summary_run:<name>`. Held runs (G10-C) are released through their own store: [kick] calls
+ * [TranscriptionHolds.release] first for CALL_END, COOLED and SAVER_OFF.
  */
 internal object TranscriptionKick {
 
@@ -65,7 +66,8 @@ internal object TranscriptionKick {
      * resolved by no trigger as such, only by a read that succeeds now ([TranscriptionKick.readsNow]).
      */
     enum class Reason(val resolves: Set<TranscriptionDeferrals.Cause>) {
-        PERMIT_RELEASE(setOf(TranscriptionDeferrals.Cause.SUMMARY)),
+        /** A transcription waiting on a summary, and a summary waiting on the permit (G10-D, N2-133). */
+        PERMIT_RELEASE(setOf(TranscriptionDeferrals.Cause.SUMMARY, TranscriptionDeferrals.Cause.PERMIT)),
         GATE_LEAVE(setOf(TranscriptionDeferrals.Cause.BUSY)),
         /** A call ended (or the audio mode went back to NORMAL): CALL holds are released (G10-C), and a yield's back-off. */
         CALL_END(setOf(TranscriptionDeferrals.Cause.YIELD)),
@@ -78,6 +80,7 @@ internal object TranscriptionKick {
         APP_START(
             setOf(
                 TranscriptionDeferrals.Cause.BUSY, TranscriptionDeferrals.Cause.SUMMARY, TranscriptionDeferrals.Cause.SYSTEM_STOP,
+                TranscriptionDeferrals.Cause.PERMIT,
                 // A kicked run that still yields reads RunYield at its start and is held, never polled (G10-C).
                 TranscriptionDeferrals.Cause.HOT, TranscriptionDeferrals.Cause.YIELD,
             ),
@@ -153,6 +156,11 @@ internal object TranscriptionKick {
             com.baba.callvault.utils.runCatchingSuspend { TranscriptionHolds.release(context, trigger) }
                 .onFailure { AppLogger.w(TAG, "Held runs not released (${reason.name}): ${it.javaClass.simpleName}") }
         }
+        val kicked = kickTranscriptions(context, reason, self) + kickSummaries(context, reason)
+        return kicked
+    }
+
+    private suspend fun kickTranscriptions(context: Context, reason: Reason, self: java.util.UUID?): Int {
         val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: run {
             CallEndLog.record(context, "kick skipped: work list unread")
             return 0
@@ -161,6 +169,48 @@ internal object TranscriptionKick {
         for (info in work) if (info.id != self && kickable(context, info, reason) && rebuild(context, info)) kicked++
         if (kicked > 0) AppLogger.i(TAG, "Kicked $kicked waiting transcription request(s) (${reason.name})")
         return kicked
+    }
+
+    /**
+     * The summaries' half (G10-D §6.1, §3.9): a waiting summary whose every retry was a deferral this trigger resolved is
+     * built again from its tags with REPLACE, so it starts now with a fresh back-off. Its own read: an UNREAD list kicks
+     * no summary, and the transcription half is unaffected.
+     */
+    private suspend fun kickSummaries(context: Context, reason: Reason): Int {
+        val work = TranscriptionWorkList.byTag(context, com.baba.callvault.summary.SummaryScheduler.TAG_ALL) ?: run {
+            CallEndLog.record(context, "kick skipped: summary work list unread")
+            return 0
+        }
+        var kicked = 0
+        for (info in work) if (summaryKickable(context, info, reason) && rebuildSummary(context, info)) kicked++
+        if (kicked > 0) AppLogger.i(TAG, "Kicked $kicked waiting summary request(s) (${reason.name})")
+        return kicked
+    }
+
+    private suspend fun summaryKickable(context: Context, info: WorkInfo, reason: Reason): Boolean {
+        if (info.state != WorkInfo.State.ENQUEUED || info.runAttemptCount == 0) return false
+        val request = com.baba.callvault.summary.SummaryScheduler.requestOf(info.tags) ?: return false
+        val deferrals = TranscriptionDeferrals.summaryCountOrNull(context, info.id) ?: run {
+            AppLogger.i(TAG, "kick skipped: summary deferral count unreadable")
+            return false
+        }
+        if (deferrals != info.runAttemptCount) return false
+        val cause = TranscriptionDeferrals.summaryLastCause(context, info.id) ?: return false
+        return cause in reason.resolves || readsNow(context, cause, request.displayName)
+    }
+
+    /** REPLACE under the summary's own unique name, when it is the only unfinished request there. Under [stopOrder]. */
+    private suspend fun rebuildSummary(context: Context, info: WorkInfo): Boolean = stopOrder.withLock {
+        val request = com.baba.callvault.summary.SummaryScheduler.requestOf(info.tags) ?: return@withLock false
+        val unique = com.baba.callvault.summary.SummaryScheduler.workNameFor(request.displayName)
+        // Read under the lock: a Stop that cancelled it first leaves nothing unfinished, so nothing is rebuilt (r2 L2).
+        val members = TranscriptionWorkList.byUniqueName(context, unique) ?: return@withLock false
+        if (members.filterNot { it.state.isFinished }.singleOrNull()?.id != info.id) return@withLock false
+        beforeReplace()
+        EngineRuns.interruptWork(info.id, Interrupt.SystemStop(KICK))
+        com.baba.callvault.summary.SummaryScheduler.rebuildFrom(context, request)
+        TranscriptionDeferrals.clearSummary(context, info.id)
+        true
     }
 
     /** Which held runs a kick reason releases (the app start re-checks every reason itself, in TranscriptionAppStart). */

@@ -152,6 +152,7 @@ import com.baba.callvault.ui.common.OfflineDialogMode
 import com.baba.callvault.ui.common.OfflineRecordingDialog
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.SpeakerNames
+import com.baba.callvault.data.transcripts.CallFamily
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.LibraryCounts
 import com.baba.callvault.data.transcripts.SummariesPage
@@ -1075,8 +1076,8 @@ fun HomeScreen(
                 onDismissSuggestedTag = { tag ->
                     HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.dismissSuggestion(it, displayName, tag) }
                 },
-                onSummarise = { SummaryScheduler.runNow(context, displayName) },
-                onStopSummary = { SummaryScheduler.stopNow(context) },
+                onSummarise = { SummaryScheduler.fromScreen(context, displayName) },
+                onStopSummary = { SummaryScheduler.stopFromScreen(context, displayName) },
                 onBack = closePlayback,
                 onPlay = { viewModel.play(openItem.uri) },
                 onPause = { viewModel.pausePlayback() },
@@ -1442,7 +1443,7 @@ fun HomeScreen(
         // line of the list.
         val workManager = remember(context) { WorkManager.getInstance(context) }
         val workInfos by remember(workManager) {
-            workManager.getWorkInfosForUniqueWorkFlow(SummaryScheduler.WORK_NAME)
+            com.baba.callvault.ui.common.summaryWorkInfos(workManager)
         }.collectAsStateWithLifecycle(initialValue = emptyList())
         val search = rememberPageSearch(TranscriptRepository.PageIndex.SUMMARIES, version = names)
         val groups = remember(names, workInfos, search.query, search.excerpts) {
@@ -1502,7 +1503,7 @@ fun HomeScreen(
             selection = librarySelectionFor(HomeSection.Summaries, LibraryRowActions.Page.Summaries, groups.selectableNames()),
             // No confirmation, like the card's own Stop: stopping is the safe direction, and the
             // abort has to come first because cancelling the worker does not interrupt a generate.
-            onStop = { SummaryScheduler.stopNow(context) },
+            onStop = { SummaryScheduler.stopAllFromScreen(context) },
         )
     }
 
@@ -2038,11 +2039,17 @@ fun HomeScreen(
         // it can be un-learned by deleting the calls that taught it.
         // Bumped by a swap so the names redraw without waiting for the sheet to be reopened.
         var speakerMapNonce by remember(displayName) { mutableIntStateOf(0) }
-        val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce) {
-            value = SpeakerTurnsRepository.trustedMap(context)
+        // Per call family (#320): an app call's own layout, never the carrier map; a Swap acts on this family only.
+        val speakerFamily by produceState<CallFamily.Family?>(null, displayName) {
+            value = CallFamily.of(context, displayName)
         }
-        val speakersConfirmed = remember(speakerMapNonce) {
-            AppPreferences(context).getSpeakerMapConfirmed()
+        // Resolved once per open (then cached per name): neutral sides until it is known, never a second listing.
+        val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce, speakerFamily) {
+            value = speakerFamily?.let { SpeakerTurnsRepository.mapFor(context, displayName, it) } ?: ChannelMap.UNKNOWN
+        }
+        // Per family too (review G10-D r1): confirming an app call's sides says nothing about carrier calls.
+        val speakersConfirmed = remember(speakerMapNonce, speakerFamily) {
+            AppPreferences(context).getSpeakerMapConfirmed(app = speakerFamily == CallFamily.Family.APP)
         }
 
         // The note and the tags travel with an export. Read here rather than inside the sheet so
@@ -2187,20 +2194,28 @@ fun HomeScreen(
                 isGuess = !speakersConfirmed
             ),
             onChooseSpeakerMap = { chosen ->
-                val prefs = AppPreferences(context)
-                prefs.setSpeakerMapOverride(chosen.key)
-                prefs.setSpeakerMapConfirmed(true)
-                speakerMapNonce++
+                transcriptScope.launch {
+                    // The family of the transcript on screen (#320), resolved here rather than read from the screen's state,
+                    // so a Swap tapped before it resolved still writes the right family (review G10-D r1, kotlin L5). The old
+                    // key is the carrier family's. An unknown family shows neutral sides, and a Swap of those stores nothing.
+                    val family = CallFamily.of(context, displayName)
+                    if (family == CallFamily.Family.UNKNOWN) return@launch
+                    val prefs = AppPreferences(context)
+                    val app = family == CallFamily.Family.APP
+                    if (app) prefs.setSpeakerMapOverrideApp(chosen.key) else prefs.setSpeakerMapOverride(chosen.key)
+                    prefs.setSpeakerMapConfirmed(true, app = app)
+                    speakerMapNonce++
+                }
             },
             onConfirmSpeakers = {
                 // Confirming stores no mapping: agreeing with what was worked out leaves it free to
                 // improve as more calls are recorded, where pinning it would freeze today's guess.
-                AppPreferences(context).setSpeakerMapConfirmed(true)
+                AppPreferences(context).setSpeakerMapConfirmed(true, app = speakerFamily == CallFamily.Family.APP)
                 speakerMapNonce++
             },
             summaryState = sheetSummary,
-            onSummarise = { SummaryScheduler.runNow(context, displayName) },
-            onStopSummary = { SummaryScheduler.stopNow(context) },
+            onSummarise = { SummaryScheduler.fromScreen(context, displayName) },
+            onStopSummary = { SummaryScheduler.stopFromScreen(context, displayName) },
             onTranscribeAgain = if (row != null) ({ openTranscribeAgain(listOf(displayName)) }) else null,
             // Only a finished transcript opens here, so a queued or running row on this page is a re-run.
             transcribingAgainPercent = transcript?.transcript?.state

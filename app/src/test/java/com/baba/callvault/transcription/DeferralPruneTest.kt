@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 /**
  * G10 §11 Queue (B) `DeferralPruneTest` (§3.7, N2-149): entries for finished or unknown ids are removed at start; UNREAD keeps
  * them; the app-start order prune -> release -> kick keeps a waiting request's count, so it is kicked after start (the
- * transcription half of r3 R3-1; the summary half is G10-D's).
+ * transcription half of r3 R3-1; the summary half is in summary/SummaryKickTest).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -56,7 +56,7 @@ class DeferralPruneTest {
     fun tearDown() = QueueTestKit.reset(context)
 
     @Test
-    fun `entries of finished or unknown work go at start, a live request's stay, summaries' are not this reader's`() = runBlocking {
+    fun `entries of finished or unknown work go at start, a live request's stay, an unknown summary's go too`() = runBlocking {
         script.next = { Outcome.SUCCESS }
         TranscriptionScheduler.runNow(context, "done.ogg", userRequested = true)
         val finished = QueueTestKit.tapInfos(context, "done.ogg").single()
@@ -73,7 +73,8 @@ class DeferralPruneTest {
         TranscriptionAppStart.run(context)
 
         assertEquals(setOf(live.toString(), "sim:$live", "cause:$live"), prefs.all.keys.filterNot { it.startsWith("summary:") }.toSet())
-        assertEquals(1, prefs.all.keys.count { it.startsWith("summary:") })
+        // r3 R3-1 (G10-D): the prune also reads the summary work, so a summary entry of no unfinished summary goes.
+        assertEquals(0, prefs.all.keys.count { it.startsWith("summary:") })
     }
 
     @Test

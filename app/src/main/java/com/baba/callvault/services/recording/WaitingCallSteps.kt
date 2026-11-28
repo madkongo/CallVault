@@ -75,6 +75,8 @@ object WaitingCallSteps {
         val parsed = RecordingsRepository.parseName(name)
         val extras = waiting.extras
         val isVoip = extras?.isVoip == true
+        // The local call-family mark of a carrier-named call (#320, #45), whether or not the details file is on.
+        if (!isVoip) com.baba.callvault.data.transcripts.CallFamilyMarks.record(context, name, extras?.appCallMix == true)
         val startedAt = parsed.startedAtMillis ?: waiting.note.startedAtMillis
         MetadataSidecar.writeIfEnabled(
             context = context,
@@ -93,6 +95,8 @@ object WaitingCallSteps {
             // An app call, or a Wi-Fi call recorded as one, puts the near side on the left by construction.
             nearChannel = if (isVoip || extras?.appCallMix == true) "A" else SpeakerTurnsRepository.trustedMap(context).nearChannelKey(),
             simSlot = if (isVoip) null else simSlotFor(context, startedAt),
+            // The channel layout's family for a carrier name (#320); unknown extras write no marker.
+            appCallMix = if (isVoip) null else extras?.appCallMix,
         )
     }
 
