@@ -1885,15 +1885,20 @@ class RecordingForegroundService : Service() {
         // its way out. The duration comes from the container rather than the call log because the
         // call log has nothing to say about an app call, and this check must mean the same thing on
         // both capture paths.
-        val minSeconds = AppPreferences(this).getMinDurationSeconds()
+        val minSeconds: Int = AppPreferences(this).getMinDurationSeconds()
         if (minSeconds > 0) {
-            val durationMs = CallEndLog.timedProbe(applicationContext, "carrier", name) {
+            val durationMs: Long = CallEndLog.timedProbe(applicationContext, "carrier", name) {
                 AudioDecoder.durationMs(applicationContext, uri)
             }
             if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
                 AppLogger.i(
                     TAG,
                     "Discarding '$name': ${durationMs}ms is under the ${minSeconds}s minimum."
+                )
+                // Always on (G12-A1, design §2.2): the call's one outcome line, so a missing recording is answerable with logging off.
+                CallEndLog.decision(
+                    applicationContext,
+                    "phone call outcome: DISCARDED (too_short: $durationMs ms under the $minSeconds s minimum) ${CallEndLog.safeName(name)}",
                 )
                 SafHelper.deleteDocument(doc, "the too-short recording '$name'")
                 // Deliberately no notification. The whole point of the setting is not being told
@@ -2097,7 +2102,7 @@ class RecordingForegroundService : Service() {
      */
     private fun discardNotConnectedStub(name: String, judged: JudgedCall, trustedSize: Boolean): Boolean {
         if (!trustedSize || !CallVerdict.isDiscardableStub(judged.facts, judged.outcome)) return false
-        CallEndLog.record(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)} (the header-only stub is not kept)")
+        CallEndLog.decision(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)} (the header-only stub is not kept)")
         runCatching { SetupHealthStore(applicationContext).observeCall(System.currentTimeMillis()) }
             .onFailure { AppLogger.w(TAG, "Could not note the call that never connected as seen: ${it.message}") }
         return true
@@ -2176,7 +2181,7 @@ class RecordingForegroundService : Service() {
             is FinishedFile.Document -> DocumentFile.fromSingleUri(applicationContext, target.uri)?.name
             is FinishedFile.Waiting -> target.file.name
         }
-        CallEndLog.record(
+        CallEndLog.decision(
             applicationContext,
             "self-managed app call (Telecom: no managed call, audio mode in-communication, app-call recording off): its silent " +
                 "phone-call recording ${name?.let { CallEndLog.safeName(it) } ?: ""} is discarded quietly, no notice; levels: $levels",
@@ -2231,7 +2236,7 @@ class RecordingForegroundService : Service() {
         judged: JudgedCall = mix.judged(sizeBytes, daemonLossNotified),
     ) {
         runCatching {
-            CallEndLog.record(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)}")
+            CallEndLog.decision(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)}")
             // The same dead channel on call after call is structural, not a lost side: one line when it repeats.
             val track = judged.facts.track
             val dead = track?.let { CallVerdict.deadChannel(it, 0, it.windows) }

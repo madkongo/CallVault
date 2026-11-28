@@ -46,7 +46,10 @@ must outlive the process:
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
    `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`, `cv-note-sync`): one executor, one job kind. `cv-note-sync`
    (G16 §2.2, `NoteSync`) is the deferred fsync of notes written non-durably on a call path: one daemon thread, at most 64 waiting,
-   never waited on by a call path.
+   never waited on by a call path. `cv-always-on` (G12-A1, `AlwaysOnWriter`, BabApps #442) is the always-on files' one writer:
+   a single-thread executor for the process's life; main-thread always-on writes are posted to it (512 lines at most, then
+   counted and dropped), its `cv-state` queue of durable state writes is never dropped, the file trims run only there, and
+   readers and the crash handler flush it, bounded. Nothing on a call path waits on it.
 
 Everything else that is currently `Thread { ... }.start()` is a short fire-and-forget job that should move to the
 process or service scope (see the burn-down list).

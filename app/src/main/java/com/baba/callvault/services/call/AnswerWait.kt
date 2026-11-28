@@ -50,6 +50,28 @@ object AnswerWait {
 
     enum class Decision { WAIT, START }
 
+    /**
+     * Why a START went out (G12-A1, design §2.2), for its always-on line: three of the four are unknowns, so the line says which.
+     * Its text is the enum's string, so the line holds only a literal.
+     */
+    enum class StartWhy(private val text: String) {
+        NO_HOST("no recorder host to ask"),
+        NO_STATE("no call state readable from the host"),
+        WAITED_OUT("waited the whole wait without an answer"),
+        ANSWERED("call answered"),
+        ;
+
+        override fun toString(): String = text
+    }
+
+    /** The reason for a START that [decide] gave for these readings. */
+    fun startWhy(state: Int?, elapsedMs: Long, hostConnected: Boolean): StartWhy = when {
+        state == null && !hostConnected -> StartWhy.NO_HOST
+        state == null -> StartWhy.NO_STATE
+        elapsedMs >= MAX_WAIT_MS -> StartWhy.WAITED_OUT
+        else -> StartWhy.ANSWERED
+    }
+
     /** True when the start went out because the call was answered (an active or holding read), not as a fallback. */
     fun startedAtAnswer(state: Int?, elapsedMs: Long, hostConnected: Boolean = true): Boolean =
         hostConnected && decide(state, elapsedMs, hostConnected) == Decision.START && elapsedMs < MAX_WAIT_MS &&

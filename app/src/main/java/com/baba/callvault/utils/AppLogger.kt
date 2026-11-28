@@ -183,6 +183,24 @@ object AppLogger {
         get() = true
 
     /**
+     * The app's uncaught-exception handler (installed by [init]); [forward] is the handler it replaced. Internal so a test runs
+     * this exact body without installing a process-wide logger.
+     */
+    internal fun handleUncaught(context: Context, thread: Thread, throwable: Throwable, forward: Thread.UncaughtExceptionHandler?) {
+        // First, and whatever the logging switch says: with logging off this note is the only place the
+        // exception survives — Android's exit record says just "crash". Covers the RemoteServiceException
+        // family too, which Android throws on our main thread and arrives here like any other.
+        com.baba.callvault.system.diagnostics.CrashJournal.record(context, thread, throwable)
+        // The always-on lines still queued (a call's start lines posted from main just before the crash) reach their files
+        // next, bounded (G12-A1, review R2-M4).
+        com.baba.callvault.system.diagnostics.AlwaysOnWriter.flushSync(com.baba.callvault.system.diagnostics.AlwaysOnWriter.CRASH_FLUSH_MS)
+        e(TAG, "Caught an uncaught exception, flushing logs to disk before process death...", throwable)
+        flushSync()
+        // Forward runtime exception to original uncaught handler
+        forward?.uncaughtException(thread, throwable)
+    }
+
+    /**
      * Initializes the logging mechanism for the main application process.
      * Sets up the primary log file, attaches an uncaught exception handler, and launches the persistent IO loop.
      *
@@ -203,16 +221,7 @@ object AppLogger {
         // Store the original default uncaught exception handler to ensure we can forward exceptions after flushing
         // logs
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            // First, and whatever the logging switch says: with logging off this note is the only place the
-            // exception survives — Android's exit record says just "crash". Covers the RemoteServiceException
-            // family too, which Android throws on our main thread and arrives here like any other.
-            com.baba.callvault.system.diagnostics.CrashJournal.record(context, thread, throwable)
-            e(TAG, "Caught an uncaught exception, flushing logs to disk before process death...", throwable)
-            flushSync()
-            // Forward runtime exception to original uncaught handler
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable -> handleUncaught(context, thread, throwable, defaultHandler) }
 
         scope.launch {
             // On initialization, we need to determine how many lines are already in the log file (if it exists)
@@ -402,6 +411,10 @@ object AppLogger {
                 writer.println("===========================================")
                 writer.println()
 
+                // First of the always-on log sections (G12-A1, design §2.1): every call's decision and outcome, in event order (the file's
+                // reader sorts by each line's epoch time, round 2 L5).
+                writeDecisionsSection(writer, context)
+
                 // The setup journal goes FIRST and unconditionally. It is the only part of this report
                 // that exists on a phone where logging was never switched on — which is every phone
                 // that failed during setup, the case the rest of the report cannot cover.
@@ -519,6 +532,26 @@ object AppLogger {
     /** Length of the "yyyy-MM-dd HH:mm:ss.SSS" prefix every entry starts with, used to sort by time. */
     private const val TIMESTAMP_LENGTH = 23
 
+    /**
+     * The decisions file (G12-A1), or a line saying there is none, so a reader can tell "no decisions" from "no section". A2 adds
+     * the settings history after it (design §3.2).
+     */
+    private fun writeDecisionsSection(writer: PrintWriter, context: Context) {
+        val decisions = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context)?.let(::recleanForReport)
+        if (decisions != null) {
+            writer.println(DECISIONS_HEADING)
+            writer.println(decisions.trimEnd())
+        } else {
+            writer.println("$DECISIONS_HEADING_NONE no lines yet ---")
+        }
+        writer.println("===========================================")
+        writer.println()
+    }
+
+    internal const val DECISIONS_HEADING = "--- Call decisions and settings changes (always on) ---"
+    private const val DECISIONS_HEADING_NONE = "--- Call decisions and settings changes (always on):"
+
+
     private val ENTRY_START = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} """)
 
     /**
@@ -576,6 +609,9 @@ object AppLogger {
         // Loads the Traditional Chinese conversion table (BabApps item 125), so the report shows it is readable here.
         writer.println("Chinese conversion table: ${com.baba.callvault.transcription.ChineseScript.tableSummary()}")
         com.baba.callvault.system.phone.PhoneProfileReport.linesNow(context).forEach { writer.println(it) }
+        // Before any always-on section is read (and so flushed): what was still queued at export (G12-A1, review R2-M5).
+        writer.println(com.baba.callvault.system.diagnostics.AlwaysOnWriter.headerLine())
+        writer.println(com.baba.callvault.system.diagnostics.AlwaysOnFile.sizesLine(context))
         writeConfiguration(writer, context)
     }
 

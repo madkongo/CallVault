@@ -63,6 +63,9 @@ class CallSessionManager private constructor(context: Context) {
         /** How long after IDLE the recorder is checked for an orphaned session; see [handlePhoneState]. */
         private const val ORPHAN_CHECK_AFTER_IDLE_MS = 3_000L
 
+        /** Design §8 A1-5: the lines the debug flood posts when the fault carries no number. */
+        private const val DEBUG_FLOOD_LINES = 600L
+
         // Singleton instance management
         @Volatile
         private var INSTANCE: CallSessionManager? = null
@@ -164,6 +167,19 @@ class CallSessionManager private constructor(context: Context) {
         var lateRuleSkip: String? = null
 
         /**
+         * G12-A1: when this process saw the call's first broadcast (epoch ms), for its decision line's `callAt=`; 0 = none yet.
+         * Set at the first RINGING or OFFHOOK after an IDLE, reset at every IDLE.
+         */
+        var callAt: Long = 0L
+
+        /**
+         * G12-A1: the decision this call's last decision line said; null = none yet. Set at the write, so a second OFFHOOK on the
+         * master-off branch and G06's M6 re-evaluation after a refused start (the same decision) write no second line, while a
+         * later OFFHOOK that decides differently (recording switched on mid-call) writes the new one (round 2 L3). Cleared by [clear].
+         */
+        var lastDecision: CarrierDecision.Code? = null
+
+        /**
          * Indicates whether we are currently in an active call session (i.e., we've seen a non-IDLE state and haven't reset yet).
          * This also means that the [currentMetadata] field is locked until [clear] is called.
          */
@@ -186,6 +202,8 @@ class CallSessionManager private constructor(context: Context) {
             wasAutoRecorded = false
             lateNumber = null
             lateRuleSkip = null
+            callAt = 0L
+            lastDecision = null
             // We clear the temporary cache to prevent any stale data from being used in future sessions
             temporaryCache.clear()
         }
@@ -302,7 +320,13 @@ class CallSessionManager private constructor(context: Context) {
         // 1. Handle IDLE (Stop, no longer in a call)
         if (receivedCallState == TelephonyManager.CALL_STATE_IDLE) {
             sessionJob?.cancel() // Cancel pending verification window or ongoing session if any
+            // G12-A1 (design §2.2): an outgoing call still held for "start when answered" ended unanswered; read before the cancel.
+            val endedWhileWaitingForAnswer = answerJob?.isActive == true
             answerJob?.cancel()
+            if (endedWhileWaitingForAnswer) {
+                CallEndLog.decision(appContext, "phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer)")
+            }
+            session.callAt = 0L
             // Any call's end — even one this process never saw start, because the phone killed and restarted
             // CallVault mid-call — is when a recording that call left behind can be saved (backlog #4).
             CutOffRescueWorker.schedule(appContext)
@@ -350,6 +374,9 @@ class CallSessionManager private constructor(context: Context) {
 
         // #469 (R2-L1): a RINGING or OFFHOOK after an IDLE opens a new call; a hand-off marker is decided only by its own call's IDLE.
         com.baba.callvault.services.recording.AppCallMissWatch.onPhoneNonIdle(appContext)
+        // G12-A1: the call's time for its decision line, from the first broadcast of the call this process saw (a call-waiting
+        // second call's broadcasts come while it is set, and keep the first call's).
+        if (session.callAt == 0L) session.callAt = System.currentTimeMillis()
 
         // #411 (design W1-G04 §2.4): a ring asks "can our recorder be reached now?" at once, and a dead one is relaunched now, not at the next tick.
         // No I/O here: the keep-alive's handler starts its own bounded check. Without a live keep-alive there is nothing to ask; it is said.
@@ -533,6 +560,8 @@ class CallSessionManager private constructor(context: Context) {
         val recordingState = preferences.getRecordingState()
         if (!recordingState.isRecordingAllowed) {
             AppLogger.i(TAG, "Master recording switch is $recordingState — not recording this call.")
+            // Always on (design §2.2): this branch returns before the start flag, so a second OFFHOOK comes here again; once.
+            writeDecision(CarrierDecision.Code.MASTER_OFF, session.currentMetadata?.direction)
             return
         }
         if (session.wasRecordingServiceStartIntentSend) {
@@ -551,6 +580,8 @@ class CallSessionManager private constructor(context: Context) {
         // IGNORE is genuinely "do nothing" — note that the OFFER branch is not: it posts a standby
         // notification with a Record button, on every call. Someone who turned phone-call recording
         // off wants silence, not a prompt each time.
+        // G12-A1: which branch decided, for the call's one decision line, written after the command below is sent.
+        var decided = CarrierDecision.Code.OFFER
         // Sweep M6: the command this call starts with, kept so it can be sent again exactly as it was; null = nothing to send.
         val start: (() -> Boolean)? = when (RecordingPolicy.forCarrierCall(
             carrierEnabled = preferences.isCarrierRecordingEnabled(),
@@ -558,6 +589,7 @@ class CallSessionManager private constructor(context: Context) {
         )) {
             RecordingPolicy.CarrierAction.IGNORE -> {
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
+                decided = CarrierDecision.Code.CALLS_OFF
                 null
             }
 
@@ -568,11 +600,13 @@ class CallSessionManager private constructor(context: Context) {
                     // Standby warms the daemon at the dial, exactly as it does for a call that is
                     // offered rather than recorded; the start follows when the far end picks up.
                     AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call; recording starts when it is answered.")
+                    decided = CarrierDecision.Code.RECORD_AT_ANSWER
                     answerJob?.cancel()
                     answerJob = managerScope.launch { startWhenAnswered(sessionMetadata) }
                     ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
                 } else {
                     AppLogger.i(TAG, "Sending start INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
+                    decided = CarrierDecision.Code.RECORD
                     ({ sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, sessionMetadata) })
                 }
             }
@@ -580,6 +614,7 @@ class CallSessionManager private constructor(context: Context) {
             RecordingPolicy.CarrierAction.OFFER -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER)
                 AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
+                decided = CarrierDecision.Code.OFFER
                 ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
             }
 
@@ -587,6 +622,7 @@ class CallSessionManager private constructor(context: Context) {
             RecordingPolicy.CarrierAction.OFFER_QUIET -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER_QUIET)
                 CallEndLog.record(appContext, "rule skip ${autoRecord.ruleSkip}: quiet standby")
+                decided = CarrierDecision.Code.OFFER_QUIET
                 ({
                     sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
                         it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
@@ -594,11 +630,39 @@ class CallSessionManager private constructor(context: Context) {
                 })
             }
         }
+        maybeFloodAlwaysOnForDebug()
         if (start == null) {
             session.wasRecordingServiceStartIntentSend = true
+            writeDecision(decided, sessionMetadata.direction)
             return
         }
         noteStartSent(start, start())
+        writeDecision(decided, sessionMetadata.direction, CarrierDecision.Rule.of(autoRecord.ruleSkip))
+    }
+
+    /**
+     * G12-A1 (design §2.2, N2-087): the call's always-on decision line, with the settings that applied now (memory reads of
+     * the prefs this evaluation already holds loaded). One line per call per decision ([CallSessionState.lastDecision]).
+     * Main thread: the write is posted to `cv-always-on` ([CallEndLog.decision]).
+     */
+    private fun writeDecision(code: CarrierDecision.Code, direction: RecordingDirection?, rule: CarrierDecision.Rule? = null) {
+        if (session.lastDecision == code) return
+        session.lastDecision = code
+        val callAt = session.callAt
+        val settings = CarrierDecision.Settings.read(preferences)
+        CallEndLog.decision(appContext, CarrierDecision.line(code, direction, callAt, settings, rule))
+    }
+
+    /**
+     * Design §8 run A1-5 (debug builds only): the `always_on_flood=<n>` fault posts n lines (600 when no number) on the main
+     * thread at once, so the writer's full queue and its "lines dropped" line can be seen on the emulator.
+     */
+    private fun maybeFloodAlwaysOnForDebug() {
+        if (!com.baba.callvault.BuildConfig.DEBUG) return
+        val faults = com.baba.callvault.server.DebugFaults.current()
+        if (!faults.has(com.baba.callvault.server.DebugFaults.Fault.ALWAYS_ON_FLOOD)) return
+        val n = faults.ms(com.baba.callvault.server.DebugFaults.Fault.ALWAYS_ON_FLOOD).takeIf { it > 0L } ?: DEBUG_FLOOD_LINES
+        repeat(n.toInt()) { CallEndLog.record(appContext, "debug fault: always-on flood line") }
     }
 
     /**
@@ -702,17 +766,14 @@ class CallSessionManager private constructor(context: Context) {
             val dump = withContext(Dispatchers.IO) {
                 runCatching { host?.diagnosticDump("call_state", null) }.getOrNull()
             }
-            val state = AnswerWait.parseState(dump)
-            val elapsed = System.currentTimeMillis() - startedAt
+            val state: Int? = AnswerWait.parseState(dump)
+            val elapsed: Long = System.currentTimeMillis() - startedAt
             polls++
             if (AnswerWait.decide(state, elapsed, hostConnected = host != null) == AnswerWait.Decision.START) {
-                val why = when {
-                    state == null && host == null -> "no recorder host to ask"
-                    state == null -> "no call state readable from the host"
-                    elapsed >= AnswerWait.MAX_WAIT_MS -> "waited ${elapsed / 1000}s without an answer"
-                    else -> "call answered"
-                }
+                val why: AnswerWait.StartWhy = AnswerWait.startWhy(state, elapsed, hostConnected = host != null)
                 AppLogger.i(TAG, "Sending start INTENT for ${metadata.direction} call after $polls polls: $why (state=$state, ${elapsed}ms).")
+                // Always on (design §2.2): three of the four reasons are unknowns (no host, no state, a wait that ran out).
+                CallEndLog.decision(appContext, "record from answer: started after $polls polls: $why (state=$state, elapsed=$elapsed ms)")
                 // Said in the start itself, so the end of the call never has to ask the live setting whether it connected (BabApps #432).
                 val answered = AnswerWait.startedAtAnswer(state, elapsed, hostConnected = host != null)
                 sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, metadata.copy(startedAtAnswer = answered))

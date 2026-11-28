@@ -15,11 +15,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.provider.Settings
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
+import com.baba.callvault.system.diagnostics.AlwaysOnFile
 
 /**
  * The phone's state at the moment USB debugging went off, so a report can say what caused it.
@@ -104,31 +100,28 @@ object UsbDebuggingEvents {
     private const val PREFS = "cv_usb_debugging_events"
     private const val KEY_PENDING = "pending_capture"
     private const val KEY_RESTORES = "restores"
-    private const val MAX_BYTES = 128 * 1024
+
+    /** 256 KB since G12-A1 (design §2.1): the trim runs on `cv-always-on`, never on a caller's path, so a larger cap costs a call nothing. */
+    private const val MAX_BYTES = 256 * 1024
     private const val MAX_PENDING = 5
     private const val KEEP_LIST = 10
 
-    private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    /** Guards the two pending lists below; the file has its own lock ([AlwaysOnFile]). */
     private val lock = Any()
 
-    fun record(context: Context, line: String) {
-        // Cleaned once, here, and before the lock is taken: the pattern work must not run while other writers wait.
-        val safe = AlwaysOnRedactor.clean(line)
-        synchronized(lock) {
-            runCatching {
-                val file = File(context.filesDir, FILE_NAME)
-                file.appendText("${stamp.format(Date())} $safe\n")
-                if (file.length() > MAX_BYTES) {
-                    val text = file.readText()
-                    file.writeText(text.substring(text.length / 2).substringAfter('\n'))
-                }
-            }
-        }
-    }
+    private val alwaysOnFile = AlwaysOnFile(FILE_NAME, MAX_BYTES, com.baba.callvault.system.diagnostics.AlwaysOnWriter.LINE_QUEUE_MAX)
 
-    fun readForReport(context: Context): String? = runCatching {
-        File(context.filesDir, FILE_NAME).takeIf { it.exists() && it.length() > 0 }?.readText()
-    }.getOrNull()
+    /** Tests: the file's append lock. */
+    internal val fileLockForTest: java.util.concurrent.locks.ReentrantLock get() = alwaysOnFile.lockForTest
+
+    /**
+     * Writes [line] at [atMs], the time of the event (G12-A1: the caller's time, not the time the writer gets to it). On the
+     * main thread it is posted to `cv-always-on` and cleaned there; off main it is cleaned and written at once.
+     */
+    fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
+
+    /** The file, after a bounded flush of everything still queued (G12-A1). */
+    fun readForReport(context: Context): String? = alwaysOnFile.readForReport(context)
 
     fun addPending(context: Context, atMs: Long) = edit(context, KEY_PENDING) { (it + atMs).takeLast(MAX_PENDING) }
 

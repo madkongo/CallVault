@@ -24,6 +24,7 @@ internal object ThreadNames {
         "cv-after-call",
         "cv-after-call-keep-all",
         "cv-after-call-restore",
+        "cv-always-on",
         "cv-app-pause-watch",
         "cv-arm-tcpip",
         "cv-auto-blocker",

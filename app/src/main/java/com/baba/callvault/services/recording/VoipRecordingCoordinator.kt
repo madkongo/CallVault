@@ -314,6 +314,8 @@ object VoipRecordingCoordinator {
             return StartResult.NOT_STARTED
         }
         if (!prefs.isVoipRecordingEnabled()) {
+            // Always on (G12-A1, design §2.3): this refusal used to leave nothing.
+            logOutcome(context, VoipOutcome.Reason.VOIP_SWITCHED_OFF)
             notReadyMiss.clear("app-call recording is switched off", notReadyEnv)
             return StartResult.NOT_STARTED
         }
@@ -1307,6 +1309,9 @@ object VoipRecordingCoordinator {
             .onFailure { AppLogger.w(TAG, "Could not read the app-call capture health: ${it.message}") }
             .getOrNull()
         CaptureRecoveryLog.callEndLine(diagnostics)?.let { CallEndLog.record(context, it) }
+        // #278 (G12-A1 round 2 L1): the app call's route, from the recorder's own answer (an app-call capture writes no path line
+        // today, so this reads "not reported"; no answer reads "unknown").
+        CallEndLog.record(context, "capture route: asked=VoIP (daemon startVoipRecording) actual=${RouteRead.of(diagnostics)} (from the recorder's own line)")
         // The per-side level record rides on the same text; it is read here and cut from the health that is logged (it is long).
         val appLevels = CaptureLevels.parse(diagnostics)
         val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first
@@ -1919,7 +1924,8 @@ object VoipRecordingCoordinator {
 
     /** The always-on outcome line of this app call (review N8). Never throws. */
     private fun logOutcome(context: Context, reason: VoipOutcome.Reason, recordedMs: Long? = null, sizeBytes: Long? = null, app: String? = null) {
-        CallEndLog.record(context, VoipOutcome.line(reason, recordedMs, sizeBytes, app))
+        // To the decisions file too (G12-A1, design §2.3): every app call's outcome is read there first.
+        CallEndLog.decision(context, VoipOutcome.line(reason, recordedMs, sizeBytes, app))
     }
 
     /**

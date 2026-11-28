@@ -77,9 +77,13 @@ class KnownLogKeysTest {
     object Generator {
         // G12-B2 (BabApps #484, design W3-G12B2 §8, M4): a file that writes typed lines names SafeLine, SetupLog or SafeWire,
         // and the always-on templates live in their own package; both are read, so a moved line keeps its keys.
-        private val WRITER = Regex("""\b(?:AppLogger|CallEndLog|UsbDebuggingEvents|TransportTimeline|SetupJournal|DriveCopyJournal|CrashJournal|Safe(?:Line|Wire)|SetupLog)\b""")
+        // G12-A1 round 2 (L8): also a file that builds a line for an always-on sink: the decision line and route builders, and
+        // the writer's own header and marker lines.
+        private val WRITER = Regex("""\b(?:AppLogger|CallEndLog|UsbDebuggingEvents|TransportTimeline|SetupJournal|DriveCopyJournal|CrashJournal|Safe(?:Line|Wire)|SetupLog|CallDecisionJournal|CarrierDecision|RouteRead|AlwaysOnWriter)\b""")
         private val TEMPLATE_FILE = Regex("""^enum class \w+Lines\(override val text: String\) : LogTemplate \{$""", RegexOption.MULTILINE)
-        private val KEY = Regex("""[a-z][a-z0-9_]{0,31}""")
+
+        /** A key: lower case first, then letters, digits or `_`; camelCase keys (`callAt`, `fromAnswer`) since G12-A1 round 2 (L8). */
+        private val KEY = Regex("""[a-z][A-Za-z0-9_]{0,31}""")
 
         fun keys(sources: List<String>): Set<String> = sources.filter { WRITER.containsMatchIn(it) || TEMPLATE_FILE.containsMatchIn(it) }
             .flatMap { literals(it) }
