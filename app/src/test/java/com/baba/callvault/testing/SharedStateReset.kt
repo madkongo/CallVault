@@ -1,0 +1,23 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.testing
+
+/**
+ * Process-wide production state that a test JVM must not carry from one test to the next, reset before EVERY Robolectric test: Robolectric
+ * makes a new [com.baba.callvault.TestApplication] for each test and its onCreate calls [resetAll]. Kept beside IsolatedDbRule and
+ * IsolatedWorkManagerRule (the shared test isolation).
+ *
+ * - The revival's trace gates (AdbShell): their windows run on elapsedRealtime, which Robolectric holds still, so inside one fork the
+ *   20-lines-per-window budget never refills and a later class's revival lines were dropped (G04-B round 4, WdRedactedReadWiringTest).
+ */
+object SharedStateReset {
+    fun resetAll() {
+        com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
+    }
+}

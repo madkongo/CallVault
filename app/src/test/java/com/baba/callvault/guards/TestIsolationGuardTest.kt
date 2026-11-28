@@ -122,4 +122,16 @@ class TestIsolationGuardTest {
         val counts = Scanner.scan(sources, main).mapValues { it.value.size }.filterValues { it > 0 }
         assertEquals(mapOf("bad/Wm.kt" to 2, "bad/Local.kt" to 1, "bad/Db.kt" to 2, "bad/Indirect.kt" to 1), counts)
     }
+
+    /** G04-B round 4: process-wide state (the revival's trace gates) is reset before every Robolectric test, by the shared test application. */
+    @Test
+    fun theSharedTestApplicationResetsProcessWideStateBeforeEveryTest() {
+        val root = listOf("src/test/java/com/baba/callvault", "app/src/test/java/com/baba/callvault").map { java.io.File(it) }.first { it.isDirectory }
+        val props = listOf("src/test/resources/robolectric.properties", "app/src/test/resources/robolectric.properties").map { java.io.File(it) }.first { it.exists() }.readText()
+        org.junit.Assert.assertTrue(props, props.contains("application=com.baba.callvault.TestApplication"))
+        val app = java.io.File(root, "TestApplication.kt").readText()
+        org.junit.Assert.assertTrue(app.contains("SharedStateReset.resetAll()"))
+        val reset = java.io.File(root, "testing/SharedStateReset.kt").readText()
+        org.junit.Assert.assertTrue(reset.contains("AdbShell.forgetTraceGatesForTest()"))
+    }
 }
