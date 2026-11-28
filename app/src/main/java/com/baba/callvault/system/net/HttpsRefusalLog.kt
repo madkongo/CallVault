@@ -18,9 +18,13 @@ object HttpsRefusalLog {
         CallEndLog.record(context, "network: request refused before sending ($cause)")
     }
 
-    /** Called once at app start: from then on every refusal reaches the always-on log. */
+    /**
+     * Called once at app start: from then on every refusal reaches the always-on log, and `localhost` is resolved by the
+     * bounded platform lookup (security r1 LOW-4). Assignments only.
+     */
     fun install(context: Context) {
         val app = context.applicationContext
         HttpsOnly.refusalLog = HttpsOnly.RefusalLog { cause -> record(app, cause) }
+        HttpsOnly.loopbackResolver = CustomServerNet.resolver
     }
 }

@@ -11,7 +11,8 @@ package com.baba.callvault.system.net
 /**
  * Where a plain-http host is (W3-G13 §2.5, §16.5, §17.6; N2-151). A hand parser, no regex (checklist Q33).
  *
- * - [HostClass.LOOPBACK]: 127/8, `::1`, `localhost`. This phone; http there never asks. Limit (security r4 note): another
+ * - [HostClass.LOOPBACK]: 127/8, `::1` (bracketed or not), and `localhost` only when it resolves to loopback and nothing
+ *   else (security r1 LOW-4: the name is a hosts-file entry, not a promise). This phone; http there never asks. Limit (security r4 note): another
  *   app on this phone could listen on that port ("loopback squatting"); http to loopback never leaves the phone, so the
  *   key it carries reaches at most an app on the same phone the user already runs.
  * - [HostClass.PRIVATE]: 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10 (Tailscale and other CGNAT VPNs), `fc00::/7`,
@@ -38,15 +39,21 @@ object CleartextHost {
 
     /** [host] as a URL gives it (IPv6 may come in brackets). */
     fun classify(host: String, resolver: Resolver): HostClass {
-        val h = host.trim().removePrefix("[").removeSuffix("]").lowercase()
+        val h = bare(host)
         if (h.isEmpty()) return HostClass.REFUSED
-        if (h == LOCALHOST) return HostClass.LOOPBACK
         literal(h)?.let { return it }
         if (!isHostName(h)) return HostClass.REFUSED
         val addresses = resolver.addresses(h)?.takeIf { it.isNotEmpty() } ?: return HostClass.UNRESOLVED
         val classes = addresses.map { ofAddress(it) }
-        return if (classes.all { it == HostClass.LOOPBACK || it == HostClass.PRIVATE }) HostClass.PRIVATE else HostClass.NEEDS_CONSENT
+        return when {
+            h == LOCALHOST && classes.all { it == HostClass.LOOPBACK } -> HostClass.LOOPBACK
+            classes.all { it == HostClass.LOOPBACK || it == HostClass.PRIVATE } -> HostClass.PRIVATE
+            else -> HostClass.NEEDS_CONSENT
+        }
     }
+
+    /** [host] without the brackets a URL puts around an IPv6 literal, lower-cased. */
+    fun bare(host: String): String = host.trim().removePrefix("[").removeSuffix("]").lowercase()
 
     /**
      * The class of an address literal, [HostClass.REFUSED] for a non-canonical IPv4 form, or null when [h] is not a literal

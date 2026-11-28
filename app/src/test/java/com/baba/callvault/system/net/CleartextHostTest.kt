@@ -24,7 +24,22 @@ class CleartextHostTest {
 
     @Test
     fun `loopback never asks`() {
-        listOf("127.0.0.1", "127.255.255.254", "::1", "[::1]", "localhost", "LOCALHOST").forEach { assertEquals(it, HostClass.LOOPBACK, c(it)) }
+        listOf("127.0.0.1", "127.255.255.254", "::1", "[::1]").forEach { assertEquals(it, HostClass.LOOPBACK, c(it)) }
+    }
+
+    @Test
+    fun `localhost is loopback only when it resolves to loopback and nothing else`() {
+        val loop = CleartextHost.Resolver { listOf(v4(127, 0, 0, 1), ByteArray(16).also { it[15] = 1 }) }
+        val lan = CleartextHost.Resolver { listOf(v4(192, 168, 1, 5)) }
+        val mixed = CleartextHost.Resolver { listOf(v4(127, 0, 0, 1), v4(8, 8, 8, 8)) }
+
+        assertEquals(HostClass.LOOPBACK, CleartextHost.classify("localhost", loop))
+        assertEquals(HostClass.LOOPBACK, CleartextHost.classify("LOCALHOST", loop))
+        assertEquals(HostClass.PRIVATE, CleartextHost.classify("localhost", lan))
+        assertEquals(HostClass.NEEDS_CONSENT, CleartextHost.classify("localhost", mixed))
+        assertEquals(HostClass.UNRESOLVED, CleartextHost.classify("localhost", CleartextHost.Resolver { null }))
+        // Only the name localhost: another name that resolves to loopback is a name like any other.
+        assertEquals(HostClass.PRIVATE, CleartextHost.classify("nas.example.org", loop))
     }
 
     @Test

@@ -88,6 +88,23 @@ class HttpsOnlyRedirectTest {
         assertEquals(mapOf("Accept" to "application/json", "User-Agent" to "cv"), step.headers)
     }
 
+    @Test
+    fun `the built-in policy takes a bracketed IPv6 loopback, and localhost only when it resolves to loopback`() {
+        val before = HttpsOnly.loopbackResolver
+        try {
+            assertEquals(HttpsOnly.Check.Allowed, HttpsOnly.HTTPS.check(u("http://[::1]:8080/x")))
+            HttpsOnly.loopbackResolver = CleartextHost.Resolver { null }
+            assertEquals(HttpsOnly.Check.Refused(RefusalCause.NOT_ALLOWED), HttpsOnly.HTTPS.check(u("http://localhost:8080/x")))
+            HttpsOnly.loopbackResolver = CleartextHost.Resolver { listOf(byteArrayOf(192.toByte(), 168.toByte(), 1, 5)) }
+            assertEquals(HttpsOnly.Check.Refused(RefusalCause.NOT_ALLOWED), HttpsOnly.HTTPS.check(u("http://localhost:8080/x")))
+            HttpsOnly.loopbackResolver = CleartextHost.Resolver { listOf(byteArrayOf(127, 0, 0, 1)) }
+            assertEquals(HttpsOnly.Check.Allowed, HttpsOnly.HTTPS.check(u("http://localhost:8080/x")))
+            assertEquals(HttpsOnly.Check.Refused(RefusalCause.NOT_ALLOWED), HttpsOnly.HTTPS.check(u("http://nas.example.org/x")))
+        } finally {
+            HttpsOnly.loopbackResolver = before
+        }
+    }
+
     // ---- Through HttpsOnly.open, against real loopback servers ----
 
     private lateinit var a: HttpServer

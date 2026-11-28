@@ -60,15 +60,32 @@ object HttpsOnly {
         fun check(url: URL): Check
     }
 
-    /** The built-in services, the update check and the model catalogue: https only, or http to this phone's loopback. */
+    /**
+     * The built-in services, the update check and the model catalogue: https only, or http to this phone's loopback: a
+     * loopback literal (`127.0.0.1`, `[::1]`; `URL.host` keeps the brackets, security r1 LOW-4), or `localhost` when
+     * [loopbackResolver] says it is loopback and nothing else. Any other name is refused without a lookup.
+     */
     val HTTPS: Policy = Policy { url ->
         when {
             url.protocol.equals("https", ignoreCase = true) -> Check.Allowed
-            url.protocol.equals("http", ignoreCase = true) &&
-                CleartextHost.literal(url.host.orEmpty().lowercase()) == CleartextHost.HostClass.LOOPBACK -> Check.Allowed
+            url.protocol.equals("http", ignoreCase = true) && isLoopback(url.host.orEmpty()) -> Check.Allowed
             else -> Check.Refused(RefusalCause.NOT_ALLOWED)
         }
     }
+
+    private fun isLoopback(host: String): Boolean {
+        val h = CleartextHost.bare(host)
+        val literal = CleartextHost.literal(h)
+        if (literal != null) return literal == CleartextHost.HostClass.LOOPBACK
+        return h == "localhost" && CleartextHost.classify(h, loopbackResolver) == CleartextHost.HostClass.LOOPBACK
+    }
+
+    /**
+     * How `localhost` is resolved for [HTTPS]: the bounded platform lookup, set at app start ([HttpsRefusalLog.install]).
+     * Until then (and in JVM tests that set none) nothing resolves, so `localhost` is refused: fail closed.
+     */
+    @Volatile
+    var loopbackResolver: CleartextHost.Resolver = CleartextHost.Resolver { null }
 
     /** Where a refusal is told (always-on). Set once at app start; a no-op until then (and in JVM tests). */
     fun interface RefusalLog {

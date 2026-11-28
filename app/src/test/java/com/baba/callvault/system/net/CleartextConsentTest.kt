@@ -44,8 +44,15 @@ class CleartextConsentTest {
     fun `https and loopback never ask`() {
         assertEquals(Status.NoQuestion, status("https://anything.example/v1"))
         assertEquals(Status.NoQuestion, status("http://127.0.0.1:8080/v1"))
-        assertEquals(Status.NoQuestion, status("http://localhost/v1"))
         assertEquals(Status.NoQuestion, status("http://[::1]:9000/v1"))
+        assertEquals(Status.NoQuestion, CleartextConsent.status("http://localhost/v1", store, CleartextHost.Resolver { listOf(byteArrayOf(127, 0, 0, 1)) }) { "wifi:home" })
+    }
+
+    @Test
+    fun `localhost that does not resolve to loopback is not loopback`() {
+        assertEquals(Status.Unresolved, status("http://localhost/v1"))
+        val lan = CleartextHost.Resolver { listOf(byteArrayOf(192.toByte(), 168.toByte(), 1, 5)) }
+        assertTrue(CleartextConsent.status("http://localhost/v1", store, lan) { "wifi:home" } is Status.Ask)
     }
 
     @Test
