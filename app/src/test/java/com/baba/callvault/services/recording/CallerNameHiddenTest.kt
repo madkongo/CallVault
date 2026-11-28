@@ -31,7 +31,7 @@ class CallerNameHiddenTest {
         val start = Regex("""(AppLogger\.[a-z]\(|CallEndLog\.record\()""")
         for (m in start.findAll(src)) {
             var depth = 0
-            var i = m.range.last
+            var i = m.range.last + 1
             var end = i
             while (i < src.length) {
                 if (src[i] == '(') depth++
@@ -39,9 +39,11 @@ class CallerNameHiddenTest {
                 i++
             }
             val call = src.substring(m.range.first, end + 1)
-            // Only an interpolation or an argument counts: the words inside the fixed message text do not.
-            val code = call.replace(Regex(""""(?:[^"\\$]|\\.|\$(?!\{|[A-Za-z_]))*""""), "\"\"")
-            if (holders.containsMatchIn(code.replace(Regex("""\$\{?found\b"""), "")) || Regex("""\$\{?(lateCaller|callerName)""").containsMatchIn(call)) out += call.lines().first()
+            // A literal counts only through its interpolations: the words of the fixed message text do not.
+            val code = call.replace(Regex(""""((?:[^"\\]|\\.)*)"""")) { lit ->
+                Regex("""\$\{[^}]*\}|\$[A-Za-z_]\w*""").findAll(lit.groupValues[1]).joinToString(" ") { it.value }
+            }
+            if (holders.containsMatchIn(code)) out += call.lines().first()
         }
         return out
     }
