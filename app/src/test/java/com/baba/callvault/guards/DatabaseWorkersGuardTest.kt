@@ -73,9 +73,43 @@ class DatabaseWorkersGuardTest {
         assertTrue(activities.isNotEmpty())
         val ungated = activities.filterNot { name ->
             val file = File(GuardKit.mainRoot, name.removePrefix(".").replace('.', '/') + ".kt")
-            file.isFile && GuardKit.clean(file.readText()).masked.contains("NewerDataGate.")
+            file.isFile && readsTheGateBeforeDrawing(GuardKit.clean(file.readText()).masked)
         }
         assertTrue("activities that draw before reading NewerDataGate (a newer database would crash them): $ungated", ungated.isEmpty())
+    }
+
+    /**
+     * r2 L4: the gate is READ (a call, not a mention) inside onCreate before its first `setContent`, either directly or through a
+     * function of the same class whose body calls `NewerDataGate.read(`.
+     */
+    private fun readsTheGateBeforeDrawing(code: String): Boolean {
+        val onCreate = Regex("""override\s+fun\s+onCreate\s*\(""").find(code) ?: return false
+        val body = braceBody(code, code.indexOf('{', onCreate.range.last)) ?: return false
+        val draw = body.indexOf("setContent").takeIf { it >= 0 } ?: return false
+        val readers = Regex("""fun\s+(\w+)\s*\([^)]*\)\s*\{""").findAll(code)
+            .filter { m -> braceBody(code, m.range.last)?.contains("NewerDataGate.read(") == true }
+            .map { it.groupValues[1] }.toList()
+        val firstRead = (listOf("NewerDataGate.read(") + readers.map { "$it()" }).mapNotNull { call -> body.indexOf(call).takeIf { it >= 0 } }.minOrNull()
+        return firstRead != null && firstRead < draw
+    }
+
+    private fun braceBody(code: String, open: Int): String? {
+        if (open < 0 || code[open] != '{') return null
+        var depth = 0
+        for (i in open until code.length) {
+            when (code[i]) { '{' -> depth++; '}' -> { depth--; if (depth == 0) return code.substring(open, i + 1) } }
+        }
+        return null
+    }
+
+    @Test
+    fun theGateCheckTripsWhenTheReadComesAfterTheDrawOrIsOnlyMentioned() {
+        val late = "class A { override fun onCreate(b: Bundle?) { setContent { } ; readGate() }\n fun readGate() { scope.launch { s = NewerDataGate.read(this) } } }"
+        val mention = "class B { /* NewerDataGate.read( */ override fun onCreate(b: Bundle?) { val x = NewerDataGate.State.Usable; setContent { } } }"
+        val good = "class C { private fun readGate() { scope.launch { s = NewerDataGate.read(this) } }\n override fun onCreate(b: Bundle?) { readGate(); setContent { } } }"
+        assertTrue(!readsTheGateBeforeDrawing(GuardKit.clean(late).masked))
+        assertTrue(!readsTheGateBeforeDrawing(GuardKit.clean(mention).masked))
+        assertTrue(readsTheGateBeforeDrawing(GuardKit.clean(good).masked))
     }
 
     @Test

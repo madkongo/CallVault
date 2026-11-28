@@ -41,6 +41,9 @@ import org.robolectric.annotation.Config
  * Retargeted by G17-C (N2-047, design W3-G17 §5.2 "G16 retargets the test"): the destructive fallback is gone, so a newer file is
  * no longer recreated by the builder (RecordingDatabaseDowngradeTest pins that it is KEPT). The app's own recreate is now the user's
  * "Put this data aside and start a new library" (DataSetAside, a rename), which must forget the seed in the same way. Same assertions.
+ *
+ * The class name is historical (G17-C r2 L9): there is no destructive fallback any more; the recreate it proves is the user's
+ * set-aside. The name is kept so the G16 design rows that cite it still find it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
