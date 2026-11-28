@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Este CallVault é mais antigo que seus dados</string>
+    <string name="newer_data_body">Suas gravações e notas foram salvas pelo CallVault %1$s. Esta versão não consegue lê-las. Nada foi apagado. Instale o CallVault %1$s ou mais recente para vê-las de novo. As chamadas continuam sendo gravadas na sua pasta.</string>
+    <string name="newer_data_body_no_version">Suas gravações e notas foram salvas por um CallVault mais recente. Esta versão não consegue lê-las. Nada foi apagado. Instale o CallVault mais recente para vê-las de novo. As chamadas continuam sendo gravadas na sua pasta.</string>
+    <string name="newer_data_releases">Abrir a página de versões</string>
+    <string name="newer_data_check">Procurar atualizações</string>
+    <string name="newer_data_check_started">Procurando atualizações. Uma versão mais recente, se houver, também está na página de versões.</string>
+    <string name="newer_data_check_off">A busca de atualizações está desativada nas Configurações, então a página de versões é aberta.</string>
+    <string name="newer_data_report">Enviar um relatório</string>
+    <string name="newer_data_notif_title">O CallVault não consegue mostrar suas gravações</string>
+    <string name="newer_data_notif_text">Ele é mais antigo que seus dados salvos. Nada foi apagado. Toque para ver o que fazer.</string>
+    <string name="newer_data_set_aside">Deixar estes dados de lado e começar uma biblioteca nova</string>
+    <string name="newer_data_set_aside_title">Deixar estes dados de lado?</string>
+    <string name="newer_data_set_aside_body">Os dados que esta versão não consegue ler são deixados de lado com um novo nome no armazenamento do CallVault. Nada é apagado. Dependendo de qual parte é mais recente, isso oculta suas notas, estrelas, etiquetas, transcrições, resumos e dados de mesclagem. Depois o CallVault começa uma biblioteca nova e lista de novo as gravações da sua pasta.\n\nRecuperar os dados antigos exige um CallVault mais recente que ofereça restaurá-los, o que ainda não existe. Até lá eles ficam guardados enquanto você não limpar o armazenamento do CallVault nem desinstalá-lo.</string>
+    <string name="newer_data_set_aside_confirm">Deixar de lado</string>
+    <string name="newer_data_set_aside_failed">Ainda não foi possível deixar os dados de lado. Nada foi apagado. Envie um relatório para vermos o motivo.</string>
+</resources>

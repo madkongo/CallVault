@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">এই CallVault আপনার ডেটার চেয়ে পুরোনো</string>
+    <string name="newer_data_body">আপনার রেকর্ডিং ও নোট CallVault %1$s সংরক্ষণ করেছে। এই সংস্করণ সেগুলো পড়তে পারে না। কিছুই মোছা হয়নি। আবার দেখতে CallVault %1$s বা নতুনতর ইনস্টল করুন। কল এখনও আপনার ফোল্ডারে রেকর্ড হচ্ছে।</string>
+    <string name="newer_data_body_no_version">আপনার রেকর্ডিং ও নোট একটি নতুনতর CallVault সংরক্ষণ করেছে। এই সংস্করণ সেগুলো পড়তে পারে না। কিছুই মোছা হয়নি। আবার দেখতে নতুনতর CallVault ইনস্টল করুন। কল এখনও আপনার ফোল্ডারে রেকর্ড হচ্ছে।</string>
+    <string name="newer_data_releases">রিলিজ পাতা খুলুন</string>
+    <string name="newer_data_check">আপডেট আছে কি না দেখুন</string>
+    <string name="newer_data_check_started">আপডেট দেখা হচ্ছে। নতুনতর সংস্করণ থাকলে সেটি রিলিজ পাতাতেও আছে।</string>
+    <string name="newer_data_check_off">সেটিংসে আপডেট দেখা বন্ধ, তাই এর বদলে রিলিজ পাতা খোলা হচ্ছে।</string>
+    <string name="newer_data_report">রিপোর্ট পাঠান</string>
+    <string name="newer_data_notif_title">CallVault আপনার রেকর্ডিং দেখাতে পারছে না</string>
+    <string name="newer_data_notif_text">এটি আপনার সংরক্ষিত ডেটার চেয়ে পুরোনো। কিছুই মোছা হয়নি। কী করতে হবে দেখতে ট্যাপ করুন।</string>
+    <string name="newer_data_set_aside">এই ডেটা সরিয়ে রেখে নতুন লাইব্রেরি শুরু করুন</string>
+    <string name="newer_data_set_aside_title">এই ডেটা সরিয়ে রাখবেন?</string>
+    <string name="newer_data_set_aside_body">এই সংস্করণ যে ডেটা পড়তে পারে না তা CallVault-এর স্টোরেজে নতুন নামে সরিয়ে রাখা হয়। কিছুই মোছা হয় না। কোন অংশ নতুনতর তার উপর নির্ভর করে এতে আপনার নোট, তারা, ট্যাগ, ট্রান্সক্রিপ্ট, সারাংশ ও মার্জের তথ্য লুকিয়ে যায়। তারপর CallVault নতুন লাইব্রেরি শুরু করে এবং আপনার ফোল্ডারের রেকর্ডিং আবার তালিকায় দেখায়।\n\nপুরোনো ডেটা ফেরত পেতে এমন একটি নতুনতর CallVault লাগবে যা সেটি পুনরুদ্ধারের সুযোগ দেয়, যা এখনও নেই। ততদিন আপনি CallVault-এর স্টোরেজ মুছে না ফেললে বা আনইনস্টল না করলে এটি রাখা থাকবে।</string>
+    <string name="newer_data_set_aside_confirm">সরিয়ে রাখুন</string>
+    <string name="newer_data_set_aside_failed">ডেটা এখনও সরিয়ে রাখা যায়নি। কিছুই মোছা হয়নি। কারণ দেখতে আমাদের একটি রিপোর্ট পাঠান।</string>
+</resources>

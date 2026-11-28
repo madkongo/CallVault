@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">إصدار CallVault هذا أقدم من بياناتك</string>
+    <string name="newer_data_body">حُفظت تسجيلاتك وملاحظاتك بواسطة CallVault %1$s. لا يستطيع هذا الإصدار قراءتها. لم يُحذف شيء. ثبّت CallVault %1$s أو أحدث لتراها مجددًا. لا تزال المكالمات تُسجَّل في مجلدك.</string>
+    <string name="newer_data_body_no_version">حُفظت تسجيلاتك وملاحظاتك بواسطة إصدار أحدث من CallVault. لا يستطيع هذا الإصدار قراءتها. لم يُحذف شيء. ثبّت الإصدار الأحدث من CallVault لتراها مجددًا. لا تزال المكالمات تُسجَّل في مجلدك.</string>
+    <string name="newer_data_releases">فتح صفحة الإصدارات</string>
+    <string name="newer_data_check">التحقق من التحديثات</string>
+    <string name="newer_data_check_started">جارٍ التحقق من التحديثات. الإصدار الأحدث، إن وُجد، موجود أيضًا في صفحة الإصدارات.</string>
+    <string name="newer_data_check_off">التحقق من التحديثات متوقف في الإعدادات، لذا تُفتح صفحة الإصدارات بدلًا منه.</string>
+    <string name="newer_data_report">إرسال تقرير</string>
+    <string name="newer_data_notif_title">لا يستطيع CallVault عرض تسجيلاتك</string>
+    <string name="newer_data_notif_text">إنه أقدم من بياناتك المحفوظة. لم يُحذف شيء. انقر لترى ما يجب فعله.</string>
+    <string name="newer_data_set_aside">وضع هذه البيانات جانبًا وبدء مكتبة جديدة</string>
+    <string name="newer_data_set_aside_title">وضع هذه البيانات جانبًا؟</string>
+    <string name="newer_data_set_aside_body">تُوضع البيانات التي لا يستطيع هذا الإصدار قراءتها جانبًا باسم جديد داخل مساحة تخزين CallVault. لا يُحذف شيء. بحسب الجزء الأحدث، يُخفي ذلك ملاحظاتك والنجوم والوسوم والنصوص المفرَّغة والملخصات وبيانات الدمج. ثم يبدأ CallVault مكتبة جديدة ويعرض تسجيلات مجلدك من جديد.\n\nاستعادة البيانات القديمة تحتاج إلى إصدار أحدث من CallVault يعرض استعادتها، وهو غير متوفر بعد. حتى ذلك الحين تبقى محفوظة ما دمت لا تمسح مساحة تخزين CallVault ولا تزيل تثبيته.</string>
+    <string name="newer_data_set_aside_confirm">ضعها جانبًا</string>
+    <string name="newer_data_set_aside_failed">تعذّر وضع البيانات جانبًا حتى الآن. لم يُحذف شيء. أرسل تقريرًا لنعرف السبب.</string>
+</resources>

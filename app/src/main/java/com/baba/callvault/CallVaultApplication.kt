@@ -91,6 +91,15 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             return
         }
         AppLogger.init(applicationContext)
+        // G17-C: the schema guard's once-per-process verdict, read on IO before anything asks on Main; and, only when the data is
+        // usable, the newest version that opened it, which the "newer data" card of an OLDER build names. Never throws.
+        ProcessScope.scope.launch {
+            runCatchingSuspend {
+                if (!com.baba.callvault.data.SchemaGuard.newerAny(applicationContext)) {
+                    com.baba.callvault.data.LastRunVersion.recordIfNewer(applicationContext, BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+                }
+            }
+        }
         // G10-F (G16-C's seam): a Drive-only move keeps the device copy of every recording a queued, running or parked transcription
         // still needs. An assignment only; it reads WorkManager when a Drive sweep asks, never here.
         com.baba.callvault.system.storage.AfterCallPendingSeam.binding = com.baba.callvault.transcription.TranscriptionPendingNames

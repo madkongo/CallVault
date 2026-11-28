@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Este CallVault es más antiguo que tus datos</string>
+    <string name="newer_data_body">Tus grabaciones y notas se guardaron con CallVault %1$s. Esta versión no puede leerlas. No se ha borrado nada. Instala CallVault %1$s o posterior para volver a verlas. Las llamadas se siguen grabando en tu carpeta.</string>
+    <string name="newer_data_body_no_version">Tus grabaciones y notas se guardaron con un CallVault más reciente. Esta versión no puede leerlas. No se ha borrado nada. Instala el CallVault más reciente para volver a verlas. Las llamadas se siguen grabando en tu carpeta.</string>
+    <string name="newer_data_releases">Abrir la página de versiones</string>
+    <string name="newer_data_check">Buscar actualizaciones</string>
+    <string name="newer_data_check_started">Buscando actualizaciones. Si hay una versión más reciente, también está en la página de versiones.</string>
+    <string name="newer_data_check_off">La búsqueda de actualizaciones está desactivada en Ajustes, así que se abre la página de versiones.</string>
+    <string name="newer_data_report">Enviar un informe</string>
+    <string name="newer_data_notif_title">CallVault no puede mostrar tus grabaciones</string>
+    <string name="newer_data_notif_text">Es más antiguo que tus datos guardados. No se ha borrado nada. Toca para ver qué hacer.</string>
+    <string name="newer_data_set_aside">Apartar estos datos y empezar una biblioteca nueva</string>
+    <string name="newer_data_set_aside_title">¿Apartar estos datos?</string>
+    <string name="newer_data_set_aside_body">Los datos que esta versión no puede leer se apartan con un nombre nuevo dentro del almacenamiento de CallVault. No se borra nada. Según qué parte sea más reciente, se ocultan tus notas, estrellas, etiquetas, transcripciones, resúmenes y datos de fusión. Después CallVault empieza una biblioteca nueva y vuelve a listar las grabaciones de tu carpeta.\n\nRecuperar los datos antiguos requiere un CallVault más reciente que ofrezca restaurarlos, y todavía no existe. Hasta entonces se conservan mientras no borres el almacenamiento de CallVault ni lo desinstales.</string>
+    <string name="newer_data_set_aside_confirm">Apartarlos</string>
+    <string name="newer_data_set_aside_failed">Todavía no se pudieron apartar los datos. No se ha borrado nada. Envía un informe para que veamos por qué.</string>
+</resources>

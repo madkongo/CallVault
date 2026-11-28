@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Эта версия CallVault старше ваших данных</string>
+    <string name="newer_data_body">Ваши записи и заметки сохранены CallVault %1$s. Эта версия не может их прочитать. Ничего не удалено. Установите CallVault %1$s или новее, чтобы снова их увидеть. Звонки по-прежнему записываются в вашу папку.</string>
+    <string name="newer_data_body_no_version">Ваши записи и заметки сохранены более новой версией CallVault. Эта версия не может их прочитать. Ничего не удалено. Установите более новую версию CallVault, чтобы снова их увидеть. Звонки по-прежнему записываются в вашу папку.</string>
+    <string name="newer_data_releases">Открыть страницу выпусков</string>
+    <string name="newer_data_check">Проверить обновления</string>
+    <string name="newer_data_check_started">Идёт проверка обновлений. Более новая версия, если она есть, также есть на странице выпусков.</string>
+    <string name="newer_data_check_off">Проверка обновлений выключена в настройках, поэтому вместо неё открывается страница выпусков.</string>
+    <string name="newer_data_report">Отправить отчёт</string>
+    <string name="newer_data_notif_title">CallVault не может показать ваши записи</string>
+    <string name="newer_data_notif_text">Он старше ваших сохранённых данных. Ничего не удалено. Нажмите, чтобы узнать, что делать.</string>
+    <string name="newer_data_set_aside">Отложить эти данные и начать новую библиотеку</string>
+    <string name="newer_data_set_aside_title">Отложить эти данные?</string>
+    <string name="newer_data_set_aside_body">Данные, которые эта версия не может прочитать, откладываются под новым именем в хранилище CallVault. Ничего не удаляется. В зависимости от того, какая часть новее, будут скрыты ваши заметки, звёзды, метки, расшифровки, сводки и данные объединения. Затем CallVault начнёт новую библиотеку и снова покажет записи из вашей папки.\n\nЧтобы вернуть старые данные, нужна более новая версия CallVault, которая предложит их восстановить; её пока нет. До тех пор они сохраняются, если вы не очистите хранилище CallVault и не удалите приложение.</string>
+    <string name="newer_data_set_aside_confirm">Отложить</string>
+    <string name="newer_data_set_aside_failed">Пока не удалось отложить данные. Ничего не удалено. Отправьте отчёт, чтобы мы увидели почему.</string>
+</resources>

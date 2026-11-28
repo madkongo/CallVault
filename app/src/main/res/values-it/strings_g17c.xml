@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Questo CallVault è più vecchio dei tuoi dati</string>
+    <string name="newer_data_body">Le tue registrazioni e note sono state salvate da CallVault %1$s. Questa versione non può leggerle. Non è stato eliminato nulla. Installa CallVault %1$s o successivo per rivederle. Le chiamate vengono ancora registrate nella tua cartella.</string>
+    <string name="newer_data_body_no_version">Le tue registrazioni e note sono state salvate da un CallVault più recente. Questa versione non può leggerle. Non è stato eliminato nulla. Installa il CallVault più recente per rivederle. Le chiamate vengono ancora registrate nella tua cartella.</string>
+    <string name="newer_data_releases">Apri la pagina delle versioni</string>
+    <string name="newer_data_check">Cerca aggiornamenti</string>
+    <string name="newer_data_check_started">Ricerca di aggiornamenti in corso. Una versione più recente, se c\'è, è anche nella pagina delle versioni.</string>
+    <string name="newer_data_check_off">La ricerca di aggiornamenti è disattivata nelle Impostazioni, quindi si apre la pagina delle versioni.</string>
+    <string name="newer_data_report">Invia un rapporto</string>
+    <string name="newer_data_notif_title">CallVault non può mostrare le tue registrazioni</string>
+    <string name="newer_data_notif_text">È più vecchio dei tuoi dati salvati. Non è stato eliminato nulla. Tocca per vedere cosa fare.</string>
+    <string name="newer_data_set_aside">Metti da parte questi dati e inizia una nuova libreria</string>
+    <string name="newer_data_set_aside_title">Mettere da parte questi dati?</string>
+    <string name="newer_data_set_aside_body">I dati che questa versione non può leggere vengono messi da parte con un nuovo nome nella memoria di CallVault. Non viene eliminato nulla. A seconda della parte più recente, vengono nascosti note, stelle, tag, trascrizioni, riepiloghi e dati di unione. CallVault inizia poi una nuova libreria ed elenca di nuovo le registrazioni della tua cartella.\n\nRecuperare i vecchi dati richiede un CallVault più recente che offra di ripristinarli, e non esiste ancora. Fino ad allora restano conservati finché non cancelli la memoria di CallVault e non lo disinstalli.</string>
+    <string name="newer_data_set_aside_confirm">Mettili da parte</string>
+    <string name="newer_data_set_aside_failed">Non è stato ancora possibile mettere da parte i dati. Non è stato eliminato nulla. Invia un rapporto così vediamo perché.</string>
+</resources>

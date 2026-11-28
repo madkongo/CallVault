@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">此 CallVault 版本比你的数据旧</string>
+    <string name="newer_data_body">你的录音和备注由 CallVault %1$s 保存。此版本无法读取它们。没有删除任何内容。安装 CallVault %1$s 或更新版本即可再次查看。通话仍会录制到你的文件夹。</string>
+    <string name="newer_data_body_no_version">你的录音和备注由较新的 CallVault 保存。此版本无法读取它们。没有删除任何内容。安装较新的 CallVault 即可再次查看。通话仍会录制到你的文件夹。</string>
+    <string name="newer_data_releases">打开版本发布页面</string>
+    <string name="newer_data_check">检查更新</string>
+    <string name="newer_data_check_started">正在检查更新。如有更新版本，也可在版本发布页面找到。</string>
+    <string name="newer_data_check_off">设置中已关闭检查更新，因此改为打开版本发布页面。</string>
+    <string name="newer_data_report">发送报告</string>
+    <string name="newer_data_notif_title">CallVault 无法显示你的录音</string>
+    <string name="newer_data_notif_text">它比你保存的数据旧。没有删除任何内容。点按查看该怎么做。</string>
+    <string name="newer_data_set_aside">将这些数据移到一边并开始新的资料库</string>
+    <string name="newer_data_set_aside_title">将这些数据移到一边？</string>
+    <string name="newer_data_set_aside_body">此版本无法读取的数据会以新名称移到 CallVault 存储空间中的一边。不会删除任何内容。视哪一部分较新而定，这会隐藏你的备注、星标、标签、转写、摘要和合并信息。之后 CallVault 会开始新的资料库，并重新列出你文件夹中的录音。\n\n要找回旧数据，需要一个提供恢复功能的较新 CallVault，目前还没有。在此之前，只要你不清除 CallVault 的存储空间也不卸载它，这些数据都会保留。</string>
+    <string name="newer_data_set_aside_confirm">移到一边</string>
+    <string name="newer_data_set_aside_failed">暂时无法将数据移到一边。没有删除任何内容。请发送报告，以便我们查明原因。</string>
+</resources>

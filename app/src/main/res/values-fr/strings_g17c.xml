@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Ce CallVault est plus ancien que vos données</string>
+    <string name="newer_data_body">Vos enregistrements et notes ont été enregistrés par CallVault %1$s. Cette version ne peut pas les lire. Rien n\'a été supprimé. Installez CallVault %1$s ou plus récent pour les retrouver. Les appels sont toujours enregistrés dans votre dossier.</string>
+    <string name="newer_data_body_no_version">Vos enregistrements et notes ont été enregistrés par un CallVault plus récent. Cette version ne peut pas les lire. Rien n\'a été supprimé. Installez le CallVault plus récent pour les retrouver. Les appels sont toujours enregistrés dans votre dossier.</string>
+    <string name="newer_data_releases">Ouvrir la page des versions</string>
+    <string name="newer_data_check">Rechercher des mises à jour</string>
+    <string name="newer_data_check_started">Recherche de mises à jour. Une version plus récente, s\'il y en a une, est aussi sur la page des versions.</string>
+    <string name="newer_data_check_off">La recherche de mises à jour est désactivée dans les Paramètres ; la page des versions s\'ouvre à la place.</string>
+    <string name="newer_data_report">Envoyer un rapport</string>
+    <string name="newer_data_notif_title">CallVault ne peut pas afficher vos enregistrements</string>
+    <string name="newer_data_notif_text">Il est plus ancien que vos données enregistrées. Rien n\'a été supprimé. Touchez pour savoir quoi faire.</string>
+    <string name="newer_data_set_aside">Mettre ces données de côté et commencer une nouvelle bibliothèque</string>
+    <string name="newer_data_set_aside_title">Mettre ces données de côté ?</string>
+    <string name="newer_data_set_aside_body">Les données que cette version ne peut pas lire sont mises de côté sous un nouveau nom dans le stockage de CallVault. Rien n\'est supprimé. Selon la partie plus récente, cela masque vos notes, étoiles, étiquettes, transcriptions, résumés et données de fusion. CallVault commence ensuite une nouvelle bibliothèque et liste à nouveau les enregistrements de votre dossier.\n\nRécupérer les anciennes données demande un CallVault plus récent qui propose de les restaurer, ce qui n\'existe pas encore. D\'ici là, elles sont conservées tant que vous n\'effacez pas le stockage de CallVault et ne le désinstallez pas.</string>
+    <string name="newer_data_set_aside_confirm">Les mettre de côté</string>
+    <string name="newer_data_set_aside_failed">Les données n\'ont pas encore pu être mises de côté. Rien n\'a été supprimé. Envoyez un rapport pour que nous voyions pourquoi.</string>
+</resources>

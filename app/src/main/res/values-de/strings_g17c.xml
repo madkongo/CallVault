@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Diese CallVault-Version ist älter als deine Daten</string>
+    <string name="newer_data_body">Deine Aufnahmen und Notizen wurden von CallVault %1$s gespeichert. Diese Version kann sie nicht lesen. Es wurde nichts gelöscht. Installiere CallVault %1$s oder neuer, um sie wieder zu sehen. Anrufe werden weiterhin in deinem Ordner aufgenommen.</string>
+    <string name="newer_data_body_no_version">Deine Aufnahmen und Notizen wurden von einer neueren CallVault-Version gespeichert. Diese Version kann sie nicht lesen. Es wurde nichts gelöscht. Installiere die neuere CallVault-Version, um sie wieder zu sehen. Anrufe werden weiterhin in deinem Ordner aufgenommen.</string>
+    <string name="newer_data_releases">Release-Seite öffnen</string>
+    <string name="newer_data_check">Nach Updates suchen</string>
+    <string name="newer_data_check_started">Es wird nach Updates gesucht. Eine neuere Version, falls vorhanden, steht auch auf der Release-Seite.</string>
+    <string name="newer_data_check_off">Die Update-Suche ist in den Einstellungen aus, darum wird stattdessen die Release-Seite geöffnet.</string>
+    <string name="newer_data_report">Bericht senden</string>
+    <string name="newer_data_notif_title">CallVault kann deine Aufnahmen nicht anzeigen</string>
+    <string name="newer_data_notif_text">Es ist älter als deine gespeicherten Daten. Es wurde nichts gelöscht. Tippe, um zu sehen, was zu tun ist.</string>
+    <string name="newer_data_set_aside">Diese Daten beiseitelegen und eine neue Bibliothek beginnen</string>
+    <string name="newer_data_set_aside_title">Diese Daten beiseitelegen?</string>
+    <string name="newer_data_set_aside_body">Die Daten, die diese Version nicht lesen kann, werden unter einem neuen Namen im Speicher von CallVault beiseitegelegt. Es wird nichts gelöscht. Je nachdem, welcher Teil neuer ist, werden damit deine Notizen, Sterne, Tags, Transkripte, Zusammenfassungen und Zusammenführungsdaten ausgeblendet. CallVault beginnt dann eine neue Bibliothek und listet die Aufnahmen in deinem Ordner erneut auf.\n\nUm die alten Daten zurückzubekommen, braucht es eine neuere CallVault-Version, die ihre Wiederherstellung anbietet; die gibt es noch nicht. Bis dahin bleiben sie erhalten, solange du den Speicher von CallVault nicht löschst und die App nicht deinstallierst.</string>
+    <string name="newer_data_set_aside_confirm">Beiseitelegen</string>
+    <string name="newer_data_set_aside_failed">Die Daten konnten noch nicht beiseitegelegt werden. Es wurde nichts gelöscht. Sende einen Bericht, damit wir sehen, warum.</string>
+</resources>

@@ -17,6 +17,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
+import com.baba.callvault.data.DataSetAside
+import com.baba.callvault.data.SchemaGuard
 import com.baba.callvault.data.recordings.db.CatalogMetaEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -34,9 +36,11 @@ import org.robolectric.annotation.Config
 
 /**
  * G16 §3.3 (H3, BabApps #446), `SeedAfterDestructiveFallbackTest`: the seed state lives in recordings.db, so whatever recreates the
- * database also forgets the seed. A file Room cannot migrate (here a newer version, as a downgrade leaves) is recreated by the app's own
- * builder (the destructive fallback); `catalog_meta` goes with it, so the next decision seeds again. "Count 0 and DONE after a recreate"
- * is impossible by construction.
+ * database also forgets the seed. "Count 0 and DONE after a recreate" is impossible by construction.
+ *
+ * Retargeted by G17-C (N2-047, design W3-G17 §5.2 "G16 retargets the test"): the destructive fallback is gone, so a newer file is
+ * no longer recreated by the builder (RecordingDatabaseDowngradeTest pins that it is KEPT). The app's own recreate is now the user's
+ * "Put this data aside and start a new library" (DataSetAside, a rename), which must forget the seed in the same way. Same assertions.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -56,18 +60,18 @@ class SeedAfterDestructiveFallbackTest {
     }
 
     @Test
-    fun `a destructive fallback drops catalog_meta, so the next list load seeds again`() = runBlocking {
-        val file = "seed-fallback-test.db"
-        context.deleteDatabase(file)
-        val before = RecordingDatabase.build(context, file)
+    fun `a set-aside takes catalog_meta with the old file, so the next list load seeds again`() = runBlocking {
+        val before = RecordingDatabase.build(context, "recordings.db")
         before.recordingDao().upsert(RecordingEntry("a.ogg", localUri = "content://dev/a", lastModified = 1L, origin = RecordingOrigin.RECORDED))
         before.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY, "DONE", 1L))
         assertEquals(CatalogSeed.Decision.NOTHING, CatalogSeed.decide(before) {})
         before.close()
-        // What a downgrade (or any schema Room cannot migrate) leaves: a file at a version this build has no path from.
-        SQLiteDatabase.openDatabase(context.getDatabasePath(file).path, null, SQLiteDatabase.OPEN_READWRITE).use { it.version = 99 }
+        // What a downgrade leaves: a file this build cannot read. The user puts it aside.
+        SQLiteDatabase.openDatabase(context.getDatabasePath("recordings.db").path, null, SQLiteDatabase.OPEN_READWRITE)
+            .use { it.version = RecordingDatabase.SCHEMA_VERSION + 1 }
+        assertTrue(DataSetAside.setAside(context, SchemaGuard.Db.RECORDINGS) is DataSetAside.Outcome.Done)
 
-        val after = RecordingDatabase.build(context, file)
+        val after = RecordingDatabase.get(context)
         var enqueued = 0
         val decision = CatalogSeed.decide(after) { enqueued++ }
 
@@ -75,8 +79,6 @@ class SeedAfterDestructiveFallbackTest {
         assertEquals(CatalogSeed.Decision.SEED, decision)
         assertEquals(1, enqueued)
         assertEquals(CatalogSeed.State.STARTED, CatalogSeed.stateOf(after))
-        after.close()
-        context.deleteDatabase(file)
         Unit
     }
 
