@@ -30,7 +30,7 @@ class AlwaysOnLogScanGuardTest {
          * DriveCopyJournal, TransportTimeline or UsbDebuggingEvents); a declaration (`fun journal(`) carries no template.
          */
         const val ALWAYS_ON_SINKS =
-            """CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
+            """CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
         val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
 
         /** A class name, which names code, never a person: `t.javaClass.simpleName`, `Foo::class.simpleName`. */
@@ -86,7 +86,7 @@ class AlwaysOnLogScanGuardTest {
      * must leave the file. BabApps #484 sweeps them to 0.
      */
     object Scanner {
-        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
+        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
         private val contextArg = Regex("""^(?:context|ctx|app|appContext|applicationContext|this|it\.context|requireContext\(\)|context\.applicationContext|this@\w+)$""")
         private val namedArg = Regex("""^[A-Za-z_]\w*\s*=(?!=)""")
         private val badName = Regex("""^(?:e|it|t|file|rec|entry|error|ex|throwable)$""")
@@ -144,7 +144,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         private const val BASE_SINKS =
-            """\b(?:CallEndLog\.(?:record|decision)|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
+            """\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
 
         val derived: Sinks by lazy { derive(GuardKit.mainSources()) }
 
@@ -181,10 +181,15 @@ class AlwaysOnLogScanGuardTest {
                             }
                         }
                         if (flowing.isEmpty()) continue
+                        if (local.getOrPut(path) { HashSet() }.add(fn.name)) changed = true
+                        // G12-A1 round 2 (L4): a fixed sink that also forwards (CallEndLog.decision, CallDecisionJournal.record) is
+                        // not derived again by its bare name: every argument of its calls is read already, and its positions keyed
+                        // by name alone would land on another owner's function of the same name (AdbShell.decision).
+                        val owner = ownerOf(cl, fn.bodyStart)
+                        if (owner != null && BASE_NAME.containsMatchIn("$owner.${fn.name}(")) continue
                         val entry = forwarded.getOrPut(fn.name) { HashSet<Int>() to HashSet() }
                         flowing.forEach { p -> entry.first.add(params.indexOf(p)); entry.second.add(p) }
-                        if (local.getOrPut(path) { HashSet() }.add(fn.name)) changed = true
-                        ownerOf(cl, fn.bodyStart)?.let { if (qualified.add("$it.${fn.name}")) changed = true }
+                        owner?.let { if (qualified.add("$it.${fn.name}")) changed = true }
                         if (fn.modifiers.contains("override") && overrides.add(fn.name)) changed = true
                     }
                     // `name = { … sink(…, it|line) }`: a log lambda handed to a parameter named `name`.
@@ -281,7 +286,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         /** A call of one of the fixed sinks (all its arguments are scanned). */
-        private val BASE_NAME = Regex("""(?:CallEndLog\.(?:record|decision)|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
+        private val BASE_NAME = Regex("""(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
 
 
         /** Inside a forwarder (`journal`, `timeline`, or a derived one), its own parameters: every call to it is scanned. */
@@ -765,10 +770,16 @@ class AlwaysOnLogScanGuardTest {
         // CallEndLog.decision is a fixed sink like record (every argument scanned); a sample is also scanned as a main file.
         fun asMain(src: String) = Scanner.sites(src, "services/call/Sample.kt")
         assertEquals(1, asMain("""fun f() { CallEndLog.decision(ctx, "from ${'$'}contactName") }""").size)
-        // The journal's sink is written only by CallEndLog.decision, with its own parameter (a forwarder's, so its callers are the
-        // ones scanned); a base sink there would turn every String helper that reaches a decision into a new forwarder.
-        val callers = GuardKit.mainSources().filter { (_, src) -> GuardKit.clean(src).masked.contains("CallDecisionJournal.record(") }.map { it.first }
-        assertEquals(listOf("system/diagnostics/CallEndLog.kt"), callers)
+        // Round 2 L4: the decisions file's sink and the file writer itself are fixed sinks: every argument of every call is read.
+        assertEquals(1, Scanner.scan("""CallDecisionJournal.record(ctx, "failed: ${'$'}{it.message}")""").size)
+        assertEquals(1, Scanner.scan("""alwaysOnFile.record(ctx, "from ${'$'}contactName", 1L)""").size)
+        assertEquals(0, Scanner.scan("""CallDecisionJournal.record(ctx, "phone call decision: OFFER")""").size)
+        // The file writer is built only by the two always-on owners, each under the one name the scan reads.
+        val built = GuardKit.mainSources().filter { (_, src) -> Regex("""(?<!class )\bAlwaysOnFile\(""").containsMatchIn(GuardKit.clean(src).masked) }.map { it.first }.sorted()
+        assertEquals(listOf("integrations/adb/UsbDebuggingEvents.kt", "system/diagnostics/CallDecisionJournal.kt"), built)
+        GuardKit.mainSources().filter { (p, _) -> p in built }.forEach { (p, src) ->
+            assertTrue(p, Regex("""private val alwaysOnFile = AlwaysOnFile\(""").containsMatchIn(src))
+        }
         assertEquals(1, IdentifierScanner.scan("""CallDecisionJournal.record(ctx, "ap ${'$'}{wifi.ssid}")""").size)
         assertEquals(0, asMain("""fun f() { CallEndLog.decision(ctx, "phone call outcome: DISCARDED ${'$'}{CallEndLog.safeName(name)}") }""").size)
         assertEquals(1, IdentifierScanner.scan("""CallEndLog.decision(ctx, "ap ${'$'}{wifi.ssid}")""").size)

@@ -109,19 +109,19 @@ object UsbDebuggingEvents {
     /** Guards the two pending lists below; the file has its own lock ([AlwaysOnFile]). */
     private val lock = Any()
 
-    private val file = AlwaysOnFile(FILE_NAME, MAX_BYTES, com.baba.callvault.system.diagnostics.AlwaysOnWriter.LINE_QUEUE_MAX)
+    private val alwaysOnFile = AlwaysOnFile(FILE_NAME, MAX_BYTES, com.baba.callvault.system.diagnostics.AlwaysOnWriter.LINE_QUEUE_MAX)
 
     /** Tests: the file's append lock. */
-    internal val fileLockForTest: Any get() = file.lockForTest
+    internal val fileLockForTest: java.util.concurrent.locks.ReentrantLock get() = alwaysOnFile.lockForTest
 
     /**
      * Writes [line] at [atMs], the time of the event (G12-A1: the caller's time, not the time the writer gets to it). On the
      * main thread it is posted to `cv-always-on` and cleaned there; off main it is cleaned and written at once.
      */
-    fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = file.record(context, line, atMs)
+    fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
 
     /** The file, after a bounded flush of everything still queued (G12-A1). */
-    fun readForReport(context: Context): String? = file.readForReport(context)
+    fun readForReport(context: Context): String? = alwaysOnFile.readForReport(context)
 
     fun addPending(context: Context, atMs: Long) = edit(context, KEY_PENDING) { (it + atMs).takeLast(MAX_PENDING) }
 

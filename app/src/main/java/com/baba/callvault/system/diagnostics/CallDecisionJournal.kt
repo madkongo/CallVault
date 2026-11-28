@@ -28,12 +28,11 @@ object CallDecisionJournal {
     private const val MAX_BYTES = 256 * 1024
 
     /** Its own lane (round 2 M1): a decision line is never pushed out by a burst of transport lines. */
-    private val file = AlwaysOnFile(FILE_NAME, MAX_BYTES, AlwaysOnWriter.JOURNAL_QUEUE_MAX)
+    private val alwaysOnFile = AlwaysOnFile(FILE_NAME, MAX_BYTES, AlwaysOnWriter.JOURNAL_QUEUE_MAX, oneLine = true)
 
     /** One line at [atMs]; cleaned by [AlwaysOnRedactor.clean] before the file's lock, on the thread that writes. */
-    fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) =
-        file.record(context, CallEndLog.singleLine(line), atMs)
+    fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
 
     /** The file, after a bounded flush of everything still queued. */
-    fun readForReport(context: Context): String? = file.readForReport(context)
+    fun readForReport(context: Context): String? = alwaysOnFile.readForReport(context)
 }
