@@ -102,7 +102,7 @@ internal class MoveProof(
             val safe = CallEndLog.safeName(c.name)
             val key = runCatchingSuspend { device.key(c.deviceUri, c.deviceSize, mode) }.getOrNull()
             if (key == null) {
-                journal("move proof $safe: UNKNOWN (the device file could not be read) mode=${mode.name}")
+                journal("move proof $safe: UNKNOWN (the device file could not be read) mode=$mode")
                 countUnknown(c.name); r = r.copy(unknown = r.unknown + 1); continue
             }
             val timeout = minOf(if (mode == ProofMode.STREAMED) STREAMED_TIMEOUT_MS else CloudCopyPolicy.fileTimeoutMs(c.deviceSize), left)
@@ -111,9 +111,9 @@ internal class MoveProof(
             val reply = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readVerifyReply(it.data) }
             val answer = reply?.answer ?: Verify.UNKNOWN
             journal(
-                "move proof $safe: ${answer.name}${if (reply?.unseekable == true) " (unseekable)" else ""}" +
+                "move proof $safe: $answer${if (reply?.unseekable == true) " (unseekable)" else ""}" +
                     (if (reply == null) " (${outcome.javaClass.simpleName})" else "") +
-                    " bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=${mode.name}",
+                    " bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode",
             )
             when (answer) {
                 Verify.VERIFIED -> {

@@ -40,7 +40,9 @@ class CallSessionErrorsTest {
         }
         ran.await()
         val text = UsbDebuggingEvents.readForReport(app).orEmpty()
-        assertTrue(text, text.contains("session update") && text.contains("metadata missing"))
+        // G12-B r2: the failure's class, never its message (CallEndLog.describe).
+        // G12-B r3: the class and WHERE in our code it failed, never the message.
+        assertTrue(text, text.contains("session update") && text.contains("IllegalStateException (at ") && !text.contains("metadata missing"))
     }
 
     @Test

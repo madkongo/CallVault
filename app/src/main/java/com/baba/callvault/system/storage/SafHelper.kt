@@ -17,6 +17,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -376,7 +377,7 @@ object SafHelper {
                     if (!EmptyDriveCopyPolicy.isStaleEmpty(existingSize, sourceSize, modifiedMs, System.currentTimeMillis())) {
                         DriveCopyJournal.record(
                             context,
-                            "copy of '$displayName': an existing document reports 0 bytes " +
+                            "copy of ${CallEndLog.safeName(displayName)}: an existing document reports 0 bytes " +
                                 (if (modifiedMs > 0L) "(${(System.currentTimeMillis() - modifiedMs) / 60_000L} min old)" else "(age unknown)") +
                                 "; left alone, not settled for certain",
                         )
@@ -384,14 +385,14 @@ object SafHelper {
                     }
                     DriveCopyJournal.record(
                         context,
-                        "copy of '$displayName': the existing document has reported 0 bytes for over a day; uploading a new copy beside it, swapped in only once whole",
+                        "copy of ${CallEndLog.safeName(displayName)}: the existing document has reported 0 bytes for over a day; uploading a new copy beside it, swapped in only once whole",
                     )
                     replacingEmpty = existing
                 }
                 ExistingCopyVerdict.PARTIAL -> {
-                    AppLogger.w(TAG, "Replacing a truncated '$displayName' ($existingSize of $sourceSize bytes)")
+                    AppLogger.w(TAG, "Replacing a truncated ${CallEndLog.safeName(displayName)} ($existingSize of $sourceSize bytes)")
                     if (runCatching { existing.delete() }.getOrDefault(false).not()) {
-                        return CopyResult.Failed("the truncated '$displayName' could not be removed")
+                        return CopyResult.Failed("the truncated copy ${CallEndLog.safeName(displayName)} could not be removed")
                     }
                 }
             }
@@ -405,10 +406,10 @@ object SafHelper {
             if (leftover != null && EmptyDriveCopyPolicy.canPublishLeftover(leftoverSize, sourceSize, finalNameExists = false)) {
                 val renamed = runCatching { DocumentsContract.renameDocument(context.contentResolver, leftover.uri, displayName) }
                 if (renamed.isSuccess) {
-                    DriveCopyJournal.record(context, "copy of '$displayName': a whole staged copy from an earlier attempt was published")
+                    DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: a whole staged copy from an earlier attempt was published")
                     return CopyResult.Copied(renamed.getOrNull() ?: leftover.uri, leftoverSize)
                 }
-                DriveCopyJournal.record(context, "copy of '$displayName': publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.message}")
+                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.let(CallEndLog::failureClass)}")
             }
         }
 
@@ -424,7 +425,7 @@ object SafHelper {
         }
 
         val staged = timings.time("create") { dir.createFile(mimeType, CloudCopyPolicy.stagingNameFor(displayName)) }
-            ?: return CopyResult.Failed("staging document for '$displayName' could not be created")
+            ?: return CopyResult.Failed("staging document for ${CallEndLog.safeName(displayName)} could not be created")
         // Renaming is how the copy is published. A provider that cannot rename (rare) gets the plain
         // write instead — the size check above still heals a truncated result on the following attempt.
         // Asked once per provider: the answer is the same for every document it serves.
@@ -432,15 +433,15 @@ object SafHelper {
             runCatching { staged.delete() }
             if (replacingEmpty != null) {
                 // Without rename the swap cannot be made safely; the empty document stays as it was.
-                DriveCopyJournal.record(context, "copy of '$displayName': the provider cannot rename, so the empty document is not replaced")
+                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: the provider cannot rename, so the empty document is not replaced")
                 return CopyResult.AlreadyPresent(replacingEmpty.uri)
             }
-            AppLogger.i(TAG, "Destination provider cannot rename; writing '$displayName' directly")
+            AppLogger.i(TAG, "Destination provider cannot rename; writing ${CallEndLog.safeName(displayName)} directly")
             return streamInto(context, srcUri, dir, displayName, mimeType, timings)
         }
 
         val bytes = streamBytes(context, srcUri, staged.uri, timings)
-            ?: return CopyResult.Failed("streaming '$displayName' into the staging document failed")
+            ?: return CopyResult.Failed("streaming ${CallEndLog.safeName(displayName)} into the staging document failed")
                 .also { runCatching { staged.delete() } }
 
         if (replacingEmpty != null) {
@@ -448,21 +449,21 @@ object SafHelper {
             when (EmptyDriveCopyPolicy.swapDecision(oldSizeNow, bytes, sourceSize)) {
                 EmptyDriveCopyPolicy.Swap.KEEP_EXISTING -> {
                     runCatching { staged.delete() }
-                    DriveCopyJournal.record(context, "copy of '$displayName': the old document filled in meanwhile ($oldSizeNow bytes); kept, the new copy dropped")
+                    DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: the old document filled in meanwhile ($oldSizeNow bytes); kept, the new copy dropped")
                     return CopyResult.AlreadyPresent(replacingEmpty.uri)
                 }
                 EmptyDriveCopyPolicy.Swap.DISCARD_STAGED -> {
                     runCatching { staged.delete() }
-                    return CopyResult.Failed("the new copy of '$displayName' was $bytes of $sourceSize bytes; the empty document was left in place")
+                    return CopyResult.Failed("the new copy of ${CallEndLog.safeName(displayName)} was $bytes of $sourceSize bytes; the empty document was left in place")
                 }
                 EmptyDriveCopyPolicy.Swap.PUBLISH -> {
                     // The new copy is whole, so what goes is an empty document.
                     if (!runCatching { replacingEmpty.delete() }.getOrDefault(false)) {
                         runCatching { staged.delete() }
-                        return CopyResult.Failed("the empty '$displayName' could not be removed to publish the new copy")
+                        return CopyResult.Failed("the empty ${CallEndLog.safeName(displayName)} could not be removed to publish the new copy")
                     }
                     emptyRemoved = true
-                    DriveCopyJournal.record(context, "copy of '$displayName': the empty document was removed; publishing the whole copy ($bytes bytes)")
+                    DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: the empty document was removed; publishing the whole copy ($bytes bytes)")
                 }
             }
         }
@@ -475,11 +476,11 @@ object SafHelper {
             if (emptyRemoved) {
                 // The empty document is gone and this staged one is the only whole copy in Drive: it stays, and the next
                 // attempt publishes it (EmptyDriveCopyPolicy.canPublishLeftover) instead of uploading again.
-                DriveCopyJournal.record(context, "copy of '$displayName': publishing failed (${e.message}); the whole staged copy is kept for the next attempt")
-                return CopyResult.Failed("publishing '$displayName' failed, the staged copy was kept: ${e.message}")
+                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing failed (${CallEndLog.failureClass(e)}); the whole staged copy is kept for the next attempt")
+                return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed, the staged copy was kept: ${CallEndLog.failureClass(e)}")
             }
             runCatching { staged.delete() }
-            return CopyResult.Failed("publishing '$displayName' failed: ${e.message}")
+            return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed: ${CallEndLog.failureClass(e)}")
         }
         // renameDocument returns null when the document keeps its URI — the rename still happened.
         return CopyResult.Copied(published ?: staged.uri, bytes)
@@ -495,9 +496,9 @@ object SafHelper {
         timings: CopyTimings,
     ): CopyResult {
         val dest = timings.time("create") { dir.createFile(mimeType, displayName) }
-            ?: return CopyResult.Failed("'$displayName' could not be created")
+            ?: return CopyResult.Failed("${CallEndLog.safeName(displayName)} could not be created")
         val bytes = streamBytes(context, srcUri, dest.uri, timings)
-            ?: return CopyResult.Failed("streaming '$displayName' failed")
+            ?: return CopyResult.Failed("streaming ${CallEndLog.safeName(displayName)} failed")
                 .also { runCatching { dest.delete() } }
         return CopyResult.Copied(dest.uri, bytes)
     }
@@ -521,7 +522,7 @@ object SafHelper {
             }
         }
     }.getOrElse { e ->
-        AppLogger.w(TAG, "Copy stream failed: ${e.message}")
+        AppLogger.w(TAG, "Copy stream failed: ${e.javaClass.simpleName}")
         null
     }
 
@@ -579,7 +580,7 @@ object SafHelper {
         listUntilLoaded(loadingWaitMs, now) { readChildren(context, folderUri, children) }
     }.getOrElse { e ->
         AppLogger.w(TAG, "Could not list $folderUri: ${e.message}")
-        null to "${e.javaClass.simpleName}: ${e.message}"
+        null to CallEndLog.failureClass(e)
     }
 
     /**
@@ -731,7 +732,7 @@ object SafHelper {
         if (!directory.exists()) return@runCatching "the folder does not exist (or the provider did not answer)"
         if (!directory.canWrite()) return@runCatching "the folder is not writable"
         null
-    }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+    }.getOrElse { CallEndLog.failureClass(it) }
 
     /**
      * The byte length the provider reports for the document at [uri], or -1 when it will not say. Used to

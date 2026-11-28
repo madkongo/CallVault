@@ -11,6 +11,7 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
+import com.baba.callvault.system.diagnostics.CallEndLog
 import java.io.File
 
 /**
@@ -57,8 +58,8 @@ object DriveCopyHandler {
                 }
             }
         } catch (t: Throwable) {
-            log("$where: message $what threw ${t.javaClass.simpleName}: ${t.message} after ${SystemClock.elapsedRealtime() - start}ms")
-            DriveCopyProtocol.failureReply("${t.javaClass.simpleName}: ${t.message}")
+            log("$where: message $what threw ${CallEndLog.failureClass(t)} after ${SystemClock.elapsedRealtime() - start}ms")
+            DriveCopyProtocol.failureReply(CallEndLog.failureClass(t))
         }
     }
 
@@ -125,7 +126,7 @@ object DriveCopyHandler {
             log("list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes")
             reply
         } catch (t: Throwable) {
-            val reason = "the list file could not be written: ${t.javaClass.simpleName}: ${t.message}"
+            val reason = "the list file could not be written: ${CallEndLog.failureClass(t)}"
             log("LIST failed: $reason")
             DriveCopyProtocol.failureReply(reason)
         }
@@ -179,10 +180,10 @@ object DriveCopyHandler {
         return try {
             open()?.use { DriveCopyProtocol.Presence.PRESENT } ?: DriveCopyProtocol.Presence.UNKNOWN
         } catch (e: java.io.FileNotFoundException) {
-            onThrown(e.javaClass.simpleName)
+            onThrown(CallEndLog.failureClass(e))
             if (runCatching(validated).getOrDefault(false)) DriveCopyProtocol.Presence.GONE else DriveCopyProtocol.Presence.UNKNOWN
         } catch (e: Exception) {
-            onThrown(e.javaClass.simpleName)
+            onThrown(CallEndLog.failureClass(e))
             DriveCopyProtocol.Presence.UNKNOWN
         }
     }
@@ -193,7 +194,7 @@ object DriveCopyHandler {
             log("$where: COPY refused: the request was incomplete")
             return DriveCopyProtocol.failureReply("bad copy request")
         }
-        log("$where: COPY received '${r.name}' ${r.sourceSize}B lookup=${r.lookup}")
+        log("$where: COPY received ${CallEndLog.safeName(r.name)} ${r.sourceSize}B lookup=${r.lookup}")
         val timings = CopyTimings()
         val known = if (r.lookup) lookUp(context, r, timings, where, log) else SafHelper.KnownDest(r.existing, r.existingSize, r.staging)
         val result = SafHelper.copyFileToFolder(context, r.src, r.folder, r.name, r.mime, r.sourceSize, timings, known)
@@ -221,7 +222,7 @@ object DriveCopyHandler {
             is SafHelper.CopyResult.AlreadyPresent -> "already there"
             is SafHelper.CopyResult.Failed -> "FAILED (${result.reason})"
         }
-        log("$where: COPY done '${r.name}' $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else "")
+        log("$where: COPY done ${CallEndLog.safeName(r.name)} $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else "")
         // Round 4b (Q36): the document's lastModified, read from the provider after the stream was closed (as the size above), so the
         // evidence of a fresh upload can be checked for change later. Unreadable is -1: no UPLOAD evidence then.
         val driveMtime = when (result) {
@@ -250,7 +251,7 @@ object DriveCopyHandler {
     ): SafHelper.KnownDest? {
         val (listing, why) = timings.time("list") { SafHelper.listChildrenWithReason(context, r.folder) }
         if (listing == null) {
-            log("$where: COPY '${r.name}': the folder could not be listed (${why ?: "no reason given"}); looking the name up with findFile instead")
+            log("$where: COPY ${CallEndLog.safeName(r.name)}: the folder could not be listed (${why ?: "no reason given"}); looking the name up with findFile instead")
             return null
         }
         return knownDestFrom(listing, r.name) { log("$where: $it") }
@@ -272,9 +273,12 @@ object DriveCopyHandler {
     fun caseOnlyMatch(names: Iterable<String>, name: String): String? =
         names.firstOrNull { it != name && it.equals(name, ignoreCase = true) }
 
-    /** The journal line for a [caseOnlyMatch]. */
+    /**
+     * The journal line for a [caseOnlyMatch]: both names as their stamps (G12-B, design W3-G12 §3.7, G16 L10), since the
+     * part that differs in case is the contact's name.
+     */
     fun caseOnlyNote(name: String, other: String): String =
-        "'$name': Drive holds '$other', which differs only in case; not treated as this recording's copy"
+        "${CallEndLog.safeName(name)}: Drive holds ${CallEndLog.safeName(other)}, which differs only in case; not treated as this recording's copy"
 
     fun knownDestFrom(
         listing: DriveCopyProtocol.Listing,

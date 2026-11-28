@@ -82,12 +82,12 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             throw e
         } catch (t: Throwable) {
             val again = CloudCopyPolicy.shouldRetryListFailure(runAttemptCount)
-            journal("sweep crashed after ${SystemClock.elapsedRealtime() - sweepStart}ms: ${t.javaClass.simpleName}: ${t.message}; ${if (again) "will retry" else "giving up until the next scheduled run"}")
+            journal("sweep crashed after ${SystemClock.elapsedRealtime() - sweepStart}ms: ${CallEndLog.failureClass(t)}; ${if (again) "will retry" else "giving up until the next scheduled run"}")
             AppLogger.e(TAG, "Sweep crashed", t)
             if (DriveBackupNotice.isGivingUp(runAttemptCount)) {
                 DriveBackupNotice.onGaveUp(
-                    applicationContext, DriveBackupNotice.Reason.ERROR, "sweep crashed: ${t.javaClass.simpleName}: ${t.message}",
-                    detail = t.javaClass.simpleName,
+                    applicationContext, DriveBackupNotice.Reason.ERROR, "sweep crashed: ${CallEndLog.failureClass(t)}",
+                    detail = CallEndLog.failureClass(t),
                 )
             }
             if (again) Result.retry() else Result.success()
@@ -539,7 +539,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         }.onFailure {
             if (done == 0) {
                 AppLogger.w(TAG, "Could not show the Drive copy notification: ${it.message}")
-                journal("copy notification could not be shown: ${it.javaClass.simpleName}: ${it.message}")
+                journal("copy notification could not be shown: ${CallEndLog.failureClass(it)}")
             }
         }
     }
@@ -547,7 +547,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     /** The move proofs' foreground notice ("Checking Drive copies"), best-effort (r4 L2). */
     private suspend fun showChecking() {
         com.baba.callvault.utils.runCatchingSuspend { setForeground(HeavyWorkNotification.forDriveCheck(applicationContext)) }
-            .onFailure { journal("checking notification could not be shown: ${it.javaClass.simpleName}") }
+            .onFailure { journal("checking notification could not be shown: ${CallEndLog.failureClass(it)}") }
     }
 
     private fun describe(result: SafHelper.CopyResult): String = when (result) {

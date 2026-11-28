@@ -11,6 +11,7 @@ package com.baba.callvault.system.diagnostics.battery
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.system.diagnostics.RecorderUid
 import com.baba.callvault.system.diagnostics.SystemLogCollector
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.CancellationException
@@ -34,8 +35,16 @@ object BatteryUseCollector {
     /** The recorder's own bound is 15 s; this leaves room for the binder round trip or an ADB connect. */
     const val BUDGET_MS = 20_000L
 
-    /** The dump's text, or why there is none. */
-    data class Fetched(val text: String?, val whyMissing: String?)
+    /**
+     * The dump's text, or why there is none. [recorder] is what the recorder said of its own uid when the dump was read
+     * (§3.6, [RecorderUid.read]); [isShizukuMode] the mode then.
+     */
+    data class Fetched(
+        val text: String?,
+        val whyMissing: String?,
+        val recorder: RecorderUid = RecorderUid.UNKNOWN,
+        val isShizukuMode: Boolean = false,
+    )
 
     /** The section's lines, heading included, and the gap to name on the "Missing" line when it could not be read. */
     data class Section(val lines: List<String>, val gap: String?)
@@ -72,16 +81,40 @@ object BatteryUseCollector {
     }
 
     /**
-     * Pure: the section for [fetched]. The recorder's uid comes from its cut's header (one binder call, not two);
-     * a raw answer came from the app's ADB shell, which is the shell user.
+     * Pure: the section for [fetched]. Who the recorder runs as ([recorderOf]) decides whose rows are judged with the app.
      */
-    fun section(fetched: Fetched, packageName: String, appUid: Int, logEntries: List<String>?): Section {
+    fun section(
+        fetched: Fetched,
+        packageName: String,
+        appUid: Int,
+        logEntries: List<String>?,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Section {
         val text = fetched.text ?: return missing(fetched.whyMissing ?: "batterystats gave nothing")
-        val recorderUid = BatteryCheckin.recorderUidOf(text) ?: BatteryCheckin.SHELL_UID
-        val use = BatteryUseParser.parse(text, packageName, recorderUid, appUid)
+        val recorder = recorderOf(text, fetched)
+        // The rows are read as the cut was made: the header's uid, else the shell's (a raw dump is the ADB shell's).
+        val rowsUid = recorder.uid ?: BatteryCheckin.recorderUidOf(text) ?: BatteryCheckin.SHELL_UID
+        val use = BatteryUseParser.parse(text, packageName, rowsUid, appUid)
             ?: return missing("batterystats answered without the since-charge numbers: refused or not a checkin dump")
         val counts = logEntries?.let { RecorderActivityCounts.count(it, use.sinceMillis) }
-        return Section(listOf(BatteryUseReport.HEADING) + BatteryUseReport.lines(use, counts), gap = null)
+        return Section(listOf(BatteryUseReport.HEADING) + BatteryUseReport.lines(use, counts, recorder = recorder, nowMs = nowMs), gap = null)
+    }
+
+    /**
+     * The recorder's uid for this dump (design W3-G12 §3.5, review L9):
+     * - a cut carries `recorder_uid=` from the recorder's own `Process.myUid()` ([BatteryCheckin.cut], written first, :125).
+     *   A header that does not parse, or that disagrees with what the recorder says of itself, is [RecorderUid.UNKNOWN].
+     * - a dump with no header is a raw `dumpsys batterystats -c`, which only the app's own ADB shell sends: the recorder's
+     *   `battery_stats` dump has made a cut since it was added (fbe5ffed9), and a recorder too old to know it answers
+     *   nothing, so [SystemLogCollector.dump] falls back to the ADB shell, which exists only in standalone mode
+     *   (SystemLogCollector.runShell refuses in Shizuku mode, and [fetchDump] returns before the dump when no recorder is
+     *   connected in Shizuku mode). The ADB shell is the shell user: [RecorderUid.SHELL]. In Shizuku mode a raw dump
+     *   cannot be shown to be the shell's, so it is [RecorderUid.UNKNOWN].
+     */
+    internal fun recorderOf(text: String, fetched: Fetched): RecorderUid = when {
+        BatteryCheckin.isCut(text) -> RecorderUid.fromCutHeader(BatteryCheckin.recorderUidOf(text), fetched.recorder)
+        fetched.isShizukuMode -> RecorderUid.UNKNOWN
+        else -> RecorderUid.SHELL
     }
 
     private fun missing(why: String) = Section(
@@ -90,11 +123,14 @@ object BatteryUseCollector {
     )
 
     private fun fetchDump(context: Context): Fetched {
-        val connected = RecorderConnection.service != null
+        val service = RecorderConnection.service
+        val connected = service != null
         val shizuku = runCatching { AppPreferences(context).getPrivilegedMode().needsShizuku }.getOrDefault(false)
         if (!connected && shizuku) return Fetched(null, "recorder not connected, and Shizuku mode has no ADB fallback")
+        // Inside the bounded fetch: two short binder calls, abandoned with the rest if the recorder does not answer.
+        val recorder = RecorderUid.read(service)
         val text = SystemLogCollector.dump(context, "battery_stats", "dumpsys batterystats -c ${context.packageName}")
-        if (!text.isNullOrBlank()) return Fetched(text, null)
+        if (!text.isNullOrBlank()) return Fetched(text, null, recorder, shizuku)
         AppLogger.w(TAG, "No batterystats answer (recorder connected: $connected)")
         val why = if (connected) "batterystats gave nothing: timed out, refused, or a recorder older than this app" else "recorder not connected, and the ADB shell gave nothing"
         return Fetched(null, why)

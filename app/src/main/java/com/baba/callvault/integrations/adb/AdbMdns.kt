@@ -124,10 +124,10 @@ class AdbMdns(
             isLoopbackPortTaken = { isLoopbackPortTaken(port) },
         )
         if (verdict != MdnsServiceVerdict.ACCEPTED) {
-            AppLogger.w(TAG, "Dropped ${resolvedService.serviceName} at ${host ?: "no address"}:$port — $verdict")
+            AppLogger.w(TAG, "Dropped ${resolvedService.serviceName} at ${host?.let(TraceText::scrubHosts) ?: "no address"}:$port — $verdict")
             return
         }
-        AppLogger.i(TAG, "Accepted ${resolvedService.serviceName} at $host:$port")
+        AppLogger.i(TAG, "Accepted ${resolvedService.serviceName} at ${TraceText.scrubHosts(host.orEmpty())}:$port")
         serviceName = resolvedService.serviceName
         resolvedHost = host
         onPort(port)

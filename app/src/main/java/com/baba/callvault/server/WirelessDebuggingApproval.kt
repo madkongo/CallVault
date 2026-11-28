@@ -110,9 +110,10 @@ object WirelessDebuggingApproval {
             return NetworkApproval.NO_WIFI_IDENTITY
         }
         val result = approveIdentity(identity, alwaysAllow)
-        // The network is named in the daemon's own log only, never sent anywhere.
+        // G12-B (design W3-G12 §3.3, security M4): never the network's name. This line reaches the recorder's ring and every
+        // debug report, and the recorder has no per-install salt to turn a name into a token, so it names nothing.
         if (result == NetworkApproval.APPROVED) {
-            AppLogger.i(TAG, "Approved Wi-Fi ${identity.ssid} for Wireless debugging (alwaysAllow=$alwaysAllow)")
+            AppLogger.i(TAG, "Approved the current Wi-Fi network for Wireless debugging (alwaysAllow=$alwaysAllow)")
         }
         return result
     }

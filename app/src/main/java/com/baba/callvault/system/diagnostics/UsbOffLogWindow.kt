@@ -73,9 +73,19 @@ object UsbOffLogWindow {
         return psOutput.lineSequence().mapNotNull { row ->
             val cols = row.trim().split(Regex("\\s+"), limit = 3)
             val pid = cols.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
-            if (pid in pids) pid to (cols.getOrNull(2) ?: "?") else null
+            // The command's known base name only (§3.9's ps rule), never another process's arguments.
+            if (pid in pids) pid to (cols.getOrNull(2)?.let { RecorderProcessReport.shownName(it, cols[0]) } ?: "?") else null
         }.toMap()
     }
+
+    /**
+     * The kept lines as the always-on file may store them (G12-B, the §3.9 rule; review S-M2, G-M3): exactly the system
+     * report's path ([SystemLineRender]). This log has no uid column, so a `CV:` line is ours only when its pid is one of
+     * [ourPids] (this dump's `ps`); ours keep their text through [clean]; every other line is a typed template or a
+     * skeleton, with `[tag]` for a tag off SystemLogFilter's lists, grouped by family.
+     */
+    fun shape(lines: List<String>, shaper: LineShaper, clean: (String) -> String, appUid: Int, ourPids: Set<Int>): List<String> =
+        SystemLineRender(shaper, clean, appUid, ourPids).render(lines).lines
 
     private fun timeOf(line: String, year: Int, zone: ZoneId): Long? {
         val g = LINE.find(line)?.groupValues ?: return null

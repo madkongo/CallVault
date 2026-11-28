@@ -12,6 +12,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import com.baba.callvault.system.diagnostics.CallEndLog
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -432,7 +433,7 @@ object DriveCopyProtocol {
         val repliedFor = reply.getString(K_NAME)
         if (repliedFor != expectedName) {
             return CopyReply(
-                SafHelper.CopyResult.Failed("the copier's reply was for '$repliedFor', not '$expectedName'; ignored"), timing, -1L,
+                SafHelper.CopyResult.Failed("the copier's reply was for ${repliedFor?.let(CallEndLog::safeName) ?: "no name"}, not ${CallEndLog.safeName(expectedName)}; ignored"), timing, -1L,
             )
         }
         val uri = reply.getParcelable<Uri>(K_RESULT_URI)

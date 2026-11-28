@@ -190,7 +190,7 @@ object BatteryAllowList {
     class PassWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
             runCatching { runOnce(applicationContext) }
-                .onFailure { say(applicationContext, "battery allow-list: pass failed: ${it.javaClass.simpleName}: ${it.message}") }
+                .onFailure { say(applicationContext, "battery allow-list: pass failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
             return Result.success()
         }
     }

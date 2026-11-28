@@ -159,11 +159,13 @@ class BatteryUseReportTest {
     @Test
     fun `launch threshold`() {
         val over = RecorderActivityCounts.LogCounts(launchAttempts = 800, relaunches = 40, adbRebuilds = 0, logStartMillis = 0)
-        val v = BatteryUseReport.verdict(quiet(), over)
+        val now = 1_795_161_600_000L + 10 * hour
+        val v = BatteryUseReport.verdict(quiet(), over, nowMs = now)
         // A keep-alive relaunch is followed by a launch attempt, so the two are not added: the larger one is said.
-        assertTrue(v, v.startsWith("high: 800 recorder start attempts in the log since the charge"))
+        // G12-B (§3.5): over the period's wall-clock hours, said as such.
+        assertTrue(v, v.startsWith("high: 800 recorder start attempts in 10.0 h of log (wall clock, charger time included)"))
         val under = RecorderActivityCounts.LogCounts(launchAttempts = 5, relaunches = 0, adbRebuilds = 0, logStartMillis = 0)
-        assertEquals("looks normal by these numbers", BatteryUseReport.verdict(quiet(), under))
+        assertEquals("looks normal by these numbers", BatteryUseReport.verdict(quiet(), under, nowMs = now))
     }
 
     @Test

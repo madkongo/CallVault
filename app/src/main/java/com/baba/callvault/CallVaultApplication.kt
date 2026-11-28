@@ -63,7 +63,7 @@ class CallVaultApplication : Application() {
                 com.baba.callvault.system.diagnostics.CrashJournal.record(applicationContext, thread, error)
                 com.baba.callvault.system.storage.DriveCopyJournal.record(
                     applicationContext,
-                    "copier process crashed on thread ${thread.name}: ${error.javaClass.simpleName}: ${error.message}",
+                    "copier process crashed on thread ${thread.name}: ${error.javaClass.simpleName}",
                     fromCopier = true,
                 )
                 previous?.uncaughtException(thread, error)

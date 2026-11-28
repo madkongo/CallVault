@@ -1544,7 +1544,7 @@ class DaemonKeepAliveService : Service() {
                         !force && !viaOpenPort
                     ) {
                         runCatching { joinToggleStep(joinAtStart, sawNoService.get()) }
-                            .onFailure { journal("Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}: ${it.message}") }
+                            .onFailure { journal("Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}") }
                     }
                 }
             } finally {
@@ -1728,7 +1728,7 @@ class DaemonKeepAliveService : Service() {
     /** Re-checks the mode right before an ADB action of a relaunch that began in standalone; logs an abort once, always-on. */
     private fun adbStillAllowed(step: String): Boolean {
         if (usesAdb()) return true
-        val line = "keep-alive: relaunch aborted before '$step': the mode changed to ${AppPreferences(applicationContext).getPrivilegedMode()}"
+        val line = "keep-alive: relaunch aborted before step $step: the mode changed to ${AppPreferences(applicationContext).getPrivilegedMode()}"
         AppLogger.i(TAG, line)
         runCatching { UsbDebuggingEvents.record(applicationContext, line) }
         return false

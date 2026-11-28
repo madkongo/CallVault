@@ -76,7 +76,10 @@ internal object RecordingStamp {
     }
 }
 
-/** A logcat `threadtime` header at the start of a line: `MM-dd HH:mm:ss.SSS  pid  tid L `. */
+/**
+ * A logcat `threadtime` header at the start of a line: `MM-dd HH:mm:ss.SSS  pid  tid L `, or with the writer's uid in front
+ * of the pid (`-v uid`, G12-B: a number or a name such as `root`, `shell`, `u0_a123`).
+ */
 internal object LogcatHeader {
 
     private const val MAX_ID_DIGITS = 7
@@ -89,11 +92,37 @@ internal object LogcatHeader {
         if (!RecordingStamp.shape(text, 0, "dd-dd dd:dd:dd.ddd")) return 0
         if (!RecordingStamp.isMonthDay(RecordingStamp.number(text, 0, 2), RecordingStamp.number(text, 3, 2))) return 0
         if (!RecordingStamp.isTime(text, 6)) return 0
-        val pidEnd = id(text, spaces(text, TIME_END) ?: return 0) ?: return 0
-        val tidEnd = id(text, spaces(text, pidEnd) ?: return 0) ?: return 0
-        if (tidEnd + 2 >= text.length || text[tidEnd] != ' ' || text[tidEnd + 1] !in LEVELS || text[tidEnd + 2] != ' ') return 0
+        val first = spaces(text, TIME_END) ?: return 0
+        levelEndAfterIds(text, first)?.let { return it }
+        // `-v uid`: a uid (digits or a name) before the pid.
+        val uidEnd = uidToken(text, first) ?: return 0
+        return levelEndAfterIds(text, spaces(text, uidEnd) ?: return 0) ?: 0
+    }
+
+    /** After `pid  tid L ` at [at], or null. */
+    private fun levelEndAfterIds(text: String, at: Int): Int? {
+        val pidEnd = id(text, at) ?: return null
+        val tidEnd = id(text, spaces(text, pidEnd) ?: return null) ?: return null
+        if (tidEnd + 2 >= text.length || text[tidEnd] != ' ' || text[tidEnd + 1] !in LEVELS || text[tidEnd + 2] != ' ') return null
         return tidEnd + 3
     }
+
+    /** After a uid column's value at [at]: 1-10 digits, or a name of letters, digits and `_` starting with a letter. */
+    private fun uidToken(text: String, at: Int): Int? {
+        if (at >= text.length) return null
+        val c = text[at]
+        var i = at
+        if (c in '0'..'9') {
+            i = RedactionChars.digitsEnd(text, at)
+            return if (i - at <= MAX_UID_DIGITS) i else null
+        }
+        if (!(c in 'a'..'z' || c in 'A'..'Z' || c == '_')) return null
+        while (i < text.length && i - at < MAX_UID_NAME && (RedactionChars.isAsciiAlnum(text[i]) || text[i] == '_')) i++
+        return i
+    }
+
+    private const val MAX_UID_DIGITS = 10
+    private const val MAX_UID_NAME = 32
 
     private const val TIME_END = 18
 

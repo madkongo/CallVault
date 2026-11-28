@@ -89,7 +89,10 @@ class MicOpReportTest {
         """.trimIndent()
         val out = MicOpReport.shellProcesses(ps)
         assertTrue(out.contains("4321"))
-        assertTrue(out.contains("scrcpy-server"))
+        // G12-B (design §3.9): a base name is printed only when it is a known one; anything else is [other], no arguments.
+        assertTrue(out, out.contains("shell 4321 app_process (CallVault's recorder)"))
+        assertTrue(out, out.contains("shell 6000 [other]"))
+        assertFalse(out, out.contains("scrcpy-server"))
         assertFalse(out.contains("/init"))
         assertFalse(out.contains("u0_a186"))
         assertTrue(MicOpReport.shellProcesses(null).contains("Could not read"))

@@ -11,6 +11,7 @@ package com.baba.callvault.system.diagnostics
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.server.DiagnosticDumps
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.health.AppStopHistory
@@ -106,7 +107,7 @@ object SystemLogCollector {
         // fits through it, and the ADB fallback is refused in Shizuku mode (vivo, 2026-11-20: no main or system
         // log at all). A plain dump over the app's ADB shell — an older recorder, or none — is cut the same way here.
         val ours = ours(context)
-        val log = dump(context, "logcat_ours", "logcat -b main -b system -d -v threadtime", arg = SystemLogFilter.encodeOurs(ours))
+        val log = dump(context, "logcat_ours", "logcat -b main -b system -d -v threadtime -v uid", arg = SystemLogFilter.encodeOurs(ours))
             ?.takeIf { it.isNotBlank() }
             ?.let { SystemLogFilter.parsePrefiltered(it) ?: SystemLogFilter.parsePrefiltered(SystemLogFilter.prefilter(it.lineSequence(), ours, Int.MAX_VALUE)) }
         if (log == null || log.read == 0) {
@@ -148,9 +149,11 @@ object SystemLogCollector {
         // because it answers a question logcat cannot: a capture leaked by a process that has since
         // died, or by a leftover scrcpy server, leaves no log line anywhere — but it is still listed
         // here, and it is still lighting the green dot on the user's screen.
+        // Who the recorder runs as, read ONCE for this report (§3.6): a capture of uid 0 or 2000 is attributed by it.
+        val recorderUid = RecorderUid.read(RecorderConnection.service)
         val audioDump = dump(context, "dumpsys_audio", "dumpsys audio")
         if (audioDump == null) gaps += "microphone activity (dumpsys audio gave nothing)"
-        val micActivity = RecordActivityReport.render(audioDump)
+        val micActivity = RecordActivityReport.render(audioDump, recorderUid)
 
         // The app-op that actually drives the green dot. Collected because the section above CANNOT
         // answer the question it looks like it answers: its ring log cannot pair system-only sources
@@ -168,7 +171,7 @@ object SystemLogCollector {
         // the device's grep does not take the expression, so a picky ROM loses speed, not the section.
         val opsDump = dump(context, "appops_mic", MIC_OPS_COMMAND) ?: dump(context, "appops_all", "dumpsys appops")
         if (opsDump == null) gaps += "microphone app-op (dumpsys appops gave nothing)"
-        val micOps = MicOpReport.render(opsDump)
+        val micOps = MicOpReport.render(opsDump, recorderUid)
 
         // How many privileged recorders are alive. Paired with the section above on purpose: an open
         // capture plus more than one recorder process names an orphan that outlived its replacement,
@@ -178,21 +181,39 @@ object SystemLogCollector {
         val recorders = RecorderProcessReport.render(psOutput)
         // Next to the mic op: a running op carries no pid, so this list is how a reader sees what else runs as shell.
         val shellProcs = MicOpReport.shellProcesses(psOutput)
+        // Which lines are ours (§3.9): by uid, or by our tag AND a pid of ours in this same `ps` when the column is missing.
+        // DebugFaults.current() never throws (its property read is caught inside); always NONE in a release build.
+        val stripUid = DebugFaults.current().has(DebugFaults.Fault.REPORT_STRIP_UID)
+        val ourPids = LogUid.ourPids(psOutput, context.packageName)
+        val oursBy = oursBy(capped.map { if (stripUid) SystemLogFilter.stripUidColumn(it) else it }, context.applicationInfo.uid, ourPids)
+        // Every line that is not ours becomes known fields or a skeleton (§3.9); ours keep their text, redacted.
+        val vocabulary = FrameworkVocabulary.load(context)
+        val render = SystemLineRender(
+            LineSkeleton(vocabulary.words, ReportPackages.kept(context.packageName)),
+            AppLogger::redactForReport, context.applicationInfo.uid, ourPids, stripUid,
+        )
+        val logOut = render.render(capped)
+        val usbOut = render.render(usbLines)
+        val vocabularyLine = if (vocabulary.bundled) "framework vocabulary: ${vocabulary.words.size} words" else
+            "framework vocabulary: not in this build, so every word outside a template is a placeholder"
 
         val dir = File(context.cacheDir, "logs").apply { mkdirs() }
         val out = File(dir, REPORT_NAME)
         runCatching {
             out.writeText(buildString {
-                appendLine(header(rawLines = log?.read ?: 0, kept = kept.size, attached = capped.size, gaps = gaps))
+                appendLine(header(rawLines = log?.read ?: 0, kept = kept.size, attached = capped.size, gaps = gaps, callingApps = installedCallingApps(context)))
+                appendLine(oursBy)
+                appendLine(logOut.header)
+                appendLine(vocabularyLine)
                 appendLine(micActivity)
                 appendLine(micOps)
                 appendLine(recorders)
                 appendLine(shellProcs)
                 appendLine(health)
                 appendLine("--- Debugging and USB lines in the whole log (newest ${LogcatHealth.MAX_DEBUG_LINES}) ---")
-                if (usbLines.isEmpty()) appendLine("None.") else usbLines.forEach { appendLine(AppLogger.redactForReport(it)) }
+                if (usbLines.isEmpty()) appendLine("None.") else usbOut.lines.forEach { appendLine(it) }
                 appendLine("-----------------------------------------------------------------------------------------")
-                capped.forEach { appendLine(AppLogger.redactForReport(it)) }
+                logOut.lines.forEach { appendLine(it) }
             })
         }.onFailure {
             AppLogger.w(TAG, "Could not write the system report: ${it.message}")
@@ -202,19 +223,61 @@ object SystemLogCollector {
         out
     }
 
+    /** The known calling apps installed on this phone, for the opening paragraph (§3.9): named only when known. */
+    private fun installedCallingApps(context: Context): List<String> = ReportPackages.KNOWN_CALLING_APPS.filter { pkg ->
+        try {
+            context.packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            false
+        } catch (e: RuntimeException) {
+            AppLogger.w(TAG, "Could not check whether a calling app is installed: ${e.javaClass.simpleName}")
+            false
+        }
+    }.sorted()
+
+    /**
+     * The `ours by:` line (G12-B, design §3.9): which guarantee decided the lines kept as CallVault's, so a reader knows.
+     * `uid` when every line carried the uid column, `tag+process (uid not available)` when none did (an older recorder, a
+     * ROM without the column), both with counts when mixed.
+     */
+    internal fun oursBy(lines: List<String>, appUid: Int, ourPids: Set<Int>): String {
+        var byUid = 0
+        var byTag = 0
+        var ours = 0
+        for (line in lines) {
+            val p = SystemLogFilter.partsOf(line) ?: continue
+            val (isOurs, by) = LogUid.isOurs(p.tag, p.pid, p.uid, appUid, ourPids)
+            if (by == LogUid.By.UID) byUid++ else byTag++
+            if (isOurs) ours++
+        }
+        // Round 2 (review L5): said as what was read, so a short name such as `radio` (read as its uid) is not mistaken for a gap.
+        val how = when {
+            byTag == 0 -> "each line's uid (a number, or a short system name such as radio read as its uid)"
+            byUid == 0 -> "tag+process (the log has no uid column)"
+            else -> "each line's uid ($byUid lines), tag+process where the line has no readable uid ($byTag lines)"
+        }
+        return "ours by: $how; $ours of ${byUid + byTag} lines are CallVault's"
+    }
+
     /**
      * States what was collected and what was left out, at the top of the file.
      *
      * The user is about to attach this to a public issue, so the file should say plainly what is in
      * it rather than requiring them to read every line to find out.
      */
-    private fun header(rawLines: Int, kept: Int, attached: Int, gaps: List<String>): String = """
+    internal fun header(rawLines: Int, kept: Int, attached: Int, gaps: List<String>, callingApps: List<String>): String = """
         |CallVault system log report
         |
         |This file contains logcat lines from CallVault (app and background helper), from the
         |Android audio, security and process-lifecycle services, and Android's own lines that name
-        |CallVault. Everything else — including other applications' logs — was filtered out, and
-        |phone numbers were redacted.
+        |CallVault. CallVault's own lines keep their text, with numbers, names, addresses and paths
+        |redacted. Every other line appears either as known fields or as a skeleton: Android's own
+        |framework words are kept and every other word is replaced by a placeholder such as <word>,
+        |<num> or <pkg>. Other applications' messages and names are not included, and a tag outside
+        |Android's own fixed list shows as [tag]. The only apps named are CallVault, Android and the
+        |calling apps it knows of that are installed: ${callingApps.ifEmpty { listOf("none") }.joinToString(", ")}.
+        |A capitalised English word that Android itself logs can still be a private word in a given line.
         |
         |Scanned: $rawLines lines. Matched the filter: $kept. Attached (most recent): $attached.
         |${ReportGaps.line(gaps)}

@@ -57,11 +57,81 @@ object CallEndLog {
     private const val STAMP_DIGITS = 17
     private const val LOCAL_STAMP_CHARS = 19
 
-    /** How a failure reads in a line: its class and a short message, never a stack. */
-    fun describe(failure: Throwable): String =
-        failure.javaClass.simpleName + (failure.message?.let { ": " + it.take(MAX_MESSAGE).replace('\n', ' ') } ?: "")
+    /**
+     * How a failure reads in an always-on line (G12-B round 3, review G R2-M2), never with its message, which holds
+     * paths, file names and through them contacts:
+     * - an I/O, SAF or permission failure (an IOException or SecurityException in its chain): the class and the errno it
+     *   carries ([failureClass]);
+     * - anything else: the class and OUR first stack frame, `Class.method:line` (where in CallVault it failed);
+     * - a LinkageError or ClassNotFoundException also names what was missing, only when it is a platform, library or our
+     *   own class (`android.`, `androidx.`, `java.`, `javax.`, `kotlin.`, `kotlinx.`, `dalvik.`, `com.google.`,
+     *   `com.baba.`), else `[name]`.
+     */
+    fun describe(failure: Throwable): String {
+        val cls = failure.javaClass.simpleName
+        if (causes(failure).any { it is java.io.IOException || it is SecurityException }) return failureClass(failure)
+        val parts = listOfNotNull(missingName(failure), ourFrame(failure)?.let { "at $it" })
+        return if (parts.isEmpty()) cls else "$cls (${parts.joinToString(", ")})"
+    }
 
-    private const val MAX_MESSAGE = 120
+    private fun causes(t: Throwable): Sequence<Throwable> = generateSequence(t) { it.cause }.take(MAX_CAUSES)
+
+    /** The first frame in our own code, in the failure or its causes: `Class.method:line`. */
+    internal fun ourFrame(failure: Throwable): String? = causes(failure).flatMap { it.stackTrace.asSequence() }
+        .firstOrNull { it.className.startsWith(OUR_CODE) }
+        ?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+
+    /**
+     * The missing class or member of a linkage failure, read from the message's known SHAPES only (round 4, R3-L1 / S-L6):
+     * `No virtual|static|direct|interface method m(…) in class Lpkg/Cls;` → `pkg.Cls.m`; `Didn't find class "pkg.Cls"` →
+     * that name; `Failed resolution of: Lpkg/Cls;` → `pkg.Cls`; a bare class name as the whole message. Only a name under
+     * a known prefix is printed; anything else, or any other shape, is `[name]`.
+     */
+    private fun missingName(failure: Throwable): String? {
+        if (failure !is LinkageError && failure !is ClassNotFoundException) return null
+        val msg = failure.message ?: return null
+        val name = NO_METHOD.find(msg)?.let { "${it.groupValues[2].replace('/', '.')}.${it.groupValues[1]}" }
+            ?: DIDNT_FIND.find(msg)?.groupValues?.get(1)
+            ?: RESOLUTION.find(msg)?.groupValues?.get(1)?.replace('/', '.')
+            ?: msg.trim().takeIf { BARE_CLASS.matches(it) }
+        return name?.takeIf { KNOWN_PREFIX.matches(it) } ?: "[name]"
+    }
+
+    private val NO_METHOD = Regex("""^No (?:virtual|static|direct|interface|super) method (\w+)\([^)]*\)\S* in class L([\w/$]+);""")
+    private val DIDNT_FIND = Regex("""^Didn't find class "([\w.$]+)"""")
+    private val RESOLUTION = Regex("""^Failed resolution of: L([\w/$]+);""")
+    private val BARE_CLASS = Regex("""[\w.$]+""")
+    private val KNOWN_PREFIX = Regex("""^(?:android|androidx|java|javax|kotlin|kotlinx|dalvik|com\.google|com\.baba)\.[\w.$]+$""")
+
+    private const val OUR_CODE = "com.baba."
+
+
+    /**
+     * `IOException (errno 28 ENOSPC)`: the class, and the first errno name found in the failure's chain from a fixed set
+     * (round 2, review L2: a class alone no longer told a full disk from a lost grant or a network error). Only the
+     * errno name is read from a message, never anything else of it.
+     */
+    fun failureClass(failure: Throwable): String {
+        var t: Throwable? = failure
+        var depth = 0
+        while (t != null && depth < MAX_CAUSES) {
+            t.message?.let { msg -> ERRNO_NAME.find(msg)?.value?.let { name -> ERRNO[name]?.let { return "${failure.javaClass.simpleName} (errno $it $name)" } } }
+            t = t.cause
+            depth++
+        }
+        return failure.javaClass.simpleName
+    }
+
+    private const val MAX_CAUSES = 4
+    private val ERRNO_NAME = Regex("""\bE[A-Z]{2,14}\b""")
+
+    /** Linux errno values of the names a storage, Drive or network failure carries. */
+    private val ERRNO = mapOf(
+        "EPERM" to 1, "ENOENT" to 2, "EIO" to 5, "EBADF" to 9, "EAGAIN" to 11, "ENOMEM" to 12, "EACCES" to 13, "EBUSY" to 16,
+        "EEXIST" to 17, "ENOTDIR" to 20, "EISDIR" to 21, "EINVAL" to 22, "EMFILE" to 24, "ENOSPC" to 28, "EROFS" to 30,
+        "EPIPE" to 32, "ENAMETOOLONG" to 36, "ENOTEMPTY" to 39, "ENETUNREACH" to 101, "ECONNRESET" to 104, "ENOTCONN" to 107,
+        "ETIMEDOUT" to 110, "ECONNREFUSED" to 111, "EHOSTUNREACH" to 113, "EDQUOT" to 122,
+    )
 
     /** The end-of-call catalog write is about to start. */
     fun catalogStart(name: String, sizeBytes: Long): String =

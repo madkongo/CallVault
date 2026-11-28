@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.diagnostics.battery
 
+import com.baba.callvault.system.diagnostics.RecorderUid
 import com.baba.callvault.system.diagnostics.battery.RecorderActivityCounts.LogCounts
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,7 +37,7 @@ object BatteryUseReport {
     /** App + shell share of Android's own drain estimate. */
     const val POWER_SHARE_HIGH = 0.10
 
-    /** Recorder start attempts per hour on battery, from the debug log. */
+    /** Recorder start attempts per WALL-CLOCK hour of the log in the period, charger time included (design W3-G12 §3.5). */
     const val STARTS_HIGH_PER_HOUR = 2
 
     /** Shorter than this on battery and nothing is judged: a few minutes of a call skews every rate. */
@@ -50,6 +51,11 @@ object BatteryUseReport {
     private const val HIGH = "high: "
     private const val ESTIMATES = " (limits are estimates)"
 
+    /** A verdict that judged the app alone, because the recorder's own row could not be told apart (§3.5). */
+    private const val APP_ONLY = "the app "
+    const val ROOT_NOT_JUDGED = "the recorder cannot be judged: it runs as root (uid 0), counted together with every root daemon"
+    const val UNKNOWN_NOT_JUDGED = "the recorder cannot be judged: its uid could not be read"
+
     private const val APP_LABEL = "CallVault app"
     private const val HOUR_MS = 3_600_000L
     private const val MINUTE_MS = 60_000L
@@ -59,8 +65,17 @@ object BatteryUseReport {
     private const val GB = 1_000_000_000L
     private const val PERCENT = 100
 
-    /** The section's lines, without its heading. [counts] is null when debug logging is off. */
-    fun lines(use: BatteryUse, counts: LogCounts?, zone: TimeZone = TimeZone.getDefault()): List<String> = buildList {
+    /**
+     * The section's lines, without its heading. [counts] is null when debug logging is off. [recorder] is who the recorder
+     * runs as (§3.5): only as the shell user is the shell row the recorder's, and judged with the app.
+     */
+    fun lines(
+        use: BatteryUse,
+        counts: LogCounts?,
+        zone: TimeZone = TimeZone.getDefault(),
+        recorder: RecorderUid = RecorderUid.SHELL,
+        nowMs: Long = System.currentTimeMillis(),
+    ): List<String> = buildList {
         use.formatProblem?.let { add("Format not recognised ($it): the numbers below are read by position and unverified.") }
         add(period(use, zone))
         add(uidLine(APP_LABEL, use.app))
@@ -70,26 +85,43 @@ object BatteryUseReport {
             add("Longest CallVault wake locks: " + top.joinToString("; ") { "${it.name} ${it.count}x ${duration(it.ms)}" })
         }
         add(countsLine(counts, use.sinceMillis, zone))
+        counts?.let { add(startsLine(it, use.sinceMillis, nowMs)) }
+        if (recorder == RecorderUid.UNKNOWN) add("Recorder uid: could not be read, so the shell and root rows above are not counted as the recorder's.")
         add("Transcription on battery vs charger: not recorded by this version.")
         use.notes.forEach { add("Note: $it") }
-        val verdict = verdict(use, counts)
-        val isJudged = verdict == NORMAL || verdict.startsWith(HIGH)
+        val verdict = verdict(use, counts, recorder, nowMs)
+        val isJudged = verdict == NORMAL || verdict.startsWith(HIGH) || verdict.startsWith(APP_ONLY)
         add("Verdict: " + verdict + if (isJudged) ESTIMATES else "")
     }
 
-    /** One plain verdict: "looks normal…", "too little time…", or "high: <each reason>". */
-    fun verdict(use: BatteryUse, counts: LogCounts?): String {
+    /**
+     * One plain verdict: "looks normal…", "too little time…", or "high: <each reason>". Under a root or unreadable
+     * recorder uid (§3.5) the app is judged alone and the verdict says the recorder was not: it never reads plain
+     * "looks normal" unless the recorder was judged too.
+     */
+    fun verdict(
+        use: BatteryUse,
+        counts: LogCounts?,
+        recorder: RecorderUid = RecorderUid.SHELL,
+        nowMs: Long = System.currentTimeMillis(),
+    ): String {
         cannotJudge(use)?.let { return "cannot judge: $it" }
         if (use.onBatteryMs < MIN_PERIOD_MS) return "too little time on battery since the last full charge to judge (${duration(use.onBatteryMs)})"
         val hours = use.onBatteryMs.toDouble() / HOUR_MS
+        val withShell = recorder == RecorderUid.SHELL
         val reasons = listOfNotNull(
-            starts(counts, hours),
-            cpu(use, hours),
-            wake(use),
+            starts(counts, use.sinceMillis, nowMs),
+            cpu(use, hours, withShell),
+            wake(use, withShell),
             alarms(use, hours),
-            power(use),
+            power(use, withShell),
         )
-        return if (reasons.isEmpty()) NORMAL else HIGH + reasons.joinToString("; ")
+        val judged = if (reasons.isEmpty()) NORMAL else HIGH + reasons.joinToString("; ")
+        return when (recorder) {
+            RecorderUid.SHELL -> judged
+            RecorderUid.ROOT -> "$APP_ONLY$judged; $ROOT_NOT_JUDGED"
+            RecorderUid.UNKNOWN -> "$APP_ONLY$judged; $UNKNOWN_NOT_JUDGED"
+        }
     }
 
     /**
@@ -105,23 +137,48 @@ object BatteryUseReport {
         else -> null
     }
 
-    private fun starts(counts: LogCounts?, hours: Double): String? {
-        val starts = counts?.let { maxOf(it.launchAttempts, it.relaunches) } ?: return null
-        return if (starts > STARTS_HIGH_PER_HOUR * hours) "$starts recorder start attempts in the log since the charge" else null
+    /**
+     * The start attempts in the log, over `[max(since, log start), now]` in WALL-CLOCK hours (§3.5): the log lines are
+     * counted over the whole period, charger time included, so dividing them by the hours on battery overstated the rate.
+     * No start time from Android ([sinceMillis] null) gives no rate and no reason.
+     */
+    private fun starts(counts: LogCounts?, sinceMillis: Long?, nowMs: Long): String? {
+        val n = counts?.let { maxOf(it.launchAttempts, it.relaunches) } ?: return null
+        val hours = wallHours(counts, sinceMillis, nowMs) ?: return null
+        return if (n > STARTS_HIGH_PER_HOUR * hours) startsText(n, hours) else null
     }
 
-    private fun cpu(use: BatteryUse, hours: Double): String? {
+    private fun startsLine(counts: LogCounts, sinceMillis: Long?, nowMs: Long): String {
+        val n = maxOf(counts.launchAttempts, counts.relaunches)
+        val hours = wallHours(counts, sinceMillis, nowMs)
+            ?: return "$n recorder start attempts in the log (no rate: Android gave no start time for the period)."
+        return startsText(n, hours) + "."
+    }
+
+    private fun startsText(n: Int, hours: Double) =
+        "$n recorder start attempts in ${"%.1f".format(Locale.US, hours)} h of log (wall clock, charger time included)"
+
+    /** The wall-clock hours from the later of the period's start and the log's first line to [nowMs]; null when unknown or empty. */
+    private fun wallHours(counts: LogCounts, sinceMillis: Long?, nowMs: Long): Double? {
+        val since = sinceMillis ?: return null
+        val from = maxOf(since, counts.logStartMillis ?: since)
+        return (nowMs - from).takeIf { it > 0 }?.let { it.toDouble() / HOUR_MS }
+    }
+
+    private fun cpu(use: BatteryUse, hours: Double, withShell: Boolean): String? {
         val app = use.app?.cpuMs ?: 0
-        val shell = use.shell?.cpuMs ?: 0
+        val shell = if (withShell) use.shell?.cpuMs ?: 0 else 0
         if (app + shell <= CPU_HIGH_MS_PER_HOUR * hours) return null
+        if (!withShell) return "CPU ${duration(app)} in ${duration(use.onBatteryMs)} on battery"
         return "CPU ${duration(app + shell)} in ${duration(use.onBatteryMs)} on battery " +
             "(app ${duration(app)}, shell ${duration(shell)}; $SHELL_CAVEAT)"
     }
 
-    private fun wake(use: BatteryUse): String? {
-        val held = (use.app?.partialWakeLockMs ?: 0) + (use.shell?.partialWakeLockMs ?: 0)
+    private fun wake(use: BatteryUse, withShell: Boolean): String? {
+        val held = (use.app?.partialWakeLockMs ?: 0) + if (withShell) use.shell?.partialWakeLockMs ?: 0 else 0
         if (held <= WAKE_HIGH_FRACTION * use.onBatteryMs) return null
-        return "wake locks held ${duration(held)} (${held * PERCENT / use.onBatteryMs}% of the time on battery; $SHELL_CAVEAT)"
+        val caveat = if (withShell) "; $SHELL_CAVEAT" else ""
+        return "wake locks held ${duration(held)} (${held * PERCENT / use.onBatteryMs}% of the time on battery$caveat)"
     }
 
     private fun alarms(use: BatteryUse, hours: Double): String? {
@@ -129,12 +186,13 @@ object BatteryUseReport {
         return if (alarms > ALARMS_HIGH_PER_HOUR * hours) "$alarms wake-up alarms" else null
     }
 
-    private fun power(use: BatteryUse): String? {
+    private fun power(use: BatteryUse, withShell: Boolean): String? {
         val total = use.computedDrainMah?.takeIf { it > 0 } ?: return null
-        val ours = (use.app?.powerMah ?: 0.0) + (use.shell?.powerMah ?: 0.0)
+        val ours = (use.app?.powerMah ?: 0.0) + if (withShell) use.shell?.powerMah ?: 0.0 else 0.0
         if (ours < POWER_SHARE_HIGH * total) return null
+        val caveat = if (withShell) "; $SHELL_CAVEAT" else ""
         return "estimated ${"%.0f".format(Locale.US, ours)} mAh of Android's ${"%.0f".format(Locale.US, total)} mAh estimate " +
-            "(${(ours * PERCENT / total).toInt()}%; $SHELL_CAVEAT)"
+            "(${(ours * PERCENT / total).toInt()}%$caveat)"
     }
 
     private fun period(use: BatteryUse, zone: TimeZone): String = buildString {

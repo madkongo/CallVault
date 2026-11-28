@@ -73,10 +73,11 @@ object DiagnosticDumps {
         "logcat_size" -> arrayOf(LOGCAT, "-g")
         "logcat_grow" -> arrayOf(LOGCAT, "-b", "main", "-G", "8M")
         "logcat_restore" -> arg?.takeIf { SIZE.matches(it) }?.let { arrayOf(LOGCAT, "-b", "main", "-G", it) }
-        "logcat_dump" -> arrayOf(LOGCAT, "-b", "main", "-b", "system", "-d", "-v", "threadtime")
+        "logcat_dump" -> arrayOf(LOGCAT, "-b", "main", "-b", "system", "-d", "-v", "threadtime", "-v", "uid")
         // The same log, cut down in this process to what is about the app (see runLogcatOurs). Plain logcat, no
         // shell: the caller's argument says who the app is and is parsed here as digits, never put on a command line.
-        LOGCAT_OURS -> arrayOf(LOGCAT, "-b", "main", "-b", "system", "-d", "-v", "threadtime")
+        // G12-B (design §3.9): `-v uid` puts each line's uid in front of its pid, so "ours" is decided by uid, never pid.
+        LOGCAT_OURS -> arrayOf(LOGCAT, "-b", "main", "-b", "system", "-d", "-v", "threadtime", "-v", "uid")
         // The debugging/USB lines of the log from a given moment on, for USB debugging going off
         // (UsbDebuggingRestorer). Filtered and capped here: everything since the moment ran past the binder's
         // 1 MB limit on the OP9 ("Transaction failed on small parcel"). The argument only reaches the shell after
@@ -238,9 +239,9 @@ object DiagnosticDumps {
      * [logcat] is the binary to run: an absolute path in the daemon, plain `logcat` over the app's ADB shell.
      */
     fun lifecycleScript(logcat: String): String =
-        "{ $logcat -b crash -d -v threadtime | tail -n 400; " +
-            "$logcat -b system -b events -d -v threadtime | grep -F 'com.baba.callvault' | tail -n 1200; " +
-            "$logcat -b system -d -v threadtime " +
+        "{ $logcat -b crash -d -v threadtime -v uid | tail -n 400; " +
+            "$logcat -b system -b events -d -v threadtime -v uid | grep -F 'com.baba.callvault' | tail -n 1200; " +
+            "$logcat -b system -d -v threadtime -v uid " +
             "| grep -E -A 20 'Error showing notification for service|invalid (channel for )?service notification|Bad notification' " +
             "| grep -v '^--\$' | tail -n 200; }"
 

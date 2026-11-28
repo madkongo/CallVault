@@ -105,7 +105,7 @@ class TranscriptionWorker(
             journal("transcription run CANCELLED after ${(SystemClock.elapsedRealtime() - started) / 1000}s (stopReason=${workerStopReason()})")
             throw e
         } catch (t: Throwable) {
-            journal("transcription run CRASHED after ${(SystemClock.elapsedRealtime() - started) / 1000}s: ${t.javaClass.simpleName}: ${t.message}")
+            journal("transcription run CRASHED after ${(SystemClock.elapsedRealtime() - started) / 1000}s: ${t.javaClass.simpleName}")
             throw t
         } finally {
             TranscriptionRunGate.leave(kind, id)

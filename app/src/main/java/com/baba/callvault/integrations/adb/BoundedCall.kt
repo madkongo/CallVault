@@ -87,7 +87,7 @@ internal object BoundedCall {
                 result.set(if (value == null) BoundedResult.NoValue else BoundedResult.Done(value))
             } catch (t: Throwable) {
                 result.set(BoundedResult.Threw(t))
-                runCatching { log("$name threw ${t.javaClass.name}: ${t.message}") }
+                runCatching { log("$name threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(t)}") }
             } finally {
                 inFlight.remove(name)
                 busyLoggedAt.remove(name) // round 3 (Kotlin L4): per-publish names would otherwise grow the map for ever
@@ -97,7 +97,7 @@ internal object BoundedCall {
             worker.start()
         } catch (t: Throwable) {
             inFlight.remove(name)
-            runCatching { log("$name could not start a thread: ${t.javaClass.name}: ${t.message}") }
+            runCatching { log("$name could not start a thread: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(t)}") }
             return BoundedResult.Threw(t)
         }
         try {

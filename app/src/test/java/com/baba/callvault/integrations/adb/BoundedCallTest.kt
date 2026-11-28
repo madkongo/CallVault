@@ -56,8 +56,9 @@ class BoundedCallTest {
         BoundedCall.run<String>("t-log", 2_000, log) { throw IllegalStateException("kaboom") }
         BoundedCall.run<String>("t-log-err", 2_000, log) { throw NoClassDefFoundError("gone") }
         val all = synchronized(lines) { lines.joinToString("\n") }
-        assertTrue(all, all.contains("IllegalStateException") && all.contains("kaboom"))
-        assertTrue(all, all.contains("NoClassDefFoundError") && all.contains("gone"))
+        // G12-B r4: the class and where in our code, never the message (the line reaches TransportTimeline).
+        assertTrue(all, all.contains("IllegalStateException (at ") && !all.contains("kaboom"))
+        assertTrue(all, all.contains("NoClassDefFoundError (") && !all.contains("gone"))
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.userdata.UserDataReconciler
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.transcripts.TranscriptRekey
@@ -61,7 +62,6 @@ object DeviceFolderRescan {
     }
 
     private const val TAG = "CV:FolderRescan"
-    private const val LOG_NAME_CHARS = 60
 
     /** How recent a copy may be and still be left alone: long enough for a finishing call to be published. */
     private const val SETTLE_MS = 2 * 60 * 1000L
@@ -177,7 +177,7 @@ object DeviceFolderRescan {
             if (offers.isNotEmpty()) ForgottenAttachNotifier.offer(context, offers)
             ForgottenRecordings.reportLine(context)?.let { DriveCopyJournal.record(context, "forgotten calls: $it") }
             plan.ambiguousUris.forEach {
-                journal(context, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${it.substringAfterLast('/')}")
+                journal(context, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${CallEndLog.safeName(Uri.decode(it).substringAfterLast('/'))}")
             }
             journal(
                 context,
@@ -216,7 +216,7 @@ object DeviceFolderRescan {
             if (entry != null && ForgottenRecordings.park(context, entry) == null && TranscriptRekey.hasData(context, entry.displayName)) {
                 // The data is still under the name and could not be set aside: forgetting the row now would leave it where a new
                 // file of that name could pick it up. The row stays; the next rescan tries again.
-                journal(context, "a missing call's data could not be set aside; its row is kept for the next rescan: '${entry.displayName.take(LOG_NAME_CHARS)}'")
+                journal(context, "a missing call's data could not be set aside; its row is kept for the next rescan: ${CallEndLog.safeName(entry.displayName)}")
                 return@forEach
             }
             RecordingCatalog.removeCopyByUri(context, uri.toUri(), reason = null)
@@ -237,17 +237,17 @@ object DeviceFolderRescan {
     ): RenameResult {
         val from = rename.from.displayName
         val to = rename.to.name
-        val shownFrom = from.take(LOG_NAME_CHARS)
+        val shownFrom = CallEndLog.safeName(from)
         if (TranscriptionInFlight.isAmong(listOf(from, to))) {
-            journal(context, "A renamed recording is being transcribed; it is re-linked at a later rescan: '$shownFrom'")
+            journal(context, "A renamed recording is being transcribed; it is re-linked at a later rescan: $shownFrom")
             return RenameResult.DEFERRED
         }
         if (RecordingCatalog.contains(context, from) != true) {
-            journal(context, "No catalog row for the old name of a renamed recording; nothing re-linked: '$shownFrom'")
+            journal(context, "No catalog row for the old name of a renamed recording; nothing re-linked: $shownFrom")
             return RenameResult.NOT_LINKED
         }
         if (!TranscriptRekey.rename(context, from, to)) {
-            journal(context, "The data of a renamed recording could not be moved; nothing re-linked: '$shownFrom'")
+            journal(context, "The data of a renamed recording could not be moved; nothing re-linked: $shownFrom")
             return RenameResult.NOT_LINKED
         }
         val moved = runCatchingSuspend {
@@ -255,7 +255,7 @@ object DeviceFolderRescan {
         }.getOrDefault(false)
         if (!moved) {
             val back = TranscriptRekey.rename(context, to, from)
-            journal(context, "The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): '$shownFrom'")
+            journal(context, "The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): $shownFrom")
             return RenameResult.NOT_LINKED
         }
         // What else is keyed by the name. Each is best effort and logged; the call itself is already re-linked.
@@ -280,7 +280,7 @@ object DeviceFolderRescan {
                 .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }
         }
         val sidecars = runCatchingSuspend { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
-        journal(context, "Re-linked a renamed recording: '$shownFrom' is now '${to.take(LOG_NAME_CHARS)}' ($sidecars sidecar(s) renamed)")
+        journal(context, "Re-linked a renamed recording: $shownFrom is now ${CallEndLog.safeName(to)} ($sidecars sidecar(s) renamed)")
         return RenameResult.RELINKED
     }
 

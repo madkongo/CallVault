@@ -71,7 +71,10 @@ class DriveCopyReplyMatchingTest {
         val read = DriveCopyProtocol.readCopyReply(copyReplyFor("other.ogg"), expectedName = "mine.ogg")
 
         assertTrue(read.result is SafHelper.CopyResult.Failed)
-        assertTrue((read.result as SafHelper.CopyResult.Failed).reason.contains("other.ogg"))
+        val reason = (read.result as SafHelper.CopyResult.Failed).reason
+        assertTrue(reason, reason.contains("the copier's reply was for"))
+        // G12-B: the reason reaches the always-on Drive journal, so it names the recordings by stamp only.
+        assertFalse(reason, reason.contains("other.ogg") || reason.contains("mine.ogg"))
         assertEquals(-1L, read.driveSize) // no length to verify a delete against
     }
 
