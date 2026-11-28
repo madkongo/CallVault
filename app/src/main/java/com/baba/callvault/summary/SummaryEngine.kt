@@ -123,8 +123,10 @@ object SummaryEngine {
             if (token.isInterrupted) return ""
             warnIfGrammarWouldBeIgnored(grammar)
             // Wrapped in the model's own chat template, or the Gemma <|turn> fallback (#272); the mode is counted for the end line.
-            val applied = if (template != null) LlamaNative.applyChatTemplate(ptr, prompt) else null
-            val (wrapped, mode) = LlamaTemplate.wrap(applied, template, prompt)
+            // The prompt carries the transcript: no control-token string in it may act as one (review G10-D r1).
+            val text = LlamaTemplate.neutralise(prompt)
+            val applied = if (template != null) LlamaNative.applyChatTemplate(ptr, text) else null
+            val (wrapped, mode) = LlamaTemplate.wrap(applied, template, text)
             templates?.count(mode)
             val raw = LlamaNative.generate(ptr, wrapped, maxTokens, threads, grammar)
             if (token.isInterrupted) AppLogger.i(TAG, "A summary run was stopped before it finished")

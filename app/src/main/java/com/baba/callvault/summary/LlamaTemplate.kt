@@ -30,6 +30,23 @@ object LlamaTemplate {
 
     private const val TURN_MARK = "<|turn>"
 
+    /**
+     * Control-token strings a transcript could carry (a hand-crafted one, or a model that echoed one), neutralised before the
+     * prompt is wrapped: the tokeniser parses specials, so a literal `<turn|>` in the text would end the user turn early
+     * (review G10-D r1, cpp L4). A zero-width space after the `<` keeps the text readable and stops the match.
+     */
+    private val CONTROL_STRINGS = listOf(
+        "<|turn>", "<turn|>", "<start_of_turn>", "<end_of_turn>", "<bos>", "<eos>", "<pad>",
+        "<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|begin_of_text|>", "<|eot_id|>",
+    )
+
+    private const val ZERO_WIDTH_SPACE = "\u200B"
+
+    /** [text] with every control-token string broken, so it can only ever be read as text. */
+    fun neutralise(text: String): String = CONTROL_STRINGS.fold(text) { acc, token ->
+        if (token in acc) acc.replace(token, "<" + ZERO_WIDTH_SPACE + token.substring(1)) else acc
+    }
+
     /** The prompt to generate from, and how it was built. [applied] is llama.cpp's own result, null when it could not. */
     fun wrap(applied: String?, template: String?, prompt: String): Pair<String, Mode> = when {
         applied != null -> applied to Mode.APPLIED

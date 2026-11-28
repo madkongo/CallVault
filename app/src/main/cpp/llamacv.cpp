@@ -22,6 +22,7 @@
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -182,27 +183,45 @@ Java_com_baba_callvault_summary_LlamaNative_chatTemplate(JNIEnv *env, jobject /*
     return env->NewStringUTF(to_modified_utf8(tmpl).c_str());
 }
 
+// The chars of one jstring, released exactly once on every exit, a throw included (review G10-D r1, cpp L1). A null jstring
+// or a failed Get leaves chars null.
+struct JStringChars {
+    JNIEnv *env;
+    jstring str;
+    const char *chars;
+    JStringChars(JNIEnv *e, jstring s) : env(e), str(s), chars(s != nullptr ? e->GetStringUTFChars(s, nullptr) : nullptr) {}
+    ~JStringChars() { if (chars != nullptr) env->ReleaseStringUTFChars(str, chars); }
+    JStringChars(const JStringChars &) = delete;
+    JStringChars &operator=(const JStringChars &) = delete;
+};
+
 // [prompt] wrapped by llama.cpp's own chat-template engine as one user turn with the assistant turn opened, or null when the
 // model has no template or llama.cpp does not recognise it (written <= 0): Kotlin then decides the fallback (#272).
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_baba_callvault_summary_LlamaNative_applyChatTemplate(JNIEnv *env, jobject /* this */, jlong ptr, jstring prompt) {
-    if (ptr == 0) return nullptr;
+    if (ptr == 0 || prompt == nullptr) return nullptr;
     const char *tmpl = llama_model_chat_template(reinterpret_cast<llama_model *>(ptr), nullptr);
     if (tmpl == nullptr) return nullptr;
-    const char *c_prompt = env->GetStringUTFChars(prompt, nullptr);
-    if (c_prompt == nullptr) return nullptr;
-    llama_chat_message msg{"user", c_prompt};
+    std::string out;
+    int32_t written = 0;
+    try {
+        JStringChars c_prompt(env, prompt);
+        if (c_prompt.chars == nullptr) return nullptr;
+        llama_chat_message msg{"user", c_prompt.chars};
     // Twice the input is upstream's recommended allocation; the template adds only control tags. Upstream's contract: a
     // result larger than the buffer is the size needed, so it is applied once more into a buffer of that size.
-    std::vector<char> buf(strlen(c_prompt) * 2 + 1024);
-    int32_t written = llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
-    if (written > (int32_t) buf.size()) {
-        buf.resize((size_t) written);
+        std::vector<char> buf(strlen(c_prompt.chars) * 2 + 1024);
         written = llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
+        if (written > (int32_t) buf.size()) {
+            buf.resize((size_t) written);
+            written = llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
+        }
+        if (written > 0 && written <= (int32_t) buf.size()) out.assign(buf.data(), (size_t) written);
+    } catch (const std::exception &) {
+        // Never across the JNI boundary: the bare prompt (Kotlin's fallback) is the answer to an allocation failure.
+        LOGW("chat template could not be applied (allocation)");
+        return nullptr;
     }
-    std::string out;
-    if (written > 0 && written <= (int32_t) buf.size()) out.assign(buf.data(), (size_t) written);
-    env->ReleaseStringUTFChars(prompt, c_prompt);
     if (out.empty()) {
         LOGW("chat template not applied (%d)", written);
         return nullptr;
@@ -225,12 +244,15 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
     auto *model = reinterpret_cast<llama_model *>(ptr);
     const llama_vocab *vocab = llama_model_get_vocab(model);
 
-    const char *c_prompt = env->GetStringUTFChars(prompt, nullptr);
-    if (c_prompt == nullptr) return env->NewStringUTF("");
-
-    // The prompt arrives already wrapped in the model's chat template: Kotlin builds it from applyChatTemplate below, with the
+    if (prompt == nullptr) return env->NewStringUTF("");
+    // The prompt arrives already wrapped in the model's chat template: Kotlin builds it from applyChatTemplate above, with the
     // Gemma <|turn> fallback when llama.cpp does not know the template (#272, G10 §6.5), and counts which one it used.
-    std::string templated(c_prompt);
+    std::string templated;
+    {
+        JStringChars c_prompt(env, prompt);
+        if (c_prompt.chars == nullptr) return env->NewStringUTF("");
+        templated.assign(c_prompt.chars);
+    }
 
     const char *text = templated.c_str();
     const auto prompt_len = (int32_t) templated.size();
@@ -239,7 +261,6 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
     std::vector<llama_token> tokens(n_prompt);
     const bool tokenised =
             llama_tokenize(vocab, text, prompt_len, tokens.data(), (int32_t) tokens.size(), true, true) >= 0;
-    env->ReleaseStringUTFChars(prompt, c_prompt);
 
     if (!tokenised) {
         LOGW("could not tokenise the prompt");
