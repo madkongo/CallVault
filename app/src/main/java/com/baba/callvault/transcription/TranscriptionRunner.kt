@@ -124,6 +124,12 @@ class TranscriptionRunner(
     internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
+    /** The FAILED mark of a tap that found the call only in Drive (G10-F r2). A test seam, so a failing write can be shown. */
+    @androidx.annotation.VisibleForTesting
+    internal var driveOnlyMark: suspend (String, String, String?) -> Unit = { name, modelId, language ->
+        mark(name, TranscriptState.FAILED, modelId, language, RunnerSkipLines.FAILED_DRIVE_ONLY)
+    }
+
     /** The catalog row a run decodes from: no row inside a success, a failure when the catalog cannot be read. A test seam. */
     @androidx.annotation.VisibleForTesting
     internal var catalogRow: suspend (String) -> Result<com.baba.callvault.data.recordings.db.RecordingEntry?> =
@@ -278,7 +284,11 @@ class TranscriptionRunner(
             // it instead); an unattended run only skips. A redo keeps its old transcript and says so.
             if (row != null && token.kind == RunKind.TAP) {
                 withContext(NonCancellable) {
-                    if (!previousKept) mark(displayName, TranscriptState.FAILED, modelId, language, RunnerSkipLines.FAILED_DRIVE_ONLY)
+                    // Guarded (r3 L4): a failed write still tells the user; the row then keeps what it had.
+                    if (!previousKept) runCatchingSuspend { driveOnlyMark(displayName, modelId, language) }.onFailure {
+                        val failureClass = it.javaClass.simpleName
+                        CallEndLog.record(context, "transcription: the Drive-only failure could not be stored ($failureClass) (${CallEndLog.safeName(displayName)})")
+                    }
                     announce(displayName, if (previousKept) TranscriptNotice.Outcome.FailedPreviousKept else TranscriptNotice.Outcome.Failed)
                 }
             }
