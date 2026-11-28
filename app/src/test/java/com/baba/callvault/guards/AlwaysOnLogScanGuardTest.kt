@@ -22,8 +22,8 @@ import org.junit.Test
 class AlwaysOnLogScanGuardTest {
 
     private companion object {
-        /** The per-site allowlist ratchet when round 3 switched it on (418 sites); BabApps #484 brings it to 0. */
-        const val ALLOWLIST_CEILING = 418
+        /** The per-site ratchet after round 4 derived the forwarders and scanned their callers (714 sites); BabApps #484 brings it to 0. */
+        const val ALLOWLIST_CEILING = 714
 
         /**
          * The always-on sinks. `journal(` and `timeline(` are local wrappers (every one in the app forwards to
@@ -117,23 +117,145 @@ class AlwaysOnLogScanGuardTest {
 
         fun scan(src: String): List<Hit> = sites(src).map { Hit(it.line, it.text) }
 
-        fun sites(src: String): List<Site> {
+        /**
+         * Round 4 (review R3-M2): the always-on FORWARDERS, derived mechanically and transitively. A function (a local or
+         * private `log`, an interface `record` override, an object's `trace`) whose `String` parameter flows into a sink
+         * call is itself a sink, by name: unqualified calls in its file, `Owner.name(` anywhere, and `x.name(` in a file
+         * that declares the abstract interface method it overrides. A lambda passed as `name = { … sink(…, it) }` makes
+         * `name(` a sink in the files that declare a `name: (String) -> Unit` parameter. Inside a forwarder its own
+         * parameters are safe: every call to it is scanned.
+         */
+        class Sinks(
+            val local: Map<String, Set<String>>,
+            val qualified: Set<String>,
+            val anyReceiver: Map<String, Set<String>>,
+            val lambdaNames: Set<String> = emptySet(),
+            /** For a derived forwarder name: the positions and names of the String parameters it forwards. */
+            val forwarded: Map<String, Pair<Set<Int>, Set<String>>> = emptyMap(),
+        ) {
+            fun regexFor(path: String?, extraLocal: Set<String>): Regex {
+                val names = (path?.let { local[it] }.orEmpty() + extraLocal)
+                val parts = mutableListOf(BASE_SINKS)
+                if (names.isNotEmpty()) parts += """(?<![\w.])(?:${names.joinToString("|") { Regex.escape(it) }})"""
+                if (qualified.isNotEmpty()) parts += """\b(?:${qualified.joinToString("|") { Regex.escape(it) }})"""
+                path?.let { anyReceiver[it] }?.takeIf { it.isNotEmpty() }?.let { parts += """\b\w+\.(?:${it.joinToString("|") { n -> Regex.escape(n) }})""" }
+                return Regex("""(?<!fun )(?:${parts.joinToString("|")})\s*\(""")
+            }
+        }
+
+        private const val BASE_SINKS =
+            """\b(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
+
+        val derived: Sinks by lazy { derive(GuardKit.mainSources()) }
+
+        /** The forwarders of [sources] (path to text), to a fixed point. */
+        fun derive(sources: List<Pair<String, String>>): Sinks {
+            val cleaned = sources.map { (p, s) -> Triple(p, GuardKit.clean(s), s) }
+            val fnsOf = cleaned.associate { (p, cl, _) -> p to GuardKit.functions(cl) }
+            val local = HashMap<String, MutableSet<String>>()
+            val qualified = HashSet<String>()
+            val overrides = HashSet<String>()
+            val lambdaNames = HashSet<String>()
+            val forwarded = HashMap<String, Pair<MutableSet<Int>, MutableSet<String>>>()
+            var changed = true
+            var rounds = 0
+            while (changed && rounds < MAX_ROUNDS) {
+                changed = false
+                rounds++
+                val sinks = Sinks(local, qualified, anyReceiverFor(cleaned, overrides))
+                for ((path, cl, _) in cleaned) {
+                    // AppLogger is the debug log; its feed into SetupJournal keeps only SetupJournalPolicy's tags. Deriving
+                    // through it would make every AppLogger call a sink: a known scope limit (review R3-L3), not followed.
+                    if (path == APP_LOGGER) continue
+                    val re = sinks.regexFor(path, emptySet())
+                    for (fn in fnsOf.getValue(path)) {
+                        val params = paramsOf(cl.code, fn).keys.toList()
+                        val strings = paramsOf(cl.code, fn).filterValues { it == "String" }.keys
+                        if (strings.isEmpty()) continue
+                        val body = cl.code.substring(fn.bodyStart, minOf(cl.code.length, fn.bodyEnd + 1))
+                        val masked = cl.masked.substring(fn.bodyStart, minOf(cl.masked.length, fn.bodyEnd + 1))
+                        val flowing = strings.filter { p ->
+                            re.findAll(masked).any { m ->
+                                val close = GuardKit.matching(masked, m.range.last)
+                                close > 0 && Regex("""(?<![\w.])${Regex.escape(p)}(?!\w)""").containsMatchIn(body.substring(m.range.last, close))
+                            }
+                        }
+                        if (flowing.isEmpty()) continue
+                        val entry = forwarded.getOrPut(fn.name) { HashSet<Int>() to HashSet() }
+                        flowing.forEach { p -> entry.first.add(params.indexOf(p)); entry.second.add(p) }
+                        if (local.getOrPut(path) { HashSet() }.add(fn.name)) changed = true
+                        ownerOf(cl, fn.bodyStart)?.let { if (qualified.add("$it.${fn.name}")) changed = true }
+                        if (fn.modifiers.contains("override") && overrides.add(fn.name)) changed = true
+                    }
+                    // `name = { … sink(…, it|line) }`: a log lambda handed to a parameter named `name`.
+                    for (lm in Regex("""\b(\w+)\s*=\s*\{""").findAll(cl.masked)) {
+                        val open = lm.range.last
+                        val close = GuardKit.matching(cl.masked, open)
+                        if (close < 0) continue
+                        val inner = cl.masked.substring(open, close)
+                        if (re.containsMatchIn(inner) && lambdaNames.add(lm.groupValues[1])) changed = true
+                    }
+                    for (n in lambdaNames) {
+                        if (Regex("""\b${Regex.escape(n)}\s*:\s*(?:suspend\s*)?\(String\)\s*->\s*Unit""").containsMatchIn(cl.code) &&
+                            local.getOrPut(path) { HashSet() }.add(n)
+                        ) changed = true
+                    }
+                }
+            }
+            return Sinks(local, qualified, anyReceiverFor(cleaned, overrides), lambdaNames, forwarded)
+        }
+
+        /** For each file declaring an abstract `fun name(…: String)` that a forwarding override implements: those names. */
+        private fun anyReceiverFor(cleaned: List<Triple<String, Cleaned, String>>, overrides: Set<String>): Map<String, Set<String>> =
+            cleaned.associate { (p, cl, _) ->
+                p to overrides.filter { n -> Regex("""(?<!override )\bfun\s+${Regex.escape(n)}\s*\([^)]*:\s*String\)\s*(?:\n|$|;)""", RegexOption.MULTILINE).containsMatchIn(cl.masked) }.toSet()
+            }.filterValues { it.isNotEmpty() }
+
+        /** The object or class a declaration at [at] belongs to (the nearest one opened before it and still open). */
+        private fun ownerOf(cl: Cleaned, at: Int): String? {
+            return Regex("""\b(?:object|class)\s+(\w+)[^{]*\{""").findAll(cl.masked.substring(0, at)).lastOrNull { m ->
+                val open = cl.masked.indexOf('{', m.range.first)
+                open >= 0 && GuardKit.matching(cl.masked, open).let { it < 0 || it > at }
+            }?.groupValues?.get(1)
+        }
+
+        private const val MAX_ROUNDS = 6
+        private const val APP_LOGGER = "utils/AppLogger.kt"
+
+        fun sites(src: String, path: String? = null): List<Site> {
             val cl = GuardKit.clean(src)
             val fns = GuardKit.functions(cl)
             val known = enums + Regex("""\benum class (\w+)""").findAll(src).map { it.groupValues[1] }
+            // A sample with no path derives its own forwarders; a main source uses the derivation over all sources.
+            val sinks = if (path == null) derive(listOf("sample.kt" to src)) else derived
+            val re = sinks.regexFor(path ?: "sample.kt", emptySet())
+            val forwarders = sinks.local[path ?: "sample.kt"].orEmpty()
             val out = mutableListOf<Site>()
-            for (m in sink.findAll(cl.masked)) {
+            for (m in re.findAll(cl.masked)) {
                 val open = m.range.last
                 val close = GuardKit.matching(cl.masked, open)
                 if (close < 0) continue
                 val fn = fns.filter { open in it.bodyStart..it.bodyEnd }.minByOrNull { it.bodyEnd - it.bodyStart }
-                val ctx = Ctx(cl.code, fn, known, wrapperParams(cl, fn))
+                val ctx = Ctx(cl.code, fn, known, wrapperParams(cl, fn, forwarders) + lambdaParams(cl, open, sinks.lambdaNames))
                 val args = splitTop(cl.masked.substring(open + 1, close), ",")
+                // A derived forwarder: only the arguments in the positions (or names) of the parameters it forwards.
+                val callee = Regex("""(\w+)\s*\($""").find(m.value)?.groupValues?.get(1)
+                val only = callee?.let { c -> sinks.forwarded[c].takeIf { !BASE_NAME.matches(m.value) } }
                 for ((k, r) in args.withIndex()) {
                     val start = open + 1 + r.first
-                    val expr = cl.code.substring(start, open + 1 + r.last + 1).trim()
+                    var expr = cl.code.substring(start, open + 1 + r.last + 1).trim()
+                    if (only != null) {
+                        val named = namedArg.find(expr)?.let { expr.substringBefore('=').trim() }
+                        if (named != null) { if (named !in only.second) continue else { expr = expr.substringAfter('=').trim(); if (!safe(expr, ctx, 0)) { val hit = cl.hit(start); out += Site(hit.line, hit.text, expr.replace(Regex("""\s+"""), " ")) }; continue } }
+                        else if (k !in only.first) continue
+                    }
                     if (k == 0 && args.size > 1 && contextArg.matches(expr)) continue
-                    if (namedArg.containsMatchIn(expr) && expr.startsWith("fromCopier")) continue
+                    // A named argument: only a text-like one carries a line (`always = true`, `gate = g` do not).
+                    namedArg.find(expr)?.let { na ->
+                        val name = expr.substringBefore('=').trim()
+                        if (name !in TEXT_ARGS) continue
+                        expr = expr.substring(na.range.last + 1).trim()
+                    }
                     if (!safe(expr, ctx, 0)) {
                         val at = start + (cl.code.substring(start).length - cl.code.substring(start).trimStart().length)
                         val hit = cl.hit(at)
@@ -144,9 +266,30 @@ class AlwaysOnLogScanGuardTest {
             return out
         }
 
-        /** Inside a `journal` or `timeline` wrapper, its own parameters: every call to the wrapper is scanned itself. */
-        private fun wrapperParams(cl: Cleaned, fn: Fn?): Set<String> {
-            if (fn == null || (fn.name != "journal" && fn.name != "timeline")) return emptySet()
+        /**
+         * Inside a log lambda handed to a forwarding parameter (`log = { CallEndLog.record(ctx, it) }`), the lambda's own
+         * parameter: every call of `log(` is scanned where the parameter is declared.
+         */
+        private fun lambdaParams(cl: Cleaned, at: Int, names: Set<String>): Set<String> {
+            val out = HashSet<String>()
+            for (lm in Regex("""\b(\w+)\s*=\s*\{""").findAll(cl.masked)) {
+                if (lm.groupValues[1] !in names || lm.range.first > at) continue
+                val open = lm.range.last
+                val close = GuardKit.matching(cl.masked, open)
+                if (close < at) continue
+                out += Regex("""^\{\s*(\w+)\s*->""").find(cl.code.substring(open))?.groupValues?.get(1) ?: "it"
+            }
+            return out
+        }
+
+        /** A call of one of the fixed sinks (all its arguments are scanned). */
+        private val BASE_NAME = Regex("""(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
+
+        private val TEXT_ARGS = setOf("line", "text", "message", "msg", "detail", "why", "what", "reason", "note")
+
+        /** Inside a forwarder (`journal`, `timeline`, or a derived one), its own parameters: every call to it is scanned. */
+        private fun wrapperParams(cl: Cleaned, fn: Fn?, forwarders: Set<String>): Set<String> {
+            if (fn == null || (fn.name != "journal" && fn.name != "timeline" && fn.name !in forwarders)) return emptySet()
             return paramsOf(cl.code, fn).keys
         }
 
@@ -162,15 +305,21 @@ class AlwaysOnLogScanGuardTest {
             val e = stripParens(raw.trim())
             if (e.isEmpty()) return false
             if (e in SAFE_LOG_VALUES) return true
+            if (e in ctx.wrapperParams) return true
             if (badName.matches(e) || badAnywhere.containsMatchIn(e)) return false
             if (numberLiteral.matches(e) || e == "true" || e == "false" || e == "null") return true
+            // An enum constant: `Reason.TOO_SHORT`, `VoipOutcome.Reason.NO_AUDIO` (a segment is one of the app's enums).
+            Regex("""^(?:[A-Za-z_]\w*\.)+([A-Z][A-Z0-9_]*)$""").matchEntire(e)?.let { mm ->
+                if (e.split('.').dropLast(1).any { it in ctx.enums }) return true
+            }
             val m = GuardKit.clean(e).masked
             splitTopOp(e, m, " ?: ")?.let { parts -> return parts.all { safe(it, ctx, depth + 1) } }
             ifElse(e, m)?.let { (a, b) -> return safe(a, ctx, depth + 1) && safe(b, ctx, depth + 1) }
             if (e.startsWith("when") || e.startsWith("try") || m.contains("->") || m.contains("{")) return false
             if (booleanOps.any { topLevelIndex(m, it) >= 0 } || (e.startsWith("!") && !e.startsWith("!!"))) return true
             splitTopOp(e, m, " + ")?.let { parts -> return parts.all { safe(it, ctx, depth + 1) } }
-            if (numberOps.any { topLevelIndex(m, it) >= 0 }) return true
+            // Round 4 (R3-M1): `-`, `*`, `/`, `%` are a number only when every operand is one (`Set - Set`, `Path / name` are not).
+            for (op in numberOps) splitTopOp(e, m, op)?.let { parts -> return parts.all { numeric(it, ctx, depth + 1) } }
             if (e.startsWith("\"")) return isWholeString(m) && interpolationsOf(e).all { safe(it, ctx, depth + 1) }
             if (e in safeExact) return true
             if (safeWholeCall.containsMatchIn(e) && isOneCall(m)) return true
@@ -183,7 +332,7 @@ class AlwaysOnLogScanGuardTest {
                     return safe(receiver, ctx, depth + 1) && formatArgs(selector).all { safe(it, ctx, depth + 1) }
                 }
                 if ((selector == "name" || selector == "ordinal") && identifier.matches(receiver)) return typeOf(receiver, ctx)?.let { it in ctx.enums } == true
-                if (identifier.matches(selector) && Regex("""^[A-Za-z_][\w.?]*$""").matches(receiver)) return typedSafe(selector, ctx, fileOnly = true)
+                if (identifier.matches(selector) && identifier.matches(receiver)) return receiverPropertySafe(receiver, selector, ctx)
                 return false
             }
             if (e.startsWith("String.format(") && isOneCall(m)) {
@@ -197,33 +346,108 @@ class AlwaysOnLogScanGuardTest {
             if (name in ctx.wrapperParams) return true
             val fn = ctx.fn
             if (fn != null) {
-                paramsOf(ctx.code, fn)[name]?.let { return isSafeType(it, ctx.enums) }
                 val body = ctx.code.substring(fn.bodyStart, minOf(ctx.code.length, fn.bodyEnd + 1))
-                val decl = Regex("""\b(?:val|var)\s+${Regex.escape(name)}\b\s*(?::\s*([\w.]+)\??)?\s*(=\s*(.*))?""").find(body)
+                // Round 4 (R3-M1): a lambda parameter of this name shadows the function's own: not proven.
+                if (Regex("""\{\s*\(?(?:[\w\s:,]*,\s*)?${Regex.escape(name)}\s*(?::\s*[\w.?]+\s*)?(?:,[\w\s:,]*)?\)?\s*->""").containsMatchIn(body)) return false
+                paramsOf(ctx.code, fn)[name]?.let { return isSafeType(it, ctx.enums) }
+                val decl = Regex("""\b(?:val|var)\s+${Regex.escape(name)}\b\s*(?::\s*([\w.]+)\??)?\s*(=\s*)?""").find(body)
                 if (decl != null) {
                     decl.groupValues[1].takeIf { it.isNotEmpty() }?.let { if (isSafeType(it, ctx.enums)) return true }
-                    val assigned = listOfNotNull(decl.groups[3]?.value) +
-                        Regex("""(?<![\w.])${Regex.escape(name)}\s*=(?!=)\s*(.*)""").findAll(body).map { it.groupValues[1] }.toList()
-                    if (assigned.isEmpty()) return false
-                    return assigned.all { a -> balanced(a) && safe(a.trim().removeSuffix(";"), ctx, depth + 1) }
+                    val values = mutableListOf<String>()
+                    if (decl.groups[2] != null) values += statementAt(body, decl.range.last + 1)
+                    // Every later assignment, `+=` and `-=` included, to the end of its STATEMENT (continuation lines too).
+                    for (asg in Regex("""(?<![\w.])${Regex.escape(name)}\s*([+-]?)=(?!=)\s*""").findAll(body)) {
+                        if (asg.range.first in decl.range) continue
+                        values += statementAt(body, asg.range.last + 1)
+                    }
+                    if (values.isEmpty()) return false
+                    return values.all { v -> balanced(v) && safe(v.trim().removeSuffix(";"), ctx, depth + 1) }
                 }
             }
-            return typedSafe(name, ctx, fileOnly = false)
+            return typedSafe(name, ctx)
         }
 
-        /** A property or constant of the file declared with a safe type or as a literal. */
-        private fun typedSafe(name: String, ctx: Ctx, fileOnly: Boolean): Boolean {
-            val typed = Regex("""\b(?:val|var)\s+${Regex.escape(name)}\s*:\s*([\w.]+)\??""").find(ctx.code)
-            if (typed != null) return isSafeType(typed.groupValues[1], ctx.enums)
+        /**
+         * The text of the statement starting at [from]: to the end of its line with brackets balanced, plus the next lines
+         * while they continue it (`?:`, `.`, `?.`, `+`, `-`, `&&`, `||`), so a next-line `?: name` or `.plus(name)` is read.
+         */
+        private fun statementAt(body: String, from: Int): String {
+            var end = from
+            var depth = 0
+            val masked = GuardKit.clean(body).masked
+            while (end < masked.length) {
+                val c = masked[end]
+                when (c) {
+                    '(', '[', '{' -> depth++
+                    ')', ']', '}' -> { if (depth == 0) break; depth-- }
+                    '\n' -> if (depth == 0) {
+                        val next = masked.substring(end + 1).trimStart(' ', '\t')
+                        if (CONTINUATION.none { next.startsWith(it) }) break
+                    }
+                }
+                end++
+            }
+            return body.substring(from, end).replace(Regex("""\s*\n\s*"""), " ")
+        }
+
+        private val CONTINUATION = listOf("?:", "?.", ".", "+", "-", "&&", "||")
+
+        /** A property or constant of the file: EVERY declaration of [name] in it has a safe type, or it is a literal constant. */
+        private fun typedSafe(name: String, ctx: Ctx): Boolean {
+            val typed = Regex("""\b(?:val|var)\s+${Regex.escape(name)}\s*:\s*([\w.]+)\??""").findAll(ctx.code).map { it.groupValues[1] }.toList()
+            val untyped = Regex("""\b(?:val|var)\s+${Regex.escape(name)}\s*=""").containsMatchIn(ctx.code.replace(Regex("""\bconst\s+val"""), "const"))
+            if (typed.isNotEmpty()) return !untyped && typed.all { isSafeType(it, ctx.enums) }
             val const = Regex("""\bconst\s+val\s+${Regex.escape(name)}\s*=\s*(.+)""").find(ctx.code)?.groupValues?.get(1)?.trim()
             if (const != null) return numberLiteral.matches(const) || Regex(""""[^"$]*"""").matches(const)
             return false
         }
 
+        /**
+         * `x.prop` by the RECEIVER's type (round 4, R3-M1 / S-L2): `x` declared (a parameter or local) as a class of this
+         * file whose own `val prop:` is a safe type. Anything else is not proven.
+         */
+        private fun receiverPropertySafe(receiver: String, prop: String, ctx: Ctx): Boolean {
+            val type = typeOf(receiver, ctx) ?: return false
+            val cl = GuardKit.clean(ctx.code)
+            val cls = Regex("""\b(?:data\s+)?class\s+${Regex.escape(type)}\b""").find(cl.masked) ?: return false
+            val open = cl.masked.indexOf('{', cls.range.last).takeIf { it >= 0 }
+            val headerEnd = open ?: ctx.code.length
+            val close = open?.let { GuardKit.matching(cl.masked, it) }?.takeIf { it > 0 } ?: headerEnd
+            val text = ctx.code.substring(cls.range.first, close)
+            val decl = Regex("""\b(?:val|var)\s+${Regex.escape(prop)}\s*:\s*([\w.]+)""").findAll(text).map { it.groupValues[1] }.toList()
+            return decl.isNotEmpty() && decl.all { isSafeType(it, ctx.enums) }
+        }
+
         private fun typeOf(name: String, ctx: Ctx): String? {
-            ctx.fn?.let { fn -> paramsOf(ctx.code, fn)[name]?.let { return it.substringAfterLast('.') } }
+            ctx.fn?.let { fn ->
+                paramsOf(ctx.code, fn)[name]?.let { return it.substringAfterLast('.') }
+                val body = ctx.code.substring(fn.bodyStart, minOf(ctx.code.length, fn.bodyEnd + 1))
+                Regex("""\b(?:val|var)\s+${Regex.escape(name)}\s*:\s*([\w.]+)""").find(body)?.let { return it.groupValues[1].substringAfterLast('.') }
+            }
             return Regex("""\b(?:val|var)\s+${Regex.escape(name)}\s*:\s*([\w.]+)""").find(ctx.code)?.groupValues?.get(1)?.substringAfterLast('.')
         }
+
+        /** Whether [raw] is provably a number: a literal, a clock or pid read, a count, a numeric name, or arithmetic of those. */
+        private fun numeric(raw: String, ctx: Ctx, depth: Int): Boolean {
+            if (depth > MAX_DEPTH) return false
+            val e = stripParens(raw.trim())
+            if (numberLiteral.matches(e) || e in safeExact || e == "runAttemptCount") return true
+            val m = GuardKit.clean(e).masked
+            for (op in numberOps + " + ") splitTopOp(e, m, op)?.let { parts -> return parts.all { numeric(it, ctx, depth + 1) } }
+            lastSelector(e, m)?.let { (_, sel) -> return sel in setOf("size", "length", "ordinal", "count()", "toInt()", "toLong()", "inWholeMilliseconds", "inWholeSeconds") }
+            if (identifier.matches(e)) {
+                typeOf(e, ctx)?.let { return it in NUMBERS }
+                // An untyped local or property: its initializer (and every assignment) must be a number.
+                val scope = ctx.fn?.let { ctx.code.substring(it.bodyStart, minOf(ctx.code.length, it.bodyEnd + 1)) }
+                for (text in listOfNotNull(scope, ctx.code)) {
+                    val decls = Regex("""\b(?:val|var)\s+${Regex.escape(e)}\s*=\s*""").findAll(text).toList()
+                    if (decls.isNotEmpty()) return decls.all { numeric(statementAt(text, it.range.last + 1), ctx, depth + 1) }
+                }
+            }
+            return false
+        }
+
+        private val NUMBERS = setOf("Int", "Long", "Double", "Float", "Short", "Byte", "UInt", "ULong")
 
         private fun isSafeType(type: String, enums: Set<String>) = type.substringAfterLast('.').let { it in numberTypes || it in enums }
 
@@ -389,14 +613,15 @@ class AlwaysOnLogScanGuardTest {
             "Application.getProcessName()" to "our own process name (com.baba.callvault[:drive])",
             "workerStopReason()" to "WorkManager's stop reason, an Int code",
             "msg.what" to "a Message's what, an Int code of DriveCopyProtocol",
-            "ConnectPortFinder.lastOutcome" to "an enum-like outcome label built from constants in ConnectPortFinder",
+            "ConnectPortFinder.lastOutcome" to "built in ConnectPortFinder from fixed text, port numbers, counts, an enum and the raw init.svc.mdnsd system property (a service state such as running/stopped): no person (round 4, S-L8)",
         )
     }
 
     /** Security L9: any log call, AppLogger (the debug log, the recorder's ring) included. */
     object IdentifierScanner {
         private val sink = Regex("""\b(?:AppLogger\.[vdiwe]|$ALWAYS_ON_SINKS)\s*\(""")
-        private val identifier = Regex("""(?i)ssid|bssid|\.mac\b|macaddr|devicename|hostname|btname|alias""")
+        // Round 4 (S-L3): host, ip, serial, mac and email too.
+        private val identifier = Regex("""(?i)ssid|bssid|\.mac\b|\bmac\b|macaddr|devicename|hostname|\bhost\b|\bip\b|ipaddress|\bserial\b|email|btname|alias""")
 
         fun scan(src: String): List<Hit> {
             val (cl, found) = interpolations(src, sink)
@@ -459,7 +684,7 @@ class AlwaysOnLogScanGuardTest {
      */
     @Test
     fun noNewRiskyValueInAnAlwaysOnLine() {
-        val found = GuardKit.mainSources().flatMap { (p, s) -> Scanner.sites(s).map { "$p\t${it.expr}" to "$p:${it.line}: ${it.text}" } }
+        val found = GuardKit.mainSources().flatMap { (p, s) -> Scanner.sites(s, p).map { "$p\t${it.expr}" to "$p:${it.line}: ${it.text}" } }
         val file = java.io.File(GuardKit.moduleDir, "src/test/resources/guard-sites/AlwaysOnLogAllowlist.tsv")
         if (System.getProperty("guards.mode") == "seed" && !file.exists()) {
             file.parentFile.mkdirs()
@@ -559,11 +784,24 @@ class AlwaysOnLogScanGuardTest {
             """journal("first ${'$'}{if (list.isNotEmpty()) list.first().displayName else "none"}")""",
             """journal("x ${'$'}{displayName.ifEmpty { CallEndLog.safeName(x) }}")""",
             "fun f(ctx: Context) {\n    var line = \"start\"\n    line = contactName\n    CallEndLog.record(ctx, line)\n}",
+            // Round 4 (R3-M1): the six forms.
+            "fun f(ctx: Context) {\n    var line = \"from \"\n    line += contactName\n    CallEndLog.record(ctx, line)\n}",
+            "fun f(ctx: Context) {\n    val who = CallEndLog.safeName(a)\n        ?: contactName\n    CallEndLog.record(ctx, who)\n}",
+            "fun f(ctx: Context) {\n    val who = \"call \"\n        .plus(contactName)\n    CallEndLog.record(ctx, who)\n}",
+            """journal("names ${'$'}{selectedNames - excluded}")""",
+            """journal("path ${'$'}{dir / name}")""",
+            "class A(val number: Long)\nclass B(val number: String)\nfun f(call: B) { journal(\"x ${'$'}{call.number}\") }",
+            "fun f(name: Int, names: List<String>) { names.forEach { name -> journal(\"x ${'$'}name\") } }",
+            // Round 4 (R3-M2): callers of a derived forwarder are scanned: a local fun, a lambda param, an interface override.
+            "private fun say(line: String) = CallEndLog.record(ctx, line)\nfun g() { say(\"from ${'$'}contactName\") }",
+            "fun run(log: (String) -> Unit) { log(\"from ${'$'}contactName\") }\nfun h() { run(log = { CallEndLog.record(ctx, it) }) }",
+            "interface Env { fun record(line: String)\n}\nclass E : Env { override fun record(line: String) = CallEndLog.record(ctx, line) }\nfun k(env: Env) { env.record(\"from ${'$'}contactName\") }",
         )
         leaks.forEach { assertEquals(it, 1, Scanner.scan(it).size) }
         val safe = listOf(
             """CallEndLog.record(ctx, "literal only")""",
-            """CallEndLog.record(ctx, "saved ${'$'}{CallEndLog.safeName(n)} in ${'$'}{SystemClock.elapsedRealtime() - t0}ms")""",
+            "fun f(ctx: Context, t0: Long) { CallEndLog.record(ctx, \"saved ${'$'}{CallEndLog.safeName(n)} in ${'$'}{SystemClock.elapsedRealtime() - t0}ms\") }",
+            "fun f(ctx: Context) {\n    val started = SystemClock.elapsedRealtime()\n    journal(\"took ${'$'}{(SystemClock.elapsedRealtime() - started) / 1000}s\")\n}",
             """CallEndLog.record(ctx, "threw ${'$'}{e.javaClass.simpleName}" + " and " + CallEndLog.failureClass(e))""",
             "fun f(n: Int, ok: Boolean) { journal(\"count ${'$'}n ok=${'$'}ok\") }",
             """journal("state ${'$'}{if (on) "on" else "off"}")""",
