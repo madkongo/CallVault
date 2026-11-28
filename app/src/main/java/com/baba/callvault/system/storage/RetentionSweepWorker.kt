@@ -88,7 +88,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
 
         val now = System.currentTimeMillis()
-        goForegroundIfFrozen(now)
         val localCutoff = RetentionPolicy.cutoffFor(localDays, now)
         val driveCutoff = RetentionPolicy.cutoffFor(driveDays, now)
 
@@ -154,6 +153,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             catalogue.filter { it.driveUri != null && RetentionPolicy.isExpired(it.lastModified, driveCutoff) }.forEach { add(base(it.displayName)) }
             untracked.drive.filter { RetentionPolicy.isExpired(it.lastModified, driveCutoff) }.forEach { add(base(it.displayName)) }
         }
+        // Round 2, L2: foreground only once there is work (a candidate to judge), never on a night with nothing to delete.
+        if (deviceCandidates.isNotEmpty() || driveCandidates.isNotEmpty()) goForegroundIfFrozen(now)
         val keepDevice = DurableKeep.load(applicationContext, prefs.getRecordingFolderUri(), readBases = deviceCandidates)
         val keepDrive = DurableKeep.load(applicationContext, prefs.getDriveFolderUri(), readBases = driveCandidates)
         // A folder with no keep rule (its sidecars could not be listed) is treated as "everything in it is kept" by isKept(), the

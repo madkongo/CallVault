@@ -75,6 +75,9 @@ class RetentionForegroundStepTest {
         val off = sweep.indexOf("Retention off and no size cap")
         val step = sweep.indexOf("goForegroundIfFrozen(")
         assertTrue(sweep, step > off && off >= 0)
+        // Round 2, L2: only once it is known there is work (candidates exist), not for a night with nothing to delete.
+        assertTrue(sweep, step > sweep.indexOf("val driveCandidates"))
+        assertTrue(sweep, sweep.contains("isNotEmpty()) goForegroundIfFrozen(now)"))
         assertTrue(G16dSource.text("system/storage/RetentionSweepWorker.kt").contains("HeavyWorkNotification.forCleanUp("))
     }
 }
