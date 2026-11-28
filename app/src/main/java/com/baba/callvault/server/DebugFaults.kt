@@ -40,6 +40,7 @@ import com.baba.callvault.BuildConfig
  * - tx_call_up=true|false|unread, tx_thermal=<int>, tx_saver=on|off|unread (G10-C §0, runs E4/E5, app side): what the
  *   transcription yield reads for the call signals, the thermal status and Battery Saver (`on` also reads "no charger", so
  *   the SAVER row can be driven on a plugged-in emulator). State machine only; D12 runs the real platform paths.
+ * - binder_path2 (G13-A PIN-3, recorder side): the provider delivery uses only its second path (the system context).
  */
 object DebugFaults {
     /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
@@ -137,6 +138,13 @@ object DebugFaults {
          * the main thread at once, to show the writer's full queue and its "lines dropped" line. App side, debug builds only.
          */
         ALWAYS_ON_FLOOD("always_on_flood"),
+
+        /**
+         * G13-A (PIN-3, A1): the recorder's provider delivery skips its first path (getContentProviderExternal) and goes
+         * straight to the system-context fallback, so the device run proves both paths still reach the guarded provider.
+         * Recorder side (shell uid), debug builds only.
+         */
+        BINDER_PATH2("binder_path2"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

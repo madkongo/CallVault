@@ -145,8 +145,10 @@ internal object BinderDelivery {
 
     /** The provider's reply to [method], or null when neither path reached it. */
     private fun call(authority: String, method: String, bundle: Bundle): Bundle? {
-        AppLogger.i(TAG, "Delivering ($method): trying getContentProviderExternal path (authority=$authority)")
-        val viaAm = runCatching { deliverViaActivityManager(authority, bundle, method) }
+        // G13-A PIN-3 (debug builds only, no effect in release): `binder_path2` forces the system-context path below.
+        val forcePath2 = DebugFaults.current().has(DebugFaults.Fault.BINDER_PATH2)
+        AppLogger.i(TAG, "Delivering ($method): trying getContentProviderExternal path (authority=$authority) forcePath2=$forcePath2")
+        val viaAm = if (forcePath2) null else runCatching { deliverViaActivityManager(authority, bundle, method) }
             .onFailure { AppLogger.w(TAG, "getContentProviderExternal path failed: ${it.message}", it) }
             .getOrNull()
         if (viaAm != null) {
