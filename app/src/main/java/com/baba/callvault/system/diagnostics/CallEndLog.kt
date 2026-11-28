@@ -90,7 +90,7 @@ object CallEndLog {
     }
 
     private const val OUR_CODE = "com.baba."
-    private val KNOWN_CLASS = Regex("""L?(?:android|androidx|java|javax|kotlin|kotlinx|dalvik|com[./]google|com[./]baba)[./][A-Za-z0-9_$./]{1,160}""")
+    private val KNOWN_CLASS = Regex("""L?(?:android|androidx|java|javax|kotlin|kotlinx|dalvik|com[./]google|com[./]baba)[./][A-Za-z0-9_$./]+""")
 
     /**
      * `IOException (errno 28 ENOSPC)`: the class, and the first errno name found in the failure's chain from a fixed set
