@@ -402,9 +402,11 @@ android {
             // Some tests read source files (ModeAwareUiTest scans the UI for a cached privileged mode).
             // Declared as inputs so a source-only change re-runs them instead of being "up to date".
             all {
-                // Owner-approved 2026-11-26: four test JVMs (measured on this Mac: 254 s vs 294 s for the full suite), and
+                // Owner-approved 2026-11-26: parallel test JVMs, and; 2026-11-30 (owner OK) three instead of four: four at 1.5 GB each
+                // pushed the 16 GB Mac deep into swap when two runs overlapped. Override with -PcvTestForks=N.
+                //
                 // a hard cap so that a hung test fails in minutes instead of holding the shared build lock for 30.
-                it.maxParallelForks = (project.findProperty("cvTestForks") as String?)?.toInt() ?: 4
+                it.maxParallelForks = (project.findProperty("cvTestForks") as String?)?.toInt() ?: 3
                 // A fresh test JVM after every 150 test classes (BabApps #470): a static, WorkManager or Room row one class leaves
                 // behind can reach at most the later classes of the same batch, never the rest of the run. The isolation rules and
                 // TestIsolationGuardTest prevent the known leaks; this bounds the unknown ones. 0 turns it off.
