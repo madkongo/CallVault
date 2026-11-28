@@ -47,6 +47,7 @@ class WdRedactedReadWiringTest {
 
     @Before
     fun setUp() {
+        AdbShell.forgetTraceGatesForTest() // the gates are process-wide and Robolectric never refills their windows (round 4)
         app.getSharedPreferences("cv_adb_write_block", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         AdbSettingsFault.set(app, true)
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
@@ -68,6 +69,7 @@ class WdRedactedReadWiringTest {
 
     @After
     fun tearDown() {
+        AdbShell.forgetTraceGatesForTest() // leave the fork clean for the next class
         RecorderConnection.forceClear("test teardown")
         AdbSettingsFault.set(app, false)
         ShadowSystemProperties.override("init.svc.adbd", "")

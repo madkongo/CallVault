@@ -416,6 +416,12 @@ object AdbShell {
     private val decisionLog = OnChangeLog(now = { SystemClock.elapsedRealtime() })
     internal fun forgetDecisionLogForTest() = decisionLog.forget()
 
+    /** Tests only: the revival's trace gates start empty (see [TraceGate.resetForTest]: Robolectric's clock never refills their windows). */
+    internal fun forgetTraceGatesForTest() {
+        traceGate.resetForTest()
+        connectTraceGate.resetForTest()
+    }
+
     /**
      * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
      * written when the decision at this [site] changes. Never put a network name, serial or address in [text].

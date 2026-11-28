@@ -54,6 +54,7 @@ class SwitchWriterStandDownTest {
 
     @Before
     fun setUp() {
+        AdbShell.forgetTraceGatesForTest() // the gates are process-wide and Robolectric never refills their windows (round 4)
         pumping = true
         clockPump.start()
         context.getSharedPreferences(AutoBlockerStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
@@ -84,6 +85,7 @@ class SwitchWriterStandDownTest {
 
     @After
     fun tearDown() {
+        AdbShell.forgetTraceGatesForTest() // leave the fork clean for the next class
         pumping = false
         clockPump.interrupt()
         AutoBlockerFault.set(context, null)
