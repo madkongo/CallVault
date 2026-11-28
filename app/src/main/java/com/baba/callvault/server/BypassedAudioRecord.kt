@@ -20,6 +20,13 @@ import androidx.annotation.RequiresApi
 import java.lang.ref.WeakReference
 
 /**
+ * The channel fields [BypassedAudioRecord] looked for and did not find. [missing] holds only names from its own fixed list, so
+ * the always-on recovery summary can keep "which fields this ROM lacks" (the fact that tells vivo's Android 17 layout from
+ * another) while it never prints an exception message (BabApps #484 F0c).
+ */
+internal class ChannelFieldsMissing(val missing: List<String>, message: String) : NoSuchFieldException(message)
+
+/**
  * Builds an [AudioRecord] without running its public constructor.
  *
  * **Why.** vivo (OriginOS / Funtouch) modified `AudioRecord`'s constructor to call
@@ -53,13 +60,6 @@ import java.lang.ref.WeakReference
  * an app targeting API 36 does not govern that host, which already reaches `AudioPolicy` the same way.
  */
 @SuppressLint("DiscouragedPrivateApi", "SoonBlockedPrivateApi", "PrivateApi", "BlockedPrivateApi")
-/**
- * The channel fields [BypassedAudioRecord] looked for and did not find. [missing] holds only names from its own fixed list, so
- * the always-on recovery summary can keep "which fields this ROM lacks" (the fact that tells vivo's Android 17 layout from
- * another) while it never prints an exception message (BabApps #484 F0c).
- */
-internal class ChannelFieldsMissing(val missing: List<String>, message: String) : NoSuchFieldException(message)
-
 internal object BypassedAudioRecord {
 
     /** The tag the public constructor strips and turns into `mIsSubmixFullVolume`. Hidden constant, same value on 11–17. */
