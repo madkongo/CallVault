@@ -118,8 +118,8 @@ class AdbPairingLogProbeTest {
             """AppLogger.i(TAG, "Pairing code submitted (${'$'}{code.length} chars) to 127.0.0.1:${'$'}port at +${'$'}{sinceCreateMs()}ms")""",
             """AppLogger.i(TAG, "ADB pairing succeeded on port ${'$'}port")""",
             """AppLogger.e(TAG, "startForeground failed", it)""",
-            """SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_CODE_SUBMITTED, Arg.count(code.length), Arg.port(port), Arg.ms(sinceCreateMs())))""",
-            """SetupLog.i(LOG, SafeLine.of(SetupLines.PAIR_SUCCEEDED, Arg.port(port)))""",
+            """SetupLog.i(LOG, typed(SetupLines.PAIR_CODE_SUBMITTED, Arg.count(code.length), Arg.port(port), Arg.ms(sinceCreateMs())))""",
+            """SetupLog.i(LOG, typed(SetupLines.PAIR_SUCCEEDED, Arg.port(port)))""",
         )
         for (sample in allowed) {
             val found = Scanner.statements(sample).flatMap { Scanner.problems(it) }

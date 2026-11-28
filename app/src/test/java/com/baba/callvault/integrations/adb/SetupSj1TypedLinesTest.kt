@@ -20,6 +20,7 @@ import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupSnapshot
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
@@ -80,7 +81,7 @@ class SetupSj1TypedLinesTest {
     @Test
     fun `a start failure line keeps the old text for a failure with no message and drops the message of one with`() {
         val plain = IllegalStateException()
-        assertEquals("Retention scheduler apply failed: ${com.baba.callvault.utils.safelog.FailureText.describe(plain)}", SafeLine.of(SetupLines.APP_RETENTION_FAILED, Arg.failure(plain)).render())
+        assertEquals("Retention scheduler apply failed: ${FailureText.describe(plain)}", SafeLine.of(SetupLines.APP_RETENTION_FAILED, Arg.failure(plain)).render())
         val withMessage = fail("Dana 0544557278 /sdcard/Recordings/Dana.m4a")
         val text = SafeLine.of(SetupLines.APP_RETENTION_FAILED, Arg.failure(withMessage)).render()
         assertFalse(text, text.contains("Dana") || text.contains("0544557278") || text.contains("sdcard"))

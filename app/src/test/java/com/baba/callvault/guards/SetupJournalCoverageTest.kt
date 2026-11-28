@@ -28,7 +28,6 @@ class SetupJournalCoverageTest {
             "the connect port search is told" to listOf("CP_SEARCHING", "CP_SEARCHING_RESUMING", "CP_SEARCHING_FROM_LAST_GOOD", "CP_NO_PORT", "CP_CONNECT_PORT"),
             "a grant succeeds" to listOf("GRANTED", "HEAL_OK"),
             "a grant is refused or does not land" to listOf("GRANT_BLOCKED", "GRANT_SAID_NOTHING", "GRANT_FAILED", "HEAL_FAILED"),
-            "the setup screen is shown" to listOf("SNAPSHOT"),
             "the Wireless debugging screen is opened" to listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED"),
             "the post-boot start is told" to listOf("BOOT_SVC_CONNECTED", "BOOT_RECV_COMPLETED"),
         )
@@ -72,6 +71,14 @@ class SetupJournalCoverageTest {
     }
 
     @Test
+    fun theSetupScreenLineIsBuiltAsTheSnapshotTemplateAndWrittenThroughSetupLog() {
+        // The line is built by SetupSnapshot.format and handed to SetupLog by `record`, so the template name is not inside the call itself.
+        val src = GuardKit.mainSources().first { it.first == "utils/SetupSnapshot.kt" }.second
+        assertTrue(src, Regex("""SetupLog\.i\(\s*SetupTag\.SETUP_SCREEN\s*,\s*format\(""").containsMatchIn(src))
+        assertTrue(src, Regex("""\.of\(\s*SetupLines\.SNAPSHOT\b""").containsMatchIn(src))
+    }
+
+    @Test
     fun theTraceAndDecisionLinesAreWrittenThroughSetupLog() {
         val src = GuardKit.mainSources().first { it.first == "integrations/adb/AdbShell.kt" }.second
         val calls = setupLogCalls(src)
@@ -94,7 +101,7 @@ class SetupJournalCoverageTest {
 
     @Test
     fun theScannerSeesACallAndTripsOnAMissingStep() {
-        val src = "fun f() { SetupLog.i(SetupTag.ADB_PAIRING, SafeLine.of(SetupLines.PAIR_SUCCEEDED, Arg.port(p))) }\nfun g() { AppLogger.i(TAG, \"x\") }"
+        val src = "fun f() { SetupLog.i(SetupTag.ADB_PAIRING, typed(SetupLines.PAIR_SUCCEEDED, Arg.port(p))) }\nfun g() { AppLogger.i(TAG, \"x\") }"
         val calls = setupLogCalls(src)
         assertEquals(1, calls.size)
         assertEquals(emptyList<String>(), uncovered(mapOf("ok" to listOf("PAIR_SUCCEEDED")), calls))
