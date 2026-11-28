@@ -16,21 +16,22 @@ import java.net.UnknownHostException
  * Plain http to the user's own transcription server (#67; W3-G13 §2.5, §16.5, §17.6 and the G13 carry line r4 LOW-4).
  *
  * Only loopback never asks. Every other http host, PRIVATE or not, is sent to only with an OK the user gave for exactly
- * this (host, network): the same `192.168.1.5` on another Wi-Fi is another device. The OK is stored next to the custom
- * URL, keyed by a salted network key (never the BSSID), and is void as soon as the URL's host changes.
+ * this (host and port, network): the same `192.168.1.5` on another Wi-Fi is another device, and another port on it is
+ * another server (security r1 LOW-3). The OK is stored next to the custom URL, keyed by a salted network key (never the
+ * BSSID), and is void as soon as the URL's host or port changes.
  */
 object CleartextConsent {
 
     /** Where the OKs live (the app's prefs in production). */
     interface Store {
-        /** The host the stored OKs are for, or null when there are none. */
-        fun consentHost(): String?
+        /** The origin (`host:port`, [originOf]) the stored OKs are for, or null when there are none. */
+        fun consentOrigin(): String?
 
         /** Each network the OK holds on, and whether the host resolved PRIVATE when the user gave it (security r1 MEDIUM-1). */
         fun consentNetworks(): Map<String, Boolean>
 
-        /** The user's OK for [host] on [networkKey], given while [host] was [wasPrivate] (what the dialog told them). */
-        fun grant(host: String, networkKey: String, wasPrivate: Boolean)
+        /** The user's OK for [origin] on [networkKey], given while its host was [wasPrivate] (what the dialog told them). */
+        fun grant(origin: String, networkKey: String, wasPrivate: Boolean)
     }
 
     /** What the custom URL needs before anything is sent over it, for the settings field and the send. */
@@ -41,8 +42,11 @@ object CleartextConsent {
         /** An OK is stored for this host on this network. */
         data object Allowed : Status
 
-        /** Ask first. [networkKey] is null when this network cannot be told apart: the OK can then not be kept. */
-        data class Ask(val host: String, val isPrivate: Boolean, val networkKey: String?) : Status
+        /**
+         * Ask first. [host] is shown; the OK is kept for [origin] (`host:port`). [networkKey] is null when this network cannot be
+         * told apart: the OK can then not be kept.
+         */
+        data class Ask(val host: String, val isPrivate: Boolean, val networkKey: String?, val origin: String) : Status
 
         /** Not an address we can send to: refused before connecting. */
         data object Refused : Status
@@ -54,6 +58,21 @@ object CleartextConsent {
     /** The lower-cased host of [url], or null when it has none. */
     fun hostOf(url: String): String? = runCatching { URI(url.trim()).host }.getOrNull()?.lowercase()?.takeIf { it.isNotEmpty() }
 
+    /** `host:port` of an http(s) [url], the port spelled out (80, 443 when absent), or null when it has no host. */
+    fun originOf(url: String): String? {
+        val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val port = when {
+            uri.port >= 0 -> uri.port
+            uri.scheme.equals("https", ignoreCase = true) -> HTTPS_PORT
+            else -> HTTP_PORT
+        }
+        return "$host:$port"
+    }
+
+    private const val HTTP_PORT = 80
+    private const val HTTPS_PORT = 443
+
     /** What [url] needs now. [networkKey] is read only when a question is possible. */
     fun status(url: String, store: Store, resolver: CleartextHost.Resolver, networkKey: () -> String?): Status {
         val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return Status.Refused
@@ -61,12 +80,13 @@ object CleartextConsent {
         if (scheme == "https") return Status.NoQuestion
         if (scheme != "http") return Status.Refused
         val host = uri.host?.lowercase() ?: return Status.Refused
+        val origin = originOf(url) ?: return Status.Refused
         return when (CleartextHost.classify(host, resolver)) {
             CleartextHost.HostClass.LOOPBACK -> Status.NoQuestion
             CleartextHost.HostClass.REFUSED -> Status.Refused
             CleartextHost.HostClass.UNRESOLVED -> Status.Unresolved
-            CleartextHost.HostClass.PRIVATE -> askOrAllowed(host, true, store, networkKey())
-            CleartextHost.HostClass.NEEDS_CONSENT -> askOrAllowed(host, false, store, networkKey())
+            CleartextHost.HostClass.PRIVATE -> askOrAllowed(host, origin, true, store, networkKey())
+            CleartextHost.HostClass.NEEDS_CONSENT -> askOrAllowed(host, origin, false, store, networkKey())
         }
     }
 
@@ -76,12 +96,12 @@ object CleartextConsent {
      * which asks again with the public wording (security r1 MEDIUM-1; §16.5). An OK given for a public address covers a
      * private one too.
      */
-    private fun askOrAllowed(host: String, isPrivate: Boolean, store: Store, key: String?): Status {
-        if (key != null && store.consentHost() == host) {
+    private fun askOrAllowed(host: String, origin: String, isPrivate: Boolean, store: Store, key: String?): Status {
+        if (key != null && store.consentOrigin() == origin) {
             val grantedWhilePrivate = store.consentNetworks()[key]
             if (grantedWhilePrivate != null && (isPrivate || !grantedWhilePrivate)) return Status.Allowed
         }
-        return Status.Ask(host, isPrivate, key)
+        return Status.Ask(host, isPrivate, key, origin)
     }
 
     /**
@@ -95,10 +115,10 @@ object CleartextConsent {
         private val resolver: CleartextHost.Resolver,
         private val networkKey: () -> String?,
         /**
-         * A host the user has just said "Send anyway" for in the settings Test, on a network whose key cannot be read (so the
-         * OK could not be kept): allowed for that one test only. Null everywhere else.
+         * An origin (`host:port`) the user has just said "Send anyway" for in the settings Test, on a network whose key cannot
+         * be read (so the OK could not be kept): allowed for that one test only. Null everywhere else.
          */
-        private val pinnedHost: String? = null,
+        private val pinnedOrigin: String? = null,
     ) : HttpsOnly.Policy {
         private val configuredHost = hostOf(configuredUrl)
 
@@ -109,7 +129,7 @@ object CleartextConsent {
             if (host == null || host != configuredHost) return HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED)
             return when (status(url.toString(), store, resolver, networkKey)) {
                 Status.NoQuestion, Status.Allowed -> HttpsOnly.Check.Allowed
-                is Status.Ask -> if (pinnedHost != null && pinnedHost == host) HttpsOnly.Check.Allowed
+                is Status.Ask -> if (pinnedOrigin != null && pinnedOrigin == originOf(url.toString())) HttpsOnly.Check.Allowed
                 else HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT)
                 Status.Refused -> HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED)
                 Status.Unresolved -> throw UnresolvedHost()

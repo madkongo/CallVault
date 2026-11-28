@@ -30,9 +30,9 @@ import kotlinx.parcelize.Parcelize
  * cannot be kept; "Send anyway" then sends only the Test it was asked for.
  */
 @Parcelize
-data class HttpConsentAsk(val host: String, val isPrivate: Boolean, val networkKey: String?, val forTest: Boolean) : Parcelable {
+data class HttpConsentAsk(val host: String, val isPrivate: Boolean, val networkKey: String?, val forTest: Boolean, val origin: String) : Parcelable {
     companion object {
-        fun of(ask: CleartextConsent.Status.Ask, forTest: Boolean) = HttpConsentAsk(ask.host, ask.isPrivate, ask.networkKey, forTest)
+        fun of(ask: CleartextConsent.Status.Ask, forTest: Boolean) = HttpConsentAsk(ask.host, ask.isPrivate, ask.networkKey, forTest, ask.origin)
     }
 }
 

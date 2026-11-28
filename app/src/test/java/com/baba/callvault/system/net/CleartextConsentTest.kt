@@ -26,11 +26,11 @@ class CleartextConsentTest {
     private class MemoryStore : CleartextConsent.Store {
         var host: String? = null
         val networks = mutableMapOf<String, Boolean>()
-        override fun consentHost() = host
+        override fun consentOrigin() = host
         override fun consentNetworks(): Map<String, Boolean> = networks
-        override fun grant(host: String, networkKey: String, wasPrivate: Boolean) {
-            if (this.host != host) networks.clear()
-            this.host = host
+        override fun grant(origin: String, networkKey: String, wasPrivate: Boolean) {
+            if (this.host != origin) networks.clear()
+            this.host = origin
             networks[networkKey] = wasPrivate
         }
     }
@@ -50,11 +50,11 @@ class CleartextConsentTest {
 
     @Test
     fun `a private host asks per network, and the OK holds only on that network`() {
-        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:home"), status("http://192.168.1.5:8000/v1"))
-        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:home", origin = "192.168.1.5:8000"), status("http://192.168.1.5:8000/v1"))
+        store.grant("192.168.1.5:8000", "wifi:home", wasPrivate = true)
 
         assertEquals(Status.Allowed, status("http://192.168.1.5:8000/v1"))
-        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:cafe"), status("http://192.168.1.5:8000/v1", key = "wifi:cafe"))
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:cafe", origin = "192.168.1.5:8000"), status("http://192.168.1.5:8000/v1", key = "wifi:cafe"))
     }
 
     @Test
@@ -64,21 +64,30 @@ class CleartextConsentTest {
 
     @Test
     fun `an OK is for its host only`() {
-        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
+        store.grant("192.168.1.5:80", "wifi:home", wasPrivate = true)
 
-        assertEquals(Status.Ask("192.168.1.6", isPrivate = true, networkKey = "wifi:home"), status("http://192.168.1.6/v1"))
+        assertEquals(Status.Ask("192.168.1.6", isPrivate = true, networkKey = "wifi:home", origin = "192.168.1.6:80"), status("http://192.168.1.6/v1"))
+    }
+
+    @Test
+    fun `an OK is for its port only`() {
+        store.grant("192.168.1.5:8000", "wifi:home", wasPrivate = true)
+
+        assertEquals(Status.Allowed, status("http://192.168.1.5:8000/v2"))
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:home", origin = "192.168.1.5:9000"), status("http://192.168.1.5:9000/v1"))
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:home", origin = "192.168.1.5:80"), status("http://192.168.1.5/v1"))
     }
 
     @Test
     fun `an unreadable network asks and the OK cannot be kept`() {
-        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
+        store.grant("192.168.1.5:80", "wifi:home", wasPrivate = true)
 
-        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = null), status("http://192.168.1.5/v1", key = null))
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = null, origin = "192.168.1.5:80"), status("http://192.168.1.5/v1", key = null))
     }
 
     @Test
     fun `a public host asks, an unresolved name is a network error, garbage is refused`() {
-        assertEquals(Status.Ask("8.8.8.8", isPrivate = false, networkKey = "wifi:home"), status("http://8.8.8.8/v1"))
+        assertEquals(Status.Ask("8.8.8.8", isPrivate = false, networkKey = "wifi:home", origin = "8.8.8.8:80"), status("http://8.8.8.8/v1"))
         assertEquals(Status.Unresolved, status("http://nas.local/v1"))
         assertEquals(Status.Refused, status("http://167772161/v1"))
         assertEquals(Status.Refused, status("ftp://192.168.1.5/v1"))
@@ -89,7 +98,7 @@ class CleartextConsentTest {
         val policy = CleartextConsent.CustomServerPolicy("http://192.168.1.5:8000/v1", store, noDns, { "wifi:home" })
 
         assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT), policy.check(URL("http://192.168.1.5:8000/v1/audio/transcriptions")))
-        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
+        store.grant("192.168.1.5:8000", "wifi:home", wasPrivate = true)
         assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("http://192.168.1.5:8000/v1/audio/transcriptions")))
         assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED), policy.check(URL("http://192.168.1.9:8000/v1")))
         assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("https://elsewhere.example/v1")))
@@ -103,18 +112,18 @@ class CleartextConsentTest {
 
         val asked = now() as Status.Ask
         assertTrue(asked.isPrivate)
-        store.grant(asked.host, "wifi:home", wasPrivate = asked.isPrivate)
+        store.grant(asked.origin, "wifi:home", wasPrivate = asked.isPrivate)
         assertEquals(Status.Allowed, now())
 
         answer = listOf(byteArrayOf(8, 8, 8, 8))
-        assertEquals(Status.Ask("nas.example.org", isPrivate = false, networkKey = "wifi:home"), now())
+        assertEquals(Status.Ask("nas.example.org", isPrivate = false, networkKey = "wifi:home", origin = "nas.example.org:80"), now())
     }
 
     @Test
     fun `an OK given for a public address still holds when the name resolves private`() {
         var answer: List<ByteArray>? = listOf(byteArrayOf(8, 8, 8, 8))
         val dns = CleartextHost.Resolver { answer }
-        store.grant("nas.example.org", "wifi:home", wasPrivate = false)
+        store.grant("nas.example.org:80", "wifi:home", wasPrivate = false)
 
         assertEquals(Status.Allowed, CleartextConsent.status("http://nas.example.org/v1", store, dns) { "wifi:home" })
         answer = listOf(byteArrayOf(10, 0, 0, 7))
@@ -127,10 +136,11 @@ class CleartextConsentTest {
     }
 
     @Test
-    fun `a pinned one-off allows only the host it was asked for`() {
-        val policy = CleartextConsent.CustomServerPolicy("http://192.168.1.5/v1", store, noDns, { null }, pinnedHost = "192.168.1.5")
+    fun `a pinned one-off allows only the host and port it was asked for`() {
+        val policy = CleartextConsent.CustomServerPolicy("http://192.168.1.5/v1", store, noDns, { null }, pinnedOrigin = "192.168.1.5:80")
 
         assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("http://192.168.1.5/v1")))
+        assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT), policy.check(URL("http://192.168.1.5:8080/v1")))
     }
 
     // ---- the network key ----

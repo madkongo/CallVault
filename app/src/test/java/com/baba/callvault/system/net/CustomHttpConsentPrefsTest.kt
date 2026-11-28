@@ -27,16 +27,20 @@ class CustomHttpConsentPrefsTest {
     private val prefs = AppPreferences(ApplicationProvider.getApplicationContext())
 
     @Test
-    fun `the OK survives a change of path or port on the same host, and is void for another host`() {
+    fun `the OK survives a change of path, and is void for another port or another host`() {
         prefs.setTranscriptionCustomBaseUrl("http://192.168.1.5:8000/v1")
-        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home", wasPrivate = true)
+        prefs.grantCustomHttpConsent("192.168.1.5:8000", "wifi:home", wasPrivate = true)
 
-        prefs.setTranscriptionCustomBaseUrl("http://192.168.1.5:9000/v2")
+        prefs.setTranscriptionCustomBaseUrl("http://192.168.1.5:8000/v2")
         assertEquals(mapOf("wifi:home" to true), prefs.getCustomHttpConsentNetworks())
 
-        prefs.setTranscriptionCustomBaseUrl("http://192.168.1.6:9000/v2")
-        assertNull(prefs.getCustomHttpConsentHost())
+        prefs.setTranscriptionCustomBaseUrl("http://192.168.1.5:9000/v2")
+        assertNull(prefs.getCustomHttpConsentOrigin())
         assertEquals(emptyMap<String, Boolean>(), prefs.getCustomHttpConsentNetworks())
+
+        prefs.grantCustomHttpConsent("192.168.1.5:9000", "wifi:home", wasPrivate = true)
+        prefs.setTranscriptionCustomBaseUrl("http://192.168.1.6:9000/v2")
+        assertNull(prefs.getCustomHttpConsentOrigin())
     }
 
     @Test

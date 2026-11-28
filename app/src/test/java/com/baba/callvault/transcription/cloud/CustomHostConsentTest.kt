@@ -33,9 +33,9 @@ import java.net.InetSocketAddress
 class CustomHostConsentTest {
 
     private class NoOkStore : CleartextConsent.Store {
-        override fun consentHost(): String? = null
+        override fun consentOrigin(): String? = null
         override fun consentNetworks(): Map<String, Boolean> = emptyMap()
-        override fun grant(host: String, networkKey: String, wasPrivate: Boolean) = Unit
+        override fun grant(origin: String, networkKey: String, wasPrivate: Boolean) = Unit
     }
 
     private lateinit var a: HttpServer

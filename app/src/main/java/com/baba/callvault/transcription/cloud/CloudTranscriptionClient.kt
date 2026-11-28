@@ -183,10 +183,10 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
          * The client for [endpoint] as set on this phone: the custom server gets its http rule (W3-G13 §2.5, §17.6), every
          * built-in service https only; refusals are told in the app's own words.
          */
-        fun forEndpoint(context: Context, endpoint: CloudEndpoint, pinnedHttpHost: String? = null): CloudTranscriptionClient {
+        fun forEndpoint(context: Context, endpoint: CloudEndpoint, pinnedHttpOrigin: String? = null): CloudTranscriptionClient {
             val app = context.applicationContext
             val policy = if (endpoint.service == TranscriptionService.CUSTOM) {
-                CustomServerNet.policy(app, endpoint.baseUrl, pinnedHttpHost)
+                CustomServerNet.policy(app, endpoint.baseUrl, pinnedHttpOrigin)
             } else {
                 HttpsOnly.HTTPS
             }

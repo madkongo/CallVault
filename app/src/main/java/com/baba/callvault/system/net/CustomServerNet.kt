@@ -54,15 +54,15 @@ object CustomServerNet {
 
     /** The OKs, next to the custom URL in the app's prefs (device-only, never exported). */
     class PrefsStore(private val prefs: AppPreferences) : CleartextConsent.Store {
-        override fun consentHost(): String? = prefs.getCustomHttpConsentHost()
+        override fun consentOrigin(): String? = prefs.getCustomHttpConsentOrigin()
         override fun consentNetworks(): Map<String, Boolean> = prefs.getCustomHttpConsentNetworks()
-        override fun grant(host: String, networkKey: String, wasPrivate: Boolean) = prefs.grantCustomHttpConsent(host, networkKey, wasPrivate)
+        override fun grant(origin: String, networkKey: String, wasPrivate: Boolean) = prefs.grantCustomHttpConsent(origin, networkKey, wasPrivate)
     }
 
     /** The send policy for the custom server at [url], as set on this phone now. */
-    fun policy(context: Context, url: String, pinnedHost: String? = null): HttpsOnly.Policy {
+    fun policy(context: Context, url: String, pinnedOrigin: String? = null): HttpsOnly.Policy {
         val app = context.applicationContext
-        return CleartextConsent.CustomServerPolicy(url, PrefsStore(AppPreferences(app)), resolver, { CleartextNetworkKey.current(app) }, pinnedHost)
+        return CleartextConsent.CustomServerPolicy(url, PrefsStore(AppPreferences(app)), resolver, { CleartextNetworkKey.current(app) }, pinnedOrigin)
     }
 
     /** What the settings field shows for [url] now. Blocking (a name lookup): call it off the main thread. */

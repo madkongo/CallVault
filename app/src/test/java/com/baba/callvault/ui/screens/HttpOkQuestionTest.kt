@@ -30,7 +30,7 @@ class HttpOkQuestionTest {
 
     @Test
     fun `a tap asks at once when this network has no OK`() {
-        assertEquals(HttpOkQuestion.OnTap.ASK, HttpOkQuestion.onTap(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi-h:7")))
+        assertEquals(HttpOkQuestion.OnTap.ASK, HttpOkQuestion.onTap(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi-h:7", origin = "192.168.1.5:80")))
     }
 
     @Test

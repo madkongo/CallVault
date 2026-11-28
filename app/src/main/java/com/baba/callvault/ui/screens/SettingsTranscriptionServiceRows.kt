@@ -249,8 +249,8 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
         httpWaiting = (status as? CleartextConsent.Status.Ask)?.let { HttpConsentAsk.of(it, forTest = false) }
     }
 
-    /** Runs the Test, after the http question when the address needs one. [pinnedHost]: a one-off "Send anyway". */
-    fun startTest(endpoint: CloudEndpoint, typed: String, askFirst: Boolean, pinnedHost: String?) {
+    /** Runs the Test, after the http question when the address needs one. [pinnedOrigin]: a one-off "Send anyway". */
+    fun startTest(endpoint: CloudEndpoint, typed: String, askFirst: Boolean, pinnedOrigin: String?) {
         test = TestState.RUNNING
         scope.launch {
             if (askFirst && service == TranscriptionService.CUSTOM) {
@@ -264,7 +264,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
             val outcome = withContext(Dispatchers.IO) {
                 runCatching { keyStore.set(service, typed) }
                 // Never a crash from a button: anything unexpected reads as "refused".
-                runCatching { CloudTranscriptionClient.forEndpoint(context, endpoint, pinnedHost).test(endpoint, typed) }
+                runCatching { CloudTranscriptionClient.forEndpoint(context, endpoint, pinnedOrigin).test(endpoint, typed) }
                     .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }
                     .getOrDefault(CloudTranscriptionClient.TestOutcome.REFUSED)
             }
@@ -282,14 +282,14 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                     // A kept OK also queues again the recordings that waited for it (general r1 M1), once each.
                     ask.networkKey?.let { key ->
                         withContext(Dispatchers.IO) {
-                            preferences.grantCustomHttpConsent(ask.host, key, ask.isPrivate)
+                            preferences.grantCustomHttpConsent(ask.origin, key, ask.isPrivate)
                             HttpOkRequeue.afterOk(context)
                         }
                     }
                     httpWaiting = null
                     val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
-                    if (ask.forTest && endpoint != null && CloudConsent.hostIs(endpoint, ask.host)) {
-                        startTest(endpoint, key.orEmpty(), askFirst = false, pinnedHost = ask.host.takeIf { ask.networkKey == null })
+                    if (ask.forTest && endpoint != null && CloudConsent.originIs(endpoint, ask.origin)) {
+                        startTest(endpoint, key.orEmpty(), askFirst = false, pinnedOrigin = ask.origin.takeIf { ask.networkKey == null })
                     }
                 }
             },
@@ -393,7 +393,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                         else -> TestState.RUNNING
                     }
                     if (test != TestState.RUNNING || endpoint == null) return@Button
-                    startTest(endpoint, typed, askFirst = true, pinnedHost = null)
+                    startTest(endpoint, typed, askFirst = true, pinnedOrigin = null)
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -509,7 +509,7 @@ private const val HTTP_STATUS_DEBOUNCE_MS = 600L
 
 /** The http question is answered only for the address it was asked about (checklist Q9). */
 private object CloudConsent {
-    fun hostIs(endpoint: CloudEndpoint, host: String): Boolean = CleartextConsent.hostOf(endpoint.baseUrl) == host
+    fun originIs(endpoint: CloudEndpoint, origin: String): Boolean = CleartextConsent.originOf(endpoint.baseUrl) == origin
 }
 
 /** How long after the last keystroke the key is sealed and saved. */

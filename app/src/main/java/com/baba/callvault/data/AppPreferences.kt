@@ -1254,17 +1254,17 @@ class AppPreferences(context: Context) {
 
     fun getTranscriptionCustomBaseUrl(): String = getString(Key.TRANSCRIPTION_CUSTOM_BASE_URL).orEmpty()
 
-    /** Also voids the http OKs (W3-G13 §2.5) when the new URL's host is not the one they were given for. */
+    /** Also voids the http OKs (W3-G13 §2.5) when the new URL's host or port is not the one they were given for (r1 LOW-3). */
     fun setTranscriptionCustomBaseUrl(url: String) {
         setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
-        val consented = getCustomHttpConsentHost() ?: return
-        if (com.baba.callvault.system.net.CleartextConsent.hostOf(url) != consented) {
+        val consented = getCustomHttpConsentOrigin() ?: return
+        if (com.baba.callvault.system.net.CleartextConsent.originOf(url) != consented) {
             prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
         }
     }
 
-    /** The host the stored http OKs are for, or null when there are none. */
-    fun getCustomHttpConsentHost(): String? = getString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST)?.takeIf { it.isNotBlank() }
+    /** The origin (`host:port`) the stored http OKs are for, or null when there are none. An OK stored by host alone never matches. */
+    fun getCustomHttpConsentOrigin(): String? = getString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST)?.takeIf { it.isNotBlank() }
 
     /**
      * The networks (salted keys) the http OK holds on, each with whether the host resolved PRIVATE when it was given (security
@@ -1281,18 +1281,18 @@ class AppPreferences(context: Context) {
         }
 
     /**
-     * Stores the user's OK for [host] on [networkKey], given while the host was [wasPrivate]. A different host replaces the
-     * earlier OKs; a second OK on the same network replaces that network's. At most [MAX_HTTP_CONSENT_NETWORKS] networks are
+     * Stores the user's OK for [origin] (`host:port`) on [networkKey], given while the host was [wasPrivate]. A different origin
+     * replaces the earlier OKs; a second OK on the same network replaces that network's. At most [MAX_HTTP_CONSENT_NETWORKS] networks are
      * kept (a per-connection `wifi-h:` key would otherwise grow without end); past that the set starts again with this one,
      * which only means asking again elsewhere.
      */
-    fun grantCustomHttpConsent(host: String, networkKey: String, wasPrivate: Boolean) {
-        val sameHost = getCustomHttpConsentHost() == host
+    fun grantCustomHttpConsent(origin: String, networkKey: String, wasPrivate: Boolean) {
+        val sameHost = getCustomHttpConsentOrigin() == origin
         val before = if (sameHost) getCustomHttpConsentNetworks() - networkKey else emptyMap()
         val kept = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) emptyMap() else before
         val after = (kept + (networkKey to wasPrivate)).map { (key, private) -> (if (private) HTTP_OK_PRIVATE else HTTP_OK_ANY) + key }.toSet()
         prefs.edit {
-            putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, host)
+            putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, origin)
             putStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id, after)
         }
     }
