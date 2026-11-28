@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="share_import_not_another_apps_file">CallVault може імпортувати лише файл, яким з ним ділиться інший застосунок.</string>
+</resources>

@@ -25,8 +25,9 @@ class SharedAudioTest {
         action: String? = "android.intent.action.SEND",
         hasStream: Boolean = true,
         isAppSetUp: Boolean = true,
+        source: SharedAudio.SourceKind = SharedAudio.SourceKind.ANOTHER_APPS_FILE,
     ): SharedAudio.Reason? =
-        when (val verdict = SharedAudio.verdictFor(action, hasStream, isAppSetUp)) {
+        when (val verdict = SharedAudio.verdictFor(action, source.takeIf { hasStream }, isAppSetUp)) {
             is SharedAudio.Verdict.Refuse -> verdict.reason
             SharedAudio.Verdict.Import -> null
         }
@@ -75,6 +76,19 @@ class SharedAudioTest {
         assertEquals(
             SharedAudio.Reason.NOTHING_SHARED,
             reasonFor(hasStream = false, isAppSetUp = false),
+        )
+    }
+
+    /** W3-G13 §2.6: decided after NOTHING_SHARED, before the app's own state. */
+    @Test
+    fun `a share that is not another app's file is refused before setup is asked about`() {
+        assertEquals(
+            SharedAudio.Reason.NOT_ANOTHER_APPS_FILE,
+            reasonFor(source = SharedAudio.SourceKind.NOT_ANOTHER_APPS_FILE, isAppSetUp = false),
+        )
+        assertEquals(
+            SharedAudio.Reason.NOTHING_SHARED,
+            reasonFor(hasStream = false, source = SharedAudio.SourceKind.NOT_ANOTHER_APPS_FILE),
         )
     }
 

@@ -19,6 +19,7 @@ import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ImportFollowUp
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.SharedAudio
+import com.baba.callvault.data.recordings.SharedSource
 import com.baba.callvault.data.transcripts.TranscriptRepository
 import com.baba.callvault.onboarding.OnboardingStatus
 import com.baba.callvault.transcription.TranscriptionEstimate
@@ -159,7 +160,9 @@ class ShareImportViewModel(application: Application) : AndroidViewModel(applicat
             // ADB connection manager, whose lock has been seen held by a thread parked inside
             // libadb. None of that belongs on the thread drawing the spinner.
             val isAppSetUp = withContext(Dispatchers.IO) { isAppSetUp(getApplication()) }
-            when (val verdict = SharedAudio.verdictFor(action, source != null, isAppSetUp)) {
+            // W3-G13 §2.6: whose rights the shared address would be read with (one package-manager read, off the main thread).
+            val kind = withContext(Dispatchers.IO) { source?.let { SharedSource.kindOf(getApplication(), it) } }
+            when (val verdict = SharedAudio.verdictFor(action, kind, isAppSetUp)) {
                 is SharedAudio.Verdict.Refuse -> {
                     AppLogger.w(TAG, "Share refused (${verdict.reason}): action=$action, stream=${source != null}")
                     _state.value = State.ShareRefused(verdict.reason)
