@@ -33,7 +33,7 @@ internal class DriveStillThere(private val context: Context) {
             stat.presence == DriveCopyProtocol.Presence.GONE -> false.also { gone++ }
             stat.presence != DriveCopyProtocol.Presence.PRESENT -> false.also { unknown++ }
             // Round 4b: an UPLOAD's evidence also holds the document's lastModified; it must be unchanged (and readable) too.
-            stat.size == expected && (evidenceMtime == null || stat.mtime == evidenceMtime) -> true
+            stat.size == expected && evidenceMtime != null && stat.mtime == evidenceMtime -> true
             evidenceMtime != null && stat.mtime <= 0L -> false.also { unknown++ }
             else -> false.also {
                 changed++
@@ -45,10 +45,12 @@ internal class DriveStillThere(private val context: Context) {
         }
     }
 
+    /** The run's copier, opened on first use (the on-demand proof shares it). */
+    fun copier(): DriveCopier = copier ?: (copierForTest?.invoke(context) ?: DriveCopyClient(context, honorStop = false)).also { copier = it }
+
     private suspend fun realStat(uri: Uri): DriveCopyProtocol.Stat? {
         if (!DocumentProbe.networkValidated(context)) return null // Drive unreachable: unknown, keep
-        val c = copier ?: DriveCopyClient(context, honorStop = false).also { copier = it }
-        val outcome = c.call(DriveCopyProtocol.MSG_STAT, DriveCopyProtocol.statRequest(uri), STAT_TIMEOUT_MS)
+        val outcome = copier().call(DriveCopyProtocol.MSG_STAT, DriveCopyProtocol.statRequest(uri), STAT_TIMEOUT_MS)
         return (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readStat(it.data) }
     }
 
@@ -66,5 +68,9 @@ internal class DriveStillThere(private val context: Context) {
         /** Tests only: the stat answer per Drive URI (null answer = no reply). */
         @androidx.annotation.VisibleForTesting
         @Volatile internal var statForTest: ((Uri) -> DriveCopyProtocol.Stat?)? = null
+
+        /** Tests only: the run's copier (the on-demand proofs). */
+        @androidx.annotation.VisibleForTesting
+        @Volatile internal var copierForTest: ((Context) -> DriveCopier)? = null
     }
 }

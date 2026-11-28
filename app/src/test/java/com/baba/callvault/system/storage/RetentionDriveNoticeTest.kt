@@ -110,7 +110,9 @@ class RetentionDriveNoticeTest {
     }
 
     @Test
-    fun `a sweep that keeps an unsynced recording reports it`() = runBlocking {
+    // Round 5 (coordinator item 2): the notice is posted only after a proof FAILED for a call retention wanted to remove; a call that
+    // merely has no Drive copy yet is kept silently (G16cRound5Test covers the proof-failure post).
+    fun `a sweep that keeps an unsynced recording no longer reports it - only a failed proof does`() = runBlocking {
         RecordingCatalog.forgetUnconfirmedDriveSizesOnce(context)
         RecordingCatalog.markDriveSizesReconfirmed(context)
         prefs.setStorageTarget(StorageTarget.BOTH)
@@ -118,7 +120,7 @@ class RetentionDriveNoticeTest {
 
         sweep()
 
-        verify { SilentFailureNotifier.updateRetentionWaitingForDrive(any(), 1) }
+        verify { SilentFailureNotifier.updateRetentionWaitingForDrive(any(), 0) }
     }
 
     @Test

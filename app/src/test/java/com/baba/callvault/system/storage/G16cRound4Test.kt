@@ -151,7 +151,7 @@ class G16cRound4Test {
     @Test
     fun `evidence binds to the Drive copy it was taken for, and the cap and UnstarRisk read the same rule`() {
         val strong = RecordingEntry(call, localUri = "l", localSizeBytes = size, driveUri = drive, driveSizeBytes = size,
-            origin = RecordingOrigin.RECORDED, driveEvidenceUri = drive, driveEvidenceSize = size, driveEvidenceKind = DriveEvidence.PROOF)
+            origin = RecordingOrigin.RECORDED, driveEvidenceUri = drive, driveEvidenceSize = size, driveEvidenceKind = DriveEvidence.PROOF, driveEvidenceMtime = MTIME)
         assertTrue(RetentionPolicy.deviceCopyMayGo(StorageTarget.DRIVE, strong))
         assertFalse("another Drive copy since", RetentionPolicy.deviceCopyMayGo(StorageTarget.DRIVE, strong.copy(driveUri = "content://other")))
         assertFalse("listing only", RetentionPolicy.deviceCopyMayGo(StorageTarget.BOTH, strong.copy(driveEvidenceKind = null)))

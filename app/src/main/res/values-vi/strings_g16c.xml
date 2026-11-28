@@ -33,4 +33,9 @@
         <item quantity="other">Sao lưu Drive đang chờ Wi-Fi không đo lưu lượng: %d cuộc gọi</item>
     </plurals>
     <string name="drive_checking_copies">Đang kiểm tra bản sao trên Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Bản ghi cũ được giữ trên điện thoại: không xác nhận được bản sao trên Drive (%d)</item>
+        <item quantity="other">Bản ghi cũ được giữ trên điện thoại: không xác nhận được bản sao trên Drive (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Cài đặt dọn dẹp sẽ xóa các bản ghi này khỏi điện thoại. CallVault đã kiểm tra bản sao của chúng trên Google Drive nhưng không xác nhận được, nên chúng được giữ lại đây. Sẽ kiểm tra lại sau; không cần thay đổi cài đặt.</string>
 </resources>

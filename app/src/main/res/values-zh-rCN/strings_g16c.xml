@@ -33,4 +33,9 @@
         <item quantity="other">Drive 备份正在等待不按流量计费的 Wi-Fi：%d 个通话</item>
     </plurals>
     <string name="drive_checking_copies">正在检查 Drive 副本</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">旧录音保留在手机上：无法确认其 Drive 副本（%d）</item>
+        <item quantity="other">旧录音保留在手机上：无法确认其 Drive 副本（%d）</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">您的清理设置会从这部手机移除这些录音。CallVault 检查了它们在 Google Drive 的副本，但无法确认，因此保留在这里。稍后会再检查；无需更改设置。</string>
 </resources>

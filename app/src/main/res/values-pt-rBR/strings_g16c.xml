@@ -33,4 +33,9 @@
         <item quantity="other">O backup no Drive aguarda um Wi-Fi não limitado: %d chamadas</item>
     </plurals>
     <string name="drive_checking_copies">Verificando cópias no Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Gravação antiga mantida no celular: cópia no Drive não confirmada (%d)</item>
+        <item quantity="other">Gravações antigas mantidas no celular: cópias no Drive não confirmadas (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Suas configurações de limpeza removeriam estas gravações do celular. O CallVault verificou as cópias no Google Drive e não conseguiu confirmá-las, então elas ficam aqui. Ele verifica de novo mais tarde; não é preciso mudar nada nas configurações.</string>
 </resources>

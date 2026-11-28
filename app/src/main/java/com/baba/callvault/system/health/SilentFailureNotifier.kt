@@ -567,10 +567,12 @@ object SilentFailureNotifier {
                     context,
                     id = ID_RETENTION_WAITING_FOR_DRIVE,
                     info = true,
+                    // Round 5: posted only for calls whose Drive copy a proof in this run could not confirm; the words say that, not
+                    // that a setting is wrong.
                     title = localized.resources.getQuantityString(
-                        R.plurals.notif_retention_waiting_for_drive_title, action.count, action.count,
+                        R.plurals.notif_retention_proof_failed_title, action.count, action.count,
                     ),
-                    text = localized.getString(R.string.notif_retention_waiting_for_drive_text),
+                    text = localized.getString(R.string.notif_retention_proof_failed_text),
                 )
             }
             com.baba.callvault.system.storage.RetentionDriveNotice.Action.Clear -> {

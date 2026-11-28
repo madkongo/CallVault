@@ -33,4 +33,9 @@
         <item quantity="other">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
     </plurals>
     <string name="drive_checking_copies">در حال بررسی نسخه‌های Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">ضبط‌های قدیمی روی گوشی ماند: نسخه Drive تأیید نشد (%d)</item>
+        <item quantity="other">ضبط‌های قدیمی روی گوشی ماند: نسخه Drive تأیید نشد (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">تنظیمات پاک‌سازی این‌ها را از این گوشی حذف می‌کرد. CallVault نسخه‌های آن‌ها را در Google Drive بررسی کرد و نتوانست تأییدشان کند، پس همین‌جا می‌مانند. بعداً دوباره بررسی می‌کند؛ نیازی به تغییر تنظیمات نیست.</string>
 </resources>

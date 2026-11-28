@@ -22,8 +22,9 @@ import com.baba.callvault.utils.runCatchingSuspend
  * none, nothing is proven ([Outcome.notRun]) and the phone copy stays; T4 moves it later.
  */
 internal object CopyProof {
+    private const val STAT_TIMEOUT_MS = 15_000L
 
-    data class Outcome(val answer: Verify?, val why: String) {
+    data class Outcome(val answer: Verify?, val why: String, val mtime: Long = -1L) {
         val verified: Boolean get() = answer == Verify.VERIFIED
         val notRun: Boolean get() = answer == null
     }
@@ -49,6 +50,15 @@ internal object CopyProof {
         val reply = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readVerifyReply(it.data) }
         val answer = reply?.answer ?: Verify.UNKNOWN
         journal("copy proof ${CallEndLog.safeName(name)}: ${answer.name} bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=${mode.name}")
-        return Outcome(answer, "the in-run proof answered ${answer.name}")
+        // Round 5 (L1): a proof's evidence also holds the document's lastModified, read by URI right after the proof.
+        val mtime = if (answer == Verify.VERIFIED) statMtime(copier, driveUri) else -1L
+        return Outcome(answer, "the in-run proof answered ${answer.name}", mtime)
+    }
+
+    /** The Drive document's lastModified by URI (MSG_STAT in the copier), or -1 when unknown. */
+    suspend fun statMtime(copier: DriveCopier, driveUri: Uri): Long {
+        val outcome = copier.call(DriveCopyProtocol.MSG_STAT, DriveCopyProtocol.statRequest(driveUri), STAT_TIMEOUT_MS)
+        val stat = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readStat(it.data) } ?: return -1L
+        return if (stat.presence == DriveCopyProtocol.Presence.PRESENT) stat.mtime else -1L
     }
 }

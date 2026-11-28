@@ -36,7 +36,8 @@ object DriveEvidence {
         val local = entry.localSizeBytes ?: return false
         val kindOk = entry.driveEvidenceKind == PROOF || (UPLOAD_COUNTS && entry.driveEvidenceKind == UPLOAD)
         // An UPLOAD also needs the document's lastModified from that moment (round 4b), so a later change can be seen.
-        val mtimeOk = entry.driveEvidenceKind != UPLOAD || (entry.driveEvidenceMtime ?: 0L) > 0L
+        // Round 5 (L1): both kinds hold the document's lastModified, so the same-run check compares size AND lastModified.
+        val mtimeOk = (entry.driveEvidenceMtime ?: 0L) > 0L
         return kindOk && mtimeOk && entry.driveUri != null && entry.driveEvidenceUri == entry.driveUri && entry.driveEvidenceSize == local && local > 0L
     }
 
@@ -46,7 +47,7 @@ object DriveEvidence {
      */
     suspend fun record(context: Context, name: String, driveUri: Uri, localSize: Long, kind: String, providerSize: Long = localSize, providerMtime: Long = -1L) {
         if (localSize <= 0L || providerSize != localSize) return
-        if (kind == UPLOAD && providerMtime <= 0L) return
+        if (providerMtime <= 0L) return
         runCatchingSuspend {
             RecordingDatabase.get(context).recordingDao().setDriveEvidence(name, driveUri.toString(), localSize, kind, providerMtime.takeIf { it > 0L })
         }

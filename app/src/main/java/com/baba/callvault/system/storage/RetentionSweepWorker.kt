@@ -113,13 +113,24 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // Recordings whose last copy this run deletes: their sidecars (.md, .json) are removed once at the end, with
         // one folder listing, not one per copy (C41).
         val orphanedNames = ArrayList<String>()
-        val catalogue = RecordingCatalog.allOrNull(applicationContext)
+        suspend fun readCatalogue() = RecordingCatalog.allOrNull(applicationContext)
             // A superseded 2.5.1 original (G02-E2) goes only on the user's "Delete the unplayable original", never by age.
-            ?.let { com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(applicationContext, it) { e -> e.displayName } } ?: run {
+            ?.let { com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(applicationContext, it) { e -> e.displayName } }
+        var catalogue = readCatalogue() ?: run {
             // Not "no recordings": an unreadable catalog proves nothing, so this run deletes nothing and leaves the
             // "kept for Drive" notice as it was (review N3).
             AppLogger.w(TAG, "The catalog could not be read; skipping retention this run")
             return Result.success()
+        }
+        // Round 5 (H1): a call retention or the cap would remove, whose Drive copy has no strong evidence yet (a row from before it
+        // existed, or downgraded), gets ONE proof now, bounded; the deletes below still need their same-run check.
+        val onDemand = EvidenceOnDemand(applicationContext, stillThere, now)
+        if (target != StorageTarget.LOCAL && sizesTrusted) {
+            val wanted = catalogue.filter {
+                it.localUri != null && RetentionPolicy.agesOut(it.displayName) && RetentionPolicy.isOursToSweep(it, template, mergedNames) &&
+                    (capBytes > 0L || RetentionPolicy.isExpired(it.lastModified, localCutoff))
+            }
+            if (onDemand.proveAll(wanted) > 0) catalogue = readCatalogue() ?: catalogue
         }
         // Only the sidecars of THIS run's deletion candidates are read (the rest come from the cache), so a night's reads follow the
         // candidates, not the library (round 2, H2). The cap may take any device copy, so with a cap every device call is a candidate.
@@ -163,7 +174,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 // In Both/Drive mode the device copy is the only one until Drive holds it at the same size (C7).
                 if (!RetentionPolicy.deviceCopyMayGo(target, entry)) {
                     keptUnproven++
-                    keptForDrive += entry.displayName
+                    // The notice names only calls whose Drive copy a proof in this run could NOT confirm (round 5), never merely unproven ones.
+                    if (entry.displayName in onDemand.failed) keptForDrive += entry.displayName
                 }
                 // Q36 (b): the Drive copy is still there, unchanged, by a check of its URI in this run (Device-only: no Drive involved).
                 else if (target != StorageTarget.LOCAL && !stillThere.confirms(entry)) keptUnproven++
@@ -198,7 +210,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             deleteExpired(untrackedDevice, localCutoff, "device")
         } else {
             val keptFiles = untrackedDevice.filter { RetentionPolicy.isExpired(it.lastModified, localCutoff) }
-            keptForDrive += keptFiles.map { it.displayName }
+            // Untracked files are kept (no catalogued Drive copy to prove); they are not a proof failure, so not in the notice (round 5).
             val kept = keptFiles.size
             if (kept > 0) {
                 AppLogger.i(TAG, "Kept $kept expired untracked device file(s): no proven Drive copy in $target mode")
@@ -216,7 +228,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // After the age pass, never before: an expired recording should go because it expired, and
         // counting it against the cap first could evict a newer one that the age rule was going to
         // spare. Running second also means the cap only ever sees what age retention chose to keep.
-        val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, stillThere)
+        val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, stillThere, onDemand.failed)
         else if (capBytes > 0L) null else 0
         RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames)
         val awaitingReconfirm = target != StorageTarget.LOCAL &&
@@ -263,6 +275,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     private suspend fun sweepStorageCap(
         capBytes: Long, keptForDrive: MutableSet<String>, orphanedNames: MutableCollection<String>, keepDevice: DurableKeep?,
         stillThere: DriveStillThere,
+        proofFailed: Set<String>,
     ): Int? {
         // A keep rule that could not be built must mean "protect everything", not "protect nothing". Sweeping without
         // the exemptions would delete precisely the recordings the user marked to keep, so the cap sits this run
@@ -291,7 +304,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             )
         }
 
-        keptForDrive += RetentionDriveNotice.keptByCap(candidates, capBytes)
+        keptForDrive += RetentionDriveNotice.keptByCap(candidates, capBytes).filter { it in proofFailed }
         val doomed = StorageCapPolicy.selectForEviction(candidates, capBytes)
         if (doomed.isEmpty()) return 0
 

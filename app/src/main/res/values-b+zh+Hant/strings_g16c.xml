@@ -33,4 +33,9 @@
         <item quantity="other">Drive 備份正在等待不計量的 Wi-Fi：%d 通通話</item>
     </plurals>
     <string name="drive_checking_copies">正在檢查 Drive 副本</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">舊錄音保留在手機上：無法確認其 Drive 副本（%d）</item>
+        <item quantity="other">舊錄音保留在手機上：無法確認其 Drive 副本（%d）</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">您的清理設定會從這支手機移除這些錄音。CallVault 檢查了它們在 Google Drive 的副本，但無法確認，因此會保留在這裡。稍後會再檢查；不需要更改設定。</string>
 </resources>

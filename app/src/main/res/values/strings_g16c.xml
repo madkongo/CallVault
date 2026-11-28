@@ -32,4 +32,9 @@
         <item quantity="other">Drive backup is waiting for unmetered Wi-Fi: %d calls</item>
     </plurals>
     <string name="drive_checking_copies">Checking Drive copies</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Old recording kept on the phone: its Drive copy could not be confirmed (%d)</item>
+        <item quantity="other">Old recordings kept on the phone: their Drive copies could not be confirmed (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Your clean-up settings would remove these from this phone. CallVault checked their copies in Google Drive and could not confirm them, so they stay here. It checks again later; nothing needs changing in your settings.</string>
 </resources>

@@ -53,4 +53,13 @@
         <item quantity="other">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
     </plurals>
     <string name="drive_checking_copies">جارٍ التحقق من نسخ Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="zero">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="one">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="two">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="few">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="many">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+        <item quantity="other">تسجيلات قديمة تبقى على الهاتف: تعذّر تأكيد نسخها في Drive (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">ستحذف إعدادات التنظيف هذه التسجيلات من الهاتف. تحقّق CallVault من نسخها في Google Drive ولم يستطع تأكيدها، لذا تبقى هنا. سيتحقق مجددًا لاحقًا؛ لا حاجة لتغيير إعداداتك.</string>
 </resources>

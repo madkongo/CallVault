@@ -126,7 +126,7 @@ class RetentionPolicyTest {
         localSizeBytes = local, driveSizeBytes = driveSize,
         origin = RecordingOrigin.RECORDED,
         // Round 4 (Q36): the Drive size stands for strong evidence (a proof); a listed size alone is tested separately.
-        driveEvidenceUri = drive, driveEvidenceSize = driveSize, driveEvidenceKind = driveSize?.let { DriveEvidence.PROOF },
+        driveEvidenceUri = drive, driveEvidenceSize = driveSize, driveEvidenceKind = driveSize?.let { DriveEvidence.PROOF }, driveEvidenceMtime = driveSize?.let { 77L },
     )
 
     @Test

@@ -33,4 +33,9 @@
         <item quantity="other">Το αντίγραφο στο Drive περιμένει Wi-Fi χωρίς όριο χρήσης: %d κλήσεις</item>
     </plurals>
     <string name="drive_checking_copies">Έλεγχος αντιγράφων στο Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Παλιά ηχογράφηση μένει στο τηλέφωνο: δεν επιβεβαιώθηκε το αντίγραφο στο Drive (%d)</item>
+        <item quantity="other">Παλιές ηχογραφήσεις μένουν στο τηλέφωνο: δεν επιβεβαιώθηκαν τα αντίγραφα στο Drive (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Οι ρυθμίσεις καθαρισμού θα τις αφαιρούσαν από αυτό το τηλέφωνο. Το CallVault έλεγξε τα αντίγραφά τους στο Google Drive και δεν μπόρεσε να τα επιβεβαιώσει, οπότε μένουν εδώ. Θα ελέγξει ξανά αργότερα· δεν χρειάζεται αλλαγή στις ρυθμίσεις.</string>
 </resources>

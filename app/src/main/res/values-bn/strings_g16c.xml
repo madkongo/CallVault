@@ -33,4 +33,9 @@
         <item quantity="other">Drive ব্যাকআপ আনমিটারড Wi-Fi-এর অপেক্ষায়: %d টি কল</item>
     </plurals>
     <string name="drive_checking_copies">Drive-এর কপি যাচাই করা হচ্ছে</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive কপি নিশ্চিত করা যায়নি (%d)</item>
+        <item quantity="other">পুরোনো রেকর্ডিং ফোনে রাখা হয়েছে: Drive কপি নিশ্চিত করা যায়নি (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">আপনার পরিষ্কারের সেটিংস এগুলো এই ফোন থেকে সরাত। CallVault Google Drive-এ এগুলোর কপি যাচাই করেছে কিন্তু নিশ্চিত করতে পারেনি, তাই এগুলো এখানে থাকছে। পরে আবার যাচাই করবে; সেটিংস বদলানোর দরকার নেই।</string>
 </resources>

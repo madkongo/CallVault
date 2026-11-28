@@ -33,4 +33,9 @@
         <item quantity="other">Il backup su Drive attende una Wi-Fi non a consumo: %d chiamate</item>
     </plurals>
     <string name="drive_checking_copies">Verifica delle copie su Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Vecchia registrazione tenuta sul telefono: copia su Drive non confermata (%d)</item>
+        <item quantity="other">Vecchie registrazioni tenute sul telefono: copie su Drive non confermate (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Le impostazioni di pulizia rimuoverebbero queste registrazioni dal telefono. CallVault ha verificato le loro copie su Google Drive e non è riuscito a confermarle, quindi restano qui. Ricontrollerà più tardi; non serve cambiare le impostazioni.</string>
 </resources>

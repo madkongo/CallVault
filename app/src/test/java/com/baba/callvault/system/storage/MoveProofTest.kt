@@ -79,6 +79,7 @@ class MoveProofTest {
         val timeouts = ArrayList<Long>()
         override val where = "proof copier"
         override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): DriveCopyClient.Outcome {
+            if (what != DriveCopyProtocol.MSG_VERIFY) return DriveCopyClient.Outcome.TimedOut // e.g. the MSG_STAT after a proof
             requests += DriveCopyProtocol.readVerifyRequest(data)!!
             timeouts += timeoutMs
             if (timeOut) return DriveCopyClient.Outcome.TimedOut

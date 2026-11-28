@@ -33,4 +33,9 @@
         <item quantity="other">La sauvegarde Drive attend un Wi-Fi non limité : %d appels</item>
     </plurals>
     <string name="drive_checking_copies">Vérification des copies sur Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Ancien enregistrement gardé sur le téléphone : sa copie Drive n’a pas pu être confirmée (%d)</item>
+        <item quantity="other">Anciens enregistrements gardés sur le téléphone : leurs copies Drive n’ont pas pu être confirmées (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Vos réglages de nettoyage retireraient ces enregistrements du téléphone. CallVault a vérifié leurs copies dans Google Drive sans pouvoir les confirmer, ils restent donc ici. Il vérifiera de nouveau plus tard ; rien à changer dans vos réglages.</string>
 </resources>

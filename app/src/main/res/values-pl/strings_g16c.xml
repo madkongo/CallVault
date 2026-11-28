@@ -43,4 +43,11 @@
         <item quantity="other">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmowy</item>
     </plurals>
     <string name="drive_checking_copies">Sprawdzanie kopii na Dysku</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Stare nagrania zostają w telefonie: nie potwierdzono kopii na Dysku (%d)</item>
+        <item quantity="few">Stare nagrania zostają w telefonie: nie potwierdzono kopii na Dysku (%d)</item>
+        <item quantity="many">Stare nagrania zostają w telefonie: nie potwierdzono kopii na Dysku (%d)</item>
+        <item quantity="other">Stare nagrania zostają w telefonie: nie potwierdzono kopii na Dysku (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Ustawienia porządkowania usunęłyby je z tego telefonu. CallVault sprawdził ich kopie na Dysku Google i nie mógł ich potwierdzić, więc zostają tutaj. Sprawdzi ponownie później; nie trzeba nic zmieniać w ustawieniach.</string>
 </resources>

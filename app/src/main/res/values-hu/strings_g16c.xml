@@ -33,4 +33,9 @@
         <item quantity="other">A Drive-mentés nem forgalomkorlátos Wi-Fi-re vár: %d hívás</item>
     </plurals>
     <string name="drive_checking_copies">Drive-másolatok ellenőrzése</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Régi felvételek a telefonon maradtak: a Drive-másolat nem igazolható (%d)</item>
+        <item quantity="other">Régi felvételek a telefonon maradtak: a Drive-másolat nem igazolható (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">A takarítási beállítások eltávolítanák ezeket a telefonról. A CallVault ellenőrizte a Google Drive-on lévő másolataikat, de nem tudta megerősíteni őket, ezért itt maradnak. Később újra ellenőrzi; a beállításokon nem kell változtatni.</string>
 </resources>

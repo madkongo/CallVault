@@ -33,4 +33,9 @@
         <item quantity="other">Drive-Sicherung wartet auf nicht getaktetes WLAN: %d Anrufe</item>
     </plurals>
     <string name="drive_checking_copies">Drive-Kopien werden geprüft</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Alte Aufnahme bleibt auf dem Telefon: Drive-Kopie nicht bestätigt (%d)</item>
+        <item quantity="other">Alte Aufnahmen bleiben auf dem Telefon: Drive-Kopien nicht bestätigt (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Ihre Aufräum-Einstellungen würden diese vom Telefon entfernen. CallVault hat ihre Kopien in Google Drive geprüft und konnte sie nicht bestätigen, deshalb bleiben sie hier. Es prüft später erneut; an Ihren Einstellungen muss nichts geändert werden.</string>
 </resources>

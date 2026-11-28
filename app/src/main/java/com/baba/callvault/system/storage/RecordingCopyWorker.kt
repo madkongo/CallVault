@@ -195,7 +195,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         if (!isSidecar) {
             val srcSize = SafHelper.fileSize(applicationContext, src)
             when {
-                proof?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.PROOF)
+                proof?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.PROOF, providerMtime = proof.mtime)
                 !foundByName && verified -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.UPLOAD, driveSize, driveMtime)
             }
         }

@@ -43,4 +43,11 @@
         <item quantity="other">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонка</item>
     </plurals>
     <string name="drive_checking_copies">Проверка копий на Диске</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Старые записи оставлены на телефоне: копии на Диске не подтверждены (%d)</item>
+        <item quantity="few">Старые записи оставлены на телефоне: копии на Диске не подтверждены (%d)</item>
+        <item quantity="many">Старые записи оставлены на телефоне: копии на Диске не подтверждены (%d)</item>
+        <item quantity="other">Старые записи оставлены на телефоне: копии на Диске не подтверждены (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Настройки очистки удалили бы эти записи с телефона. CallVault проверил их копии на Google Диске и не смог их подтвердить, поэтому они остаются здесь. Он проверит снова позже; менять настройки не нужно.</string>
 </resources>

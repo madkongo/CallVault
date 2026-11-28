@@ -33,4 +33,9 @@
         <item quantity="other">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
     </plurals>
     <string name="drive_checking_copies">Drive kopyaları denetleniyor</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Eski kayıtlar telefonda tutuldu: Drive kopyası doğrulanamadı (%d)</item>
+        <item quantity="other">Eski kayıtlar telefonda tutuldu: Drive kopyası doğrulanamadı (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Temizlik ayarlarınız bunları bu telefondan kaldırırdı. CallVault Google Drive\'daki kopyalarını denetledi ancak doğrulayamadı, bu yüzden burada kalıyorlar. Daha sonra yeniden denetleyecek; ayarlarınızda bir şey değiştirmeniz gerekmez.</string>
 </resources>

@@ -131,7 +131,7 @@ class DriveGoneMarkTest {
         assertNull("retention no longer waits for the next listed pass (rv-g16b L1(a))", row.driveGoneFirstAt)
         // Round 4 (Q36): the new copy needs its own strong evidence before retention may rely on it.
         assertEquals(false, com.baba.callvault.system.storage.RetentionPolicy.deviceCopyMayGo(com.baba.callvault.data.StorageTarget.BOTH, row))
-        com.baba.callvault.system.storage.DriveEvidence.record(context, call, "content://drive.test/tree/root/document/new-$call".toUri(), 9L, com.baba.callvault.system.storage.DriveEvidence.PROOF)
+        com.baba.callvault.system.storage.DriveEvidence.record(context, call, "content://drive.test/tree/root/document/new-$call".toUri(), 9L, com.baba.callvault.system.storage.DriveEvidence.PROOF, providerMtime = 77L)
         assertEquals(true, com.baba.callvault.system.storage.RetentionPolicy.deviceCopyMayGo(com.baba.callvault.data.StorageTarget.BOTH, dao.findByName(call)!!))
     }
 
