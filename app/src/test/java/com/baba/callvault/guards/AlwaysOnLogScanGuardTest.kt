@@ -21,9 +21,12 @@ import org.junit.Test
 class AlwaysOnLogScanGuardTest {
 
     private companion object {
-        /** The always-on sinks. `journal(` is a local wrapper; its declaration (`fun journal(`) carries no template. */
+        /**
+         * The always-on sinks. `journal(` and `timeline(` are local wrappers (every one in the app forwards to
+         * DriveCopyJournal, TransportTimeline or UsbDebuggingEvents); a declaration (`fun journal(`) carries no template.
+         */
         const val ALWAYS_ON_SINKS =
-            """CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])journal"""
+            """CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
         val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
 
         /** A class name, which names code, never a person: `t.javaClass.simpleName`, `Foo::class.simpleName`. */
@@ -180,6 +183,7 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(0, Scanner.scan("""DriveCopyJournal.record(ctx, "join ${'$'}{CallEndLog.safeName(first)} + ${'$'}{CallEndLog.safeName(then)}")""").size)
         assertEquals(0, Scanner.scan("""private fun journal(context: Context, line: String) { DriveCopyJournal.record(context, "x: ${'$'}line") }""").size)
         assertEquals(0, Scanner.scan("""obj.journal(ctx, "x ${'$'}name")""").size)
+        assertEquals(1, Scanner.scan("""timeline(context, "recorder bring-up for ${'$'}contactName")""").size)
         assertEquals(0, Scanner.scan("""journal("listed ${'$'}{listing.names.size} entries, set=${'$'}{driveFolderUri != null}")""").size)
         assertEquals(1, Scanner.scan("""journal("listed ${'$'}{listing.names.first()}")""").size)
         assertEquals(1, Scanner.scan("""journal(context, "nothing re-linked: '${'$'}shownFrom'")""").size)
