@@ -312,7 +312,16 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     WORKER_SKIPPED_NEWER("db newer than app: {} skipped"),
     SCHEMA_SET_ASIDE("schema guard: {} set aside by the user (found {})"),
     SCHEMA_SET_ASIDE_REFUSED("schema guard: {} not set aside ({})"),
-    SCHEMA_SET_ASIDE_FINISHED("schema guard: {} set-aside finished after an interruption"),
+    SCHEMA_SET_ASIDE_FINISHED("schema guard: {} interrupted step finished ({})"),
+    SCHEMA_HELD("schema guard: {} held, not opened ({})"),
+    SCHEMA_ASIDE_DIR_SYNC("schema guard: {} folder not synced after the journal"),
+    SCHEMA_ASIDE_JOURNAL_KEPT("schema guard: {} journal not removed"),
+    SCHEMA_CORRUPT_SET_ASIDE("schema guard: {} reported damaged; set aside, a new library is created"),
+    SCHEMA_CORRUPT_REFUSED("schema guard: {} reported damaged; not set aside ({}), not opened"),
+    SCHEMA_RESTORED("schema guard: {} set brought back ({})"),
+    SCHEMA_RESTORE_STAGED("schema guard: {} restore waits for the next start"),
+    SCHEMA_RESTORE_REFUSED("schema guard: {} not brought back ({})"),
+    SCHEMA_SETTLED("schema guard: {} unknown at the pre-read; opened, {}"),
     ;
     override val area get() = "LIBRARY"
 }

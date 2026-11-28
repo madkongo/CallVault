@@ -20,6 +20,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,5 +125,96 @@ class DataSetAsideTest {
         val outcome = DataSetAside.setAside(context, SchemaGuard.Db.RECORDINGS, now)
         assertTrue("got $outcome", outcome is DataSetAside.Outcome.Failed)
         assertTrue(names().contains("recordings.db"))
+    }
+
+    // ---- r2 M2: an interrupted step with an unreadable journal fails CLOSED; r2 Kotlin M1: a retry never splits the files ----
+
+    /** Every file of the folder, with its bytes. */
+    private fun snapshot(): Map<String, List<Byte>> = dir.listFiles().orEmpty().filter { it.isFile }.associate { it.name to it.readBytes().toList() }
+
+    private fun assertRefusedByGet() {
+        try {
+            RecordingDatabase.get(context)
+            fail("get() must refuse a held database")
+        } catch (e: DataHeldException) {
+            assertEquals(SchemaGuard.Db.RECORDINGS, e.db)
+        }
+    }
+
+    @Test
+    fun `r2 M2 - a torn journal with the main file moved finishes from the files present, and keeps every byte`() {
+        val newer = newerRecordings()
+        val base = DataSetAside.asideBaseFor(SchemaGuard.Db.RECORDINGS, newer, now)
+        val main = File(dir, "recordings.db").readBytes()
+        assertTrue(File(dir, "recordings.db").renameTo(File(dir, base)))
+        File(dir, "recordings.db" + DataSetAside.JOURNAL_SUFFIX).writeText("") // the power cut came before the journal reached the disk
+        SchemaGuard.resetForTest()
+
+        assertEquals(SchemaGuard.Verdict.Ok, SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS))
+
+        val after = names()
+        assertFalse("no live companion is left for a new database to meet", after.any { it == "recordings.db-wal" || it == "recordings.db-shm" })
+        assertArrayEquals(main, File(dir, base).readBytes())
+        assertArrayEquals("the -wal joined its own main file", byteArrayOf(1, 2, 3), File(dir, "$base-wal").readBytes())
+        assertArrayEquals(byteArrayOf(4, 5), File(dir, "$base-shm").readBytes())
+        assertFalse("the torn journal is never read again", after.contains("recordings.db" + DataSetAside.JOURNAL_SUFFIX))
+    }
+
+    @Test
+    fun `r2 M2 - a torn journal that two sets could own HOLDS the database and moves nothing`() {
+        val newer = newerRecordings()
+        val base = DataSetAside.asideBaseFor(SchemaGuard.Db.RECORDINGS, newer, now)
+        assertTrue(File(dir, "recordings.db").renameTo(File(dir, base)))
+        File(dir, DataSetAside.asideBaseFor(SchemaGuard.Db.RECORDINGS, newer, now - 86_400_000L)).writeBytes(byteArrayOf(7, 7))
+        File(dir, "recordings.db" + DataSetAside.JOURNAL_SUFFIX).writeText("recordings.db.newer-v")
+        SchemaGuard.resetForTest()
+        val before = snapshot()
+
+        val verdict = SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS)
+
+        assertTrue("got $verdict", verdict is SchemaGuard.Verdict.Held)
+        assertRefusedByGet()
+        assertEquals("nothing moved, nothing deleted, no byte changed", before, snapshot())
+        assertFalse("Room never created a database beside the live -wal", names().contains("recordings.db"))
+    }
+
+    @Test
+    fun `r2 M2 - a live -wal with no main file and no journal HOLDS the database`() {
+        newerRecordings()
+        assertTrue(File(dir, "recordings.db").renameTo(File(dir, "recordings.db.moved-away")))
+        SchemaGuard.resetForTest()
+        val before = snapshot()
+
+        assertTrue(SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS) is SchemaGuard.Verdict.Held)
+        assertRefusedByGet()
+        assertTrue("the worker skip covers a held database too", SchemaGuard.refusedAny(context))
+        assertEquals(before, snapshot())
+        assertFalse(names().contains("recordings.db"))
+    }
+
+    @Test
+    fun `r2 M2 - a journal whose step cannot finish HOLDS the database, and keeps every byte`() {
+        val newer = newerRecordings()
+        val base = DataSetAside.asideBaseFor(SchemaGuard.Db.RECORDINGS, newer, now)
+        DataSetAside.writeJournal(context, SchemaGuard.Db.RECORDINGS, base)
+        assertTrue(File(dir, "recordings.db").renameTo(File(dir, base)))
+        File(dir, "$base-wal").writeBytes(byteArrayOf(8)) // the target name is taken: the move must stop, never rename over it
+        SchemaGuard.resetForTest()
+        val before = snapshot()
+
+        assertTrue(SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS) is SchemaGuard.Verdict.Held)
+        assertRefusedByGet()
+        assertEquals(before, snapshot())
+    }
+
+    @Test
+    fun `r2 - the rename itself changes no byte of the main file, the -wal or the -shm`() {
+        newerRecordings()
+        assertTrue(SchemaGuard.isNewer(context, SchemaGuard.Db.RECORDINGS)) // the guard's read happens first
+        val before = listOf("", "-wal", "-shm").associateWith { File(dir, "recordings.db$it").readBytes().toList() }
+
+        val base = (DataSetAside.setAside(context, SchemaGuard.Db.RECORDINGS, now) as DataSetAside.Outcome.Done).asideBase
+
+        listOf("", "-wal", "-shm").forEach { assertEquals("recordings.db$it moved byte for byte", before.getValue(it), File(dir, "$base$it").readBytes().toList()) }
     }
 }

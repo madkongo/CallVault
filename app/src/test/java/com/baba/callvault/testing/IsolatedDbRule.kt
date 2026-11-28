@@ -44,6 +44,7 @@ class IsolatedDbRule : ExternalResource() {
         databases.forEach { (cls, file) ->
             val open = current(cls)
             if (open != null) clearOffMainThread(open) else context().deleteDatabase(file)
+            deleteAsideFiles(file)
         }
         resetStatics()
     }
@@ -69,8 +70,30 @@ class IsolatedDbRule : ExternalResource() {
                     field.set(null, null)
                 }
                 context().deleteDatabase(file)
+                deleteAsideFiles(file)
             }
             resetStatics()
+        }
+
+        /**
+         * G17-C r2: a test's set-aside sets, journals and restore requests (`<file>.<anything>`) are not removed by deleteDatabase and
+         * would be offered to the next test's gate. Test isolation only: production never deletes these.
+         */
+        private fun deleteAsideFiles(file: String) {
+            val dir = context().getDatabasePath(file).parentFile ?: return
+            dir.listFiles().orEmpty().filter { it.name.startsWith("$file.") }.forEach { it.deleteRecursively() }
+        }
+
+        /** "A new process": both instances are closed and forgotten, the files are KEPT, and the guard reads them again. */
+        fun newProcess() {
+            databases.forEach { (cls, _) ->
+                val field = instanceField(cls)
+                synchronized(companionLock(cls)) {
+                    (field.get(null) as RoomDatabase?)?.close()
+                    field.set(null, null)
+                }
+            }
+            com.baba.callvault.data.SchemaGuard.resetForTest()
         }
 
         /** The open instance of [cls], or null when none is open. */

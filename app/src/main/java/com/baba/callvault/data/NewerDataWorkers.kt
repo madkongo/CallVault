@@ -64,7 +64,7 @@ object NewerDataSkips {
 }
 
 /**
- * The app's WorkManager factory (installed by CallVaultApplication's Configuration). While [SchemaGuard] reads a database as NEWER,
+ * The app's WorkManager factory (installed by CallVaultApplication's Configuration). While [SchemaGuard] refuses a database (NEWER or HELD),
  * a worker that is not on [NewerDataSkips.RUN] is replaced by [SkippedForNewerDataWorker]; otherwise it returns null, and
  * WorkManager builds the worker as it always has. Runs on WorkManager's own threads, never on the call path. One line per worker
  * class per process.
@@ -75,8 +75,9 @@ object NewerDataWorkerFactory : WorkerFactory() {
 
     override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? {
         if (!NewerDataSkips.shouldSkip(workerClassName)) return null
-        val newer = runCatching { SchemaGuard.newerAny(appContext) }.getOrDefault(false)
-        if (!newer) return null
+        // r2 M3: a database the pre-read could not judge is opened for real first (once per process), so the decision is exact.
+        val refused = runCatching { SchemaGuard.settle(appContext); SchemaGuard.refusedAny(appContext) }.getOrDefault(false)
+        if (!refused) return null
         val name = NewerDataSkips.simpleName(workerClassName)
         if (told.add(name)) {
             val cls = runCatching { Arg.cls(Class.forName(workerClassName).kotlin) }.getOrElse { Arg.skeleton(name) }

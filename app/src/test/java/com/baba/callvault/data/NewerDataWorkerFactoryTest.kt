@@ -77,6 +77,16 @@ class NewerDataWorkerFactoryTest {
     }
 
     @Test
+    fun `r2 M2 - a held database skips the database workers too`() {
+        makeRecordingsNewer()
+        val dir = context.getDatabasePath("recordings.db").parentFile!!
+        java.io.File(dir, "recordings.db-wal").writeBytes(byteArrayOf(1))
+        assertTrue(java.io.File(dir, "recordings.db").renameTo(java.io.File(dir, "recordings.db.moved-away"))) // a live -wal with no main file
+        skippedFor(RetentionSweepWorker::class.java.name)
+        assertTrue("got $fromFactory", fromFactory is SkippedForNewerDataWorker)
+    }
+
+    @Test
     fun `nothing is skipped when the data is readable`() {
         assertTrue(build<RetentionSweepWorker>() is RetentionSweepWorker)
     }
