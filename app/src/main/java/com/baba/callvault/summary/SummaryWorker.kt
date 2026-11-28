@@ -83,7 +83,7 @@ class SummaryWorker(
 
     /** What the checks before the notification decided. */
     private sealed interface Preflight {
-        data class Go(val displayName: String, val modelPath: String) : Preflight
+        data class Go(val displayName: String, val modelPath: String, val language: String) : Preflight
         data class Done(val result: Result) : Preflight
         data class Defer(val cause: TranscriptionDeferrals.Cause) : Preflight
     }
@@ -116,7 +116,7 @@ class SummaryWorker(
             .onFailure { AppLogger.w(TAG, "Could not run summarisation in the foreground: ${it.javaClass.simpleName}") }
 
         val runner = runnerFactory(applicationContext)
-        val summary = summarise(go.displayName, model, go.modelPath, requestSeq, watch, runner)
+        val summary = summarise(go.displayName, model, go.modelPath, go.language, requestSeq, watch, runner)
         val result = resultFor(go.displayName, summary != null, runner, requestSeq)
         // Always on, counts and codes only: how it ended, and how its prompts were put to the model (#272, gate D11).
         CallEndLog.record(
@@ -179,7 +179,11 @@ class SummaryWorker(
             AppLogger.i(TAG, "The heavy-model permit is held; deferring the summary")
             return Preflight.Defer(TranscriptionDeferrals.Cause.PERMIT)
         }
-        return Preflight.Go(displayName, modelPath)
+        // The transcript's language, read here so an unreadable store is a deferral before anything is posted or loaded, never
+        // a throw out of doWork that skips the clean-up (review G10-D r1, kotlin L2).
+        val language = runCatchingSuspend { languageFor(displayName) }.getOrNull()
+            ?: return Preflight.Defer(TranscriptionDeferrals.Cause.STORE_UNREAD)
+        return Preflight.Go(displayName, modelPath, language)
     }
 
     /** Whether [name] has a transcript row; null when the store cannot be read. Never creates the database. */
@@ -188,26 +192,20 @@ class SummaryWorker(
         return runCatchingSuspend { TranscriptDatabase.get(applicationContext).transcriptDao().findTranscript(name) != null }.getOrNull()
     }
 
-    private suspend fun summarise(
-        displayName: String,
-        model: SummaryModel,
-        modelPath: String,
-        requestSeq: Long,
-        watch: RunYield.Watch,
-        runner: SummaryRunner,
-    ): CallSummary? = kotlinx.coroutines.coroutineScope {
+    /**
+     * The language the summary is written in. Resolved to a concrete language before the prompt is built, never left for the
+     * model to infer. "Write in the same language as the conversation" is what produced a Hebrew call summarised into
+     * English — on a garbled transcript there is no identifiable main language and a small model resolves that by writing
+     * English. See SummaryLanguage. Throws when the store cannot be read.
+     */
+    private suspend fun languageFor(displayName: String): String {
         val prefs = AppPreferences(applicationContext)
-
-        // Resolved to a concrete language before the prompt is built, never left for the model to
-        // infer. "Write in the same language as the conversation" is what produced a Hebrew call
-        // summarised into English — on a garbled transcript there is no identifiable main language
-        // and a small model resolves that by writing English. See SummaryLanguage.
         val transcript = TranscriptDatabase.get(applicationContext)
             .transcriptDao()
             .observe(displayName)
             .first()
         // Chinese becomes zh-HK / zh-TW on a Hong Kong / Taiwan phone or app, so the prompt asks for Traditional.
-        val language = ChineseScript.summaryLanguage(
+        return ChineseScript.summaryLanguage(
             SummaryLanguage.resolve(
                 chosen = prefs.getSummaryLanguage(),
                 transcriptionSetting = prefs.getTranscriptionLanguage(),
@@ -217,6 +215,17 @@ class SummaryWorker(
             ),
             ChineseScript.effectiveLocale()
         )
+    }
+
+    private suspend fun summarise(
+        displayName: String,
+        model: SummaryModel,
+        modelPath: String,
+        language: String,
+        requestSeq: Long,
+        watch: RunYield.Watch,
+        runner: SummaryRunner,
+    ): CallSummary? = kotlinx.coroutines.coroutineScope {
         AppLogger.i(TAG, "Summarising in $language")
 
         AppLogger.i(TAG, "Summarising one recording with ${model.id}")
