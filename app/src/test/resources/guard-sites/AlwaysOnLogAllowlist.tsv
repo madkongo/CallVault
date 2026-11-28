@@ -1,35 +1,7 @@
 # G12-B r3: always-on sink arguments the allowlist cannot prove hold no person, one per site (file TAB expression).
 # Ratchet: a fixed site leaves this file; nothing is ever added. BabApps #484 sweeps it to 0.
-data/UserWrites.kt	item.kind.name
-data/merge/AppCallJoinNotifier.kt	base
-data/merge/AppCallJoinSuggestion.kt	first
-data/merge/AppCallJoinSuggestion.kt	then
-data/merge/MergeService.kt	mergedName
-data/merge/MergeService.kt	part.partName
 data/recordings/AudioImport.kt	displayName
-data/recordings/AudioImport.kt	displayName
-data/recordings/CatalogSeedWorker.kt	"catalog: seed part unknown (${parts.joinToString(",")}) inserted=$inserted; state stays STARTED; " + if (last) "try $tries of ${CatalogSeedWorker.MAX_TRIES} was the last; waits up to 24 h, or for a folder change or a pull to refresh" else "try $tries of ${CatalogSeedWorker.MAX_TRIES} counted, run ${attempt + 1}; retried in about ${CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)} min"
-data/recordings/CatalogSeedWorker.kt	"catalog: seed paused for a call after $i batch(es); state stays STARTED, retried"
-data/recordings/DeviceFolderRescan.kt	"Re-linked a renamed recording: $shownFrom is now ${CallEndLog.safeName(to)} ($sidecars sidecar(s) renamed)"
-data/recordings/DeviceFolderRescan.kt	"Rescanned the device folder: ${plan.add.size - renamedTo.size - heldBackTo.size} added, ${relinked.size} re-linked after a rename, " + "${heldBack.size} held back, ${forgotten.size} of ${plan.forgetCandidates.size} missing forgotten (row only, data kept)"
-data/recordings/DeviceFolderRescan.kt	"The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): $shownFrom"
-data/recordings/DeviceFolderRescan.kt	"forgotten calls: $it"
-data/recordings/DeviceFolderRescan.kt	it.name
-data/recordings/DrivePresencePass.kt	"drive: presence backoff rows=${waiting ?: "unreadable"}"
-data/recordings/DrivePresencePass.kt	report.line()
-data/recordings/DrivePresenceWorker.kt	"drive: presence pass ended, the copier died or did not start; " + if (again) "retry ${runAttemptCount + 1} of $MAX_RETRIES in about ${RETRY_MINUTES * (runAttemptCount + 1)} min" else "no more retries; the next list load tries again"
-data/recordings/DurationBackfill.kt	"Duration backfill: ${todo.size} row(s) without a length, outcome $word"
-data/recordings/DurationBackfill.kt	row.displayName
-data/recordings/ForgottenAttach.kt	base
-data/recordings/OwnPublishDrain.kt	"catalog: own-publish drain recorded=$recorded gone=$gone kept=$kept unreadable=${read.unreadable}"
-data/recordings/OwnPublishDrain.kt	doc.name
-data/recordings/RecordingsRepository.kt	it
-data/recordings/RecordingsRepository.kt	item.displayName
-data/transcripts/LibraryTextDeleter.kt	"text sidecar refresh: ${owed.getOrThrow()} pending at start; worker queued"
 data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${it.javaClass.simpleName} (files=${files.size}, chars=${files.sumOf { (_, c) -> c.length }})"
-data/userdata/FolderHealth.kt	"user data: clean-up paused for ${paused.sumOf { it.openCalls }} call(s) in ${paused.size} unreachable folder(s); notice posted=$posted"
-data/userdata/UserSidecar.kt	change
-data/userdata/UserSidecarBackfill.kt	"user data: wrote ${report.written} sidecar(s), ${report.failed} failed, more waiting=${report.moreWaiting}"
 integrations/adb/AdbPairingService.kt	com.baba.callvault.services.call.ForegroundStartGuard.describe("pairing start", outcome.cause, batteryExempt = false)
 integrations/adb/AdbSettingsWriter.kt	"this build of Android refuses the app's own write of $key (MANAGE_DEBUGGING is required, the shell has it); " + "remembered for build ${Build.FINGERPRINT}; from now on adb_* settings are written through the recorder or the app's ADB shell only"
 integrations/adb/AdbSettingsWriter.kt	it
@@ -174,6 +146,7 @@ server/StaleRecorderScan.kt	"Not clearing ${found.foreignUid.size} process(es) u
 server/StaleRecorderScan.kt	"Not clearing ${found.launchers.size} launcher process(es) that only mention the recorder: ${found.launchers.map { it.description }} (I am $myPid)"
 server/StaleRecorderScan.kt	"Skipped ${found.unreadable} /proc entr(ies) that could not be read (ended mid-scan or refused)"
 server/echo/SafeFarAligner.kt	String.format(java.util.Locale.ROOT, "VoIP echo: far voice found in the mic %.1f ms late (%s); far side delayed to match", aligner.appliedDelayMs, aligner.lastEstimate)
+server/SuccessorHandoff.kt	busy
 services/boot/AdbConnectionService.kt	line
 services/boot/BootReceiver.kt	ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)
 services/call/CallSessionManager.kt	"M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " + "sent once more (${if (sent) "taken" else "refused"})"
@@ -457,7 +430,6 @@ services/recording/WifiJoinApprovalWorker.kt	line
 services/recording/WifiJoinEvents.kt	line
 services/recording/WifiJoinWatch.kt	line
 services/recording/aftercall/AfterCallWork.kt	"after-call: $verdict"
-summary/SummaryWorker.kt	"summary end: ${runner.outcome?.code ?: "none"} ${runner.interrupt?.code ?: "clear"}"
 system/battery/BatteryAllowList.kt	"battery allow-list: applied by the recorder (${decision.reason}); recorder said: ${result.said()}; reads exempt=${after ?: "?"}"
 system/battery/BatteryAllowList.kt	"battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})"
 system/battery/BatteryAllowList.kt	"battery allow-list: existing install (updated since it was installed): unknown, treated as the user's; exempt=${exempt ?: "?"}"
@@ -572,39 +544,6 @@ system/storage/repair/UnrepairedRecordings.kt	raw
 system/storage/repair/UnrepairedRecordings.kt	raw
 system/storage/repair/UnrepairedRecordings.kt	raw
 system/storage/repair/UnrepairedRecordings.kt	result.name
-transcription/AfterCallSimGate.kt	"after-call SIM: ${outcome.reason} (choice=$key)"
-transcription/EngineAbortCheck.kt	"transcription: spurious native abort (kind=${token.kind}, pass ${token.passLabel})"
-transcription/PassCheckpoint.kt	line
-transcription/PassCheckpoint.kt	reason
-transcription/RenameForwarding.kt	"rename followed (hops=$hop)"
-transcription/RunStore.kt	"transcription: result discarded, ${deletedWhat(token.interrupt)} ($safe)"
-transcription/RunYield.kt	line
-transcription/StaleCallSignal.kt	"transcription hold released: call signal $stuck on for ${age / HOUR_MS} h with no call on the phone"
-transcription/StaleCallSignal.kt	"transcription still held: CALL for ${age / HOUR_MS} h (signals: $shown)"
-transcription/TranscriptionAppStart.kt	it
-transcription/TranscriptionPendingNames.kt	if (now.isEmpty()) "drive move: transcription can run again; calls it still needs keep their device copy" else "drive move: transcription cannot run (${now.sortedBy { it.ordinal }.joinToString { it.line }}); untranscribed calls may move to Drive only"
-transcription/TranscriptionQueue.kt	"transcription queue: $skippedDeleted recording(s) skipped: the user deleted their transcript"
-transcription/TranscriptionRunner.kt	"${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})"
-transcription/TranscriptionRunner.kt	"${pre.line} (${CallEndLog.safeName(displayName)})"
-transcription/TranscriptionRunner.kt	"transcription $line (${CallEndLog.safeName(displayName)})"
-transcription/TranscriptionRunner.kt	"transcription ${RunnerSkipLines.CATALOG_UNREAD} (${CallEndLog.safeName(displayName)})"
-transcription/TranscriptionRunner.kt	"transcription stopped: $what ($safe, kind=${token.kind})"
-transcription/TranscriptionRunner.kt	if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})" else "transcription interrupted: ${stop.code} at pass ${token.passLabel} (kind=${token.kind})"
-transcription/TranscriptionRunner.kt	it
-transcription/TranscriptionRunner.kt	resolvedName
-transcription/TranscriptionWorker.kt	"after-call run dropped: mode is now ${mode.key}"
-transcription/TranscriptionWorker.kt	"model ${model.id} not installed"
-transcription/TranscriptionWorker.kt	"transcription run DEFERRED: another transcription is running (kind=$kind)"
-transcription/TranscriptionWorker.kt	"transcription run HELD: $reason (kind=$kind)"
-transcription/TranscriptionWorker.kt	"transcription run START (attempt ${runAttemptCount + 1}, userRequested=${inputData.getBoolean(KEY_USER_REQUESTED, false)}, named=${inputData.getString(KEY_DISPLAY_NAME) != null})"
-transcription/TranscriptionWorker.kt	line
-transcription/WhisperResult.kt	"whisper pass $pass/$passes failed with the VAD (code $rc); decoding it again without VAD"
-transcription/cloud/CloudUploadRun.kt	"cloud container: $outcome (status=${refusal.httpStatus ?: 0}, body=${refusal.bodyBytes} bytes, " + "token=${refusal.refusal.token ?: "none"})"
-transcription/cloud/CloudUploadRun.kt	"cloud container: recheck inconclusive (status=${e.httpStatus ?: 0}), mark kept a day"
-transcription/cloud/CloudUploadRun.kt	"cloud passes: passes=${passes.size} seams=${joined.agreed}/${joined.total}"
-transcription/cloud/CloudUploadRun.kt	"cloud resume: ${done.size} finished pass(es) kept, mode=$mode"
-transcription/cloud/CloudUploadRun.kt	"cloud resume: whole upload kept, mode=${CloudPassStore.WHOLE}"
-transcription/cloud/CloudUploadRun.kt	outcome.reason
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
 utils/AppLogger.kt	"$time [$level] $tag: $message"
