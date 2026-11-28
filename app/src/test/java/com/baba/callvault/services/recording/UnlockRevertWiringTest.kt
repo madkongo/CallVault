@@ -150,6 +150,13 @@ class UnlockRevertWiringTest {
         reapply.run()
     }
 
+    /** The question the no-evidence path scheduled after its settle, run now and taken off the watch thread. */
+    private fun runAsk(s: DaemonKeepAliveService) {
+        val reapply = field(field(s, "wdChangeHandler"), "unlockReapply") as WdUnlockReapply
+        (field(s, "wdWatch") as WdWatchThread).removeCallbacks(reapply.askAfterSettle)
+        reapply.askAfterSettle.run()
+    }
+
     /** Our boot-time restore: an on of ours, seen by the observer. */
     private fun ourOn(s: DaemonKeepAliveService) {
         AdbShell.markOwnWirelessDebuggingWrite(1)
@@ -213,6 +220,8 @@ class UnlockRevertWiringTest {
         assertEquals(WdActor.OURS, ledger.lastChange?.by)
         ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
         switchTo(false, s)
+        assertEquals("not asked before the settle", UserWdWish.NONE, ledger.wish)
+        runAsk(s)
         assertEquals("taken as the user's: asked to confirm", UserWdWish.ASKING, ledger.wish)
         assertEquals("asked once", 1, asked)
         assertTrue(events(), events().contains("again after our one re-apply of this boot; not put back, asking the user (one tap turns it back on)"))
@@ -315,6 +324,7 @@ class UnlockRevertWiringTest {
         UnlockReapplyEvidence.usageLook = { _, _ -> UnlockReapplyEvidence.Usage.USER_SEEN }
         val s = service()
         revertWithSilentProbe(s)
+        runAsk(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
         assertEquals(1, asked)
         runReapply(s)
@@ -326,6 +336,8 @@ class UnlockRevertWiringTest {
         val s = service()
         revertWithSilentProbe(s)
         assertTrue(events(), events().contains("unlock revert: evidence: no positive evidence"))
+        assertEquals("the question waits the settle", UserWdWish.NONE, ledger.wish)
+        runAsk(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
         assertEquals("the question with its Turn on button went up", 1, asked)
         runReapply(s)
@@ -340,7 +352,19 @@ class UnlockRevertWiringTest {
         ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
         switchTo(false, second)
         runReapply(second)
+        runAsk(second)
         assertEquals(1, onWrites)
         assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
+    fun `no evidence, then Wi-Fi reported gone inside the settle, is not asked about (round 3, L1)`() {
+        val s = service()
+        revertWithSilentProbe(s)
+        noWifi()
+        runAsk(s)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertEquals(0, asked)
+        assertTrue(events(), events().contains("not asking the user after the settle: Wi-Fi is gone now"))
     }
 }

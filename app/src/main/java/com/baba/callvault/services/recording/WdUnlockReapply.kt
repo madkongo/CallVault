@@ -44,6 +44,41 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
         TransportTimeline.event(applicationContext, "unlock revert: Wireless debugging went off again, and nothing explains it, after our one re-apply of this boot; not put back, the user is asked to confirm")
     }
 
+    /** Why the pending question will be asked, read by [askAfterSettle]. */
+    @Volatile private var pendingAsk: String? = null
+
+    /**
+     * Round 3 (L1): the question waits the same [UnlockReapplyPolicy.SETTLE_MS] as the re-apply, then looks again. Android can write the off a
+     * few ms before it reports Wi-Fi gone (C99): an off that was Wi-Fi's after all is not asked about.
+     */
+    internal val askAfterSettle = Runnable {
+        val why = pendingAsk ?: return@Runnable
+        pendingAsk = null
+        if (wdWatch.stopped) return@Runnable
+        val last = WdLedger.of(applicationContext).lastChange
+        val stillTheRevert = last != null && last.value == 0 && last.by == WdActor.ANDROID && last.evidence == UnlockReapplyPolicy.LEDGER_EVIDENCE
+        val reason = when {
+            WifiState.of(applicationContext) != WifiState.CONNECTED -> "Wi-Fi is gone now, so Android's own off explains it"
+            !stillTheRevert -> "the switch changed again since"
+            WirelessDebuggingReading.state(applicationContext) != com.baba.callvault.integrations.adb.WdState.OFF -> "Wireless debugging no longer reads off"
+            else -> null
+        }
+        if (reason != null) {
+            TransportTimeline.event(applicationContext, "unlock revert: not asking the user after the settle: $reason")
+            return@Runnable
+        }
+        askUser(why)
+    }
+
+    private fun askAfterTheSettle(why: String) {
+        pendingAsk = why
+        TransportTimeline.event(applicationContext, "unlock revert: $why; asking the user in ${UnlockReapplyPolicy.SETTLE_MS / 1000} s if nothing explains it by then")
+        wdWatch.removeCallbacks(askAfterSettle)
+        if (!wdWatch.postDelayed(askAfterSettle, UnlockReapplyPolicy.SETTLE_MS)) {
+            TransportTimeline.event(applicationContext, "unlock revert: the watch thread is stopped; not asking")
+        }
+    }
+
     /** No positive evidence, or the cap: the user decides. ASKING (from NONE or WANTS_ON) and the notice with its one tap "Turn on". */
     private fun askUser(why: String) {
         val ledger = WdLedger.of(applicationContext)
@@ -59,13 +94,13 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
     fun onRevert(userSurface: Probe, offAtWall: Long) {
         val done = UnlockReapplyCount.get(applicationContext)
         if (!UnlockReapplyPolicy.mayReapplyAfter(done)) {
-            askUser("the phone reverted Wireless debugging again after our one re-apply of this boot")
+            askAfterTheSettle("the phone reverted Wireless debugging again after our one re-apply of this boot")
             return
         }
         val (verdict, usage) = UnlockReapplyEvidence.decide(userSurface) { UnlockReapplyEvidence.usageLook(applicationContext, offAtWall) }
         TransportTimeline.event(applicationContext, "unlock revert: evidence: ${verdict.text}${usage?.let { " (${it.text})" }.orEmpty()}")
         if (!verdict.reapply) {
-            askUser("no positive evidence that the user did not switch it off")
+            askAfterTheSettle("no positive evidence that the user did not switch it off")
             return
         }
         TransportTimeline.event(applicationContext, "unlock revert: putting Wireless debugging back in ${UnlockReapplyPolicy.SETTLE_MS / 1000} s if nothing stands against it (re-apply ${done + 1} of ${UnlockReapplyPolicy.MAX_REAPPLIES})")
