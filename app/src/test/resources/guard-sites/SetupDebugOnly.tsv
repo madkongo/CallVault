@@ -17,7 +17,7 @@ integrations/adb/AdbMdns.kt	w	"Could not resolve ${nsdServiceInfo.serviceName} (
 integrations/adb/AdbMdns.kt	w	"Dropped ${resolvedService.serviceName} at ${host?.let(TraceText::scrubHosts) ?: "no address"}:$port	not moved yet (SJ1)
 integrations/adb/AdbMdns.kt	w	"No $serviceType service accepted within ${timeoutMs}ms$more"	not moved yet (SJ1)
 integrations/adb/AdbMdns.kt	w	"[$name] $message"	not moved yet (SJ1)
-integrations/adb/AdbPairingService.kt	e	"ADB pairing failed on port $port: $msg", paired.exceptionOrNull()	not moved yet (SJ1)
+integrations/adb/AdbPairingService.kt	e	"ADB pairing failed on port $port: $why", failure	not moved yet (SJ1)
 integrations/adb/AdbPairingService.kt	e	"ensureServerRunning after pairing failed", it	not moved yet (SJ1)
 integrations/adb/AdbPairingService.kt	e	"notify(searching) after WD-on failed", it	not moved yet (SJ1)
 integrations/adb/AdbPairingService.kt	e	"registerContentObserver(adb_wifi_enabled) failed", it	not moved yet (SJ1)
