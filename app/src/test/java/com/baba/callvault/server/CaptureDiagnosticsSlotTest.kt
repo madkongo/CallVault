@@ -31,7 +31,7 @@ class CaptureDiagnosticsSlotTest {
         val slot = CaptureDiagnosticsSlot(CaptureRecoveryLog())
         slot.startFailed(IllegalStateException("VoIP far-party sink unavailable (policy not armed?)"))
         slot.sessionEnded(null)
-        val reason = VoipStartFailure.reasonOf(slot.value)!!
+        val reason = VoipStartFailure.reasonOf(RecorderDiagnostics.plainOf(slot.value, trusted = true).plain)!!
         // F0c (design §11 leak 3): the class and place, never the exception's message.
         assertTrue(reason, reason.startsWith("IllegalStateException"))
         assertFalse(reason, reason.contains("far-party sink unavailable"))
