@@ -625,7 +625,8 @@ class AlwaysOnLogScanGuardTest {
 
         fun scan(src: String): List<Hit> {
             val (cl, found) = interpolations(src, sink)
-            return found.filter { (_, expr) -> !expr.contains("SaltedKey.render(") && identifier.containsMatchIn(expr) }
+            // A host through TraceText.scrubHosts is its typed form (`<ip:private>`), never the address.
+            return found.filter { (_, expr) -> !expr.contains("SaltedKey.render(") && !expr.contains("scrubHosts") && identifier.containsMatchIn(expr) }
                 .map { cl.hit(it.first) }.distinctBy { it.line to it.text }
         }
     }

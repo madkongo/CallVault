@@ -1,0 +1,3 @@
+# G12-B L9: a log line (AppLogger or an always-on sink) interpolates an SSID, BSSID, MAC, device, host or Bluetooth name, or an alias.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+services/recording/RecordingForegroundService.kt 4 # `serial` here is the call-start counter (an Int, StartBudget.serial), not a device serial number
