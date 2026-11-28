@@ -750,6 +750,23 @@ object AppLogger {
         logInternal("D", tag, finalMessage, t)
     }
 
+    /**
+     * A line that is debug-only: redacted when redaction is on, written to logcat under its own tag and to the debug log like
+     * [i] does, but NOT fed to the setup journal (BabApps #484 F0c, design W3-G12B2 §4.2). [SetupLog] uses it, because it
+     * writes the journal itself from the typed line. [level] is `V`, `D`, `I`, `W` or `E`.
+     */
+    internal fun debugOnly(level: Char, tag: String, message: String, t: Throwable? = null) {
+        val finalMessage = if (isRedactionEnabled) redact(message) else message
+        when (level) {
+            'V' -> if (t != null) Log.v(tag, finalMessage, t) else Log.v(tag, finalMessage)
+            'D' -> if (t != null) Log.d(tag, finalMessage, t) else Log.d(tag, finalMessage)
+            'W' -> if (t != null) Log.w(tag, finalMessage, t) else Log.w(tag, finalMessage)
+            'E' -> if (t != null) Log.e(tag, finalMessage, t) else Log.e(tag, finalMessage)
+            else -> if (t != null) Log.i(tag, finalMessage, t) else Log.i(tag, finalMessage)
+        }
+        logInternal(level.toString(), tag, finalMessage, t, feedJournal = false)
+    }
+
     /** Logs an Info level message and optionally its throwable trace. */
     fun i(tag: String, message: String, t: Throwable? = null) {
         val finalMessage = if (isRedactionEnabled) redact(message) else message
@@ -784,7 +801,7 @@ object AppLogger {
      *
      * **WARNING**: YOU MUST ENSURE THE MESSAGE IS [redact] BEFORE CALLING THIS METHOD TO TRY TO AVOID LEAKING SENSITIVE DATA INTO THE LOG FILE.
      */
-    private fun logInternal(level: String, tag: String, message: String, t: Throwable?) {
+    private fun logInternal(level: String, tag: String, message: String, t: Throwable?, feedJournal: Boolean = true) {
         // Two consumers with different gates. The file is the app's and follows the user's preference.
         // The ring is the daemon's, where there is no preference to read — `prefs` is null there, so
         // without this every daemon line would be dropped right here and the export would stay blind
@@ -795,7 +812,7 @@ object AppLogger {
         // The setup journal is written whether or not logging is on, so it is fed before the gate
         // below — which is the whole point of it. It takes only the tags SetupJournalPolicy names,
         // and the message reaching here is already redacted.
-        SetupJournal.record(tag, "$time [$level] $tag: $message")
+        if (feedJournal) SetupJournal.record(tag, "$time [$level] $tag: $message")
 
         if (!toFile && !ringEnabled) return
 

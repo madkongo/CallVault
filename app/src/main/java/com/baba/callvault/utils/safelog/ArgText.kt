@@ -114,7 +114,8 @@ internal object ArgText {
     /** USB gadget functions as `sys.usb.config` and `dumpsys usb` print them. */
     val USB_FUNCTIONS = setOf(
         "none", "adb", "mtp", "ptp", "rndis", "ncm", "midi", "accessory", "audio_source", "uvc", "mass_storage", "hisuite",
-        "charging", "diag", "serial_cdev", "rmnet", "dpl",
+        "charging", "diag", "serial_cdev", "rmnet", "dpl", "acm", "conn_gadget", "ffs", "bicr", "gnss", "ecm", "eem", "uac1", "uac2",
+        "audio", "rmnet_bam", "rmnet_ipa", "dm", "tethering",
     )
 
     /** Document and media authorities a URI may name (design S11): our storage, Drive, the platform's own. */
@@ -137,12 +138,18 @@ internal object ArgText {
         return if (t in SVC_STATES) t else other("svc", text)
     }
 
+    /**
+     * Each comma part is its own closed name or `<other:N>` (N its length), so whether `adb` is present always shows; only a
+     * value with more than [USB_PARTS_MAX] parts is withheld whole.
+     */
     fun usbFunctions(text: String): String {
         val parts = text.trim().split(',')
-        return if (parts.isNotEmpty() && parts.size <= USB_PARTS_MAX && parts.all { it in USB_FUNCTIONS }) parts.joinToString(",") else other("usbfn", text)
+        if (parts.size > USB_PARTS_MAX) return other("usbfn", text)
+        return parts.joinToString(",") { if (it in USB_FUNCTIONS) it else "<other:${it.length.coerceAtMost(LEN_MAX)}>" }
     }
 
-    private const val USB_PARTS_MAX = 8
+    private const val USB_PARTS_MAX = 16
+    private val USB_OTHER = Regex("<other:\\d{1,5}>")
 
     /** `content://<authority>` for a known authority, `<uri:file>` for a file URI, else `<uri:Nch>`; never a path. */
     fun uri(text: String): String {
@@ -258,7 +265,7 @@ internal object ArgText {
         ArgKind.MIME -> text in MIMES || otherOf("mime", text)
         ArgKind.LANG -> text in LANGS || otherOf("lang", text)
         ArgKind.SVC -> text in SVC_STATES || otherOf("svc", text)
-        ArgKind.USBFN -> text.split(',').let { p -> p.size <= USB_PARTS_MAX && p.all { it in USB_FUNCTIONS } } || otherOf("usbfn", text)
+        ArgKind.USBFN -> text.split(',').let { p -> p.size <= USB_PARTS_MAX && p.all { it in USB_FUNCTIONS || USB_OTHER.matches(it) } } || otherOf("usbfn", text)
         ArgKind.URI -> text == "<uri:file>" || otherOf("uri", text) ||
             (text.startsWith(CONTENT) && text.removePrefix(CONTENT) in URI_AUTHORITIES)
         ArgKind.PROC -> isProcess(text)

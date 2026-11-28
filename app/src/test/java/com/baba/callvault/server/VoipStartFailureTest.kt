@@ -27,12 +27,15 @@ class VoipStartFailureTest {
     fun the_line_carries_the_root_cause_and_reads_back() {
         val error = InvocationTargetException(IllegalStateException("VoIP far-party sink unavailable (policy not armed?)"))
         val line = VoipStartFailure.line(error)
-        assertEquals("IllegalStateException: VoIP far-party sink unavailable (policy not armed?)", VoipStartFailure.reasonOf(line))
+        // F0c: the class and place, no longer the message (design §11 leak 3).
+        val reason = VoipStartFailure.reasonOf(line)!!
+        assertTrue(reason, reason.startsWith("IllegalStateException"))
+        assertFalse(reason, reason.contains("far-party sink unavailable"))
     }
 
     @Test
     fun a_cause_without_a_message_is_named_by_its_type() {
-        assertEquals("NullPointerException", VoipStartFailure.reasonOf(VoipStartFailure.line(NullPointerException())))
+        assertTrue(VoipStartFailure.reasonOf(VoipStartFailure.line(NullPointerException()))!!.startsWith("NullPointerException"))
     }
 
     @Test
@@ -69,6 +72,16 @@ class VoipStartFailureTest {
     @Test
     fun the_reason_stops_at_a_line_break() {
         val line = VoipStartFailure.line(IllegalStateException("sink unavailable")) + "\ncapture recovery: sink=ctor crashed(x)"
-        assertEquals("IllegalStateException: sink unavailable", VoipStartFailure.reasonOf(line))
+        val reason = VoipStartFailure.reasonOf(line)!!
+        assertTrue(reason, reason.startsWith("IllegalStateException"))
+        assertFalse(reason, reason.contains("capture recovery"))
+    }
+
+    /** BabApps #484 F0c (design §11 leak 3): the root cause's message holds paths and names; the line carries the class and place only. */
+    @Test
+    fun the_line_never_carries_the_exception_message() {
+        val line = VoipStartFailure.line(InvocationTargetException(java.io.IOException("open failed: ENOSPC /storage/Dana Cohen/20261110_101010.000+0200_in_Dana Cohen.ogg 0501234567")))
+        listOf("Dana", "Cohen", "0501234567", "/storage").forEach { assertFalse("$line leaks $it", line.contains(it)) }
+        assertTrue(line, VoipStartFailure.reasonOf(line)!!.startsWith("IOException (errno 28 ENOSPC)"))
     }
 }

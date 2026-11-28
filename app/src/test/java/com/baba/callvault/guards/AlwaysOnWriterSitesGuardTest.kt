@@ -18,7 +18,7 @@ class AlwaysOnWriterSitesGuardTest {
 
     object Scanner {
         private val APPEND = Regex(
-            """\.\s*appendText\s*\(|\.\s*appendBytes\s*\(|\bFileWriter\s*\(|\.\s*bufferedWriter\s*\(|\.\s*printWriter\s*\(|\bStandardOpenOption\s*\.\s*APPEND\b""",
+            """\.\s*appendText\s*\(|\.\s*appendBytes\s*\(|\bFileWriter\s*\(|\.\s*bufferedWriter\s*\(|\.\s*printWriter\s*\(|\bStandardOpenOption\s*\.\s*APPEND\b|\bMODE_APPEND\b|\bappend\s*=\s*true\b""",
         )
         private val FILE_OUTPUT_APPEND = Regex("""\bFileOutputStream\s*\(""")
         private val SINK = Regex(
@@ -82,6 +82,11 @@ class AlwaysOnWriterSitesGuardTest {
         assertEquals("an object that implements it", 1, count("private object MySink : Sink {\n    override fun write(atMs: Long, line: String) {}\n}"))
         assertEquals("a new always-on file", 1, count("private val file = AlwaysOnFile(\"mine.txt\", 100_000, 50)"))
         assertEquals("two in one file are two", 2, count("fun f() { a.appendText(\"x\"); b.appendText(\"y\") }"))
+        // F0c carry (rv-g12b2-f0b-r2): the append modes the first scanner did not know.
+        assertEquals("openFileOutput in MODE_APPEND", 1, count("fun f(c: Context) { c.openFileOutput(\"x.txt\", Context.MODE_APPEND).use { it.write(b) } }"))
+        assertEquals("MODE_APPEND on its own", 1, count("val mode = MODE_APPEND"))
+        assertEquals("an append = true writer", 1, count("val w = openLog(f, append = true)"))
+        assertEquals("append = true with other spacing", 1, count("val w = openLog(f,append=true)"))
     }
 
     @Test
@@ -94,5 +99,8 @@ class AlwaysOnWriterSitesGuardTest {
         assertEquals(0, count("val s = \"AlwaysOnWriter.post(\""))
         assertEquals(0, count("fun f(sink: AlwaysOnWriter.Sink) = sink.write(1L, \"x\")".replace("AlwaysOnWriter.Sink", "Thing")))
         assertEquals(0, count("fun f() { CallEndLog.record(ctx, line) }"))
+        assertEquals("append = false is a rewrite", 0, count("val w = openLog(f, append = false)"))
+        assertEquals("a builder's append is not a file append", 0, count("fun f(b: StringBuilder) { b.append(true).append(\"x\") }"))
+        assertEquals("MODE_PRIVATE", 0, count("c.openFileOutput(\"x.txt\", Context.MODE_PRIVATE)"))
     }
 }

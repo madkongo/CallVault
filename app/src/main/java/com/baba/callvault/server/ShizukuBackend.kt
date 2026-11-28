@@ -10,6 +10,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.integrations.adb.SwitchLog
 import android.content.ComponentName
 import android.content.Context
@@ -154,7 +155,7 @@ object ShizukuBackend {
     /** Asks Shizuku for permission. The answer arrives on Shizuku's own listener, not from here. */
     fun requestPermission() {
         runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
-            .onFailure { AppLogger.w(TAG, "requestPermission failed: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "requestPermission failed: ${FailureText.describe(it)}") }
     }
 
     /**
@@ -169,7 +170,7 @@ object ShizukuBackend {
         try {
             Shizuku.addRequestPermissionResultListener(listener)
         } catch (e: RuntimeException) {
-            AppLogger.w(TAG, "Could not listen for the Shizuku permission answer: ${e.message}")
+            AppLogger.w(TAG, "Could not listen for the Shizuku permission answer: ${FailureText.describe(e)}")
             return {}
         }
         return { runCatching { Shizuku.removeRequestPermissionResultListener(listener) } }
@@ -213,7 +214,7 @@ object ShizukuBackend {
             AppLogger.w(TAG, "The Shizuku binding is stale (recorder ${if (alive == false) "died" else "never answered"}); binding again")
             onShizukuThread {
                 runCatching { Shizuku.unbindUserService(userServiceArgs, current, true) }
-                    .onFailure { AppLogger.w(TAG, "unbindUserService (stale) failed: ${it.message}") }
+                    .onFailure { AppLogger.w(TAG, "unbindUserService (stale) failed: ${FailureText.describe(it)}") }
             }
             connection = null
             delivered = null
@@ -262,7 +263,7 @@ object ShizukuBackend {
         val bound = onShizukuThreadAwaiting(BIND_CALL_WAIT_MS) {
             runCatching { Shizuku.bindUserService(userServiceArgs, conn) }.onFailure {
                 synchronized(bindLock) { if (connection === conn) connection = null }
-                AppLogger.e(TAG, "bindUserService failed: ${it.message}", it)
+                AppLogger.e(TAG, "bindUserService failed: ${FailureText.describe(it)}", it)
             }.isSuccess
         }
         if (bound == false) connection = null
@@ -315,14 +316,14 @@ object ShizukuBackend {
         refusedWith?.let { verdict ->
             val remove = verdict == DeliveryVerdict.REFUSE_REMOVE
             runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
-                .onFailure { AppLogger.w(TAG, "unbindUserService (refused delivery) failed: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "unbindUserService (refused delivery) failed: ${FailureText.describe(it)}") }
             appContext?.let { SwitchLog.line(it, "shizuku delivery refused (${verdict.name}): ${ModeSwitchRunner.describeForDelivery()}") }
         }
         if (!accepted || binder == null) return
         // Same death handling the daemon path gets: the holder must clear itself, or callers
         // meet a DeadObjectException instead of an honest "not connected".
         runCatching { binder.linkToDeath(RecorderConnection.deathRecipient, 0) }
-            .onFailure { AppLogger.w(TAG, "linkToDeath failed: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "linkToDeath failed: ${FailureText.describe(it)}") }
     }
 
     /**
@@ -359,7 +360,7 @@ object ShizukuBackend {
         val conn = connection ?: NO_OP_CONNECTION
         onShizukuThread {
             runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
-                .onFailure { AppLogger.w(TAG, "unbindUserService failed: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "unbindUserService failed: ${FailureText.describe(it)}") }
         }
         connection = null
         delivered = null

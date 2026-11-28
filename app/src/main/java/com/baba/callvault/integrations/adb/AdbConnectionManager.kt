@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import android.os.Build
 import android.util.Base64
@@ -177,7 +178,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
     private fun dropUnansweredConnection() {
         val dropper = Thread {
             runCatching { disconnect() }
-                .onFailure { AppLogger.d(TAG, "Dropping the unanswered connection failed: ${it.message}") }
+                .onFailure { AppLogger.d(TAG, "Dropping the unanswered connection failed: ${FailureText.describe(it)}") }
         }.apply { isDaemon = true; name = "cv-adb-drop-unanswered" }
         dropper.start()
         runCatching { dropper.join(DROP_UNANSWERED_BUDGET_MS) }

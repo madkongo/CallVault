@@ -440,7 +440,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     journal("pace $done of $total, ${DriveCopyJournal.pace(done, SystemClock.elapsedRealtime() - copyStart)} files/min")
                 }
             }
-            if (driveUri != null) DriveBackupNotice.onDriveReached(applicationContext, "'$name' was copied by the sweep")
+            if (driveUri != null) DriveBackupNotice.onDriveReached(applicationContext, "'${CallEndLog.safeName(name)}' was copied by the sweep")
             if (driveUri == null) {
                 if (stalls >= CloudCopyPolicy.MAX_CONSECUTIVE_STALLS) {
                     AppLogger.w(TAG, "Drive stopped answering ($stalls files in a row); ending this run, the next one retries.")

@@ -8,6 +8,9 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -18,7 +21,7 @@ import org.junit.Test
 class TransportTimelineTest {
 
     private val base = TransportTimeline.Facts(
-        recorderAlive = true, adbd = "up", usb = "ON", usbShell = "on", wirelessDebugging = true, wifi = "CONNECTED",
+        recorderAlive = true, adbd = SafeLine.of(AdbLines.WORD_ON), usb = "ON", usbShell = "on", wirelessDebugging = true, wifi = "CONNECTED",
         offlinePortArmed = false, screen = "on", locked = false, chargeOnlyAdb = "absent",
         powerSave = false, batteryExempt = true, backgroundRestricted = false, bucketRestricted = false,
     )
@@ -31,14 +34,14 @@ class TransportTimelineTest {
 
     @Test
     fun `the line that is written still says what the screen was`() {
-        assertTrue(TransportTimeline.render(base.copy(screen = "off", locked = true)).contains("screen=off+locked"))
+        assertTrue(TransportTimeline.render(base.copy(screen = "off", locked = true)).render().contains("screen=off+locked"))
     }
 
     @Test
     fun `battery saver turning on is a new state and is written`() {
         val saver = base.copy(powerSave = true)
         assertNotEquals(TransportTimeline.changeKey(base), TransportTimeline.changeKey(saver))
-        assertTrue(TransportTimeline.render(saver).contains("batterySaver=ON"))
+        assertTrue(TransportTimeline.render(saver).render().contains("batterySaver=ON"))
     }
 
     @Test
@@ -50,7 +53,7 @@ class TransportTimelineTest {
         )) {
             assertNotEquals(TransportTimeline.changeKey(base), TransportTimeline.changeKey(changed))
         }
-        val line = TransportTimeline.render(base.copy(batteryExempt = false, backgroundRestricted = true, bucketRestricted = true))
+        val line = TransportTimeline.render(base.copy(batteryExempt = false, backgroundRestricted = true, bucketRestricted = true)).render()
         assertTrue(line, line.contains("batteryOpt=ON") && line.contains("bgRestricted=YES") && line.contains("bucket=RESTRICTED"))
     }
 
@@ -63,16 +66,18 @@ class TransportTimelineTest {
 
     @Test
     fun `the death line names adbd, sys usb config and sys usb state, and says so when one is unreadable`() {
-        val line = TransportTimeline.deathLine(adbd = "STOPPED", usbConfig = "mtp,adb", usbState = "")
-        assertTrue(line, line.contains("init.svc.adbd=STOPPED"))
+        val line = TransportTimeline.deathLine(
+            adbd = SafeLine.of(AdbLines.ADBD_DESCRIBED, Arg.code(AdbdState.STOPPED), Arg.svcState("stopped")), usbConfig = SafeLine.of(AdbLines.SYSTEM_PROPERTY, Arg.usbFunctions("mtp,adb")), usbState = SafeLine.of(AdbLines.UNREADABLE),
+        ).render()
+        assertTrue(line, line.contains("init.svc.adbd=STOPPED(raw=stopped)"))
         assertTrue(line, line.contains("sys.usb.config=mtp,adb"))
         assertTrue(line, line.contains("sys.usb.state=(unreadable)"))
     }
 
     @Test
     fun `the state line carries the usb gadget properties too, and a change in them is a new state`() {
-        val moved = base.copy(usbConfig = "none")
-        assertTrue(TransportTimeline.render(moved).contains("sys.usb.config=none"))
+        val moved = base.copy(usbConfig = SafeLine.of(AdbLines.SYSTEM_PROPERTY, Arg.usbFunctions("none")))
+        assertTrue(TransportTimeline.render(moved).render().contains("sys.usb.config=none"))
         assertNotEquals(TransportTimeline.changeKey(base), TransportTimeline.changeKey(moved))
     }
 

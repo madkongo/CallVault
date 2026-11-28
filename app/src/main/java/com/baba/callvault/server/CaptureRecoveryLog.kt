@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
+
 /**
  * A short summary of how the recorder had to build or start the current capture's records when the normal way did
  * not work (review N21b): the vendor constructor crash, the constructor-free rebuild and its field layout, the shell
@@ -87,9 +89,18 @@ internal class CaptureRecoveryLog(
         private const val SEPARATOR = "; "
         const val MAX_REASON = 100
 
-        /** A failure as a short reason: its class and the start of its message. */
-        fun reason(error: Throwable): String =
-            reason(listOfNotNull(error.javaClass.simpleName, error.message?.takeIf { it.isNotBlank() }).joinToString(": "))
+        /**
+         * A failure as a short reason: `Class: detail`, the class and its place or errno, never its message (design W3-G12B2 §11,
+         * leak 4 / M8). Keeps the `<Class>[: detail]` shape that RouteRead parses.
+         */
+        fun reason(error: Throwable): String {
+            val described = FailureText.describe(error)
+            // The fields a ROM lacks are our own fixed names, so they stay (they tell a vivo Android 17 layout from another).
+            val missing = (error as? ChannelFieldsMissing)?.let { "missing: ${it.missing.joinToString(", ")}" }
+            val detail = listOfNotNull(missing, described.substringAfter(" (", "").removeSuffix(")").ifEmpty { null }).joinToString(", ")
+            val cls = described.substringBefore(" (")
+            return reason(if (detail.isEmpty()) cls else "$cls: $detail")
+        }
 
         /** Any other reason text, bounded the same way. */
         fun reason(text: String): String = clip(oneLine(text), MAX_REASON)

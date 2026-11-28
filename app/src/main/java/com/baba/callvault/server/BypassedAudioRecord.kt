@@ -20,6 +20,13 @@ import androidx.annotation.RequiresApi
 import java.lang.ref.WeakReference
 
 /**
+ * The channel fields [BypassedAudioRecord] looked for and did not find. [missing] holds only names from its own fixed list, so
+ * the always-on recovery summary can keep "which fields this ROM lacks" (the fact that tells vivo's Android 17 layout from
+ * another) while it never prints an exception message (BabApps #484 F0c).
+ */
+internal class ChannelFieldsMissing(val missing: List<String>, message: String) : NoSuchFieldException(message)
+
+/**
  * Builds an [AudioRecord] without running its public constructor.
  *
  * **Why.** vivo (OriginOS / Funtouch) modified `AudioRecord`'s constructor to call
@@ -141,9 +148,10 @@ internal object BypassedAudioRecord {
         if (declared.containsAll(COUNT_AND_MASK_FIELDS)) return ChannelLayout.COUNT_AND_MASK
         val missing = (listOf(CHANNEL_MASKS_FIELD) + COUNT_AND_MASK_FIELDS).filterNot { it in declared }
         // The missing fields first: the always-on recovery summary keeps only a reason's first 100 characters.
-        throw NoSuchFieldException(
+        throw ChannelFieldsMissing(
+            missing,
             "missing: ${missing.joinToString(", ")}; ${cls.name} has no known channel fields: looked for " +
-                "$CHANNEL_MASKS_FIELD (Android 17) or ${COUNT_AND_MASK_FIELDS.joinToString(" + ")} (Android 11-16)"
+                "$CHANNEL_MASKS_FIELD (Android 17) or ${COUNT_AND_MASK_FIELDS.joinToString(" + ")} (Android 11-16)",
         )
     }
 

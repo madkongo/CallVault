@@ -8,6 +8,10 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -25,6 +29,32 @@ import android.provider.Settings
  * killed the app. The battery exemption is the only one the user can grant, so a refusal is recorded and Home
  * says so until the exemption is on.
  */
+/**
+ * What a refused foreground start was for, as an always-on line names it (BabApps #484 F0c). The callers hand the intent action
+ * or a short phrase; only these are looked up, and anything else reads `other`.
+ */
+enum class StartAction(override val logKey: String, private val text: String?) : LogKeyed {
+    START_RECORDING("start-recording", "com.baba.callvault.START_RECORDING"),
+    STANDBY("standby", "com.baba.callvault.STANDBY"),
+    STOP_RECORDING("stop-recording", "com.baba.callvault.STOP_RECORDING"),
+    PAUSE_RECORDING("pause-recording", "com.baba.callvault.PAUSE_RECORDING"),
+    RESUME_RECORDING("resume-recording", "com.baba.callvault.RESUME_RECORDING"),
+    FLAG_MOMENT("flag-moment", "com.baba.callvault.FLAG_MOMENT"),
+    MANUAL_START("manual-start", "com.baba.callvault.MANUAL_START_RECORDING"),
+    NOTIFICATION_DISMISSED("notification-dismissed", "com.baba.callvault.SERVICE_NOTIFICATION_DISMISSED"),
+    BOOT_CONNECTION_SERVICE("boot-connection-service", "boot connection service"),
+    BOOT_CALL_MONITOR("boot-call-monitor", "boot post-boot call monitor"),
+    BOOT_KEEP_ALIVE("boot-keep-alive", "boot keep-alive"),
+    PAIRING_START("pairing-start", "pairing start"),
+    OTHER("other", null);
+
+    companion object {
+        /** The action for [action]: its full text, or its last word (`START_RECORDING`). */
+        fun of(action: String): StartAction =
+            entries.firstOrNull { it.text != null && (it.text == action || it.text.substringAfterLast('.') == action) } ?: OTHER
+    }
+}
+
 object ForegroundStartGuard {
 
     sealed interface Outcome {
@@ -41,9 +71,8 @@ object ForegroundStartGuard {
     }
 
     /** One line for the always-on log: what was refused, why, and whether the user-grantable exemption is on. */
-    fun describe(action: String, cause: Throwable, batteryExempt: Boolean): String =
-        ("service start refused for $action: ${cause.javaClass.simpleName}: ${cause.message ?: "no message"} " +
-            "batteryExempt=$batteryExempt").replace(Regex("[\\r\\n]+"), " ")
+    fun describe(action: String, cause: Throwable, batteryExempt: Boolean): SafeLine =
+        SafeLine.of(CallLines.FGS_REFUSED, Arg.code(StartAction.of(action)), Arg.failure(cause), Arg.flag(batteryExempt))
 
     /** Warn only while the user can still fix it: a refusal happened and the exemption is not on. */
     fun shouldWarnAboutBattery(refusedAtMs: Long, batteryExempt: Boolean): Boolean =

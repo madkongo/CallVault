@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.updates
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -87,7 +88,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         // took ~6 s when measured) would fall outside that window and be refused.
         if (plan.restartKeepAlive) {
             runCatching { DaemonKeepAliveService.start(context) }
-                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the replace: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the replace: ${FailureText.describe(it)}") }
         }
 
         Thread {
@@ -107,7 +108,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
                 // that the app start or the keep-alive brought up a moment earlier (OP9, 2026-11-03). A stale
                 // host that is not connected yet is caught by ensureRunning's own check when it arrives.
                 runCatching { RecorderBackend.retireIfStale(context.applicationInfo.sourceDir) }
-                    .onFailure { AppLogger.w(TAG, "Could not retire the stale Shizuku service: ${it.message}") }
+                    .onFailure { AppLogger.w(TAG, "Could not retire the stale Shizuku service: ${FailureText.describe(it)}") }
             }
             val healed = if (plan.healGrant) {
                 runCatching { AdbShell.tryHealWriteSecureSettings(context) }.getOrDefault(false)
@@ -116,7 +117,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
             }
             if (plan.ensureRecorder) {
                 runCatching { RecorderBackend.ensureRunning(context) }
-                    .onFailure { AppLogger.w(TAG, "Post-replace recorder restart failed: ${it.message}") }
+                    .onFailure { AppLogger.w(TAG, "Post-replace recorder restart failed: ${FailureText.describe(it)}") }
             }
             AppLogger.i(TAG, "Post-replace recovery done (grant regranted=$healed)")
         }.apply { isDaemon = true; name = "cv-post-update-recover" }.start()

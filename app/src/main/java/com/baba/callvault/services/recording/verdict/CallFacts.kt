@@ -102,3 +102,21 @@ data class CallFacts(
 
     val judgedFromMs: Long get() = (connection as? Connection.Yes)?.answerOffsetMs ?: 0L
 }
+
+/** Where the answer offset came from, for the verdict line only (a closed list; anything else reads `other`). */
+enum class OffsetSource(override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+    NONE("none"), ANSWER_WAIT("answer-wait"), START("start"), CALL_LOG("call-log"), CALL_LOG_PENDING("call-log-pending"), APP_CALL("app-call"), OTHER("other");
+
+    companion object {
+        fun of(text: String): OffsetSource = entries.firstOrNull { it.logKey == text } ?: OTHER
+    }
+}
+
+/** Where the near channel came from, for the verdict line only (a closed list; anything else reads `other`). */
+enum class NearSource(override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+    OVERRIDE("override"), LEARNED("learned"), UNKNOWN("unknown"), APP("app"), OTHER("other");
+
+    companion object {
+        fun of(text: String): NearSource = entries.firstOrNull { it.logKey == text } ?: OTHER
+    }
+}

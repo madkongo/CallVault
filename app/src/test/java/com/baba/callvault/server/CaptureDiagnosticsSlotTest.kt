@@ -9,6 +9,8 @@
 package com.baba.callvault.server
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -29,7 +31,10 @@ class CaptureDiagnosticsSlotTest {
         val slot = CaptureDiagnosticsSlot(CaptureRecoveryLog())
         slot.startFailed(IllegalStateException("VoIP far-party sink unavailable (policy not armed?)"))
         slot.sessionEnded(null)
-        assertEquals("IllegalStateException: VoIP far-party sink unavailable (policy not armed?)", VoipStartFailure.reasonOf(slot.value))
+        val reason = VoipStartFailure.reasonOf(slot.value)!!
+        // F0c (design §11 leak 3): the class and place, never the exception's message.
+        assertTrue(reason, reason.startsWith("IllegalStateException"))
+        assertFalse(reason, reason.contains("far-party sink unavailable"))
     }
 
     @Test

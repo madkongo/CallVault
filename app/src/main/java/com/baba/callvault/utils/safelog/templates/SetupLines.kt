@@ -9,6 +9,10 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class SetupLines(override val text: String) : LogTemplate {
+    REOPEN_DISCLAIMER("the Disclaimer screen is showing"),
+    REOPEN_PERMISSIONS("the Permissions screen is showing"),
+    REOPEN_WIZARD("the Wizard screen is showing"),
+    REOPEN_OTHER("a setup screen is showing"),
     ;
     override val area get() = "SETUP"
 }

@@ -86,8 +86,8 @@ class EndMicReadTest {
         val dropped = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
             .withMicReading(taken.state, 30_000L, ageAfterEndMs = taken.takenAtElapsedMs - 0L)
         assertEquals(0, dropped.micReads)
-        assertEquals("mic_read=dropped(age_ms=5000)", EndMicRead.describe(taken, endedAtElapsedMs = 0L))
-        assertEquals("mic_read=ok(age_ms=800)", EndMicRead.describe(TakenReading(MicPrivacy.State.ALLOWED, 800L), endedAtElapsedMs = 0L))
-        assertEquals("mic_read=none", EndMicRead.describe(null, endedAtElapsedMs = 0L))
+        assertEquals("mic_read=dropped(age_ms=5000)", EndMicRead.describe(taken, endedAtElapsedMs = 0L).toString())
+        assertEquals("mic_read=ok(age_ms=800)", EndMicRead.describe(TakenReading(MicPrivacy.State.ALLOWED, 800L), endedAtElapsedMs = 0L).toString())
+        assertEquals("mic_read=none", EndMicRead.describe(null, endedAtElapsedMs = 0L).toString())
     }
 }

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.Arg
 import android.app.KeyguardManager
 import android.content.Context
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
@@ -34,9 +36,14 @@ data class UsbOffSnapshot(
     val wifi: WifiState,
     val chargingAdb: Int?,
 ) {
-    override fun toString(): String =
-        "screen=${if (screenOn) "on" else "off"} locked=$locked power=$plugged usb=[$usb] wifi=$wifi " +
-            "allow_charging_adb=${chargingAdb ?: "absent"}"
+    /** The snapshot as a typed line; every part is a closed word, a flag or a number. */
+    fun line(): SafeLine = SafeLine.of(
+        AdbLines.USB_OFF_SNAPSHOT,
+        AdbWords.onOff(screenOn), Arg.flag(locked), AdbWords.power(plugged), AdbWords.usbState(usb), Arg.code(wifi),
+        chargingAdb?.let { Arg.status(it) } ?: AdbWords.word(AdbLines.WORD_ABSENT),
+    )
+
+    override fun toString(): String = line().render()
 
     companion object {
         fun capture(context: Context): UsbOffSnapshot {

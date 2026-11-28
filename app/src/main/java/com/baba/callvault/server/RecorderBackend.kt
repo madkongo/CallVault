@@ -10,6 +10,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.integrations.adb.SwitchLog
 import android.content.Context
 import android.os.SystemClock
@@ -383,9 +384,9 @@ object RecorderBackend {
             return false
         }
         runCatching { host?.destroy() }
-            .onFailure { AppLogger.d(TAG, "The user service did not answer destroy(): ${it.message}") }
+            .onFailure { AppLogger.d(TAG, "The user service did not answer destroy(): ${FailureText.describe(it)}") }
         runCatching { ShizukuBackend.stop(remove = true) }
-            .onFailure { AppLogger.w(TAG, "Could not stop the Shizuku service: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "Could not stop the Shizuku service: ${FailureText.describe(it)}") }
         awaitTeardown(reason, timeoutMs)
         return true
     }
@@ -468,7 +469,7 @@ object RecorderBackend {
     fun syncDiagnostics(context: Context) {
         val wanted = runCatching { AppPreferences(context).isLoggingEnabled() }.getOrDefault(false)
         runCatching { RecorderConnection.service?.setDiagnosticsEnabled(wanted) }
-            .onFailure { AppLogger.d(TAG, "Could not set diagnostics on the recorder host: ${it.message}") }
+            .onFailure { AppLogger.d(TAG, "Could not set diagnostics on the recorder host: ${FailureText.describe(it)}") }
     }
 
     /**
@@ -481,7 +482,7 @@ object RecorderBackend {
     fun clearHostDiagnostics() {
         // Draining is batched (C138), so one call empties only the oldest slice: ask until nothing is left.
         runCatching { AppLogger.drainAll({ RecorderConnection.service?.drainDiagnostics() ?: emptyArray() }) }
-            .onFailure { AppLogger.d(TAG, "Could not clear the recorder host's diagnostics: ${it.message}") }
+            .onFailure { AppLogger.d(TAG, "Could not clear the recorder host's diagnostics: ${FailureText.describe(it)}") }
     }
 
     /**
@@ -511,7 +512,7 @@ object RecorderBackend {
             // the switch's own start (§14.1).
             ModeSwitchRunner.stopJudgingDeliveries()
             runCatching { DaemonKeepAliveService.start(context, fromSwitch = true) }
-                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after an aborted switch: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after an aborted switch: ${FailureText.describe(it)}") }
             return SwitchRun(teardown)
         }
         ModeSwitchRunner.enterPhase(context, id, SwitchPhase.BRING_UP, to, SwitchBringUp.boundFor(to))
@@ -520,11 +521,11 @@ object RecorderBackend {
         val up = SwitchBringUp.bringUp(context, to, endEarlyOnCall = true)
 
         runCatching { DaemonKeepAliveService.start(context, fromSwitch = true) }
-            .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the switch: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the switch: ${FailureText.describe(it)}") }
 
         // Shizuku mode's Wi-Fi join watch belongs to that mode only (review N15).
         runCatching { com.baba.callvault.services.recording.WifiJoinWatch.sync(context) }
-            .onFailure { AppLogger.w(TAG, "Could not sync the Wi-Fi join watch after the switch: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "Could not sync the Wi-Fi join watch after the switch: ${FailureText.describe(it)}") }
 
         ModeSwitchRunner.enterPhase(context, id, SwitchPhase.VOIP, to, ModeSwitchRunner.VOIP_BOUND_MS)
         val voip = SwitchBringUp.armVoip(context, up.connected)
@@ -589,7 +590,7 @@ object RecorderBackend {
         // In both directions: in Shizuku mode the keep-alive hosts app-call detection, and the death
         // of the Shizuku service being retired would otherwise send it straight back to Shizuku.
         runCatching { DaemonKeepAliveService.stop(context) }
-            .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before teardown: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before teardown: ${FailureText.describe(it)}") }
         val reason = "it belongs to $from, and we are switching to $to"
         return when (BackendChoice.toTearDown(from, to)) {
             BackendChoice.ADB -> {
@@ -615,7 +616,7 @@ object RecorderBackend {
                         return@underShizukuLock Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer")
                     }
                     runCatching { ShizukuBackend.stop(remove = true) }
-                        .onFailure { AppLogger.w(TAG, "Could not stop the Shizuku service: ${it.message}") }
+                        .onFailure { AppLogger.w(TAG, "Could not stop the Shizuku service: ${FailureText.describe(it)}") }
                     awaitTeardown(reason)
                     Teardown.Done()
                 }
@@ -662,7 +663,7 @@ object RecorderBackend {
         // A Wireless debugging switch CallVault itself turned on for the built-in mode is released now (BabApps #424), by the normal rules.
         if (from == PrivilegedMode.STANDALONE && to.needsShizuku) {
             runCatching { com.baba.callvault.integrations.adb.ModeChangeWdRelease.onEnteredShizukuMode(context) }
-                .onFailure { AppLogger.w(TAG, "Could not release Wireless debugging after the switch: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "Could not release Wireless debugging after the switch: ${FailureText.describe(it)}") }
         }
         if (to.needsShizuku) {
             com.baba.callvault.integrations.adb.KeepPaired.logLeftAsIs(
@@ -678,7 +679,7 @@ object RecorderBackend {
         // would kill a warm recorder (possibly mid-call) for no reason.
         if (to.needsShizuku) {
             runCatching { ShizukuBackend.stop(remove = true) }
-                .onFailure { AppLogger.d(TAG, "No previous Shizuku service to drop: ${it.message}") }
+                .onFailure { AppLogger.d(TAG, "No previous Shizuku service to drop: ${FailureText.describe(it)}") }
 
             // Stopped a second time, deliberately. The stop that matters happens before the teardown
             // above, so nothing can resurrect the daemon mid-switch; this one catches a keep-alive that
@@ -686,7 +687,7 @@ object RecorderBackend {
             // running when the switch happens never notices on its own). Stopping is idempotent, and
             // the cost of missing it is a foreground service polling for a daemon that must not exist.
             runCatching { DaemonKeepAliveService.stop(context) }
-                .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive: ${FailureText.describe(it)}") }
         }
         reconcile(context, to)
         return if (to.needsShizuku) listenerLeftOpen(context) else false
@@ -757,7 +758,7 @@ object RecorderBackend {
     internal fun tearDownTargetForRestore(context: Context, target: PrivilegedMode): ModeSwitchResult? {
         check(ModeSwitchRunner.holdsLock()) { "the restore runs only inside ModeSwitchRunner's transaction" }
         runCatching { DaemonKeepAliveService.stop(context) }
-            .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before the restore: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before the restore: ${FailureText.describe(it)}") }
         val reason = "the switch to $target did not come up; restoring the previous mode"
         if (!target.needsShizuku) return stopLateTarget(RecorderConnection.service, reason)
         var locked = false
@@ -793,7 +794,7 @@ object RecorderBackend {
         writeMode(context, target, source, "ModeSwitchRunner.restore(id=$id)")
         if (target == PrivilegedMode.STANDALONE && source.needsShizuku) {
             runCatching { com.baba.callvault.integrations.adb.ModeChangeWdRelease.onEnteredShizukuMode(context) }
-                .onFailure { AppLogger.w(TAG, "Could not release Wireless debugging after the restore: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "Could not release Wireless debugging after the restore: ${FailureText.describe(it)}") }
         }
         reconcile(context, source)
     }

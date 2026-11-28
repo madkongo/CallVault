@@ -10,6 +10,10 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
@@ -408,9 +412,9 @@ object AdbShell {
     fun adbdRawForReport(): String = getSystemProperty("init.svc.adbd")
 
     /** The enum and the raw string together, e.g. `STOPPED(raw=stopped)`, for the always-on lines. */
-    fun adbdDescribedForReport(): String {
+    fun adbdDescribedForReport(): SafeLine {
         val raw = adbdRawForReport()
-        return "${AdbdState.of(raw)}(raw=${TraceText.raw(raw)})"
+        return SafeLine.of(AdbLines.ADBD_DESCRIBED, Arg.code(AdbdState.of(raw)), Arg.svcState(raw))
     }
 
     private val traceGate = TraceGate(now = { SystemClock.elapsedRealtime() })
@@ -445,7 +449,7 @@ object AdbShell {
     /** A read that threw and was turned into its default: say so once, so it does not pass for a real answer. */
     @LegacyAlwaysOnLine
     internal fun logReadFailureOnce(context: Context, what: String, e: Throwable) {
-        val cause = TraceText.failureCause(e)
+        val cause = TraceText.failureCause(e).render()
         if (readFailures.firstTime("$what|$cause")) {
             trace(context, "read-failed:$what:$cause", "$what threw ($cause); treating it as the default", always = true)
         }
@@ -598,7 +602,7 @@ object AdbShell {
             if (decision == AdbdRevival.CYCLE_WIRELESS_DEBUGGING && vetoCycle()) return AdbdRevival.NOTHING
         }
         var cycleOffResult = "not written"
-        var cycleReadBack = TraceText.readBack(null)
+        var cycleReadBack = TraceText.readBack(null).render()
         var cycleEnabledOk = false
         var ourEnableWrote = false
         when (decision) {
@@ -752,10 +756,10 @@ object AdbShell {
             AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
         }
         val off = cycleOffWrite(context)
-        if (!off.proceed) return WdCycle(false, off.text, TraceText.readBack(null), false)
+        if (!off.proceed) return WdCycle(false, off.text, TraceText.readBack(null).render(), false)
         if (offWaitMs > 0) Thread.sleep(offWaitMs)
         // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
-        val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
+        val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context)).render()
         // Round 2 (M4): the on half puts back the off this very cycle wrote, so it can drop nothing: a call that started meanwhile, or adbd
         // reading RUNNING again, never leaves our own off standing. Only the off half is gated.
         val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = AdbSettingsWriter.LiftWhy.ON_HALF_PUTS_BACK_OUR_OWN_OFF) {
@@ -818,7 +822,10 @@ object AdbShell {
     private val reviveLock = BoundedEntryLock(REVIVE_ENTRY_WAIT_MS)
 
     /** A system property for the always-on report; "" when the app cannot read it. */
-    internal fun systemPropertyForReport(key: String): String = unreadableProps.get(key) { getSystemProperty(it) }
+    internal fun systemPropertyForReport(key: String): SafeLine {
+        val value = unreadableProps.get(key) { getSystemProperty(it) }
+        return if (value.isBlank()) SafeLine.of(AdbLines.UNREADABLE) else SafeLine.of(AdbLines.SYSTEM_PROPERTY, Arg.usbFunctions(value))
+    }
 
     private val unreadableProps = UnreadablePropCache()
 
@@ -1059,7 +1066,7 @@ object AdbShell {
     fun forceReconnect(context: Context): Boolean =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("forceReconnect", it); false }, onStopped = { logConnectStopped("forceReconnect"); false }) {
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
-                .onFailure { AppLogger.d(TAG, "forceReconnect disconnect ignored: ${it.message}") }
+                .onFailure { AppLogger.d(TAG, "forceReconnect disconnect ignored: ${FailureText.describe(it)}") }
             ensureConnected(context)
         }
 
@@ -1087,7 +1094,7 @@ object AdbShell {
         // back within seconds; this bound is for whatever else might still hold it.
         val worker = Thread {
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
-                .onFailure { AppLogger.d(TAG, "dropConnection ignored: ${it.message}") }
+                .onFailure { AppLogger.d(TAG, "dropConnection ignored: ${FailureText.describe(it)}") }
         }.apply { isDaemon = true; name = "cv-adb-drop" }
         worker.start()
         runCatching { worker.join(DROP_BUDGET_MS) }
@@ -1245,7 +1252,7 @@ object AdbShell {
         val thrown = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         val worker = Thread {
             runCatching { ok.set(connect()) }
-                .onFailure { thrown.set(it); AppLogger.d(TAG, "$what unavailable (unarmed/refused): ${it.message}"); onFailure(it) }
+                .onFailure { thrown.set(it); AppLogger.d(TAG, "$what unavailable (unarmed/refused): ${FailureText.describe(it)}"); onFailure(it) }
         }.apply { isDaemon = true; name = "cv-adb-connect" }
         worker.start()
         runCatching { worker.join(budgetMs) }
@@ -1260,7 +1267,7 @@ object AdbShell {
         if (ok.get()) {
             lastConnectFailure = "none"
         } else {
-            lastConnectFailure = TraceText.failureCause(thrown.get())
+            lastConnectFailure = TraceText.failureCause(thrown.get()).render()
             if (connectTraceGate.admit("connect-failed:$what:$lastConnectFailure")) {
                 runCatching { TransportTimeline.event(context, "$what failed: $lastConnectFailure") }
             }
@@ -1358,7 +1365,7 @@ object AdbShell {
             armFireThread(mgr, port)
 
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
-            runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-arm disconnect ignored: ${it.message}") }
+            runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-arm disconnect ignored: ${FailureText.describe(it)}") }
             Thread.sleep(POST_DISCONNECT_WAIT_MS)
         }
 
@@ -1390,7 +1397,7 @@ object AdbShell {
     private fun armFireThread(mgr: AdbConnectionManager, port: Int) {
         val t = Thread {
             runCatching { mgr.openStream("tcpip:$port").close() }
-                .onFailure { AppLogger.d(TAG, "arm open/close ended: ${it.message} (adbd restarting — expected)") }
+                .onFailure { AppLogger.d(TAG, "arm open/close ended: ${FailureText.describe(it)} (adbd restarting — expected)") }
         }.apply { isDaemon = true; name = "cv-arm-tcpip" }
         t.start()
         t.join(ARM_FIRE_CAP_MS)
@@ -1435,12 +1442,12 @@ object AdbShell {
             markOwnAdbdRestart()
             val t = Thread {
                 runCatching { mgr.openStream("usb:").close() }
-                    .onFailure { AppLogger.d(TAG, "usb: revert ended: ${it.message} (adbd restarting — expected)") }
+                    .onFailure { AppLogger.d(TAG, "usb: revert ended: ${FailureText.describe(it)} (adbd restarting — expected)") }
             }.apply { isDaemon = true; name = "cv-disarm-tcpip" }
             t.start()
             t.join(ARM_FIRE_CAP_MS)
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
-            runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-disarm disconnect ignored: ${it.message}") }
+            runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-disarm disconnect ignored: ${FailureText.describe(it)}") }
         }
         true
     }
@@ -2329,7 +2336,7 @@ object AdbShell {
                 val s = openShell(context, "pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
                 streamRef.set(s)
                 s.use { ShellOutputRead.readInto(it.openInputStream(), sink) }
-            }.onFailure { AppLogger.w(TAG, "Self-grant of WRITE_SECURE_SETTINGS failed: ${it.message}") }
+            }.onFailure { AppLogger.w(TAG, "Self-grant of WRITE_SECURE_SETTINGS failed: ${FailureText.describe(it)}") }
         }.apply { isDaemon = true; name = "cv-grant-read" }
         t.start()
         t.join(GRANT_READ_CAP_MS)

@@ -9,6 +9,7 @@
 
 package com.baba.callvault.integrations.scrcpy
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.WorkerThread
@@ -71,7 +72,7 @@ object ServerExtractor {
             }
             verified
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Asset extraction failed: ${e.message}")
+            AppLogger.w(TAG, "Asset extraction failed: ${FailureText.describe(e)}")
             false
         }
     }
@@ -135,7 +136,7 @@ object ServerExtractor {
             }
             matches
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Hash verification error: ${e.message}", e)
+            AppLogger.e(TAG, "Hash verification error: ${FailureText.describe(e)}", e)
             false
         }
     }

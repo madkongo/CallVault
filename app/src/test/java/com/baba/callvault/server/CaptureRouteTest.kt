@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,12 +30,13 @@ class CaptureRouteTest {
     @Test
     fun a_call_that_fell_back_says_why() {
         val line = CaptureRoute.scrcpyAfterDirectFailure(IllegalStateException("AudioRecord failed to enter RECORDING state"))
-        assertEquals("path=scrcpy (direct failed: IllegalStateException: AudioRecord failed to enter RECORDING state)", line)
+        assertTrue(line, line.startsWith("path=scrcpy (direct failed: IllegalStateException"))
+        assertFalse("F0c: no exception message", line.contains("AudioRecord failed"))
     }
 
     @Test
     fun a_direct_failure_without_a_message_is_still_named() {
-        assertEquals("path=scrcpy (direct failed: RuntimeException)", CaptureRoute.scrcpyAfterDirectFailure(RuntimeException()))
+        assertTrue(CaptureRoute.scrcpyAfterDirectFailure(RuntimeException()).startsWith("path=scrcpy (direct failed: RuntimeException"))
     }
 
     @Test

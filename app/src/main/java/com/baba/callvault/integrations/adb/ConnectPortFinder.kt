@@ -10,6 +10,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -141,7 +142,7 @@ internal object ConnectPortFinder {
         lookGate.reset()
         found(endpoint.second, Source.MDNS, "").copy(host = endpoint.first)
     }.onFailure {
-        AppLogger.w(TAG, "Looking for a connect port failed (${it.javaClass.simpleName}: ${it.message}); treating it as nothing answering")
+        AppLogger.w(TAG, "Looking for a connect port failed (${FailureText.describe(it)}); treating it as nothing answering")
     }.getOrNull()
 
     /** A TLS connect on [port] worked: remember it, and let the next miss search again. */

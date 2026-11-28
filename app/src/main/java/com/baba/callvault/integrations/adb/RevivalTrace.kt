@@ -8,25 +8,26 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
+
 /**
  * Pure helpers for the always-on transport trace (a reporter build must never come back unexplained):
  * wording, de-duplication and rate limiting. Kept free of Android so they can be tested directly.
  */
 object TraceText {
-    private const val MAX_MESSAGE = 200
-    private const val MAX_SCRUBBED = 2 * MAX_MESSAGE
 
-    /** Why a connect did not work: `Class: message`, or an explicit "no exception" when it simply returned false. */
-    fun failureCause(e: Throwable?): String {
-        if (e == null) return "returned false (no exception)"
-        // Bounded BEFORE the scrub (Kotlin review L1), but wider than the kept part, so an address straddling the cut is
-        // scrubbed whole and no part of it is kept.
-        val message = e.message?.takeIf { it.isNotBlank() }?.let { scrubHosts(it.take(MAX_SCRUBBED)).take(MAX_MESSAGE) } ?: "(no message)"
-        return "${e.javaClass.simpleName}: $message"
-    }
+    /**
+     * Why a connect did not work: its class and place (or errno), never its message, which holds addresses, paths and names
+     * (design W3-G12B2 §1.3, S4), or an explicit "no exception" when it simply returned false.
+     */
+    fun failureCause(e: Throwable?): SafeLine =
+        if (e == null) SafeLine.of(AdbLines.FAILURE_CAUSE_NONE) else SafeLine.of(AdbLines.FAILURE_CAUSE, Arg.failure(e))
 
-    /** What `adb_wifi_enabled` read as right after we wrote 0; null when the read threw. */
-    fun readBack(value: Int?): String = "adb_wifi_enabled read-back=${value ?: "unreadable"}"
+    /** What `adb_wifi_enabled` read as right after we wrote 0; unreadable when the read threw. */
+    fun readBack(value: Int?): SafeLine =
+        if (value == null) SafeLine.of(AdbLines.READ_BACK_UNREADABLE) else SafeLine.of(AdbLines.READ_BACK, Arg.status(value))
 
     /**
      * What an address becomes in a line (these lines end up in reports people attach to public issues): its class only,

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.utils.AppLogger
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -69,7 +70,7 @@ object BoundedProcess {
         val outcome = try {
             run(command, timeoutMs) { it.bufferedReader().readText() }
         } catch (e: java.io.IOException) {
-            AppLogger.w(tag, "could not start ${command.lastOrNull()?.take(40)}: ${e.message}")
+            AppLogger.w(tag, "could not start ${command.lastOrNull()?.take(40)}: ${FailureText.describe(e)}")
             throw e
         }
         if (outcome.timedOut) {

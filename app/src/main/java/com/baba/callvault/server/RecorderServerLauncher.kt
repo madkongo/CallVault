@@ -10,6 +10,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import com.baba.callvault.system.diagnostics.RecorderLogMarkers
 import android.os.SystemClock
@@ -308,7 +309,7 @@ object RecorderServerLauncher {
                     AppLogger.i(TAG, "Attempt $n: offline mode, no connection and adbd has read stopped for a while — deciding on a revival instead of re-arming through mDNS")
                     LaunchProgress.stamp("attempt $n: revival started")
                     val revival = runCatching { AdbShell.reviveAdbdIfStopped(context, "launch attempt $n (adbd stopped)") }
-                        .onFailure { AppLogger.w(TAG, "Attempt $n: could not check adbd: ${it.javaClass.simpleName}: ${it.message}") }
+                        .onFailure { AppLogger.w(TAG, "Attempt $n: could not check adbd: ${FailureText.describe(it)}") }
                         .getOrNull()
                     LaunchProgress.stamp("attempt $n: revival done")
                     mayRearm = !AdbShell.adbdPersistentlyStopped()
@@ -492,7 +493,7 @@ object RecorderServerLauncher {
                         }
                     }
                 }
-            }.onFailure { AppLogger.d(TAG, "Attempt $attempt drain ended (expected for detached &): ${it.message}") }
+            }.onFailure { AppLogger.d(TAG, "Attempt $attempt drain ended (expected for detached &): ${FailureText.describe(it)}") }
         }.apply { isDaemon = true; name = "recorder-launch-drain-$attempt" }.start()
 
         // Return the moment the binder lands; otherwise wait out the keep-alive window (the launch
@@ -558,7 +559,7 @@ object RecorderServerLauncher {
             val mode = (context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode
             AppLogger.i(TAG, "audio mode at launch: $mode")
             AfterCallPolicy.isCallAudioMode(mode)
-        }.onFailure { AppLogger.w(TAG, "Could not read the audio mode: ${it.message}") }.getOrNull()
+        }.onFailure { AppLogger.w(TAG, "Could not read the audio mode: ${FailureText.describe(it)}") }.getOrNull()
 
         override fun probeOutput(): String? = runShell(
             context, "cv-launcher-scan", LIST_DAEMONS_CMD,

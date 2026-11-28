@@ -8,6 +8,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -114,7 +115,7 @@ object PrivilegedGrants {
         }
         Result(exit, output)
     }.getOrElse {
-        AppLogger.w(TAG, "'${command.joinToString(" ")}' could not run: ${it.message}")
+        AppLogger.w(TAG, "'${command.joinToString(" ")}' could not run: ${FailureText.describe(it)}")
         Result(exitCode = -1, output = "")
     }
 }

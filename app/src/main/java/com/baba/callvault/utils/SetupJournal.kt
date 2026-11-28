@@ -10,7 +10,11 @@ package com.baba.callvault.utils
 
 import android.content.Context
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 
 /**
@@ -36,6 +40,7 @@ import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 object SetupJournal {
 
     private const val TAG = "CV:SetupJournal"
+    private const val STAMP_FORMAT = "yyyy-MM-dd HH:mm:ss.SSS"
 
     @Volatile private var file: File? = null
     @Volatile private var bytesWritten = 0L
@@ -60,13 +65,25 @@ object SetupJournal {
     }
 
     /**
-     * Records one already-redacted line, if the policy allows it.
+     * Records one already-redacted line, if the policy allows it. The AppLogger feed: it hands over rendered text, so this
+     * String form stays marked until SJ2 removes the feed (design W3-G12B2 §4.2).
      *
      * Called from [AppLogger] on every log line in the app, so the refusal path does no work beyond a
      * set lookup and two volatile reads.
      */
     @LegacyAlwaysOnLine
-    fun record(tag: String, line: String) {
+    fun record(tag: String, line: String) = store(tag, line)
+
+    /**
+     * Writes one setup line: today's `time [level] tag: message` (the repeat gate's `drop(24)` relies on that shape), with the
+     * message rendered from a typed line. Only [SetupLog] calls it. Kept, thinned and capped exactly as [record] does.
+     */
+    fun write(tag: SetupTag, level: Char, line: SafeLine) {
+        if (!SetupJournalPolicy.shouldRecord(tag.tag, closed, bytesWritten)) return
+        store(tag.tag, "${SimpleDateFormat(STAMP_FORMAT, Locale.US).format(Date())} [$level] ${tag.tag}: ${line.render()}")
+    }
+
+    private fun store(tag: String, line: String) {
         if (!SetupJournalPolicy.shouldRecord(tag, closed, bytesWritten)) return
         val clean = AlwaysOnRedactor.clean(SetupJournalPolicy.scrub(line))
         synchronized(lock) {
@@ -114,7 +131,13 @@ object SetupJournal {
     /** Whether a setup screen showing should reopen a sealed journal: only while no recorder is connected. */
     fun mayReopen(recorderConnected: Boolean): Boolean = !recorderConnected
 
-    fun reopenForNewSetup(reason: String) = synchronized(lock) {
+    @LegacyAlwaysOnLine
+    fun reopenForNewSetup(reason: String) = reopen(reason)
+
+    /** [reopenForNewSetup] with a typed reason: the setup screens' own wording, never caller text. */
+    fun reopenForNewSetup(reason: SafeLine) = reopen(reason.render())
+
+    private fun reopen(reason: String) = synchronized(lock) {
         if (!closed) return@synchronized
         runCatching {
             val f = file ?: return@runCatching

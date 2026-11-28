@@ -75,7 +75,7 @@ class CallEndLogTest {
     fun `a failed catalog write names the exception and the elapsed time`() {
         val line = CallEndLog.catalogEnd(
             "20261110_101010.000+0200_in_Some Person.ogg", 11_700_000L, 4321L, IllegalStateException("db closed"),
-        )
+        ).toString()
         assertTrue(line, line.contains("FAILED"))
         assertTrue(line, line.contains("IllegalStateException (at ")) // G12-B r3: class and our frame, never the message
         assertFalse(line, line.contains("db closed"))
@@ -86,14 +86,14 @@ class CallEndLogTest {
 
     @Test
     fun `a good catalog write says done`() {
-        val line = CallEndLog.catalogEnd("20261110_101010.000+0200_out.ogg", 10L, 12L, null)
+        val line = CallEndLog.catalogEnd("20261110_101010.000+0200_out.ogg", 10L, 12L, null).toString()
         assertTrue(line, line.startsWith("catalog write done"))
     }
 
     @Test
     fun `a row probe is only logged above the limit`() {
         assertNull(CallEndLog.slowRowProbe("20261110_101010.000+0200_in.ogg", 1L, CallEndLog.SLOW_ROW_PROBE_MS, 0L))
-        val slow = CallEndLog.slowRowProbe("20261110_101010.000+0200_in.ogg", 5L, CallEndLog.SLOW_ROW_PROBE_MS + 1, 0L)
+        val slow = CallEndLog.slowRowProbe("20261110_101010.000+0200_in.ogg", 5L, CallEndLog.SLOW_ROW_PROBE_MS + 1, 0L)?.toString()
         assertNotNull(slow)
         assertTrue(slow, slow!!.contains("length=5"))
     }
@@ -115,7 +115,7 @@ class CallEndLogTest {
             failure = IllegalStateException("Neither the recorder daemon nor a direct ADB connection is available"),
             recorderConnected = false,
             adbd = "STOPPED",
-        )
+        ).toString()
         assertTrue(line, line.startsWith("call start FAILED"))
         assertTrue(line, line.contains("call start FAILED: IllegalStateException (at ")) // G12-B r3: class and our frame
         assertFalse(line, line.contains("Neither the recorder daemon"))

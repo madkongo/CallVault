@@ -18,6 +18,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -235,7 +236,7 @@ class AdbPairingService : Service() {
         probe = null
         wdObserver?.let { obs ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
-                .onFailure { AppLogger.d(TAG, "unregisterContentObserver ignored: ${it.message}") }
+                .onFailure { AppLogger.d(TAG, "unregisterContentObserver ignored: ${FailureText.describe(it)}") }
         }
         wdObserver = null
     }
@@ -289,8 +290,10 @@ class AdbPairingService : Service() {
                 runCatching { RecorderBackend.ensureRunning(applicationContext) }
                     .onFailure { AppLogger.e(TAG, "ensureServerRunning after pairing failed", it) }
             } else {
-                val msg = paired.exceptionOrNull()?.message ?: "pair() returned false (wrong code?)"
-                AppLogger.e(TAG, "ADB pairing failed on port $port: $msg", paired.exceptionOrNull())
+                val failure = paired.exceptionOrNull()
+                val msg = failure?.message ?: "pair() returned false (wrong code?)"
+                val why = failure?.let { FailureText.describe(it) } ?: "pair() returned false (wrong code?)"
+                AppLogger.e(TAG, "ADB pairing failed on port $port: $why", failure)
                 nm.notify(NOTIFICATION_ID, resultNotification(getString(R.string.notif_pairing_failed_title), msg))
             }
             stopForeground(STOP_FOREGROUND_DETACH)

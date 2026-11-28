@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -73,7 +74,8 @@ class CaptureRecoveryLogTest {
         build(log, "VoIP far-party sink", build = { throw vivoCrash() }, bypass = { "rebuilt" })
         build(log, "VoIP mic", build = { "mic" }, bypass = { "x" })
         val summary = log.drain()
-        assertTrue(summary, summary.startsWith("sink=ctor crashed(NullPointerException: Attempt to invoke"))
+        assertTrue(summary, summary.startsWith("sink=ctor crashed(NullPointerException"))
+        assertFalse("F0c: no exception message", summary.contains("Attempt to invoke"))
         assertTrue(summary, summary.contains("> rebuilt(A17 layout)"))
         assertTrue(summary, summary.contains("; mic=normal"))
         assertTrue(summary, summary.endsWith("; shellApp=no"))
@@ -90,7 +92,8 @@ class CaptureRecoveryLogTest {
             bypass = { throw NoSuchFieldException("No field mChannelCount in class Landroid/media/AudioRecord;") },
         )
         val summary = log.drain()
-        assertTrue(summary, summary.contains("> rebuild failed(NoSuchFieldException: No field mChannelCount"))
+        assertTrue(summary, summary.contains("> rebuild failed(NoSuchFieldException"))
+        assertFalse("F0c: no exception message", summary.contains("No field mChannelCount in"))
         assertTrue(summary, summary.contains("> shellApp installed > retry ok"))
         assertTrue(summary, summary.endsWith("; shellApp=installed(process uid)"))
     }
@@ -112,10 +115,10 @@ class CaptureRecoveryLogTest {
         build<String>(log, "VoIP mic re-take", build = { throw SecurityException("EX_SECURITY") }, bypass = { "x" })
         val summary = log.drain()
         assertTrue(summary, summary.contains("sink=ctor crashed("))
-        assertTrue(summary, summary.contains("> retry failed(NullPointerException: Attempt to invoke"))
+        assertTrue(summary, summary.contains("> retry failed(NullPointerException"))
         assertTrue(summary, summary.contains("mic=ctor crashed("))
         assertTrue(summary, summary.contains("> shellApp install failed"))
-        assertTrue(summary, summary.contains("mic re-take=ctor failed(SecurityException: EX_SECURITY)"))
+        assertTrue(summary, summary.contains("mic re-take=ctor failed(SecurityException)"))
     }
 
     @Test
@@ -127,7 +130,7 @@ class CaptureRecoveryLogTest {
             bypass = { throw IllegalStateException("native_setup returned -38") },
         )
         val summary = log.drain()
-        assertTrue(summary, summary.contains("> rebuild failed(IllegalStateException: native_setup returned -38)"))
+        assertTrue(summary, summary.contains("> rebuild failed(IllegalStateException"))
         assertTrue(summary, summary.contains("> shellApp refused("))
     }
 
@@ -155,7 +158,7 @@ class CaptureRecoveryLogTest {
             recovery = log,
         )
         val summary = log.drain()
-        assertTrue(summary, summary.startsWith("mic start=crashed(NullPointerException) > shellApp installed > started"))
+        assertTrue(summary, summary.startsWith("mic start=crashed(NullPointerException") && summary.contains(") > shellApp installed > started"))
     }
 
     @Test
@@ -168,7 +171,7 @@ class CaptureRecoveryLogTest {
         } catch (e: NullPointerException) {
             assertEquals(crash, e)
         }
-        assertTrue(log.drain().startsWith("sink start=crashed(NullPointerException) > shellApp install failed"))
+        assertTrue(log.drain().let { it.startsWith("sink start=crashed(NullPointerException") && it.contains(") > shellApp install failed") })
     }
 
     @Test
@@ -219,9 +222,9 @@ class CaptureRecoveryLogTest {
         )
         val summary = log.drain()
         assertTrue(summary, summary.contains("missing: mChannelMasks, mChannelCount, mChannelMask"))
-        assertTrue(summary, summary.contains("> retry failed(IllegalStateException: yyyy"))
+        assertTrue(summary, summary.contains("> retry failed(IllegalStateException"))
         assertTrue(summary, summary.contains("; mic=ctor crashed("))
-        assertTrue(summary, summary.contains("> retry failed(IllegalStateException: mic retry"))
+        assertTrue(summary, summary.contains("> retry failed(IllegalStateException"))
         assertTrue(summary, summary.endsWith("; shellApp=installed(process uid)"))
     }
 
@@ -237,7 +240,7 @@ class CaptureRecoveryLogTest {
         val summary = log.drain()
         assertTrue("length ${summary.length}", summary.length <= CaptureRecoveryLog.MAX_SUMMARY)
         assertEquals(6, Regex("sink=ctor crashed\\(").findAll(summary).count())
-        assertTrue(summary, summary.contains("; mic=ctor failed(SecurityException: EX_SECURITY)"))
+        assertTrue(summary, summary.contains("; mic=ctor failed(SecurityException)"))
     }
 
     @Test
@@ -248,10 +251,9 @@ class CaptureRecoveryLogTest {
         build<String>(log, "VoIP far-party sink", build = { throw vivoCrash() }, bypass = { throw NoSuchFieldException("mChannelCount") }, repair = { false })
         slot.startFailed(IllegalStateException("VoIP far-party sink unavailable (policy not armed?)"))
         val (health, recovery) = CaptureRecoveryLog.split(slot.value)
-        assertEquals(
-            "IllegalStateException: VoIP far-party sink unavailable (policy not armed?)",
-            VoipStartFailure.reasonOf(health),
-        )
+        val reason = VoipStartFailure.reasonOf(health)!!
+        assertTrue(reason, reason.startsWith("IllegalStateException"))
+        assertFalse("F0c: no exception message", reason.contains("far-party sink unavailable"))
         assertTrue(recovery!!, recovery.startsWith("sink=ctor crashed("))
         val line = CaptureRecoveryLog.callEndLine(slot.value)!!
         assertTrue(line, line.startsWith("app call capture recovery: sink=ctor crashed("))
@@ -318,5 +320,14 @@ class CaptureRecoveryLogTest {
         val reads = Regex("""\.captureDiagnostics\(\)""").findAll(source).map { m -> source.substring(source.lastIndexOf('\n', m.range.first) + 1, m.range.first) }.toList()
         assertEquals(1, reads.count { !it.contains("BoundedCall.run(") })
         assertEquals(2, reads.count { it.contains("BoundedCall.run(") })
+    }
+
+    /** BabApps #484 F0c (design §11 leak 4, M8): a failure's reason is its class and place, never the message. */
+    @Test
+    fun a_reason_never_carries_the_exception_message() {
+        val reason = CaptureRecoveryLog.reason(java.io.IOException("open failed: ENOSPC /storage/Dana Cohen/20261110_101010.000+0200_in_Dana Cohen.ogg 0501234567"))
+        listOf("Dana", "Cohen", "0501234567", "/storage").forEach { assertTrue("$reason leaks $it", !reason.contains(it)) }
+        assertTrue(reason, reason.startsWith("IOException: errno 28 ENOSPC"))
+        assertTrue(reason, reason.length <= CaptureRecoveryLog.MAX_REASON)
     }
 }
