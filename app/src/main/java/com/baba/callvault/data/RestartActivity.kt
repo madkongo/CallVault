@@ -23,6 +23,7 @@ class RestartActivity : Activity() {
             intent, Process.myPid(), Process.myUid(), packageName,
             running = { RestartHandoff.runningProcs(this) },
             startMain = { startActivity(it) },
+            cancelBackup = { RestoreRestart.cancelRelaunch(this) },
             end = { RestartHandoff.endProcess(it) },
         )
         finish()

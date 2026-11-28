@@ -48,8 +48,8 @@ object RestartHandoff {
     }
 
     /**
-     * What [RestartActivity] does: start MainActivity, then end the old process when [mayEnd]. A start that threw ends nothing (the
-     * app stays as it was). Returns true when the old process was ended.
+     * What [RestartActivity] does: start MainActivity, cancel the backup alarm, then end the old process when [mayEnd]. A start that threw ends
+     * nothing and leaves the alarm set (the app stays as it was). Returns true when the old process was ended.
      */
     fun run(
         intent: Intent,
@@ -58,12 +58,15 @@ object RestartHandoff {
         packageName: String,
         running: () -> List<Proc>?,
         startMain: (Intent) -> Unit,
+        cancelBackup: () -> Unit,
         end: (Int) -> Unit,
     ): Boolean {
         val oldPid = intent.getIntExtra(EXTRA_OLD_PID, -1)
         val main = Intent().setClassName(packageName, MainActivity::class.java.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if (runCatching { startMain(main) }.isFailure) return false
+        // MainActivity is on its way: the backup alarm would only reopen it over the new process. Taken back before the old one ends.
+        runCatching(cancelBackup)
         if (!mayEnd(oldPid, ownPid, ownUid, packageName, runCatching(running).getOrNull())) return false
         end(oldPid)
         return true

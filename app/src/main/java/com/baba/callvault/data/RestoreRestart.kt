@@ -160,7 +160,7 @@ object RestoreRestart {
     }
 
     /** Takes the backup alarm back, when the hand-over could not be started (the app stays open, nothing relaunches over it). */
-    private fun cancelRelaunch(app: Context) {
+    internal fun cancelRelaunch(app: Context) {
         app.getSystemService(AlarmManager::class.java)?.cancel(relaunchIntent(app, null))
     }
 

@@ -233,17 +233,35 @@ class RestoreRestartTest {
         val order = mutableListOf<String>()
         val running = listOf(proc(100, 10_001, me, me))
         val intent = RestartHandoff.handoffIntent(context, 100)
-        RestartHandoff.run(intent, 102, 10_001, me, { running }, { order += "start:${it.component?.className}" }, { order += "end:$it" })
-        assertEquals(listOf("start:${MainActivity::class.java.name}", "end:100"), order)
+        RestartHandoff.run(intent, 102, 10_001, me, { running }, { order += "start:${it.component?.className}" }, { order += "cancel" }, { order += "end:$it" })
+        assertEquals(listOf("start:${MainActivity::class.java.name}", "cancel", "end:100"), order)
 
         order.clear()
         val foreign = RestartHandoff.handoffIntent(context, 103)
-        RestartHandoff.run(foreign, 102, 10_001, me, { running }, { order += "start" }, { order += "end:$it" })
-        assertEquals("MainActivity still opens, nothing foreign is ended", listOf("start"), order)
+        RestartHandoff.run(foreign, 102, 10_001, me, { running }, { order += "start" }, { order += "cancel" }, { order += "end:$it" })
+        assertEquals("MainActivity still opens, nothing foreign is ended", listOf("start", "cancel"), order)
 
         order.clear()
-        RestartHandoff.run(intent, 102, 10_001, me, { running }, { error("blocked") }, { order += "end:$it" })
+        RestartHandoff.run(intent, 102, 10_001, me, { running }, { error("blocked") }, { order += "cancel" }, { order += "end:$it" })
         assertEquals("a start that failed ends nothing", emptyList<String>(), order)
+    }
+
+    @Test
+    fun `after a successful handoff the backup alarm is cancelled before the kill, and after a failed start it stays set`() {
+        val running = listOf(proc(100, 10_001, me, me))
+        val intent = RestartHandoff.handoffIntent(context, 100)
+
+        RestoreRestart.scheduleRelaunch(context)
+        assertEquals(1, alarms.scheduledAlarms.size)
+        var alarmsAtKill = -1
+        RestartHandoff.run(intent, 102, 10_001, me, { running }, { }, { RestoreRestart.cancelRelaunch(context) }, { alarmsAtKill = alarms.scheduledAlarms.size })
+        assertEquals("cancelled before the kill", 0, alarmsAtKill)
+
+        RestoreRestart.scheduleRelaunch(context)
+        alarmsAtKill = -1
+        RestartHandoff.run(intent, 102, 10_001, me, { running }, { error("blocked") }, { RestoreRestart.cancelRelaunch(context) }, { alarmsAtKill = -2 })
+        assertEquals("a failed start leaves the alarm set", 1, alarms.scheduledAlarms.size)
+        assertEquals("and nothing was ended", -1, alarmsAtKill)
     }
 
     @Test
