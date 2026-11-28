@@ -15,12 +15,15 @@ package com.baba.callvault.testing
  *
  * - The revival's trace gates (AdbShell): their windows run on elapsedRealtime, which Robolectric holds still, so inside one fork the
  *   20-lines-per-window budget never refills and a later class's revival lines were dropped (G04-B round 4, WdRedactedReadWiringTest).
+ * - FirstUnlock: BootReceiverTest's real BOOT_COMPLETED notes an unlock at the shadow clock, which never moves, so every later test in the
+ *   fork sat inside the 60 s revert window and an off after our on was put down to Android (WdAttributionWiringTest, G12B2 r1).
  * - The setup journal's file: it is one object for the whole sandbox, so a leftover thread of an earlier class could write a whole,
  *   valid line into the next test's journal (SetupJournalSealedByOldSuccessTest, 2026-11-28). Tests that use it call init() first.
  */
 object SharedStateReset {
     fun resetAll() {
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
+        com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()
         com.baba.callvault.utils.SetupJournal.forgetForTest()
         // G17-C: the schema guard's verdicts are once per process; a test JVM runs many "processes".
         com.baba.callvault.data.SchemaGuard.resetForTest()
