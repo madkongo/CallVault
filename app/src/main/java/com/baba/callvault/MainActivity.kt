@@ -22,6 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.baba.callvault.ui.common.NewerDataGate
+import kotlinx.coroutines.launch
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.baba.callvault.data.AppPreferences
@@ -100,6 +103,16 @@ class MainActivity : AppCompatActivity() {
      */
     private var openTranscript by mutableStateOf<String?>(null)
 
+    /**
+     * The start-screen gate (G17-C): read on IO before the app is drawn. While it reads, nothing is drawn (the window background
+     * shows); NEWER draws the "newer data" card instead of the app, so no screen or ViewModel meets a database it cannot read.
+     */
+    private var schemaGate by mutableStateOf<NewerDataGate.State>(NewerDataGate.State.Checking)
+
+    private fun readSchemaGate() {
+        lifecycleScope.launch { schemaGate = NewerDataGate.read(applicationContext) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Cold start. Both of the PendingIntents that use FLAG_ACTIVITY_CLEAR_TOP arrive this way
@@ -110,6 +123,8 @@ class MainActivity : AppCompatActivity() {
         // switch, process restore) restores what was still waiting, because the Intent keeps the
         // request that was already acted on. C75: the read is guarded against hostile extras.
         applyRequests(LaunchRequests.forCreate(savedInstanceState, intent))
+        // "Restart now": a start that came by that route says so in the always-on log (first creation only).
+        if (savedInstanceState == null) com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
         // Carry an unlock across an Activity recreation — see [onSaveInstanceState] for why this is
         // only ever set for a configuration change. Read before setContent so the first composition
         // draws the app rather than the lock screen and then swaps.
@@ -117,12 +132,16 @@ class MainActivity : AppCompatActivity() {
         // Seeded before setContent so the first composition already reads the real value (C76).
         lockEnabled = AppLock.isEnabled(this)
         enableEdgeToEdge()
+        readSchemaGate()
         setContent {
             // Held above the lock swap (C157): the lock surface replaces the app subtree, and without
             // this the open recording, reading view and Settings page are forgotten on every unlock.
             val appState = rememberSaveableStateHolder()
             when (appLockUi(lockEnabled, isUnlocked, promptDismissed)) {
-                AppLockUi.APP -> appState.SaveableStateProvider(APP_STATE_KEY) {
+                AppLockUi.APP -> when (val gate = schemaGate) {
+                    NewerDataGate.State.Checking -> Unit
+                    is NewerDataGate.State.Card -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
+                    NewerDataGate.State.Usable -> appState.SaveableStateProvider(APP_STATE_KEY) {
                     AppNavigationScreen(
                         notificationDestination = notificationDestination,
                         onNotificationDestinationHandled = {
@@ -133,6 +152,7 @@ class MainActivity : AppCompatActivity() {
                         openTranscript = openTranscript,
                         onOpenTranscriptHandled = { openTranscript = null }
                     )
+                    }
                 }
                 // Background only. The prompt is coming or already up, so there is nothing to act on
                 // — drawing the door here is what flashed an "Unlock" card on every open.
@@ -157,6 +177,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyRequests(LaunchRequests.fromIntent(intent))
+        com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
     }
 
     private fun applyRequests(requests: LaunchRequests) {

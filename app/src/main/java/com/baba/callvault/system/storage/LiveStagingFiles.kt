@@ -36,6 +36,10 @@ object LiveStagingFiles {
     @Synchronized
     fun isLive(file: File): Boolean = file.absolutePath in live
 
+    /** Whether any recording in this process still owns a staged file (G17-C r3: "Restart now" waits for it). */
+    @Synchronized
+    fun anyLive(): Boolean = live.isNotEmpty()
+
     @Synchronized
     internal fun clearForTest() = live.clear()
 }

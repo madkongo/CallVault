@@ -83,6 +83,18 @@ object UpdateScheduler {
     }
 
     /**
+     * A check the user asked for by a tap (G17-C, the "newer data" card): [checkNowIfDue] without its throttle. The worker still
+     * honours the user's "check for updates" switch (the card does not offer this when it is off). Same unique work, so repeated
+     * taps do not stack. An update found is told by the existing "update available" notice (once per release).
+     */
+    fun checkNowByTap(context: Context) {
+        val request = OneTimeWorkRequestBuilder<UpdateCheckWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_ROAMING).build())
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(CHECK_NOW_WORK_NAME, ExistingWorkPolicy.KEEP, request)
+    }
+
+    /**
      * Enqueues the one-time user-initiated install (Home banner "Update"). Unique + KEEP so repeated
      * taps don't stack; requires a network connection. Runs in WorkManager so it outlives the UI.
      */

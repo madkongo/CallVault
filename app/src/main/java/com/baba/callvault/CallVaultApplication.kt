@@ -41,7 +41,7 @@ import kotlinx.coroutines.runBlocking
 /**
  * CallVaultApplication is run when the app process is created. Can be seen as the very first entry point of the app.
  */
-class CallVaultApplication : Application() {
+class CallVaultApplication : Application(), androidx.work.Configuration.Provider {
     private companion object {
         const val TAG = "CV:CallVaultApplication"
 
@@ -52,8 +52,23 @@ class CallVaultApplication : Application() {
         const val LEGACY_LAUNCH_NOTIF_ID = 4715
     }
 
+    /**
+     * WorkManager's configuration (G17-C, design review r2 M5-5): the one place a database worker is skipped while a database is
+     * newer than this build ([com.baba.callvault.data.NewerDataWorkerFactory]); every other worker is built exactly as before. The
+     * manifest removes WorkManager's own initializer so this is the configuration it uses. The default process is named, so the
+     * `:drive` copier process never schedules or runs work (it never initialised WorkManager before either).
+     */
+    override val workManagerConfiguration: androidx.work.Configuration
+        get() = androidx.work.Configuration.Builder()
+            .setWorkerFactory(com.baba.callvault.data.NewerDataWorkerFactory)
+            .setDefaultProcessName(packageName)
+            .build()
+
     override fun onCreate() {
         super.onCreate()
+        // The `:restart` process only starts MainActivity and ends the old process (RestartHandoff). It starts nothing of the app:
+        // no log, no database, no preferences, no Room, no scope.
+        if (com.baba.callvault.data.RestartHandoff.isRestartProcess(Application.getProcessName())) return
         // The Drive copier runs in its own process so that Android, when Google Drive's process dies, kills
         // only that one and not the app (see DriveCopyService). Everything below belongs to the main process
         // — schedulers, the daemon link, and "a fresh process means nothing is still transcribing", which
@@ -79,6 +94,17 @@ class CallVaultApplication : Application() {
             return
         }
         AppLogger.init(applicationContext)
+        // G17-C: the schema guard's once-per-process verdict, read on IO before anything asks on Main; and, only when the data is
+        // usable, the newest version that opened it, which the "newer data" card of an OLDER build names. Never throws.
+        ProcessScope.scope.launch {
+            runCatchingSuspend {
+                // r2 M3: an UNKNOWN database is opened for real here, once, on IO, so every later entry sees an exact verdict.
+                com.baba.callvault.data.SchemaGuard.settle(applicationContext)
+                if (!com.baba.callvault.data.SchemaGuard.refusedAny(applicationContext)) {
+                    com.baba.callvault.data.LastRunVersion.recordIfNewer(applicationContext, BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+                }
+            }
+        }
         // G10-F (G16-C's seam): a Drive-only move keeps the device copy of every recording a queued, running or parked transcription
         // still needs. An assignment only; it reads WorkManager when a Drive sweep asks, never here.
         com.baba.callvault.system.storage.AfterCallPendingSeam.binding = com.baba.callvault.transcription.TranscriptionPendingNames

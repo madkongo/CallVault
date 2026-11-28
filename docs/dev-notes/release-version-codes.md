@@ -34,11 +34,29 @@ Two files and one default hold the version code. Their meaning:
   `origin` (who put the file in the folder; a downgrade forgets it, and every row then behaves as 2.5.1's), `driveSeenEqualAt` and the
   `drive_catchup` back-off. v8: G16-B, BabApps #446, adds `catalog_meta`
   (the seed state), `drive_check_backoff` and the two Drive-gone marks; a downgrade also loses those, and the next list load seeds the
-  catalog again. v7: G02-E2, BabApps #432. The catalog keeps
-  `fallbackToDestructiveMigration(dropAllTables = true)`, and Room applies it to a downgrade too: an older build that opens a v7 file
-  drops EVERY table. Lost for good: the merge manifests (no folder walk can rediscover where one call ended and the next began, so
-  merged calls can never be split again) and the pending user deletes. Rebuilt later: the catalog rows and sidecar cache (re-seeded
-  from the folders), the superseded marks (from the sidecars' `superseded_by`); the repair queue of 2.5.1 originals is lost until the
-  scan runs again. Test builds must keep their versionCode rising with the schema for the same reason.)
+  catalog again. v7: G02-E2, BabApps #432.
+  Until G17-C (N2-047, BabApps #447) the catalog had `fallbackToDestructiveMigration(dropAllTables = true)`, and Room applies it
+  to a downgrade too: an older build that opened a newer file dropped EVERY table. Lost for good: the merge manifests (no folder walk
+  can rediscover where one call ended and the next began, so merged calls can never be split again), the pending user deletes and the
+  repair queue. **2.5.1 and every build before G17-C still do this**, which is why the hand-out guard below exists. From G17-C on
+  there is no destructive fallback (`NoDestructiveFallbackTest`): a 2.5.2+ build that finds a newer file refuses it before Room opens
+  it (`SchemaGuard`, with the open-time backstop), shows the "older than your data" card, and keeps the file; the newer build opens it
+  again intact. The user's own way out is the card's "Put this data aside and start a new library", which RENAMES the files; a
+  build that can read a set-aside set offers "Bring back the data put aside on <date>" at start (G17-C r2, `DataRestore`), which
+  renames it back and first sets the library in use aside. No code in main deletes a database file (`NoDatabaseDeleteTest`): a file
+  SQLite calls damaged is set aside too, never deleted. 🧪 VERIFYING 2026-11-28 (rf/g17c r2): unit-tested only; settled by the U7
+  device steps in reports/rf-g17c-r2.md (set aside, restore, staged restore after a restart).
+  Test builds must keep their versionCode rising with the schema for the same reason.)
+- **The hand-out guard (G17-C, design W3-G17 §5.3).** A build whose schema is lower than any build already put on a phone at a LOWER
+  OR EQUAL versionCode must never be put on a phone. (Android accepts an install over the SAME code with `adb install -r`, so "same
+  code, lower schema" is as dangerous as "higher code, lower schema": that older code would open a newer database. A lower code is
+  refused only without `-d`: **never use `adb install -d` (or `-r -d`) on a phone that holds data**; a debuggable build installed
+  with `-d` goes down to any code.) Before any build goes to a phone:
+  `tools/ci/check-schema-handout.sh <versionCode> <source tree> <ledger>`, where the ledger is the coordinator's single list of builds
+  put on phones (one line each: `<code> <name> recordings.db=<r> transcripts.db=<t>`, kept outside the repo). Exit 1 refuses, exit 2
+  (an unreadable tree or ledger) blocks until a person looks. `tools/ci/schema-versions.sh <tree>` prints the two schema versions of
+  any tree, old (2.5.1's literal) or new (the constant). `tools/ci/test-schema-handout.sh` holds both to their cases.
+  - A 2.5.1.x hotfix RELEASE while 2.5.2 test builds exist is refused by this rule: cut it from 2.5.2 source, or take an explicit
+    owner decision for that one release.
 - `RollbackFloorTest` reads the CURRENT version of every `@Database` class from its exported schema folder and fails unless this
   section has a "<file>.db vN has no downgrade" line with N at least that version, so a future bump cannot pass without its floor.

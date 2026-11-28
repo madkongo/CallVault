@@ -14,21 +14,19 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.baba.callvault.data.GuardedOpenHelperFactory
+import com.baba.callvault.data.SchemaGuard
 
 /**
- * Room database hosting CallVault's recordings catalog. Single process. A plain
- * process-wide singleton ([get]) since there is no DI container in the app.
+ * Room database hosting CallVaultApplication's recordings catalog. Single process. A plain process-wide singleton ([get]) since
+ * there is no DI container in the app.
  *
- * The catalog is a derived, rebuildable cache (it can be re-seeded from the SAF folders), so schema
- * changes fall back to [RoomDatabase.Builder.fallbackToDestructiveMigration]: on a version bump the
- * table is recreated and the one-time import re-seeds it — no fragile hand-written migrations to
- * maintain.
- *
- * That fallback stays as the safety net, but a migration is written where dropping the table would
- * cost the user something real — and for `merge_parts` it would cost something unrecoverable, since
- * no folder walk can rediscover where one call ended and the next began. See [MIGRATION_2_3]. Re-seeding walks both SAF folders and then re-reads the length of
- * every recording, so a drop turns the first launch after an update into the slowest one — the exact
- * complaint [MIGRATION_1_2] exists to end.
+ * Every version step is a hand-written migration in [ALL_MIGRATIONS] (RecordingDatabaseMigrationChainTest fails on a gap), and there
+ * is NO destructive fallback (G17-C, N2-047; NoDestructiveFallbackTest). Room applies a destructive fallback to a downgrade too, so
+ * an older build would have dropped every table, including what no folder walk can rebuild: the merge manifests ([MIGRATION_2_3]),
+ * the pending user deletes and the repair queue. A file written by a newer schema now fails to open and is KEPT, like transcripts.db:
+ * [SchemaGuard] refuses it before Room is built, and [GuardedOpenHelperFactory] refuses it at open if the pre-read could not judge it.
+ * The newer build opens it again intact.
  */
 @Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class, RepairPendingEntry::class, RepairSupersededEntry::class, RepairScanStateEntry::class, CatalogMetaEntry::class, DriveCheckBackoffEntry::class, DriveCatchUpEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
 @androidx.room.TypeConverters(RecordingOriginConverter::class)
@@ -54,8 +52,8 @@ abstract class RecordingDatabase : RoomDatabase() {
 
         /**
          * The schema version. Bumping it requires a migration from the previous version in
-         * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise, because the
-         * destructive fallback below would drop the merge manifests (C136).
+         * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise (C136). With no destructive fallback, a missing
+         * step would make the upgrade fail to open rather than drop the merge manifests.
          */
         const val SCHEMA_VERSION = 9
 
@@ -159,8 +157,8 @@ abstract class RecordingDatabase : RoomDatabase() {
          * (`drive_check_backoff`) and the two Drive-gone marks on each row. Additive; every row keeps everything.
          *
          * The seed state is written HERE for an upgraded install, and only here without a seed: DONE when the catalog already has rows
-         * (today's "no-op once rows exist"), NONE when it is empty. A database recreated by the destructive fallback has no row, which
-         * reads as NONE, so it is seeded again (§3.3, T9).
+         * (today's "no-op once rows exist"), NONE when it is empty. A recreated database (the user's set-aside of a newer file, G17-C; a
+         * corrupt-file recreate; `pm clear`) has no row, which reads as NONE, so it is seeded again (§3.3, T9).
          */
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -205,16 +203,35 @@ abstract class RecordingDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: RecordingDatabase? = null
 
-        fun get(context: Context): RecordingDatabase =
-            INSTANCE ?: synchronized(this) {
+        /**
+         * The process-wide instance. A file written by a newer CallVault is refused HERE, before Room is built
+         * ([SchemaGuard.requireUsable] throws [com.baba.callvault.data.DataFromNewerAppException]); the file is never opened.
+         */
+        fun get(context: Context): RecordingDatabase {
+            SchemaGuard.requireUsable(context, SchemaGuard.Db.RECORDINGS)
+            return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: build(context, "recordings.db").also { INSTANCE = it }
             }
+        }
 
-        /** The one builder configuration (migrations plus the destructive fallback), so a test opens a file exactly as the app does. */
+        /** [get], or null when the file is refused (newer than this build, or held; the guard has already logged it). For callers that skip. */
+        fun getOrNull(context: Context): RecordingDatabase? =
+            if (SchemaGuard.isRefused(context, SchemaGuard.Db.RECORDINGS)) null else get(context)
+
+        /**
+         * Runs [block] only while this process has no instance (so no connection) of this database, holding the lock `get()` builds
+         * one under: nothing can open the files while [block] moves them (G17-C restore). Null when an instance exists.
+         */
+        internal fun <T> whileClosed(block: () -> T): T? = synchronized(this) { if (INSTANCE != null) null else block() }
+
+        /**
+         * The one builder configuration, so a test opens a file exactly as the app does: every migration, NO destructive fallback
+         * (G17-C, N2-047), and the open-time downgrade backstop ([GuardedOpenHelperFactory]).
+         */
         internal fun build(context: Context, fileName: String): RecordingDatabase =
             Room.databaseBuilder(context.applicationContext, RecordingDatabase::class.java, fileName)
                 .addMigrations(*ALL_MIGRATIONS.toTypedArray())
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                .openHelperFactory(GuardedOpenHelperFactory(context, SchemaGuard.Db.RECORDINGS))
                 .build()
     }
 }

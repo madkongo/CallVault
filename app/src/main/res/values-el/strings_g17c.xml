@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Αυτό το CallVault είναι παλαιότερο από τα δεδομένα σας</string>
+    <string name="newer_data_body">Οι εγγραφές και οι σημειώσεις σας αποθηκεύτηκαν από το CallVault %1$s. Αυτή η έκδοση δεν μπορεί να τις διαβάσει. Δεν διαγράφηκε τίποτα. Εγκαταστήστε το CallVault %1$s ή νεότερο για να τις δείτε ξανά. Οι κλήσεις εξακολουθούν να καταγράφονται στον φάκελό σας.</string>
+    <string name="newer_data_body_no_version">Οι εγγραφές και οι σημειώσεις σας αποθηκεύτηκαν από νεότερο CallVault. Αυτή η έκδοση δεν μπορεί να τις διαβάσει. Δεν διαγράφηκε τίποτα. Εγκαταστήστε το νεότερο CallVault για να τις δείτε ξανά. Οι κλήσεις εξακολουθούν να καταγράφονται στον φάκελό σας.</string>
+    <string name="newer_data_releases">Άνοιγμα της σελίδας εκδόσεων</string>
+    <string name="newer_data_check">Έλεγχος για ενημερώσεις</string>
+    <string name="newer_data_check_started">Γίνεται έλεγχος για ενημερώσεις. Μια νεότερη έκδοση, αν υπάρχει, βρίσκεται και στη σελίδα εκδόσεων.</string>
+    <string name="newer_data_check_off">Ο έλεγχος ενημερώσεων είναι κλειστός στις Ρυθμίσεις, οπότε ανοίγει η σελίδα εκδόσεων.</string>
+    <string name="newer_data_report">Αποστολή αναφοράς</string>
+    <string name="newer_data_notif_title">Το CallVault δεν μπορεί να εμφανίσει τις εγγραφές σας</string>
+    <string name="newer_data_notif_text">Είναι παλαιότερο από τα αποθηκευμένα δεδομένα σας. Δεν διαγράφηκε τίποτα. Πατήστε για να δείτε τι να κάνετε.</string>
+    <string name="newer_data_set_aside">Παραμερισμός αυτών των δεδομένων και νέα βιβλιοθήκη</string>
+    <string name="newer_data_set_aside_title">Να παραμεριστούν αυτά τα δεδομένα;</string>
+    <string name="newer_data_set_aside_body">Τα δεδομένα που δεν μπορεί να διαβάσει αυτή η έκδοση παραμερίζονται με νέο όνομα στον χώρο αποθήκευσης του CallVault. Δεν διαγράφεται τίποτα. Ανάλογα με το ποιο μέρος είναι νεότερο, κρύβονται οι σημειώσεις, τα αστέρια, οι ετικέτες, οι απομαγνητοφωνήσεις, οι περιλήψεις και τα στοιχεία συγχώνευσης. Έπειτα το CallVault ξεκινά νέα βιβλιοθήκη και εμφανίζει ξανά τις εγγραφές του φακέλου σας.\n\nΓια να επιστρέψουν, ανοίξτε ένα CallVault που μπορεί να τα διαβάσει: κατά την εκκίνηση προσφέρει την επαναφορά τους. Μέχρι τότε διατηρούνται, εφόσον δεν διαγράψετε τον χώρο αποθήκευσης του CallVault ούτε το απεγκαταστήσετε.</string>
+    <string name="newer_data_set_aside_confirm">Παραμερισμός</string>
+    <string name="newer_data_set_aside_failed">Δεν ήταν ακόμη δυνατός ο παραμερισμός των δεδομένων. Δεν διαγράφηκε τίποτα. Στείλτε μια αναφορά για να δούμε γιατί.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">Το CallVault σταμάτησε πριν ανοίξει τη βιβλιοθήκη σας</string>
+    <string name="newer_data_held_body">Το CallVault δεν μπόρεσε να ανοίξει με ασφάλεια τη βιβλιοθήκη του, οπότε άφησε τα αρχεία ακριβώς όπως είναι. Δεν διαγράφηκε τίποτα. Δοκιμάστε ξανά ή στείλτε μια αναφορά για να δούμε γιατί.</string>
+    <string name="aside_offer_title">Δεδομένα που παραμερίστηκαν νωρίτερα μπορούν να επιστρέψουν</string>
+    <string name="aside_offer_body">Για να επιστρέψουν, η βιβλιοθήκη που χρησιμοποιείται τώρα παραμερίζεται πρώτα με νέο όνομα, οπότε δεν διαγράφεται τίποτα.</string>
+    <string name="aside_corrupt_title">Το CallVault ξεκίνησε νέα βιβλιοθήκη</string>
+    <string name="aside_corrupt_body">Το Android ανέφερε το αρχείο της βιβλιοθήκης ως κατεστραμμένο, οπότε το CallVault το παραμέρισε με νέο όνομα και ξεκίνησε νέο. Δεν διαγράφηκε τίποτα. Οι εγγραφές του φακέλου σας εμφανίζονται ξανά στη λίστα. Αν η αναφορά ήταν λάθος, μπορείτε να επαναφέρετε την παλιά βιβλιοθήκη.</string>
+    <string name="aside_corrupt_notif_text">Το αρχείο της βιβλιοθήκης αναφέρθηκε κατεστραμμένο και παραμερίστηκε. Δεν διαγράφηκε τίποτα. Πατήστε για περισσότερα.</string>
+    <string name="aside_bring_back">Επαναφορά των δεδομένων που παραμερίστηκαν στις %1$s</string>
+    <string name="aside_part_recordings">Λίστα εγγραφών: συγχωνεύσεις, εκκρεμείς διαγραφές και επισκευές</string>
+    <string name="aside_part_transcripts">Σημειώσεις, αστέρια, ετικέτες, απομαγνητοφωνήσεις και περιλήψεις</string>
+    <string name="aside_restore_confirm_body">Η βιβλιοθήκη που χρησιμοποιείται τώρα παραμερίζεται πρώτα με νέο όνομα και τη θέση της παίρνουν τα δεδομένα που παραμερίστηκαν στις %1$s. Δεν διαγράφεται τίποτα και μπορείτε να τα αλλάξετε πίσω με τον ίδιο τρόπο.</string>
+    <string name="aside_restore_confirm">Επαναφορά</string>
+    <string name="aside_restore_done">Τα δεδομένα επέστρεψαν.</string>
+    <string name="aside_restore_later">Θα επιστρέψουν την επόμενη φορά που θα ξεκινήσει το CallVault, για παράδειγμα μετά από επανεκκίνηση του τηλεφώνου. Δεν διαγράφηκε τίποτα.</string>
+    <string name="aside_restore_failed">Δεν ήταν δυνατή η επαναφορά των δεδομένων. Δεν διαγράφηκε τίποτα. Στείλτε μια αναφορά για να δούμε γιατί.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Άφησε τα αρχεία της βιβλιοθήκης του όπως είναι. Η απομαγνητοφώνηση και τα αντίγραφα στο Drive περιμένουν μέχρι να λυθεί αυτό. Δεν διαγράφηκε τίποτα. Πατήστε για να δείτε τι να κάνετε.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Επανεκκίνηση του CallVault τώρα</string>
+    <string name="aside_restart_body">Το CallVault κλείνει και ανοίγει ξανά μόνο του, και τα δεδομένα επιστρέφουν κατά την εκκίνηση. Χρειάζονται λίγα δευτερόλεπτα. Αν δεν ανοίξει ξανά, ανοίξτε το εσείς.</string>
+    <string name="aside_restart_wait_call">Ολοκληρώστε πρώτα την κλήση.</string>
+    <string name="aside_restart_wait_recording">Μια ηχογράφηση αποθηκεύεται ή αντιγράφεται ακόμη. Περιμένετε να ολοκληρωθεί.</string>
+    <string name="aside_restart_wait_unknown">Το CallVault δεν μπορεί να ελέγξει αυτή τη στιγμή αν υπάρχει κλήση ή ηχογράφηση, οπότε δεν κάνει επανεκκίνηση. Τα δεδομένα επιστρέφουν την επόμενη φορά που θα ξεκινήσει το CallVault.</string>
+    <string name="aside_restart_failed">Το CallVault δεν μπόρεσε να προετοιμάσει την επανεκκίνησή του, οπότε συνεχίζει να λειτουργεί. Τα δεδομένα επιστρέφουν την επόμενη φορά που θα ξεκινήσει το CallVault.</string>
+</resources>

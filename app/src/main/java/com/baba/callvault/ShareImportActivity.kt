@@ -25,6 +25,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.baba.callvault.ui.common.NewerDataGate
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.AppLock
@@ -82,6 +85,16 @@ class ShareImportActivity : AppCompatActivity() {
     /** Whether a prompt came back without authenticating, so the manual way in is worth offering. */
     private var promptDismissed by mutableStateOf(false)
 
+    /**
+     * The start-screen gate (G17-C, design review r2 M5-5): this is a second launcher entry, and its ViewModel writes transcripts, so
+     * it reads the gate like MainActivity before anything is started. NEWER draws the "newer data" card; the share is not imported.
+     */
+    private var schemaGate by mutableStateOf<NewerDataGate.State>(NewerDataGate.State.Checking)
+
+    private fun readSchemaGate() {
+        lifecycleScope.launch { schemaGate = NewerDataGate.read(applicationContext) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         isUnlocked = savedInstanceState?.getBoolean(KEY_IS_UNLOCKED) == true
@@ -93,6 +106,7 @@ class ShareImportActivity : AppCompatActivity() {
         val source = streamUri()
         AppLogger.i(TAG, "Share received: action=$action, type=${intent?.type}, stream=${source != null}")
 
+        readSchemaGate()
         setContent {
             val preferences = AppPreferences(this)
             val darkTheme = when (preferences.getThemeMode()) {
@@ -101,7 +115,10 @@ class ShareImportActivity : AppCompatActivity() {
                 AppPreferences.ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             when (appLockUi(AppLock.isEnabled(this), isUnlocked, promptDismissed)) {
-                AppLockUi.APP -> CallVaultTheme(
+                AppLockUi.APP -> when (val gate = schemaGate) {
+                    NewerDataGate.State.Checking -> Unit
+                    is NewerDataGate.State.Card -> NewerDataHost(this, gate, onRecheck = ::readSchemaGate)
+                    NewerDataGate.State.Usable -> CallVaultTheme(
                     darkTheme = darkTheme,
                     dynamicColor = preferences.isDynamicColorEnabled(),
                 ) {
@@ -139,6 +156,7 @@ class ShareImportActivity : AppCompatActivity() {
                         onOpenApp = { openApp(recording = null); finish() },
                         onClose = { finish() },
                     )
+                    }
                 }
                 // Background only — the prompt is on its way, and drawing the door under it is what
                 // flashed an "Unlock" card on every open of the app itself.

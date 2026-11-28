@@ -201,6 +201,17 @@
             </intent-filter>
         </activity>
 
+        <!-- "Restart now" hand-over (G17-C r4): no UI, its own process, never in recents. It starts MainActivity while the app is
+             still visible and then ends the old process; CallVaultApplication starts nothing in this process. -->
+        <activity
+            android:name=".data.RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Foreground service that drives ADB wireless pairing via a notification -->
         <service
             android:name=".integrations.adb.AdbPairingService"
@@ -395,6 +406,19 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- G17-C: WorkManager is initialised on demand with CallVaultApplication's configuration (its worker factory skips the
+             database workers while a database is newer than this build), so WorkManager's own startup initializer is removed. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
 
         <!-- Foreground service used by BootReceiver to reconnect ADB off the main thread -->

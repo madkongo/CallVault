@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-C (rf/g17c) strings, in a group-owned file: the "newer data" card, its notice and the set-aside. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c), needs a native-speaker check -->
+    <string name="newer_data_title">Este CallVault es más antiguo que tus datos</string>
+    <string name="newer_data_body">Tus grabaciones y notas se guardaron con CallVault %1$s. Esta versión no puede leerlas. No se ha borrado nada. Instala CallVault %1$s o posterior para volver a verlas. Las llamadas se siguen grabando en tu carpeta.</string>
+    <string name="newer_data_body_no_version">Tus grabaciones y notas se guardaron con un CallVault más reciente. Esta versión no puede leerlas. No se ha borrado nada. Instala el CallVault más reciente para volver a verlas. Las llamadas se siguen grabando en tu carpeta.</string>
+    <string name="newer_data_releases">Abrir la página de versiones</string>
+    <string name="newer_data_check">Buscar actualizaciones</string>
+    <string name="newer_data_check_started">Buscando actualizaciones. Si hay una versión más reciente, también está en la página de versiones.</string>
+    <string name="newer_data_check_off">La búsqueda de actualizaciones está desactivada en Ajustes, así que se abre la página de versiones.</string>
+    <string name="newer_data_report">Enviar un informe</string>
+    <string name="newer_data_notif_title">CallVault no puede mostrar tus grabaciones</string>
+    <string name="newer_data_notif_text">Es más antiguo que tus datos guardados. No se ha borrado nada. Toca para ver qué hacer.</string>
+    <string name="newer_data_set_aside">Apartar estos datos y empezar una biblioteca nueva</string>
+    <string name="newer_data_set_aside_title">¿Apartar estos datos?</string>
+    <string name="newer_data_set_aside_body">Los datos que esta versión no puede leer se apartan con un nombre nuevo dentro del almacenamiento de CallVault. No se borra nada. Según qué parte sea más reciente, se ocultan tus notas, estrellas, etiquetas, transcripciones, resúmenes y datos de fusión. Después CallVault empieza una biblioteca nueva y vuelve a listar las grabaciones de tu carpeta.\n\nPara recuperarlos, abre un CallVault que pueda leerlos: al iniciarse ofrece traerlos de vuelta. Hasta entonces se conservan mientras no borres el almacenamiento de CallVault ni lo desinstales.</string>
+    <string name="newer_data_set_aside_confirm">Apartarlos</string>
+    <string name="newer_data_set_aside_failed">Todavía no se pudieron apartar los datos. No se ha borrado nada. Envía un informe para que veamos por qué.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r2), needs a native-speaker check -->
+    <string name="newer_data_held_title">CallVault se detuvo antes de abrir tu biblioteca</string>
+    <string name="newer_data_held_body">CallVault no pudo abrir su biblioteca de forma segura, así que dejó los archivos exactamente como están. No se ha borrado nada. Inténtalo de nuevo o envía un informe para que veamos por qué.</string>
+    <string name="aside_offer_title">Se pueden recuperar datos apartados antes</string>
+    <string name="aside_offer_body">Al recuperarlos, la biblioteca que usas ahora se aparta primero con un nombre nuevo, así que no se borra nada.</string>
+    <string name="aside_corrupt_title">CallVault empezó una biblioteca nueva</string>
+    <string name="aside_corrupt_body">Android informó de que el archivo de la biblioteca estaba dañado, así que CallVault lo apartó con un nombre nuevo y empezó uno nuevo. No se ha borrado nada. Las grabaciones de tu carpeta se vuelven a listar. Si el aviso era erróneo, puedes recuperar la biblioteca anterior.</string>
+    <string name="aside_corrupt_notif_text">El archivo de la biblioteca se marcó como dañado y se apartó. No se ha borrado nada. Toca para ver más.</string>
+    <string name="aside_bring_back">Recuperar los datos apartados el %1$s</string>
+    <string name="aside_part_recordings">Lista de grabaciones: uniones, borrados pendientes y reparaciones</string>
+    <string name="aside_part_transcripts">Notas, estrellas, etiquetas, transcripciones y resúmenes</string>
+    <string name="aside_restore_confirm_body">La biblioteca que usas ahora se aparta primero con un nombre nuevo, y los datos apartados el %1$s ocupan su lugar. No se borra nada y puedes volver atrás de la misma forma.</string>
+    <string name="aside_restore_confirm">Recuperar</string>
+    <string name="aside_restore_done">Los datos han vuelto.</string>
+    <string name="aside_restore_later">Volverán la próxima vez que se inicie CallVault, por ejemplo después de reiniciar el teléfono. No se ha borrado nada.</string>
+    <string name="aside_restore_failed">No se pudieron recuperar los datos. No se ha borrado nada. Envía un informe para que veamos por qué.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Dejó los archivos de su biblioteca tal como están. La transcripción y las copias en Drive esperan hasta que se resuelva. No se borró nada. Toca para ver qué hacer.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Reiniciar CallVault ahora</string>
+    <string name="aside_restart_body">CallVault se cierra y se vuelve a abrir solo, y los datos vuelven al iniciarse. Tarda unos segundos. Si no se vuelve a abrir, ábrelo tú.</string>
+    <string name="aside_restart_wait_call">Termina primero la llamada.</string>
+    <string name="aside_restart_wait_recording">Todavía se está guardando o copiando una grabación. Espera a que termine.</string>
+    <string name="aside_restart_wait_unknown">CallVault no puede comprobar ahora si hay una llamada o una grabación, así que no se reinicia. Los datos vuelven la próxima vez que se inicie CallVault.</string>
+    <string name="aside_restart_failed">CallVault no pudo preparar su reinicio, así que sigue funcionando. Los datos vuelven la próxima vez que se inicie CallVault.</string>
+</resources>
