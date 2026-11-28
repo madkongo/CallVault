@@ -87,7 +87,7 @@ object FailureText {
             ?: DIDNT_FIND.find(msg)?.groupValues?.get(1)
             ?: RESOLUTION.find(msg)?.groupValues?.get(1)?.replace('/', '.')
             ?: msg.trim().takeIf { BARE_CLASS.matches(it) }
-        return name?.takeIf { KNOWN_PREFIX.matches(it) && it.length <= MAX_NAME } ?: NAME_OTHER
+        return name?.takeIf(::isMissingShape) ?: NAME_OTHER
     }
 
     // ---- the wire ----
@@ -115,7 +115,7 @@ object FailureText {
         if (io != "0" && io != "1") return null
         if (WireClasses.resolve(cls, budget)?.let { Throwable::class.java.isAssignableFrom(it) } != true) return null
         if (errno != NONE && (io != "1" || errno !in ERRNO)) return null
-        if (missing != NONE && (io == "1" || !(missing == NAME_OTHER || (KNOWN_PREFIX.matches(missing) && missing.length <= MAX_NAME)))) return null
+        if (missing != NONE && (io == "1" || !(missing == NAME_OTHER || isMissingShape(missing)))) return null
         val hasFrame = frameClass != NONE
         if (hasFrame != (method != NONE) || hasFrame != (line != NONE)) return null
         if (hasFrame) {
@@ -127,6 +127,21 @@ object FailureText {
             method.takeIf { hasFrame }, line.takeIf { hasFrame }?.toInt())
     }
 
+    /**
+     * A missing class or member name (security L3, F0a r2): under a known prefix, at most [MAX_NAME] characters and
+     * [MAX_SEGMENTS] dot-separated parts, each a Java identifier of at most [MAX_SEGMENT] characters that does not start
+     * with a digit. So a long or digit-led tail (a number in a crafted class name) is `[name]`.
+     */
+    private fun isMissingShape(name: String): Boolean {
+        if (name.length > MAX_NAME || !KNOWN_PREFIX.matches(name)) return false
+        val parts = name.split('.')
+        return parts.size <= MAX_SEGMENTS && parts.all { p ->
+            p.length in 1..MAX_SEGMENT && !p[0].isDigit() && p.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '_' || it == '$' }
+        }
+    }
+
+    private const val MAX_SEGMENTS = 12
+    private const val MAX_SEGMENT = 64
     private const val WIRE_PARTS = 7
     private const val METHOD_AT = 5
     private const val LINE_AT = 6

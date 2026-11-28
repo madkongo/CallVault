@@ -22,6 +22,8 @@ Vocabulary.Companion.fromAsset(byte[])	VocabularyTest
 SafeWire.decode(java.lang.String,boolean)	SafeWireTest
 SafeWire.decode(java.lang.String,boolean,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
 LogSalt.install(java.lang.String)	ArgFactoriesTest
+Arg.Companion.threadName(java.lang.String)	ArgFactoriesTest
+Arg.Companion.region(java.lang.String)	ArgFactoriesTest
 FailureText.fromWire(java.lang.String,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
 FailureText.Facts.<init>(java.lang.String,boolean,java.lang.String,java.lang.String,java.lang.String,java.lang.String,java.lang.Integer)	HelpersGoldenTest
 RecordingName.safeName(java.lang.String)	HelpersGoldenTest

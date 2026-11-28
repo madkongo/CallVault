@@ -129,7 +129,14 @@ class ArgFactoriesTest {
         assertEquals("main", Arg.threadName(Thread("main")).render())
         assertEquals("DefaultDispatcher-worker-3", Arg.threadName(Thread("DefaultDispatcher-worker-3")).render())
         assertEquals("<thread>", Arg.threadName(Thread("Dana Cohen")).render())
-        assertEquals("cv-always-on", Arg.threadName(Thread("cv-always-on")).render())
+        assertEquals("cv-timeline", Arg.threadName(Thread("cv-timeline")).render())
+        // F0a r2 (security L2, general L3): a closed list, and a name kept as a String takes the same check.
+        assertEquals("cv-port-scan-12", Arg.threadName("cv-port-scan-12").render())
+        assertEquals("cv-repair-list-3", Arg.threadName("cv-repair-list-3").render())
+        assertEquals("<thread>", Arg.threadName("cv-dana-cohen").render())
+        assertEquals("<thread>", Arg.threadName("cv-port-scan-dana").render())
+        assertEquals("<thread>", Arg.threadName("cv-repair-danacohen-").render())
+        assertEquals("<thread>", Arg.threadName("Dana Cohen").render())
         assertEquals("Binder:1234_2", Arg.threadName(Thread("Binder:1234_2")).render())
         assertEquals("com.baba.callvault:recorder", Arg.ourProcess("com.baba.callvault:recorder").render())
         assertEquals("<proc>", Arg.ourProcess("com.bank.app").render())
@@ -203,6 +210,26 @@ class ArgFactoriesTest {
         val l = Arg.list(List(40) { Arg.count(it) }, ListSep.COMMA).render()
         assertTrue(l, l.endsWith(", 31, …(+8)"))
         assertEquals("1 | 2", Arg.list(listOf(Arg.count(1), Arg.count(2)), ListSep.BAR).render())
+    }
+
+    private enum class Trigger(override val logKey: String) : LogKeyed { APP_START("app-start"), BAD_KEY("Dana Cohen") }
+
+    /** F0a r2 (general L1, L2, L4): same-bytes forms for F0b's moves. */
+    @Test
+    fun keyedEnumsTightSeparatorsAndRegionsKeepTodaysBytes() {
+        assertEquals("app-start", Arg.code(Trigger.APP_START).render())
+        assertEquals("BAD_KEY", Arg.code(Trigger.BAD_KEY).render())
+        assertEquals("com.whatsapp,com.viber.voip", Arg.list(listOf(Arg.pkg("com.whatsapp"), Arg.pkg("com.viber.voip")), ListSep.COMMA_TIGHT).render())
+        assertEquals("1;2", Arg.list(listOf(Arg.count(1), Arg.count(2)), ListSep.SEMICOLON_TIGHT).render())
+        assertEquals("1 · 2", Arg.list(listOf(Arg.count(1), Arg.count(2)), ListSep.MIDDOT).render())
+        assertEquals("IL(sim)", Arg.region("IL(sim)").render())
+        assertEquals("US", Arg.region("US").render())
+        assertEquals("none", Arg.region("none").render())
+        assertEquals("<region:4ch>", Arg.region("Dana").render())
+        assertEquals("<region:6ch>", Arg.region("ZZ(sim)".take(6)).render())
+        assertEquals("<region:9ch>", Arg.region("IL(dana1)").render())
+        assertTrue(ArgText.isValidOutput(ArgKind.REGION, "IL(sim)"))
+        assertFalse(ArgText.isValidOutput(ArgKind.REGION, "XX"))
     }
 
     @Test

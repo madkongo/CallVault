@@ -162,7 +162,8 @@ internal class WireBudget(private var left: Int = PER_READ, private val parent: 
 }
 
 /**
- * Class lookups for decode (design §5.3): `Class.forName(name, false, loader)`, so no static initialiser runs, inside
+ * Class lookups for decode (design §5.3): `Class.forName(name, false, loader)`, so resolving runs no static initialiser,
+ * inside
  * `catch (Throwable)`, so a LinkageError or an initialiser failure is a miss and decode never throws. A name is at most
  * [MAX_FQCN] characters. Results and each class's declared method names are cached, up to [MAX_CACHED] classes.
  */
@@ -202,14 +203,17 @@ internal object WireClasses {
         return !partStart
     }
 
-    /** `fqcn.NAME` → (fqcn, NAME) when the class is one of our enums and holds that constant. */
-    fun enumConstant(payload: String, budget: WireBudget): Pair<String, String>? {
+    /**
+     * `fqcn.NAME` → (fqcn, the constant) when the class is one of our enums and holds that constant. Reading the constants
+     * DOES run that enum's static initialiser (review L6/L7): only for an enum under `com.baba.callvault.`, our own code.
+     */
+    fun enumConstant(payload: String, budget: WireBudget): Pair<String, Enum<*>>? {
         val fqcn = payload.substringBeforeLast('.', "")
         val name = payload.substringAfterLast('.')
         if (!fqcn.startsWith(OUR_ENUMS)) return null
         val cls = resolve(fqcn, budget)?.takeIf { it.isEnum } ?: return null
-        val constants = runCatching { cls.enumConstants?.map { (it as Enum<*>).name } }.getOrNull() ?: return null
-        return if (name in constants) fqcn to name else null
+        val constant = runCatching { cls.enumConstants?.map { it as Enum<*> }?.firstOrNull { it.name == name } }.getOrNull() ?: return null
+        return fqcn to constant
     }
 
     fun declaresMethod(fqcn: String, method: String, budget: WireBudget): Boolean {

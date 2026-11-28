@@ -83,11 +83,27 @@ internal object TemplateText {
 /** The kinds of argument; the wire carries the name. */
 enum class ArgKind {
     COUNT, SEQ, MS, BYTES, SECONDS, PID, UID, PORT, ERRNO, STATUS, EPOCH, DEC, ID, FLAG, CODE, CLASS, FAIL, REC, HOST, SSID,
-    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, SKEL, SYSLINE, LINE, LIST,
+    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST,
 }
 
 /** The separators a list may use: a fixed set, never caller text. */
-enum class ListSep(val text: String) { COMMA(", "), BAR(" | "), SEMICOLON("; "), SPACE(" ") }
+enum class ListSep(val text: String) {
+    COMMA(", "), BAR(" | "), SEMICOLON("; "), SPACE(" "),
+
+    /** `a,b`: today's `joinToString(",")` (review L1), so a moved site keeps its bytes. */
+    COMMA_TIGHT(","),
+    SEMICOLON_TIGHT(";"),
+    MIDDOT(" · "),
+}
+
+/**
+ * An enum of ours that prints a log key instead of its Kotlin name (review L1-L2, F0a r2): `Trigger.APP_START` with
+ * `logKey = "app-start"` prints `app-start`, so a moved line keeps today's bytes. The key must be a short lower-case
+ * token (`[a-z0-9][a-z0-9_.:-]{0,39}`), else the constant's name prints. Read only from enums under `com.baba.`.
+ */
+interface LogKeyed {
+    val logKey: String
+}
 
 /**
  * One argument of a [SafeLine] (design §1.2). The constructor is private and every factory sits in the companion, so
@@ -129,7 +145,7 @@ class Arg private constructor(
             // A constant with a body is an anonymous subclass; its enum is the superclass.
             val cls = e.javaClass.let { if (it.isEnum) it else it.superclass ?: it }
             val ours = cls.name.startsWith(ArgText.OUR_CODE)
-            return Arg(ArgKind.CODE, if (ours) e.name else ArgText.ENUM_OTHER, wire = if (ours) "${cls.name}.${e.name}" else ArgText.ENUM_OTHER)
+            return Arg(ArgKind.CODE, if (ours) ArgText.codeText(e) else ArgText.ENUM_OTHER, wire = if (ours) "${cls.name}.${e.name}" else ArgText.ENUM_OTHER)
         }
 
         fun cls(t: Throwable): Arg = ofClass(t.javaClass)
@@ -158,6 +174,12 @@ class Arg private constructor(
         fun process(args: String, user: String?): Arg = Arg(ArgKind.PROC, ArgText.process(args, user))
         /** Named `threadName`, not `thread`: ThreadingPolicyGuardTest reads `thread(` as kotlin.concurrent.thread. */
         fun threadName(t: Thread): Arg = Arg(ArgKind.THREAD, ArgText.threadName(t.name))
+
+        /** A thread's name kept as a String (AdbShell's `holder`, review L3): the same closed list as [threadName]. */
+        fun threadName(name: String): Arg = Arg(ArgKind.THREAD, ArgText.threadName(name))
+
+        /** A home region as HomeRegion.label prints it (review L4): `IL`, `IL(sim)`, `none`; ISO-3166 only, else `<region:Nch>`. */
+        fun region(label: String): Arg = Arg(ArgKind.REGION, ArgText.region(label))
         fun ourProcess(name: String): Arg = Arg(ArgKind.OURPROC, ArgText.ourProcess(name))
         fun apkPath(path: String): Arg = Arg(ArgKind.APK, ArgText.apkPath(path))
 
@@ -190,7 +212,7 @@ class Arg private constructor(
             val bad = bad(kind)
             return runCatching {
                 when (kind) {
-                    ArgKind.CODE -> WireClasses.enumConstant(payload, budget)?.let { (fqcn, name) -> Arg(kind, name, wire = "$fqcn.$name") }
+                    ArgKind.CODE -> WireClasses.enumConstant(payload, budget)?.let { (fqcn, e) -> Arg(kind, ArgText.codeText(e), wire = "$fqcn.${e.name}") }
                         ?: if (payload == ArgText.ENUM_OTHER) Arg(kind, payload) else bad
                     ArgKind.CLASS -> if (payload == ArgText.CLASS_OTHER) Arg(kind, payload)
                     else WireClasses.resolve(payload, budget)?.let { ofClass(it) } ?: bad
@@ -235,7 +257,10 @@ class Vocabulary private constructor(internal val words: Set<String>, val bundle
             return Vocabulary(words, bundled = true)
         }
 
-        /** Installs [v] once (compare-and-set): a later call changes nothing and returns false. */
+        /**
+         * Installs [v] once (compare-and-set): a later call changes nothing and returns false. Main call sites are held to
+         * guard-sites/SafeLogInstallSites.tsv (SafeLogWallGuardsTest).
+         */
         fun install(v: Vocabulary): Boolean {
             val done = installedRef.compareAndSet(null, v)
             if (!done) problem.compareAndSet(null, SafeLine.of(WriterLines.VOCABULARY_INSTALL_REFUSED))
@@ -255,6 +280,7 @@ class Vocabulary private constructor(internal val words: Set<String>, val bundle
 
         private val WORD = Regex("[A-Za-z][A-Za-z_']{1,39}")
 
+        /** Tests only: SafeLogWallGuardsTest fails on any call outside the test sources. */
         @VisibleForTesting
         internal fun resetForTest() {
             installedRef.set(null)
@@ -271,11 +297,15 @@ class Vocabulary private constructor(internal val words: Set<String>, val bundle
 object LogSalt {
     private val ref = AtomicReference<String?>(null)
 
-    /** Installs [salt] once; a blank salt or a second call changes nothing and returns false. */
+    /**
+     * Installs [salt] once; a blank salt or a second call changes nothing and returns false. First wins, so only the
+     * app's own start may call it: SafeLogWallGuardsTest holds every main call site to guard-sites/SafeLogInstallSites.tsv.
+     */
     fun install(salt: String): Boolean = salt.isNotBlank() && ref.compareAndSet(null, salt)
 
     internal fun current(): String = ref.get().orEmpty()
 
+    /** Tests only: SafeLogWallGuardsTest fails on any call outside the test sources. */
     @VisibleForTesting
     internal fun resetForTest() = ref.set(null)
 }

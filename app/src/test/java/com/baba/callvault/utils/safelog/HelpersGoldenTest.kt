@@ -94,6 +94,15 @@ class HelpersGoldenTest {
         for (t in samples) listOf("Dana", "Cohen", "0501234567", "/sdcard", "bank").forEach { assertFalse("$it in ${FailureText.describe(t)}", FailureText.describe(t).contains(it)) }
     }
 
+    /** F0a r2 (security L3): a missing name is a class-name shape, so a long or digit-led tail prints `[name]`. */
+    @Test
+    fun aMissingNameHasAClassNameShape() {
+        assertEquals("com.baba.callvault.X.foo", FailureText.missingName(NoSuchMethodError("No virtual method foo(I)V in class Lcom/baba/callvault/X;")))
+        assertEquals("[name]", FailureText.missingName(ClassNotFoundException("Didn't find class \"com.baba.0501234567\"")))
+        assertEquals("[name]", FailureText.missingName(ClassNotFoundException("Didn't find class \"android." + "a.".repeat(20) + "Dana\"")))
+        assertEquals("[name]", FailureText.missingName(ClassNotFoundException("Didn't find class \"java." + "x".repeat(70) + "\"")))
+    }
+
     @Test
     fun failureFactsRoundTripThroughTheWire() {
         val t = IllegalStateException("Dana")

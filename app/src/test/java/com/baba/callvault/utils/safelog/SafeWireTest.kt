@@ -24,6 +24,8 @@ class SafeWireTest {
 
     private enum class Mode { DIRECT, HANDOFF }
 
+    private enum class Keyed(override val logKey: String) : LogKeyed { APP_START("app-start") }
+
     private val T = RecorderLines.UNTRUSTED_TEXT
     private val SOH = '\u0001'
     private val STX = '\u0002'
@@ -44,7 +46,7 @@ class SafeWireTest {
             Arg.failure(java.io.IOException("x ENOSPC /Dana")), Arg.recording("20261128_120000.000+0200_in_Dana Cohen.ogg"),
             Arg.host("192.168.1.5"), Arg.ssid("Dana"), Arg.key("x"), Arg.pkg("com.bank.app"), Arg.pkg("com.whatsapp"), Arg.mime("audio/ogg"),
             Arg.lang("he"), Arg.svcState("running"), Arg.usbFunctions("mtp,adb"), Arg.uri("content://media/external/audio/1"),
-            Arg.process("adbd", null), Arg.threadName(Thread("cv-always-on")), Arg.ourProcess("com.baba.callvault:recorder"),
+            Arg.process("adbd", null), Arg.threadName(Thread("cv-timeline")), Arg.region("IL(sim)"), Arg.ourProcess("com.baba.callvault:recorder"),
             Arg.apkPath("/data/app/~~a1/com.baba.callvault-b2/base.apk"), Arg.skeleton("connected Dana {} 501234567"),
             Arg.systemLine("11-28 12:00:00.000  1234  1235 I ActivityManager: Start proc 1234:com.bank.app/u0a1 for Dana", 10_000, emptySet()),
             Arg.line(SafeLine.of(T, Arg.count(1), Arg.line(SafeLine.of(T, Arg.flag(false))))),
@@ -107,6 +109,9 @@ class SafeWireTest {
         assertEquals("<bad:CODE>", one("CODE", "java.util.concurrent.TimeUnit.SECONDS"))
         assertEquals("<bad:CODE>", one("CODE", "${Mode::class.java.name}.Dana"))
         assertEquals("HANDOFF", one("CODE", "${Mode::class.java.name}.HANDOFF"))
+        assertEquals("app-start", one("CODE", "${Keyed::class.java.name}.APP_START"))
+        assertEquals("<bad:REGION>", one("REGION", "Dana"))
+        assertEquals("<bad:THREAD>", one("THREAD", "cv-dana-cohen"))
         // an unresolvable class, a name too long, a name that is not a class name
         assertEquals("<bad:CLASS>", one("CLASS", "com.baba.Dana"))
         assertEquals("<bad:CLASS>", one("CLASS", "java." + "a".repeat(300)))

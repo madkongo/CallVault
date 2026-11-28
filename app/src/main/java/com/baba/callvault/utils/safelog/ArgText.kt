@@ -27,8 +27,10 @@ internal object ArgText {
     const val CLASS_OTHER = "<class>"
     const val LIST_MAX = 32
 
-    // Caps (security R2-M1): a national phone number has 8-10 digits and an E.164 one up to 15, so every unit cap is below
-    // the size a whole number could pass as; 8-9 digit values below a cap cannot be told from a number by size (§1.2).
+    // Caps (security R2-M1): they stop the longest numbers (E.164 with a country code, 12-15 digits) but NOT every phone
+    // number: `bytes` (1e11) admits 10- and 11-digit values, `epochMs` some 13-digit ones, and `ms`/`count` 8-9 digits. Size
+    // cannot tell those from a number (§1.2), so the protection is that call sites never pass a phone-derived value
+    // (NumberLaunderGuard, NumericArgNameGuard, review) with the redactor as layer two.
     const val COUNT_MAX = 9_999_999L
     const val SEQ_MAX = 9_999_999L
     const val MS_MAX = 360_000_000L
@@ -177,11 +179,32 @@ internal object ArgText {
     private fun isProcess(t: String): Boolean = t == PROC_OTHER || PROC_BASES.any { b -> t.startsWith(b) && t.substring(b.length) in PROC_SUFFIXES }
 
     private val THREAD_SHAPES = listOf(
-        Regex("main"), Regex("DefaultDispatcher-worker-\\d{1,4}"), Regex("cv-[a-z]{1,20}(?:-[a-z]{1,20}){0,3}"),
+        Regex("main"), Regex("DefaultDispatcher-worker-\\d{1,4}"),
         Regex("Binder:\\d{1,7}_[0-9A-F]{1,4}"), Regex("pool-\\d{1,4}-thread-\\d{1,4}"),
     )
 
-    fun threadName(name: String): String = if (THREAD_SHAPES.any { it.matches(name) }) name else "<thread>"
+    fun threadName(name: String): String = if (isThreadName(name)) name else "<thread>"
+
+    /** The closed thread-name list (security L2): fixed shapes, plus our own `cv-` names from [ThreadNames]. */
+    private fun isThreadName(t: String): Boolean = THREAD_SHAPES.any { it.matches(t) } || ThreadNames.isOurs(t)
+
+    /** An enum's printed text: its [LogKeyed.logKey] when it has the closed key shape, else its name. */
+    fun codeText(e: Enum<*>): String = (e as? LogKeyed)?.logKey?.takeIf { LOG_KEY.matches(it) } ?: e.name
+
+    private val LOG_KEY = Regex("[a-z0-9][a-z0-9_.:-]{0,39}")
+
+    private val COUNTRIES: Set<String> = Locale.getISOCountries().toSet()
+    private val REGION_SOURCES = setOf("sim", "network", "locale", "none", "stale")
+    private val REGION_FORM = Regex("([A-Z]{2})(?:\\(([a-z]{3,7})\\))?")
+
+    fun region(label: String): String = if (isRegion(label)) label else other("region", label)
+
+    private fun isRegion(t: String): Boolean {
+        if (t == "none") return true
+        val m = REGION_FORM.matchEntire(t) ?: return false
+        val source = m.groupValues[2]
+        return m.groupValues[1] in COUNTRIES && (source.isEmpty() || source in REGION_SOURCES)
+    }
 
     private val OUR_PROCESS = Regex("com\\.baba\\.callvault(?:\\.instrtest)?(?::[a-z_]{1,20})?")
 
@@ -199,7 +222,7 @@ internal object ArgText {
     private val ERRNO_FORM = Regex("errno (?:\\?|(\\d{1,3})(?: (E[A-Z]{2,14}))?)")
     private val PORT_FORM = Regex("\\d{1,5}")
     private val EPOCH_FORM = Regex("\\d{13}")
-    private val OTHER_FORM = Regex("<(mime|lang|svc|usbfn|uri):\\d{1,5}ch>")
+    private val OTHER_FORM = Regex("<(mime|lang|svc|usbfn|uri|region):\\d{1,5}ch>")
 
     private fun numberIn(text: String, max: Long): Boolean =
         text == BIG || (SIGNED.matches(text) && text.toLong().let { it in -max..max })
@@ -239,7 +262,8 @@ internal object ArgText {
         ArgKind.URI -> text == "<uri:file>" || otherOf("uri", text) ||
             (text.startsWith(CONTENT) && text.removePrefix(CONTENT) in URI_AUTHORITIES)
         ArgKind.PROC -> isProcess(text)
-        ArgKind.THREAD -> text == "<thread>" || THREAD_SHAPES.any { it.matches(text) }
+        ArgKind.THREAD -> text == "<thread>" || isThreadName(text)
+        ArgKind.REGION -> isRegion(text) || otherOf("region", text)
         ArgKind.OURPROC -> text == "<proc>" || OUR_PROCESS.matches(text)
         ArgKind.APK -> text == "<apk>" || APK.matches(text)
         ArgKind.CODE, ArgKind.CLASS, ArgKind.FAIL, ArgKind.SKEL, ArgKind.SYSLINE, ArgKind.LINE, ArgKind.LIST -> false
