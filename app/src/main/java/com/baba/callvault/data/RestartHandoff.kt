@@ -25,6 +25,29 @@ object RestartHandoff {
     const val PROCESS_SUFFIX = ":restart"
     const val EXTRA_OLD_PID = "old_pid"
 
+    /** Carried by the intent that opens MainActivity: which route brought the new process up (G17-C r4d, always-on diagnosis). */
+    const val EXTRA_VIA = "restart_via"
+    const val VIA_HANDOFF = "HANDOFF"
+    const val VIA_ALARM = "ALARM"
+
+    /**
+     * One enum word in noBackupFilesDir, written by the `:restart` process when the hand-over did not end in a start (it may not
+     * touch the logger or a database), read once, logged and deleted by the next main process that arrives by the alarm.
+     */
+    const val MARKER_FILE = "restart-handoff.outcome"
+
+    fun writeOutcome(context: Context, outcome: Outcome) {
+        runCatching { java.io.File(context.noBackupFilesDir, MARKER_FILE).writeText(outcome.name) }
+    }
+
+    /** The word the `:restart` process left, or null (none, unreadable, or not one of ours); the file is removed either way. */
+    fun takeOutcome(context: Context): Outcome? {
+        val file = java.io.File(context.noBackupFilesDir, MARKER_FILE)
+        val word = runCatching { if (file.isFile && file.length() <= 64) file.readText().trim() else null }.getOrNull()
+        runCatching { file.delete() }
+        return Outcome.entries.firstOrNull { it.name == word }
+    }
+
     /** One running process, as ActivityManager lists it. */
     data class Proc(val pid: Int, val uid: Int, val processName: String, val packages: List<String>)
 
@@ -46,8 +69,8 @@ object RestartHandoff {
         return proc.uid == ownUid && proc.processName == packageName && packageName in proc.packages
     }
 
-    /** What the hand-over did. Only [STARTED] means a fresh main process was asked for; every other word leaves the app as it was. */
-    enum class Outcome { STARTED, NOT_OURS, STILL_ALIVE, START_FAILED }
+    /** What the hand-over did. [UNKNOWN] is only a log word (the restart process left none). Only [STARTED] means a fresh main process was asked for; every other word leaves the app as it was. */
+    enum class Outcome { STARTED, NOT_OURS, STILL_ALIVE, START_FAILED, UNKNOWN }
 
     /** The bounded wait for the old process to be gone: [WAIT_STEPS] looks, [WAIT_STEP_MS] apart (3 s at most). */
     const val WAIT_STEPS = 30
@@ -84,6 +107,7 @@ object RestartHandoff {
         if (!gone) return Outcome.STILL_ALIVE
         val main = Intent().setClassName(packageName, MAIN_ACTIVITY)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            .putExtra(EXTRA_VIA, VIA_HANDOFF)
         return if (runCatching { startMain(main) }.isSuccess) Outcome.STARTED else Outcome.START_FAILED
     }
 

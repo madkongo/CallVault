@@ -29,8 +29,10 @@ class RestartActivity : Activity() {
             )
         }
         // This process starts no log (it must initialise nothing), so a hand-over that did not end in a start goes to logcat by its
-        // word only. The backup alarm is still armed in every such case, and the tap's own always-on line was written before it.
+        // word and to the marker file. The backup alarm is still armed in every such case, and the tap's own always-on line was written before it.
         if (outcome.getOrNull() != RestartHandoff.Outcome.STARTED) {
+            // The word also goes to a one-word marker file; the next main process (by the alarm) puts it in the always-on log.
+            RestartHandoff.writeOutcome(this, outcome.getOrNull() ?: RestartHandoff.Outcome.START_FAILED)
             android.util.Log.w("CV:RestartActivity", "restart hand-over: ${outcome.getOrNull()?.name ?: outcome.exceptionOrNull()?.javaClass?.simpleName}")
         }
         finish()

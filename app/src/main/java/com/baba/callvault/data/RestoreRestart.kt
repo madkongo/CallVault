@@ -20,6 +20,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import com.baba.callvault.MainActivity
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.services.recording.CallActivity
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
@@ -27,6 +28,7 @@ import com.baba.callvault.system.storage.LiveStagingFiles
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -85,6 +87,10 @@ object RestoreRestart {
     /** Test seam: the hand-over to the `:restart` process (null = start [RestartActivity]). Never set in production. */
     @Volatile
     internal var handoffOverride: ((Context) -> Unit)? = null
+
+    /** Test seam: where the lines go (null = the always-on log). Never set in production. */
+    @Volatile
+    internal var lineSink: ((SafeLine) -> Unit)? = null
 
     /** Test seam: the running processes (null = ActivityManager's list). Never set in production. */
     @Volatile
@@ -169,7 +175,7 @@ object RestoreRestart {
 
     private fun relaunchIntent(app: Context, options: android.os.Bundle?): PendingIntent {
         // NEW_TASK only: a late alarm brings the existing task forward and never rebuilds a running app.
-        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_ALARM)
         return PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, options)
     }
 
@@ -208,10 +214,38 @@ object RestoreRestart {
             .toSet()
     }.getOrNull()
 
-    private fun line(app: Context, line: SafeLine) = DataSetAside.line(app, line)
+    private fun line(app: Context, line: SafeLine) = lineSink?.invoke(line) ?: DataSetAside.line(app, line)
+
+    /**
+     * MainActivity's first creation and every new intent: when this start came from "Restart now", ONE typed always-on line says by
+     * which route, whether a staged restore is still left (it is applied by the first read, so after the settle), and, for the alarm,
+     * that the hand-over did not complete, with the word the `:restart` process left. Off Main; never throws.
+     */
+    fun noteArrival(app: Context, intent: Intent?) {
+        val via = runCatching { intent?.getStringExtra(RestartHandoff.EXTRA_VIA) }.getOrNull() ?: return
+        ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { SchemaGuard.settle(app) }
+            recordArrival(app, via)
+        }
+    }
+
+    internal fun recordArrival(app: Context, via: String?) {
+        if (via != RestartHandoff.VIA_HANDOFF && via != RestartHandoff.VIA_ALARM) return
+        runCatching {
+            val marker = RestartHandoff.takeOutcome(app)
+            val left = DataRestore.staged(app).isNotEmpty()
+            val said = if (via == RestartHandoff.VIA_ALARM) {
+                SafeLine.of(LibraryLines.SCHEMA_RESTART_ARRIVED_ALARM, Arg.code(marker ?: RestartHandoff.Outcome.UNKNOWN), Arg.flag(left))
+            } else {
+                SafeLine.of(LibraryLines.SCHEMA_RESTART_ARRIVED, Arg.flag(left))
+            }
+            line(app, said)
+        }
+    }
 
     internal fun resetForTest() {
         handoffOverride = null
+        lineSink = null
         inputsOverride = null
     }
 }

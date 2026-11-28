@@ -123,6 +123,8 @@ class MainActivity : AppCompatActivity() {
         // switch, process restore) restores what was still waiting, because the Intent keeps the
         // request that was already acted on. C75: the read is guarded against hostile extras.
         applyRequests(LaunchRequests.forCreate(savedInstanceState, intent))
+        // "Restart now": a start that came by that route says so in the always-on log (first creation only).
+        if (savedInstanceState == null) com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
         // Carry an unlock across an Activity recreation — see [onSaveInstanceState] for why this is
         // only ever set for a configuration change. Read before setContent so the first composition
         // draws the app rather than the lock screen and then swaps.
@@ -175,6 +177,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyRequests(LaunchRequests.fromIntent(intent))
+        com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
     }
 
     private fun applyRequests(requests: LaunchRequests) {

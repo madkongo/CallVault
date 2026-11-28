@@ -336,6 +336,66 @@ class RestoreRestartTest {
     }
 
     @Test
+    fun `the hand-over start and the backup alarm each carry their route`() {
+        val running = listOf(proc(100, 10_001, me, me))
+        var started: android.content.Intent? = null
+        val reads = listThatEmptiesAfter(1, 100)
+        RestartHandoff.run(RestartHandoff.handoffIntent(context, 100), 102, 10_001, me, reads, end = { }, pause = { }, startMain = { started = it })
+        assertEquals("HANDOFF", started!!.getStringExtra(RestartHandoff.EXTRA_VIA))
+
+        RestoreRestart.scheduleRelaunch(context)
+        val alarmIntent = shadowOf(alarms.scheduledAlarms.single().operation).savedIntent
+        assertEquals("ALARM", alarmIntent.getStringExtra(RestartHandoff.EXTRA_VIA))
+        assertTrue(running.isNotEmpty())
+    }
+
+    private fun arrival(via: String?): List<String> {
+        val said = mutableListOf<String>()
+        RestoreRestart.lineSink = { said += it.render() }
+        RestoreRestart.recordArrival(context, via)
+        return said
+    }
+
+    @Test
+    fun `a new process that came by the hand-over says so once, with whether a staged restore is left`() {
+        val said = arrival("HANDOFF")
+        assertEquals(1, said.size)
+        assertTrue(said.single(), said.single().contains("arrived by HANDOFF") && said.single().contains("staged restore left false"))
+    }
+
+    @Test
+    fun `a process that came by the backup alarm says the hand-over did not complete, with the word the restart process left`() {
+        RestartHandoff.writeOutcome(context, RestartHandoff.Outcome.STILL_ALIVE)
+        val said = arrival("ALARM")
+        assertEquals(1, said.size)
+        assertTrue(said.single(), said.single().contains("arrived by ALARM") && said.single().contains("did not complete") && said.single().contains("STILL_ALIVE"))
+        assertEquals("the marker is read once", null, RestartHandoff.takeOutcome(context))
+    }
+
+    @Test
+    fun `the alarm route with no marker says the cause is unknown, and an ordinary start says nothing`() {
+        val said = arrival("ALARM")
+        assertTrue(said.single(), said.single().contains("did not complete") && said.single().contains("UNKNOWN"))
+        assertEquals(emptyList<String>(), arrival(null))
+        assertEquals(emptyList<String>(), arrival("garbage"))
+    }
+
+    @Test
+    fun `the outcome marker holds one enum word, and a damaged one reads as nothing`() {
+        RestartHandoff.writeOutcome(context, RestartHandoff.Outcome.START_FAILED)
+        assertEquals(RestartHandoff.Outcome.START_FAILED, RestartHandoff.takeOutcome(context))
+        java.io.File(context.noBackupFilesDir, RestartHandoff.MARKER_FILE).writeText("rm -rf /\n")
+        assertEquals(null, RestartHandoff.takeOutcome(context))
+        assertFalse(java.io.File(context.noBackupFilesDir, RestartHandoff.MARKER_FILE).exists())
+    }
+
+    @Test
+    fun `the hand-over start and the arrival record are wired in MainActivity`() {
+        val main = java.io.File("src/main/java/com/baba/callvault/MainActivity.kt").readText()
+        assertEquals("first creation and a new intent", 2, Regex("""RestoreRestart\.noteArrival\(""").findAll(main).count())
+    }
+
+    @Test
     fun `the hand-over names MainActivity by a string that is the real class`() {
         assertEquals(MainActivity::class.java.name, RestartHandoff.MAIN_ACTIVITY)
     }
