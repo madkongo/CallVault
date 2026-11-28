@@ -47,9 +47,9 @@ object RouteRead {
 
     /**
      * [of] as a typed argument (BabApps #484, R1), the same words. The one value that is the recorder's own text is the failed
-     * direct start's class name: it arrives as a name only (the Throwable lives in the recorder's process), so it is resolved to
-     * a Throwable class of the platform ([FAILURE_PACKAGES], loaded without initialising) and printed through [Arg.cls]; a name
-     * that resolves to nothing there reads `unrecognised`. No String goes into a line.
+     * direct start's class name: it arrives as a name only (the Throwable lives in the recorder's process), so it is looked up in the
+     * closed table [ReportedFailureClasses] and printed through [Arg.cls]; a name the table lacks reads `unrecognised`, with a count
+     * of how many were seen. No String goes into a line and no class is loaded by name.
      */
     fun arg(diagnostics: String?): Arg {
         if (diagnostics == null) return CallWords.word(CallLines.ROUTE_NO_ANSWER)
@@ -64,24 +64,15 @@ object RouteRead {
         line == UNSUPPORTED -> CallWords.word(CallLines.ROUTE_SCRCPY_UNSUPPORTED)
         line.startsWith(FAILED_HEAD) -> {
             val cls = line.removePrefix(FAILED_HEAD).substringBefore(':').substringBefore(')').trim()
-            val resolved = if (CLASS_NAME.matches(cls)) failureClass(cls) else null
-            if (resolved != null) Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, Arg.cls(resolved)))
-            else Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, CallWords.word(CallLines.ROUTE_UNRECOGNISED)))
+            val known = ReportedFailureClasses.resolve(cls)
+            Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, if (known != null) Arg.cls(known) else unknownClass()))
         }
         else -> CallWords.word(CallLines.ROUTE_UNRECOGNISED)
     }
 
-    private val FAILURE_PACKAGES = listOf(
-        "java.lang.", "java.io.", "java.util.", "java.util.concurrent.", "java.net.", "java.lang.reflect.", "android.os.", "android.system.",
-        "android.util.",
-    )
-
-    /** The platform Throwable class whose simple name is [simple], or null. Loaded, never initialised. */
-    private fun failureClass(simple: String): kotlin.reflect.KClass<*>? = FAILURE_PACKAGES.firstNotNullOfOrNull { pkg ->
-        runCatching { Class.forName(pkg + simple, false, RouteRead::class.java.classLoader) }.getOrNull()
-            ?.takeIf { Throwable::class.java.isAssignableFrom(it) }
-            ?.kotlin
-    }
+    /** A class the table lacks: no name, a count of how many were seen, so a new reported class is noticed. */
+    private fun unknownClass(): Arg =
+        Arg.line(SafeLine.of(CallLines.ROUTE_UNKNOWN_CLASS, Arg.count(ReportedFailureClasses.noteUnknown())))
 
     private fun one(line: String): String = when {
         line == DIRECT -> "direct"

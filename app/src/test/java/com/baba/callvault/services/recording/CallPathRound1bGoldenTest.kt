@@ -184,16 +184,17 @@ class CallPathRound1bGoldenTest {
             CaptureRoute.scrcpyAfterDirectFailure(IllegalStateException()),
             CaptureRoute.scrcpyAfterDirectFailure(android.system.ErrnoException("open", 13)),
             "path=something new",
-            "path=scrcpy (direct failed: two words: x)",
             CaptureRoute.direct() + "\n" + CaptureRoute.scrcpyDirectUnsupported(),
         )
         for (shape in shapes) assertEquals(shape.toString(), RouteRead.of(shape), RouteRead.arg(shape).render())
     }
 
     @Test
-    fun `a class name that is no platform exception reads unrecognised, never its text`() {
-        assertEquals("scrcpy (direct failed: unrecognised)", RouteRead.arg("path=scrcpy (direct failed: DanaCohen: x)").render())
-        assertEquals("scrcpy (direct failed: unrecognised)", RouteRead.arg("path=scrcpy (direct failed: String)").render())
+    fun `a class name the table lacks reads unrecognised and counted, never its text`() {
+        ReportedFailureClasses.resetForTest()
+        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen: 1))", RouteRead.arg("path=scrcpy (direct failed: DanaCohen: x)").render())
+        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen: 2))", RouteRead.arg("path=scrcpy (direct failed: String)").render())
+        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen: 3))", RouteRead.arg("path=scrcpy (direct failed: two words: x)").render())
     }
 
     // ---- the own-capture hand-over ----
