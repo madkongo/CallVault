@@ -208,6 +208,32 @@ class DataSetAsideTest {
     }
 
     @Test
+    fun `r2 Kotlin M1 - a retry after a half-failed rename finishes under the FIRST name, so the files never split`() {
+        newerRecordings()
+        val walBytes = File(dir, "recordings.db-wal").readBytes()
+        var refuse = 2 // the first try and the re-read right after it
+        AsideFiles.renameOverride = { from, to ->
+            if (from.name == "recordings.db-wal" && refuse > 0) { refuse--; false } else from.renameTo(to)
+        }
+
+        val first = DataSetAside.setAside(context, SchemaGuard.Db.RECORDINGS, now)
+        assertTrue("got $first", first is DataSetAside.Outcome.Failed)
+        assertTrue("a half-moved database is held, never read as new", SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS) is SchemaGuard.Verdict.Held)
+
+        val retry = DataSetAside.setAside(context, SchemaGuard.Db.RECORDINGS, now + 60_000L)
+
+        assertTrue("got $retry", retry is DataSetAside.Outcome.Done)
+        val sets = AsideFiles.sets(names(), "recordings.db")
+        assertEquals("ONE set, not two: ${names()}", 1, sets.size)
+        val base = sets.single().base
+        assertEquals("the retry reused the journal's base", DataSetAside.asideBaseFor(SchemaGuard.Db.RECORDINGS, RecordingDatabase.SCHEMA_VERSION + 1, now), base)
+        assertArrayEquals(walBytes, File(dir, "$base-wal").readBytes())
+        assertTrue("$base-shm" in names())
+        assertFalse(names().any { it == "recordings.db-wal" || it == "recordings.db-shm" })
+        assertEquals(SchemaGuard.Verdict.Ok, SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS))
+    }
+
+    @Test
     fun `r2 - the rename itself changes no byte of the main file, the -wal or the -shm`() {
         newerRecordings()
         assertTrue(SchemaGuard.isNewer(context, SchemaGuard.Db.RECORDINGS)) // the guard's read happens first

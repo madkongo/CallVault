@@ -88,7 +88,7 @@ object DataSetAside {
 
     /** Under [lock]. A pending step first, with its own name; then a new set-aside of whatever is still live. */
     internal fun finishThenSetAside(app: Context, dir: File, fileName: String, tag: Tag, version: Int?, nowMs: Long): Outcome {
-        val pending: Resolve = Resolve.Clear()
+        val pending = resolveLocked(app, dir, fileName, nowMs)
         if (pending is Resolve.Held) return Outcome.Failed(pending.why)
         val names = AsideFiles.listing(dir) ?: return Outcome.Failed("folder unlistable")
         if (AsideFiles.live(names, fileName).isEmpty()) {
