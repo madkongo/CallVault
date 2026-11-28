@@ -52,9 +52,12 @@ object MicOpReport {
     data class HeldOp(val uid: String, val pack: String, val op: String, val startedAt: String) {
         val isShell: Boolean get() = uid == SHELL_UID
 
-        override fun toString(): String =
+        override fun toString(): String = describe(RecorderUid.SHELL)
+
+        /** One evidence line, attributed by [recorder] (§3.6). */
+        fun describe(recorder: RecorderUid): String =
             "uid=$uid pack=$pack op=$op running since $startedAt" +
-                if (isShell) "   <-- $SHELL_HOLDER" else ""
+                if (MicAttribution.isPrivileged(uid)) "   <-- ${MicAttribution.label(uid, recorder, SHELL_HOLDER)}" else ""
     }
 
     /**
@@ -110,36 +113,34 @@ object MicOpReport {
         return held
     }
 
-    /** The section as it appears in the report: a verdict first, then the evidence. */
-    fun render(dumpsysAppops: String?): String {
+    /**
+     * The section as it appears in the report: a verdict first, then the evidence. [recorder] is who CallVault's recorder
+     * runs as (§3.6); "another app" is said only for an op of a uid that is neither root nor the shell user.
+     */
+    fun render(dumpsysAppops: String?, recorder: RecorderUid = RecorderUid.SHELL): String {
         if (dumpsysAppops.isNullOrBlank()) {
             return "--- Microphone app-op (what the green dot actually follows) ---\n" +
                 "Could not read `dumpsys appops` — section unavailable."
         }
         val held = heldMicOps(dumpsysAppops)
-        val shell = held.filter { it.isShell }
         return buildString {
             appendLine("--- Microphone app-op (what the green dot actually follows) ---")
-            when {
-                held.isEmpty() ->
-                    appendLine(
-                        "No microphone app-op is running. Nothing on this phone is holding the " +
-                            "microphone right now, so the green dot should be off."
-                    )
-                shell.isNotEmpty() ->
-                    appendLine(
-                        "MICROPHONE HELD: ${held.size} running mic app-op(s), ${shell.size} of them " +
-                            "as uid $SHELL_UID (shell) — $SHELL_HOLDER. A running op carries no pid, so " +
-                            "this cannot say which; see the shell-user process list below. A mic app-op is " +
-                            "what puts the green microphone dot on screen."
-                    )
-                else ->
-                    appendLine(
-                        "MICROPHONE HELD: ${held.size} running mic app-op(s), none belonging to " +
-                            "the shell user (uid $SHELL_UID). Another app is holding the microphone."
-                    )
+            if (held.isEmpty()) {
+                appendLine(
+                    "No microphone app-op is running. Nothing on this phone is holding the " +
+                        "microphone right now, so the green dot should be off."
+                )
+            } else {
+                val anyPrivileged = held.any { MicAttribution.isPrivileged(it.uid) }
+                appendLine(
+                    "MICROPHONE HELD: ${held.size} running mic app-op(s); " +
+                        RecordActivityReport.verdict(held.map { it.uid }, recorder, SHELL_HOLDER) +
+                        (if (anyPrivileged) " A running op carries no pid, so this cannot say which process; see the " +
+                            "shell-user process list below." else "") +
+                        " A mic app-op is what puts the green microphone dot on screen."
+                )
             }
-            held.forEach { appendLine("    $it") }
+            held.forEach { appendLine("    ${it.describe(recorder)}") }
         }
     }
 }

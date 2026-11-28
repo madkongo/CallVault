@@ -148,9 +148,11 @@ object SystemLogCollector {
         // because it answers a question logcat cannot: a capture leaked by a process that has since
         // died, or by a leftover scrcpy server, leaves no log line anywhere — but it is still listed
         // here, and it is still lighting the green dot on the user's screen.
+        // Who the recorder runs as, read ONCE for this report (§3.6): a capture of uid 0 or 2000 is attributed by it.
+        val recorderUid = RecorderUid.read(RecorderConnection.service)
         val audioDump = dump(context, "dumpsys_audio", "dumpsys audio")
         if (audioDump == null) gaps += "microphone activity (dumpsys audio gave nothing)"
-        val micActivity = RecordActivityReport.render(audioDump)
+        val micActivity = RecordActivityReport.render(audioDump, recorderUid)
 
         // The app-op that actually drives the green dot. Collected because the section above CANNOT
         // answer the question it looks like it answers: its ring log cannot pair system-only sources
@@ -168,7 +170,7 @@ object SystemLogCollector {
         // the device's grep does not take the expression, so a picky ROM loses speed, not the section.
         val opsDump = dump(context, "appops_mic", MIC_OPS_COMMAND) ?: dump(context, "appops_all", "dumpsys appops")
         if (opsDump == null) gaps += "microphone app-op (dumpsys appops gave nothing)"
-        val micOps = MicOpReport.render(opsDump)
+        val micOps = MicOpReport.render(opsDump, recorderUid)
 
         // How many privileged recorders are alive. Paired with the section above on purpose: an open
         // capture plus more than one recorder process names an orphan that outlived its replacement,
