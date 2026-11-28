@@ -97,20 +97,6 @@ services/recording/AudioRecordingEngine.kt	"phone call: $it"
 services/recording/AudioRecordingEngine.kt	fileName
 services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	mime
 services/recording/AudioRecordingEngine.kt	name
 services/recording/AudioRecordingEngine.kt	why
@@ -204,10 +190,6 @@ services/recording/OwnCaptureHandOver.kt	"mic heal: own capture stopped; its fil
 services/recording/OwnCaptureHandOver.kt	if (callEnded) "mic heal: own capture stopped; its file was handed to the rescue as saved in full (ran on $ranOn s after its call)" else "mic heal: own capture stopped; its file was handed to the rescue as stopped, not saved in full: $why"
 services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
-services/recording/RecordingForegroundService.kt	CallEndLog.capturePath( activeSession.capturePathName(), runCatching { AppPreferences(applicationContext).getPrivilegedMode().name }.getOrDefault("?"), runCatching { AppPreferences(applicationContext).getAudioSource() }.getOrDefault("?"), runCatching { AppPreferences(applicationContext).getAudioCodec() }.getOrDefault("?"), )
-services/recording/RecordingForegroundService.kt	CallEndLog.catalogEnd(name, sizeBytes, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
-services/recording/RecordingForegroundService.kt	CallEndLog.catalogStart(name, sizeBytes)
-services/recording/RecordingForegroundService.kt	CallEndLog.startFailed( e, recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected, adbd = com.baba.callvault.integrations.adb.AdbShell.adbdState().toString(), )
 services/recording/RecordingForegroundService.kt	it
 services/recording/RecordingForegroundService.kt	line
 services/recording/RecordingForegroundService.kt	mimeType
@@ -342,7 +324,6 @@ system/storage/CutOffRescueWorker.kt	report.line
 system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
 system/storage/DriveCopyHandler.kt	r.name
 system/storage/FolderProtection.kt	"alert ($why): waiting $count calls, $bytes bytes -> " + if (notice is FolderNotice.Post) (if (shown) "shown" else "NOT shown (no notification permission, or posting failed)") else "cleared"
-system/storage/FreeSpaceMonitor.kt	CacheFreeing.run(CacheFreeing.Phone(context), threshold(context))
 system/storage/InCallSpaceWatch.kt	line
 system/storage/RecordingFolderCheck.kt	"folder: " + AppLogger.redactForReport(line.replace(Regex("[\\r\\n]+"), " ")) + note
 system/storage/RecordingFolderCheck.kt	line
