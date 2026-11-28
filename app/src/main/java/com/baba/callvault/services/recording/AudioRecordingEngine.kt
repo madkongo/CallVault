@@ -436,7 +436,7 @@ class AudioRecordingEngine {
             // staged file for the cut-off rescue (which waits until it has been quiet) and say so.
             Thread.currentThread().interrupt()
             AppLogger.e(TAG, "The wait for the handoff encoder was interrupted; nothing is closed, the file is left for the rescue worker")
-            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_HANDOFF_WAIT_INTERRUPTED)) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_HANDOFF_WAIT_INTERRUPTED)) }
             lateStaging?.let { LiveStagingFiles.release(it) }
             lateStaging = null
             finishState = FinishState.UNKNOWN
@@ -453,7 +453,7 @@ class AudioRecordingEngine {
         } else {
             AppLogger.e(TAG, "The handoff encoder did not confirm its file (ended=$ended eos=${result?.end?.eosReached} mux=${result?.end?.muxStopOk}); closing the file and checking it")
             val unconfirmed: SafeLine = if (ended) SafeLine.of(CallLines.ENG_HANDOFF_ENDED_UNCONFIRMED) else SafeLine.of(CallLines.ENG_HANDOFF_NOT_FINISHED_AFTER, Arg.seconds(waitMs / 1000))
-            appContext?.let { CallEndLog.record(it, unconfirmed) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, unconfirmed) }
         }
         lateEncoder = null
         takeDroppedTail(waitForDrainMs = 1_000L) // the drain reports just after the encoder's end of file: waited for, bounded
@@ -494,7 +494,7 @@ class AudioRecordingEngine {
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 AppLogger.e(TAG, "The wait for the recorder's finish was interrupted; the file is left for the rescue worker")
-                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_RECORDER_WAIT_INTERRUPTED)) }
+                appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_RECORDER_WAIT_INTERRUPTED)) }
                 lateStaging?.let { LiveStagingFiles.release(it) }
                 lateStaging = null
                 lateRecorder = null
@@ -513,7 +513,7 @@ class AudioRecordingEngine {
         } else {
             AppLogger.e(TAG, "The recorder did not confirm its file finished (lost=$lost); checking whether it opens")
             val unconfirmed: SafeLine = if (lost) SafeLine.of(CallLines.ENG_RECORDER_UNCONFIRMED_LOST) else SafeLine.of(CallLines.ENG_RECORDER_UNCONFIRMED_WAITED, Arg.seconds(waitMs / 1000))
-            appContext?.let { CallEndLog.record(it, unconfirmed) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, unconfirmed) }
         }
         return publishLate(confirmed)
     }
@@ -562,7 +562,7 @@ class AudioRecordingEngine {
     internal fun handoffCaptureEnded(line: String) {
         // compareAndSet: told once, and never once a release has begun (a hang-up can invalidate the track first).
         if (!handoffRecordingFlag.compareAndSet(true, false)) return
-        appContext?.let { CallEndLog.record(it, "resilient recording ended early, the rest of the call is not in the file: $line") }
+        appContext?.let { ctx -> CallEndLog.record(ctx, "resilient recording ended early, the rest of the call is not in the file: $line") }
         runCatching { onHandoffCaptureEnded?.invoke(line) }
             .onFailure { AppLogger.w(TAG, "The service's capture-ended listener failed: ${it.message}") }
     }
@@ -649,8 +649,8 @@ class AudioRecordingEngine {
             else -> ScrcpyLevelDecode.Outcome(null, false, "the decode, its file open included, did not end within ${bound / 1000} s")
         }
         lateLevels = outcome.levels
-        appContext?.let {
-            CallEndLog.record(it, "fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" +
+        appContext?.let { ctx ->
+            CallEndLog.record(ctx, "fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" +
                 "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged")
         }
     }
@@ -688,11 +688,11 @@ class AudioRecordingEngine {
         if (ms == 0L) return
         if (ms < 0L) {
             if (droppedTailMs == 0L) droppedTailMs = HandoffReceiver.DROPPED_TAIL_UNKNOWN
-            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_TAIL_UNKNOWN)) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_TAIL_UNKNOWN)) }
             return
         }
         droppedTailMs = droppedTailMs.coerceAtLeast(0L) + ms
-        appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_TAIL_NOT_SAVED, Arg.ms(ms))) }
+        appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_TAIL_NOT_SAVED, Arg.ms(ms))) }
     }
 
     /** How long one late-poll read of the recorder may take (round 2, M1). TIMEOUT MEANING: no answer this poll; keep polling. */
@@ -772,11 +772,11 @@ class AudioRecordingEngine {
             return
         }
         if (verdict == CaptureStartCheck.Verdict.STARTED && sinceStart > CAPTURE_START_CHECK_MS + CAPTURE_WRITE_RECHECK_MS / 2) {
-            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_CAPTURE_SLOW_START, Arg.ms(sinceStart))) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_CAPTURE_SLOW_START, Arg.ms(sinceStart))) }
         }
         if (verdict == CaptureStartCheck.Verdict.NOTHING_WRITTEN) {
             AppLogger.e(TAG, "The recorder says it is recording, but nothing reached this call's file; this call is not being recorded")
-            appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_CAPTURE_EMPTY_FILE, Arg.ms(sinceStart))) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_CAPTURE_EMPTY_FILE, Arg.ms(sinceStart))) }
             onCaptureNeverStarted?.invoke()
             return
         }
@@ -792,7 +792,7 @@ class AudioRecordingEngine {
             } else {
                 SafeLine.of(CallLines.ENG_CAPTURE_NOT_RECORDING, Arg.ms(sinceStart), Arg.bytes(bytes))
             }
-            appContext?.let { CallEndLog.record(it, notRecording) }
+            appContext?.let { ctx -> CallEndLog.record(ctx, notRecording) }
             onCaptureNeverStarted?.invoke()
         }
     }
@@ -1575,7 +1575,7 @@ class AudioRecordingEngine {
                 lateEncoder = HandoffReceiver.takeLateEncoder() ?: aliveAfterThrow
                 lateEncoderResult = HandoffReceiver.takeLateResult() ?: if (aliveAfterThrow != null) HandoffReceiver.encoderResultTask() else null
                 AppLogger.e(TAG, "Handoff encoder had not finished at release; it keeps the file open and it is published when it is done")
-                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_HANDOFF_NOT_FINISHED_AT_END)) }
+                appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_HANDOFF_NOT_FINISHED_AT_END)) }
                 lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
                 releaseSession()
                 return true
@@ -1659,12 +1659,12 @@ class AudioRecordingEngine {
             // No level record came back (the recorder fell back to scrcpy, or an older recorder): decode the file after the call.
             decodeWanted = !discard && !isAppCallMix && !finish.neverStarted && CaptureLevels.parse(lastDiagnostics) == null
             if (finish.neverStarted) {
-                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_RECORDER_NEVER_STARTED)) }
+                appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_RECORDER_NEVER_STARTED)) }
             }
             if (finish.waitLate && finish.id != null && daemon != null) {
                 lateRecorder = LateRecorderFinish(finish.id, daemon, finish.finalNow, lastDiagnostics)
                 AppLogger.w(TAG, "The recorder was still finishing the file at release; it is published when it is done")
-                appContext?.let { CallEndLog.record(it, SafeLine.of(CallLines.ENG_RECORDER_STILL_FINISHING)) }
+                appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_RECORDER_STILL_FINISHING)) }
                 lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
                 daemonRecording = false
                 startBinder = null

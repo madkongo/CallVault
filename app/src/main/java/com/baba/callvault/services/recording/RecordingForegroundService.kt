@@ -804,14 +804,12 @@ class RecordingForegroundService : Service() {
 
                         AppLogger.e(TAG, "Failed to start recording session.", e)
                         // Always on: with logging off a failed start left nothing to read (GH #89).
-                        CallEndLog.record(
-                            applicationContext,
-                            CallEndLog.startFailed(
-                                e,
-                                recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
-                                adbd = com.baba.callvault.integrations.adb.AdbShell.adbdState().toString(),
-                            ),
+                        val startFailedLine: SafeLine = CallEndLog.startFailed(
+                            e,
+                            recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
+                            adbd = com.baba.callvault.integrations.adb.AdbShell.adbdState().toString(),
                         )
+                        CallEndLog.record(applicationContext, startFailedLine)
                         // Don't assert a cause here — this generic catch sees ALL start failures (daemon,
                         // ADB, storage, …). Prefixing "ADB connection failed" mislabels e.g. a SAF storage
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
@@ -1055,15 +1053,13 @@ class RecordingForegroundService : Service() {
             FreeSpaceMonitor.checkAsync(applicationContext, logLine = true)
             // Its own thread, first tick at once: nothing here waits on it (G16 §5.2).
             spaceWatch?.start(serial)
-            CallEndLog.record(
-                applicationContext,
-                CallEndLog.capturePath(
-                    activeSession.capturePathName(),
-                    runCatching { AppPreferences(applicationContext).getPrivilegedMode().name }.getOrDefault("?"),
-                    runCatching { AppPreferences(applicationContext).getAudioSource() }.getOrDefault("?"),
-                    runCatching { AppPreferences(applicationContext).getAudioCodec() }.getOrDefault("?"),
-                )
+            val capturePathLine: SafeLine = CallEndLog.capturePath(
+                activeSession.capturePathName(),
+                runCatching { AppPreferences(applicationContext).getPrivilegedMode().name }.getOrDefault("?"),
+                runCatching { AppPreferences(applicationContext).getAudioSource() }.getOrDefault("?"),
+                runCatching { AppPreferences(applicationContext).getAudioCodec() }.getOrDefault("?"),
             )
+            CallEndLog.record(applicationContext, capturePathLine)
             serviceScope.launch { startRouteWatch() }
             // Belt-and-suspenders: if a STOP landed in the tiny window after the daemon accepted the
             // recording but before we reached here, tear it down immediately so capture (and the mic)
@@ -1940,13 +1936,12 @@ class RecordingForegroundService : Service() {
         // CallLog fallback above). Written for every storage target, regardless of where the file lands.
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                CallEndLog.record(applicationContext, CallEndLog.catalogStart(name, sizeBytes))
+                val catalogStartLine: SafeLine = CallEndLog.catalogStart(name, sizeBytes)
+                CallEndLog.record(applicationContext, catalogStartLine)
                 val catalogStartedAt = android.os.SystemClock.elapsedRealtime()
                 val catalogFailure = RecordingCatalog.recordLocalReporting(applicationContext, name, uri, sizeBytes, lastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
-                CallEndLog.record(
-                    applicationContext,
-                    CallEndLog.catalogEnd(name, sizeBytes, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
-                )
+                val catalogEndLine: SafeLine = CallEndLog.catalogEnd(name, sizeBytes, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
+                CallEndLog.record(applicationContext, catalogEndLine)
                 // Marks are keyed to the FINAL name, for the same reason the sidecar is: an anonymous
                 // number gets renamed from the call log after the call, and rows written mid-call would
                 // point at a recording that no longer exists.

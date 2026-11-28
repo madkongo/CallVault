@@ -145,7 +145,8 @@ object FreeSpaceMonitor {
      */
     fun freeCachedData(context: Context) {
         runCatching {
-            CallEndLog.record(context, CacheFreeing.run(CacheFreeing.Phone(context), threshold(context)))
+            val freedLine: SafeLine = CacheFreeing.run(CacheFreeing.Phone(context), threshold(context))
+            CallEndLog.record(context, freedLine)
         }.onFailure { CallEndLog.record(context, SafeLine.of(CallLines.FS_FREE_CACHE_FAILED, Arg.failure(it))) }
     }
 
