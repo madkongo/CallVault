@@ -22,7 +22,7 @@ class AlwaysOnWriterSitesGuardTest {
         )
         private val FILE_OUTPUT_APPEND = Regex("""\bFileOutputStream\s*\(""")
         private val SINK = Regex(
-            """\bAlwaysOnWriter\s*\.\s*(?:post|submit|postChore|postState|repost)\s*\(|\bAlwaysOnWriter\s*\.\s*Sink\s*[{(]|\bSink\s*[{(]|\bAlwaysOnFile\s*\(""",
+            """\bAlwaysOnWriter\s*\.\s*(?:post|submit|postChore|postState|repost)\s*[({]|\bAlwaysOnWriter\s*\.\s*Sink\s*[{(]|\bSink\s*[{(]|\bAlwaysOnFile\s*\(""",
         )
         private val IMPLEMENTS_SINK = Regex("""\b(?:class|object)\s+\w+(?:<[^>]*>)?(?:\s*(?:(?:internal|private)\s+)?(?:constructor\s*)?\([^)]*\))?\s*:\s*[^{\n]*\bSink\b""")
 
@@ -48,7 +48,7 @@ class AlwaysOnWriterSitesGuardTest {
         "AlwaysOnWriterSites",
         "G12-B2 F0b: a file that appends to a file or posts a Sink to the always-on writer, outside the reasoned list.",
         GuardKit.mainSources().associate { (p, s) -> p to Scanner.scan(p, s) },
-        "Write an always-on line through a typed sink (a SafeLine on CallEndLog, UsbDebuggingEvents, TransportTimeline and the others). " +
+        "Write an always-on line through a typed sink (a typed line on CallEndLog, UsbDebuggingEvents, TransportTimeline and the others). " +
             "A real new file writer is a design change: list it with its reason.",
     )
 

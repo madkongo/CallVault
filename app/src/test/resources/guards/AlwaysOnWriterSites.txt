@@ -3,7 +3,7 @@
 data/recordings/OwnPublishLedger.kt 1 # the own-publish ledger: a store of hashes appended with O_APPEND after a call, not log text
 integrations/adb/UsbDebuggingEvents.kt 1 # constructs the shared always-on file (a typed sink)
 server/WdWatchLog.kt 2 # the Wireless debugging watch log: its own rotating file, written by the app side
-system/diagnostics/AlwaysOnFile.kt 6 # the always-on file: its append, trim and the posts of its lines to the writer
+system/diagnostics/AlwaysOnFile.kt 7 # the always-on file: its append, its trim chore and the posts of its lines to the writer
 system/diagnostics/AlwaysOnWriter.kt 1 # the writer: declares the Sink interface
 system/diagnostics/CallDecisionJournal.kt 1 # constructs the decisions always-on file (a typed sink)
 system/diagnostics/CrashJournal.kt 1 # the crash journal: appends a crash entry from the uncaught-exception path
