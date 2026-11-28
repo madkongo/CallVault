@@ -11,6 +11,7 @@ package com.baba.callvault.system.diagnostics
 import com.baba.callvault.utils.Redaction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -23,9 +24,12 @@ class UsbOffWindowShapeTest {
     private val clean: (String) -> String = { Redaction.clean(it, Redaction.Target.EXPORT, "0123456789abcdef") }
     private val shaper = LineSkeleton(setOf("connected", "to", "device", "usb", "debugging", "disabled"), ReportPackages.kept("com.baba.callvault"))
 
+    private val ourPids = setOf(4242)
+    private fun shapeLine(line: String) = UsbOffLogWindow.shape(listOf(line), shaper, clean, 10234, ourPids).single()
+
     @Test
     fun anotherAppsUsbLineWithANameOrSerialBecomesASkeleton() {
-        val out = UsbOffLogWindow.shapeLine("11-04 09:31:04.500  6000  6001 I CarLinkUsb: usb connected to Dana's Car R58M123ABCD", shaper, clean)
+        val out = shapeLine("11-04 09:31:04.500  6000  6001 I CarLinkUsb: usb connected to Dana's Car R58M123ABCD")
         assertEquals("11-04 09:31:04.500  6000  6001 I [tag]: usb connected to <word> <word> <word>", out)
         listOf("Dana", "R58M", "CarLink").forEach { assertFalse("kept '$it': $out", out.contains(it)) }
     }
@@ -34,13 +38,23 @@ class UsbOffWindowShapeTest {
     fun anAdbdLineKeepsItsTemplate() {
         assertEquals(
             "11-04 09:31:04.500  700  701 I adbd: usb connection closed",
-            UsbOffLogWindow.shapeLine("11-04 09:31:04.500  700  701 I adbd: usb connection closed", shaper, clean),
+            shapeLine("11-04 09:31:04.500  700  701 I adbd: usb connection closed"),
         )
     }
 
     @Test
     fun ourLineKeepsItsRedactedText() {
         val line = "11-04 09:31:04.500  4242  4250 I CV:UsbWatch: USB debugging went off"
-        assertEquals(clean(line), UsbOffLogWindow.shapeLine(line, shaper, clean))
+        assertEquals(clean(line), shapeLine(line))
+    }
+
+    /** Round 2 (S-M2, G-M3): a listed tag with no template is a skeleton, never its whole text; a CV: tag alone is not ours. */
+    @Test
+    fun aListedTagWithoutATemplateIsASkeletonAndACvTagNeedsOurPid() {
+        val out = shapeLine("11-04 09:31:04.500  1000  1201 I ActivityManager: Start proc 812:com.bank.app/u0a99 for activity {com.bank.app/.DebugSettingsActivity}")
+        listOf("bank", "DebugSettings").forEach { assertFalse("kept '$it': $out", out.contains(it)) }
+        assertTrue(out, out.contains("ActivityManager: ") && out.contains("<pkg>"))
+        val spoof = shapeLine("11-04 09:31:04.500  6000  6001 I CV:Fake: usb debugging went off for Dana")
+        assertFalse(spoof, spoof.contains("Dana"))
     }
 }

@@ -11,6 +11,10 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import android.provider.Settings
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.system.diagnostics.FrameworkVocabulary
+import com.baba.callvault.system.diagnostics.LineSkeleton
+import com.baba.callvault.system.diagnostics.LogUid
+import com.baba.callvault.system.diagnostics.ReportPackages
 import com.baba.callvault.system.diagnostics.UsbOffLogWindow
 import com.baba.callvault.utils.AppLogger
 
@@ -102,6 +106,8 @@ object UsbDebuggingRestorer {
         if (pending.isEmpty()) return
         val service = RecorderConnection.service ?: return
         val now = System.currentTimeMillis()
+        // Read once for every pending event (review L9).
+        val shaper by lazy { LineSkeleton(FrameworkVocabulary.load(context).words, ReportPackages.kept(context.packageName)) }
         for (at in pending) {
             if (now - at > CAPTURE_MAX_AGE_MS) {
                 UsbDebuggingEvents.clearPending(context, at)
@@ -115,19 +121,15 @@ object UsbDebuggingRestorer {
                 .onFailure { AppLogger.d(TAG, "log window read failed: ${it.message}") }
                 .getOrNull() ?: continue
             val kept = UsbOffLogWindow.select(raw.lineSequence(), at)
-            val shaper = com.baba.callvault.system.diagnostics.LineSkeleton(
-                com.baba.callvault.system.diagnostics.FrameworkVocabulary.load(context).words,
-                com.baba.callvault.system.diagnostics.ReportPackages.kept(context.packageName),
-            )
-            val names = UsbOffLogWindow.processNames(
-                runCatching { service.diagnosticDump("processes", null) }.getOrNull(),
-                UsbOffLogWindow.pidsOf(kept),
-            )
+            val ps = runCatching { service.diagnosticDump("processes", null) }.getOrNull()
+            val names = UsbOffLogWindow.processNames(ps, UsbOffLogWindow.pidsOf(kept))
+            // G12-B (the §3.9 rule): the same path as the system report. A CV: line is ours only with a pid of ours in this
+            // dump's ps (this log has no uid column); every other line is a typed template or a skeleton before it is stored.
+            val shaped = UsbOffLogWindow.shape(kept, shaper, AppLogger::redactForReport, context.applicationInfo.uid, LogUid.ourPids(ps, context.packageName))
             UsbDebuggingEvents.record(context, buildString {
                 append("  phone log around the event (${kept.size} lines)")
                 if (names.isNotEmpty()) append("; pids: ").append(names.entries.joinToString { "${it.key}=${it.value}" })
-                // G12-B: another app's line is a skeleton before it is stored (the §3.9 rule), ours keep their redacted text.
-                kept.forEach { append("\n    ").append(UsbOffLogWindow.shapeLine(it, shaper, AppLogger::redactForReport)) }
+                shaped.forEach { append("\n    ").append(it) }
             })
             UsbDebuggingEvents.clearPending(context, at)
         }

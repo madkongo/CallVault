@@ -79,26 +79,13 @@ object UsbOffLogWindow {
     }
 
     /**
-     * One kept line as the always-on file may store it (G12-B, the §3.9 rule): our own `CV:` line keeps its text through
-     * [clean]; a line of a tag on SystemLogFilter's lists keeps its typed template, else its redacted text; any other tag
-     * (another app's USB or adb line) is `[tag]` and a skeleton of its redacted message, so a name or a serial in it is a
-     * placeholder. A skeleton error withholds the message.
+     * The kept lines as the always-on file may store them (G12-B, the §3.9 rule; review S-M2, G-M3): exactly the system
+     * report's path ([SystemLineRender]). This log has no uid column, so a `CV:` line is ours only when its pid is one of
+     * [ourPids] (this dump's `ps`); ours keep their text through [clean]; every other line is a typed template or a
+     * skeleton, with `[tag]` for a tag off SystemLogFilter's lists, grouped by family.
      */
-    fun shapeLine(line: String, shaper: LineShaper, clean: (String) -> String): String {
-        val p = SystemLogFilter.partsOf(line) ?: return NOT_A_LOG_LINE
-        if (p.tag.startsWith("CV:")) return clean(line)
-        val message = clean(p.message)
-        if (SystemLogFilter.isListedTag(p.tag)) {
-            val typed = runCatching { SystemLineTemplates.rebuild(p.tag, message, { shaper.of(p.tag, it) }, clean) }.getOrNull()
-            return if (typed != null) head(p, p.tag) + typed else clean(line)
-        }
-        val shape = runCatching { shaper.of(p.tag, message) }.getOrNull() ?: LineSkeleton.WITHHELD
-        return head(p, SystemLineRender.TAG_PLACEHOLDER) + shape
-    }
-
-    private fun head(p: SystemLogFilter.Parts, tag: String) = "${p.stamp}  ${p.pid}  ${p.tid} ${p.level} $tag: "
-
-    private const val NOT_A_LOG_LINE = "[line withheld: not a log line]"
+    fun shape(lines: List<String>, shaper: LineShaper, clean: (String) -> String, appUid: Int, ourPids: Set<Int>): List<String> =
+        SystemLineRender(shaper, clean, appUid, ourPids).render(lines).lines
 
     private fun timeOf(line: String, year: Int, zone: ZoneId): Long? {
         val g = LINE.find(line)?.groupValues ?: return null
