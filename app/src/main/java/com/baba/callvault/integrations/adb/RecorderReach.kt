@@ -42,7 +42,8 @@ object RecorderReach {
             BoundedResult.Busy -> Ping.BUSY
             is BoundedResult.Threw, BoundedResult.NoValue -> Ping.FAILED
         }
-        if (!result.alive) log("recorder ping: ${result.name}")
+        val boundMs: Long = PING_CAP_MS
+        if (!result.alive) log(if (result == Ping.TIMED_OUT) "recorder ping: ${result.name} (no answer within $boundMs ms)" else "recorder ping: ${result.name}")
         return result
     }
 

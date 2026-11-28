@@ -1379,7 +1379,13 @@ class DaemonKeepAliveService : Service() {
      */
     private fun earlyLookFacts(trigger: AdbdEarlyCheckTrigger, confirming: Boolean): EarlyLookFacts {
         val ping: RecorderReach.Ping = RecorderReach.ping()
-        if (!ping.alive) TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): recorder ping: ${ping.name}")
+        // Round 4: a timeout says its bound, so it never reads like DEAD or NO_BINDER.
+        val boundMs: Long = RecorderReach.PING_CAP_MS
+        if (!ping.alive) TransportTimeline.event(
+            applicationContext,
+            if (ping == RecorderReach.Ping.TIMED_OUT) "early adbd check (${trigger.name}): recorder ping: ${ping.name} (no answer within $boundMs ms)"
+            else "early adbd check (${trigger.name}): recorder ping: ${ping.name}",
+        )
         val recordingOff = AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED
         val relaunch = AdbdEarlyCheckPolicy.relaunchFor(trigger, ping, confirming, recordingOff)
         when {

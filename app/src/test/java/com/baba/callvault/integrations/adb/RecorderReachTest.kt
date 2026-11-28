@@ -73,7 +73,7 @@ class RecorderReachTest {
         }
         assertEquals(RecorderReach.Ping.TIMED_OUT, RecorderReach.ping { lines += it })
         assertEquals("one ping in flight at most", RecorderReach.Ping.BUSY, RecorderReach.ping { lines += it })
-        assertTrue(lines.toString(), lines.any { it.contains("recorder ping: TIMED_OUT") })
+        assertTrue(lines.toString(), lines.any { it.contains("recorder ping: TIMED_OUT (no answer within ${RecorderReach.PING_CAP_MS} ms)") })
     }
 
     @Test fun `a ping that throws is a failed ping and is said`() {
@@ -81,5 +81,10 @@ class RecorderReachTest {
         RecorderReach.pinger = { throw android.os.DeadObjectException() }
         assertEquals(RecorderReach.Ping.FAILED, RecorderReach.ping { lines += it })
         assertTrue(lines.toString(), lines.any { it.contains("threw") })
+    }
+
+    @Test fun `every ping result has its own name in the always-on line`() {
+        assertEquals(RecorderReach.Ping.entries.size, RecorderReach.Ping.entries.map { it.name }.toSet().size)
+        assertTrue(RecorderReach.Ping.entries.filter { !it.alive }.size == 5)
     }
 }

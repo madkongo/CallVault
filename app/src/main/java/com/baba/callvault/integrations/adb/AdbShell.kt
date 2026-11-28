@@ -714,7 +714,9 @@ object AdbShell {
         // A held binder is something to protect already: no ping (round 2, L3: a ping transacts, and this can run under the launcher's lock).
         if (com.baba.callvault.server.RecorderConnection.isConnected) return false
         val ping: RecorderReach.Ping = RecorderReach.ping()
-        if (!ping.alive) trace(context, "ping:${ping.name}", "recorder ping: ${ping.name}")
+        // Round 4: a timeout says its bound, so it never reads like DEAD or NO_BINDER.
+        val boundMs: Long = RecorderReach.PING_CAP_MS
+        if (!ping.alive) trace(context, "ping:${ping.name}", if (ping == RecorderReach.Ping.TIMED_OUT) "recorder ping: ${ping.name} (no answer within $boundMs ms)" else "recorder ping: ${ping.name}")
         return NothingToProtect.of(
             adbd = adbdState(),
             recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
