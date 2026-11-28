@@ -21,7 +21,7 @@ import java.io.File
 class SetupTagLineGuardTest {
 
     companion object {
-        val MESSAGE_FORM = Regex("""\.message\b|\.localizedMessage\b|toString\(\)|\$\{?(it|e|ex|t|error|failure|msg|message)\}?(?![A-Za-z0-9_.(])""")
+        val MESSAGE_FORM = Regex("""\.message\b|\.localizedMessage\b|toString\(\)|\$\{?(e|ex|t|error|msg)\}?(?![A-Za-z0-9_.(])""")
         /** The seeded number of rows: 261 (F0b) + the 27 of RecorderServerLauncher and 1 of RecorderBackend that the first scanner missed + 5 unresolved-tag calls (F0b r2) + 2 RecorderBinderProvider literal lines of G13-A - the 7 lines G13-A replaced with refuse() (owner decision after the rebase). Only ever lowered, by SJ1 and SJ2. */
         const val CEILING = 289
 
@@ -29,7 +29,7 @@ class SetupTagLineGuardTest {
     }
 
     /** One call: where it is, and its row key (file, level, the first 100 characters of what it logs). */
-    data class Site(val line: Int, val key: String)
+    data class Site(val line: Int, val key: String, val leak: String? = null)
 
     object Scanner {
         private val CALL = Regex("""\bAppLogger\s*\.\s*([vdiwe])\s*\(""")
@@ -129,7 +129,7 @@ class SetupTagLineGuardTest {
                 val rest = if (comma < 0) "" else args.substring(comma + 1).replace(Regex("""\s+"""), " ").trim().take(FINGERPRINT_CHARS)
                 // A tag that cannot be resolved never skips: it is a site like any other, so a setup call cannot hide behind it.
                 val shown = if (tag == null) "<unresolved tag: ${tagExpr.replace(Regex("""\s+"""), " ").take(FINGERPRINT_CHARS)}> $rest" else rest
-                out += Site(cl.lineOf(m.range.first), "$path\t${m.groupValues[1]}\t$shown")
+                out += Site(cl.lineOf(m.range.first), "$path\t${m.groupValues[1]}\t$shown", MessageContext.leak(cl.code, cl.masked, m.range.first, open, close))
             }
             return out
         }
@@ -263,13 +263,56 @@ class SetupTagLineGuardTest {
         assertEquals("a setup line prints an exception's message: use FailureText.describe(it) (design §11)", emptyList<String>(), leaky)
     }
 
-    /** F0c round 2 (security LOW): a message also reaches a line through a local (`$msg`), `$e`, `${it}` or `toString()`. */
+    /** F0c round 2: no setup call, read from the source, prints an exception's message, by text, by a local or by `it` of a failure lambda. */
     @Test
-    fun theMessageFormsAreRecognised() {
-        listOf("\"a: ${'$'}msg\"", "\"a: ${'$'}{it.message}\"", "\"a: ${'$'}e\"", "\"a: ${'$'}{it}\"", "\"a: ${'$'}{e.toString()}\"", "\"a: ${'$'}{x.localizedMessage}\"", "\"a: ${'$'}message\"")
-            .forEach { assertTrue(it, MESSAGE_FORM.containsMatchIn(it)) }
-        listOf("\"a: ${'$'}port\"", "\"a: ${'$'}{FailureText.describe(it)}\"", "\"a: ${'$'}why\"", "\"a: ${'$'}error_count\"")
-            .forEach { assertTrue(it, !MESSAGE_FORM.containsMatchIn(it)) }
+    fun noSetupCallInTheSourceLeaksAMessageByContext() {
+        val sources = GuardKit.mainSources()
+        val tags = Scanner.setupTags(sources.first { it.first == "utils/SetupJournalPolicy.kt" }.second)
+        val consts = Scanner.consts(sources)
+        val leaks = sources.flatMap { (p, s) -> Scanner.sites(p, s, tags, consts).filter { it.leak != null }.map { "$p:${it.line} ${it.leak}" } }
+        assertEquals("a setup line prints an exception's message: use FailureText.describe(it) (design §11)", emptyList<String>(), leaks)
+    }
+
+    private fun leakOf(body: String): String? {
+        val src = "object X {\n    fun f() {\n$body\n    }\n}\n"
+        return Scanner.sites("x/X.kt", src, setOf("T"), Scanner.consts(listOf("x/X.kt" to src))).single().leak
+    }
+
+    private fun call(text: String) = "AppLogger.w(\"T\", $text)"
+
+    @Test
+    fun aMessageIsRecognisedByContext() {
+        val q = "\""
+        val failing = mapOf(
+            "local msg" to call("${q}a: ${'$'}msg$q"),
+            "it.message" to call("${q}a: ${'$'}{it.message}$q"),
+            "e" to call("${q}a: ${'$'}e$q"),
+            "toString" to call("${q}a: ${'$'}{e.toString()}$q"),
+            "localizedMessage" to call("${q}a: ${'$'}{x.localizedMessage}$q"),
+            "it in onFailure" to "r.onFailure { ${call("${q}a: ${'$'}it$q")} }",
+            "braced it in onFailure" to "r.onFailure { ${call("${q}a: ${'$'}{it}$q")} }",
+            "it in getOrElse" to "r.getOrElse { ${call("${q}a: ${'$'}{it}$q")}; 0 }",
+            "it in recover" to "r.recover { ${call("${q}a: ${'$'}it$q")}; 0 }",
+            "it in exceptionOrNull let" to "r.exceptionOrNull()?.let { ${call("${q}a: ${'$'}it$q")} }",
+            "it in a nested if inside onFailure" to "r.onFailure { if (x) { ${call("${q}a: ${'$'}it$q")} } }",
+            "catch variable of any name" to "try { g() } catch (boom: Exception) { ${call("${q}a: ${'$'}boom$q")} }",
+            "named failure lambda parameter" to "r.onFailure { err -> ${call("${q}a: ${'$'}err$q")} }",
+            "failure local from exceptionOrNull" to "val failure = r.exceptionOrNull()\n${call("${q}a: ${'$'}failure$q")}",
+            "message local from a throwable" to "val message = e2.message\n${call("${q}a: ${'$'}message$q")}",
+        )
+        failing.forEach { (name, body) ->
+            assertTrue("$name must be flagged: $body", leakOf(body) != null)
+        }
+        val notLeaks = mapOf(
+            "it in forEach over Ints" to "listOf(1, 2).forEach { ${call("${q}n=${'$'}it$q")} }",
+            "braced it in map" to "xs.map { ${call("${q}n=${'$'}{it}$q")} }",
+            "a log parameter named message" to "val message = \"fixed\"\n${call("${q}a: ${'$'}message$q")}",
+            "a fixed word named failure" to "val failure = \"no port answered\"\n${call("${q}a: ${'$'}failure$q")}",
+            "describe(it) in onFailure" to "r.onFailure { ${call("${q}a: ${'$'}{FailureText.describe(it)}$q")} }",
+            "it of a nested forEach inside onFailure" to "r.onFailure { ns.forEach { ${call("${q}n=${'$'}it$q")} } }",
+            "it with explicit lambda params inside onFailure" to "r.onFailure { xs.forEach { n -> ${call("${q}n=${'$'}n$q")} } }",
+        )
+        notLeaks.forEach { (name, body) -> assertEquals("$name must not be flagged: $body", null, leakOf(body)) }
     }
 
     @Test
