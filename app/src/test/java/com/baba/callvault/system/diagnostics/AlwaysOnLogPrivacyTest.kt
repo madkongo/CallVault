@@ -196,9 +196,12 @@ class AlwaysOnLogPrivacyTest {
 
     @Test
     fun theLineIsCleanedOnceAndBeforeTheLockIsTaken() {
-        val sink = mainSource("integrations/adb/UsbDebuggingEvents.kt")
-        val record = sink.substring(sink.indexOf("fun record(context: Context, line: String)"))
-        assertTrue(record.indexOf("AlwaysOnRedactor.clean(line)") in 0 until record.indexOf("synchronized(lock)"))
+        // G12-A1: UsbDebuggingEvents (and the decisions file) write through AlwaysOnFile, which cleans on the writing thread,
+        // before its lock: on cv-always-on for a main-thread caller.
+        assertTrue(mainSource("integrations/adb/UsbDebuggingEvents.kt").contains("AlwaysOnFile(FILE_NAME, MAX_BYTES)"))
+        val sink = mainSource("system/diagnostics/AlwaysOnFile.kt")
+        val append = sink.substring(sink.indexOf("private fun appendNow(").also { assertTrue(it >= 0) })
+        assertTrue(append.indexOf("AlwaysOnRedactor.clean(raw)") in 0 until append.indexOf("synchronized(lock)"))
         // The callers do not clean a second time.
         assertFalse(mainSource("system/diagnostics/CallEndLog.kt").contains("AlwaysOnRedactor.clean"))
         assertFalse(mainSource("integrations/adb/TransportTimeline.kt").contains("AlwaysOnRedactor.clean"))

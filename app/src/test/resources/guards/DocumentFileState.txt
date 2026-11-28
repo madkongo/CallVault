@@ -3,7 +3,6 @@
 data/transcripts/db/TranscriptDatabase.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 data/transcripts/export/TranscriptExportFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 integrations/adb/AdbConnectionManager.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
-integrations/adb/UsbDebuggingEvents.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 integrations/scrcpy/ServerExtractor.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/LogcatGrowMarker.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/RecorderServerLauncher.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
@@ -40,3 +39,4 @@ utils/AppLogger.kt 6 # java.io.File in app-private or local staging storage: exi
 utils/SetupJournal.kt 5 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/WdWatchLog.kt 3 # java.io.File on the recorder's own storage and its app-folder copy, never a DocumentFile (BabApps #454)
 utils/DebugLogFile.kt 2 # java.io.File in app-private storage (cacheDir, noBackupFilesDir): exists() is accurate there, no provider involved
+system/diagnostics/AlwaysOnFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved (moved from UsbDebuggingEvents.kt, G12-A1)
