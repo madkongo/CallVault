@@ -9,6 +9,8 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class CallLines(override val text: String) : LogTemplate {
+    CALL_LISTENER_REGISTERED("call listener: registered (post-boot window)"),
+    CALL_LISTENER_FAILED("call listener: registration FAILED ({})"),
     ;
     override val area get() = "CALL"
 }

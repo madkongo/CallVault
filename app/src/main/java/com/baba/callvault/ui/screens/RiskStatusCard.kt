@@ -57,6 +57,7 @@ import com.baba.callvault.ui.theme.LocalCvBrand
 @Composable
 internal fun RiskStatusCard(
     reasons: List<RiskReason>,
+    unchecked: Set<RiskReason> = emptySet(),
     mode: PrivilegedMode,
     onFix: (RiskReason) -> Unit,
     onSetRecordingState: ((RecordingState) -> Unit)?,
@@ -97,6 +98,7 @@ internal fun RiskStatusCard(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (first in unchecked) UncheckedLine()
         Spacer(Modifier.height(14.dp))
         CvPrimaryButton(stringResource(first.fixTextRes), { onFix(first) })
         if (others.isNotEmpty()) {
@@ -124,6 +126,7 @@ internal fun RiskStatusCard(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (reason in unchecked) UncheckedLine()
                         CvSecondaryButton(stringResource(reason.fixTextRes), { onFix(reason) })
                     }
                 }
@@ -147,4 +150,15 @@ internal fun RiskStatusCard(
             )
         }
     }
+}
+
+/** G12-A3: a posted reason the phone could not be asked about just now stays on the card, and says so. */
+@Composable
+private fun UncheckedLine() {
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = stringResource(R.string.g12a3_risk_unchecked),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

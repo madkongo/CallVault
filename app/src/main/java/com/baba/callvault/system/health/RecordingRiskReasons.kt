@@ -20,6 +20,9 @@ import com.baba.callvault.R
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 
 /**
  * Things the phone can do to CallVault that stop a call being recorded, though every setting inside the app
@@ -53,7 +56,7 @@ enum class RiskReason(
 
 /**
  * Reads and decides the [RiskReason]s. One place, used by the Home card and by the background notice, so the two
- * can never disagree. Every read fails safe: an exception is logged and that reason is treated as not holding.
+ * can never disagree. Every read fails safe: an exception is logged and that reason is UNKNOWN, never "not holding" (it keeps a posted notice).
  */
 object RecordingRiskReasons {
 
@@ -66,8 +69,50 @@ object RecordingRiskReasons {
         val hibernation: Boolean?,
         val notificationsOff: Boolean?,
         /** What the stuck-microphone heal last failed at, as far as the user is shown it. */
-        val micProblem: com.baba.callvault.services.recording.MicHealProblem.Shown? = null,
+        val micProblem: MicProblemRead = MicProblemRead.Known(null),
     )
+
+    /** The stuck-microphone problem as read: a value (possibly none), or unreadable (never the same as none). */
+    sealed interface MicProblemRead {
+        data class Known(val shown: com.baba.callvault.services.recording.MicHealProblem.Shown?) : MicProblemRead
+        data object Unreadable : MicProblemRead
+    }
+
+    fun micUnreadable(reading: Reading): Boolean = reading.micProblem is MicProblemRead.Unreadable
+
+    /** What Home's card shows: [reasons] in priority order, and the [unchecked] ones among them that could not be re-read. */
+    data class CardRisk(val reasons: List<RiskReason>, val unchecked: Set<RiskReason>)
+
+    /**
+     * The card and the notice agree (G12-A3, review M8): a reason that was posted and cannot be read now stays on the card,
+     * marked unchecked. A reason never posted and unreadable is not shown.
+     */
+    fun forCard(reading: Reading, posted: Set<RiskReason>): CardRisk {
+        val holding = fromReading(reading).toSet()
+        val carried = (posted intersect unknownForNotice(reading)) - holding
+        return CardRisk(RiskReason.values().filter { it in holding || it in carried }, carried)
+    }
+
+    /** The notice-eligible reasons whose read failed. Notifications (never in a notice) and parked hibernation do not count. */
+    fun unknownForNotice(reading: Reading): Set<RiskReason> = buildSet {
+        if (reading.batteryLimited == null) add(RiskReason.BATTERY_LIMITS)
+        if (reading.backgroundRestricted == null) add(RiskReason.BACKGROUND_RESTRICTED)
+        if (COUNT_HIBERNATION && reading.hibernation == null) add(RiskReason.APP_HIBERNATION)
+    }
+
+    /** Which read failed, as a constant (an always-on line carries the name, never text). */
+    enum class RiskRead { BATTERY_EXEMPTION, BACKGROUND_RESTRICTION, APP_HIBERNATION, NOTIFICATIONS, MIC_PROBLEM }
+
+    /** The class of the last failure logged for each read; a read that works again forgets it, so a new failure logs again. */
+    private val loggedFailures = java.util.concurrent.ConcurrentHashMap<RiskRead, String>()
+
+    internal fun forgetReadFailuresForTest() = loggedFailures.clear()
+
+    private fun readFailed(context: Context, what: RiskRead, e: Exception) {
+        val failure = e.javaClass.simpleName
+        if (loggedFailures.put(what, failure) == failure) return
+        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, SafeLine.of(KeepAliveLines.RISK_READ_UNKNOWN, Arg.code(what), Arg.cls(e))) }
+    }
 
     /**
      * "Pause app activity if unused" is PARKED (owner, 2026-11-21): it is on by default on almost every phone, and the
@@ -82,7 +127,7 @@ object RecordingRiskReasons {
         RiskReason.BACKGROUND_RESTRICTED.takeIf { reading.backgroundRestricted == true },
         RiskReason.APP_HIBERNATION.takeIf { COUNT_HIBERNATION && reading.hibernation == true },
         RiskReason.NOTIFICATIONS_OFF.takeIf { reading.notificationsOff == true },
-        when (reading.micProblem) {
+        when ((reading.micProblem as? MicProblemRead.Known)?.shown) {
             com.baba.callvault.services.recording.MicHealProblem.Shown.HELD_BY_OTHER -> RiskReason.MIC_HELD_BY_OTHER
             com.baba.callvault.services.recording.MicHealProblem.Shown.RESTART_FAILED -> RiskReason.MIC_RESTART_FAILED
             com.baba.callvault.services.recording.MicHealProblem.Shown.OWN_CAPTURE -> RiskReason.MIC_OWN_CAPTURE
@@ -104,28 +149,39 @@ object RecordingRiskReasons {
     fun read(context: Context): List<RiskReason> = fromReading(readRaw(context))
 
     /** Each read on its own, so one failing leaves the others standing. Never throws. */
-    fun readRaw(context: Context): Reading = Reading(
-        batteryLimited = safeRead("battery optimisation") { !PermissionChecks.hasBatteryExemption(context) },
-        backgroundRestricted = safeRead("background restriction") {
+    fun readRaw(context: Context): Reading = readerOverride?.invoke(context) ?: readNow(context)
+
+    /** Test seam: replaces the phone reads (the Home wiring test hands in a reading). Null in production. */
+    @Volatile internal var readerOverride: ((Context) -> Reading)? = null
+
+    private fun readNow(context: Context): Reading = Reading(
+        batteryLimited = safeRead(context, RiskRead.BATTERY_EXEMPTION) { !PermissionChecks.hasBatteryExemption(context) },
+        backgroundRestricted = safeRead(context, RiskRead.BACKGROUND_RESTRICTION) {
             context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
         },
-        hibernation = safeRead("app hibernation") {
+        hibernation = safeRead(context, RiskRead.APP_HIBERNATION) {
             // Android 11+: "Pause app activity if unused". Not whitelisted = Android may reset the app's permissions
             // and stop it when it is not opened for months.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) !context.packageManager.isAutoRevokeWhitelisted else null
         },
-        notificationsOff = safeRead("notifications") { !NotificationManagerCompat.from(context).areNotificationsEnabled() },
-        micProblem = runCatching {
-            com.baba.callvault.services.recording.MicHealProblem.shown(
-                com.baba.callvault.services.recording.MicHealProblem.decode(com.baba.callvault.data.AppPreferences(context).getMicHealProblem()),
-            )
-        }.getOrNull(),
+        notificationsOff = safeRead(context, RiskRead.NOTIFICATIONS) { !NotificationManagerCompat.from(context).areNotificationsEnabled() },
+        micProblem = try {
+            MicProblemRead.Known(
+                com.baba.callvault.services.recording.MicHealProblem.shown(
+                    com.baba.callvault.services.recording.MicHealProblem.decode(com.baba.callvault.data.AppPreferences(context).getMicHealProblem()),
+                ),
+            ).also { loggedFailures.remove(RiskRead.MIC_PROBLEM) }
+        } catch (e: Exception) {
+            readFailed(context, RiskRead.MIC_PROBLEM, e)
+            MicProblemRead.Unreadable
+        },
     )
 
-    private fun safeRead(what: String, read: () -> Boolean?): Boolean? = try {
-        read()
+    private fun safeRead(context: Context, what: RiskRead, read: () -> Boolean?): Boolean? = try {
+        read().also { loggedFailures.remove(what) }
     } catch (e: Exception) {
-        AppLogger.w(TAG, "Could not read $what, treated as not holding: ${e.javaClass.simpleName}: ${e.message}")
+        AppLogger.w(TAG, "Could not read $what, treated as unknown: ${e.javaClass.simpleName}")
+        readFailed(context, what, e)
         null
     }
 

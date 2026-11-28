@@ -16,6 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -41,6 +42,7 @@ object VoipRingListenerAccess {
     private const val TAG = "CV:RingAccess"
     private const val PREFS = "voip_ring_listener"
     private const val KEY_APPROVED_BY_US = "approved_by_us"
+    private const val KEY_LAST_LINE = "last_line"
 
     /** The host may not be connected yet when the app starts: wait for it, but not forever. */
     private const val WAIT_STEP_MS = 5_000L
@@ -112,6 +114,23 @@ object VoipRingListenerAccess {
         }
     }
 
+    /** What a sync decided, as one always-on line. */
+    enum class RingLine(internal val template: com.baba.callvault.utils.safelog.templates.VoipLines) {
+        APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_APPROVED),
+        REMOVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_REMOVED),
+        FAILED_STILL_APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_FAILED_STILL_APPROVED),
+        FAILED_STILL_NOT_APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_FAILED_STILL_NOT_APPROVED),
+        APPROVED_BY_USER(com.baba.callvault.utils.safelog.templates.VoipLines.RING_APPROVED_BY_USER),
+    }
+
+    /** Writes [line] to the always-on log when it differs from the last one written (kept in the access prefs). */
+    internal fun recordLine(context: Context, line: RingLine) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_LAST_LINE, null) == line.name) return
+        prefs.edit().putString(KEY_LAST_LINE, line.name).apply()
+        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, SafeLine.of(line.template)) }
+    }
+
     /** The phone and the host, behind a seam so the rules can be tested without either. */
     internal interface Port {
         fun wanted(): Boolean
@@ -124,6 +143,8 @@ object VoipRingListenerAccess {
         fun awaitHost(keepWaiting: () -> Boolean): Boolean
         /** The host's answer, for the log; null when the host went away. */
         fun setAccess(allow: Boolean): String?
+        /** Says what this sync decided (always-on, once per change). Nothing by default. */
+        fun noteOutcome(line: RingLine) {}
     }
 
     /** Queues a [sync] off the main thread. Safe to call from anywhere, any number of times. */
@@ -190,15 +211,18 @@ object VoipRingListenerAccess {
                 "Ring listener ${if (allow) "approval" else "removal"} did not take: the system still " +
                     "reports it ${if (nowGranted) "approved" else "not approved"}; host answered: $answer"
             )
+            port.noteOutcome(if (nowGranted) RingLine.FAILED_STILL_APPROVED else RingLine.FAILED_STILL_NOT_APPROVED)
             return Outcome.FAILED
         }
         port.approvedByUs = allow
+        port.noteOutcome(if (allow) RingLine.APPROVED else RingLine.REMOVED)
         AppLogger.i(TAG, "Ring listener ${if (allow) "approved" else "removed"} through the host: $answer")
         return if (allow) Outcome.APPROVED else Outcome.REMOVED
     }
 
     private fun idle(port: Port): Outcome =
         if (port.wanted() && port.isGranted() && !port.approvedByUs) {
+            port.noteOutcome(RingLine.APPROVED_BY_USER)
             AppLogger.i(TAG, "Ring listener already approved by the user; left as it is")
             Outcome.GRANTED_BY_USER
         } else {
@@ -234,5 +258,7 @@ object VoipRingListenerAccess {
 
         override fun setAccess(allow: Boolean): String? =
             RecorderConnection.service?.notificationListenerAccess(component.flattenToString(), allow, userId)
+
+        override fun noteOutcome(line: RingLine) = recordLine(context, line)
     }
 }

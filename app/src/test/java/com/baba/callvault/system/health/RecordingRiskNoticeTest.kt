@@ -29,11 +29,18 @@ class RecordingRiskNoticeTest {
         app.getSharedPreferences("cv_risk_notice", 0).edit().clear().apply()
     }
 
+    private fun holding(vararg held: RiskReason) = RecordingRiskReasons.Reading(
+        batteryLimited = RiskReason.BATTERY_LIMITS in held,
+        backgroundRestricted = RiskReason.BACKGROUND_RESTRICTED in held,
+        hibernation = false,
+        notificationsOff = RiskReason.NOTIFICATIONS_OFF in held,
+    )
+
     private fun shown() = shadowOf(manager).allNotifications
 
     @Test
     fun `a reason posts one notice with the fix action`() {
-        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, now = 10 * day, reasons = listOf(RiskReason.BATTERY_LIMITS))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, now = 10 * day, reading = holding(RiskReason.BATTERY_LIMITS))
 
         val n = shown().single()
         assertTrue(outcome.startsWith("posted"))
@@ -45,9 +52,9 @@ class RecordingRiskNoticeTest {
 
     @Test
     fun `a changed set a day later replaces the same notice with a list`() {
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, listOf(RiskReason.BATTERY_LIMITS))
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding(RiskReason.BATTERY_LIMITS))
         val outcome = RecordingRiskNotice.evaluate(
-            app, RecordingRiskNotice.Trigger.TICK, 11 * day, listOf(RiskReason.BATTERY_LIMITS, RiskReason.BACKGROUND_RESTRICTED),
+            app, RecordingRiskNotice.Trigger.TICK, 11 * day, holding(RiskReason.BATTERY_LIMITS, RiskReason.BACKGROUND_RESTRICTED),
         )
 
         val n = shown().single()
@@ -58,8 +65,8 @@ class RecordingRiskNoticeTest {
 
     @Test
     fun `the same reasons again are left alone`() {
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, listOf(RiskReason.BATTERY_LIMITS))
-        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 20 * day, listOf(RiskReason.BATTERY_LIMITS))
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding(RiskReason.BATTERY_LIMITS))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 20 * day, holding(RiskReason.BATTERY_LIMITS))
 
         assertTrue(outcome.startsWith("skipped"))
         assertEquals(1, shown().size)
@@ -67,26 +74,26 @@ class RecordingRiskNoticeTest {
 
     @Test
     fun `no reason cancels it, and a return posts again`() {
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, listOf(RiskReason.BATTERY_LIMITS))
-        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 20 * day, emptyList())
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding(RiskReason.BATTERY_LIMITS))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 20 * day, holding())
         assertTrue(outcome.startsWith("cancelled"))
         assertTrue(shown().isEmpty())
 
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 40 * day, listOf(RiskReason.BATTERY_LIMITS))
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 40 * day, holding(RiskReason.BATTERY_LIMITS))
         assertEquals(1, shown().size)
     }
 
     @Test
     fun `notifications being off alone posts nothing`() {
-        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, listOf(RiskReason.NOTIFICATIONS_OFF))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding(RiskReason.NOTIFICATIONS_OFF))
         assertTrue(outcome.startsWith("cancelled"))
         assertTrue(shown().isEmpty())
     }
 
     @Test
     fun `the tick does nothing between daily checks`() {
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, emptyList())
-        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, listOf(RiskReason.BATTERY_LIMITS))
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding())
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, holding(RiskReason.BATTERY_LIMITS))
         assertTrue(outcome.startsWith("not due"))
         assertTrue(shown().isEmpty())
     }
@@ -94,11 +101,11 @@ class RecordingRiskNoticeTest {
     @Test
     fun `without the notification permission nothing is shown and it is tried again later`() {
         shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, listOf(RiskReason.BATTERY_LIMITS))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding(RiskReason.BATTERY_LIMITS))
         assertTrue(outcome, outcome.startsWith("skipped"))
 
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day + 1000, listOf(RiskReason.BATTERY_LIMITS))
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day + 1000, holding(RiskReason.BATTERY_LIMITS))
         assertEquals(1, shown().size)
     }
 

@@ -194,10 +194,12 @@ class CallMonitorService : Service() {
             }
         }.onFailure {
             AppLogger.e(TAG, "Failed to register live call listener (READ_PHONE_STATE missing?)", it)
+            com.baba.callvault.services.recording.CallListenerLines.failed(applicationContext, it)
             return
         }
         isListening = true
         AppLogger.i(TAG, "Live call-state listener registered for the post-boot window")
+        com.baba.callvault.services.recording.CallListenerLines.registered(applicationContext)
     }
 
     private fun unregisterListener() {

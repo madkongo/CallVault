@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-A3 (rf/g12a3) strings, in a group-owned file: the Home risk card says when a posted reason could not be re-checked (BabApps #442). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g12a3), needs a native-speaker check -->
+    <string name="g12a3_risk_unchecked">暂时无法重新检查，因此保持原样。</string>
+</resources>

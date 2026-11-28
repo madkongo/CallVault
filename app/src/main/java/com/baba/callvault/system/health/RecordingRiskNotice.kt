@@ -11,23 +11,34 @@ import android.content.Context
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
+import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
 
 /**
  * Posts, updates and cancels the one "Calls may not be recorded" notice (R5), following
- * [RecordingRiskNoticePolicy]. Never changes a setting. Every outcome and every failure goes to the always-on log;
+ * [RecordingRiskNoticePolicy]. Never changes a setting. Every outcome that did something and every failure goes to the always-on log (once per change; "not due", and an idle Home with nothing unknown, are silent; class and constant names only);
  * a failure never reaches the caller, which is the keep-alive tick and the boot receiver.
  */
 object RecordingRiskNotice {
 
     private const val TAG = "CV:RiskCheck"
+
+    /** After a check that could not read a posted reason, the next tick waits this long before reading again. */
+    const val RETRY_MS = 15L * 60 * 1000
     private const val PREFS = "cv_risk_notice"
     private const val KEY_CHECK_AT = "check_at"
     private const val KEY_POSTED_AT = "posted_at"
     private const val KEY_SET = "posted_set"
+    private const val KEY_LAST_LINE = "last_line"
+    private const val KEY_RETRY_AT = "retry_at"
 
-    enum class Trigger {
+    enum class Trigger : LogKeyed {
         /** The keep-alive tick: acts at most once a day. */
         TICK,
 
@@ -36,63 +47,138 @@ object RecordingRiskNotice {
 
         /** Home was opened: only takes a notice down that no longer applies, never posts. */
         HOME,
+        ;
+
+        /** Prints as the lower-case name, the way the always-on line shows it. */
+        override fun toString(): String = name.lowercase()
+
+        override val logKey: String get() = name.lowercase()
     }
 
-    /** Runs one evaluation and returns what it did (also logged). Never throws. */
+    /** What one evaluation did, as a constant (the always-on line carries it, never text). */
+    enum class Kind(private val text: String, override val logKey: String) : LogKeyed {
+        POSTED("posted", "posted"), UPDATED("updated", "updated"), NOT_SHOWN("skipped: not shown", "skipped:not-shown"),
+        CANCELLED("cancelled", "cancelled"), SKIPPED("skipped", "skipped"), IDLE("idle", "idle"), NOT_DUE("not due", "not-due");
+
+        override fun toString(): String = text
+    }
+
+    private class Result(val text: String, val kind: Kind, val reasons: List<RiskReason> = emptyList(), val unknown: Set<RiskReason> = emptySet())
+
+    /** The reasons the last notice carried, for the Home card to keep an unreadable one (G12-A3). */
+    fun postedSet(context: Context): Set<RiskReason> = load(context).lastPostedSet
+
+    /**
+     * Runs one evaluation and returns what it did (also logged, once per change). Never throws. [reading] null means
+     * "read it now"; a caller that already read passes it, with its unreadable fields intact (never a list with them dropped).
+     */
     fun evaluate(
         context: Context,
         trigger: Trigger,
         now: Long = System.currentTimeMillis(),
-        reasons: List<RiskReason>? = null,
+        reading: RecordingRiskReasons.Reading? = null,
     ): String {
-        val outcome = try {
-            run(context, trigger, now, reasons)
+        val result = try {
+            run(context, trigger, now, reading)
         } catch (e: Exception) {
-            "failed: ${e.javaClass.simpleName}: ${e.message}"
+            logFailure(context, trigger, e)
+            return "failed: ${e.javaClass.simpleName}"
         }
-        // The tick runs every minute and is silent unless it did something.
-        if (!outcome.startsWith("not due") && !outcome.startsWith("idle")) {
-            val line = "Risk notice (${trigger.name.lowercase()}): $outcome"
-            if (outcome.startsWith("failed")) AppLogger.w(TAG, line) else AppLogger.i(TAG, line)
-        }
-        return outcome
+        // The tick runs every minute and is silent unless it did something; an idle Home with an unknown is news.
+        val quiet = result.kind == Kind.NOT_DUE || (result.kind == Kind.IDLE && result.unknown.isEmpty())
+        if (!quiet) logOutcome(context, trigger, result.kind, result.reasons, result.unknown)
+        return result.text
     }
 
-    private fun run(context: Context, trigger: Trigger, now: Long, given: List<RiskReason>?): String {
+    /**
+     * The line is written once per real change of the decision, across triggers: a kept notice (a skip or an idle Home) with the
+     * same sets is ONE line however many ticks and Home refreshes repeat it.
+     */
+    private fun logOutcome(context: Context, trigger: Trigger, kind: Kind, reasons: Collection<RiskReason>, unknown: Collection<RiskReason>) {
+        val group = if (kind == Kind.IDLE || kind == Kind.SKIPPED) "kept" else kind.name
+        if (!changedSinceLastLine(context, "$group|${RiskSetKey.of(reasons)}|${RiskSetKey.of(unknown)}")) return
+        val line = SafeLine.of(KeepAliveLines.RISK_NOTICE, Arg.code(trigger), Arg.code(kind), reasonsArg(reasons), reasonsArg(unknown))
+        runCatching { TransportTimeline.event(context, line) }
+        runCatching { AppLogger.i(TAG, line.render()) }
+    }
+
+    private fun logFailure(context: Context, trigger: Trigger, e: Exception) {
+        if (!changedSinceLastLine(context, "failed|${e.javaClass.simpleName}")) return
+        val line = SafeLine.of(KeepAliveLines.RISK_NOTICE_FAILED, Arg.code(trigger), Arg.cls(e))
+        runCatching { TransportTimeline.event(context, line) }
+        runCatching { AppLogger.w(TAG, line.render()) }
+    }
+
+    /** `A,B` in priority order, or `none`: the same bytes the line had as text. */
+    private fun reasonsArg(set: Collection<RiskReason>): Arg {
+        val ordered = RiskReason.values().filter { it in set }
+        return Arg.list(if (ordered.isEmpty()) listOf(Arg.code(NoReasons.NONE)) else ordered.map { Arg.code(it) }, ListSep.COMMA_TIGHT)
+    }
+
+    /** The word `none` for an empty set, as a log key. */
+    private enum class NoReasons(override val logKey: String) : LogKeyed { NONE("none") }
+
+    /** True when [key] differs from the last one written. */
+    private fun changedSinceLastLine(context: Context, key: String): Boolean {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.getString(KEY_LAST_LINE, null) == key) return false
+        p.edit().putString(KEY_LAST_LINE, key).apply()
+        return true
+    }
+
+    private fun run(context: Context, trigger: Trigger, now: Long, given: RecordingRiskReasons.Reading?): Result {
         val state = load(context)
         when (trigger) {
-            Trigger.TICK -> if (!RecordingRiskNoticePolicy.isCheckDue(state, now, atBoot = false)) return "not due: checked less than a day ago"
-            Trigger.HOME -> if (state.lastPostedSet.isEmpty()) return "idle: no notice is up"
+            Trigger.TICK -> {
+                if (backedOff(context, now)) return Result("not due: backing off after an unreadable reading", Kind.NOT_DUE)
+                if (!RecordingRiskNoticePolicy.isCheckDue(state, now, atBoot = false)) return Result("not due: checked less than a day ago", Kind.NOT_DUE)
+            }
+            Trigger.HOME -> if (state.lastPostedSet.isEmpty()) return Result("idle: no notice is up", Kind.IDLE)
             Trigger.BOOT -> Unit
         }
-        val all = given ?: RecordingRiskReasons.read(context)
-        val eligible = RecordingRiskReasons.forNotice(all)
+        val reading = given ?: RecordingRiskReasons.readRaw(context)
+        val eligible = RecordingRiskReasons.forNotice(RecordingRiskReasons.fromReading(reading))
+        val unknown = RecordingRiskReasons.unknownForNotice(reading)
         val recordingOff = runCatching { AppPreferences(context).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
-        val decision = RecordingRiskNoticePolicy.decide(state, now, eligible, recordingOff)
+        val decision = RecordingRiskNoticePolicy.decide(state, now, eligible, unknown, recordingOff)
         // Home only takes a stale notice down; anything else it leaves to the daily check.
-        if (trigger == Trigger.HOME && decision !is RecordingRiskNoticePolicy.Decision.Cancel) return "idle: notice still applies"
+        if (trigger == Trigger.HOME && decision !is RecordingRiskNoticePolicy.Decision.Cancel) {
+            return Result("idle: notice still applies", Kind.IDLE, eligible, unknown)
+        }
+        setRetry(context, if (decision is RecordingRiskNoticePolicy.Decision.Skip && !decision.moveCheck) now + RETRY_MS else 0L)
         val names = eligible.joinToString(",") { it.name }.ifEmpty { "none" }
         return when (decision) {
             is RecordingRiskNoticePolicy.Decision.Post -> {
                 val shown = post(context, decision.reasons)
                 if (!shown) {
                     save(context, RecordingRiskNoticePolicy.nextState(state, RecordingRiskNoticePolicy.Decision.Skip("not shown"), now))
-                    "skipped: could not be shown, will try at the next check (reasons=$names)"
+                    Result("skipped: could not be shown, will try at the next check (reasons=$names)", Kind.NOT_SHOWN, eligible, unknown)
                 } else {
                     save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
-                    (if (decision.updating) "updated" else "posted") + " (reasons=$names)"
+                    val kind = if (decision.updating) Kind.UPDATED else Kind.POSTED
+                    Result("$kind (reasons=$names)", kind, eligible, unknown)
                 }
             }
             is RecordingRiskNoticePolicy.Decision.Cancel -> {
                 SilentFailureNotifier.clearRecordingAtRisk(context)
                 save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
-                "cancelled: ${decision.why} (reasons=$names)"
+                Result("cancelled: ${decision.why} (reasons=$names)", Kind.CANCELLED, eligible, unknown)
             }
             is RecordingRiskNoticePolicy.Decision.Skip -> {
                 save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
-                "skipped: ${decision.why} (reasons=$names)"
+                Result("skipped: ${decision.why} (reasons=$names)", Kind.SKIPPED, eligible, unknown)
             }
         }
+    }
+
+    /** True while the next read of an unreadable reason is not yet due. A clock that went back (retry too far ahead) does not hold it. */
+    private fun backedOff(context: Context, now: Long): Boolean {
+        val retryAt = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_RETRY_AT, 0L)
+        return retryAt in (now + 1)..(now + RETRY_MS)
+    }
+
+    private fun setRetry(context: Context, at: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_RETRY_AT, at).apply()
     }
 
     private fun post(context: Context, reasons: List<RiskReason>): Boolean {

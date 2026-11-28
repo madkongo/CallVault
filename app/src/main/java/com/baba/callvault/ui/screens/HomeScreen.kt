@@ -1242,6 +1242,7 @@ fun HomeScreen(
                     if (heroRisk.isNotEmpty()) {
                         RiskStatusCard(
                             reasons = heroRisk,
+                            unchecked = uiState.riskUnchecked,
                             mode = uiState.privilegedMode,
                             onFix = { com.baba.callvault.system.health.RecordingRiskReasons.launchFix(context, it) },
                             onSetRecordingState = { viewModel.setRecordingState(it) },
