@@ -71,6 +71,17 @@ class SummaryYieldTest {
         assertEquals(TranscriptionDeferrals.Cause.YIELD, TranscriptionDeferrals.summaryLastCause(context, worker.id))
     }
 
+    @Test
+    fun `a yield before the upsert stores nothing`() = runBlocking {
+        SummaryTestKit.giveTranscript(context, CALL)
+        SummaryWorker.runnerFactory = { SummaryRunner(it, SummaryTestKit.FakeHost()) }
+        SummaryRunner.beforeStore = { yieldNow() }
+        val worker = SummaryTestKit.worker(context, CALL)
+
+        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        assertNull(TranscriptDatabase.get(context).summaryDao().summary(CALL))
+    }
+
     private companion object {
         const val CALL = "call.ogg"
     }
