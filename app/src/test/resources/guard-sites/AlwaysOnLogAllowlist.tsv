@@ -57,7 +57,7 @@ integrations/adb/AdbShell.kt	"Wireless debugging release decision $release after
 integrations/adb/AdbShell.kt	"Wireless debugging release decision $release after $reason (plan $plan): could not switch it off (no grant, a call in progress, or no way to write it; see the setting write line)"
 integrations/adb/AdbShell.kt	"Wireless debugging release decision $release after $reason (plan $plan): switched off"
 integrations/adb/AdbShell.kt	"Wireless-debugging look cancelled ($step): a recorder bring-up started; the connect lock is released at once"
-integrations/adb/AdbShell.kt	"a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " + "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}"
+integrations/adb/AdbShell.kt	"a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " + "${ShizukuVeto.describe(shizuku.uid, shizuku.identity)}; " + "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}"
 integrations/adb/AdbShell.kt	"adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch"
 integrations/adb/AdbShell.kt	"adb_wifi_enabled reads off; adbd=$adbd wifi=$wifi: no connect port to look for"
 integrations/adb/AdbShell.kt	"adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " + "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules"
@@ -86,7 +86,6 @@ integrations/adb/AdbShell.kt	line
 integrations/adb/AdbShell.kt	reason
 integrations/adb/AdbShell.kt	reason: String
 integrations/adb/AdbShell.kt	text
-integrations/adb/AutoBlocker.kt	"Auto Blocker as the shell reads it (recorder alive): $text"
 integrations/adb/AutoBlocker.kt	"Auto Blocker key changed; now ${describe(app, System.currentTimeMillis())}"
 integrations/adb/AutoBlocker.kt	"Auto Blocker symptom: $why; ${describe(app, nowMs)}"
 integrations/adb/AutoBlocker.kt	line

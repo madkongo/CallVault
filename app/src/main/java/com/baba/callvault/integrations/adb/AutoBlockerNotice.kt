@@ -13,7 +13,8 @@ import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.health.SilentFailureNotifier
 
 /** What the Auto Blocker notification says, and what [AutoBlockerNotice] last told the user. */
-enum class AutoBlockerTold { NONE, CONFIRMED, INFERRED }
+/** What the 4740 notice says now. [ARMED]: told BEFORE the block lands (design W1-G04 §2.3), naming "Turn on automatically". */
+enum class AutoBlockerTold { NONE, CONFIRMED, INFERRED, ARMED }
 
 /**
  * Says once per state that Samsung Auto Blocker is stopping the recorder, and takes it down when it clears (BabApps #418).
@@ -36,6 +37,8 @@ object AutoBlockerNotice {
         var now = when (verdict) {
             AutoBlockerVerdict.CONFIRMED -> AutoBlockerTold.CONFIRMED
             AutoBlockerVerdict.PAIRED_OFF, AutoBlockerVerdict.INFERRED -> AutoBlockerTold.INFERRED
+            // Prevention (§2.3): armed while the recorder still lives, so the user can turn it off before it strikes.
+            AutoBlockerVerdict.ARMED_WARN -> AutoBlockerTold.ARMED
             else -> AutoBlockerTold.NONE
         }
         // The network prompt's own notice says what to do and wins over a guess: both leave adbd stopped (BabApps #418, round 2).
@@ -60,7 +63,8 @@ object AutoBlockerNotice {
                 return if (told != AutoBlockerTold.NONE) told else AutoBlockerTold.NONE
             }
             if (told == now) return now
-            val posted = SilentFailureNotifier.warnAutoBlocker(app, inferred = now == AutoBlockerTold.INFERRED)
+            val posted = if (now == AutoBlockerTold.ARMED) SilentFailureNotifier.warnAutoBlockerArmed(app)
+            else SilentFailureNotifier.warnAutoBlocker(app, inferred = now == AutoBlockerTold.INFERRED)
             if (posted) prefs.edit().putString(KEY_TOLD, now.name).commit()
             runCatching {
                 TransportTimeline.event(app, if (posted) "Auto Blocker notice shown ($now): ${verdict.text}" else "Auto Blocker notice ($now) could not be shown (notifications are not allowed); will try again")

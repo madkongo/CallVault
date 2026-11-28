@@ -18,5 +18,7 @@ class TestApplication : Application() {
         super.onCreate()
         RecordingFolderCheck.onChecked = FolderProtection::onChecked
         RecorderConnection.onDaemonReady = { onDaemonReady(applicationContext) }
+        // Before every Robolectric test (a new application per test): process-wide state that must not leak between tests.
+        com.baba.callvault.testing.SharedStateReset.resetAll()
     }
 }

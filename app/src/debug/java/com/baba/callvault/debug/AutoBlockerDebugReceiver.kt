@@ -30,6 +30,9 @@ import com.baba.callvault.system.health.SilentFailureNotifier
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_REAL`       : no fake, the real reads again.
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_FORGET`     : forget the symptom, the shell memory and the told-once state, and take the notification down.
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_STATE`      : write the current verdict and run the notice once.
+ *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_SHELL --ei blocked 1 --ei auto 1 --ei main 1` : what the SHELL reads for the three keys (design
+ *    W1-G04 §2.3; leave an extra out for "unreadable", `--ez clear true` to remove the fake), then one shell read is taken at once. Only the
+ *    read is replaced; the verdict (ARMED_WARN / CONFIRMED), the 4740 notice and the stand-down are the real ones.
  *
  * Send with: `adb shell am broadcast -a <action> -n <pkg>/com.baba.callvault.debug.AutoBlockerDebugReceiver`.
  */
@@ -56,6 +59,13 @@ class AutoBlockerDebugReceiver : BroadcastReceiver() {
                         "forgot the symptom, the shell memory and the told-once state"
                     }
                     ACTION_STATE -> "state: ${AutoBlocker.reportLine(app)}; notice told: ${AutoBlockerNotice.evaluate(app)}"
+                    ACTION_SHELL -> {
+                        fun extra(k: String): Int? = if (intent.hasExtra(k)) intent.getIntExtra(k, -1).takeIf { it >= 0 } else null
+                        if (intent.getBooleanExtra("clear", false)) AutoBlockerFault.setShell(app, null, null, null)
+                        else AutoBlockerFault.setShell(app, extra("blocked") ?: -1, extra("auto"), extra("main"))
+                        AutoBlocker.recordShellRead(app, force = true)
+                        "fake shell read: ${AutoBlocker.lastShellRead(app)?.let(AutoBlocker::shellText) ?: "none"}; notice told: ${AutoBlockerNotice.evaluate(app)}"
+                    }
                     else -> "unknown action ${intent.action}"
                 }
                 // A fake changes what the very next tick says: run the notice now, so a run need not wait a minute.
@@ -77,5 +87,6 @@ class AutoBlockerDebugReceiver : BroadcastReceiver() {
         const val ACTION_REAL = "com.baba.callvault.debug.AUTO_BLOCKER_REAL"
         const val ACTION_FORGET = "com.baba.callvault.debug.AUTO_BLOCKER_FORGET"
         const val ACTION_STATE = "com.baba.callvault.debug.AUTO_BLOCKER_STATE"
+        const val ACTION_SHELL = "com.baba.callvault.debug.AUTO_BLOCKER_SHELL"
     }
 }

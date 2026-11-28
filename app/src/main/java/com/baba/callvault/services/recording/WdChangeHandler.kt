@@ -42,7 +42,11 @@ import com.baba.callvault.utils.AppLogger
 private const val TAG = RecorderLogMarkers.KEEP_ALIVE_TAG
 
 /** Reacts to a change of the Wireless debugging switch (moved out of DaemonKeepAliveService, G04-A0). */
-internal class WdChangeHandler(private val host: WdChangeHost, private val settler: WdOffSettler) : WdChangeHost by host {
+internal class WdChangeHandler(
+    private val host: WdChangeHost,
+    private val settler: WdOffSettler,
+    private val unlockReapply: WdUnlockReapply = WdUnlockReapply(host),
+) : WdChangeHost by host {
 
     /** Runs on the watch thread, never the main looper: it reads through the shell, commits and may wait. */
     fun handle() {
@@ -172,6 +176,9 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 duringShutdown = com.baba.callvault.integrations.adb.ShutdownWindow.isOpen(applicationContext),
                 followsThirdPartyOn = followsThirdPartyOn(ledger),
                 lastOnWasOurs = ledger.lastChange.let { it != null && it.value == 1 && it.by == WdActor.OURS },
+                // #463: soon after the first unlock, and the ON before it is OUR on of THIS boot (the ledger still vouches for it).
+                nearFirstUnlock = com.baba.callvault.integrations.adb.FirstUnlock.withinRevertWindow(SystemClock.elapsedRealtime()) &&
+                    ledger.lastKnownValueThisBoot() == 1 && ledger.lastChange.let { it != null && it.by == WdActor.OURS },
             )
             // Cheap facts first; the recorder is asked only for an off they leave unexplained (UNKNOWN).
             var evidence = WdEvidence.ABSENT
@@ -188,10 +195,23 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
             ledger.recordChange(0, verdict.actor, "off, ${offCause.name}")
             // Only an off that Android or CallVault explains may be switched on again by the restore rules and the shutdown hook.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(offCause))
+            // Round 2 (H1): ONLY an UNKNOWN off after our re-apply is the #463 user rule (it goes through the normal settle, which asks); every
+            // known cause (Wi-Fi, network, shutdown, Auto Blocker, another tool, Android) keeps its own handling, as before G04-B.
+            if (offCause == WirelessDebuggingOffCause.UNKNOWN && unlockReapply.hasReapplied) unlockReapply.afterReapplyUnknownOff()
             when (offCause) {
                 WirelessDebuggingOffCause.OURS -> Unit
                 WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON -> {
                     AppLogger.i(TAG, "Wireless debugging went off within ${WirelessDebuggingOffCause.ANDROID_REVERT_WINDOW_MS} ms of being switched on; Android reverting it, not the user's choice")
+                }
+                // #463: the phone undid OUR boot-time on at the first unlock. Android's, the wish is unchanged; put back by the re-apply rules.
+                WirelessDebuggingOffCause.OEM_UNLOCK_REVERT -> {
+                    val firstUnlock: com.baba.callvault.integrations.adb.FirstUnlock.Known = com.baba.callvault.integrations.adb.FirstUnlock.known()
+                    val secondsSinceUnlock: Long = com.baba.callvault.integrations.adb.FirstUnlock.secondsSince(SystemClock.elapsedRealtime())
+                    TransportTimeline.event(
+                        applicationContext,
+                        "Wireless debugging went off right after the first unlock, undoing our own on of this boot (first unlock ${firstUnlock.name}, $secondsSinceUnlock s ago); the phone's revert, not the user's",
+                    )
+                    unlockReapply.onRevert(evidence.userSurface, System.currentTimeMillis())
                 }
                 WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF ->
                     AppLogger.i(TAG, "Wireless debugging off event while the last value seen was already off; an on-off pair, not a user action")

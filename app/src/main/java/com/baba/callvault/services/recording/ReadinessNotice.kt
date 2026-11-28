@@ -53,6 +53,12 @@ enum class ReadinessNotice {
     /** USB debugging keeps adbd up, but nothing to dial without Wi-Fi: no armed off-Wi-Fi listener. */
     NEEDS_WIFI_TO_RESTART,
 
+    /**
+     * #391 off Wi-Fi (design W1-G04 §2.2, the default until D5): the off-Wi-Fi listener is armed but adbd itself reads stopped with USB
+     * debugging on, and only a Wi-Fi switch change restarts it here. "adbd stopped and only Wi-Fi can restart it", not the generic notice.
+     */
+    NEEDS_WIFI_ADBD_STOPPED,
+
     /** The user switched Wireless debugging off and it is needed; CallVault respects that by default. */
     WD_OFF_BY_USER,
 
@@ -108,6 +114,7 @@ enum class ReadinessNotice {
             noConnectService: Boolean = false,
             autoBlocked: Boolean = false,
             micOff: Boolean = false,
+            adbdStopped: Boolean = false,
         ): ReadinessNotice = when {
             // Only a PROVEN "off" pauses off-Wi-Fi recording in the text. On a build that redacts the
             // setting (Android 17), an unreadable state used to read as off and told every off-Wi-Fi
@@ -123,6 +130,8 @@ enum class ReadinessNotice {
             // Only a positive "no Wi-Fi" counts; an unreadable state is not evidence.
             wifi == WifiState.NOT_CONNECTED && usbDebugging.isOff -> NEEDS_WIFI
             wifi == WifiState.NOT_CONNECTED && !loopbackArmed -> NEEDS_WIFI_TO_RESTART
+            // The armed listener lives inside adbd: with adbd stopped it answers nothing, and only Wi-Fi can restart adbd (#391).
+            wifi == WifiState.NOT_CONNECTED && adbdStopped -> NEEDS_WIFI_ADBD_STOPPED
             // After the Wi-Fi notices (pairing again needs Wi-Fi), before the switches: with the pairing gone
             // nothing the switches offer can bring the recorder back.
             pairingLost -> PAIRING_LOST
@@ -219,6 +228,7 @@ object ReadinessNoticeText {
             noConnectService = ConnectServiceBackoff.shared.noServiceRepeated(),
             autoBlocked = AutoBlocker.cachedVerdict().blocking,
             micOff = micOff,
+            adbdStopped = runCatching { AdbShell.adbdState() == com.baba.callvault.integrations.adb.AdbdState.STOPPED }.getOrDefault(false),
         )
     }
 
@@ -255,6 +265,7 @@ object ReadinessNoticeText {
         ReadinessNotice.NO_DEBUGGING,
         ReadinessNotice.NEEDS_WIFI,
         ReadinessNotice.NEEDS_WIFI_TO_RESTART,
+        ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED,
         ReadinessNotice.WD_OFF_BY_USER,
         ReadinessNotice.PAIRING_LOST,
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT,
@@ -280,6 +291,7 @@ object ReadinessNoticeText {
         ReadinessNotice.NO_DEBUGGING -> R.string.notif_readiness_no_debugging_text
         ReadinessNotice.NEEDS_WIFI -> R.string.notif_readiness_needs_wifi_text
         ReadinessNotice.NEEDS_WIFI_TO_RESTART -> R.string.notif_readiness_needs_wifi_restart_text
+        ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> R.string.notif_readiness_needs_wifi_adbd_stopped_text
         ReadinessNotice.PAIRING_LOST -> R.string.notif_readiness_pairing_lost_text
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> R.string.notif_readiness_wifi_allow_text
         ReadinessNotice.AUTO_BLOCKER -> R.string.notif_autoblocker_text

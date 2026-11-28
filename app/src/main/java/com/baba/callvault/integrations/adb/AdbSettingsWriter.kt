@@ -274,8 +274,48 @@ object AdbSettingsWriter {
     }
 
     /** A wrongly-held guess about the state of a call is worse than a refused write: any doubt reads as "a call". */
-    private fun callInProgress(context: Context): Boolean =
-        runCatching { CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
+    private fun callInProgress(context: Context): Boolean {
+        val call = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
+        if (!call) return false
+        // N2-010: only inside [liftingCallVeto], and only while its look (asked here, right before this write) still allows it.
+        val lift: Lift = callVetoLift.get() ?: return true
+        val lifted = runCatching { lift.stillAllowed() }.getOrDefault(false)
+        // Said once per answer within one lift (the router asks up to three times per write, round 2 L4).
+        if (lift.lastSaid != lifted) {
+            lift.lastSaid = lifted
+            val liftWhy: LiftWhy = lift.why
+            say(context, if (lifted) "setting write during a call: allowed, ${liftWhy.name}" else "setting write during a call: refused, the fresh look finds something to protect")
+        }
+        return !lifted
+    }
+
+    /** One lift of the call veto: the look asked before each write, the words for the log, and the last answer said. */
+    private class Lift(val stillAllowed: () -> Boolean, val why: LiftWhy) { var lastSaid: Boolean? = null }
+
+    /** The N2-010 lift of the call veto for the writes [block] makes on THIS thread. */
+    private val callVetoLift = ThreadLocal<Lift?>()
+
+    /** Why a write during a call is allowed: a fixed reason, logged by name (nothing a write could drop = adbd stopped, no recorder answers, no local-fallback recording, no app-call session). */
+    enum class LiftWhy { NOTHING_A_WRITE_COULD_DROP, ON_HALF_PUTS_BACK_OUR_OWN_OFF }
+
+    /**
+     * Runs [block] with the call veto lifted for its writes on this thread, each write re-asking [stillAllowed] first (design W1-G04 §2.1).
+     * Used by the revival's cycle only: its off half after the guard found nothing to protect, and its on half, which puts back the cycle's own
+     * off and can drop nothing (round 2, M4). Restored on every exit.
+     */
+    fun <T> liftingCallVeto(
+        stillAllowed: () -> Boolean,
+        why: LiftWhy = LiftWhy.NOTHING_A_WRITE_COULD_DROP,
+        block: () -> T,
+    ): T {
+        val before = callVetoLift.get()
+        callVetoLift.set(Lift(stillAllowed, why))
+        try {
+            return block()
+        } finally {
+            callVetoLift.set(before)
+        }
+    }
 
     private fun say(context: Context, line: String) {
         AppLogger.i(TAG, line)

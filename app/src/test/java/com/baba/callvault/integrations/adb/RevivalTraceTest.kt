@@ -131,4 +131,12 @@ class RevivalTraceTest {
         val huge = TraceText.failureCause(IOException("1.".repeat(500_000)))
         assertTrue(huge.length <= "IOException: ".length + 200)
     }
+
+    @Test fun `with a clock that stands still, as in a Robolectric JVM, the gate's budget runs out, and the test reset refills it (round 4)`() {
+        val gate = TraceGate(now = { 100L })
+        repeat(TraceGate.DEFAULT_MAX_PER_WINDOW) { org.junit.Assert.assertTrue(gate.admit("key-" + ('a' + it))) }
+        org.junit.Assert.assertFalse("the window never refills while the clock stands still", gate.admit("a new key-y"))
+        gate.resetForTest()
+        org.junit.Assert.assertTrue(gate.admit("a new key-y"))
+    }
 }

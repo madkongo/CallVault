@@ -42,4 +42,10 @@ class UsbDebuggingRestorePolicyTest {
 
     @Test fun `two recent restores still restores`() =
         assertEquals(UsbRestore.RESTORE, decide(recent = listOf(now - 1_000, now - 2_000)))
+
+    @Test
+    fun `Auto Blocker blocking is NONE before anything else (N2-113)`() {
+        assertEquals(UsbRestore.NONE, UsbDebuggingRestorePolicy.decide(true, true, screenOn = false, locked = false, recentRestores = emptyList(), now = 0L, autoBlocked = true))
+        assertEquals(UsbRestore.RESTORE, UsbDebuggingRestorePolicy.decide(true, true, screenOn = false, locked = false, recentRestores = emptyList(), now = 0L, autoBlocked = false))
+    }
 }

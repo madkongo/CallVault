@@ -105,4 +105,100 @@ class AdbdEarlyCheckTest {
     fun `the settle step uses the one immutable off moment`() {
         assertFalse(svc.contains("pendingOffAtMs"))
     }
+
+    // --- G04-B, #411 / #353 (design W1-G04 §2.4) ---
+
+    @Test fun `a ring bypasses the 15 s gate, every other trigger keeps it`() {
+        assertTrue(AdbdEarlyCheckPolicy.bypassesGate(AdbdEarlyCheckTrigger.RINGING))
+        for (t in AdbdEarlyCheckTrigger.entries - AdbdEarlyCheckTrigger.RINGING) assertFalse(t.name, AdbdEarlyCheckPolicy.bypassesGate(t))
+    }
+
+    @Test fun `a dead recorder at screen-on or at the ring is relaunched at once, the other triggers keep their own paths`() {
+        assertTrue(AdbdEarlyCheckPolicy.relaunchesAtOnce(AdbdEarlyCheckTrigger.SCREEN_ON))
+        assertTrue(AdbdEarlyCheckPolicy.relaunchesAtOnce(AdbdEarlyCheckTrigger.RINGING))
+        assertFalse(AdbdEarlyCheckPolicy.relaunchesAtOnce(AdbdEarlyCheckTrigger.WIFI_JOINED))
+        assertFalse(AdbdEarlyCheckPolicy.relaunchesAtOnce(AdbdEarlyCheckTrigger.USB_STATE_CHANGED))
+        assertFalse("the death path relaunches on its own", AdbdEarlyCheckPolicy.relaunchesAtOnce(AdbdEarlyCheckTrigger.RECORDER_DIED))
+    }
+
+    @Test fun `the ring hook reaches a live keep-alive and says when there is none`() {
+        val before = RecorderRingPing.handler
+        try {
+            RecorderRingPing.handler = null
+            assertFalse(RecorderRingPing.onRinging())
+            var rang = 0
+            RecorderRingPing.handler = { rang++ }
+            assertTrue(RecorderRingPing.onRinging())
+            assertEquals(1, rang)
+        } finally {
+            RecorderRingPing.handler = before
+        }
+    }
+
+    private fun block(src: String, header: String): String {
+        val start = src.indexOf(header)
+        assertTrue("$header not found", start >= 0)
+        val open = src.indexOf('{', start)
+        var depth = 0
+        for (i in open until src.length) {
+            when (src[i]) { '{' -> depth++; '}' -> { depth--; if (depth == 0) return src.substring(start, i + 1) } }
+        }
+        error("unbalanced braces after $header")
+    }
+
+    @Test fun `the early check pings through the bounded helper, bypasses the gate on a ring and relaunches through the keep-alive's own path`() {
+        val fn = block(svc, "private fun requestEarlyAdbdCheck(")
+        val facts = block(svc, "private fun earlyLookFacts(")
+        assertTrue(fn.contains("earlyLookFacts(trigger, confirming)"))
+        assertTrue(facts.contains("RecorderReach.ping"))
+        assertFalse("the unbounded ping is gone from the early check", fn.contains("isDaemonAlive()") || facts.contains("isDaemonAlive()"))
+        assertTrue(fn.contains("AdbdEarlyCheckPolicy.bypassesGate(trigger)"))
+        assertTrue(facts.contains("AdbdEarlyCheckPolicy.relaunchFor(trigger, ping, confirming, recordingOff)"))
+        assertTrue("one relaunch path (one recorder host)", fn.contains("maybeRewarm(force = force)"))
+        assertFalse("no second launcher path", fn.contains("RecorderServerLauncher") || fn.contains("CallBringUp"))
+        assertTrue(svc.contains("RecorderRingPing.handler = ringHandler"))
+        assertTrue(svc.contains("if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null"))
+        assertTrue(block(svc, "private val ringHandler").contains("AdbdEarlyCheckTrigger.RINGING"))
+    }
+
+    @Test fun `a ringing call asks the keep-alive at once`() {
+        val csm = listOf(
+            "src/main/java/com/baba/callvault/services/call/CallSessionManager.kt",
+            "app/src/main/java/com/baba/callvault/services/call/CallSessionManager.kt",
+        ).map(::File).first { it.exists() }.readText()
+        assertTrue(csm.contains("receivedCallState == TelephonyManager.CALL_STATE_RINGING && !com.baba.callvault.integrations.adb.RecorderRingPing.onRinging()"))
+    }
+
+    // --- Round 2, M3 ---
+
+    @Test fun `only a ping that proves the recorder gone relaunches, a ring forces it, a screen-on keeps the throttle and back-off`() {
+        val ring = AdbdEarlyCheckTrigger.RINGING
+        val screen = AdbdEarlyCheckTrigger.SCREEN_ON
+        fun r(t: AdbdEarlyCheckTrigger, p: RecorderReach.Ping, confirming: Boolean = false, off: Boolean = false) = AdbdEarlyCheckPolicy.relaunchFor(t, p, confirming, off)
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.FORCED, r(ring, RecorderReach.Ping.NO_BINDER))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.FORCED, r(ring, RecorderReach.Ping.DEAD))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NORMAL, r(screen, RecorderReach.Ping.NO_BINDER))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NORMAL, r(screen, RecorderReach.Ping.DEAD))
+        for (p in listOf(RecorderReach.Ping.TIMED_OUT, RecorderReach.Ping.BUSY, RecorderReach.Ping.FAILED, RecorderReach.Ping.ALIVE)) {
+            assertEquals(p.name, AdbdEarlyCheckPolicy.Relaunch.NONE, r(ring, p))
+            assertEquals(p.name, AdbdEarlyCheckPolicy.Relaunch.NONE, r(screen, p))
+        }
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NONE, r(ring, RecorderReach.Ping.DEAD, confirming = true))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NONE, r(ring, RecorderReach.Ping.DEAD, off = true))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NONE, r(AdbdEarlyCheckTrigger.WIFI_JOINED, RecorderReach.Ping.DEAD))
+    }
+
+    @Test fun `only a forced relaunch skips the keep-alive's throttle, failure cap and back-off`() {
+        val fn = block(svc, "private fun requestEarlyAdbdCheck(")
+        assertTrue(fn.contains("val force = relaunch == AdbdEarlyCheckPolicy.Relaunch.FORCED"))
+        assertTrue(fn.contains("maybeRewarm(force = force)"))
+        assertFalse(fn.contains("maybeRewarm(force = true)"))
+        // maybeRewarm resets the open-port failures and skips the back-off only when forced.
+        val rewarm = block(svc, "private fun maybeRewarm(")
+        assertTrue(rewarm.contains("if (force) openPortFailures.reset()"))
+        assertTrue(rewarm.contains("if (!force) {"))
+        val ring = block(svc, "private val ringHandler")
+        assertTrue(ring.contains("ringGate.admit("))
+        assertTrue(ring.contains("no recorder ping at the ring in Shizuku mode"))
+    }
 }

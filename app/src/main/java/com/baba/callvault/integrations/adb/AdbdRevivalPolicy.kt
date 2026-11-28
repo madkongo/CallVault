@@ -48,12 +48,16 @@ enum class AdbdRevival {
 /** Why [AdbdRevivalPolicy] chose what it did — one per branch, so the log can name the real one (GH89-2). */
 enum class AdbdRevivalReason(val text: String) {
     ADBD_NOT_STOPPED("adbd does not read stopped"),
-    SHIZUKU_SERVER_ANSWERS("a Shizuku server still answers, which proves adbd is up"),
+    SHIZUKU_SERVER_ANSWERS("a Shizuku server still answers, which proves adbd is up (a server not proven to run as root, uid 0, is taken as adbd's child)"),
     AUTO_BLOCKER("Samsung Auto Blocker is turning the debugging switches off; writing them again only restarts the fight (BabApps #418)"),
     USB_ON_WAITING_FOR_INIT("USB debugging reads on and adbd was first seen stopped just now; init gets a chance to restart it"),
     USB_ON_STUCK_CYCLE("USB debugging reads on but adbd has stayed stopped; init is not restarting it"),
     USB_ON_STUCK_WD_OFF("USB debugging reads on and adbd has stayed stopped, but Wireless debugging reads off, so there is nothing of ours to cycle"),
     USB_ON_STUCK_NOT_OURS("USB debugging reads on and adbd has stayed stopped, but the switches are not ours to cycle here (Shizuku mode, or the user turned Wireless debugging off)"),
+    USB_ON_STUCK_WD_OURS_RELEASED("USB debugging reads on and adbd has stayed stopped; Wireless debugging reads off because CallVault released its own on, so it is ours to put back (#391)"),
+    USB_ON_STUCK_WD_UNKNOWN("USB debugging reads on and adbd has stayed stopped; Wireless debugging cannot be read, so it is written on once (an on over a hidden on is harmless) (#391/#262)"),
+    USB_ON_STUCK_WD_UNKNOWN_TRIED("USB debugging reads on and adbd has stayed stopped; Wireless debugging cannot be read and the one switch-on for this stop was already written"),
+    USB_ON_STUCK_OFF_WIFI("adbd stopped and only Wi-Fi can restart it: USB debugging reads on but adbd has stayed stopped, there is no Wi-Fi, and the off-Wi-Fi listener lives inside adbd (#391)"),
     NO_WIFI("no Wi-Fi, so Wireless debugging cannot run"),
     NO_GRANT("WRITE_SECURE_SETTINGS is not granted"),
     WD_ON_CYCLE("Wireless debugging reads on while adbd is stopped (what turning USB debugging off leaves)"),
@@ -62,6 +66,40 @@ enum class AdbdRevivalReason(val text: String) {
 }
 
 data class AdbdRevivalDecision(val revival: AdbdRevival, val reason: AdbdRevivalReason)
+
+/**
+ * The inputs G04-B added to the revival (design W1-G04 §2.2), kept apart so the older call sites stay as they were.
+ *
+ * @param shizukuUid the answering Shizuku server's uid, parsed from its identity; null when it could not be read (the veto stays).
+ * @param wdUnknown nothing could read Wireless debugging (a redacted read and no recorder to ask): not the same as off.
+ * @param wdUnknownEnableSpent the one switch-on for an unreadable switch was already written during this stop.
+ * @param wdReleasedByUs the ledger's last known change is an off written by CallVault (only [WdLedger.mayReleaseOwnOn] writes one,
+ *   so the on before it was ours) and the user's wish is not WANTS_OFF.
+ * @param loopbackArmed CallVault's off-Wi-Fi listener (`service.adb.tcp.port`) is armed.
+ */
+data class RevivalExtras(
+    val shizukuUid: Int? = null,
+    val wdUnknown: Boolean = false,
+    val wdUnknownEnableSpent: Boolean = false,
+    val wdReleasedByUs: Boolean = false,
+    val loopbackArmed: Boolean = false,
+)
+
+/**
+ * N2-036: a Shizuku server that answers proves adbd is up only when it is adbd's child (uid 2000). One proven to run as root (uid 0, Sui or
+ * root Shizuku) does not live in adbd, so it never vetoes a revival. Anything not proven (an unreadable or unparsed identity) keeps the veto.
+ */
+object ShizukuVeto {
+    const val ROOT_UID = 0
+    fun liftedByUid(uid: Int?): Boolean = uid == ROOT_UID
+
+    /** The words for the decision line: which uid answered and what that did to the veto. */
+    fun describe(uid: Int?, identity: String): String = when (uid) {
+        null -> "uid unknown ($identity): kept as a veto"
+        ROOT_UID -> "uid 0: not a veto (a root server does not live in adbd)"
+        else -> "uid $uid: a veto (adbd's child)"
+    }
+}
 
 /**
  * How long `init.svc.adbd` has been reading stopped, as the revival logic has seen it. [checks] counts
@@ -180,6 +218,10 @@ class AdbdRevivalBackoff {
     @Synchronized
     fun onNotRunningSeen() { runningSinceMs = -1L }
 
+    /** Tests only: a fresh back-off (the revival's is process-wide). */
+    @Synchronized
+    internal fun resetForTest() { nextAllowedMs = 0L; lastDelayMs = 0L; runningSinceMs = -1L; cycleTimes.clear() }
+
     private fun prune(now: Long) {
         while (cycleTimes.isNotEmpty() && now - cycleTimes.first() >= WINDOW_MS) cycleTimes.removeFirst()
     }
@@ -197,14 +239,31 @@ class AdbdRevivalBackoff {
  * Switching Wireless debugging off and on restarts adbd and drops every shell child, the recorder included. So
  * never while a call is up (M4: a recording may be running, or about to start), and never while a recorder is
  * connected (it is the proof adbd is up, whatever `init.svc.adbd` says).
+ *
+ * N2-010 (design W1-G04 §2.1): a call does not veto a cycle when there is nothing a cycle could drop ([NothingToProtect]):
+ * adbd stopped, no recorder reachable, no local-fallback recording and no app-call session. Refusing then only keeps the call
+ * unrecorded. An unreadable call state (null) still counts as a call; only [NothingToProtect] overrides it.
  */
 object AdbdCycleGuard {
-    /** Why a cycle must not run now, or null when it may. */
-    fun blockReason(callInProgress: Boolean, recorderConnected: Boolean): String? = when {
-        callInProgress -> "a call is in progress (a cycle would drop the recorder)"
+    /** Why a cycle must not run now, or null when it may. [callInProgress] null = the call state could not be read. */
+    fun blockReason(callInProgress: Boolean?, recorderConnected: Boolean, nothingToProtect: Boolean = false): String? = when {
         recorderConnected -> "a recorder is connected, so adbd is up whatever its property says"
+        nothingToProtect -> null
+        callInProgress == null -> "the call state could not be read, so it counts as a call (a cycle would drop the recorder)"
+        callInProgress -> "a call is in progress (a cycle would drop the recorder)"
         else -> null
     }
+}
+
+/**
+ * N2-010: whether a Wireless-debugging cycle could drop anything at all. True only when every input positively says so:
+ * adbd reads STOPPED, no recorder binder is held, a ping of the recorder failed (no binder, a dead one, a timeout or a throw:
+ * [recorderPingAlive] false), no recording runs on the local ADB fallback, and no app-call (VoIP) session is up in this app.
+ * An adbd that reads RUNNING or UNKNOWN protects whatever may be running on it.
+ */
+object NothingToProtect {
+    fun of(adbd: AdbdState, recorderConnected: Boolean, recorderPingAlive: Boolean, localFallbackActive: Boolean, voipSessionActive: Boolean): Boolean =
+        adbd == AdbdState.STOPPED && !recorderConnected && !recorderPingAlive && !localFallbackActive && !voipSessionActive
 }
 
 /**
@@ -238,8 +297,9 @@ object AdbdRevivalPolicy {
         shizukuServerRunning: Boolean = false,
         stoppedStreak: AdbdStoppedStreak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0),
         autoBlocked: Boolean = false,
+        extra: RevivalExtras = RevivalExtras(),
     ): AdbdRevival = decideWithReason(
-        adbd, usbDebuggingOn, wirelessDebuggingOn, wifi, hasGrant, mayEnable, shizukuServerRunning, stoppedStreak, autoBlocked,
+        adbd, usbDebuggingOn, wirelessDebuggingOn, wifi, hasGrant, mayEnable, shizukuServerRunning, stoppedStreak, autoBlocked, extra,
     ).revival
 
     /**
@@ -248,7 +308,8 @@ object AdbdRevivalPolicy {
      *   of a switch that reads on is still allowed: it ends with the switch exactly as it was.
      * @param shizukuServerRunning Whether a Shizuku server answers right now. It is a shell-uid process hosted
      *   by adbd and dies with it, so one that answers is proof adbd is up whatever `init.svc.adbd` said a
-     *   moment ago. Cycling on the stale reading would restart a live adbd and kill the server (#39).
+     *   moment ago. Cycling on the stale reading would restart a live adbd and kill the server (#39). Only a server
+     *   PROVEN to run as root ([RevivalExtras.shizukuUid] 0) is no such proof (N2-036): it does not live in adbd.
      * @param stoppedStreak how long adbd has read stopped. With USB debugging on, init normally restarts adbd
      *   within a moment, so the first sighting waits; but on an Honor BVL-N49 (Android 17, GH #89) it stayed
      *   stopped ~48 h with both switches reading on, and "init restarts it" blocked revival forever. Two spaced checks AND
@@ -264,18 +325,41 @@ object AdbdRevivalPolicy {
         shizukuServerRunning: Boolean = false,
         stoppedStreak: AdbdStoppedStreak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0),
         autoBlocked: Boolean = false,
+        extra: RevivalExtras = RevivalExtras(),
     ): AdbdRevivalDecision {
         fun d(r: AdbdRevival, why: AdbdRevivalReason) = AdbdRevivalDecision(r, why)
+        // A switch-on of ours from off still needs Wi-Fi and the grant; [why] names the branch that chose to write it.
+        fun enableWith(why: AdbdRevivalReason) = when {
+            wifi == WifiState.NOT_CONNECTED -> d(AdbdRevival.NEEDS_WIFI, AdbdRevivalReason.NO_WIFI)
+            !hasGrant -> d(AdbdRevival.NO_GRANT, AdbdRevivalReason.NO_GRANT)
+            else -> d(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, why)
+        }
         if (adbd != AdbdState.STOPPED) return d(AdbdRevival.NOTHING, AdbdRevivalReason.ADBD_NOT_STOPPED)
-        if (shizukuServerRunning) return d(AdbdRevival.NOTHING, AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS)
+        if (shizukuServerRunning && !ShizukuVeto.liftedByUid(extra.shizukuUid)) return d(AdbdRevival.NOTHING, AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS)
         // Samsung Auto Blocker turns both switches off again at once: every write (and every cycle) only restarts the fight.
         if (autoBlocked) return d(AdbdRevival.NOTHING, AdbdRevivalReason.AUTO_BLOCKER)
         if (usbDebuggingOn) {
             // Both: two looks AND stopped for a while (H1). One long-ago sighting is not a stuck adbd.
             val stuck = stoppedStreak.checks >= 2 && stoppedStreak.stoppedForMs >= STUCK_AFTER_MS
             if (!stuck) return d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_WAITING_FOR_INIT)
-            // Never switches Wireless debugging on from off: only a switch that reads on is cycled.
-            if (!wirelessDebuggingOn) return d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_STUCK_WD_OFF)
+            // #391 off Wi-Fi: the armed listener lives inside adbd and only a Wi-Fi switch change restarts adbd here. The USB
+            // 1->0->1 cycle waits for the D5 measurement (design §2.2); the default is this specific NEEDS_WIFI.
+            if (wifi == WifiState.NOT_CONNECTED && extra.loopbackArmed) return d(AdbdRevival.NEEDS_WIFI, AdbdRevivalReason.USB_ON_STUCK_OFF_WIFI)
+            if (!wirelessDebuggingOn) {
+                // Shizuku mode does not own the switches, and a user-off switch is theirs: leave both alone.
+                if (!mayEnable) return d(AdbdRevival.NOTHING, if (extra.wdUnknown || extra.wdReleasedByUs) AdbdRevivalReason.USB_ON_STUCK_NOT_OURS else AdbdRevivalReason.USB_ON_STUCK_WD_OFF)
+                // #391/#262: the switch cannot be read. An on written over a hidden on is harmless; written once per stop, through the gate.
+                if (extra.wdUnknown) {
+                    return if (extra.wdUnknownEnableSpent) d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_STUCK_WD_UNKNOWN_TRIED)
+                    else enableWith(AdbdRevivalReason.USB_ON_STUCK_WD_UNKNOWN)
+                }
+                // #391 on Wi-Fi: it reads off because WE released our own on (the ledger's last change is our off) and the user
+                // does not want it off: it is our switch to put back (R-undo holds). Written as an on: the off half of a cycle is
+                // already done, and cycleOffWrite stops a cycle on a switch that already reads off.
+                if (extra.wdReleasedByUs) return enableWith(AdbdRevivalReason.USB_ON_STUCK_WD_OURS_RELEASED)
+                // Never switches Wireless debugging on from off otherwise: only a switch that reads on is cycled.
+                return d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_STUCK_WD_OFF)
+            }
             // Shizuku mode does not own the switches, and a user-off switch is theirs: leave both alone.
             if (!mayEnable) return d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_STUCK_NOT_OURS)
         }

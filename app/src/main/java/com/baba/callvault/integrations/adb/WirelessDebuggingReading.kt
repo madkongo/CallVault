@@ -327,7 +327,9 @@ object WirelessDebuggingReading {
         WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
         WirelessDebuggingOffCause.ANDROID_SHUTDOWN,
         WirelessDebuggingOffCause.THIRD_PARTY,
-        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
+        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART,
+        // #463: the phone's unlock revert of OUR on, after the user probe found nobody at Settings: the re-apply may put it back.
+        WirelessDebuggingOffCause.OEM_UNLOCK_REVERT -> true
         else -> false
     }
 

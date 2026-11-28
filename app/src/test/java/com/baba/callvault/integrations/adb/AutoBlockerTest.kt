@@ -256,4 +256,68 @@ class AutoBlockerTest {
         val cause = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = AutoBlocker.explainsOff(context))
         assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause)
     }
+
+    // --- G04-B: the shell read is parsed, its boot kept, and the debug fake replaces only the read (design §2.3) ---
+
+    private fun aliveRecorder(blocked: String, auto: String, main: String = "1"): IRecorderService {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.diagnosticDump("setting_rampart_blocked_adb_cmd", any()) } returns blocked
+        every { recorder.diagnosticDump("setting_rampart_auto_enabled", any()) } returns auto
+        every { recorder.diagnosticDump("setting_rampart_main_switch", any()) } returns main
+        RecorderConnection.onBinderReceived(recorder)
+        return recorder
+    }
+
+    @Test fun `a shell read of blocked=1 while the recorder lives arms the warning, and confirms once the recorder is gone`() {
+        installRampart()
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 4)
+        aliveRecorder(blocked = "1", auto = "1")
+        AutoBlocker.recordShellRead(context, force = true)
+        assertEquals(1, AutoBlocker.lastShellRead(context)?.blockedAdbCmd)
+        assertEquals(4, AutoBlocker.lastShellRead(context)?.bootCount)
+        assertEquals(AutoBlockerVerdict.ARMED_WARN, AutoBlocker.verdict(context))
+        RecorderConnection.forceClear("the recorder died")
+        assertEquals(AutoBlockerVerdict.CONFIRMED, AutoBlocker.verdict(context))
+        assertTrue(AutoBlocker.isBlocking(context))
+    }
+
+    @Test fun `the shell read of another boot says nothing about this one`() {
+        installRampart()
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 4)
+        aliveRecorder(blocked = "1", auto = "0")
+        AutoBlocker.recordShellRead(context, force = true)
+        RecorderConnection.forceClear("the recorder died")
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 5)
+        // The key is absent here and the package present: the plain key rule answers, as if no shell read existed.
+        assertEquals(AutoBlockerVerdict.NOT_BLOCKING, AutoBlocker.verdict(context))
+        assertFalse(AutoBlocker.isBlocking(context))
+    }
+
+    @Test fun `a key change forgets the shell read, so the next relaunch may try again`() {
+        installRampart()
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 4)
+        aliveRecorder(blocked = "1", auto = "0")
+        AutoBlocker.recordShellRead(context, force = true)
+        RecorderConnection.forceClear("the recorder died")
+        assertTrue(AutoBlocker.isBlocking(context))
+        AutoBlocker.applyKeyChange(context)
+        assertFalse(AutoBlocker.isBlocking(context))
+    }
+
+    @Test fun `the debug fake replaces the shell read too, so the OP9 run exercises the real verdict`() {
+        installRampart()
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 4)
+        val recorder = aliveRecorder(blocked = "0", auto = "0")
+        AutoBlockerFault.setShell(context, blocked = 0, auto = 1, main = 1)
+        try {
+            AutoBlocker.recordShellRead(context, force = true)
+            io.mockk.verify(exactly = 0) { recorder.diagnosticDump("setting_rampart_blocked_adb_cmd", any()) }
+            assertEquals(1, AutoBlocker.lastShellRead(context)?.autoEnable)
+            assertEquals(AutoBlockerVerdict.ARMED_WARN, AutoBlocker.verdict(context))
+            assertTrue(AutoBlocker.reportLine(context).contains("DEBUG FAKE shell read is set"))
+        } finally {
+            AutoBlockerFault.setShell(context, null, null, null)
+        }
+    }
 }

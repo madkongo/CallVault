@@ -26,6 +26,8 @@ data class WdEvent(
     val followsThirdPartyOn: Boolean = false,
     /** The last ON was ours (the ledger's last change is an ON by OURS). Timing after another's ON never makes an off Android's. */
     val lastOnWasOurs: Boolean = false,
+    /** The off came soon after the first unlock of this boot and the ON before it was ours in this boot (#463, [FirstUnlock]). */
+    val nearFirstUnlock: Boolean = false,
 )
 
 /** [actor] made the change; [offCause] is the detailed cause of an OFF (null for an ON). */
@@ -60,6 +62,8 @@ object WdAttribution {
         // Timing explanations (an off soon after an on, or after our own adbd restart): a person at Settings in that moment is as likely.
         WirelessDebuggingOffCause.ANDROID_REFUSED, WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF,
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART,
+        // #463: a person at Settings right after unlocking is as likely as the phone's revert: probed, and asked about if seen.
+        WirelessDebuggingOffCause.OEM_UNLOCK_REVERT,
     )
 
     /** The causes whose verdict must look at the user-in-front-of-Settings probe before it stands (and so are probed). */
@@ -89,6 +93,7 @@ object WdAttribution {
         thirdPartyEvidence = ev.thirdParty == Probe.YES || e.followsThirdPartyOn,
         userKnownAbsent = ev.userSurface == Probe.NO,
         lastOnWasOurs = e.lastOnWasOurs,
+        nearFirstUnlock = e.nearFirstUnlock,
         userEvidence = ev.userSurface == Probe.YES,
     )
 
@@ -96,7 +101,8 @@ object WdAttribution {
         WirelessDebuggingOffCause.OURS -> WdActor.OURS
         WirelessDebuggingOffCause.ANDROID_REFUSED, WirelessDebuggingOffCause.ANDROID_NO_WIFI,
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON,
-        WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, WirelessDebuggingOffCause.ANDROID_SHUTDOWN -> WdActor.ANDROID
+        WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, WirelessDebuggingOffCause.ANDROID_SHUTDOWN,
+        WirelessDebuggingOffCause.OEM_UNLOCK_REVERT -> WdActor.ANDROID
         // Another tool's reaction to our own adbd restart is a side effect of OURS: undoing it is undoing our own doing.
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> WdActor.OURS
         WirelessDebuggingOffCause.THIRD_PARTY -> WdActor.THIRD_PARTY

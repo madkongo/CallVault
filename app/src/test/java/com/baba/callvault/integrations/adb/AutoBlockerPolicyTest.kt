@@ -106,8 +106,9 @@ class AutoBlockerPolicyTest {
 
     @Test fun `only the key and the paired off stand anything down, and every named verdict is told`() {
         assertEquals(setOf(AutoBlockerVerdict.CONFIRMED, AutoBlockerVerdict.PAIRED_OFF), AutoBlockerVerdict.entries.filter { it.blocking }.toSet())
+        // Design W1-G04 §2.3: "ARMED_WARN ... notification 4740 goes up before the block lands": named (told), never blocking.
         assertEquals(
-            setOf(AutoBlockerVerdict.CONFIRMED, AutoBlockerVerdict.PAIRED_OFF, AutoBlockerVerdict.INFERRED),
+            setOf(AutoBlockerVerdict.CONFIRMED, AutoBlockerVerdict.PAIRED_OFF, AutoBlockerVerdict.INFERRED, AutoBlockerVerdict.ARMED_WARN),
             AutoBlockerVerdict.entries.filter { it.named }.toSet(),
         )
     }
@@ -136,5 +137,44 @@ class AutoBlockerPolicyTest {
         assertEquals("our own off stays ours", WirelessDebuggingOffCause.OURS, cause(true, weTurnedItOff = true))
         assertEquals(WirelessDebuggingOffCause.ANDROID_REFUSED, cause(true, weTurnedItOn = true))
         assertTrue(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER))
+    }
+
+    // --- G04-B, the shell read (design W1-G04 §2.3, §8.1) ---
+
+    private val boot = 7
+    private val now = 10_000_000L
+    private fun shell(blocked: Int?, auto: Int? = 0, atBoot: Int = boot, at: Long = now - 60_000) = AutoBlockerShellRead(blocked, auto, 1, at, atBoot)
+    private fun decideShell(s: AutoBlockerShellRead?, alive: Boolean, key: AutoBlockerKeyRead = AutoBlockerKeyRead.UNREADABLE, installed: Boolean = true) =
+        AutoBlockerPolicy.decide(key, installed, null, null, shell = s, currentBoot = boot, recorderAlive = alive, nowWallMs = now)
+
+    @Test fun `shell blocked=1 in this boot is CONFIRMED once the recorder is gone, and ARMED_WARN while it lives`() {
+        assertEquals(AutoBlockerVerdict.CONFIRMED, decideShell(shell(1), alive = false))
+        assertTrue(AutoBlockerVerdict.CONFIRMED.blocking)
+        assertEquals(AutoBlockerVerdict.ARMED_WARN, decideShell(shell(1), alive = true))
+        assertFalse("armed is told, never a stand-down", AutoBlockerVerdict.ARMED_WARN.blocking)
+    }
+
+    @Test fun `a shell read from another boot, or with no boot count, is ignored`() {
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, decideShell(shell(1, atBoot = boot - 1), alive = false))
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, decideShell(shell(1, atBoot = -1), alive = false))
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, decideShell(shell(0, auto = 1, atBoot = boot + 1), alive = true))
+    }
+
+    @Test fun `blocked=0 with Turn on automatically on warns, and so does a key read 0 by the app`() {
+        assertEquals(AutoBlockerVerdict.ARMED_WARN, decideShell(shell(0, auto = 1), alive = true))
+        assertEquals(AutoBlockerVerdict.ARMED_WARN, decideShell(shell(0, auto = 1), alive = true, key = AutoBlockerKeyRead.OFF))
+        assertEquals(AutoBlockerVerdict.NOT_BLOCKING, decideShell(shell(0, auto = 0), alive = true, key = AutoBlockerKeyRead.OFF))
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, decideShell(shell(0, auto = 0), alive = true))
+    }
+
+    @Test fun `the shell is believed only on a phone with Samsung's package, and the key still wins`() {
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, decideShell(shell(1), alive = false, installed = false))
+        assertEquals(AutoBlockerVerdict.CONFIRMED, decideShell(shell(0), alive = true, key = AutoBlockerKeyRead.ON))
+    }
+
+    @Test fun `a shell confirmation holds for a bounded time after the read, then the ordinary rules try again`() {
+        val old = shell(1, at = now - AutoBlockerPolicy.SHELL_CONFIRM_HOLD_MS)
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, decideShell(old, alive = false))
+        assertTrue(AutoBlockerPolicy.SHELL_CONFIRM_HOLD_MS >= AutoBlocker.SHELL_READ_EVERY_MS + AutoBlockerPolicy.INFER_HOLD_MS)
     }
 }

@@ -162,6 +162,15 @@ class TraceGate(
         return true
     }
 
+    /**
+     * Tests only: a fresh gate. The gate is process-wide in [AdbShell] and its windows run on elapsedRealtime, which Robolectric holds still
+     * for every test, so in one test JVM the 20-per-window budget never refills and a later class's lines are dropped (round 4).
+     */
+    @Synchronized
+    internal fun resetForTest() {
+        lastKey = null; windowStart = Long.MIN_VALUE; inWindow = 0; alwaysWindowStart = Long.MIN_VALUE; alwaysInWindow = 0
+    }
+
     companion object {
         private val DIGITS = Regex("\\d+")
         const val ALWAYS_MAX_PER_WINDOW = 30

@@ -11,7 +11,15 @@ package com.baba.callvault.integrations.adb
 import com.baba.callvault.data.PrivilegedMode
 
 /** What a Shizuku probe saw: whether a server answers, and which one (uid/version) for the always-on log. */
-data class ShizukuProbe(val answers: Boolean, val identity: String)
+data class ShizukuProbe(val answers: Boolean, val identity: String) {
+    /** The server's uid parsed from [identity] (`uid=2000 version=13`); null when the identity was not read or does not carry one (N2-036). */
+    val uid: Int? get() = parseUid(identity)
+
+    companion object {
+        private val UID = Regex("""\buid=(\d+)\b""")
+        fun parseUid(identity: String): Int? = UID.find(identity)?.groupValues?.get(1)?.toIntOrNull()
+    }
+}
 
 /** Every read [AdbShell] takes before one revival decision, so the wiring from reads to policy is testable without a phone. */
 data class RevivalReads(
@@ -30,6 +38,12 @@ data class RevivalReads(
     val streak: AdbdStoppedStreak,
     /** Samsung Auto Blocker is on (BabApps #418): every switch we write is turned off again. */
     val autoBlocked: Boolean = false,
+    /** The ledger's last known change is our own off and the user does not want it off (#391). */
+    val wdReleasedByUs: Boolean = false,
+    /** The one switch-on for an unreadable switch was already written during this stop (#391/#262). */
+    val wdUnknownEnableSpent: Boolean = false,
+    /** CallVault's off-Wi-Fi listener is armed (#391 off Wi-Fi). */
+    val loopbackArmed: Boolean = false,
 )
 
 /** The decision and the line that explains it. */
@@ -51,11 +65,20 @@ object AdbdRevivalWiring {
             shizukuServerRunning = reads.shizuku.answers,
             stoppedStreak = reads.streak,
             autoBlocked = reads.autoBlocked,
+            extra = RevivalExtras(
+                shizukuUid = reads.shizuku.uid,
+                wdUnknown = reads.wdUnknown,
+                wdUnknownEnableSpent = reads.wdUnknownEnableSpent,
+                wdReleasedByUs = reads.wdReleasedByUs,
+                loopbackArmed = reads.loopbackArmed,
+            ),
         )
         val inputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(reads.adbdRaw)} (init.svc.adbd=${reads.adbdRaw}), " +
             "usbOn=${reads.usbOn} (${reads.usbSource}), wd=${reads.wirelessDebuggingOn}${if (reads.wdUnknown) " (unreadable)" else ""}, wifi=${reads.wifi}, grant=${reads.hasGrant}, " +
             "mayEnable=$mayEnable (callerMayEnable=${reads.callerMayEnable}, userOff=${reads.userTurnedWirelessDebuggingOff}), " +
             "mode=${reads.mode}, shizukuRunning=${reads.shizuku.answers} (${reads.shizuku.identity}), " +
+            (if (reads.shizuku.answers) "shizukuVeto=${ShizukuVeto.describe(reads.shizuku.uid, reads.shizuku.identity)}, " else "") +
+            "wdReleasedByUs=${reads.wdReleasedByUs}, wdUnknownEnableSpent=${reads.wdUnknownEnableSpent}, loopbackArmed=${reads.loopbackArmed}, " +
             "autoBlocker=${reads.autoBlocked}, stoppedChecks=${reads.streak.checks}, stoppedFor=${reads.streak.stoppedForMs}ms"
         return RevivalVerdict(decision, inputs)
     }

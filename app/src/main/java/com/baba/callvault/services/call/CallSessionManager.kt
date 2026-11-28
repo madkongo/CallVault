@@ -351,6 +351,12 @@ class CallSessionManager private constructor(context: Context) {
         // #469 (R2-L1): a RINGING or OFFHOOK after an IDLE opens a new call; a hand-off marker is decided only by its own call's IDLE.
         com.baba.callvault.services.recording.AppCallMissWatch.onPhoneNonIdle(appContext)
 
+        // #411 (design W1-G04 §2.4): a ring asks "can our recorder be reached now?" at once, and a dead one is relaunched now, not at the next tick.
+        // No I/O here: the keep-alive's handler starts its own bounded check. Without a live keep-alive there is nothing to ask; it is said.
+        if (receivedCallState == TelephonyManager.CALL_STATE_RINGING && !com.baba.callvault.integrations.adb.RecorderRingPing.onRinging()) {
+            AppLogger.i(TAG, "Ringing: no keep-alive service is running, so no recorder ping at the ring")
+        }
+
         // 2. A carrier call outranks the app-call path.
         // On a ROM where an IMS call reads as MODE_IN_COMMUNICATION, an app-call capture started just
         // before would otherwise keep running right through this phone call — the mode never changes,

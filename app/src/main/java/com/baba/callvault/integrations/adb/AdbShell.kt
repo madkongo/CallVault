@@ -416,6 +416,12 @@ object AdbShell {
     private val decisionLog = OnChangeLog(now = { SystemClock.elapsedRealtime() })
     internal fun forgetDecisionLogForTest() = decisionLog.forget()
 
+    /** Tests only: the revival's trace gates start empty (see [TraceGate.resetForTest]: Robolectric's clock never refills their windows). */
+    internal fun forgetTraceGatesForTest() {
+        traceGate.resetForTest()
+        connectTraceGate.resetForTest()
+    }
+
     /**
      * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
      * written when the decision at this [site] changes. Never put a network name, serial or address in [text].
@@ -499,6 +505,9 @@ object AdbShell {
                 .onFailure { logReadFailureOnce(context, "ShizukuBackend.probe", it) }
                 .getOrDefault(ShizukuProbe(false, "probe failed"))
             val rawAdbd = adbdRawForReport()
+            // #391: the ledger's last known change is our own off (only mayReleaseOwnOn writes one) and the user does not want it off.
+            val ledger = WdLedger.of(context)
+            val releasedByUs = ledger.lastChangeIfKnown().let { it != null && it.value == 0 && it.by == WdActor.OURS } && ledger.wish != UserWdWish.WANTS_OFF
             val verdict = AdbdRevivalWiring.decide(
                 RevivalReads(
                     adbdRaw = rawAdbd,
@@ -514,6 +523,9 @@ object AdbShell {
                     mode = prefs.getPrivilegedMode(),
                     streak = streak,
                     autoBlocked = AutoBlocker.isBlocking(context),
+                    wdReleasedByUs = releasedByUs,
+                    wdUnknownEnableSpent = wdUnknownEnableSpent.get(),
+                    loopbackArmed = isLoopbackArmed(context),
                 ),
             )
             val decision = verdict.decision
@@ -523,9 +535,11 @@ object AdbShell {
             lastInputs = verdict.inputs
             if (shizuku.answers && AdbdState.of(rawAdbd) == AdbdState.STOPPED) {
                 // Which Shizuku answered, the mode, and what was decided: always on, so a report shows it with debug logging off (#413).
+                // N2-036: the line carries the uid; only a parsed uid 0 (root) is not a veto, an unreadable identity keeps it.
                 trace(
                     context, "shizuku-answers:${decision.reason}:${decision.revival}:${shizuku.identity}",
                     "a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " +
+                        "${ShizukuVeto.describe(shizuku.uid, shizuku.identity)}; " +
                         "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}",
                     always = true,
                 )
@@ -543,13 +557,17 @@ object AdbShell {
         streak = observeAdbd()
         // A cycle drops the recorder and restarts adbd: never during a call, never behind a connected recorder, and
         // not again soon after one that did not bring adbd back (M4, H2). Asked before AND after the settle wait.
+        var cycleDuringCall = false
         fun vetoCycle(): Boolean {
-            val blocked = AdbdCycleGuard.blockReason(
-                callInProgress = runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }
-                    .onFailure { logReadFailureOnce(context, "CallInProgressGate.isCallInProgress", it) }
-                    .getOrDefault(false),
-                recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
-            )
+            // An unreadable call state counts as a call (design §2.1): null, never false.
+            val call = runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }
+                .onFailure { logReadFailureOnce(context, "CallInProgressGate.isCallInProgress", it) }
+                .getOrNull()
+            val connected = com.baba.callvault.server.RecorderConnection.isConnected
+            // N2-010: asked only when a call (or an unreadable one) would veto; a cycle then drops nothing at all.
+            val nothing = call != false && !connected && nothingToProtectNow(context)
+            val blocked = AdbdCycleGuard.blockReason(callInProgress = call, recorderConnected = connected, nothingToProtect = nothing)
+            cycleDuringCall = blocked == null && call != false
             if (blocked != null) {
                 trace(context, "veto-guard:$blocked", "revival vetoed by guard after $reason; not cycling Wireless debugging: $blocked ($lastInputs)")
                 return true
@@ -595,13 +613,18 @@ object AdbShell {
             }
             AdbdRevival.ENABLE_WIRELESS_DEBUGGING -> {
                 trace(context, "enable:$lastReason", "revival decision ENABLE_WIRELESS_DEBUGGING after $reason; switching Wireless debugging on ($lastInputs)")
+                // #391/#262: the switch-on over an unreadable switch is written once per stop; a running adbd frees it again (observeAdbd).
+                if (lastReason == AdbdRevivalReason.USB_ON_STUCK_WD_UNKNOWN.text) wdUnknownEnableSpent.set(true)
                 val enabledOk = enableWirelessDebugging(context)
                 ourEnableWrote = enabledOk
                 trace(context, "enable-result:$enabledOk:$lastEnableGate", "revival enable result: ok=$enabledOk, enable gate=$lastEnableGate")
             }
             AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {
                 trace(context, "cycle-start", "revival cycle START after $reason: Wireless debugging reads on while adbd is stopped; switching it off and on ($lastInputs)", always = true)
-                val cycle = runWdCycle(context, WD_CYCLE_OFF_MS)
+                // N2-010: the writer's own call veto is lifted for this cycle only while a fresh look still finds nothing to protect, at each write.
+                if (cycleDuringCall) trace(context, "cycled-during-call", "cycled during a call: no recorder existed to drop (adbd stopped, no recorder answers, no local-fallback recording, no app-call session)", always = true)
+                val cycle = if (cycleDuringCall) AdbSettingsWriter.liftingCallVeto({ nothingToProtectNow(context) }) { runWdCycle(context, WD_CYCLE_OFF_MS) }
+                else runWdCycle(context, WD_CYCLE_OFF_MS)
                 cycleOffResult = cycle.offText
                 if (!cycle.proceed) {
                     trace(context, "cycle-not-started:${cycle.offText}", "revival cycle NOT started after $reason: ${cycle.offText}; Wireless debugging is left as it is ($lastInputs)", always = true)
@@ -652,6 +675,7 @@ object AdbShell {
     fun observeAdbd(): AdbdStoppedStreak {
         val state = adbdState()
         val now = SystemClock.elapsedRealtime()
+        if (state == AdbdState.RUNNING) wdUnknownEnableSpent.set(false)
         if (state == AdbdState.RUNNING) revivalBackoff.onRunningSeen(now) else revivalBackoff.onNotRunningSeen()
         return adbdStoppedTracker.observe(state, now)
     }
@@ -672,6 +696,35 @@ object AdbShell {
     }
 
     private val revivalBackoff = AdbdRevivalBackoff()
+
+    /** #391/#262: the one switch-on over an unreadable Wireless debugging was written during this stop; cleared when adbd reads running. */
+    private val wdUnknownEnableSpent = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Tests only: a fresh back-off and a fresh "one switch-on per stop" (both are process-wide). */
+    internal fun forgetRevivalStateForTest() {
+        revivalBackoff.resetForTest()
+        wdUnknownEnableSpent.set(false)
+    }
+
+    /**
+     * N2-010 (design §2.1): whether a cycle now could drop anything. Read fresh at every ask: adbd's property, the held binder, a bounded
+     * ping (never under a lock that a call start waits on: the revive lock is not one), the local-fallback lease and the app-call session.
+     */
+    internal fun nothingToProtectNow(context: Context): Boolean {
+        // A held binder is something to protect already: no ping (round 2, L3: a ping transacts, and this can run under the launcher's lock).
+        if (com.baba.callvault.server.RecorderConnection.isConnected) return false
+        val ping: RecorderReach.Ping = RecorderReach.ping()
+        // Round 4: a timeout says its bound, so it never reads like DEAD or NO_BINDER.
+        val boundMs: Long = RecorderReach.PING_CAP_MS
+        if (!ping.alive) trace(context, "ping:${ping.name}", if (ping == RecorderReach.Ping.TIMED_OUT) "recorder ping: ${ping.name} (no answer within $boundMs ms)" else "recorder ping: ${ping.name}")
+        return NothingToProtect.of(
+            adbd = adbdState(),
+            recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
+            recorderPingAlive = ping.alive,
+            localFallbackActive = com.baba.callvault.services.recording.LocalFallbackLease.shared.active,
+            voipSessionActive = runCatching { com.baba.callvault.services.recording.VoipRecordingCoordinator.isRecording }.getOrDefault(true),
+        )
+    }
 
     /** The off half of the revival cycle: whether to go on to the on half, and what to say about the write. */
     internal data class CycleOff(val proceed: Boolean, val text: String)
@@ -696,7 +749,11 @@ object AdbShell {
         if (offWaitMs > 0) Thread.sleep(offWaitMs)
         // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
         val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
-        val enabledOk = asOwnCycle { enableWirelessDebugging(context) }
+        // Round 2 (M4): the on half puts back the off this very cycle wrote, so it can drop nothing: a call that started meanwhile, or adbd
+        // reading RUNNING again, never leaves our own off standing. Only the off half is gated.
+        val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = AdbSettingsWriter.LiftWhy.ON_HALF_PUTS_BACK_OUR_OWN_OFF) {
+            asOwnCycle { enableWirelessDebugging(context) }
+        }
         if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")
         // enableWirelessDebugging records the switch as ours; it was not necessarily.
         AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
@@ -711,6 +768,8 @@ object AdbShell {
      * switched it.
      */
     internal fun cycleOffWrite(context: Context): CycleOff {
+        // Round 2 (M2): every writer checks Samsung Auto Blocker right here, not only its callers.
+        if (AutoBlocker.isBlocking(context)) return CycleOff(false, "Samsung Auto Blocker is blocking; nothing written")
         markOwnWirelessDebuggingWrite(0)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_ONLY)
         return when (result.outcome) {
@@ -1474,6 +1533,7 @@ object AdbShell {
      * write, the user is asked to switch it on and is one tap from the row.
      */
     private fun writeWirelessDebuggingOn(context: Context): SettingWriteResult {
+        if (AutoBlocker.isBlocking(context)) return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking; nothing written")
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
         if (!result.written && !result.alreadySet) {
             AppLogger.w(TAG, "Could not switch Wireless debugging on: ${result.outcome} (${result.trail})")
@@ -1669,6 +1729,10 @@ object AdbShell {
      * Marked pending before the write and confirmed only once it was written.
      */
     private fun joinToggleOffWrite(context: Context): Boolean {
+        if (AutoBlocker.isBlocking(context)) {
+            timeline(context, "Join toggle: not started, Samsung Auto Blocker is blocking")
+            return false
+        }
         markOwnWirelessDebuggingWritePending(0)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_ONLY)
         if (result.written) {
@@ -1728,6 +1792,11 @@ object AdbShell {
         if (AdbSettingsWriter.appWriteState(context) == AppWriteState.BLOCKED) {
             return SettingWriteResult(WriteOutcome.BLOCKED, null, "this build refuses the app's own write")
         }
+        // Round 2 (M2): Auto Blocker answers any switch change by turning both off; the restore waits like a call wait (the marker stays).
+        if (AutoBlocker.isBlocking(context)) {
+            timeline(context, "Join toggle: restore waits, Samsung Auto Blocker is blocking")
+            return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking")
+        }
         markOwnWirelessDebuggingWritePending(1)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1", WritePlan.RESTORE_OWN_OFF)
         if (result.written) confirmOwnWirelessDebuggingWrite(1) else unmarkOwnWirelessDebuggingWrite(1)
@@ -1753,6 +1822,11 @@ object AdbShell {
                 return RestoreEnd.USER_OFF
             }
             if (isCallInProgress(context) || waitingForWifi(context)) {
+                renewMarker(context, marker)
+                return RestoreEnd.GAVE_UP
+            }
+            if (AutoBlocker.isBlocking(context)) {
+                timeline(context, "Join toggle: restore waits, Samsung Auto Blocker is blocking")
                 renewMarker(context, marker)
                 return RestoreEnd.GAVE_UP
             }
@@ -2084,6 +2158,10 @@ object AdbShell {
         if (WirelessDebuggingReading.state(context) == WdState.OFF) return true
         if (!hasWriteSecureSettings(context)) {
             decision(context, "disable", "NO_GRANT", "Wireless debugging disable decision NO_GRANT: WRITE_SECURE_SETTINGS is not granted, so it stays as it is")
+            return false
+        }
+        if (AutoBlocker.isBlocking(context)) {
+            decision(context, "disable", "AUTO_BLOCKER", "Wireless debugging disable decision AUTO_BLOCKER: Samsung Auto Blocker is blocking, so nothing is written")
             return false
         }
         markOwnWirelessDebuggingWrite(0)

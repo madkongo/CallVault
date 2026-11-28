@@ -280,7 +280,14 @@ object SilentFailureNotifier {
             info = true,
             title = l.getString(R.string.notif_wd_off_ask_title),
             // "Nobody knows" (BabApps #434): nothing proved who switched it off, so it is not claimed to be the user's.
-            text = l.getString(if (nobodyKnows) R.string.notif_wd_off_ask_unknown_text else R.string.notif_wd_off_ask_text),
+            // Round 3 (L3): true NOW. With the recorder down, calls are not recorded until it is back on, not only "after the next restart".
+            text = l.getString(
+                when {
+                    !nobodyKnows -> R.string.notif_wd_off_ask_text
+                    !com.baba.callvault.server.RecorderConnection.isConnected -> R.string.notif_wd_off_ask_unknown_down_text
+                    else -> R.string.notif_wd_off_ask_unknown_text
+                },
+            ),
             extraActions = listOf(
                 l.getString(R.string.notif_wd_off_ask_yes) to
                     com.baba.callvault.services.recording.WirelessDebuggingActionReceiver.keepOffPendingIntent(context),
@@ -336,6 +343,23 @@ object SilentFailureNotifier {
             id = ID_AUTO_BLOCKER,
             title = l.getString(if (inferred) R.string.notif_autoblocker_maybe_title else R.string.notif_autoblocker_title),
             text = l.getString(if (inferred) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text),
+            actionLabel = l.getString(R.string.notif_autoblocker_action),
+            quietRepeat = true,
+            contentIntent = com.baba.callvault.system.AutoBlockerSettings.pendingIntent(context, ID_AUTO_BLOCKER),
+        )
+    }
+
+    /**
+     * The same notification (4740) BEFORE the block (design W1-G04 §2.3, #418): the shell reads Auto Blocker armed while the recorder still
+     * lives, or set to turn itself back on. Same button to Auto Blocker; the text names "Turn on automatically".
+     */
+    fun warnAutoBlockerArmed(context: Context): Boolean {
+        val l = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_AUTO_BLOCKER,
+            title = l.getString(R.string.notif_autoblocker_armed_title),
+            text = l.getString(R.string.notif_autoblocker_armed_text),
             actionLabel = l.getString(R.string.notif_autoblocker_action),
             quietRepeat = true,
             contentIntent = com.baba.callvault.system.AutoBlockerSettings.pendingIntent(context, ID_AUTO_BLOCKER),
