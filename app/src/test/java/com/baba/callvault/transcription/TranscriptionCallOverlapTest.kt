@@ -24,8 +24,8 @@ class TranscriptionCallOverlapTest {
 
     @Test
     fun `a call, a ring and an app call each name what the phone was doing`() {
-        assertTrue(TranscriptionCallOverlap.lineFor("a.ogg", AudioManager.MODE_IN_CALL)!!.contains("in call"))
-        assertTrue(TranscriptionCallOverlap.lineFor("a.ogg", AudioManager.MODE_RINGTONE)!!.contains("ringtone"))
-        assertTrue(TranscriptionCallOverlap.lineFor("a.ogg", AudioManager.MODE_IN_COMMUNICATION)!!.contains("app call"))
+        assertTrue(TranscriptionCallOverlap.lineFor("a.ogg", AudioManager.MODE_IN_CALL)!!.render().contains("in call"))
+        assertTrue(TranscriptionCallOverlap.lineFor("a.ogg", AudioManager.MODE_RINGTONE)!!.render().contains("ringtone"))
+        assertTrue(TranscriptionCallOverlap.lineFor("a.ogg", AudioManager.MODE_IN_COMMUNICATION)!!.render().contains("app call"))
     }
 }

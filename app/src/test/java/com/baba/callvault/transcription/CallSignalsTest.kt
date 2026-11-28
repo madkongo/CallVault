@@ -127,7 +127,7 @@ class CallSignalsTest {
         val d = decide(all)
         assertNull(d.reason)
         assertTrue(d.allUnread)
-        assertTrue(d.lines.single(), d.lines.single().startsWith("yield read unread: mode"))
+        assertTrue(d.lines.single().render(), d.lines.single().render().startsWith("yield read unread: mode"))
 
         DebugFaults.readForTest = { "tx_call_up=unread" }
         fun told() = UsbDebuggingEvents.readForReport(context).orEmpty().split("yield read unread:").size - 1
@@ -150,7 +150,7 @@ class CallSignalsTest {
         assertEquals(YieldReason.CALL, decide(mode, episode = ep, now = 1 * h + 2 * h - 1).reason)
         val past = decide(mode, episode = ep, now = 3 * h)
         assertNull(past.reason)
-        assertEquals(listOf(RunYield.LINE_MODE_2H), past.lines)
+        assertEquals(listOf(RunYield.LINE_MODE_2H), past.lines.map { it.render() })
         assertTrue(decide(mode, episode = past.episode, now = 3 * h + 1).lines.isEmpty())
         assertNull("NORMAL ends the episode", decide(signals(), episode = past.episode).episode)
         assertNull("a strong true ends it", decide(signals(mode = AudioModeRead.NOT_NORMAL, ring = true), episode = past.episode).episode)
@@ -164,7 +164,7 @@ class CallSignalsTest {
         assertEquals(YieldReason.CALL, decide(mode, episode = ep, now = 1 * h).reason)
         val past = decide(mode, episode = ep, now = 2 * h)
         assertNull("left out: judged on the readable signals, not held for 6 h", past.reason)
-        assertEquals(listOf(RunYield.LINE_MODE_2H), past.lines)
+        assertEquals(listOf(RunYield.LINE_MODE_2H), past.lines.map { it.render() })
     }
 
     @Test
@@ -177,7 +177,7 @@ class CallSignalsTest {
         ep = decide(read, episode = ep, now = 4 * h).episode!!
         val bound = decide(unread, episode = ep, now = 6 * h)
         assertNull("the hard bound", bound.reason)
-        assertEquals(listOf(RunYield.LINE_MODE_6H), bound.lines)
+        assertEquals(listOf(RunYield.LINE_MODE_6H), bound.lines.map { it.render() })
         assertNull(decide(read, episode = bound.episode, now = 7 * h).reason)
         assertTrue("the line once per episode", decide(unread, episode = bound.episode, now = 8 * h).lines.isEmpty())
     }

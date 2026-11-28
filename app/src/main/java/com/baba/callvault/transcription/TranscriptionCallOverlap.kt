@@ -9,7 +9,9 @@
 package com.baba.callvault.transcription
 
 import android.media.AudioManager
-import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * Evidence for R37, and nothing more: whether a transcription starts while a call is up.
@@ -22,15 +24,15 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 internal object TranscriptionCallOverlap {
 
     /** The always-on line for a transcription starting with the audio mode [audioMode], or null when it is normal or unknown. */
-    fun lineFor(displayName: String, audioMode: Int?): String? {
+    fun lineFor(displayName: String, audioMode: Int?): SafeLine? {
         if (audioMode == null || audioMode == AudioManager.MODE_NORMAL) return null
-        val mode = when (audioMode) {
-            AudioManager.MODE_RINGTONE -> "ringtone"
-            AudioManager.MODE_IN_CALL -> "in call"
-            AudioManager.MODE_IN_COMMUNICATION -> "in communication (app call)"
-            AudioManager.MODE_CALL_SCREENING -> "call screening"
-            else -> "mode $audioMode"
+        val name = Arg.recording(displayName)
+        return when (audioMode) {
+            AudioManager.MODE_RINGTONE -> SafeLine.of(LibraryLines.CALL_OVERLAP_RINGTONE, name)
+            AudioManager.MODE_IN_CALL -> SafeLine.of(LibraryLines.CALL_OVERLAP_IN_CALL, name)
+            AudioManager.MODE_IN_COMMUNICATION -> SafeLine.of(LibraryLines.CALL_OVERLAP_IN_COMMUNICATION, name)
+            AudioManager.MODE_CALL_SCREENING -> SafeLine.of(LibraryLines.CALL_OVERLAP_SCREENING, name)
+            else -> SafeLine.of(LibraryLines.CALL_OVERLAP_OTHER_MODE, name, Arg.status(audioMode))
         }
-        return "transcription of ${CallEndLog.safeName(displayName)} started while the phone is $mode"
     }
 }

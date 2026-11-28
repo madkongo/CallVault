@@ -70,7 +70,7 @@ class CloudTranscriberRefusalTest {
     )
 
     private fun run(audio: CloudAudio, service: FakeService, maxWav: Long = UploadFormat.SINGLE_UPLOAD_MAX_BYTES) =
-        CloudUploadRun(groq, CloudTranscriptionClient(service), "k", "he", audio, refusals, { false }, { }, { alwaysOn += it }, maxWav).run()
+        CloudUploadRun(groq, CloudTranscriptionClient(service), "k", "he", audio, refusals, { false }, { }, { alwaysOn += it.render() }, maxWav).run()
 
     private fun rejected(block: () -> Unit): CloudError {
         try {

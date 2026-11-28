@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -17,6 +15,8 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * G10 §2.2 step 1b (r2 M5): one read of the transcript database before any `mark(RUNNING)`, model load or decode.
@@ -34,19 +34,15 @@ object RunPreCheck {
 
     sealed interface Result
     data class Proceed(val current: TranscriptEntry?) : Result
-    data class Blocked(val line: String, val tellUser: Boolean) : Result
+    data class Blocked(val template: LibraryLines, val tellUser: Boolean) : Result
     /** [rowExists] is whether a row is known to exist: only then is it marked QUEUED, so no row is ever created for a name. */
     data class StoreUnread(val rowExists: Boolean) : Result
 
-    const val LINE_UNCONFIRMED = "transcription not run: could not confirm the text was not deleted; tap again"
-    const val LINE_DELETED = "transcription not run: text deleted after request"
-    const val LINE_STORE_UNREAD = "transcription not run: store unreadable"
-    const val LINE_USER_DELETED = "transcription not run: the user deleted this transcript; only a tap transcribes it again"
     const val STORE_UNREAD_REASON = "could not read the transcript store"
 
     suspend fun check(context: Context, token: RunToken, dao: () -> TranscriptDao): Result {
         // A tap is told (it can be tapped again); a sweep's own unreadable pick retries silently (r2 L1g).
-        if (token.requestSeqUnread && token.kind != RunKind.SWEEP) return Blocked(LINE_UNCONFIRMED, tellUser = true)
+        if (token.requestSeqUnread && token.kind != RunKind.SWEEP) return Blocked(LibraryLines.RUN_NOT_RUN_UNCONFIRMED, tellUser = true)
         if (!TranscriptDatabase.exists(context)) return Proceed(null)
         val current = try {
             dao().findTranscript(token.name)
@@ -66,12 +62,12 @@ object RunPreCheck {
                 return StoreUnread(rowExists = current != null)
             }
             if (deleted != null) {
-                CallEndLog.record(context, LINE_USER_DELETED)
-                return Blocked(LINE_USER_DELETED, tellUser = false)
+                CallEndLog.record(context, SafeLine.of(LibraryLines.RUN_NOT_RUN_USER_DELETED))
+                return Blocked(LibraryLines.RUN_NOT_RUN_USER_DELETED, tellUser = false)
             }
         }
         return when (val stamp = DeleteStamps.newestId(context, token.name, DeleteStamps.Kind.TRANSCRIPT)) {
-            is DeleteStamps.Read -> if (stamp.id > token.requestSeq) Blocked(LINE_DELETED, tellUser = false) else Proceed(current)
+            is DeleteStamps.Read -> if (stamp.id > token.requestSeq) Blocked(LibraryLines.RUN_NOT_RUN_DELETED_AFTER_REQUEST, tellUser = false) else Proceed(current)
             DeleteStamps.None -> Proceed(current)
             DeleteStamps.Unread -> StoreUnread(rowExists = current != null)
         }

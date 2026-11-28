@@ -6,15 +6,18 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.services.recording.CallActivity
 import com.baba.callvault.services.recording.CallActivity.AudioModeRead
 import com.baba.callvault.services.recording.CallActivity.CallSignals
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * A call hold kept for over an hour is verified with a fresh [CallActivity.readDetailed] (G10-C r2, r1 general M3): this app
@@ -74,15 +77,15 @@ internal object StaleCallSignal {
         if (phone.isNotEmpty() || on.isEmpty()) {
             val told = record.toldAtMs
             if (told == null || nowMs - told >= TELL_EVERY_MS) {
-                val shown = phone.ifEmpty { setOf("none") }.joinToString(",")
-                CallEndLog.record(context, "transcription still held: CALL for ${age / HOUR_MS} h (signals: $shown)")
+                val shown = Arg.list(phone.ifEmpty { setOf("none") }.map { LibraryWords.signal(it) }, ListSep.COMMA_TIGHT)
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_STILL_HELD_CALL, Arg.count((age / HOUR_MS).toInt()), shown))
                 TranscriptionParking.park(context, record.copy(toldAtMs = nowMs))
             }
             return false
         }
         RunYield.EpisodeStore.addStale(context, on)
-        val stuck = on.joinToString(",")
-        CallEndLog.record(context, "transcription hold released: call signal $stuck on for ${age / HOUR_MS} h with no call on the phone")
+        val stuck = Arg.list(on.map { LibraryWords.signal(it) }, ListSep.COMMA_TIGHT)
+        CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_RELEASED_STALE, stuck, Arg.count((age / HOUR_MS).toInt())))
         return true
     }
 }

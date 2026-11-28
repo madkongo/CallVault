@@ -42,7 +42,7 @@ class WhisperResultTest {
     fun `a VAD failure is retried once without VAD and the transcript survives`() {
         val seen = mutableListOf<String?>()
         val logs = mutableListOf<String>()
-        val used = WhisperResult.runPass("vad.bin", { false }, 1, 2, { logs += it }) { vad ->
+        val used = WhisperResult.runPass("vad.bin", { false }, 1, 2, { logs += it.render() }) { vad ->
             seen += vad
             if (vad != null) -1 else 0
         }

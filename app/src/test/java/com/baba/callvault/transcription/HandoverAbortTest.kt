@@ -84,7 +84,7 @@ class HandoverAbortTest {
         whisper.flag = true // set by nobody this run asked
         val lines = mutableListOf<String>()
 
-        val aborted = EngineAbortCheck.isInterrupted(token, EngineRuns.whisper, lines::add)
+        val aborted = EngineAbortCheck.isInterrupted(token, EngineRuns.whisper) { lines.add(it.render()) }
 
         assertTrue(aborted)
         assertEquals(Interrupt.SystemStop(EngineAbortCheck.SPURIOUS_ABORT), token.interrupt)

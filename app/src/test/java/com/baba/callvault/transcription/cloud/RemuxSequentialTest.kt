@@ -56,7 +56,7 @@ class RemuxSequentialTest {
         val service = FakeService { _, _ -> CloudUploadKit.ok() }
         val alwaysOn = mutableListOf<String>()
         CloudUploadRun(
-            groq, CloudTranscriptionClient(service), "k", null, audio, ContainerRefusals(prefs), { false }, { }, { alwaysOn += it },
+            groq, CloudTranscriptionClient(service), "k", null, audio, ContainerRefusals(prefs), { false }, { }, { alwaysOn += it.render() },
         ).run()
 
         assertEquals(listOf("remuxSequential"), audio.calls)

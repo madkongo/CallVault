@@ -6,9 +6,9 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
+
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /**
  * The on-device seekable walk with resume (G10 §4.4): every pass is decoded, so the speaker labeller hears the whole call
@@ -52,7 +52,7 @@ internal class PassResume(
                     resumed = index + 1
                     continue
                 }
-                session?.discard("actual start")
+                session?.discard(LibraryLines.PASS_DISCARDED_ACTUAL_START)
                 stored = emptyList()
                 resumed = 0
                 all.clear()
@@ -137,7 +137,7 @@ internal class SequentialResume(
                         all += kept.segments
                         resumed = window.index + 1
                     } else {
-                        session?.discard("actual start")
+                        session?.discard(LibraryLines.PASS_DISCARDED_ACTUAL_START)
                         stored = emptyList()
                         resumed = 0
                         doubtAt = window.index

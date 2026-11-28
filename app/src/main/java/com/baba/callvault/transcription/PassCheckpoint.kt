@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -17,7 +15,8 @@ import android.provider.OpenableColumns
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -69,7 +68,6 @@ internal object PassCheckpoint {
     /** A temp older than this is a writer that died (a write takes milliseconds). */
     private const val STALE_TEMP_MS = 60L * 60 * 1000
 
-    const val LINE_DISCARDED = "pass checkpoint discarded"
 
     /**
      * How far a segment may end past its pass end (G10-C r2): whisper and the services can stamp the last word of any slice
@@ -156,13 +154,13 @@ internal object PassCheckpoint {
     }
 
     /** One run's checkpoint file. Not thread-safe: one run writes it, pass after pass. */
-    class Session @LegacyAlwaysOnLine internal constructor(
+    class Session internal constructor(
         private val file: File,
         val key: String,
         private val tokenId: Long,
         /** True once its recording's checkpoints were deleted after this session opened: it then never writes again. */
         private val deletedSinceOpen: () -> Boolean,
-        private val alwaysOn: (String) -> Unit,
+        private val alwaysOn: (SafeLine) -> Unit,
     ) {
         private val written = mutableListOf<Pass>()
 
@@ -177,8 +175,8 @@ internal object PassCheckpoint {
                 AppLogger.w(TAG, "A checkpoint could not be read (${it.javaClass.simpleName}); starting at pass 1")
                 return emptyList()
             }
-            val passes = runCatching { parse(text) }.getOrElse { return discard("unreadable") }
-                ?: return discard("schema or key")
+            val passes = runCatching { parse(text) }.getOrElse { return discard(LibraryLines.PASS_DISCARDED_UNREADABLE) }
+                ?: return discard(LibraryLines.PASS_DISCARDED_SCHEMA_OR_KEY)
             val reason = invalid(passes, plan, cloud)
             if (reason != null) return discard(reason)
             // Within the tolerance a segment end is clamped to its pass end (never below its own start).
@@ -211,24 +209,23 @@ internal object PassCheckpoint {
         }
 
         /** Why [passes] cannot be trusted against [plan], or null. */
-        private fun invalid(passes: List<Pass>, plan: Plan, cloud: Boolean): String? {
-            if (passes.map { it.index } != passes.indices.toList()) return "indices"
-            if (plan is Plan.Seekable && passes.size > plan.chunks.size) return "plan size"
+        private fun invalid(passes: List<Pass>, plan: Plan, cloud: Boolean): LibraryLines? {
+            if (passes.map { it.index } != passes.indices.toList()) return LibraryLines.PASS_DISCARDED_INDICES
+            if (plan is Plan.Seekable && passes.size > plan.chunks.size) return LibraryLines.PASS_DISCARDED_PLAN_SIZE
             for (pass in passes) {
-                if (pass.plannedFromMs != plan.plannedFromMs(pass.index)) return "planned start"
-                if (cloud && pass.actualFromMs !in (pass.plannedFromMs - SEEK_SLOP_MS)..pass.plannedFromMs) return "actual start"
+                if (pass.plannedFromMs != plan.plannedFromMs(pass.index)) return LibraryLines.PASS_DISCARDED_PLANNED_START
+                if (cloud && pass.actualFromMs !in (pass.plannedFromMs - SEEK_SLOP_MS)..pass.plannedFromMs) return LibraryLines.PASS_DISCARDED_ACTUAL_START
                 val end = plan.passEndMs(pass.index, isLast(plan, pass.index, passes.lastIndex)) + END_TOLERANCE_MS
-                if (pass.segments.any { it.startMs < pass.actualFromMs || it.endMs > end }) return "segment range"
+                if (pass.segments.any { it.startMs < pass.actualFromMs || it.endMs > end }) return LibraryLines.PASS_DISCARDED_SEGMENT_RANGE
             }
             return null
         }
 
         /** Drops the file (any doubt): the run starts at pass 0. Returns the empty list it now resumes from. */
-        @LegacyAlwaysOnLine
-        fun discard(reason: String): List<Pass> {
+        fun discard(reason: LibraryLines): List<Pass> {
             written.clear()
             runCatching { file.delete() }
-            alwaysOn("$LINE_DISCARDED ($reason)")
+            alwaysOn(SafeLine.of(reason))
             return emptyList()
         }
 

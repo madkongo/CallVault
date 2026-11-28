@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -23,6 +21,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.delay
 
 /**
@@ -121,7 +122,7 @@ object RunStore {
 
     /** Runs the verify after a [Stored] and acts on it. */
     suspend fun verify(context: Context, token: RunToken, stored: Stored): Outcome {
-        val safe = CallEndLog.safeName(token.name)
+        val safe = Arg.recording(token.name)
         val verdict = verdict(
             token,
             contains = { RecordingCatalog.contains(context, token.name) },
@@ -132,17 +133,17 @@ object RunStore {
             Verdict.KEEP -> {
                 clearMark(context, token.name, token.runId)
                 if (token.interrupt == Interrupt.UserStop) {
-                    CallEndLog.record(context, "transcription stop came after the store; result kept ($safe)")
+                    CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_STOP_AFTER_STORE, safe))
                 }
                 Outcome.KEPT
             }
             Verdict.KEEP_PENDING -> {
-                CallEndLog.record(context, "transcription verify pending: recording not confirmed ($safe)")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_PENDING_UNCONFIRMED, safe))
                 Outcome.PENDING
             }
             Verdict.UNDO -> {
                 undo(context, token.name, token.runId, stored.updatedAt)
-                CallEndLog.record(context, "transcription: result discarded, ${deletedWhat(token.interrupt)} ($safe)")
+                CallEndLog.record(context, SafeLine.of(deletedWhat(token.interrupt), safe))
                 Outcome.UNDONE
             }
             Verdict.PARK -> {
@@ -152,8 +153,8 @@ object RunStore {
         }
     }
 
-    private fun deletedWhat(stop: Interrupt?): String =
-        if (stop is Interrupt.Delete && stop.scope == Interrupt.Delete.Scope.TEXT) "text deleted" else "recording deleted"
+    private fun deletedWhat(stop: Interrupt?): LibraryLines =
+        if (stop is Interrupt.Delete && stop.scope == Interrupt.Delete.Scope.TEXT) LibraryLines.VERIFY_DISCARDED_TEXT else LibraryLines.VERIFY_DISCARDED_RECORDING
 
     /** Moves the run's rows into the forgotten record's key; false (kept, pending) when the move did not happen. */
     private suspend fun park(context: Context, name: String, runId: Long, updatedAt: Long, key: String): Boolean {
@@ -163,13 +164,13 @@ object RunStore {
             return true
         }
         val moved = runCatchingSuspend { com.baba.callvault.data.transcripts.TranscriptRekey.rename(context, name, key) }.getOrDefault(false)
-        val safe = CallEndLog.safeName(name)
+        val safe = Arg.recording(name)
         if (!moved) {
-            CallEndLog.record(context, "transcription verify pending: could not set the text aside with its forgotten file ($safe)")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_PENDING_NOT_SET_ASIDE, safe))
             return false
         }
         clearMark(context, name, runId)
-        CallEndLog.record(context, "transcription set aside with its forgotten file ($safe)")
+        CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_SET_ASIDE, safe))
         return true
     }
 
@@ -212,18 +213,18 @@ object RunStore {
         if (!TranscriptDatabase.exists(context)) return 0
         val marks = runCatchingSuspend { TranscriptDatabase.get(context).verifyPendingDao().all() }.getOrElse {
             AppLogger.w(TAG, "verify marks unreadable: ${it.javaClass.simpleName}")
-            CallEndLog.record(context, "transcription verify settle: marks unreadable; kept for the next start")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_SETTLE_MARKS_UNREADABLE))
             return 0
         }
         var settled = 0
         for (mark in marks) {
             val name = mark.displayName
-            val safe = CallEndLog.safeName(name)
+            val safe = Arg.recording(name)
             val stamp = DeleteStamps.newestId(context, name, DeleteStamps.Kind.TRANSCRIPT)
             when {
                 stamp is DeleteStamps.Read && stamp.id > mark.requestSeq -> {
                     undo(context, name, mark.runId, mark.updatedAt)
-                    CallEndLog.record(context, "transcription: result discarded at settle, text deleted ($safe)")
+                    CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_SETTLE_DISCARDED, safe))
                     settled++
                 }
                 stamp !is DeleteStamps.Unread && (contains(name) == true || hiddenPart(name)) -> {
@@ -235,7 +236,7 @@ object RunStore {
                 stamp !is DeleteStamps.Unread && forgottenKey(name, mark.updatedAt) != null -> {
                     if (park(context, name, mark.runId, mark.updatedAt, forgottenKey(name, mark.updatedAt)!!)) settled++
                 }
-                else -> CallEndLog.record(context, "transcription verify pending: still not confirmed ($safe)")
+                else -> CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_SETTLE_STILL_PENDING, safe))
             }
         }
         return settled

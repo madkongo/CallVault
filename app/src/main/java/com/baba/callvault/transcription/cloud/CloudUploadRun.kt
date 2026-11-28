@@ -6,17 +6,18 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription.cloud
 
 import android.media.MediaMuxer
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.transcription.ChunkPlan
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.cloud.FormatRefusal.Reading
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -34,7 +35,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * than one WAV probe per recording, none over [wavProbeMaxBytes], and none again this session for a service whose probe
  * was refused ([WavProbeVerdicts]). A real failure (429, 5xx, network) stays a retry: it is thrown as it came.
  */
-internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
+internal class CloudUploadRun(
     private val endpoint: CloudEndpoint,
     private val client: CloudTranscriptionClient,
     private val key: String,
@@ -44,7 +45,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
     private val stop: () -> Boolean,
     private val onProgress: (Int) -> Unit,
     /** The always-on log (CallEndLog): sizes, statuses and our own token words only. */
-    private val alwaysOn: (String) -> Unit,
+    private val alwaysOn: (SafeLine) -> Unit,
     /** 📐 A 5 min 30 s WAV pass is ≈ 10.5 MB; over this the probe is not sent. */
     private val wavProbeMaxBytes: Long = UploadFormat.SINGLE_UPLOAD_MAX_BYTES,
     /** The run's finished passes (G10-C §4.4); null when none may be kept (a clip, or a key field unreadable). */
@@ -86,7 +87,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
                 refusals.check(endpoint) == ContainerRefusals.Mark.RECHECK_DUE
             ) {
                 refusals.markRefused(endpoint)
-                alwaysOn("cloud container: recheck inconclusive (status=${e.httpStatus ?: 0}), mark kept a day")
+                alwaysOn(SafeLine.of(LibraryLines.CLOUD_CONTAINER_RECHECK_INCONCLUSIVE, Arg.status(e.httpStatus ?: 0)))
             }
             throw e
         }
@@ -121,12 +122,12 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
                 val reading = if (e.kind == CloudError.Kind.TOO_LARGE) Reading.NONE else e.containerReading ?: throw e
                 when (reading) {
                     Reading.FORMAT -> {
-                        containerLine("FORMAT", e)
+                        containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_FORMAT), e)
                         refusals.markRefused(endpoint)
                         return wavPasses()
                     }
                     Reading.OTHER -> {
-                        containerLine("OTHER", e)
+                        containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_OTHER), e)
                         throw e
                     }
                     Reading.NONE -> {
@@ -155,12 +156,12 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
         val reading = e.containerReading ?: throw e
         return when (reading) {
             Reading.FORMAT -> {
-                containerLine("FORMAT", e)
+                containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_FORMAT), e)
                 refusals.markRefused(endpoint)
                 AfterRefusal.WAV_FROM_HERE
             }
             Reading.OTHER -> {
-                containerLine("OTHER", e)
+                containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_OTHER), e)
                 throw e
             }
             // Pass 1 is the first container request (after a NONE on the whole upload, or as the run's first request).
@@ -168,7 +169,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
                 AfterRefusal.PROBE_WAV_PASS_ONE
             } else {
                 // Earlier passes were accepted, so the container is not refused: REJECTED, no mark, no WAV.
-                containerLine("NONE→rejected at pass ${index + 1}", e)
+                containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_NONE_REJECTED_AT, Arg.count(index + 1)), e)
                 throw e
             }
         }
@@ -177,7 +178,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
     /** The first container pass was accepted: the container works here (clears an old mark). */
     private fun firstPassAccepted(wholeNone: CloudError?) {
         refusals.noteContainerWorked(endpoint)
-        wholeNone?.let { containerLine("NONE→passes ok", it) }
+        wholeNone?.let { containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_NONE_PASSES_OK), it) }
     }
 
     /** Passes of five minutes with a [CloudSeam.CLOUD_OVERLAP_MS] run-up, each remuxed (no decode); a resume starts at [from]. */
@@ -207,7 +208,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
                 throw e
             } catch (e: Exception) {
                 // The cut itself failed on the phone (a muxer error): nothing about the service, so no mark.
-                cutFailed(e.javaClass.simpleName)
+                cutFailed(Arg.cls(e))
                 return seekableWav(plan, from = index, passes)
             }
             if (index == 0) firstPassAccepted(wholeNone)
@@ -256,7 +257,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
             SequentialRemux.Outcome.Stopped -> return emptyList()
             is SequentialRemux.Outcome.Refused -> {
                 // The cut failed on the phone, which says nothing about the service: no mark, and the decode still works.
-                cutFailed(outcome.reason)
+                cutFailed(LibraryWords.className(outcome.reason))
                 return sequentialWav(mutableListOf(), from = 0)
             }
         }
@@ -369,7 +370,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
     private fun ensureProbeAllowed(refusal: CloudError) {
         if (probed) throw refusal
         if (WavProbeVerdicts.isRefused(verdictKey)) {
-            containerLine("NONE→wav-probe 400 (rejected, this session)", refusal)
+            containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_WAV_PROBE_SESSION), refusal)
             throw CloudError.refusedBothFormats(endpoint.label, refusal.httpStatus)
         }
     }
@@ -378,7 +379,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
     private fun probeWav(refusal: CloudError, samples: FloatArray, label: String): List<TranscriptSegment> {
         val wavBytes = WavEncoder.HEADER_BYTES + samples.size.toLong() * WAV_BYTES_PER_SAMPLE
         if (wavBytes > wavProbeMaxBytes) {
-            containerLine("NONE→wav-probe too large (rejected)", refusal)
+            containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_WAV_PROBE_TOO_LARGE), refusal)
             throw CloudError.refusedNoWavTried(endpoint.label, refusal.httpStatus)
         }
         probed = true
@@ -392,12 +393,12 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
             // on WAV too means the audio itself was refused.
             if (e.containerReading == null || e.containerReading == Reading.OTHER) throw e
             WavProbeVerdicts.noteRefused(verdictKey)
-            containerLine("NONE→wav-probe 400 (rejected)", refusal)
+            containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_WAV_PROBE_REJECTED), refusal)
             throw CloudError.refusedBothFormats(endpoint.label, e.httpStatus)
         }
         // WAV was taken where the container was not: the container is what the service refused.
         refusals.markRefused(endpoint)
-        containerLine("NONE→wav-probe ok (marked)", refusal)
+        containerLine(SafeLine.of(LibraryLines.CLOUD_OUTCOME_WAV_PROBE_OK), refusal)
         return segments
     }
 
@@ -415,18 +416,18 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
         }
 
     /** A cut on the phone failed, so WAV goes instead (≈ 11x the data): told in the always-on log (G10E-R1-G-L1). */
-    @LegacyAlwaysOnLine
-    private fun cutFailed(reason: String) {
-        AppLogger.w(TAG, "Could not cut the recording for upload ($reason); sending WAV passes")
-        alwaysOn("cloud container: cut failed ($reason) → wav passes")
+    private fun cutFailed(reason: Arg) {
+        AppLogger.w(TAG, "Could not cut the recording for upload (${reason.render()}); sending WAV passes")
+        alwaysOn(SafeLine.of(LibraryLines.CLOUD_CONTAINER_CUT_FAILED, reason))
     }
 
     /** The always-on `cloud container:` line (App. C): statuses, sizes and our own token word, never the body or a name. */
-    @LegacyAlwaysOnLine
-    private fun containerLine(outcome: String, refusal: CloudError) {
+    private fun containerLine(outcome: SafeLine, refusal: CloudError) {
         alwaysOn(
-            "cloud container: $outcome (status=${refusal.httpStatus ?: 0}, body=${refusal.bodyBytes} bytes, " +
-                "token=${refusal.refusal.token ?: "none"})",
+            SafeLine.of(
+                LibraryLines.CLOUD_CONTAINER_LINE, Arg.line(outcome), Arg.status(refusal.httpStatus ?: 0),
+                Arg.bytes(refusal.bodyBytes.toLong()), LibraryWords.refusalToken(refusal.refusal.token),
+            ),
         )
     }
 
@@ -462,7 +463,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
         val store = checkpoints ?: return null
         // A whole upload that finished: nothing is sent again.
         store.session(CloudPassStore.WHOLE)?.load(wholePlan(), cloud = true)?.singleOrNull()?.let { whole ->
-            alwaysOn("cloud resume: whole upload kept, mode=${CloudPassStore.WHOLE}")
+            alwaysOn(SafeLine.of(LibraryLines.CLOUD_RESUME_WHOLE, LibraryWords.passMode(CloudPassStore.WHOLE)))
             return whole.segments
         }
         val declared = audio.length.declared
@@ -474,7 +475,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
             .maxByOrNull { it.second.size } ?: return null
         val remuxAs = UploadFormat.forRemuxedCodec(audio.probe.trackMime)
         if (mode == CloudPassStore.CONTAINER && remuxAs == null) return null
-        alwaysOn("cloud resume: ${done.size} finished pass(es) kept, mode=$mode")
+        alwaysOn(SafeLine.of(LibraryLines.CLOUD_RESUME_PASSES, Arg.count(done.size), LibraryWords.passMode(mode)))
         AppLogger.i(TAG, "${endpoint.label}: resuming at pass ${done.size + 1} from a checkpoint ($mode)")
         if (!declared && mode == CloudPassStore.CONTAINER) return sequentialContainer(requireNotNull(remuxAs), wholeNone = null, resumedPasses = done)
         if (!declared) {
@@ -498,7 +499,7 @@ internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
         val joined = CloudSeam.joinCounted(passes)
         if (passes.size > 1) {
             if (joined.agreed < joined.total) AppLogger.i(TAG, "seam: midpoint fallback (${joined.total - joined.agreed} of ${joined.total})")
-            alwaysOn("cloud passes: passes=${passes.size} seams=${joined.agreed}/${joined.total}")
+            alwaysOn(SafeLine.of(LibraryLines.CLOUD_PASSES, Arg.count(passes.size), Arg.count(joined.agreed), Arg.count(joined.total)))
         }
         return joined.segments
     }

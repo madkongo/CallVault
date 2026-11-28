@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -17,6 +15,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.UUID
 
 /**
@@ -105,11 +106,11 @@ internal object LegacyTranscriptionWork {
         }
         val summary = summaries.count { !it.state.isFinished && it.tags.none { tag -> tag.startsWith("cv_summary_all") } }
         val line = if (tapIds.size + afterCall + summary > 0) {
-            "legacy transcription work found: ${tapIds.size} tap, $afterCall after-call, $summary summary".also {
+            SafeLine.of(LibraryLines.LEGACY_WORK_FOUND, Arg.count(tapIds.size), Arg.count(afterCall), Arg.count(summary)).also {
                 CallEndLog.record(context, it)
             }
         } else null
         prefs.edit().putInt(KEY_CHECKED, version).commit()
-        return line
+        return line?.render()
     }
 }

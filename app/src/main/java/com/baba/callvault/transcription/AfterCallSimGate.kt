@@ -6,22 +6,25 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.Context
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.data.calls.CallSim
 import com.baba.callvault.data.calls.SimCard
 import com.baba.callvault.data.calls.SimCards
 import com.baba.callvault.data.calls.SimChoice
 import com.baba.callvault.data.calls.SimHit
+import com.baba.callvault.data.calls.SimId
 import com.baba.callvault.data.calls.SimLabels
 import com.baba.callvault.data.calls.SimMatch
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.delay
 
 /**
@@ -143,11 +146,11 @@ object AfterCallSimGate {
     private suspend fun supersededOutcome(context: Context, displayName: String): Outcome? {
         val superseded = sources.supersededNames(context)
         if (superseded == null) {
-            com.baba.callvault.system.diagnostics.CallEndLog.record(context, "after-call run: superseded originals unreadable; transcribing")
+            com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(LibraryLines.AFTER_CALL_SUPERSEDED_UNREADABLE))
             return null
         }
         if (displayName !in superseded) return null
-        com.baba.callvault.system.diagnostics.CallEndLog.record(context, "after-call run skipped: a merged-away original is not transcribed on its own")
+        com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(LibraryLines.AFTER_CALL_SKIPPED_SUPERSEDED))
         return Outcome(Verdict.SUPERSEDED, Reason.SUPERSEDED)
     }
 
@@ -207,6 +210,16 @@ object AfterCallSimGate {
     private const val MATCH_MS = 3_000L
     private const val RING_WINDOW_MS = 120_000L
 
+    /** [SimChoice.logKey] as a typed argument: `all`, `icc`, or the subscription or slot number (an ICCID is never written). */
+    private fun choiceKeyArg(choice: SimChoice): Arg = when (choice) {
+        SimChoice.All -> LibraryWords.word(LibraryLines.SIMKEY_ALL)
+        is SimChoice.Only -> when (val id = choice.id) {
+            is SimId.Icc -> LibraryWords.word(LibraryLines.SIMKEY_ICC)
+            is SimId.Sub -> Arg.line(SafeLine.of(LibraryLines.SIMKEY_SUB, Arg.id(id.value.toLong())))
+            is SimId.Slot -> Arg.line(SafeLine.of(LibraryLines.SIMKEY_SLOT, Arg.count(id.value)))
+        }
+    }
+
     private fun log(context: Context, outcome: Outcome, choice: SimChoice, cardCount: Int) {
         val key = choice.logKey()
         val line = when (outcome.reason) {
@@ -225,7 +238,7 @@ object AfterCallSimGate {
         }
         AppLogger.i(TAG, line)
         // Every verdict on the always-on log (§3.8.3): a code and the choice key, never a name or number.
-        com.baba.callvault.system.diagnostics.CallEndLog.record(context, "after-call SIM: ${outcome.reason} (choice=$key)")
+        com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(LibraryLines.AFTER_CALL_SIM, Arg.code(outcome.reason), choiceKeyArg(choice)))
     }
 
     internal fun chosenAbsent(choice: SimChoice, installed: List<SimCard>): Boolean =

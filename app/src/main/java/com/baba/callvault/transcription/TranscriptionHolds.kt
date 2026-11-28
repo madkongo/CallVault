@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.transcription
 
 import android.content.BroadcastReceiver
@@ -26,6 +24,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.TranscriptionParking.HoldReason
 import com.baba.callvault.transcription.TranscriptionParking.Parked
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -89,7 +90,7 @@ internal object TranscriptionHolds {
         }.onFailure {
             AppLogger.w(TAG, "A held run could not be recorded in full: ${it.javaClass.simpleName}")
             // The record may be written with its release not armed (r1 L3): the app start re-arms what a record holds.
-            CallEndLog.record(app, "transcription hold not fully recorded: ${CallEndLog.describe(it)}")
+            CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HOLD_NOT_FULLY_RECORDED, Arg.failure(it)))
         }
     }
 
@@ -195,7 +196,7 @@ internal object TranscriptionHolds {
                     AppLogger.w(TAG, "A held run could not be queued again: ${it.javaClass.simpleName}")
                 }.isSuccess) released++
         }
-        if (released > 0) CallEndLog.record(app, "transcription held runs released: $released ($trigger)")
+        if (released > 0) CallEndLog.record(app, SafeLine.of(LibraryLines.TRANSCRIPTION_HELD_RUNS_RELEASED, Arg.count(released), Arg.code(trigger)))
         rearm(app)
         return released
     }
