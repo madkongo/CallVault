@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Veriler geri getirilemedi. Hiçbir şey silinmedi. Nedenini görebilmemiz için bir rapor gönderin.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Kitaplık dosyalarını olduğu gibi bıraktı. Yazıya dökme ve Drive kopyaları bu çözülene kadar bekler. Hiçbir şey silinmedi. Ne yapılacağını görmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">CallVault\'u şimdi yeniden başlat</string>
+    <string name="aside_restart_body">CallVault kapanır ve kendiliğinden yeniden açılır, veriler de açılışta geri gelir. Bu birkaç saniye sürer. Yeniden açılmazsa kendiniz açın.</string>
+    <string name="aside_restart_wait_call">Önce aramayı bitirin.</string>
+    <string name="aside_restart_wait_recording">Bir kayıt hâlâ kaydediliyor veya kopyalanıyor. Bitene kadar bekleyin.</string>
+    <string name="aside_restart_wait_unknown">CallVault şu anda bir arama ya da kayıt olup olmadığını denetleyemiyor, bu yüzden yeniden başlamıyor. Veriler CallVault bir sonraki açılışında geri gelir.</string>
+    <string name="aside_restart_failed">CallVault yeniden başlatmayı hazırlayamadı, bu yüzden çalışmaya devam ediyor. Veriler CallVault bir sonraki açılışında geri gelir.</string>
 </resources>

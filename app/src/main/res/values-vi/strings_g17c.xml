@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Không thể lấy lại dữ liệu. Không có gì bị xóa. Hãy gửi báo cáo để chúng tôi xem lý do.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Ứng dụng giữ nguyên các tệp thư viện. Việc chép lời và sao chép lên Drive sẽ chờ đến khi vấn đề được giải quyết. Không có gì bị xóa. Chạm để xem cần làm gì.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Khởi động lại CallVault ngay</string>
+    <string name="aside_restart_body">CallVault sẽ đóng và tự mở lại, dữ liệu sẽ trở lại khi khởi động. Việc này mất vài giây. Nếu ứng dụng không tự mở lại, hãy tự mở nó.</string>
+    <string name="aside_restart_wait_call">Hãy kết thúc cuộc gọi trước.</string>
+    <string name="aside_restart_wait_recording">Một bản ghi âm vẫn đang được lưu hoặc sao chép. Hãy đợi đến khi xong.</string>
+    <string name="aside_restart_wait_unknown">CallVault hiện không thể kiểm tra có cuộc gọi hay bản ghi âm nào không, nên sẽ không khởi động lại. Dữ liệu sẽ trở lại vào lần tới CallVault khởi động.</string>
+    <string name="aside_restart_failed">CallVault không thể chuẩn bị việc khởi động lại, nên vẫn tiếp tục chạy. Dữ liệu sẽ trở lại vào lần tới CallVault khởi động.</string>
 </resources>

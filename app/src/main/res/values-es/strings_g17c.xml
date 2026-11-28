@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">No se pudieron recuperar los datos. No se ha borrado nada. Envía un informe para que veamos por qué.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Dejó los archivos de su biblioteca tal como están. La transcripción y las copias en Drive esperan hasta que se resuelva. No se borró nada. Toca para ver qué hacer.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Reiniciar CallVault ahora</string>
+    <string name="aside_restart_body">CallVault se cierra y se vuelve a abrir solo, y los datos vuelven al iniciarse. Tarda unos segundos. Si no se vuelve a abrir, ábrelo tú.</string>
+    <string name="aside_restart_wait_call">Termina primero la llamada.</string>
+    <string name="aside_restart_wait_recording">Todavía se está guardando o copiando una grabación. Espera a que termine.</string>
+    <string name="aside_restart_wait_unknown">CallVault no puede comprobar ahora si hay una llamada o una grabación, así que no se reinicia. Los datos vuelven la próxima vez que se inicie CallVault.</string>
+    <string name="aside_restart_failed">CallVault no pudo preparar su reinicio, así que sigue funcionando. Los datos vuelven la próxima vez que se inicie CallVault.</string>
 </resources>

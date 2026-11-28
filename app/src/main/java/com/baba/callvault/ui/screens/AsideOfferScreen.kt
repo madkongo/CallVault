@@ -27,6 +27,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,14 +40,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.data.DataRestore
+import com.baba.callvault.data.RestoreRestart
 import com.baba.callvault.data.SchemaGuard
 import com.baba.callvault.ui.common.NewerDataGate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * The restore path's card (G17-C r2): data put aside earlier that this build can read, one "Bring back the data put aside on <date>"
  * per set, with what that set holds. When a set was put aside because Android reported it damaged, the card says so first (r2 M1:
  * never a silent new empty library). Bringing one back first puts the library in use aside (the confirm says so), so nothing is
  * deleted. The confirm is pinned to the set it was opened for (Q9). "Not now" hides the offer until the next app version.
+ *
+ * r3: when a restore waits for the next start ([NewerDataGate.State.Offer.staged]), the card says so and offers "Restart CallVault
+ * now", enabled only while [RestoreRestart] reads the phone idle (read again every [READINESS_REFRESH_MS] while the card shows),
+ * and otherwise says why it waits. Without the tap the restore still comes at the next start.
  */
 @Composable
 fun AsideOfferScreen(
@@ -55,8 +64,19 @@ fun AsideOfferScreen(
     onBringBack: (DataRestore.Offer) -> Unit,
     onNotNow: () -> Unit,
     onSendReport: () -> Unit,
+    readReadiness: suspend () -> RestoreRestart.Readiness = { RestoreRestart.Readiness.Waiting(RestoreRestart.Wait.CANT_CHECK) },
+    onRestart: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    var readiness by remember { mutableStateOf<RestoreRestart.Readiness?>(null) }
+    if (state.staged.isNotEmpty()) {
+        LaunchedEffect(state.staged) {
+            while (isActive) {
+                readiness = readReadiness()
+                delay(READINESS_REFRESH_MS)
+            }
+        }
+    }
     var confirmingBase by rememberSaveable { mutableStateOf<String?>(null) }
     val dateOf: (DataRestore.Offer) -> String = { offer ->
         offer.stampMs?.let { DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME) } ?: offer.base
@@ -70,7 +90,18 @@ fun AsideOfferScreen(
             if (state.corrupt) Text(stringResource(R.string.aside_corrupt_body), style = MaterialTheme.typography.bodyLarge)
             Text(stringResource(R.string.aside_offer_body), style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(8.dp))
-            state.offers.forEach { offer ->
+            if (state.staged.isNotEmpty()) {
+                Text(stringResource(R.string.aside_restore_later), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.aside_restart_body), style = MaterialTheme.typography.bodyMedium)
+                val ready = readiness == RestoreRestart.Readiness.Ready
+                Button(onClick = onRestart, enabled = ready && !isBusy, modifier = Modifier.fillMaxWidth().testTag("aside_restart_now")) {
+                    Text(stringResource(R.string.aside_restart_now))
+                }
+                (readiness as? RestoreRestart.Readiness.Waiting)?.let { waiting ->
+                    restartWaitText(waiting.why)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            state.offers.filter { it.db !in state.staged }.forEach { offer ->
                 Button(onClick = { confirmingBase = offer.base }, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.aside_bring_back, dateOf(offer)))
                 }
@@ -87,7 +118,7 @@ fun AsideOfferScreen(
             }
         }
     }
-    val pinned = state.offers.firstOrNull { it.base == confirmingBase }
+    val pinned = state.offers.firstOrNull { it.base == confirmingBase && it.db !in state.staged }
     if (pinned != null) {
         AlertDialog(
             onDismissRequest = { confirmingBase = null },
@@ -103,4 +134,16 @@ fun AsideOfferScreen(
             },
         )
     }
+}
+
+/** How often the card reads the restart's readiness again while a restore is staged (in-process reads and one bounded query). */
+internal const val READINESS_REFRESH_MS = 2_000L
+
+/** The words for why "Restart now" waits; null when there is nothing to say (nothing staged any more: the card reads the gate again). */
+internal fun restartWaitText(why: RestoreRestart.Wait): Int? = when (why) {
+    RestoreRestart.Wait.CALL -> R.string.aside_restart_wait_call
+    RestoreRestart.Wait.RECORDING -> R.string.aside_restart_wait_recording
+    RestoreRestart.Wait.CANT_CHECK -> R.string.aside_restart_wait_unknown
+    RestoreRestart.Wait.NOT_SCHEDULED -> R.string.aside_restart_failed
+    RestoreRestart.Wait.NOTHING_STAGED -> null
 }

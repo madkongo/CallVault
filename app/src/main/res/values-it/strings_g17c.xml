@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Non è stato possibile recuperare i dati. Non è stato eliminato nulla. Invia un rapporto così vediamo perché.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Ha lasciato i file della sua libreria così come sono. La trascrizione e le copie su Drive attendono finché non si risolve. Non è stato eliminato nulla. Tocca per vedere cosa fare.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Riavvia CallVault ora</string>
+    <string name="aside_restart_body">CallVault si chiude e si riapre da solo, e i dati tornano all\'avvio. Ci vogliono alcuni secondi. Se non si riapre, aprilo tu.</string>
+    <string name="aside_restart_wait_call">Termina prima la chiamata.</string>
+    <string name="aside_restart_wait_recording">Una registrazione è ancora in fase di salvataggio o copia. Attendi che finisca.</string>
+    <string name="aside_restart_wait_unknown">CallVault al momento non può verificare se c\'è una chiamata o una registrazione, quindi non si riavvia. I dati tornano al prossimo avvio di CallVault.</string>
+    <string name="aside_restart_failed">CallVault non è riuscito a preparare il riavvio, quindi continua a funzionare. I dati tornano al prossimo avvio di CallVault.</string>
 </resources>

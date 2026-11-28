@@ -34,4 +34,11 @@
     <string name="aside_restore_failed">The data could not be brought back. Nothing was deleted. Send a report so we can see why.</string>
     <!-- rf/g17c round 3: the held notice. -->
     <string name="aside_held_notif_text">It left its library files as they are. Transcription and Drive copies wait until this is solved. Nothing was deleted. Tap to see what to do.</string>
+    <!-- rf/g17c round 3: Restart now after a staged restore. -->
+    <string name="aside_restart_now">Restart CallVault now</string>
+    <string name="aside_restart_body">CallVault closes and opens again by itself, and the data comes back as it starts. This takes a few seconds. If it does not open again, open it yourself.</string>
+    <string name="aside_restart_wait_call">Finish the call first.</string>
+    <string name="aside_restart_wait_recording">A recording is still being saved or copied. Wait until it is done.</string>
+    <string name="aside_restart_wait_unknown">CallVault can\'t check for a call or a recording right now, so it does not restart. The data comes back the next time CallVault starts.</string>
+    <string name="aside_restart_failed">CallVault could not set up its restart, so it keeps running. The data comes back the next time CallVault starts.</string>
 </resources>

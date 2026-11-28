@@ -321,6 +321,9 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     SCHEMA_RESTORED("schema guard: {} set brought back ({})"),
     SCHEMA_RESTORE_STAGED("schema guard: {} restore waits for the next start"),
     SCHEMA_RESTORE_REFUSED("schema guard: {} not brought back ({})"),
+    SCHEMA_RESTART("schema guard: restart for the staged restore, relaunch in {} ms"),
+    SCHEMA_RESTART_WAITS("schema guard: restart for the staged restore waits ({})"),
+    SCHEMA_RESTART_NOT_SCHEDULED("schema guard: restart for the staged restore not done, relaunch not set ({})"),
     SCHEMA_SETTLED("schema guard: {} unknown at the pre-read; opened, {}"),
     ;
     override val area get() = "LIBRARY"

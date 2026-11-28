@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Δεν ήταν δυνατή η επαναφορά των δεδομένων. Δεν διαγράφηκε τίποτα. Στείλτε μια αναφορά για να δούμε γιατί.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Άφησε τα αρχεία της βιβλιοθήκης του όπως είναι. Η απομαγνητοφώνηση και τα αντίγραφα στο Drive περιμένουν μέχρι να λυθεί αυτό. Δεν διαγράφηκε τίποτα. Πατήστε για να δείτε τι να κάνετε.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Επανεκκίνηση του CallVault τώρα</string>
+    <string name="aside_restart_body">Το CallVault κλείνει και ανοίγει ξανά μόνο του, και τα δεδομένα επιστρέφουν κατά την εκκίνηση. Χρειάζονται λίγα δευτερόλεπτα. Αν δεν ανοίξει ξανά, ανοίξτε το εσείς.</string>
+    <string name="aside_restart_wait_call">Ολοκληρώστε πρώτα την κλήση.</string>
+    <string name="aside_restart_wait_recording">Μια ηχογράφηση αποθηκεύεται ή αντιγράφεται ακόμη. Περιμένετε να ολοκληρωθεί.</string>
+    <string name="aside_restart_wait_unknown">Το CallVault δεν μπορεί να ελέγξει αυτή τη στιγμή αν υπάρχει κλήση ή ηχογράφηση, οπότε δεν κάνει επανεκκίνηση. Τα δεδομένα επιστρέφουν την επόμενη φορά που θα ξεκινήσει το CallVault.</string>
+    <string name="aside_restart_failed">Το CallVault δεν μπόρεσε να προετοιμάσει την επανεκκίνησή του, οπότε συνεχίζει να λειτουργεί. Τα δεδομένα επιστρέφουν την επόμενη φορά που θα ξεκινήσει το CallVault.</string>
 </resources>

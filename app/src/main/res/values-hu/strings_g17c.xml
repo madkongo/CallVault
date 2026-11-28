@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Az adatokat nem sikerült visszahozni. Semmi sem törlődött. Küldj jelentést, hogy lássuk, miért.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">A könyvtár fájljait változatlanul hagyta. Az átírás és a Drive-másolatok várnak, amíg ez meg nem oldódik. Semmi sem lett törölve. Koppints, hogy lásd, mi a teendő.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">CallVault újraindítása most</string>
+    <string name="aside_restart_body">A CallVault bezárul, majd magától újra megnyílik, és az adatok indításkor visszakerülnek. Ez néhány másodpercig tart. Ha nem nyílik meg újra, nyisd meg te.</string>
+    <string name="aside_restart_wait_call">Előbb fejezd be a hívást.</string>
+    <string name="aside_restart_wait_recording">Egy felvétel mentése vagy másolása még folyamatban van. Várj, amíg befejeződik.</string>
+    <string name="aside_restart_wait_unknown">A CallVault most nem tudja ellenőrizni, hogy van-e hívás vagy felvétel, ezért nem indul újra. Az adatok a CallVault következő indításakor kerülnek vissza.</string>
+    <string name="aside_restart_failed">A CallVault nem tudta előkészíteni az újraindítást, ezért tovább fut. Az adatok a CallVault következő indításakor kerülnek vissza.</string>
 </resources>

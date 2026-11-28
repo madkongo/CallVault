@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Les données n\'ont pas pu être récupérées. Rien n\'a été supprimé. Envoyez un rapport pour que nous voyions pourquoi.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Il a laissé les fichiers de sa bibliothèque tels quels. La transcription et les copies vers Drive attendent que ce soit résolu. Rien n\'a été supprimé. Touchez pour voir quoi faire.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Redémarrer CallVault maintenant</string>
+    <string name="aside_restart_body">CallVault se ferme et se rouvre tout seul, et les données reviennent au démarrage. Cela prend quelques secondes. S\'il ne se rouvre pas, ouvrez-le vous-même.</string>
+    <string name="aside_restart_wait_call">Terminez d\'abord l\'appel.</string>
+    <string name="aside_restart_wait_recording">Un enregistrement est encore en cours d\'enregistrement ou de copie. Attendez qu\'il soit terminé.</string>
+    <string name="aside_restart_wait_unknown">CallVault ne peut pas vérifier pour l\'instant s\'il y a un appel ou un enregistrement, il ne redémarre donc pas. Les données reviennent au prochain démarrage de CallVault.</string>
+    <string name="aside_restart_failed">CallVault n\'a pas pu préparer son redémarrage, il continue donc de fonctionner. Les données reviennent au prochain démarrage de CallVault.</string>
 </resources>

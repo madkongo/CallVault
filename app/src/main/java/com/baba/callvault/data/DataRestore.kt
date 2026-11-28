@@ -63,6 +63,20 @@ object DataRestore {
         }
     }
 
+    /**
+     * The databases with a restore written down for the next start ([Outcome.Staged]): a request file that reads whole and names a
+     * set still present. A request that cannot be read is not counted (the next start drops it, and nothing moves).
+     */
+    fun staged(context: Context): Set<SchemaGuard.Db> {
+        val app = context.applicationContext
+        return SchemaGuard.Db.entries.filter { db ->
+            val dir = app.getDatabasePath(db.fileName).parentFile ?: return@filter false
+            val names = AsideFiles.listing(dir) ?: return@filter false
+            val base = AsideFiles.readRequest(dir, names, db.fileName)
+            base != null && base != AsideFiles.BROKEN && base in names
+        }.toSet()
+    }
+
     /** Sets Android reported damaged and set aside, that the user has not been shown yet. */
     fun untoldCorrupt(context: Context): Set<String> = prefs(context.applicationContext).getStringSet(KEY_CORRUPT_UNTOLD, emptySet()).orEmpty()
 

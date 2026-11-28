@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Nie udało się przywrócić danych. Nic nie zostało usunięte. Wyślij raport, abyśmy zobaczyli dlaczego.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Pliki biblioteki zostały pozostawione bez zmian. Transkrypcja i kopie na Dysku czekają, aż to zostanie rozwiązane. Nic nie usunięto. Dotknij, aby zobaczyć, co zrobić.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Uruchom CallVault ponownie teraz</string>
+    <string name="aside_restart_body">CallVault zamknie się i sam otworzy ponownie, a dane wrócą przy starcie. To potrwa kilka sekund. Jeśli się nie otworzy, otwórz go samodzielnie.</string>
+    <string name="aside_restart_wait_call">Najpierw zakończ rozmowę.</string>
+    <string name="aside_restart_wait_recording">Nagranie jest jeszcze zapisywane lub kopiowane. Poczekaj, aż się skończy.</string>
+    <string name="aside_restart_wait_unknown">CallVault nie może teraz sprawdzić, czy trwa rozmowa lub nagrywanie, więc nie uruchamia się ponownie. Dane wrócą przy następnym uruchomieniu CallVault.</string>
+    <string name="aside_restart_failed">CallVault nie mógł przygotować ponownego uruchomienia, więc działa dalej. Dane wrócą przy następnym uruchomieniu CallVault.</string>
 </resources>

@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">无法找回数据。没有删除任何内容。请发送报告，以便我们查明原因。</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">它保持了资料库文件原样。在此问题解决之前，转写和 Drive 复制会暂停等待。没有删除任何内容。点按查看该怎么做。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">立即重启 CallVault</string>
+    <string name="aside_restart_body">CallVault 会关闭并自动重新打开，数据会在启动时恢复。这需要几秒钟。如果它没有重新打开，请自行打开。</string>
+    <string name="aside_restart_wait_call">请先结束通话。</string>
+    <string name="aside_restart_wait_recording">仍有一段录音正在保存或复制。请等它完成。</string>
+    <string name="aside_restart_wait_unknown">CallVault 现在无法检查是否有通话或录音，因此不会重启。数据会在 CallVault 下次启动时恢复。</string>
+    <string name="aside_restart_failed">CallVault 无法准备重启，因此继续运行。数据会在 CallVault 下次启动时恢复。</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.lifecycle.lifecycleScope
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.DataRestore
 import com.baba.callvault.data.DataSetAside
+import com.baba.callvault.data.RestoreRestart
 import com.baba.callvault.data.SchemaGuard
 import com.baba.callvault.system.NewerDataNotice
 import com.baba.callvault.system.openUrl
@@ -30,6 +31,7 @@ import com.baba.callvault.ui.common.DebugReportBuilder
 import com.baba.callvault.ui.common.NewerDataGate
 import com.baba.callvault.ui.screens.AsideOfferScreen
 import com.baba.callvault.ui.screens.NewerDataScreen
+import com.baba.callvault.ui.screens.restartWaitText
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
@@ -99,6 +101,18 @@ internal fun NewerDataHost(activity: ComponentActivity, state: NewerDataGate.Sta
                 },
                 onSendReport = sendReport,
                 isPreparingReport = preparing,
+                readReadiness = { withContext(Dispatchers.IO) { RestoreRestart.read(activity) } },
+                onRestart = {
+                    busy = true
+                    activity.lifecycleScope.launch {
+                        // Checked again on IO right before the process ends; on success this process does not come back here.
+                        val result = withContext(Dispatchers.IO) { RestoreRestart.restart(activity) }
+                        busy = false
+                        (result as? RestoreRestart.Readiness.Waiting)?.why?.let(::restartWaitText)
+                            ?.let { Toast.makeText(activity, it, Toast.LENGTH_LONG).show() }
+                        onRecheck()
+                    }
+                },
             )
             is NewerDataGate.State.Newer, is NewerDataGate.State.Held -> NewerDataScreen(
                 state = state,

@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Die Daten konnten nicht zurückgeholt werden. Es wurde nichts gelöscht. Sende einen Bericht, damit wir sehen, warum.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Es hat die Dateien seiner Bibliothek so gelassen, wie sie sind. Transkription und Drive-Kopien warten, bis das gelöst ist. Es wurde nichts gelöscht. Tippe, um zu sehen, was zu tun ist.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">CallVault jetzt neu starten</string>
+    <string name="aside_restart_body">CallVault schließt sich und öffnet sich von selbst wieder, und die Daten kommen beim Start zurück. Das dauert einige Sekunden. Wenn es sich nicht wieder öffnet, öffne es selbst.</string>
+    <string name="aside_restart_wait_call">Beende zuerst den Anruf.</string>
+    <string name="aside_restart_wait_recording">Eine Aufnahme wird noch gespeichert oder kopiert. Warte, bis das fertig ist.</string>
+    <string name="aside_restart_wait_unknown">CallVault kann gerade nicht prüfen, ob ein Anruf oder eine Aufnahme läuft, und startet deshalb nicht neu. Die Daten kommen zurück, wenn CallVault das nächste Mal startet.</string>
+    <string name="aside_restart_failed">CallVault konnte seinen Neustart nicht einrichten und läuft weiter. Die Daten kommen zurück, wenn CallVault das nächste Mal startet.</string>
 </resources>

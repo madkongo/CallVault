@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">ডেটা ফিরিয়ে আনা যায়নি। কিছুই মোছা হয়নি। কারণ দেখতে আমাদের একটি রিপোর্ট পাঠান।</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">এটি লাইব্রেরির ফাইলগুলো যেমন ছিল তেমনই রেখেছে। এটির সমাধান না হওয়া পর্যন্ত ট্রান্সক্রিপশন ও Drive কপি অপেক্ষা করবে। কিছুই মোছা হয়নি। কী করতে হবে দেখতে ট্যাপ করুন।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">এখনই CallVault আবার চালু করুন</string>
+    <string name="aside_restart_body">CallVault বন্ধ হয়ে নিজে থেকেই আবার খুলবে, আর চালু হওয়ার সময় ডেটা ফিরে আসবে। এতে কয়েক সেকেন্ড লাগে। যদি আবার না খোলে, নিজে খুলুন।</string>
+    <string name="aside_restart_wait_call">আগে কলটি শেষ করুন।</string>
+    <string name="aside_restart_wait_recording">একটি রেকর্ডিং এখনও সংরক্ষণ বা কপি হচ্ছে। শেষ হওয়া পর্যন্ত অপেক্ষা করুন।</string>
+    <string name="aside_restart_wait_unknown">CallVault এখন কল বা রেকর্ডিং চলছে কিনা যাচাই করতে পারছে না, তাই আবার চালু হচ্ছে না। পরের বার CallVault চালু হলে ডেটা ফিরে আসবে।</string>
+    <string name="aside_restart_failed">CallVault আবার চালু হওয়ার ব্যবস্থা করতে পারেনি, তাই এটি চলতে থাকবে। পরের বার CallVault চালু হলে ডেটা ফিরে আসবে।</string>
 </resources>

@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">تعذّرت استعادة البيانات. لم يُحذف شيء. أرسل تقريرًا لنعرف السبب.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">ترك ملفات مكتبته كما هي. ينتظر التفريغ النصي والنسخ إلى Drive حتى تُحل المشكلة. لم يُحذف شيء. انقر لمعرفة ما يجب فعله.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">إعادة تشغيل CallVault الآن</string>
+    <string name="aside_restart_body">يُغلق CallVault ويفتح من جديد تلقائيًا، وتعود البيانات عند بدء تشغيله. يستغرق ذلك بضع ثوانٍ. إذا لم يُفتح من جديد، فافتحه بنفسك.</string>
+    <string name="aside_restart_wait_call">أنهِ المكالمة أولًا.</string>
+    <string name="aside_restart_wait_recording">لا يزال تسجيل قيد الحفظ أو النسخ. انتظر حتى ينتهي.</string>
+    <string name="aside_restart_wait_unknown">لا يستطيع CallVault الآن التحقق من وجود مكالمة أو تسجيل، لذلك لا يعيد التشغيل. تعود البيانات في المرة القادمة التي يبدأ فيها CallVault.</string>
+    <string name="aside_restart_failed">تعذّر على CallVault تجهيز إعادة تشغيله، لذلك يستمر في العمل. تعود البيانات في المرة القادمة التي يبدأ فيها CallVault.</string>
 </resources>

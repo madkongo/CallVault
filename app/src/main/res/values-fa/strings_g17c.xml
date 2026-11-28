@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">بازگرداندن داده‌ها ممکن نشد. چیزی حذف نشده است. گزارشی بفرستید تا علت را ببینیم.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">فایل‌های کتابخانه‌اش را همان‌طور که هستند نگه داشت. رونویسی و کپی‌ها در Drive تا حل شدن این مشکل منتظر می‌مانند. چیزی حذف نشد. برای دیدن کاری که باید بکنید ضربه بزنید.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">راه‌اندازی دوبارهٔ CallVault اکنون</string>
+    <string name="aside_restart_body">CallVault بسته می‌شود و خودبه‌خود دوباره باز می‌شود و داده‌ها هنگام شروع برمی‌گردند. این چند ثانیه طول می‌کشد. اگر دوباره باز نشد، خودتان آن را باز کنید.</string>
+    <string name="aside_restart_wait_call">اول تماس را تمام کنید.</string>
+    <string name="aside_restart_wait_recording">یک ضبط هنوز در حال ذخیره یا کپی است. صبر کنید تا تمام شود.</string>
+    <string name="aside_restart_wait_unknown">CallVault الان نمی‌تواند بررسی کند که تماس یا ضبطی در جریان است یا نه، پس دوباره راه‌اندازی نمی‌شود. داده‌ها دفعهٔ بعد که CallVault شروع شود برمی‌گردند.</string>
+    <string name="aside_restart_failed">CallVault نتوانست راه‌اندازی دوباره‌اش را آماده کند، پس به کار ادامه می‌دهد. داده‌ها دفعهٔ بعد که CallVault شروع شود برمی‌گردند.</string>
 </resources>

@@ -36,8 +36,11 @@ object NewerDataGate {
         /** r2 M2/M3: a database is HELD (an interrupted step, or it could not be opened). Refused and kept, never a crash. */
         data class Held(val dbs: Set<SchemaGuard.Db>) : Card
 
-        /** The restore path: data put aside earlier that this build can read. [corrupt]: one was set aside because it was damaged. */
-        data class Offer(val offers: List<DataRestore.Offer>, val corrupt: Boolean) : Card
+        /**
+         * The restore path: data put aside earlier that this build can read. [corrupt]: one was set aside because it was damaged.
+         * [staged] (r3): databases whose restore waits for the next start, which "Restart now" can bring sooner.
+         */
+        data class Offer(val offers: List<DataRestore.Offer>, val corrupt: Boolean, val staged: Set<SchemaGuard.Db> = emptySet()) : Card
     }
 
     /**
@@ -56,7 +59,8 @@ object NewerDataGate {
         val offers = runCatchingSuspend { DataRestore.offers(app) }.getOrDefault(emptyList())
         if (offers.isEmpty()) return@withContext State.Usable
         val untold = runCatchingSuspend { DataRestore.untoldCorrupt(app) }.getOrDefault(emptySet())
-        State.Offer(offers, corrupt = offers.any { it.base in untold })
+        val staged = runCatchingSuspend { DataRestore.staged(app) }.getOrDefault(emptySet())
+        State.Offer(offers, corrupt = offers.any { it.base in untold }, staged = staged)
     }
 
     fun stateOf(newer: Map<SchemaGuard.Db, SchemaGuard.Verdict.Newer>, savedBy: String?): State =

@@ -35,4 +35,11 @@
     <string name="aside_restore_failed">Не вдалося повернути дані. Нічого не видалено. Надішліть звіт, щоб ми побачили чому.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
     <string name="aside_held_notif_text">Файли бібліотеки залишено як є. Розшифрування та копії на Drive чекають, доки це не буде вирішено. Нічого не видалено. Торкніться, щоб дізнатися, що робити.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_restart_now">Перезапустити CallVault зараз</string>
+    <string name="aside_restart_body">CallVault закриється і сам відкриється знову, а дані повернуться під час запуску. Це займе кілька секунд. Якщо він не відкриється, відкрийте його самі.</string>
+    <string name="aside_restart_wait_call">Спершу завершіть дзвінок.</string>
+    <string name="aside_restart_wait_recording">Запис ще зберігається або копіюється. Зачекайте, доки це завершиться.</string>
+    <string name="aside_restart_wait_unknown">CallVault зараз не може перевірити, чи триває дзвінок або запис, тому не перезапускається. Дані повернуться під час наступного запуску CallVault.</string>
+    <string name="aside_restart_failed">CallVault не зміг підготувати перезапуск і продовжує працювати. Дані повернуться під час наступного запуску CallVault.</string>
 </resources>
