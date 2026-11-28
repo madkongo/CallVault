@@ -105,6 +105,17 @@ class SummaryUniqueWorkTest {
     }
 
     @Test
+    fun `a tap on a renamed recording whose summary waits under its old name queues nothing more`() = runBlocking {
+        SummaryScheduler.runNow(context, "A.ogg")
+        RenameForwarding.commit(context, "A.ogg", "A2.ogg")
+
+        SummaryScheduler.requestNow(context, "A2.ogg")
+
+        assertTrue("a second summary of the same recording was queued", SummaryTestKit.infos(context, "A2.ogg").isEmpty())
+        assertEquals(WorkInfo.State.ENQUEUED, only("A.ogg").state)
+    }
+
+    @Test
     fun `a Stop of one of two recordings with the same safe name reaches only its own run`() = runBlocking {
         val a = RunToken(RunKind.SUMMARY, "Ann 0501.ogg", RunEngine.LLAMA).also(EngineRuns::register)
         val b = RunToken(RunKind.SUMMARY, "Bob 0502.ogg", RunEngine.LLAMA).also(EngineRuns::register)

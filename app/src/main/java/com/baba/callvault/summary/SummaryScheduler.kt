@@ -110,6 +110,14 @@ object SummaryScheduler {
     }
 
     private suspend fun requestAcquired(context: Context, displayName: String, model: SummaryModel) {
+        // Already waiting under a name this recording had before a rename: a second request would summarise it twice
+        // (review G10-D r1, G-L2). An unread list does not block the tap (KEEP still holds per name).
+        val older = TranscriptionControl.resolvedNames(context, listOf(displayName)) - displayName
+        if (older.any { name -> TranscriptionWorkList.byUniqueName(context, workNameFor(name))?.any { !it.state.isFinished } == true }) {
+            AppLogger.i(TAG, "A summary of this recording is already queued under its earlier name; not queueing another")
+            requests.release(displayName)
+            return
+        }
         val read = DeleteStamps.requestSeqNow(context)
         if (read.unread) CallEndLog.record(context, "summary request: delete sequence unread; flagged")
         enqueue(context, displayName, model.id, requestSeq = if (read.unread) null else read.seq, requestSeqUnread = read.unread)
