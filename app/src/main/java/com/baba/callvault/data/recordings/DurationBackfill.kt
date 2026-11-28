@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -28,6 +26,7 @@ import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
@@ -138,7 +137,7 @@ internal object DurationBackfill {
         val outcome = fill(
             context, todo,
             probe = { uri -> (RecordingsRepository.durationProbe ?: AudioDecoder::durationMs)(context, uri) },
-            inCall = { CallGuard.shouldSkip(context, "duration backfill") },
+            inCall = { CallGuard.shouldSkip(context, SafeLine.of(CallLines.GUARD_TRIGGER_DURATION_BACKFILL)) },
             isStopped = isStopped,
             nowMs = { android.os.SystemClock.elapsedRealtime() },
             write = { batch -> db.withTransaction { batch.forEach { (n, s) -> db.recordingDao().setDuration(n, s) } } },

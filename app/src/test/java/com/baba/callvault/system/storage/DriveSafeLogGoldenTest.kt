@@ -331,14 +331,14 @@ class DriveSafeLogGoldenTest {
     }
 
     @Test
-    fun noDriveFileMentionsTheLegacyMarkerAnyMoreExceptTheTwoThatCallAnotherBatchsString() {
+    fun noDriveFileMentionsTheLegacyMarkerAnyMoreExceptTheOneThatCallsAnotherBatchsString() {
         val s1 = File(GuardKit.moduleDir, "src/test/resources/guard-sites/G12B2-batches.tsv").readLines()
             .filter { it.startsWith("S1\t") }.map { it.substringAfter('\t') }
         // The files the batch table does not name but the design gives to S1 (they carry no file header, only the annotation).
         val extra = listOf("CopyProof", "MoveProof", "MoveProofReader", "GoneUpload", "DriveCopierListing", "DriveDiagnostics", "DriveLogArgs").map { "system/storage/$it.kt" }
-        // DriveCopyHandler calls SafHelper.copyFileToFolder (S2's) and DriveCatchUpWorker calls CallGuard.shouldSkip (R1's): both
-        // take a String that the owner batch makes typed. Until then each keeps its one header, and nothing else in it is legacy.
-        val waitingForAnotherBatch = setOf("system/storage/DriveCopyHandler.kt", "system/storage/DriveCatchUpWorker.kt")
+        // DriveCopyHandler calls SafHelper.copyFileToFolder (S2's), a String that S2 makes typed. Until then it keeps its one header,
+        // and nothing else in it is legacy. DriveCatchUpWorker's other call, CallGuard.shouldSkip, has a typed form since R1 round 1b.
+        val waitingForAnotherBatch = setOf("system/storage/DriveCopyHandler.kt")
         val offenders = (s1 + extra).filter { path ->
             val text = File(GuardKit.moduleDir, "src/main/java/com/baba/callvault/$path").readText()
             if (path in waitingForAnotherBatch) text.lines().count { it.contains("LegacyAlwaysOnLine") } != 1 else text.contains("LegacyAlwaysOnLine")

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -28,6 +26,7 @@ import com.baba.callvault.system.storage.DriveCopyProtocol.Presence
 import com.baba.callvault.system.storage.RecordingNames
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +54,7 @@ internal class DrivePresencePass(
     private val context: Context,
     private val openCopier: () -> DriveCopier,
     private val network: () -> Network = { Network.read(context) },
-    private val inCall: () -> Boolean = { CallGuard.shouldSkip(context, "Drive presence pass") },
+    private val inCall: () -> Boolean = { CallGuard.shouldSkip(context, SafeLine.of(CallLines.GUARD_TRIGGER_DRIVE_PRESENCE)) },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
 
