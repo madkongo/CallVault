@@ -1309,6 +1309,9 @@ object VoipRecordingCoordinator {
             .onFailure { AppLogger.w(TAG, "Could not read the app-call capture health: ${it.message}") }
             .getOrNull()
         CaptureRecoveryLog.callEndLine(diagnostics)?.let { CallEndLog.record(context, it) }
+        // #278 (G12-A1 round 2 L1): the app call's route, from the recorder's own answer (an app-call capture writes no path line
+        // today, so this reads "not reported"; no answer reads "unknown").
+        CallEndLog.record(context, "capture route: asked=VoIP (daemon startVoipRecording) actual=${RouteRead.of(diagnostics)} (from the recorder's own line)")
         // The per-side level record rides on the same text; it is read here and cut from the health that is logged (it is long).
         val appLevels = CaptureLevels.parse(diagnostics)
         val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first

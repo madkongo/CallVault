@@ -1472,6 +1472,9 @@ class AudioRecordingEngine {
         livenessHandler.removeCallbacks(captureWriteRecheck)
 
         if (handoffMode) {
+            // #278 (G12-A1 round 2 L1): every capture path says its route at release. The handoff is the app's own capture of
+            // the daemon's held track; the recorder writes no path line for it.
+            appContext?.let { ctx -> CallEndLog.record(ctx, "capture route: asked=${capturePathName()} actual=handoff (the app's own capture; no recorder path line)") }
             // Resilient-recording teardown: stop() flips the drain flag and BLOCKS until the app-side
             // encoder finalises the container trailer into outputPfd; only then close our fd handle. Then
             // best-effort ask the daemon to release its held track (ignored if the daemon already died —

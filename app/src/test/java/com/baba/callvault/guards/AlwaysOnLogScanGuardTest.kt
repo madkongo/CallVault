@@ -623,6 +623,8 @@ class AlwaysOnLogScanGuardTest {
                 "literal, and '?' twice; no app, no number",
             "capturePathName()" to
                 "AudioRecordingEngine.capturePathName -> CallEndLog.capturePathName: one of five string literals chosen by Booleans",
+            "RouteRead.of(diagnostics)" to
+                "RouteRead.of (the app call's end): the same builder as RouteRead.of(lastDiagnostics) below",
             "RouteRead.of(lastDiagnostics)" to
                 "RouteRead.of: one of fixed literals, or 'scrcpy (direct failed: <Class>)' where <Class> must match a plain " +
                 "identifier (letters, digits, _ and dollar, at most 64) (an exception class name, code), plus '(+n more)' with a count; the " +

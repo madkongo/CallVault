@@ -89,6 +89,42 @@ class RouteLineWiringTest {
         assertTrue(routeLineFor(null).endsWith("${asked}unknown (no answer) (from the recorder's own line)"))
     }
 
+    private fun routeLinesOf(engine: AudioRecordingEngine): List<String> {
+        engine.release()
+        return UsbDebuggingEvents.readForReport(app).orEmpty().lines().filter { it.contains("capture route:") }
+    }
+
+    @Test
+    fun `the handoff path says its route (round 2 L1)`() {
+        val lines = routeLinesOf(AudioRecordingEngine().apply {
+            setCaptureModesForTest(daemon = false, handoff = true)
+            setAppContextForTest(app)
+        })
+        assertEquals(lines.toString(), 1, lines.size)
+        assertTrue(lines.single(), lines.single().endsWith("capture route: asked=handoff (resilient) actual=handoff (the app's own capture; no recorder path line)"))
+    }
+
+    @Test
+    fun `the local scrcpy path says it has no recorder`() {
+        val lines = routeLinesOf(AudioRecordingEngine().apply {
+            setCaptureModesForTest(daemon = false, handoff = false)
+            setAppContextForTest(app)
+        })
+        assertEquals(lines.toString(), 1, lines.size)
+        assertTrue(lines.single(), lines.single().endsWith("capture route: asked=local scrcpy over ADB (muxer) actual=local scrcpy (no recorder)"))
+    }
+
+    @Test
+    fun `the app-call end writes its route from the recorder's answer, right after reading it (round 2 L1)`() {
+        // The coordinator's end needs a live app-call episode; the line is pinned in its body instead, after the one read it uses.
+        val body = com.baba.callvault.system.storage.G16dSource.body("services/recording/VoipRecordingCoordinator.kt", "private fun endRecording(")
+        val read = body.indexOf("recorder?.captureDiagnostics()")
+        val line = body.indexOf("\"capture route: asked=VoIP (daemon startVoipRecording) actual=\${RouteRead.of(diagnostics)} (from the recorder's own line)\"")
+        assertTrue("the read", read >= 0)
+        assertTrue("the route line, after the read", line > read)
+        assertEquals("not reported (older recorder or app-call mix)", RouteRead.of(""))
+    }
+
     @Test
     fun `a direct failure names the class only`() {
         val line = routeLineFor(CaptureRoute.scrcpyAfterDirectFailure(IllegalStateException("AudioRecord for Sara Cohen")))
