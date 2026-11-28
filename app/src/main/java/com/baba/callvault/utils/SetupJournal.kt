@@ -162,6 +162,13 @@ object SetupJournal {
         }
     }
 
+    /** Tests only: the journal points at no file, so a line from an earlier test's leftover thread lands nowhere (SharedStateReset). */
+    internal fun forgetForTest() = synchronized(lock) {
+        file = null
+        bytesWritten = 0L
+        closed = false
+    }
+
     /** The journal's size on disk, for the Debug screen. Zero when there is none. */
     fun sizeBytes(): Long = synchronized(lock) { runCatching { file?.takeIf { it.exists() }?.length() ?: 0L }.getOrDefault(0L) }
 
