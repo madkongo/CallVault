@@ -120,9 +120,16 @@ sealed interface ModelDownloadState {
          * Why a queued download waits (G10 §7.4 table). A first attempt says which network it asked for ([DownloadNetwork]:
          * UNMETERED is Wi-Fi, NOT_ROAMING or CONNECTED any connection); a retry says what failed last (the worker's committed
          * [ModelDownloadFailures]). Anything not known (no network asked, a retry with no readable cause, SPACE) is "Waiting
-         * to download": unknown never names a cause, and a retry never claims to wait for Wi-Fi.
+         * to download": unknown never names a cause. A retry with no recorded cause (Android stopped the attempt, typically a
+         * lost network) says "Waiting for Wi-Fi" only when the request is Wi-Fi only AND the phone is positively off an unmetered
+         * network now ([onUnmeteredNow] false; null = unread, r2 G-L2).
          */
-        internal fun waitWhy(attempts: Int, lastFailure: ModelDownloadFailures.Kind?, network: NetworkType?): WaitWhy =
+        internal fun waitWhy(
+            attempts: Int,
+            lastFailure: ModelDownloadFailures.Kind?,
+            network: NetworkType?,
+            onUnmeteredNow: Boolean? = null,
+        ): WaitWhy =
             if (attempts <= 0) when (network) {
                 DownloadNetwork.WIFI_ONLY.networkType -> WaitWhy.WIFI
                 DownloadNetwork.ANY.networkType, NetworkType.CONNECTED -> WaitWhy.CONNECTION
@@ -130,7 +137,8 @@ sealed interface ModelDownloadState {
             } else when (lastFailure) {
                 ModelDownloadFailures.Kind.SERVER -> WaitWhy.SERVER_ERROR
                 ModelDownloadFailures.Kind.NETWORK -> WaitWhy.CONNECTION_LOST
-                ModelDownloadFailures.Kind.SPACE, null -> WaitWhy.PENDING
+                null -> if (network == DownloadNetwork.WIFI_ONLY.networkType && onUnmeteredNow == false) WaitWhy.WIFI else WaitWhy.PENDING
+                ModelDownloadFailures.Kind.SPACE -> WaitWhy.PENDING
             }
 
         /**
@@ -158,6 +166,7 @@ sealed interface ModelDownloadState {
             attempts: Int = 0,
             lastFailure: ModelDownloadFailures.Kind? = null,
             network: NetworkType? = null,
+            onUnmeteredNow: Boolean? = null,
         ): ModelDownloadState =
             when {
                 isInstalled -> Installed
@@ -165,7 +174,7 @@ sealed interface ModelDownloadState {
                     percent?.let { Downloading(it) } ?: Waiting(WaitWhy.PENDING)
                 // ENQUEUED covers both the first moment after a tap and a retry waiting on its
                 // backoff, which is also the shape an interrupted download comes back in.
-                workState == WorkInfo.State.ENQUEUED || workState == WorkInfo.State.BLOCKED -> Waiting(waitWhy(attempts, lastFailure, network))
+                workState == WorkInfo.State.ENQUEUED || workState == WorkInfo.State.BLOCKED -> Waiting(waitWhy(attempts, lastFailure, network, onUnmeteredNow))
                 // A live import outranks any failure. Between two failures the newer one is shown:
                 // WorkManager keeps both FAILED records, so a stale import failure would otherwise
                 // hide a download that failed after it.
@@ -229,6 +238,8 @@ fun rememberModelDownloadState(
             }
             // Read with the disk, off the main thread: the worker commits it before each retry (G10 §7.4).
             val lastFailure = withContext(Dispatchers.IO) { ModelDownloadFailures.read(appContext, model.id) }
+            // Whether the phone is on an unmetered network right now (r2 G-L2): null when it cannot be read.
+            val onUnmeteredNow = withContext(Dispatchers.IO) { onUnmeteredNetwork(appContext) }
             value = ModelDownloadState.from(
                 isInstalled = onDisk.first,
                 workState = info?.state,
@@ -245,6 +256,7 @@ fun rememberModelDownloadState(
                 attempts = info?.runAttemptCount ?: 0,
                 lastFailure = lastFailure,
                 network = info?.constraints?.requiredNetworkType,
+                onUnmeteredNow = onUnmeteredNow,
             )
         }
     }
@@ -255,3 +267,14 @@ private fun Data.finishedAt(): Long? =
     getLong(ModelDownloadWorker.KEY_FINISHED_AT, NO_TIME).takeIf { it != NO_TIME }
 
 private const val NO_TIME = -1L
+
+/**
+ * True on an unmetered network with internet (what WorkManager's UNMETERED waits for), false on a metered one or none, null when
+ * the connectivity service cannot be asked. The same capabilities [com.baba.callvault.transcription.model.DownloadNetworkChoice] reads.
+ */
+private fun onUnmeteredNetwork(context: android.content.Context): Boolean? = runCatching {
+    val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return@runCatching null
+    val caps = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities) ?: return@runCatching false
+    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+}.getOrNull()

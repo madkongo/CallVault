@@ -54,4 +54,12 @@ class TranscribeAgainDialogLanguageTest {
         assertTrue("the picker is not told the stored model id", Regex("""modelId\s*=\s*modelId""").containsMatchIn(dialog))
         assertTrue("a service change does not move the selection", dialog.contains("TranscribeAgainLanguage.forService("))
     }
+
+    @Test
+    fun `the stored model id is read off the main thread (G10-F r2 G-L4)`() {
+        val dialog = SourceBlock.after("ui/common/TranscribeAgainDialog.kt", Regex("""fun TranscribeAgainDialog\("""))
+        val read = SourceBlock.after(dialog, Regex("""produceState<String\?>\("""), "the model-id read")
+        assertTrue("the model id is not read on IO: $read", read.contains("Dispatchers.IO") && read.contains("getTranscriptionModelId()"))
+        assertTrue("the model id is still read in a remember on the main thread", Regex("""remember\([^)]*\)\s*\{[^}]*getTranscriptionModelId""").find(dialog) == null)
+    }
 }

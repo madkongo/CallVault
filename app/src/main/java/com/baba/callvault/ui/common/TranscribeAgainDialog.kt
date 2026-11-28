@@ -61,14 +61,22 @@ fun TranscribeAgainDialog(
     onDismiss: () -> Unit,
     onConfirm: (language: String, service: TranscriptionService, deleteSummary: Boolean) -> Unit,
 ) {
-    // The stored model id (G10 §7.3, #306): what decodes an on-device run, read once per dialog (an in-memory preference).
+    // The stored model id (G10 §7.3, #306): what decodes an on-device run. Read off the main thread (r2 G-L4); until it answers
+    // the list is the default model's, and the pick is checked again when it does.
     val context = androidx.compose.ui.platform.LocalContext.current
-    val modelId = remember(context) { com.baba.callvault.data.AppPreferences(context).getTranscriptionModelId() }
+    val modelId by androidx.compose.runtime.produceState<String?>(null, context) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.data.AppPreferences(context).getTranscriptionModelId()
+        }
+    }
     var service by remember(services) { mutableStateOf(services.first()) }
     var language by remember(languageSetting, services) {
         mutableStateOf(
             TranscribeAgainLanguage.forService(TranscriptionLabels.preselectedLanguageKey(languageSetting), languageSetting, services.first(), modelId),
         )
+    }
+    androidx.compose.runtime.LaunchedEffect(modelId) {
+        language = TranscribeAgainLanguage.forService(language, languageSetting, service, modelId)
     }
     var deleteSummary by remember(hasSummary) { mutableStateOf(hasSummary) }
 

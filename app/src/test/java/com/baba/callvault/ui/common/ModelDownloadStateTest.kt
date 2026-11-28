@@ -14,6 +14,7 @@ import com.baba.callvault.transcription.model.ModelDownloadFailures
 import com.baba.callvault.ui.screens.waitingLabelOf
 import com.baba.callvault.transcription.model.ModelDownloadWorker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -324,6 +325,28 @@ class ModelDownloadStateTest {
         assertEquals(ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.WIFI), waiting(WorkInfo.State.ENQUEUED, 0, ModelDownloadFailures.Kind.SERVER, NetworkType.UNMETERED))
         // SPACE is not a retry cause the table names: "Waiting to download".
         assertEquals(ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), waiting(WorkInfo.State.ENQUEUED, 3, ModelDownloadFailures.Kind.SPACE, NetworkType.UNMETERED))
+    }
+
+    @Test
+    fun `a retry with no recorded cause says Wi-Fi only when Wi-Fi really is missing (G10-F r2 G-L2)`() {
+        fun retry(onUnmetered: Boolean?, net: NetworkType = NetworkType.UNMETERED) = ModelDownloadState.from(
+            isInstalled = false, workState = WorkInfo.State.ENQUEUED, percent = null, error = null,
+            attempts = 2, lastFailure = null, network = net, onUnmeteredNow = onUnmetered,
+        )
+        assertEquals(ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.WIFI), retry(onUnmetered = false))
+        assertEquals("on Wi-Fi it is not waiting for Wi-Fi", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), retry(onUnmetered = true))
+        assertEquals("unknown network", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), retry(onUnmetered = null))
+        assertEquals("not a Wi-Fi-only request", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), retry(onUnmetered = false, net = NetworkType.NOT_ROAMING))
+    }
+
+    @Test
+    fun `the summariser's row says Wi-Fi only for the Wi-Fi reason (G10-F r2 G-L3)`() {
+        assertEquals(com.baba.callvault.R.string.summary_model_waiting, com.baba.callvault.ui.screens.summaryWaitingLabelOf(ModelDownloadState.WaitWhy.WIFI))
+        ModelDownloadState.WaitWhy.entries.filter { it != ModelDownloadState.WaitWhy.WIFI }.forEach {
+            assertEquals("$it", waitingLabelOf(it), com.baba.callvault.ui.screens.summaryWaitingLabelOf(it))
+        }
+        val summary = com.baba.callvault.testing.SourceBlock.file("ui/screens/SummarySection.kt")
+        assertTrue(summary.contains("summaryWaitingLabelOf(current.why)"))
     }
 
     @Test
