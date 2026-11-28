@@ -1,6 +1,7 @@
 package com.baba.callvault.guards
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -21,6 +22,9 @@ import org.junit.Test
 class AlwaysOnLogScanGuardTest {
 
     private companion object {
+        /** The allowlist ratchet's size when it was switched on (G12-B r2); BabApps #484 brings it to 0. */
+        const val ALLOWLIST_CEILING = 415
+
         /**
          * The always-on sinks. `journal(` and `timeline(` are local wrappers (every one in the app forwards to
          * DriveCopyJournal, TransportTimeline or UsbDebuggingEvents); a declaration (`fun journal(`) carries no template.
@@ -282,6 +286,28 @@ class AlwaysOnLogScanGuardTest {
         GuardKit.mainSources().associate { (p, s) -> p to Scanner.scan(s) },
         "Fix: log safeName(x), failureClass(e), the enum or the count it stands for; or add the expression to SAFE_LOG_VALUES with the reason it holds no person.",
     )
+
+    /**
+     * BabApps #484 (G12-B2, the sweep that brings the allowlist ratchet to 0 before 2.5.2): the ratchet file never grows
+     * (at most [ALLOWLIST_CEILING] sites in all), and every entry is exact: a file listed must exist and still have exactly
+     * its count, so a site fixed in the sweep must also leave the file. Prints what is left, grouped by package, so the
+     * sweep can be split.
+     */
+    @Test
+    fun theAllowlistRatchetNeverGrowsAndHasNoStaleEntry() {
+        val baseline = GuardKit.readBaseline("AlwaysOnLogAllowlist")
+        val total = baseline.values.sumOf { it.first }
+        assertTrue("the allowlist ratchet grew to $total sites (ceiling $ALLOWLIST_CEILING)", total <= ALLOWLIST_CEILING)
+        val found = GuardKit.mainSources().associate { (p, s) -> p to Scanner.scan(s).size }
+        val stale = baseline.filter { (path, v) -> found[path] != v.first }
+            .map { (path, v) -> "$path: listed ${v.first}, found ${found[path] ?: "no such file"}" }
+        assertEquals("stale entries in guards/AlwaysOnLogAllowlist.txt (lower or remove them)", emptyList<String>(), stale)
+        val byPackage = baseline.entries.groupBy { it.key.substringBeforeLast('/', "(root)") }
+            .mapValues { (_, v) -> v.sumOf { it.value.first } to v.size }
+            .toSortedMap()
+        println("AlwaysOnLogAllowlist: $total sites left in ${baseline.size} files (BabApps #484)")
+        byPackage.forEach { (pkg, n) -> println("  $pkg: ${n.first} sites in ${n.second} files") }
+    }
 
     @Test
     fun noNetworkOrDeviceIdentifierInAnyLogLine() = GuardKit.ratchet(
