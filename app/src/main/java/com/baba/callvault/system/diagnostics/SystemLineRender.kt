@@ -64,7 +64,7 @@ class SystemLineRender(
                 null
             }
             val templ = message?.let { m ->
-                runCatching { SystemLineTemplates.rebuild(parts.tag, m, { tail -> shaper.of(parts.tag, tail) }, clean) }.getOrNull()
+                runCatching { SystemLineTemplates.rebuild(parts.tag, parts.message, { tail -> shaper.of(parts.tag, clean(tail)) }, clean) }.getOrNull()
             }
             if (templ != null) {
                 templated++

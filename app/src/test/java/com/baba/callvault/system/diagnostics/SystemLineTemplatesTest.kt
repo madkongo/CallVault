@@ -45,6 +45,48 @@ class SystemLineTemplatesTest {
         )
     }
 
+    /** Round 2 (G-M2): the DEBUG tombstone lines a shell or root recorder's native crash leaves only in logcat. */
+    @Test
+    fun debuggerdTombstoneLinesKeepTheirTypedFields() {
+        val raw: (String, String) -> String? = { tag, msg -> SystemLineTemplates.rebuild(tag, msg, { skeleton.of(tag, clean(it)) }, clean) }
+        assertEquals(
+            "      #00 pc 4e8f0  /apex/com.android.runtime/lib64/bionic/libc.so (abort+164) (BuildId: a87e1c3f5b2d4e6f8091a2b3c4d5e6f708192a3b)",
+            raw("DEBUG", "      #00 pc 000000000004e8f0  /apex/com.android.runtime/lib64/bionic/libc.so (abort+164) (BuildId: a87e1c3f5b2d4e6f8091a2b3c4d5e6f708192a3b)"),
+        )
+        assertEquals(
+            "      #03 pc 1234  libcallvault.so (_ZN8callvault8Recorder5startEv+32)",
+            raw("DEBUG", "      #03 pc 0000000000001234  /data/app/~~Zx==/com.baba.callvault-1/lib/arm64/libcallvault.so (_ZN8callvault8Recorder5startEv+32)"),
+        )
+        // Another app's library is never named.
+        assertEquals("      #04 pc 99  [path]", raw("DEBUG", "      #04 pc 0000000000000099  /data/app/~~Q==/com.secret.dating-2/lib/arm64/libdate.so"))
+        assertEquals("Cmdline: app_process (CallVault's recorder)", raw("DEBUG", "Cmdline: app_process / com.baba.callvault.server.RecorderServer --x"))
+        assertEquals("Cmdline: [other]", raw("DEBUG", "Cmdline: com.secret.dating"))
+        assertEquals("pid: 4242, tid: 4250, name: <word>  >>> com.baba.callvault <<<", raw("DEBUG", "pid: 4242, tid: 4250, name: DanaThread  >>> com.baba.callvault <<<"))
+        assertEquals("pid: 5, tid: 6, name: <word>  >>> <pkg> <<<", raw("DEBUG", "pid: 5, tid: 6, name: x  >>> com.secret.dating <<<"))
+        assertEquals(
+            "signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0",
+            raw("DEBUG", "signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000000"),
+        )
+    }
+
+    /** Round 2 (G-M2): SELinux denials keep the contexts, class and permission; names and paths go to the skeleton. */
+    @Test
+    fun avcDenialsKeepTheirLabels() {
+        val out = SystemLineTemplates.rebuild(
+            "avc",
+            "avc: denied { read write } for pid=4242 comm=\"Dana Cohen\" name=\"Sara.ogg\" dev=\"dm-5\" ino=1234 scontext=u:r:shell:s0 tcontext=u:object_r:system_data_file:s0 tclass=file permissive=0 app=com.secret.dating",
+            { skeleton.of("avc", clean(it)) }, clean,
+        )!!
+        assertTrue(out, out.startsWith("avc: denied { read write } for pid=4242 scontext=u:r:shell:s0 tcontext=u:object_r:system_data_file:s0 tclass=file permissive=0 "))
+        listOf("Dana", "Cohen", "Sara", "secret", "dating").forEach { assertFalse("kept '$it': $out", out.contains(it)) }
+        val tagged = SystemLineTemplates.rebuild(
+            "app_process",
+            "type=1400 audit(0.0:123): avc:  denied { open } for pid=5000 scontext=u:r:shell:s0 tcontext=u:r:untrusted_app:s0:c512,c768 tclass=dir permissive=1",
+            { skeleton.of("app_process", clean(it)) }, clean,
+        )
+        assertEquals("avc: denied { open } for pid=5000 scontext=u:r:shell:s0 tcontext=u:r:untrusted_app:s0:c512,c768 tclass=dir permissive=1", tagged)
+    }
+
     @Test
     fun aNameInAFreeTextTailKeepsNoneOfIt() {
         val out = rebuild("ActivityManager", "Killing 4242:com.baba.callvault/u0a234 (adj 900): excessive cpu for Dana Cohen")!!
@@ -100,7 +142,8 @@ class SystemLineTemplatesTest {
         val TYPED_WORDS = setOf(
             "Process", "pid", "has", "died", "Killing", "adj", "Start", "proc", "releasing", "active", "client", "portId",
             "Fatal", "signal", "code", "received", "crash", "request", "connection", "transport", "baba", "callvault", "com",
-            "drive", "recorder",
+            "drive", "recorder", "Cmdline", "BuildId", "pc", "fault", "addr", "name", "tid", "avc", "denied", "granted", "for",
+            "scontext", "tcontext", "tclass", "permissive", "other", "path", "app", "process", "CallVault's", "Revision", "ABI",
         )
     }
 }

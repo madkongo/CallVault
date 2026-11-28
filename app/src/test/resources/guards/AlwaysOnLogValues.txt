@@ -1,7 +1,0 @@
-# G-4: an always-on sink line interpolates .message or a name / number / ssid / uri / path value without describe() or safeName().
-# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
-server/RecorderBackend.kt 8 # $caller is a literal label from our own call sites naming the code path, never a person (seen again since the scan follows timeline( wrappers, G12-B)
-server/RecorderServerLauncher.kt 4 # $caller / launch.caller are literal labels and mode?.name an enum constant; from our own call sites naming the code path, never a person (seen again since the scan follows timeline( wrappers, G12-B)
-services/recording/AudioRecordingEngine.kt 5 # $path is the capture-path label from CallEndLog.capturePathName (an enum-like string, not a file path); outcome.action is an enum
-services/recording/VoipRecordingCoordinator.kt 2 # ${it.message} of a failed binder read (wrap in describe() when next edited); proofChange.name is an enum constant name and callPkg an app package name
-services/recording/WaitingCallSteps.kt 1 # $path is the step label (which capture path wrote it), not a file path

@@ -69,14 +69,81 @@ object SystemLineTemplates {
             setOf("adbd"),
             Regex("""^(usb|tcp|wifi|tls)? ?(connection|transport) (closed|opened|offline|online|disconnected|connected|lost|reset|established)$"""),
         ) { m, _ -> listOf(m.groupValues[1], m.groupValues[2], m.groupValues[3]).filter { it.isNotEmpty() }.joinToString(" ") },
+        // DEBUG (debuggerd's tombstone in logcat, the only record of a shell/root recorder's native crash):
+        // "      #00 pc 000000000004e8f0  /apex/com.android.runtime/lib64/bionic/libc.so (abort+164) (BuildId: <40 hex>)".
+        Template(setOf("DEBUG"), Regex("""^ {0,8}#(\d{2,3}) pc ([0-9a-f]{1,16}) {1,4}(/\S+)(?: \(([A-Za-z0-9_:.$~]+)\+(\d{1,9})\))?(?: \(BuildId: ([0-9a-f]{40})\))?$""")) { m, _ ->
+            val g = m.groupValues
+            "      #${g[1]} pc ${g[2].trimStart('0').ifEmpty { "0" }}  ${tombstonePath(g[3])}" +
+                (if (g[4].isNotEmpty()) " (${g[4]}+${g[5]})" else "") + (if (g[6].isNotEmpty()) " (BuildId: ${g[6]})" else "")
+        },
+        // DEBUG: "Cmdline: com.baba.callvault" / "Cmdline: app_process / com.baba.callvault.server.RecorderServer …".
+        Template(setOf("DEBUG"), Regex("""^Cmdline: (.*)$""")) { m, _ -> "Cmdline: ${RecorderProcessReport.shownName(m.groupValues[1])}" },
+        // DEBUG: "pid: 4242, tid: 4250, name: CV:Recorder  >>> com.baba.callvault <<<".
+        Template(setOf("DEBUG"), Regex("""^pid: ($INT), tid: ($INT), name: ([^ ]{1,64}) {1,4}>>> (\S+) <<<$""")) { m, tail ->
+            "pid: ${m.groupValues[1]}, tid: ${m.groupValues[2]}, name: ${tail(m.groupValues[3].trim())}  >>> ${shownPackage(m.groupValues[4])} <<<"
+        },
+        // DEBUG: "signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000000".
+        Template(setOf("DEBUG"), Regex("""^signal ($INT) \((SIG[A-Z]{1,8})\), code ($SINT) \(([A-Z_]{1,24})\), fault addr (0x[0-9a-f]{1,16}|--------)(.*)$""")) { m, tail ->
+            val addr = m.groupValues[5].let { if (it.startsWith("0x")) "0x" + it.drop(2).trimStart('0').ifEmpty { "0" } else it }
+            "signal ${m.groupValues[1]} (${m.groupValues[2]}), code ${m.groupValues[3]} (${m.groupValues[4]}), fault addr $addr" + tail(m.groupValues[6])
+        },
+        // DEBUG: "Build fingerprint: '…'" and "Revision: '0'" and "ABI: 'arm64'": system-defined values.
+        Template(setOf("DEBUG"), Regex("""^(Build fingerprint|Revision|ABI): '([A-Za-z0-9._/:-]{1,128})'$""")) { m, _ -> "${m.groupValues[1]}: '${m.groupValues[2]}'" },
+        // SELinux denials, from the kernel (no AOSP literal can admit their words): as `avc` / `auditd` / `SELinux`, or
+        // under the denied process's own tag (`app_process: type=1400 audit(…): avc: denied …`).
+        Template(
+            setOf("avc", "auditd", "SELinux", "app_process"),
+            Regex("""^(?:type=1400 audit\(\d{1,12}\.\d{1,3}:\d{1,10}\): )?avc: {1,2}(denied|granted) \{ ([a-z_ ]{1,64}) \} for (.*)$"""),
+        ) { m, tail -> "avc: ${m.groupValues[1]} { ${m.groupValues[2].trim()} } for " + avcFields(m.groupValues[3], tail) },
     )
+
+    /** Our package, Android's and the known calling apps as themselves; any other package is `<pkg>`. */
+    private fun shownPackage(p: String): String = if (ReportPackages.isKept(p, OUR_PACKAGE)) p else LineSkeleton.PKG
+
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
+
+    /**
+     * A frame's file: a system path (`/apex`, `/system`, `/vendor`, `/product`, `/system_ext`) as it is; a path in our own
+     * app folder by its base name; any other path (another app's library) is `[path]`.
+     */
+    private fun tombstonePath(path: String): String = when {
+        SYSTEM_PATH.any { path.startsWith(it) } && path.none { it == ' ' } -> path
+        path.contains("/$OUR_PACKAGE") -> path.substringAfterLast('/')
+        else -> "[path]"
+    }
+
+    private val SYSTEM_PATH = listOf("/apex/", "/system/", "/vendor/", "/product/", "/system_ext/", "/odm/")
+
+    /** The typed fields of a denial (`pid`, `scontext`, `tcontext`, `tclass`, `permissive`); every other field is a skeleton. */
+    private fun avcFields(fields: String, tail: (String) -> String): String {
+        val kept = ArrayList<String>()
+        val rest = ArrayList<String>()
+        for (f in fields.split(' ').filter { it.isNotEmpty() }) {
+            val key = f.substringBefore('=', "")
+            val value = f.substringAfter('=', "")
+            val ok = when (key) {
+                "pid" -> value.length in 1..9 && value.all { it in '0'..'9' }
+                "scontext", "tcontext" -> SELINUX_LABEL.matches(value)
+                "tclass" -> value.length in 1..32 && value.all { it in 'a'..'z' || it == '_' }
+                "permissive" -> value == "0" || value == "1"
+                else -> false
+            }
+            if (ok) kept += f else rest += f
+        }
+        return (kept + listOfNotNull(rest.takeIf { it.isNotEmpty() }?.let { tail(it.joinToString(" ")) })).joinToString(" ")
+    }
+
+    /** `u:r:shell:s0`, `u:object_r:system_data_file:s0`, `u:r:untrusted_app:s0:c512,c768`: an SELinux label. */
+    private val SELINUX_LABEL = Regex("""u:(?:object_)?r:[a-z0-9_]{1,64}:s0(?::c\d{1,4}(?:,c\d{1,4}){0,8})?""")
 
     /** The tags that have a template. */
     val TAGS: Set<String> = TEMPLATES.flatMap { it.tags }.toSet()
 
     /**
-     * The rebuilt message of a line of [tag] whose message is [message] (already redacted), or null when no template
-     * matches. [tail] turns a free-text tail into its skeleton. The rebuilt text is cleaned again by [clean].
+     * The rebuilt message of a line of [tag] whose message is [message], or null when no template matches. [tail] turns
+     * a free-text tail into its skeleton (redacting it first). The rebuilt text is cleaned by [clean]: the typed fields
+     * are matched on the RAW message (the redactor would turn a 16-hex pc into `[id]` before a template could read it)
+     * and only typed fields are rebuilt, so the redactor runs as the second layer (design §3.9).
      */
     fun rebuild(tag: String, message: String, tail: (String) -> String, clean: (String) -> String): String? {
         for (t in TEMPLATES) {
