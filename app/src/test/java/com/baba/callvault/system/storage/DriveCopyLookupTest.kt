@@ -10,6 +10,7 @@ package com.baba.callvault.system.storage
 
 import androidx.core.net.toUri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,7 +65,9 @@ class DriveCopyLookupTest {
         assertEquals(ExistingCopyVerdict.COMPLETE, CloudCopyPolicy.verdict(known.existingSize, 4096L))
         assertEquals(doc("onlyPart"), known.stagingUri) // "only.cvpart.ogg" is its exact staging name
         assertEquals(1, logged.size)
-        assertTrue(logged.single(), logged.single().contains("Only.ogg"))
+        assertTrue(logged.single(), logged.single().contains("differs only in case"))
+        // G12-B (design §3.7, G16 L10): the names are printed as their stamps, never raw.
+        assertFalse(logged.single(), logged.single().contains("nly.ogg"))
     }
 
     @Test

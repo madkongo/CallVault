@@ -11,6 +11,7 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
+import com.baba.callvault.system.diagnostics.CallEndLog
 import java.io.File
 
 /**
@@ -58,7 +59,7 @@ object DriveCopyHandler {
             }
         } catch (t: Throwable) {
             log("$where: message $what threw ${t.javaClass.simpleName}: ${t.message} after ${SystemClock.elapsedRealtime() - start}ms")
-            DriveCopyProtocol.failureReply("${t.javaClass.simpleName}: ${t.message}")
+            DriveCopyProtocol.failureReply(t.javaClass.simpleName)
         }
     }
 
@@ -272,9 +273,12 @@ object DriveCopyHandler {
     fun caseOnlyMatch(names: Iterable<String>, name: String): String? =
         names.firstOrNull { it != name && it.equals(name, ignoreCase = true) }
 
-    /** The journal line for a [caseOnlyMatch]. */
+    /**
+     * The journal line for a [caseOnlyMatch]: both names as their stamps (G12-B, design W3-G12 §3.7, G16 L10), since the
+     * part that differs in case is the contact's name.
+     */
     fun caseOnlyNote(name: String, other: String): String =
-        "'$name': Drive holds '$other', which differs only in case; not treated as this recording's copy"
+        "${CallEndLog.safeName(name)}: Drive holds ${CallEndLog.safeName(other)}, which differs only in case; not treated as this recording's copy"
 
     fun knownDestFrom(
         listing: DriveCopyProtocol.Listing,
