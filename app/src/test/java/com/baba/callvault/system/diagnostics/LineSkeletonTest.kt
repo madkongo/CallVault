@@ -1,0 +1,112 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.diagnostics
+
+import com.baba.callvault.utils.Redaction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * G12-B (design W3-G12 §3.9, review R2-H1, security R3-4, coordinator decisions): a system line no template knows keeps its
+ * shape, its framework words (matched case-sensitively) and its trusted numbers; every other word is a placeholder.
+ *
+ * A SMALL TEST VOCABULARY stands in for `res/raw/framework_vocabulary.txt` until the coordinator has looked at the real one
+ * (brief correction 6). Its words are lower-case framework words plus `A2DP`, as AOSP logs them.
+ */
+class LineSkeletonTest {
+
+    private val vocabulary = setOf(
+        "connected", "profile", "A2DP", "status", "startRecording", "failed", "posted", "notification", "for", "will",
+        "connect", "to", "network", "pid", "uid", "ms", "size", "took", "opened", "file", "start", "stop", "Process", "has", "died",
+    )
+    private val skeleton = LineSkeleton(vocabulary, setOf("com.baba.callvault", "android", "com.android.shell", "com.whatsapp"))
+    private val clean: (String) -> String = { Redaction.clean(it, Redaction.Target.EXPORT, "0123456789abcdef") }
+    private fun sk(tag: String, msg: String) = skeleton.of(tag, clean(msg))
+
+    @Test
+    fun theDesignsExample() {
+        assertEquals("<word> <word> connected, profile A2DP", sk("BluetoothHeadset", "John's AirPods connected, profile A2DP"))
+    }
+
+    @Test
+    fun privateWordsBecomePlaceholdersWherever() {
+        val cases = listOf(
+            "NotificationService" to "posted notification for \"Call with Sara\" from WhatsApp",
+            "BluetoothAdapter" to "connected to גלקסי של דנה",
+            "WifiService" to "will connect to network Linksys12345 (MyHomeWiFi)",
+            "AudioFlinger" to "opened file 'Dana Cohen 2026.ogg'",
+            "Foo" to "status ok דנה connected مرحبا",
+        )
+        for ((tag, msg) in cases) {
+            val out = sk(tag, msg)
+            listOf("Sara", "WhatsApp", "גלקסי", "דנה", "Linksys", "12345", "MyHomeWiFi", "Dana", "Cohen", "مرحبا").forEach {
+                assertFalse("$tag kept '$it': $out", out.contains(it))
+            }
+        }
+        assertEquals("will connect to network <word> (<word>)", sk("WifiService", "will connect to network Linksys12345 (MyHomeWiFi)"))
+        assertEquals("opened file <word>", sk("AudioFlinger", "opened file 'Dana Cohen 2026.ogg'"))
+    }
+
+    @Test
+    fun aSmallStatusCodeIsKeptButNotInAPhoneTag() {
+        assertEquals("startRecording failed status <code:-38>", sk("AudioRecord", "startRecording failed status -38"))
+        assertEquals("startRecording failed status <num>", sk("Telephony", "startRecording failed status -38"))
+    }
+
+    @Test
+    fun capitalisedNamesAreNotTheLowerCaseVocabularyWord() {
+        // `will` is a framework word; `Will` (a name) is not admitted by it: case-sensitive.
+        assertEquals("<word> <word> connected", sk("BluetoothHeadset", "Will Grace connected"))
+    }
+
+    @Test
+    fun numbersAreKeptOnlyAfterTrustedKeysAndShort() {
+        val out = sk("ActivityManager", "pid=4242 uid=10234 took 12ms size: 1234 count 77")
+        // `12ms` is letters and digits in one token: one <word>, never a number split from its name.
+        assertTrue(out, out.startsWith("pid=4242 uid=10234 took <word> size: 1234"))
+        assertTrue(out, out.endsWith("<num>"))
+        assertEquals("pid=<num>", skeleton.of("ActivityManager", "pid=1234567890"))
+    }
+
+    @Test
+    fun packagesHexAndPlaceholders() {
+        assertEquals("start <pkg> pid=42", sk("ActivityManager", "start com.secret.dating pid=42"))
+        assertEquals("start com.whatsapp pid=42", sk("ActivityManager", "start com.whatsapp pid=42"))
+        assertEquals("start <hex> <hex>", skeleton.of("libc", "start 0x7f1a2b deadbeef12"))
+        // A placeholder the redactor wrote is kept as it is.
+        assertTrue(sk("AudioFlinger", "opened /storage/emulated/0/Recordings/x.ogg").contains("[path]"))
+    }
+
+    @Test
+    fun familiesAreGroupedWithACountAndTheFirstAndLastTime() {
+        val lines = listOf(
+            "11-28 14:05:01.000  1000  1200  1201 I AudioFlinger: John's AirPods connected, profile A2DP",
+            "11-28 14:06:00.000  1000  1200  1201 I AudioFlinger: Sara's Buds connected, profile A2DP",
+            "11-28 14:07:44.000  1000  1200  1202 I AudioFlinger: Dana's Pods connected, profile A2DP",
+            "11-28 14:08:00.000  10099  6000  6001 I SecretChatApp: Dana's Pods connected",
+        )
+        val out = SystemLineRender(skeleton, clean, appUid = 10234, ourPids = emptySet()).render(lines)
+        assertEquals(2, out.lines.size)
+        assertEquals("11-28 14:05:01.000  1200  1201 I AudioFlinger: <word> <word> connected, profile A2DP ×3, 14:05:01-14:07:44", out.lines.first())
+        // A tag outside the lists is never printed; it is counted as other.
+        assertEquals("11-28 14:08:00.000  6000  6001 I [tag]: <word> <word> connected", out.lines.last())
+        assertTrue(out.header, out.header.startsWith("skeletons: 4 lines in 2 families; per tag: AudioFlinger: 3, other: 1"))
+    }
+
+    @Test
+    fun aTokeniserErrorWithholdsTheLineAndCountsIt() {
+        val broken = object : LineShaper { override fun of(tag: String, message: String): String = error("boom") }
+        val out = SystemLineRender(broken, clean, 10234, emptySet())
+            .render(listOf("11-28 14:05:01.000  1000  1200  1201 I AudioFlinger: something odd"))
+        assertEquals("11-28 14:05:01.000  1200  1201 I AudioFlinger: ${LineSkeleton.WITHHELD}", out.lines.single())
+        assertTrue(out.header, out.header.contains("withheld (skeleton error): 1"))
+    }
+}

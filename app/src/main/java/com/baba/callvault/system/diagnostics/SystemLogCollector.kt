@@ -186,22 +186,34 @@ object SystemLogCollector {
         val stripUid = DebugFaults.current().has(DebugFaults.Fault.REPORT_STRIP_UID)
         val ourPids = LogUid.ourPids(psOutput, context.packageName)
         val oursBy = oursBy(capped.map { if (stripUid) SystemLogFilter.stripUidColumn(it) else it }, context.applicationInfo.uid, ourPids)
+        // Every line that is not ours becomes known fields or a skeleton (§3.9); ours keep their text, redacted.
+        val vocabulary = FrameworkVocabulary.load(context)
+        val render = SystemLineRender(
+            LineSkeleton(vocabulary.words, ReportPackages.kept(context.packageName)),
+            AppLogger::redactForReport, context.applicationInfo.uid, ourPids, stripUid,
+        )
+        val logOut = render.render(capped)
+        val usbOut = render.render(usbLines)
+        val vocabularyLine = if (vocabulary.bundled) "framework vocabulary: ${vocabulary.words.size} words" else
+            "framework vocabulary: not in this build, so every word outside a template is a placeholder"
 
         val dir = File(context.cacheDir, "logs").apply { mkdirs() }
         val out = File(dir, REPORT_NAME)
         runCatching {
             out.writeText(buildString {
-                appendLine(header(rawLines = log?.read ?: 0, kept = kept.size, attached = capped.size, gaps = gaps))
+                appendLine(header(rawLines = log?.read ?: 0, kept = kept.size, attached = capped.size, gaps = gaps, callingApps = installedCallingApps(context)))
                 appendLine(oursBy)
+                appendLine(logOut.header)
+                appendLine(vocabularyLine)
                 appendLine(micActivity)
                 appendLine(micOps)
                 appendLine(recorders)
                 appendLine(shellProcs)
                 appendLine(health)
                 appendLine("--- Debugging and USB lines in the whole log (newest ${LogcatHealth.MAX_DEBUG_LINES}) ---")
-                if (usbLines.isEmpty()) appendLine("None.") else usbLines.forEach { appendLine(AppLogger.redactForReport(it)) }
+                if (usbLines.isEmpty()) appendLine("None.") else usbOut.lines.forEach { appendLine(it) }
                 appendLine("-----------------------------------------------------------------------------------------")
-                capped.forEach { appendLine(AppLogger.redactForReport(it)) }
+                logOut.lines.forEach { appendLine(it) }
             })
         }.onFailure {
             AppLogger.w(TAG, "Could not write the system report: ${it.message}")
@@ -210,6 +222,19 @@ object SystemLogCollector {
         AppLogger.i(TAG, "System report: ${capped.size} lines kept of ${kept.size} whitelisted; missing: ${gaps.size}")
         out
     }
+
+    /** The known calling apps installed on this phone, for the opening paragraph (§3.9): named only when known. */
+    private fun installedCallingApps(context: Context): List<String> = ReportPackages.KNOWN_CALLING_APPS.filter { pkg ->
+        try {
+            context.packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            false
+        } catch (e: RuntimeException) {
+            AppLogger.w(TAG, "Could not check whether a calling app is installed: ${e.javaClass.simpleName}")
+            false
+        }
+    }.sorted()
 
     /**
      * The `ours by:` line (G12-B, design §3.9): which guarantee decided the lines kept as CallVault's, so a reader knows.
@@ -240,13 +265,18 @@ object SystemLogCollector {
      * The user is about to attach this to a public issue, so the file should say plainly what is in
      * it rather than requiring them to read every line to find out.
      */
-    private fun header(rawLines: Int, kept: Int, attached: Int, gaps: List<String>): String = """
+    internal fun header(rawLines: Int, kept: Int, attached: Int, gaps: List<String>, callingApps: List<String>): String = """
         |CallVault system log report
         |
         |This file contains logcat lines from CallVault (app and background helper), from the
         |Android audio, security and process-lifecycle services, and Android's own lines that name
-        |CallVault. Everything else — including other applications' logs — was filtered out, and
-        |phone numbers were redacted.
+        |CallVault. CallVault's own lines keep their text, with numbers, names, addresses and paths
+        |redacted. Every other line appears either as known fields or as a skeleton: Android's own
+        |framework words are kept and every other word is replaced by a placeholder such as <word>,
+        |<num> or <pkg>. Other applications' messages and names are not included, and a tag outside
+        |Android's own fixed list shows as [tag]. The only apps named are CallVault, Android and the
+        |calling apps it knows of that are installed: ${callingApps.ifEmpty { listOf("none") }.joinToString(", ")}.
+        |A capitalised English word that Android itself logs can still be a private word in a given line.
         |
         |Scanned: $rawLines lines. Matched the filter: $kept. Attached (most recent): $attached.
         |${ReportGaps.line(gaps)}
