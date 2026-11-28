@@ -30,7 +30,9 @@ object RecordingName {
 
     private val DIRECTIONS = setOf("in", "out", "import", "import_transcribeonly", "voip")
 
-    private val STAMP = Regex("""\d{8}_\d{6}\.\d{3}(?:[+-]|%2[Bb])\d{4}|${FileNameStamp.PAIR_PATTERN}""")
+    // The day+time pair stands alone (no digit glued to either side) through look-arounds, so a glued run of digits is skipped
+    // WITHOUT consuming the real stamp that follows it (a contact-first name: `Name_+972501234567_20261110_101010.000+0200.ogg`).
+    private val STAMP = Regex("""\d{8}_\d{6}\.\d{3}(?:[+-]|%2[Bb])\d{4}|(?<!\d)${FileNameStamp.PAIR_PATTERN}(?!\d)""")
     private val MARKER = Regex("""^_(in|out|import(?:_transcribeonly)?|voip(?:-[^_\s.]+)?)(?=[_.\s-]|%20)""")
     private val EXTENSION = Regex("""\.([A-Za-z0-9]{1,5})$""")
     private val OUTPUT = Regex("""(?:stamp=\d{17}|\?)(?:\.([a-z0-9]{1,5}))?(?: dir=([A-Za-z_]{2,21}(?:-[A-Za-z]{2,12})?))?""")
@@ -41,17 +43,13 @@ object RecordingName {
 
     fun safeName(name: String): String {
         val extension = EXTENSION.find(name)?.groupValues?.get(1)?.lowercase()?.let { if (it in EXTENSIONS) ".$it" else OTHER_EXTENSION }.orEmpty()
-        val stamp = STAMP.findAll(name).firstOrNull { standsAlone(name, it.range) } ?: return "?$extension"
+        val stamp = STAMP.find(name) ?: return "?$extension"
         val raw = stamp.value
         val local = if (raw.length > LOCAL_STAMP_CHARS && raw[8] == '_' && raw[15] == '.') raw.substring(0, LOCAL_STAMP_CHARS) else raw
         val digits = local.filter { it in '0'..'9' }.padEnd(STAMP_DIGITS, '0').take(STAMP_DIGITS)
         val marker = MARKER.find(name.substring(stamp.range.last + 1))?.groupValues?.get(1)?.let(::closedDirection)
         return "stamp=$digits$extension" + (marker?.let { " dir=$it" } ?: "")
     }
-
-    /** A day+time pair counts only when no digit is glued to either side (CallEndLog's look-arounds, in code). */
-    private fun standsAlone(name: String, range: IntRange): Boolean =
-        (range.first == 0 || !name[range.first - 1].isDigit()) && (range.last + 1 >= name.length || !name[range.last + 1].isDigit())
 
     private fun closedDirection(marker: String): String {
         if (marker in DIRECTIONS) return marker
