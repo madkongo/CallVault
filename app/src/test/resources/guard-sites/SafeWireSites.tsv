@@ -1,0 +1,2 @@
+# G12-B2 (BabApps #484, design W3-G12B2 §5.3): every SafeWire.decode call outside utils/safelog, one per line as
+# `main/<path relative to com/baba/callvault>\t<reason>`. A ratchet: W adds RecorderDiagnostics with its reason.

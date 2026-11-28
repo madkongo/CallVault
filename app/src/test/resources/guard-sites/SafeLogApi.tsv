@@ -1,0 +1,25 @@
+# G12-B2 (BabApps #484, design W3-G12B2 §6.1 item 2, general H2): every public method of the safe-log API that takes a
+# String, CharSequence, function, ByteArray or collection, with the golden test class (in test/.../utils/safelog/) that
+# feeds it leak samples. SafeLogApiInventoryTest fails on a new method and on a stale row; a change here needs review.
+Arg.Companion.recording(java.lang.String)	HelpersGoldenTest
+Arg.Companion.host(java.lang.String)	HelpersGoldenTest
+Arg.Companion.ssid(java.lang.String)	ArgFactoriesTest
+Arg.Companion.key(java.lang.String)	ArgFactoriesTest
+Arg.Companion.pkg(java.lang.String)	ArgFactoriesTest
+Arg.Companion.mime(java.lang.String)	ArgFactoriesTest
+Arg.Companion.lang(java.lang.String)	ArgFactoriesTest
+Arg.Companion.svcState(java.lang.String)	ArgFactoriesTest
+Arg.Companion.usbFunctions(java.lang.String)	ArgFactoriesTest
+Arg.Companion.uri(java.lang.String)	ArgFactoriesTest
+Arg.Companion.process(java.lang.String,java.lang.String)	ArgFactoriesTest
+Arg.Companion.ourProcess(java.lang.String)	ArgFactoriesTest
+Arg.Companion.apkPath(java.lang.String)	ArgFactoriesTest
+Arg.Companion.skeleton(java.lang.String)	ArgFactoriesTest
+Arg.Companion.systemLine(java.lang.String,int,java.util.Set)	ArgFactoriesTest
+Arg.Companion.list(java.util.List,com.baba.callvault.utils.safelog.ListSep)	LeakSamplesTest
+Arg.Companion.fromWire(com.baba.callvault.utils.safelog.ArgKind,java.lang.String,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
+SafeLine.Companion.ofList(com.baba.callvault.utils.safelog.templates.LogTemplate,java.util.List)	SafeWireTest
+Vocabulary.Companion.fromAsset(byte[])	VocabularyTest
+SafeWire.decode(java.lang.String,boolean)	SafeWireTest
+SafeWire.decode(java.lang.String,boolean,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
+LogSalt.install(java.lang.String)	ArgFactoriesTest
