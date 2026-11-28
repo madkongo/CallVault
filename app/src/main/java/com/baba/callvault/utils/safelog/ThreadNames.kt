@@ -80,6 +80,7 @@ internal object ThreadNames {
         "cv-phone-profile",
         "cv-post-update-recover",
         "cv-recorder-level",
+        "cv-recorder-ping",
         "cv-recorder-setting-read",
         "cv-recorder-setting-write",
         "cv-recorder-start",
