@@ -85,6 +85,19 @@ class SummaryWorkerOrderTest {
     }
 
     @Test
+    fun `a permit freed between the check and the deferral asks for one more kick`() = runBlocking {
+        val reasons = mutableListOf<com.baba.callvault.transcription.TranscriptionKick.Reason>()
+        com.baba.callvault.transcription.TranscriptionKick.requester = { _, reason, _ -> reasons += reason }
+        val holder = RunToken(RunKind.SWEEP, "other.ogg", RunEngine.ON_DEVICE)
+        check(HeavyModelPermit.tryAcquire(holder))
+        SummaryWorker.afterPermitCheck = { HeavyModelPermit.release(holder) }
+
+        assertEquals(ListenableWorker.Result.retry(), SummaryTestKit.worker(context, CALL).doWork())
+
+        assertEquals(listOf(com.baba.callvault.transcription.TranscriptionKick.Reason.PERMIT_RELEASE), reasons)
+    }
+
+    @Test
     fun `a missing model is terminal, never a retry`() = runBlocking {
         SummaryWorker.modelPathOf = { _, _ -> null }
         val worker = SummaryTestKit.worker(context, CALL)

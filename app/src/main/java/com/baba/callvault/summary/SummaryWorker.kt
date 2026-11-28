@@ -28,6 +28,7 @@ import com.baba.callvault.transcription.RenameForwarding
 import com.baba.callvault.transcription.RunKind
 import com.baba.callvault.transcription.RunYield
 import com.baba.callvault.transcription.TranscriptionDeferrals
+import com.baba.callvault.transcription.TranscriptionKick
 import com.baba.callvault.transcription.TranscriptionProgress
 import com.baba.callvault.transcription.YieldReason
 import com.baba.callvault.transcription.YieldTicker
@@ -176,6 +177,7 @@ class SummaryWorker(
         }
         // Anyone: a transcription on the same cores, a clip, or another summary. Released, the permit kicks this one.
         if (HeavyModelPermit.isHeld) {
+            afterPermitCheck()
             AppLogger.i(TAG, "The heavy-model permit is held; deferring the summary")
             return Preflight.Defer(TranscriptionDeferrals.Cause.PERMIT)
         }
@@ -354,6 +356,11 @@ class SummaryWorker(
     /** A retry that was a deferral: committed before retry() returns, so the kick can prove it (§3.9). */
     private fun deferred(queued: String, cause: TranscriptionDeferrals.Cause): Result {
         TranscriptionDeferrals.recordSummary(applicationContext, id, cause)
+        // The permit freed between the check and now: its release kick may already have run and seen this request RUNNING,
+        // not waiting, so it would wait out the back-off. One more kick, queued after this deferral (review G10-D r1, G-L1).
+        if (cause == TranscriptionDeferrals.Cause.PERMIT && !HeavyModelPermit.isHeld) {
+            TranscriptionKick.request(applicationContext, TranscriptionKick.Reason.PERMIT_RELEASE)
+        }
         // The run is over, so the next attempt is not a double tap (C175).
         SummaryScheduler.requestFinished(queued)
         AppLogger.i(TAG, "Summary deferred (${cause.name})")
@@ -425,6 +432,10 @@ class SummaryWorker(
         @VisibleForTesting
         internal var runnerFactory: (Context) -> SummaryRunner = { SummaryRunner(it) }
 
+        /** Runs between the permit check and the deferral, so a test can free the permit in that window. */
+        @VisibleForTesting
+        internal var afterPermitCheck: () -> Unit = {}
+
         /** Runs right before `setForeground`, so a test sees when the notification would be posted. */
         @VisibleForTesting
         internal var foregroundHook: () -> Unit = {}
@@ -434,6 +445,7 @@ class SummaryWorker(
             modelPathOf = { c, m -> ModelRepository.pathFor(c, m)?.absolutePath }
             runnerFactory = { SummaryRunner(it) }
             foregroundHook = {}
+            afterPermitCheck = {}
         }
     }
 }
