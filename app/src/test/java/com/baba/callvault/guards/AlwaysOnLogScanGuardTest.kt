@@ -271,7 +271,7 @@ class AlwaysOnLogScanGuardTest {
 
         /** A word of the expression, split at camelCase humps, names a measurement; or the expression is arithmetic. */
         private fun isMeasurement(expr: String): Boolean =
-            arithmetic.containsMatchIn(expr) || className.containsMatchIn(expr.trim()) ||
+            arithmetic.containsMatchIn(expr) || className.containsMatchIn(expr.trim()) || expr.contains("failureClass(") ||
                 Regex("""[A-Za-z_]\w*""").findAll(expr).any { w -> camel.findAll(w.value).any { measurementWord.matches(it.value) } }
     }
 

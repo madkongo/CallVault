@@ -22,7 +22,8 @@ class UnavailablePartLogTest {
     @Test
     fun `the line names the part and the error`() {
         assertEquals(
-            "app-call detection unavailable: NoClassDefFoundError: Failed resolution of: Landroid/media/AudioManager\$OnModeChangedListener;",
+            // G12-B r2: an always-on failure is its class (and errno), never its message.
+            "app-call detection unavailable: NoClassDefFoundError",
             UnavailablePartLog.line("App-call detection", failure),
         )
     }

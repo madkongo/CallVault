@@ -88,7 +88,7 @@ object SystemLineTemplates {
             "signal ${m.groupValues[1]} (${m.groupValues[2]}), code ${m.groupValues[3]} (${m.groupValues[4]}), fault addr $addr" + tail(m.groupValues[6])
         },
         // DEBUG: "Build fingerprint: '…'" and "Revision: '0'" and "ABI: 'arm64'": system-defined values.
-        Template(setOf("DEBUG"), Regex("""^(Build fingerprint|Revision|ABI): '([A-Za-z0-9._/:-]{1,128})'$""")) { m, _ -> "${m.groupValues[1]}: '${m.groupValues[2]}'" },
+        Template(setOf("DEBUG"), Regex("""^(Build fingerprint|Revision|ABI): '([A-Za-z0-9._:-]{1,64}(?:/[A-Za-z0-9._:-]{1,64}){0,8})'$""")) { m, _ -> "${m.groupValues[1]}: '${m.groupValues[2]}'" },
         // SELinux denials, from the kernel (no AOSP literal can admit their words): as `avc` / `auditd` / `SELinux`, or
         // under the denied process's own tag (`app_process: type=1400 audit(…): avc: denied …`).
         Template(
