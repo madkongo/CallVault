@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -18,6 +16,9 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -120,10 +121,10 @@ object FingerprintBackfill {
             taken++
         }
         if (taken > 0 || failed > 0) {
-            val line = "Fingerprinted $taken recording(s); $failed could not be read"
-            AppLogger.i(TAG, line)
+            val line = SafeLine.of(LibraryLines.FINGERPRINT_RESULT, Arg.count(taken), Arg.count(failed))
+            AppLogger.i(TAG, line.render())
             // Unreadable ones are an unknown that decides whether a later rename can be recognised: always-on.
-            if (failed > 0) com.baba.callvault.system.storage.DriveCopyJournal.record(context, "fingerprint: $line")
+            if (failed > 0) com.baba.callvault.system.storage.DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FINGERPRINT_PREFIXED, Arg.line(line)))
         }
         return Batch(taken, taken + failed, moreWaiting)
     }

@@ -20,6 +20,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.AppPreferences
@@ -35,6 +36,10 @@ import com.baba.callvault.system.storage.DriveCopyProtocol
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.CallGuard
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -142,14 +147,13 @@ internal class CatalogSeedRun(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            val errorClass = e.javaClass.simpleName // the class only, never the message
-            UsbDebuggingEvents.record(context, "catalog: seed could not walk the folders ($errorClass); state stays STARTED")
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_WALK_FAILED, Arg.cls(e)))
             return retryOrGiveUp(db, folderKey, attempt, listOf("walk"))
         }
         val inserted = ArrayList<String>()
         for ((i, batch) in p.rows.chunked(BATCH).withIndex()) {
             if (i > 0 && inCall()) {
-                UsbDebuggingEvents.record(context, "catalog: seed paused for a call after $i batch(es); state stays STARTED, retried")
+                UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_PAUSED_FOR_CALL, Arg.count(i)))
                 return Outcome.CALL
             }
             if (isStopped()) return Outcome.STOPPED
@@ -165,7 +169,7 @@ internal class CatalogSeedRun(
         }
         if (p.unknownParts.isNotEmpty()) return retryOrGiveUp(db, folderKey, attempt, p.unknownParts, inserted.size)
         CatalogSeed.markDone(db)
-        UsbDebuggingEvents.record(context, "catalog: seed done rows=${p.rows.size} inserted=${inserted.size}")
+        UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_DONE, Arg.count(p.rows.size), Arg.count(inserted.size)))
         return Outcome.DONE
     }
 
@@ -193,6 +197,14 @@ internal class CatalogSeedRun(
         }
     }
 
+    private fun seedPartWord(part: String): LibraryLines = when (part) {
+        "walk" -> LibraryLines.WORD_WALK
+        "device" -> LibraryLines.WORD_DEVICE
+        "drive" -> LibraryLines.WORD_DRIVE
+        SeedPlan.DRIVE_OFFLINE -> LibraryLines.WORD_DRIVE_OFFLINE
+        else -> LibraryLines.WORD_PART_OTHER
+    }
+
     /**
      * A part could not be read. Only a real failure is a counted try (the count is the seed's own, in catalog_meta, not WorkManager's
      * attempt count): a Drive part that was not tried for lack of a validated network just waits (round 3, R2-M1). The fifth counted
@@ -200,17 +212,23 @@ internal class CatalogSeedRun(
      */
     private suspend fun retryOrGiveUp(db: RecordingDatabase, folderKey: String, attempt: Int, parts: List<String>, inserted: Int = 0): Outcome {
         if (parts.all { it == SeedPlan.DRIVE_OFFLINE }) {
-            UsbDebuggingEvents.record(context, "catalog: seed waits for a validated network for its Drive part inserted=$inserted; not counted as a try")
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_WAITS_NETWORK, Arg.count(inserted)))
             return Outcome.RETRY
         }
         val tries = CatalogSeed.countTry(db)
         val last = tries >= CatalogSeedWorker.MAX_TRIES
         if (last) CatalogSeed.markGaveUp(db, folderKey)
+        val partList = Arg.list(parts.map { LibraryWords.word(seedPartWord(it)) }, ListSep.COMMA_TIGHT)
         UsbDebuggingEvents.record(
             context,
-            "catalog: seed part unknown (${parts.joinToString(",")}) inserted=$inserted; state stays STARTED; " +
-                if (last) "try $tries of ${CatalogSeedWorker.MAX_TRIES} was the last; waits up to 24 h, or for a folder change or a pull to refresh"
-                else "try $tries of ${CatalogSeedWorker.MAX_TRIES} counted, run ${attempt + 1}; retried in about ${CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)} min",
+            if (last) {
+                SafeLine.of(LibraryLines.CATALOG_SEED_PART_UNKNOWN_LAST, partList, Arg.count(inserted), Arg.count(tries), Arg.count(CatalogSeedWorker.MAX_TRIES))
+            } else {
+                SafeLine.of(
+                    LibraryLines.CATALOG_SEED_PART_UNKNOWN_RETRY, partList, Arg.count(inserted), Arg.count(tries), Arg.count(CatalogSeedWorker.MAX_TRIES),
+                    Arg.count(attempt + 1), Arg.count((CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)).toInt()),
+                )
+            },
         )
         return if (last) Outcome.GAVE_UP else Outcome.RETRY
     }

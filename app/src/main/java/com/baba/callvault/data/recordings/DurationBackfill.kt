@@ -26,7 +26,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.CallGuard
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -74,7 +76,6 @@ internal object DurationBackfill {
      * until it changes or [FAILED_PROBE_RETRY_MIN] passes, with one always-on line per mark (the name through [CallEndLog.safeName]).
      * Returns the seconds, or null. [store] writes a length (the list pass writes each at once; the backfill collects a batch).
      */
-    @LegacyAlwaysOnLine
     suspend fun probeOne(
         context: Context, name: String, uri: Uri, size: Long, modified: Long, nowMs: Long, probe: (Uri) -> Long,
         store: suspend (String, Long) -> Unit,
@@ -87,7 +88,7 @@ internal object DurationBackfill {
         } else if (failedProbes.markFailed(name, size, modified, nowMs)) {
             CallEndLog.record(
                 context,
-                "Duration unreadable for ${CallEndLog.safeName(name)} ($size bytes); not retried until it changes or in $FAILED_PROBE_RETRY_MIN min",
+                SafeLine.of(LibraryLines.DURATION_UNREADABLE, Arg.recording(name), Arg.bytes(size), Arg.count(FAILED_PROBE_RETRY_MIN)),
             )
         }
         return read
@@ -141,8 +142,13 @@ internal object DurationBackfill {
             nowMs = { android.os.SystemClock.elapsedRealtime() },
             write = { batch -> db.withTransaction { batch.forEach { (n, s) -> db.recordingDao().setDuration(n, s) } } },
         )
-        val word = outcome.toString().lowercase()
-        CallEndLog.record(context, "Duration backfill: ${todo.size} row(s) without a length, outcome $word")
+        val template = when (outcome) {
+            Outcome.DONE -> LibraryLines.DURATION_BACKFILL_DONE
+            Outcome.CALL -> LibraryLines.DURATION_BACKFILL_CALL
+            Outcome.STOPPED -> LibraryLines.DURATION_BACKFILL_STOPPED
+            Outcome.UNKNOWN -> LibraryLines.DURATION_BACKFILL_UNKNOWN
+        }
+        CallEndLog.record(context, SafeLine.of(template, Arg.count(todo.size)))
         return outcome
     }
 

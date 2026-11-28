@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data
 
 import android.content.Context
@@ -22,7 +20,9 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
@@ -65,7 +65,7 @@ object UserWrites {
         object RetryPending : Item
     }
 
-    private val handler = CoroutineExceptionHandler { _, e -> logFailure("launch", e) }
+    private val handler = CoroutineExceptionHandler { _, e -> logFailure(null, "launch", e) }
     private val channel = Channel<Item>(Channel.UNLIMITED)
 
     @Volatile private var appContext: Context? = null
@@ -115,7 +115,7 @@ object UserWrites {
     fun launchDurable(kind: Kind, block: suspend () -> Unit): Job =
         // Dispatched on the process scope's IO dispatcher, never on the caller's thread (a UI caller stays light).
         ProcessScope.scope.launch(handler) {
-            runCatchingSuspend { block() }.onFailure { logFailure(kind.name, it) }
+            runCatchingSuspend { block() }.onFailure { logFailure(kind, null, it) }
         }
 
     private fun send(context: Context, item: Item) {
@@ -130,7 +130,7 @@ object UserWrites {
         consumer = ProcessScope.scope.launch(handler) {
             for (item in channel) {
                 val context = appContext ?: continue
-                runCatchingSuspend { process(context, item) }.onFailure { logFailure("item", it) }
+                runCatchingSuspend { process(context, item) }.onFailure { logFailure(null, "item", it) }
             }
         }
     }
@@ -140,10 +140,10 @@ object UserWrites {
             is Item.Barrier -> item.done.complete(Unit)
             is Item.Write -> {
                 if (item.name != null && item.kind == Kind.TAGS && presenceOf(context, item.name, item.copyKeys) == Presence.GONE) {
-                    CallEndLog.record(context, "tag write dropped: recording deleted")
+                    CallEndLog.record(context, SafeLine.of(LibraryLines.TAG_WRITE_DROPPED))
                     return
                 }
-                runCatchingSuspend { item.block() }.onFailure { logFailure(item.kind.name, it) }
+                runCatchingSuspend { item.block() }.onFailure { logFailure(item.kind, null, it) }
             }
             is Item.Note -> try { writeNote(context, item) } finally { queued.computeIfPresent(item.name) { _, n -> if (n <= 1) null else n - 1 } }
             Item.RetryPending -> retryPendingNow(context)
@@ -154,7 +154,7 @@ object UserWrites {
         if (presenceOf(context, item.name, item.copyKeys) == Presence.GONE) {
             PendingNoteWrites.onJournal { PendingNoteWrites.dropIfSame(context, item.name, item.text) }
             _failedNotes.update { it - item.name }
-            CallEndLog.record(context, "note write dropped: recording deleted")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.NOTE_WRITE_DROPPED))
             return
         }
         val written = runCatchingSuspend { noteRowWriter(context, item.name, item.text) }
@@ -163,8 +163,7 @@ object UserWrites {
             // Kept for a retry, unless a newer edit has already replaced it in the journal.
             PendingNoteWrites.onJournal { PendingNoteWrites.replaceIfSame(context, PendingNoteWrites.Entry(item.name, item.text, item.attempt)) }
             _failedNotes.update { it + item.name }
-            val failureClass = failure.javaClass.simpleName
-            CallEndLog.record(context, "note write failed; kept to retry ($failureClass)")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.NOTE_WRITE_FAILED_RETRY, Arg.cls(failure)))
             if (item.attempt == 1) toast(context, R.string.note_save_failed_retrying)
             return
         }
@@ -258,10 +257,14 @@ object UserWrites {
     /** Shows [text] from any thread. For a durable action's result the user must see (a text file that kept deleted words). */
     fun tell(context: Context, text: Int) = toast(context.applicationContext, text)
 
-    @LegacyAlwaysOnLine
-    private fun logFailure(what: String, e: Throwable) {
+    /** [kind] null is a failure that belongs to no queued item: [where] says which. */
+    private fun logFailure(kind: Kind?, where: String?, e: Throwable) {
         val context = appContext ?: return
-        val failureClass = e.javaClass.simpleName
-        CallEndLog.record(context, "user write failed: $what ($failureClass)")
+        val line = when {
+            kind != null -> SafeLine.of(LibraryLines.USER_WRITE_FAILED_KIND, Arg.code(kind), Arg.cls(e))
+            where == "item" -> SafeLine.of(LibraryLines.USER_WRITE_FAILED_ITEM, Arg.cls(e))
+            else -> SafeLine.of(LibraryLines.USER_WRITE_FAILED_LAUNCH, Arg.cls(e))
+        }
+        CallEndLog.record(context, line)
     }
 }

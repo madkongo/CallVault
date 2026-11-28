@@ -6,13 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data
 
 import android.annotation.SuppressLint
 import android.content.Context
 import com.baba.callvault.utils.DurablePrefs
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -39,8 +40,7 @@ internal object PendingNoteWrites {
         com.baba.callvault.ProcessScope.scope.launch(journal) {
             // put() never throws (its commit is wrapped); a JSON failure is logged, never a crash.
             com.baba.callvault.utils.runCatchingSuspend { put(context, entry) }.onFailure {
-                val failureClass = it.javaClass.simpleName
-                com.baba.callvault.system.diagnostics.CallEndLog.record(context, "note journal write failed ($failureClass)")
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(LibraryLines.NOTE_JOURNAL_WRITE_FAILED, Arg.cls(it)))
             }
         }
     }

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.merge
 
 import android.content.Context
@@ -30,7 +28,6 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
-import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.transcription.TranscriptionInFlight
@@ -38,7 +35,9 @@ import com.baba.callvault.transcription.TranscriptionParking
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,10 +87,9 @@ object AppCallJoinSuggestion {
     @androidx.annotation.VisibleForTesting
     internal var isBusy: () -> Boolean = { VoipRecordingCoordinator.isRecording }
 
-    @LegacyAlwaysOnLine
-    private fun journal(context: Context, line: String) {
-        AppLogger.i(TAG, line)
-        DriveCopyJournal.record(context, "app-call join: $line")
+    private fun journal(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_PREFIXED, Arg.line(line)))
     }
 
     /** Queues the check when [displayName] is an app-call recording. Never throws. */
@@ -115,7 +113,7 @@ object AppCallJoinSuggestion {
             return 0
         }
         if (AppPreferences(context).getStorageTarget() == StorageTarget.DRIVE) {
-            journal(context, "not offered: Drive-only storage, an un-merge could not download the parts")
+            journal(context, SafeLine.of(LibraryLines.APPJOIN_NOT_OFFERED_DRIVE_ONLY))
             return 0
         }
         // A superseded 2.5.1 original (G02-E2) is never offered for a join; unknown means no offer this run.
@@ -134,16 +132,16 @@ object AppCallJoinSuggestion {
             if (store.contains(key)) continue
             val busyWith = namesWithTranscriptionWork(context, listOf(pair.first, pair.then))
             if (busyWith.isNotEmpty()) {
-                journal(context, "not offered yet: transcription work is queued or running for a part")
+                journal(context, SafeLine.of(LibraryLines.APPJOIN_NOT_OFFERED_YET))
                 continue
             }
             val b = calls.first { it.name == pair.then }
             // Marked before posting: a crash while posting must not lead to the same offer every run. Committed: it must
             // survive a process kill, or the same pair is offered again.
             store.edit().putLong(key, now).commit()
-            journal(context, "offering to join the two parts of one call: ${CallEndLog.safeName(pair.first)} + ${CallEndLog.safeName(pair.then)}")
+            journal(context, SafeLine.of(LibraryLines.APPJOIN_OFFERING, Arg.recording(pair.first), Arg.recording(pair.then)))
             runCatching { poster(context, Suggestion(pair.first, pair.then, b.app.orEmpty(), b.contact.orEmpty())) }
-                .onFailure { journal(context, "the offer could not be posted: ${it.javaClass.simpleName}") }
+                .onFailure { journal(context, SafeLine.of(LibraryLines.APPJOIN_OFFER_NOT_POSTED, Arg.cls(it))) }
             offered++
         }
         return offered
@@ -225,7 +223,7 @@ class AppCallJoinSuggestionWorker(context: Context, params: WorkerParameters) : 
     override suspend fun doWork(): Result {
         if (AppCallJoinSuggestion.isBusy() && runAttemptCount < MAX_WAITS) return Result.retry()
         runCatchingSuspend { AppCallJoinSuggestion.run(applicationContext) }
-            .onFailure { DriveCopyJournal.record(applicationContext, "app-call join: the check failed: ${it.javaClass.simpleName}") }
+            .onFailure { DriveCopyJournal.record(applicationContext, SafeLine.of(LibraryLines.APPJOIN_CHECK_FAILED, Arg.cls(it))) }
         return Result.success()
     }
 
@@ -246,30 +244,29 @@ object AppCallJoin {
     internal var merger: suspend (Context, String, String) -> MergeService.Outcome =
         { context, first, then -> MergeService.merge(context, first, listOf(then)) }
 
-    @LegacyAlwaysOnLine
     suspend fun join(context: Context, first: String, then: String): MergeService.Outcome {
         // The offer may be hours old: look at what is true now.
         val present = listOf(first, then).all { RecordingCatalog.contains(context, it) == true }
-        if (!present) return refuse(context, "a part is no longer in the catalog")
-        if (AfterCallDecisions.pendingNames(context).let { first in it || then in it }) return refuse(context, "a part is waiting for its keep-or-delete answer")
-        if (TranscriptionInFlight.isAmong(listOf(first, then))) return refuse(context, "a part is being transcribed")
+        if (!present) return refuse(context, LibraryLines.APPJOIN_REFUSED_PART_GONE)
+        if (AfterCallDecisions.pendingNames(context).let { first in it || then in it }) return refuse(context, LibraryLines.APPJOIN_REFUSED_KEEP_OR_DELETE)
+        if (TranscriptionInFlight.isAmong(listOf(first, then))) return refuse(context, LibraryLines.APPJOIN_REFUSED_TRANSCRIBING)
         // The same checks as the offer, at the moment of the tap: the offer may be hours old.
-        if (AppPreferences(context).getStorageTarget() == StorageTarget.DRIVE) return refuse(context, "Drive-only storage, an un-merge could not download the parts")
+        if (AppPreferences(context).getStorageTarget() == StorageTarget.DRIVE) return refuse(context, LibraryLines.APPJOIN_NOT_OFFERED_DRIVE_ONLY)
         if (AppCallJoinSuggestion.namesWithTranscriptionWork(context, listOf(first, then)).isNotEmpty()) {
-            return refuse(context, "transcription work is queued, running or parked for a part")
+            return refuse(context, LibraryLines.APPJOIN_REFUSED_WORK_QUEUED)
         }
-        DriveCopyJournal.record(context, "app-call join: the user tapped Join for ${CallEndLog.safeName(first)} + ${CallEndLog.safeName(then)}")
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_TAPPED, Arg.recording(first), Arg.recording(then)))
         val outcome = runCatchingSuspend { merger(context, first, then) }
             .getOrElse { MergeService.Outcome.Failed(MergeFailure.JOIN_FAILED, "${it.javaClass.simpleName}: ${it.message}") }
-        DriveCopyJournal.record(context, "app-call join: result ${outcome.javaClass.simpleName}")
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_RESULT, Arg.cls(outcome::class)))
         return outcome
     }
 
-    @LegacyAlwaysOnLine
-    private fun refuse(context: Context, why: String): MergeService.Outcome {
-        AppLogger.w(TAG, "Join refused: $why")
-        DriveCopyJournal.record(context, "app-call join: refused, $why")
-        return MergeService.Outcome.Refused(MergeFailure.NOT_AVAILABLE, why)
+    private fun refuse(context: Context, why: LibraryLines): MergeService.Outcome {
+        val reason = SafeLine.of(why)
+        AppLogger.w(TAG, "Join refused: ${reason.render()}")
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_REFUSED_LOGGED, Arg.line(reason)))
+        return MergeService.Outcome.Refused(MergeFailure.NOT_AVAILABLE, reason.render())
     }
 
 }

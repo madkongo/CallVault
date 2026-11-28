@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.transcripts
 
 import android.content.Context
@@ -25,7 +23,9 @@ import com.baba.callvault.system.interop.TextSidecarRefresh
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
@@ -158,21 +158,19 @@ object LibraryTextDeleter {
         val pending = inFlight.values.toList()
         if (pending.isEmpty()) return
         val settled = withTimeoutOrNull(IN_FLIGHT_WAIT_MS) { pending.forEach { it.await() } } != null
-        if (!settled) CallEndLog.record(context, "transcription request: an earlier text delete has not finished; requested anyway")
+        if (!settled) CallEndLog.record(context, SafeLine.of(LibraryLines.TRANSCRIPTION_REQUEST_EARLIER_DELETE_UNFINISHED))
     }
 
     /** Step 0. Each cancel on its own: one that throws never skips the other, and never stops the delete. */
     private fun issueCancels(context: Context, names: List<String>, page: LibraryRowActions.Page) {
         if (page == LibraryRowActions.Page.Transcripts) {
-            runCatching { cancels.transcription(context, names) }.onFailure { logCancelFailure(context, "transcription", it) }
+            runCatching { cancels.transcription(context, names) }.onFailure { logCancelFailure(context, LibraryLines.TEXT_DELETE_CANCEL_FAILED_TRANSCRIPTION, it) }
         }
-        runCatching { cancels.summary(context, names) }.onFailure { logCancelFailure(context, "summary", it) }
+        runCatching { cancels.summary(context, names) }.onFailure { logCancelFailure(context, LibraryLines.TEXT_DELETE_CANCEL_FAILED_SUMMARY, it) }
     }
 
-    @LegacyAlwaysOnLine
-    private fun logCancelFailure(context: Context, what: String, e: Throwable) {
-        val failureClass = e.javaClass.simpleName
-        CallEndLog.record(context, "text delete: $what cancel failed ($failureClass); the stamp still blocks a late store")
+    private fun logCancelFailure(context: Context, template: LibraryLines, e: Throwable) {
+        CallEndLog.record(context, SafeLine.of(template, Arg.cls(e)))
     }
 
     /** Steps 1 and 2, in the FIFO consumer. Internal for tests, which call it directly. */
@@ -181,8 +179,7 @@ object LibraryTextDeleter {
         if (!TranscriptDatabase.exists(context)) return BatchResult(seq, page, deleted = names, failed = emptyList(), sidecarsPending = 0)
         // Only the open can fail before any commit: then, and only then, nothing was deleted (review r1 LOW).
         val db = runCatchingSuspend { TranscriptDatabase.get(context) }.getOrElse {
-            val failureClass = it.javaClass.simpleName
-            CallEndLog.record(context, "text delete: nothing deleted; the database could not be opened ($failureClass)")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_DELETE_NOTHING_DB_UNOPENED, Arg.cls(it)))
             return BatchResult(seq, page, deleted = emptyList(), failed = names, sidecarsPending = 0)
         }
         val deleted = mutableListOf<String>()
@@ -193,8 +190,7 @@ object LibraryTextDeleter {
                 deleted += name
             } else {
                 failed += name
-                val failureClass = committed.exceptionOrNull()!!.javaClass.simpleName
-                CallEndLog.record(context, "text delete: one text not deleted; nothing changed for it ($failureClass)")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_DELETE_ONE_NOT_DELETED, Arg.cls(committed.exceptionOrNull()!!)))
             }
         }
         // Step 2, after the commits. The backup clear only on the Transcripts page (R2-H1); a death before it is covered by the
@@ -202,13 +198,12 @@ object LibraryTextDeleter {
         // Each after-commit step on its own: a throw there never turns committed deletes into "nothing deleted".
         if (page == LibraryRowActions.Page.Transcripts) {
             runCatchingSuspend { deleted.forEach { TranscribeAgainBackup.clear(context, it) } }.onFailure {
-                val failureClass = it.javaClass.simpleName
-                CallEndLog.record(context, "text delete: deleted, but the transcribe-again backup not cleared ($failureClass); the stamp blocks its restore")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_DELETE_BACKUP_NOT_CLEARED, Arg.cls(it)))
             }
         }
         if (deleted.isNotEmpty()) queueWorker(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
-        val pageKind = if (page == LibraryRowActions.Page.Transcripts) "transcripts" else "summaries"
-        CallEndLog.record(context, "text delete: ${deleted.size} deleted, ${failed.size} not deleted ($pageKind)")
+        val resultLine = if (page == LibraryRowActions.Page.Transcripts) LibraryLines.TEXT_DELETE_RESULT_TRANSCRIPTS else LibraryLines.TEXT_DELETE_RESULT_SUMMARIES
+        CallEndLog.record(context, SafeLine.of(resultLine, Arg.count(deleted.size), Arg.count(failed.size)))
         val pending = runCatchingSuspend { deleted.count { mayHaveSidecar(context, it) } }.getOrDefault(deleted.size) // unknown: say "updating"
         return BatchResult(seq, page, deleted.toList(), failed.toList(), sidecarsPending = pending)
     }
@@ -250,18 +245,16 @@ object LibraryTextDeleter {
         if (!TranscriptDatabase.exists(context)) return
         val dao = TranscriptDatabase.get(context).textDeleteDao()
         runCatchingSuspend { dao.pruneOlderThan(clock() - STAMP_KEEP_MS) }.onFailure {
-            val failureClass = it.javaClass.simpleName
-            CallEndLog.record(context, "text delete: old stamps not pruned ($failureClass); tried again next start")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_DELETE_STAMPS_NOT_PRUNED, Arg.cls(it)))
         }
         val owed = runCatchingSuspend { dao.dirtyCount() }
         when {
             owed.isFailure -> {
-                val failureClass = owed.exceptionOrNull()!!.javaClass.simpleName
-                CallEndLog.record(context, "text sidecar refresh: pending count unread at start ($failureClass); worker queued")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_SIDECAR_REFRESH_COUNT_UNREAD, Arg.cls(owed.exceptionOrNull()!!)))
                 queueWorker(context, ExistingWorkPolicy.KEEP)
             }
             owed.getOrThrow() > 0 -> {
-                CallEndLog.record(context, "text sidecar refresh: ${owed.getOrThrow()} pending at start; worker queued")
+                CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_SIDECAR_REFRESH_PENDING, Arg.count(owed.getOrThrow())))
                 queueWorker(context, ExistingWorkPolicy.KEEP)
             }
         }
@@ -269,9 +262,8 @@ object LibraryTextDeleter {
 
     private fun queueWorker(context: Context, policy: ExistingWorkPolicy) {
         runCatching { enqueueWorker(context, policy) }.onFailure {
-            val failureClass = it.javaClass.simpleName
             // The marks are durable: the next app start queues the worker again.
-            CallEndLog.record(context, "text sidecar refresh: worker not queued ($failureClass); the next app start queues it")
+            CallEndLog.record(context, SafeLine.of(LibraryLines.TEXT_SIDECAR_REFRESH_NOT_QUEUED, Arg.cls(it)))
         }
     }
 }

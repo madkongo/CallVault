@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import com.baba.callvault.data.recordings.db.RecordingOrigin
@@ -18,6 +16,9 @@ import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -107,7 +108,7 @@ object DriveCatalogRepair {
             AppLogger.i(TAG, "Drive references repaired: $repointed re-pointed, $forgotten forgotten")
             if (settled > 0) {
                 com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
-                    context, "drive: $settled doubted row(s) settled after a Drive folder change; judged afresh against the new folder",
+                    context, SafeLine.of(LibraryLines.DRIVE_DOUBTED_ROWS_SETTLED, Arg.count(settled)),
                 )
             }
             repointed + forgotten

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -18,6 +16,8 @@ import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -112,7 +112,7 @@ object RecordingSidecars {
                 if (TranscriptSidecar.isSidecarName(new) && !com.baba.callvault.system.interop.SidecarMarks.markMayExist(context, new)) return@forEach
                 // renameDocument answers null when the provider refused (it hands back the same URI when the document kept it).
                 val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) }.getOrNull() != null
-                if (ok) renamed++ else com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: a sidecar of a renamed recording was not renamed; it stays under its old name")
+                if (ok) renamed++ else com.baba.callvault.system.storage.DriveCopyJournal.record(context, SafeLine.of(LibraryLines.RENAME_RELINK_SIDECAR_NOT_RENAMED))
             }
             renamed
         }.getOrElse { AppLogger.w(TAG, "Could not rename sidecars: ${it.message}"); 0 }

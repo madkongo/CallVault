@@ -15,13 +15,14 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
-import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -53,7 +54,6 @@ object RecordingCatalog {
      * [origin] says who put the file there (G16 §4.2); a writer passes its own origin and [localUri] is the URI its publish returned,
      * which is the proof [RecordingOrigin.merge] needs to replace a FOUND, DRIVE_SEEN, UNKNOWN or LEGACY row.
      */
-    @LegacyAlwaysOnLine
     suspend fun recordLocal(context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin) {
         recordLocalReporting(context, displayName, localUri, sizeBytes, lastModified, origin)
     }
@@ -62,7 +62,6 @@ object RecordingCatalog {
      * [recordLocal], returning what went wrong: null when the row was written, else the exception that
      * [recordLocal] swallows. For the end-of-call log, which has to say whether the write really happened.
      */
-    @LegacyAlwaysOnLine
     suspend fun recordLocalReporting(
         context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin,
         fromDrain: Boolean = false,
@@ -90,7 +89,7 @@ object RecordingCatalog {
                 if (existing != null && existing.localUri != localUri.toString()) dao.clearDriveGoneMarks(displayName)
                 outcome == RecordingOrigin.MergeOutcome.CONFLICT
             }
-            if (conflict) UsbDebuggingEvents.record(context, "catalog: origin conflict ${CallEndLog.safeName(displayName)}")
+            if (conflict) UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_ORIGIN_CONFLICT, Arg.recording(displayName)))
         }.also { written ->
             // After a committed write only (round 2, L9): a failure to schedule these is not a failed write, so it never reaches the
             // ledger or the call-end log's "not catalogued".
@@ -110,12 +109,11 @@ object RecordingCatalog {
      * it as UNKNOWN (copied, never moved or deleted) rather than FOUND (foreign), and [OwnPublishDrain] retries the write. If the ledger
      * cannot be written either, the always-on line says so: the file will then read as foreign until the user's switch (R3).
      */
-    @LegacyAlwaysOnLine
     private fun rememberOwnPublish(context: Context, displayName: String, localUri: Uri, origin: RecordingOrigin) {
         if (OwnPublishLedger.append(context, displayName, origin, localUri.toString())) {
             OwnPublishDrain.schedule(context)
         } else {
-            UsbDebuggingEvents.record(context, "catalog: own write failed and not recorded ${CallEndLog.safeName(displayName)}")
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_OWN_WRITE_NOT_RECORDED, Arg.recording(displayName)))
         }
     }
 
