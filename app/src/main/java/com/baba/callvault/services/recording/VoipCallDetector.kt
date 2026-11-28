@@ -15,6 +15,7 @@ import android.media.AudioRecordingConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.data.AppPreferences
@@ -698,6 +699,8 @@ class VoipCallDetector(private val context: Context) {
             // the honest behaviour is to not raise a prompt that could not record anything.)
             if (!AppPreferences(context).getRecordingState().isRecordingAllowed) {
                 AppLogger.i(TAG, "Master recording switch is off — not recording or offering this app call")
+                // Always on (G12-A1, design §2.3): once per call, on the callActive edge; posted to cv-always-on from main.
+                CallEndLog.decision(context, VoipOutcome.line(VoipOutcome.Reason.MASTER_SWITCH_OFF, null, null))
                 VoipArmState.onExcludedByRule(callDetectedAt)   // #469: the receiver decided, by the user's own switch
                 return
             }
@@ -710,6 +713,8 @@ class VoipCallDetector(private val context: Context) {
                 autoStart = prefs.isVoipAutoStartEnabled(),
             )
             if (action == RecordingPolicy.VoipAction.IGNORE) {
+                // Always on (G12-A1, design §2.3): this refusal used to be a silent return.
+                CallEndLog.decision(context, VoipOutcome.line(VoipOutcome.Reason.VOIP_SWITCHED_OFF, null, null))
                 VoipArmState.onExcludedByRule(callDetectedAt)   // #469: the receiver decided, by the user's own setting
                 return
             }
@@ -722,7 +727,10 @@ class VoipCallDetector(private val context: Context) {
                 openEpisodeForHeldTap()
                 return
             }
-            if (action == RecordingPolicy.VoipAction.OFFER) AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
+            if (action == RecordingPolicy.VoipAction.OFFER) {
+                AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
+                CallEndLog.decision(context, "app call decision: OFFER (auto-start off; recorded only if Record is tapped)")
+            }
             // #469 (Q34): the proof the phone-call service waits for before it stands down. Set before the episode begins, on
             // this (main) thread, so a reader never sees a call this detector holds as "not taken".
             VoipArmState.onArmed(callDetectedAt)
@@ -1021,7 +1029,11 @@ class VoipCallDetector(private val context: Context) {
             // A normal-mode call already in progress too (C9): registering delivers no current state, so a steady
             // LINE call would otherwise wait for its next player or recorder change.
             watchNormalMode()
-        }.onFailure { AppLogger.w(TAG, "Could not start VoIP detection: ${it.message}") }
+        }.onFailure {
+            AppLogger.w(TAG, "Could not start VoIP detection: ${it.message}")
+            // Always on (G12-A1, design §2.3): the class only, never the message.
+            TransportTimeline.event(context, "app call detection: could not start (${it.javaClass.simpleName})")
+        }
     }
 
     /** Stops watching and ends any in-flight recording. Idempotent. */

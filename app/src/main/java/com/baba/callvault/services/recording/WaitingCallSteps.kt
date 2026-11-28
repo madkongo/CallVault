@@ -58,7 +58,7 @@ object WaitingCallSteps {
                 AppLogger.i(TAG, "Discarding the waiting '$name': ${durationMs}ms is under the ${minSeconds}s minimum.")
                 LiveStagingFiles.release(file)
                 StagingNote.deleteWithNote(file)
-                CallEndLog.record(context, "$path waiting recording under the minimum duration (${durationMs} ms); discarded")
+                CallEndLog.decision(context, "$path waiting recording under the minimum duration (${durationMs} ms); discarded")
                 return false
             }
         }

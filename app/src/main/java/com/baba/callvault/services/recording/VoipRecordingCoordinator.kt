@@ -314,6 +314,8 @@ object VoipRecordingCoordinator {
             return StartResult.NOT_STARTED
         }
         if (!prefs.isVoipRecordingEnabled()) {
+            // Always on (G12-A1, design §2.3): this refusal used to leave nothing.
+            logOutcome(context, VoipOutcome.Reason.VOIP_SWITCHED_OFF)
             notReadyMiss.clear("app-call recording is switched off", notReadyEnv)
             return StartResult.NOT_STARTED
         }
@@ -1919,7 +1921,8 @@ object VoipRecordingCoordinator {
 
     /** The always-on outcome line of this app call (review N8). Never throws. */
     private fun logOutcome(context: Context, reason: VoipOutcome.Reason, recordedMs: Long? = null, sizeBytes: Long? = null, app: String? = null) {
-        CallEndLog.record(context, VoipOutcome.line(reason, recordedMs, sizeBytes, app))
+        // To the decisions file too (G12-A1, design §2.3): every app call's outcome is read there first.
+        CallEndLog.decision(context, VoipOutcome.line(reason, recordedMs, sizeBytes, app))
     }
 
     /**

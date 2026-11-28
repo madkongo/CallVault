@@ -32,6 +32,8 @@ object VoipOutcome {
 
         // Not started: nothing was recorded.
         MASTER_SWITCH_OFF(Kind.NOT_STARTED, "the master recording switch is off"),
+        /** G12-A1 (design §2.3): app-call recording is switched off, at the detector or the coordinator. */
+        VOIP_SWITCHED_OFF(Kind.NOT_STARTED, "app-call recording is switched off"),
         RECORDER_NOT_CONNECTED(Kind.NOT_STARTED, "the recorder host is not connected"),
         APP_SWITCHED_OFF(Kind.NOT_STARTED, "this app is switched off for recording"),
         CALLER_IGNORED(Kind.NOT_STARTED, "the caller is on the ignore list"),
