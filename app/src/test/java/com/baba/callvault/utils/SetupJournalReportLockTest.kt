@@ -11,6 +11,7 @@ package com.baba.callvault.utils
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -20,7 +21,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -34,7 +34,6 @@ import java.util.concurrent.TimeUnit
 class SetupJournalReportLockTest {
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val pool = Executors.newSingleThreadExecutor()
 
     @Before fun fresh() {
         File(app.filesDir, "setup-journal.log").delete()
@@ -42,21 +41,35 @@ class SetupJournalReportLockTest {
     }
 
     @After fun clean() {
-        pool.shutdownNow()
         File(app.filesDir, "setup-journal.log").delete()
     }
 
     private fun journalLock(): Any = SetupJournal::class.java.getDeclaredField("lock").also { it.isAccessible = true }.get(SetupJournal)!!
 
+    /**
+     * Deterministic, no wall-clock threshold: this thread holds the journal's lock; reader thread B starts the read. B's own state
+     * is the probe: it must reach BLOCKED (on the lock) before its read returns. If the read does not take the lock it returns
+     * (or ends) instead, and this fails. Then the lock is released and the read must return (a generous 10 s bound).
+     */
     private fun <T> blockedWhileLocked(read: () -> T): T {
-        val done = CountDownLatch(1)
-        val result = pool.submit<T> { read().also { done.countDown() } }
+        val aboutToRead = CountDownLatch(1)
+        val returned = CountDownLatch(1)
+        var value: Result<T>? = null
+        val reader = Thread({
+            aboutToRead.countDown()
+            value = runCatching(read)
+            returned.countDown()
+        }, "journal-report-reader")
         synchronized(journalLock()) {
-            // The reader had its chance to run; if it takes the lock it cannot have finished.
-            assertTrue("the read finished while the journal's lock was held", !done.await(300, TimeUnit.MILLISECONDS))
+            reader.start()
+            assertTrue(aboutToRead.await(10, TimeUnit.SECONDS))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (reader.state != Thread.State.BLOCKED && returned.count > 0 && System.nanoTime() < deadline) Thread.yield()
+            assertEquals("the read must wait for the journal's lock", Thread.State.BLOCKED, reader.state)
+            assertEquals("the read returned while the lock was held", 1L, returned.count)
         }
-        assertTrue("the read finishes once the lock is free", done.await(30, TimeUnit.SECONDS))
-        return result.get()
+        assertTrue("the read returns once the lock is free", returned.await(10, TimeUnit.SECONDS))
+        return value!!.getOrThrow()
     }
 
     @Test
