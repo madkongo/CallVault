@@ -114,7 +114,8 @@ object DriveCopyHandler {
         // [DriveCopyProtocol.listReplyViaFile]). Inline only under the drive3 test hook.
         if (TEST_SEND_LIST_INLINE) return DriveCopyProtocol.listReply(answer)
         return try {
-            val dir = File(context.cacheDir, "drive-list")
+            val dir = DriveCopyProtocol.listDir(context)
+            DriveCopyProtocol.sweepOldListDirOnce(context)
             DriveCopyProtocol.sweepStaleListFiles(dir)
             val reply = DriveCopyProtocol.listReplyViaFile(answer, dir)
             log("list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes")

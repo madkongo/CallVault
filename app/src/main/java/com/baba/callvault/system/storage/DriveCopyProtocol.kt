@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
@@ -283,6 +284,36 @@ object DriveCopyProtocol {
     }
 
     fun readListing(reply: Bundle): Listing? = readListingWithReason(reply).first
+
+    /**
+     * The folder the copier writes its list replies into (G16 §5.2, M7): `noBackupFilesDir`, not `cacheDir`, because the call-start
+     * `allocateBytes` may clear caches while the copier is writing a listing the main process reads in the same run. Both processes
+     * run as the app's uid, so both reach it; each reply file is still deleted by its reader, and leftovers by [sweepStaleListFiles].
+     */
+    fun listDir(context: Context): File = File(context.applicationContext.noBackupFilesDir, LIST_DIR)
+
+    /**
+     * The folder earlier versions used, under `cacheDir`: its stale leftovers are removed, and the folder once empty, once per process.
+     * Returns whether this call did the sweep. Never throws.
+     */
+    fun sweepOldListDirOnce(context: Context): Boolean {
+        if (!oldListSwept.compareAndSet(false, true)) return false
+        runCatching {
+            val old = File(context.applicationContext.cacheDir, LIST_DIR)
+            if (old.isDirectory) {
+                sweepStaleListFiles(old)
+                if (old.list().isNullOrEmpty()) old.delete()
+            }
+        }
+        return true
+    }
+
+    private val oldListSwept = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetOldListSweepForTest() = oldListSwept.set(false)
+
+    private const val LIST_DIR = "drive-list"
 
     /** Leftover list files (a reader that died before deleting one) older than an hour are removed. */
     fun sweepStaleListFiles(dir: File, now: Long = System.currentTimeMillis()) {

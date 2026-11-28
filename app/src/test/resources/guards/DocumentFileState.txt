@@ -39,3 +39,4 @@ transcription/model/ModelRepository.kt 3 # java.io.File in app-private or local 
 utils/AppLogger.kt 6 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 utils/SetupJournal.kt 5 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/WdWatchLog.kt 3 # java.io.File on the recorder's own storage and its app-folder copy, never a DocumentFile (BabApps #454)
+utils/DebugLogFile.kt 2 # java.io.File in app-private storage (cacheDir, noBackupFilesDir): exists() is accurate there, no provider involved
