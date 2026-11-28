@@ -38,19 +38,56 @@ class SummaryDedupeTest {
     }
 
     @Test
-    fun `a repeat differing by one word is removed`() {
+    fun `a repeat differing by one similarly spelled word is removed`() {
         // The real case: "הסכום המבוקש" against "הסום המבוקש", one word mis-transcribed. Byte
-        // equality sees two different facts; a reader sees the same sentence twice.
+        // equality sees two different facts; a reader sees the same sentence twice. Pinned by N2-052:
+        // a differing word merges only when the two are spelled alike (edit distance <= 2).
         val deduped = SummaryDedupe.apply(
             summaryWith(
                 decisions = listOf(
-                    "The requested sum is between half and one percent of the company",
-                    "The requested amount is between half and one percent of the company"
+                    "הסכום המבוקש הוא בין חצי לאחוז מהחברה",
+                    "הסום המבוקש הוא בין חצי לאחוז מהחברה"
                 )
             )
         )
 
         assertEquals(1, deduped.decisions.size)
+    }
+
+    @Test
+    fun `the three finding pairs survive - another day, a not, another amount`() {
+        // N2-052: each pair differs by ONE meaningful word, and each used to be merged (6/7, 5/5, 4/5 shared words).
+        val pairs = listOf(
+            listOf("Send the contract to Dan by Monday", "Send the contract to Dan by Friday"),
+            listOf("We will sign the contract", "We will not sign the contract"),
+            listOf("Pay 500 by March 3", "Pay 300 by March 3"),
+        )
+        pairs.forEach { pair ->
+            assertEquals(pair, SummaryDedupe.apply(summaryWith(decisions = pair)).decisions)
+        }
+    }
+
+    @Test
+    fun `a Hebrew and a Chinese negation are kept apart`() {
+        val hebrew = listOf("אנחנו נחתום על החוזה מחר", "אנחנו לא נחתום על החוזה מחר")
+        assertEquals(hebrew, SummaryDedupe.apply(summaryWith(decisions = hebrew)).decisions)
+        // Chinese is not split on spaces: the negator is found inside the token (会 / 不会, one edit apart).
+        val chinese = listOf("客户 明天 会 付款 吗", "客户 明天 不会 付款 吗")
+        assertEquals(chinese, SummaryDedupe.apply(summaryWith(decisions = chinese)).decisions)
+    }
+
+    @Test
+    fun `a fact differing by a number from a key point above it is kept`() {
+        val deduped = SummaryDedupe.apply(
+            summaryWith(keyPoints = listOf("The invoice total is 4021 shekels"), keyFacts = listOf("The invoice total is 4012 shekels"))
+        )
+        assertEquals(listOf("The invoice total is 4012 shekels"), deduped.keyFacts)
+    }
+
+    @Test
+    fun `every language group the design names is covered`() {
+        assertEquals(setOf("en", "he", "es", "fr", "de", "pt", "it", "ru", "ar", "pl", "hu", "vi", "zh"), NegationWords.languages)
+        listOf("nicht", "não", "ולא", "不要", "không").forEach { assertTrue(it, NegationWords.isNegation(it)) }
     }
 
     @Test

@@ -27,10 +27,8 @@ import com.baba.callvault.ui.common.TranscriptTimestamp
 object SummaryDedupe {
 
     /**
-     * How much of an item's wording must be shared before it is the same point.
-     *
-     * High, because the error that matters runs the other way. A summary that repeats itself is
-     * untidy; one missing a decision is wrong, and the user has no way to know it is missing.
+     * How much of the longer item a pure addition must keep before it is the same point (§6.3): the shorter item is at
+     * least this share of the longer one.
      */
     private const val SAME_POINT_RATIO = 0.8
 
@@ -41,6 +39,12 @@ object SummaryDedupe {
      * mean opposite things.
      */
     private const val MINIMUM_WORDS_FOR_FUZZY = 4
+
+    /** Two tokens this close (edits) are one word spelled twice: the measured mis-transcription ("הסכום" / "הסום"). */
+    private const val MAX_SPELLING_EDITS = 2
+
+    /** A token that is a prefix of another at least this long is the same word cut short. */
+    private const val MIN_PREFIX_CHARS = 4
 
     /** The summary with repeated points removed, keeping the first wording of each. */
     fun apply(summary: CallSummary): CallSummary {
@@ -91,14 +95,69 @@ object SummaryDedupe {
             .filter { it.isNotBlank() }
     }
 
-    /** Do these two items say the same thing? */
+    /**
+     * Do these two items say the same thing? (G10 §6.3, N2-052.) Never when what differs carries a number, a date or a
+     * "not": "send it by Monday" / "by Friday", "we will sign" / "we will not sign" and "pay 500" / "pay 300" are each
+     * two points.
+     *
+     * | Difference between the word lists | Same point? |
+     * |---|---|
+     * | identical | yes |
+     * | either has < 4 words and they differ | no |
+     * | one substitution; neither token has a digit or is a negation; the two are spelled alike | yes |
+     * | pure addition (shorter ⊆ longer, in order); the added tokens have no digit and no negation; shorter ≥ 80% of longer | yes |
+     * | anything else | no |
+     */
     private fun isSamePoint(a: List<String>, b: List<String>): Boolean {
         if (a == b) return true
         // Short items are compared strictly — see MINIMUM_WORDS_FOR_FUZZY.
         if (a.size < MINIMUM_WORDS_FOR_FUZZY || b.size < MINIMUM_WORDS_FOR_FUZZY) return false
+        if (a.size == b.size) {
+            val differing = a.indices.filter { a[it] != b[it] }
+            if (differing.size != 1) return false
+            val x = a[differing.single()]
+            val y = b[differing.single()]
+            return !isMeaningful(x) && !isMeaningful(y) && spelledAlike(x, y)
+        }
+        val (shorter, longer) = if (a.size < b.size) a to b else b to a
+        val added = addedTokens(shorter, longer) ?: return false
+        if (added.any(::isMeaningful)) return false
+        return shorter.size >= SAME_POINT_RATIO * longer.size
+    }
 
-        val shared = a.toSet().intersect(b.toSet()).size
-        // Against the shorter item, so a longer restatement of a point still counts as repeating it.
-        return shared.toDouble() / minOf(a.size, b.size) >= SAME_POINT_RATIO
+    /** A token whose change changes the claim: a number or a date (any digit), or a negation. */
+    private fun isMeaningful(token: String): Boolean = token.any(Char::isDigit) || NegationWords.isNegation(token)
+
+    /** The tokens [longer] adds to [shorter], when [shorter] is [longer] with only additions (in order); else null. */
+    private fun addedTokens(shorter: List<String>, longer: List<String>): List<String>? {
+        val added = mutableListOf<String>()
+        var i = 0
+        for (token in longer) {
+            if (i < shorter.size && shorter[i] == token) i++ else added += token
+        }
+        return if (i == shorter.size) added else null
+    }
+
+    private fun spelledAlike(x: String, y: String): Boolean {
+        val (short, long) = if (x.length <= y.length) x to y else y to x
+        if (short.length >= MIN_PREFIX_CHARS && long.startsWith(short)) return true
+        return editDistance(x, y) <= MAX_SPELLING_EDITS
+    }
+
+    /** Levenshtein distance, two rows. Items are a sentence long, so this is a few hundred steps per pair. */
+    private fun editDistance(x: String, y: String): Int {
+        var previous = IntArray(y.length + 1) { it }
+        var current = IntArray(y.length + 1)
+        for (i in 1..x.length) {
+            current[0] = i
+            for (j in 1..y.length) {
+                val cost = if (x[i - 1] == y[j - 1]) 0 else 1
+                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            }
+            val swap = previous
+            previous = current
+            current = swap
+        }
+        return previous[y.length]
     }
 }
