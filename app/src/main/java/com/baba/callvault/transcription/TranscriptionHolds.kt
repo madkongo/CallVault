@@ -77,7 +77,12 @@ internal object TranscriptionHolds {
                 TranscriptionScheduler.enqueueSweepRetry(app, onCharger = reason == YieldReason.SAVER)
                 if (reason == YieldReason.SAVER) Listeners.armSaver(app, sweep = true)
             } else {
-                rehold(app, parked.copy(holdReason = holdReasonOf(reason), storageKey = null, heldAtMs = nowMs(), toldAtMs = null))
+                val held = parked.copy(holdReason = holdReasonOf(reason), storageKey = null, heldAtMs = nowMs(), toldAtMs = null)
+                rehold(app, held)
+                // The few-ms window (r2 M1): the call may have ended, and its kick run, before this record was written.
+                if (reason == YieldReason.CALL && yieldsNow(app, kindOf(held)) != YieldReason.CALL) {
+                    TranscriptionKick.request(app, TranscriptionKick.Reason.CALL_END)
+                }
             }
         }.onFailure {
             AppLogger.w(TAG, "A held run could not be recorded in full: ${it.javaClass.simpleName}")

@@ -69,7 +69,9 @@ class HoldReleaseTest {
         TranscriptionHolds.heldCheckEnqueue = defaultHeldCheck
         TranscriptionHolds.heldCheckRunning = defaultRunning
         TranscriptionHolds.nowMs = { System.currentTimeMillis() }
+        TranscriptionHolds.yieldsNow = defaultYieldsNow
         StaleCallSignal.read = { com.baba.callvault.services.recording.CallActivity.readDetailed(it) }
+        com.baba.callvault.services.recording.VoipArmState.resetForTest()
         com.baba.callvault.services.recording.SharedStatusNotice.release(com.baba.callvault.services.recording.SharedStatusNotice.Owner.CARRIER)
         shadowOf(context.getSystemService(android.telephony.TelephonyManager::class.java)).setCallState(android.telephony.TelephonyManager.CALL_STATE_IDLE)
         context.getSharedPreferences(RunYield.EpisodeStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
@@ -78,8 +80,12 @@ class HoldReleaseTest {
         DebugFaults.readForTest = null
     }
 
-    private val defaultHeldCheck = TranscriptionHolds.heldCheckEnqueue
-    private val defaultRunning = TranscriptionHolds.heldCheckRunning
+    /** The production seams, captured once per class (never from an instance a seam-changing test may precede). */
+    private companion object {
+        val defaultHeldCheck = TranscriptionHolds.heldCheckEnqueue
+        val defaultRunning = TranscriptionHolds.heldCheckRunning
+        val defaultYieldsNow = TranscriptionHolds.yieldsNow
+    }
 
     private fun faults(value: String?) { DebugFaults.readForTest = { value } }
 
@@ -440,5 +446,37 @@ class HoldReleaseTest {
 
         assertTrue(held().isEmpty())
         assertFalse(java.io.File(PassCheckpoint.root(context), PassCheckpoint.sha256(name)).exists())
+    }
+
+    @Test
+    fun `a call hold older than an hour with no carrier signal but an app call active is kept (r2b)`() {
+        val now = 10L * 60 * 60 * 1000
+        TranscriptionHolds.nowMs = { now }
+        TranscriptionHolds.heldCheckEnqueue = { _, _ -> }
+        noticeClaimed() // our notice, no carrier signal, mode NORMAL
+        com.baba.callvault.services.recording.VoipArmState.onArmed(1L) // the detector holds a WhatsApp call
+        TranscriptionParking.park(context, TranscriptionParking.Parked(name, null, false, null, afterCall = true, holdReason = HoldReason.CALL, heldAtMs = now - 61 * 60 * 1000))
+        assertEquals("the run would still yield", YieldReason.CALL, TranscriptionHolds.yieldsNow(context, RunKind.AFTER_CALL))
+        assertEquals("the app call is seen", "appcall", StaleCallSignal.appCall(context))
+        assertEquals("the hold is still there before the check", 1, held().size)
+
+        TranscriptionHolds.check(context)
+
+        assertEquals(HoldReason.CALL, held().single().holdReason)
+        assertTrue(QueueTestKit.timeline(context).contains("transcription still held: CALL for 1 h (signals: appcall)"))
+    }
+
+    @Test
+    fun `a call that ends before its hold is written still gets the call-end kick (r2b, M1 window)`() = runBlocking {
+        val asked = mutableListOf<TranscriptionKick.Reason>()
+        TranscriptionKick.requester = { _, r, _ -> asked += r }
+        faults("tx_call_up=true")
+        var reads = 0
+        // The start read sees the call; the read right after the hold is written sees it over.
+        TranscriptionHolds.yieldsNow = { _, _ -> reads++; null }
+        afterCallWorker().doWork()
+
+        assertEquals(listOf(TranscriptionKick.Reason.CALL_END), asked)
+        assertEquals(1, reads)
     }
 }

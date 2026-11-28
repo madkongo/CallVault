@@ -21,7 +21,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
  * | Fresh read | Action |
  * |---|---|
  * | only our own in-process signals are on (our notice, our VoIP recording, the VoIP ring memory), the phone's own call state (Telecom, telephony, managed call, audio mode) all off or unread | the hold is released; those signals are ignored by [RunYield] until each reads off once; line `transcription hold released: call signal <s> on for <h> h with no call on the phone` |
- * | a phone signal is on (a real call, or a phone that reports one) | kept; once an hour `transcription still held: CALL for <h> h (signals: <s>)` |
+ * | a phone signal is on (a real call, or a phone that reports one), or an app call is active (the detector holds one, our app-call recorder runs, or IN_COMMUNICATION with a voice player) | kept; once an hour `transcription still held: CALL for <h> h (signals: <s>)` |
  *
  * Read on the held check only (every 15 min while held), never on the call path.
  */
@@ -33,6 +33,24 @@ internal object StaleCallSignal {
 
     /** The signals only this process sets, which a fresh read of the phone can contradict. */
     val IN_PROCESS: Set<String> = setOf("notice", "voip", "ring")
+
+    /**
+     * An active app call, which [CallActivity.readDetailed] can miss (a WhatsApp call with the audio mode NORMAL, or before our
+     * recorder runs): the detector holds one (armed or excluded by a rule), our app-call recorder runs, or the audio mode is
+     * IN_COMMUNICATION with a voice-call player. Its name, or null. Any of them keeps the hold (G10-C r2b).
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var appCall: (Context) -> String? = { context ->
+        val probe = runCatching {
+            context.getSystemService(android.media.AudioManager::class.java)?.let { com.baba.callvault.services.recording.VoipEndProbe.capture(it) }
+        }.getOrNull()
+        when {
+            com.baba.callvault.services.recording.VoipArmState.snapshot().phase != com.baba.callvault.services.recording.VoipArmState.Phase.IDLE -> "appcall"
+            com.baba.callvault.services.recording.VoipRecordingCoordinator.isRecording -> "voip"
+            probe != null && probe.mode == android.media.AudioManager.MODE_IN_COMMUNICATION && probe.voiceCallPlayers > 0 -> "voiceplayer"
+            else -> null
+        }
+    }
 
     /** Test seam: the fresh read. */
     @androidx.annotation.VisibleForTesting
@@ -49,7 +67,8 @@ internal object StaleCallSignal {
         if (age < AGE_MS) return false
         val signals = read(context)
         val on = signals.strong.filterValues { it == true }.keys
-        val phone = (on - IN_PROCESS) + if (signals.audioMode == AudioModeRead.NOT_NORMAL) setOf("mode") else emptySet()
+        val phone = (on - IN_PROCESS) + (if (signals.audioMode == AudioModeRead.NOT_NORMAL) setOf("mode") else emptySet()) +
+            setOfNotNull(appCall(context))
         if (phone.isNotEmpty() || on.isEmpty()) {
             val told = record.toldAtMs
             if (told == null || nowMs - told >= TELL_EVERY_MS) {
