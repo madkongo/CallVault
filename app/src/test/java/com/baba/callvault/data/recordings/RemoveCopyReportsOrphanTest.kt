@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -44,7 +45,7 @@ class RemoveCopyReportsOrphanTest {
     @Test
     fun `removing the last copy reports the recording name`() = runBlocking {
         val uri = "content://local/c41-a".toUri()
-        RecordingCatalog.recordLocal(context, "c41-a.ogg", uri, 10L, 0L)
+        RecordingCatalog.recordLocal(context, "c41-a.ogg", uri, 10L, 0L, origin = RecordingOrigin.RECORDED)
 
         val orphan = RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)
 
@@ -54,8 +55,8 @@ class RemoveCopyReportsOrphanTest {
     @Test
     fun `removing one of two copies reports nothing`() = runBlocking {
         val local = "content://local/c41-b".toUri()
-        RecordingCatalog.recordLocal(context, "c41-b.ogg", local, 10L, 0L)
-        RecordingCatalog.markDrive(context, "c41-b.ogg", "content://drive/c41-b".toUri(), 10L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, "c41-b.ogg", local, 10L, 0L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, "c41-b.ogg", "content://drive/c41-b".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
 
         val orphan = RecordingCatalog.removeCopyByUri(context, local, CascadeReason.USER_DELETE)
 

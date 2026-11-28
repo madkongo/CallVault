@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.transcripts
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
@@ -118,7 +119,7 @@ class TranscriptRepositoryTest {
         // The queue deliberately skips FAILED so a hopeless file is not retried nightly forever. That
         // is exactly why an explicit retry has to clear the state — otherwise the button does nothing
         // and the user has no way back.
-        RecordingCatalog.recordLocal(context, "broken.ogg", "content://local/broken".toUri(), 10L, 1L)
+        RecordingCatalog.recordLocal(context, "broken.ogg", "content://local/broken".toUri(), 10L, 1L, origin = RecordingOrigin.RECORDED)
         store("broken.ogg", TranscriptState.FAILED)
         assertTrue(TranscriptionQueue.pending(context).isEmpty())
 
@@ -132,7 +133,7 @@ class TranscriptRepositoryTest {
     @Test
     fun deleting_a_transcript_leaves_the_recording_alone() = runBlocking {
         // Someone may want the audio but not a searchable text of it.
-        RecordingCatalog.recordLocal(context, "keep.ogg", "content://local/keep".toUri(), 10L, 1L)
+        RecordingCatalog.recordLocal(context, "keep.ogg", "content://local/keep".toUri(), 10L, 1L, origin = RecordingOrigin.RECORDED)
         store("keep.ogg", TranscriptState.DONE)
 
         LibraryTextDeleter.enqueueWorker = { _, _ -> }

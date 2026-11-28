@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -94,7 +95,7 @@ class CopierLoadingListTest {
         DrivePresenceStamps.clearForTest(context)
         AppPreferences(context).setDriveFolderUri(folder)
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
-        dao.upsert(RecordingEntry(name, driveUri = "$folder/document/$name", driveSizeBytes = 9L, lastModified = 5L))
+        dao.upsert(RecordingEntry(name, driveUri = "$folder/document/$name", driveSizeBytes = 9L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
     }
 
     @After

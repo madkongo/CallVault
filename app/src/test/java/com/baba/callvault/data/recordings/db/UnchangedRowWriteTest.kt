@@ -43,7 +43,7 @@ class UnchangedRowWriteTest {
 
     @Test
     fun stamping_the_same_drive_copy_again_writes_nothing() = runBlocking {
-        dao.upsert(RecordingEntry(name, localUri = "content://local/a", lastModified = 1L))
+        dao.upsert(RecordingEntry(name, localUri = "content://local/a", lastModified = 1L, origin = RecordingOrigin.RECORDED))
         assertEquals(1, dao.setDrive(name, "content://drive/a", 4096L))
 
         assertEquals(0, dao.setDrive(name, "content://drive/a", 4096L))
@@ -51,7 +51,7 @@ class UnchangedRowWriteTest {
 
     @Test
     fun a_changed_size_or_address_is_written() = runBlocking {
-        dao.upsert(RecordingEntry(name, driveUri = "content://drive/a", driveSizeBytes = 4096L, lastModified = 1L))
+        dao.upsert(RecordingEntry(name, driveUri = "content://drive/a", driveSizeBytes = 4096L, lastModified = 1L, origin = RecordingOrigin.RECORDED))
 
         assertEquals(1, dao.setDrive(name, "content://drive/a", 8192L))
         assertEquals(1, dao.setDrive(name, "content://drive/b", 8192L))
@@ -61,7 +61,7 @@ class UnchangedRowWriteTest {
 
     @Test
     fun a_missing_size_is_compared_as_a_value_not_skipped() = runBlocking {
-        dao.upsert(RecordingEntry(name, driveUri = "content://drive/a", driveSizeBytes = 4096L, lastModified = 1L))
+        dao.upsert(RecordingEntry(name, driveUri = "content://drive/a", driveSizeBytes = 4096L, lastModified = 1L, origin = RecordingOrigin.RECORDED))
 
         // Drive no longer confirms a size: the row must lose it, not keep the old proof.
         assertEquals(1, dao.setDrive(name, "content://drive/a", null))
@@ -71,14 +71,14 @@ class UnchangedRowWriteTest {
 
     @Test
     fun clearing_a_local_copy_that_is_already_gone_writes_nothing() = runBlocking {
-        dao.upsert(RecordingEntry(name, driveUri = "content://drive/a", lastModified = 1L))
+        dao.upsert(RecordingEntry(name, driveUri = "content://drive/a", lastModified = 1L, origin = RecordingOrigin.RECORDED))
 
         assertEquals(0, dao.clearLocal(name))
     }
 
     @Test
     fun clearing_a_recorded_local_copy_still_works() = runBlocking {
-        dao.upsert(RecordingEntry(name, localUri = "content://local/a", localSizeBytes = 10L, driveUri = "content://drive/a", lastModified = 1L))
+        dao.upsert(RecordingEntry(name, localUri = "content://local/a", localSizeBytes = 10L, driveUri = "content://drive/a", lastModified = 1L, origin = RecordingOrigin.RECORDED))
 
         assertEquals(1, dao.clearLocal(name))
         assertEquals(null, dao.findByName(name)?.localUri)

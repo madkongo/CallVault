@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Також зберігати інші аудіофайли з цієї папки</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d файл тут записано не CallVault. Увімкніть, щоб також зберегти його на Диск.</item>
+        <item quantity="few">%d файли тут записано не CallVault. Увімкніть, щоб також зберегти їх на Диск.</item>
+        <item quantity="many">%d файлів тут записано не CallVault. Увімкніть, щоб також зберегти їх на Диск.</item>
+        <item quantity="other">%d файлу тут записано не CallVault. Увімкніть, щоб також зберегти їх на Диск.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d файл тут записано не CallVault. Увімкніть, щоб завантажити його на Диск і видалити з цього телефона.</item>
+        <item quantity="few">%d файли тут записано не CallVault. Увімкніть, щоб завантажити їх на Диск і видалити з цього телефона.</item>
+        <item quantity="many">%d файлів тут записано не CallVault. Увімкніть, щоб завантажити їх на Диск і видалити з цього телефона.</item>
+        <item quantity="other">%d файлу тут записано не CallVault. Увімкніть, щоб завантажити їх на Диск і видалити з цього телефона.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Ці файли буде завантажено на Диск, а потім видалено з цього телефона. Продовжити?</string>
+    <string name="settings_other_audio_confirm_ok">Завантажити й видалити</string>
+    <string name="settings_other_audio_needs_confirm">Підтвердьте, щоб видалити їх із цього телефона</string>
+    <string name="drive_marked_deleted_title">Дзвінки, видалені з Диска</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d дзвінок видалено з Диска, тому CallVault не завантажуватиме його знову. Він досі на цьому телефоні. Налаштування → Збереження й синхронізація → Завантажити знову.</item>
+        <item quantity="few">%d дзвінки видалено з Диска, тому CallVault не завантажуватиме їх знову. Вони досі на цьому телефоні. Налаштування → Збереження й синхронізація → Завантажити знову.</item>
+        <item quantity="many">%d дзвінків видалено з Диска, тому CallVault не завантажуватиме їх знову. Вони досі на цьому телефоні. Налаштування → Збереження й синхронізація → Завантажити знову.</item>
+        <item quantity="other">%d дзвінка видалено з Диска, тому CallVault не завантажуватиме їх знову. Вони досі на цьому телефоні. Налаштування → Збереження й синхронізація → Завантажити знову.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d дзвінок, видалений з Диска, не завантажується знову.</item>
+        <item quantity="few">%d дзвінки, видалені з Диска, не завантажуються знову.</item>
+        <item quantity="many">%d дзвінків, видалених з Диска, не завантажуються знову.</item>
+        <item quantity="other">%d дзвінка, видалені з Диска, не завантажуються знову.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Завантажити знову</string>
+    <string name="settings_drive_upload_again_scheduled">Буде завантажено під час наступного запланованого збереження.</string>
+    <string name="settings_drive_wifi_only_label">Зберігати на Диск лише через безлімітний Wi-Fi</string>
+    <string name="settings_drive_wifi_only_desc">Дзвінки чекають на телефоні, доки ви не підключитеся до безлімітного Wi-Fi. Уже розпочате копіювання завершиться. Точка доступу на телефоні може рахуватися як мобільні дані.</string>
+    <string name="drive_waiting_wifi_title">Очікування Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінок</item>
+        <item quantity="few">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінки</item>
+        <item quantity="many">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінків</item>
+        <item quantity="other">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінка</item>
+    </plurals>
+    <string name="drive_checking_copies">Перевірка копій на Диску</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Старі записи залишено на телефоні: копії на Диску не підтверджено (%d)</item>
+        <item quantity="few">Старі записи залишено на телефоні: копії на Диску не підтверджено (%d)</item>
+        <item quantity="many">Старі записи залишено на телефоні: копії на Диску не підтверджено (%d)</item>
+        <item quantity="other">Старі записи залишено на телефоні: копії на Диску не підтверджено (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Налаштування очищення видалили б ці записи з телефона. CallVault перевірив їхні копії на Google Диску і не зміг їх підтвердити, тому вони залишаються тут. Він перевірить знову пізніше; змінювати налаштування не потрібно.</string>
+</resources>

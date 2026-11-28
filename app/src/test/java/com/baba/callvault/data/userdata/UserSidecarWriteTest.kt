@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -64,7 +65,7 @@ class UserSidecarWriteTest {
         AppPreferences(context).setDriveFolderUri(null)
         AppPreferences(context).setWriteMetadataFileEnabled(false)
         io.put(device, name, "audio")
-        RecordingCatalog.recordLocal(context, name, Uri.parse("$device/document/$name"), 4L, 1_000L)
+        RecordingCatalog.recordLocal(context, name, Uri.parse("$device/document/$name"), 4L, 1_000L, origin = RecordingOrigin.RECORDED)
     }
 
     @After
@@ -136,7 +137,7 @@ class UserSidecarWriteTest {
     fun `a recording with a Drive copy gets the block beside that copy too`() = runBlocking {
         AppPreferences(context).setDriveFolderUri(Uri.parse(drive))
         io.put(drive, name, "audio")
-        RecordingCatalog.markDrive(context, name, Uri.parse("$drive/document/$name"), 4L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, name, Uri.parse("$drive/document/$name"), 4L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         FavouriteRepository.add(context, name)
 
         UserSidecar(context).writeFor(name)

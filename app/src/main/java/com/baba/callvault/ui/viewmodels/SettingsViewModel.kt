@@ -85,6 +85,15 @@ interface SettingsActions {
     fun setMinDurationSeconds(seconds: Int)
 
     fun setWriteMetadataFileEnabled(enabled: Boolean)
+
+    /** "Also back up other audio" (G16 §4.2); [confirmDrive]: the user accepted upload-and-remove for this Drive-only setup. */
+    fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean)
+
+    /** "Back up to Drive only on unmetered Wi-Fi" (G16 §4.1); the queued copies are rebuilt under the new rule, off the main thread. */
+    fun setDriveWifiOnly(enabled: Boolean)
+
+    /** "Upload again" (G16 §4.4), for exactly the rows the row's [snapshot] counted. */
+    fun uploadAgain(snapshot: com.baba.callvault.system.storage.DriveUploadAgain.Snapshot)
     fun setShowSimLabelEnabled(enabled: Boolean)
     fun setRecordStereoEnabled(enabled: Boolean)
     fun setHideRecordingsEnabled(enabled: Boolean)
@@ -395,6 +404,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     override fun setWriteMetadataFileEnabled(enabled: Boolean) {
         preferences.setWriteMetadataFileEnabled(enabled)
+        refresh()
+    }
+
+    override fun uploadAgain(snapshot: com.baba.callvault.system.storage.DriveUploadAgain.Snapshot) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.system.storage.DriveUploadAgain.run(appContext, snapshot)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { refresh() }
+        }
+    }
+
+    override fun setDriveWifiOnly(enabled: Boolean) {
+        preferences.setDriveWifiOnly(enabled)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.system.storage.DriveCopyRequeue.applyNetwork(appContext) }
+        refresh()
+    }
+
+    override fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean) {
+        preferences.setBackupOtherAudioEnabled(enabled)
+        if (enabled && confirmDrive) preferences.setBackupOtherAudioDriveConfirmed(true)
         refresh()
     }
 

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -76,7 +77,7 @@ class UserSidecarRound2Test {
         AppPreferences(context).setDriveFolderUri(null)
     }
 
-    private fun cat(x: String) = runBlocking { RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L) }
+    private fun cat(x: String) = runBlocking { RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED) }
 
     // ---- M2
     @Test
@@ -108,7 +109,7 @@ class UserSidecarRound2Test {
 
         val one = n(4)
         io.put(device, one, "audio"); io.put(drive, one, "audio"); cat(one)
-        RecordingCatalog.markDrive(context, one, Uri.parse("$drive/document/$one"), 100L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, one, Uri.parse("$drive/document/$one"), 100L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         FavouriteRepository.add(context, one)
         UserSidecar(context).writeFor(one)
         assertTrue((UserBlockFormat.read(io.text(drive, json(one))) as UserRead.Present).block.starred)

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Sao lưu cả âm thanh khác trong thư mục này</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d tệp ở đây không do CallVault ghi. Bật để sao lưu cả tệp đó lên Drive.</item>
+        <item quantity="other">%d tệp ở đây không do CallVault ghi. Bật để sao lưu cả các tệp đó lên Drive.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d tệp ở đây không do CallVault ghi. Bật để tải lên Drive và xóa khỏi điện thoại này.</item>
+        <item quantity="other">%d tệp ở đây không do CallVault ghi. Bật để tải lên Drive và xóa khỏi điện thoại này.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Các tệp này sẽ được tải lên Drive rồi xóa khỏi điện thoại này. Tiếp tục?</string>
+    <string name="settings_other_audio_confirm_ok">Tải lên và xóa</string>
+    <string name="settings_other_audio_needs_confirm">Xác nhận để xóa chúng khỏi điện thoại này</string>
+    <string name="drive_marked_deleted_title">Cuộc gọi đã xóa khỏi Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d cuộc gọi đã bị xóa khỏi Drive nên CallVault sẽ không tải lên lại. Cuộc gọi vẫn còn trên điện thoại này. Cài đặt → Lưu và đồng bộ → Tải lên lại.</item>
+        <item quantity="other">%d cuộc gọi đã bị xóa khỏi Drive nên CallVault sẽ không tải lên lại. Các cuộc gọi vẫn còn trên điện thoại này. Cài đặt → Lưu và đồng bộ → Tải lên lại.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d cuộc gọi đã xóa khỏi Drive sẽ không được tải lên lại.</item>
+        <item quantity="other">%d cuộc gọi đã xóa khỏi Drive sẽ không được tải lên lại.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Tải lên lại</string>
+    <string name="settings_drive_upload_again_scheduled">Sẽ tải lên vào lần sao lưu theo lịch tiếp theo.</string>
+    <string name="settings_drive_wifi_only_label">Chỉ sao lưu lên Drive qua Wi-Fi không đo lưu lượng</string>
+    <string name="settings_drive_wifi_only_desc">Cuộc gọi chờ trên điện thoại cho đến khi bạn dùng Wi-Fi không đo lưu lượng. Bản sao đang chạy sẽ hoàn tất. Điểm phát sóng từ điện thoại có thể bị tính là dữ liệu di động.</string>
+    <string name="drive_waiting_wifi_title">Đang chờ Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Sao lưu Drive đang chờ Wi-Fi không đo lưu lượng: %d cuộc gọi</item>
+        <item quantity="other">Sao lưu Drive đang chờ Wi-Fi không đo lưu lượng: %d cuộc gọi</item>
+    </plurals>
+    <string name="drive_checking_copies">Đang kiểm tra bản sao trên Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Bản ghi cũ được giữ trên điện thoại: không xác nhận được bản sao trên Drive (%d)</item>
+        <item quantity="other">Bản ghi cũ được giữ trên điện thoại: không xác nhận được bản sao trên Drive (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Cài đặt dọn dẹp sẽ xóa các bản ghi này khỏi điện thoại. CallVault đã kiểm tra bản sao của chúng trên Google Drive nhưng không xác nhận được, nên chúng được giữ lại đây. Sẽ kiểm tra lại sau; không cần thay đổi cài đặt.</string>
+</resources>

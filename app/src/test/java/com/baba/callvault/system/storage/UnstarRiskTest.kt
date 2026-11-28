@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -37,7 +38,7 @@ class UnstarRiskTest {
         UnstarRisk.Rules(local, drive, cap, target, template, emptySet())
 
     private fun entry(n: String = name, ageDays: Double = 90.0, size: Long = 100L) =
-        RecordingEntry(n, "content://dev/$n", null, size, null, ago(ageDays))
+        RecordingEntry(n, "content://dev/$n", null, size, null, ago(ageDays), origin = RecordingOrigin.RECORDED)
 
     private fun judge(
         ageDays: Double, r: UnstarRisk.Rules, n: String = name, started: Long? = ago(ageDays), rowDates: List<Long> = listOf(ago(ageDays)),

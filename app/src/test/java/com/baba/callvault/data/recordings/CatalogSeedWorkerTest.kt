@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -70,7 +71,7 @@ class CatalogSeedWorkerTest {
     private val drive = "content://seed.test/tree/drive".toUri()
 
     private fun name(i: Int) = "20260101_10%04d.000+0200_in_0501111111.ogg".format(i)
-    private fun entry(i: Int) = RecordingEntry(name(i), localUri = "$device/document/${name(i)}", localSizeBytes = 10L, lastModified = i.toLong())
+    private fun entry(i: Int) = RecordingEntry(name(i), localUri = "$device/document/${name(i)}", localSizeBytes = 10L, lastModified = i.toLong(), origin = RecordingOrigin.RECORDED)
 
     private fun run(plan: SeedPlan, inCallAfter: Int = Int.MAX_VALUE) = CatalogSeedRun(
         context,

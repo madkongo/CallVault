@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.StorageTarget
@@ -48,8 +49,8 @@ class UnconfirmedDriveSizesTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        dao.upsert(RecordingEntry(a, localUri = "content://dev/a", driveUri = "content://drive/a", localSizeBytes = 500L, driveSizeBytes = 500L))
-        dao.upsert(RecordingEntry(b, driveUri = "content://drive/b", driveSizeBytes = 700L))
+        dao.upsert(RecordingEntry(a, localUri = "content://dev/a", driveUri = "content://drive/a", localSizeBytes = 500L, driveSizeBytes = 500L, origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(b, driveUri = "content://drive/b", driveSizeBytes = 700L, origin = RecordingOrigin.RECORDED))
     }
 
     @After

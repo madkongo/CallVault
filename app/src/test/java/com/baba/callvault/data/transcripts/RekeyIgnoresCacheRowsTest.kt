@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.transcripts
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -118,11 +119,11 @@ class RekeyIgnoresCacheRowsTest {
     fun `attaching a forgotten call to its renamed file works although the file has a label and a waveform`() = runBlocking {
         // The real sequence: a call is forgotten (parked), its file reappears under a new name and is catalogued, the list
         // gives it a label, and the user taps Attach.
-        val entry = RecordingEntry(from, localUri = "content://dev/$from", localSizeBytes = 100L, lastModified = 5L)
-        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 100L, 5L)
+        val entry = RecordingEntry(from, localUri = "content://dev/$from", localSizeBytes = 100L, lastModified = 5L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 100L, 5L, origin = RecordingOrigin.RECORDED)
         giveData(from)
         val parked = ForgottenRecordings.park(context, entry)!!
-        RecordingCatalog.recordLocal(context, to, "content://dev/$to".toUri(), 100L, 5L)
+        RecordingCatalog.recordLocal(context, to, "content://dev/$to".toUri(), 100L, 5L, origin = RecordingOrigin.RECORDED)
         giveCaches(to)
 
         val result = ForgottenRecordings.attach(context, parked.key, to)

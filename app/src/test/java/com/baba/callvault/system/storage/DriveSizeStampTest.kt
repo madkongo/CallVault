@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -58,7 +59,7 @@ class DriveSizeStampTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        RecordingCatalog.recordLocal(context, name, src, size, 1_000L)
+        RecordingCatalog.recordLocal(context, name, src, size, 1_000L, origin = RecordingOrigin.RECORDED)
         mockkObject(SafHelper)
         every { SafHelper.fileSize(any(), src) } returns size
         mockkConstructor(DriveCopyClient::class)
@@ -73,7 +74,8 @@ class DriveSizeStampTest {
 
     private fun copyReturns(result: SafHelper.CopyResult, driveReported: Long) {
         coEvery { anyConstructed<DriveCopyClient>().call(any(), any(), any()) } returns
-            DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(result, CopyTimings(), driveReported, name))
+            // Round 4b: the copier also reports the fresh copy's lastModified, read after the stream closed (UPLOAD evidence needs it).
+            DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(result, CopyTimings(), driveReported, name, driveMtime = 1_700_000_000_000L))
     }
 
     private fun runCopy() = runBlocking {

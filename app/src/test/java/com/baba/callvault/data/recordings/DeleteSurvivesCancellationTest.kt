@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -65,7 +66,7 @@ class DeleteSurvivesCancellationTest {
         TwoFoldersProvider.files += "r/c111.ogg"
         org.robolectric.Robolectric.setupContentProvider(TwoFoldersProvider::class.java, "com.example.dev")
         val uri = "content://com.example.dev/tree/r/document/r%2Fc111.ogg".toUri()
-        RecordingCatalog.recordLocal(context, "c111.ogg", uri, 10L, 0L)
+        RecordingCatalog.recordLocal(context, "c111.ogg", uri, 10L, 0L, origin = RecordingOrigin.RECORDED)
         lateinit var job: Job
         mockkStatic(DocumentFile::class)
         every { DocumentFile.fromSingleUri(any(), any()) } returns fileThatCancelsOnDelete { job }

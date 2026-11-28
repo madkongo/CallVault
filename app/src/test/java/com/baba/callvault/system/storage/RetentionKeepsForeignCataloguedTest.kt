@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -67,7 +68,7 @@ class RetentionKeepsForeignCataloguedTest {
         prefs.setFileNameTemplate(AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE)
         prefs.setRetentionDriveDays(0)
         listOf(foreign, ours, mergedForeignShape).forEachIndexed { i, n ->
-            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = old + i))
+            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = old + i, origin = RecordingOrigin.RECORDED))
         }
         // A merge output is CallVault's whatever its name: the merge wrote it.
         parts.insertAll(listOf(MergePartEntry(mergedForeignShape, 1, "x.m4a", 0, 1, 0L, 1L, 1L, 0L, 0L)))

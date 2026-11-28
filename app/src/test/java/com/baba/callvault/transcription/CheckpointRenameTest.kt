@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.DeviceFolderRescan
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.recordings.RenameMatcher
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.testing.IsolatedDbRule
@@ -63,7 +64,7 @@ class CheckpointRenameTest {
 
     @Test
     fun `a rename deletes the old name's checkpoint directory and no other`() = runBlocking {
-        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L, RecordingOrigin.RECORDED)
         PassCheckpoint.open(context, from, "k", 1L)!!.write(PassCheckpoint.Pass(0, 0, 0, emptyList()))
         PassCheckpoint.open(context, "other.ogg", "k", 1L)!!.write(PassCheckpoint.Pass(0, 0, 0, emptyList()))
 
@@ -79,7 +80,7 @@ class CheckpointRenameTest {
 
     @Test
     fun `a rename that is deferred (the file is being transcribed) keeps it`() = runBlocking {
-        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L, RecordingOrigin.RECORDED)
         PassCheckpoint.open(context, from, "k", 1L)!!.write(PassCheckpoint.Pass(0, 0, 0, emptyList()))
         TranscriptionInFlight.claim(from)
 

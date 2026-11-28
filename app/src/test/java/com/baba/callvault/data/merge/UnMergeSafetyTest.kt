@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -73,7 +74,7 @@ class UnMergeSafetyTest {
         context = ApplicationProvider.getApplicationContext()
         AppPreferences(context).setRecordingFolderUri(Uri.parse(folder))
         val mergedFile = File(context.filesDir, merged).apply { writeBytes(ByteArray(80)) }
-        RecordingCatalog.recordLocal(context, merged, Uri.fromFile(mergedFile), 80L, 1_000L)
+        RecordingCatalog.recordLocal(context, merged, Uri.fromFile(mergedFile), 80L, 1_000L, origin = RecordingOrigin.RECORDED)
         parts.insertAll(
             listOf(
                 MergePartEntry(merged, 1, partA, 0, 10, 0L, 1_000_000L, 1L, 0L, 0L),
@@ -158,7 +159,7 @@ class UnMergeSafetyTest {
         every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
         every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriB
         mockkObject(RecordingCatalog)
-        coEvery { RecordingCatalog.recordLocalReporting(any(), partB, any(), any(), any()) } returns IllegalStateException("disk full")
+        coEvery { RecordingCatalog.recordLocalReporting(any(), partB, any(), any(), any(), origin = any()) } returns IllegalStateException("disk full")
 
         val outcome = MergeService.unMerge(context, merged)
 
@@ -201,7 +202,7 @@ class UnMergeSafetyTest {
     @Test
     fun `a part whose original is still there is kept, not published again`() = runBlocking {
         val original = File(context.filesDir, "original-a.m4a").apply { writeBytes(ByteArray(40)) }
-        RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L)
+        RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L, origin = RecordingOrigin.RECORDED)
         every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriB
 
         val outcome = MergeService.unMerge(context, merged)
@@ -218,7 +219,7 @@ class UnMergeSafetyTest {
     @Test
     fun `a part whose original no longer matches the cut is published again`() = runBlocking {
         val original = File(context.filesDir, "original-a.m4a").apply { writeBytes(ByteArray(40)) }
-        RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L)
+        RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L, origin = RecordingOrigin.RECORDED)
         // The first read is the check of the original: it holds 7 frames where the merge took 10.
         every { MergeFormat.frameCount(any()) } returnsMany listOf(7, 10, 10)
         every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
@@ -235,7 +236,7 @@ class UnMergeSafetyTest {
     @Test
     fun `a failed un-merge never removes an original that was kept`() = runBlocking {
         val original = File(context.filesDir, "original-a.m4a").apply { writeBytes(ByteArray(40)) }
-        RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L)
+        RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L, origin = RecordingOrigin.RECORDED)
         every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns null
 
         val outcome = MergeService.unMerge(context, merged)

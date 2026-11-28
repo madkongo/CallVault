@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -71,7 +72,7 @@ class PresenceRulesTest {
     private fun name(i: Int) = "20260101_10%04d.000+0200_in_0501111111.ogg".format(i)
 
     private suspend fun driveOnly(name: String, uri: String = same(name)) =
-        dao.upsert(RecordingEntry(name, driveUri = uri, driveSizeBytes = 10L, lastModified = 5L))
+        dao.upsert(RecordingEntry(name, driveUri = uri, driveSizeBytes = 10L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
 
     private fun pass(net: Network = wifi, inCall: Boolean = false) =
         DrivePresencePass(context, copier.factory(), network = { net }, inCall = { inCall }, now = { clock })

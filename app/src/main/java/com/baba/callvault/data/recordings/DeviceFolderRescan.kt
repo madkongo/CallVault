@@ -45,6 +45,21 @@ import java.io.FileNotFoundException
  */
 object DeviceFolderRescan {
 
+    /**
+     * Catalogues a file the rescan found (G16 §4.2): FOUND, or UNKNOWN when the own-publish [ledger] (hashed names, read once per
+     * rescan) says an own writer published it and its catalog write failed. Null [ledger]: read it now.
+     */
+    internal suspend fun recordFound(
+        context: Context, name: String, uri: android.net.Uri, sizeBytes: Long, lastModified: Long,
+        ledger: Set<String>? = null,
+    ) {
+        val inLedger = OwnPublishLedger.hashOf(name) in (ledger ?: OwnPublishLedger.hashedNames(context).orEmpty())
+        RecordingCatalog.recordLocal(
+            context, name, uri, sizeBytes, lastModified,
+            if (inLedger) com.baba.callvault.data.recordings.db.RecordingOrigin.UNKNOWN else com.baba.callvault.data.recordings.db.RecordingOrigin.FOUND,
+        )
+    }
+
     private const val TAG = "CV:FolderRescan"
     private const val LOG_NAME_CHARS = 60
 
@@ -146,9 +161,8 @@ object DeviceFolderRescan {
                 }
             }
             val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }
-            newNames.forEach {
-                RecordingCatalog.recordLocal(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified)
-            }
+            val ledger = OwnPublishLedger.hashedNames(context).orEmpty()
+            newNames.forEach { recordFound(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, ledger) }
             // A file met under a new name brings its star and tags with it, from the user block beside it, whether it was renamed
             // outside the app (matched by content key) or copied in from another phone (N2-004, #247; BabApps #431).
             runCatchingSuspend { UserDataReconciler.reconcile(context, newNames.map { it.name }) }
@@ -257,7 +271,10 @@ object DeviceFolderRescan {
         com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(from))
         // The Drive copy could not be renamed with the call: the row tracks it under the old name, and one upload of the new name is queued
         // (the router follows the chosen target and schedule), which settles it (N2-003, BabApps #431).
-        if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true) {
+        // Never for a file CallVault did not write (round 2, L8, T5): Immediate mode never uploads one; the stale reference just stays.
+        if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true &&
+            com.baba.callvault.system.storage.FileOwnership.classOfOne(context, to) != com.baba.callvault.system.storage.Ownership.FOREIGN
+        ) {
             val mime = if (to.endsWith(".ogg", ignoreCase = true)) "audio/ogg" else "audio/mp4"
             runCatchingSuspend { com.baba.callvault.system.storage.StorageRouter.route(context, rename.to.uri.toUri(), to, mime) }
                 .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.db.PendingUserDeleteEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -49,7 +50,7 @@ class RecordingDeleterDrainTest {
     @Test
     fun `the drain drops an old tap without deleting anything`() = runBlocking {
         val old = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000
-        dao.upsert(RecordingEntry(lost, localUri = "content://dev/$lost", localSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(lost, localUri = "content://dev/$lost", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         tdb.noteDao().upsertNote(RecordingNoteEntry(lost, "kept", 1L))
         RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(lost, old)))
 
@@ -64,7 +65,7 @@ class RecordingDeleterDrainTest {
         // A provider that ANSWERS "no such document" (a bare unknown authority would be UNKNOWN, which is kept: see DeleteUnknownTest).
         TwoFoldersProvider.reset()
         org.robolectric.Robolectric.setupContentProvider(TwoFoldersProvider::class.java, "drain.gone")
-        dao.upsert(RecordingEntry(lost, localUri = "content://drain.gone/tree/dev/document/dev%2F$lost", localSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(lost, localUri = "content://drain.gone/tree/dev/document/dev%2F$lost", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         tdb.noteDao().upsertNote(RecordingNoteEntry(lost, "kept", 1L))
         RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis())))
 

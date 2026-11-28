@@ -137,7 +137,7 @@ object SettingsGroups {
         )
         SettingsGroup.SOUND_AND_NAMES -> listOf("AudioSection", "FileNameTemplateRow", "SimLabelRow")
         SettingsGroup.SAVE_AND_SYNC -> listOf(
-            "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection",
+            "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection", "WifiOnlyRow", "OtherAudioRow", "UploadAgainRow",
             "HideRecordingsRow", "MetadataFileRow", "TranscriptSidecarRow",
         )
         SettingsGroup.CLEANING_UP -> listOf("RetentionPolicyRows", "MergeSubSection")
@@ -173,7 +173,7 @@ object SettingsGroups {
         SettingsGroup.SAVE_AND_SYNC -> listOf(
             "storage_target", "recording_folder_uri", "drive_folder_uri",
             "sync_schedule_mode", "sync_time_hour", "sync_time_minute", "sync_day_of_week",
-            "hide_recordings", "write_metadata_file", "write_transcript_sidecar",
+            "hide_recordings", "write_metadata_file", "write_transcript_sidecar", "backup_other_audio", "drive_wifi_only",
         )
         SettingsGroup.CLEANING_UP -> listOf(
             "retention_linked", "retention_local_days", "retention_drive_days",
@@ -199,7 +199,7 @@ object SettingsGroups {
 
 /** The rows of "Save and sync", in screen order. */
 enum class SaveAndSyncRow {
-    STORAGE_TARGET, RECORDING_FOLDER, DRIVE_FOLDER, UPLOAD_SCHEDULE, HIDE_RECORDINGS, METADATA_FILE, TRANSCRIPT_SIDECAR,
+    STORAGE_TARGET, RECORDING_FOLDER, DRIVE_FOLDER, UPLOAD_SCHEDULE, WIFI_ONLY, OTHER_AUDIO, UPLOAD_AGAIN, HIDE_RECORDINGS, METADATA_FILE, TRANSCRIPT_SIDECAR,
 }
 
 /**
@@ -213,7 +213,7 @@ object SaveAndSyncRows {
 
     fun visibleRows(target: StorageTarget): List<SaveAndSyncRow> = SaveAndSyncRow.entries.filter { row ->
         when (row) {
-            SaveAndSyncRow.DRIVE_FOLDER, SaveAndSyncRow.UPLOAD_SCHEDULE -> uploads(target)
+            SaveAndSyncRow.DRIVE_FOLDER, SaveAndSyncRow.UPLOAD_SCHEDULE, SaveAndSyncRow.WIFI_ONLY, SaveAndSyncRow.OTHER_AUDIO, SaveAndSyncRow.UPLOAD_AGAIN -> uploads(target)
             else -> true
         }
     }

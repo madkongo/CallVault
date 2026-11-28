@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -59,7 +60,7 @@ class ReinstallRestoresStarTest {
 
     private fun json(n: String) = n.substringBeforeLast('.') + ".json"
     private fun entry(n: String, fp: FileFingerprint? = null) =
-        RecordingEntry(n, localUri = "$device/document/$n", localSizeBytes = 100L, lastModified = 1_000L, fingerprint = fp?.encode())
+        RecordingEntry(n, localUri = "$device/document/$n", localSizeBytes = 100L, lastModified = 1_000L, fingerprint = fp?.encode(), origin = RecordingOrigin.RECORDED)
 
     @Before
     fun setUp(): Unit = runBlocking {
@@ -154,7 +155,7 @@ class ReinstallRestoresStarTest {
      */
     @Test
     fun `a row recorded before the seed is kept as it is, and the seed still restores the others`() = runBlocking {
-        RecordingCatalog.recordLocal(context, plain, Uri.parse("$device/document/$plain"), 1L, 1L)
+        RecordingCatalog.recordLocal(context, plain, Uri.parse("$device/document/$plain"), 1L, 1L, origin = RecordingOrigin.RECORDED)
         val before = RecordingDatabase.get(context).recordingDao().findByName(plain)
 
         seed()

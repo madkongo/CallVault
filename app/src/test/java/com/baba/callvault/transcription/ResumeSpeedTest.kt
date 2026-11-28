@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.testing.IsolatedDbRule
@@ -62,7 +63,7 @@ class ResumeSpeedTest {
     }
 
     private suspend fun run(name: String, resumed: Int) {
-        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, RecordingOrigin.RECORDED)
         TranscriptionRunner(context, audioDurationMs = { 20 * 60_000L }, onFinished = { _, _ -> }) { _, _, _, _, _, _, _ ->
             RunToken.required().resumedPasses = resumed
             listOf(TranscriptSegment(0, 1000, "שלום"))

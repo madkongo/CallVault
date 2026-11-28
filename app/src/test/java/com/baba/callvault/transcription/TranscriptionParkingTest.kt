@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -67,7 +68,7 @@ class TranscriptionParkingTest {
         prefs.setTranscriptionCloudMobileData(false)
         TranscriptionWorker.isNetworkMeteredOverride = { true }
         runBlocking {
-            com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(context, call, android.net.Uri.parse("content://dev/$call"), 900L, 5L)
+            com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(context, call, android.net.Uri.parse("content://dev/$call"), 900L, 5L, origin = RecordingOrigin.RECORDED)
         }
     }
 

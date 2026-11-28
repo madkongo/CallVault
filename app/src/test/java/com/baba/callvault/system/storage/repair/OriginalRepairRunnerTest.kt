@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RepairPendingEntry
 import com.baba.callvault.data.recordings.db.RepairSupersededEntry
@@ -101,7 +102,7 @@ class OriginalRepairRunnerTest {
             return r
         }
         override suspend fun recordCatalog(name: String, uri: String, size: Long, lastModified: Long): Boolean {
-            catalog[name] = RecordingEntry(name, localUri = uri, localSizeBytes = size, lastModified = lastModified); return true
+            catalog[name] = RecordingEntry(name, localUri = uri, localSizeBytes = size, lastModified = lastModified, origin = RecordingOrigin.RECORDED); return true
         }
         override suspend fun dataRows(name: String): Int? = if (dataUnknown) null else data[name] ?: 0
         override suspend fun rename(from: String, to: String): Boolean {
@@ -121,7 +122,7 @@ class OriginalRepairRunnerTest {
         fun queueOriginal(size: Long = 100L) {
             queue[original] = RepairPendingEntry(original, "content://com.android.externalstorage.documents/document/o", size, foundAt = 1L)
             catalog[original] = RecordingEntry(original, localUri = "content://com.android.externalstorage.documents/document/o", localSizeBytes = size,
-                driveUri = "content://drive/o", driveSizeBytes = size, lastModified = 7L)
+                driveUri = "content://drive/o", driveSizeBytes = size, lastModified = 7L, origin = RecordingOrigin.RECORDED)
             data[original] = 4 // a transcript, a star, a tag and a note
         }
     }

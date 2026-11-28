@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import androidx.core.net.toUri
@@ -49,12 +50,12 @@ class ForgottenOfferTest {
         ForgottenRecordings.all(context).forEach { ForgottenRecordings.remove(context, it.key) }
         context.getSharedPreferences("cv_forgotten_suggested", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         notes().upsertNote(RecordingNoteEntry(old, "mine", 1L))
-        ForgottenRecordings.park(context, RecordingEntry(old, localUri = "content://dev/$old", localSizeBytes = 900L, lastModified = 5_000L, fingerprint = print.encode()))
+        ForgottenRecordings.park(context, RecordingEntry(old, localUri = "content://dev/$old", localSizeBytes = 900L, lastModified = 5_000L, fingerprint = print.encode(), origin = RecordingOrigin.RECORDED))
         Unit
     }
 
     private fun row(name: String, fingerprint: FileFingerprint? = print, size: Long = 900L, modified: Long = 5_000L) =
-        RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = size, lastModified = modified, fingerprint = fingerprint?.encode())
+        RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = size, lastModified = modified, fingerprint = fingerprint?.encode(), origin = RecordingOrigin.RECORDED)
 
     @Test
     fun `a catalogued file with the same fingerprint and no data of its own is offered the forgotten call`() = runBlocking {
@@ -72,7 +73,7 @@ class ForgottenOfferTest {
     fun `without a fingerprint on either side size, container and time decide`() = runBlocking {
         ForgottenRecordings.all(context).forEach { ForgottenRecordings.remove(context, it.key) }
         notes().upsertNote(RecordingNoteEntry(old, "mine", 1L))
-        ForgottenRecordings.park(context, RecordingEntry(old, localUri = "content://dev/$old", localSizeBytes = 900L, lastModified = 5_000L))
+        ForgottenRecordings.park(context, RecordingEntry(old, localUri = "content://dev/$old", localSizeBytes = 900L, lastModified = 5_000L, origin = RecordingOrigin.RECORDED))
 
         assertEquals(1, ForgottenRecordings.offerCandidates(context, listOf(row(fresh, fingerprint = null, modified = 6_000L))).size)
         assertTrue(ForgottenRecordings.offerCandidates(context, listOf(row(fresh, fingerprint = null, modified = 9_000L))).isEmpty())
@@ -106,7 +107,7 @@ class ForgottenOfferTest {
 
     @Test
     fun `the offer is also there in the app, with no permission needed, until the user says no`() = runBlocking {
-        RecordingCatalog.recordLocal(context, fresh, android.net.Uri.parse("content://dev/$fresh"), 900L, 5_000L)
+        RecordingCatalog.recordLocal(context, fresh, android.net.Uri.parse("content://dev/$fresh"), 900L, 5_000L, origin = RecordingOrigin.RECORDED)
         com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().setFingerprint(fresh, "content://dev/$fresh", print.encode())
         assertEquals(fresh, ForgottenRecordings.pendingFor(context, fresh)?.to?.name)
 

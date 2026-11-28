@@ -25,6 +25,7 @@ class SupersededConsumersTest {
         "data/recordings/DeviceFolderRescan.kt" to "must know every catalogued file so it never re-adds the original; its offers go through ForgottenRecordings, which applies the predicate",
         "data/recordings/DriveCatalogRepair.kt" to "keeps copy URIs true to what exists; no per-name action on user data",
         "data/recordings/DrivePresencePass.kt" to "keeps Drive copy URIs true to what exists (G16-B); a superseded original's Drive copy is checked like any other, its data parked, never cascaded",
+        "system/storage/FileOwnership.kt" to "T5 (G16-C): who wrote each catalogued file; a superseded original is kept out of the sweep by its own skip, and an extra name here only means a file is known",
         "data/recordings/DurationBackfill.kt" to "reads a file's length only (G16-B); nothing is shown, moved or deleted",
         "data/recordings/UntrackedRecordings.kt" to "decides what is NOT catalogued: the original must count as catalogued",
         "services/recording/VoipRecordingCoordinator.kt" to "call-path not-ready check: the original counts as a recording of its call (no false miss); nothing new on the call path",

@@ -93,7 +93,7 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
         }
 
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? =
-            RecordingCatalog.recordLocalReporting(context, name, uri, bytes, startedAt)
+            RecordingCatalog.recordLocalReporting(context, name, uri, bytes, startedAt, com.baba.callvault.data.recordings.db.RecordingOrigin.WAITING)
 
         /** The one after-save step (G16 §2.1), the same for a finished and a cut-off waiting call. */
         override suspend fun afterSaved(saved: SavedCallSteps.Saved) {

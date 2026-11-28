@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
@@ -59,7 +60,7 @@ class SeedAfterDestructiveFallbackTest {
         val file = "seed-fallback-test.db"
         context.deleteDatabase(file)
         val before = RecordingDatabase.build(context, file)
-        before.recordingDao().upsert(RecordingEntry("a.ogg", localUri = "content://dev/a", lastModified = 1L))
+        before.recordingDao().upsert(RecordingEntry("a.ogg", localUri = "content://dev/a", lastModified = 1L, origin = RecordingOrigin.RECORDED))
         before.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY, "DONE", 1L))
         assertEquals(CatalogSeed.Decision.NOTHING, CatalogSeed.decide(before) {})
         before.close()

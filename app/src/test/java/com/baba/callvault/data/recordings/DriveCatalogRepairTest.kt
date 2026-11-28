@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,7 +68,7 @@ class DriveCatalogRepairTest {
 
     // ---- repairFor (review C8)
 
-    private val row = com.baba.callvault.data.recordings.db.RecordingEntry("a.ogg", driveUri = staleDocument)
+    private val row = com.baba.callvault.data.recordings.db.RecordingEntry("a.ogg", driveUri = staleDocument, origin = RecordingOrigin.RECORDED)
 
     @Test
     fun `a stale reference found by name is re-pointed`() {

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -90,7 +91,7 @@ class MergeKeepsPartDataTest {
         prefs.setKeepOriginalsAfterMerge(false)
         listOf(partA, partB).forEach { name ->
             val file = File(context.filesDir, name).apply { writeBytes(ByteArray(50)) }
-            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L)
+            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
             giveEverything(name)
         }
 
@@ -273,7 +274,7 @@ class MergeKeepsPartDataTest {
         // M2 = M1+C with keep-originals ON, so M1 survives and M2's flattened manifest lists A, B and C.
         val partC = "20260901_150000.000+0300_in_5551234.m4a"
         val fileC = File(context.filesDir, partC).apply { writeBytes(ByteArray(50)) }
-        RecordingCatalog.recordLocal(context, partC, Uri.fromFile(fileC), 50L, 1_000L)
+        RecordingCatalog.recordLocal(context, partC, Uri.fromFile(fileC), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
         AppPreferences(context).setKeepOriginalsAfterMerge(true)
         every { MergeFormat.frameCount(any()) } returnsMany listOf(20, 10, 10)
         val m2 = (MergeService.merge(context, m1, listOf(partC)) as MergeService.Outcome.Merged).mergedName

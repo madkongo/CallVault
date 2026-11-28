@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
@@ -71,8 +72,8 @@ class FolderPausedTest {
         tdb.folderStateDao().allHealth().forEach { tdb.folderStateDao().deleteHealth(it.folderUri) }
         tdb.folderStateDao().purgeSettledChecks()
         io.put(device, x, "audio"); io.put(drive, x, "audio")
-        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
-        RecordingCatalog.markDrive(context, x, Uri.parse("$drive/document/$x"), 100L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, x, Uri.parse("$drive/document/$x"), 100L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         shadowOf(context as Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         context.getSystemService(NotificationManager::class.java).cancelAll()
     }

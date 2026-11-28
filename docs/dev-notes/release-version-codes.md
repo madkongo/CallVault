@@ -30,7 +30,9 @@ Two files and one default hold the version code. Their meaning:
 - transcripts.db v15 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431, #441. The database has no destructive
   fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 added two ledger
   columns, v12 one more, v13 the per-folder check and reachability tables and the unstar revision, v14 `verify_pending` (G10-A), v15 the text-delete stamps, the sidecar-dirty marks and the lasting deleted-by-user mark (G11-A2, #475); the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 15 or this line is missing.)
-- recordings.db v8 has no downgrade; never ship a build below it to a user who ran 2.5.2. (v8: G16-B, BabApps #446, adds `catalog_meta`
+- recordings.db v9 has no downgrade; never ship a build below it to a user who ran 2.5.2. (v9: G16-C, BabApps #446, adds each row's
+  `origin` (who put the file in the folder; a downgrade forgets it, and every row then behaves as 2.5.1's), `driveSeenEqualAt` and the
+  `drive_catchup` back-off. v8: G16-B, BabApps #446, adds `catalog_meta`
   (the seed state), `drive_check_backoff` and the two Drive-gone marks; a downgrade also loses those, and the next list load seeds the
   catalog again. v7: G02-E2, BabApps #432. The catalog keeps
   `fallbackToDestructiveMigration(dropAllTables = true)`, and Room applies it to a downgrade too: an older build that opens a v7 file

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -65,7 +66,7 @@ class RetentionRemovesSidecarsTest {
         prefs.setRetentionDriveDays(0)
         prefs.setRetentionLocalDays(7)
         listOf(gone, kept).forEach { n ->
-            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = 1_000L))
+            dao.upsert(RecordingEntry(n, localUri = local(n), localSizeBytes = 500L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         }
         mockkObject(RecordingsRepository)
         mockkObject(RecordingSidecars)

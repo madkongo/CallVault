@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -59,7 +60,7 @@ class TextDeleteStampTest {
         LibraryTextDeleter.enqueueWorker = { _, _ -> }
         LibraryTextDeleter.cancels = LibraryTextDeleter.Cancels({ _, _ -> }, { _, _ -> })
         context.getSharedPreferences("cv_transcribe_again", Context.MODE_PRIVATE).edit().clear().commit()
-        RecordingCatalog.recordLocal(context, NAME, "content://local/$NAME".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, NAME, "content://local/$NAME".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
     }
 
     @After

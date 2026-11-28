@@ -53,6 +53,10 @@ interface RecordingNoteDao {
     )
     suspend fun searchNotes(query: String): List<TranscriptSearchHit>
 
+    /** Which of [names] have a cached waveform (G16 §4.3 M2: T4 keeps a recent device copy whose shape is not cached yet). */
+    @Query("SELECT displayName FROM recording_waveforms WHERE displayName IN (:names)")
+    suspend fun waveformNames(names: List<String>): List<String>
+
     @Query("SELECT peaks FROM recording_waveforms WHERE displayName = :displayName")
     suspend fun waveform(displayName: String): String?
 

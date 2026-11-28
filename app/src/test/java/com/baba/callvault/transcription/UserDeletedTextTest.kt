@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -82,7 +83,7 @@ class UserDeletedTextTest {
     }
 
     private suspend fun recordingWithTranscript(name: String) {
-        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
         db.transcriptDao().upsertTranscript(TranscriptEntry(name, TranscriptState.DONE, "m", "he", 1L, null))
         db.transcriptDao().replaceSegments(name, listOf(TranscriptSegmentEntry(displayName = name, startMs = 0, endMs = 1, text = "secret words")))
     }
@@ -184,7 +185,7 @@ class UserDeletedTextTest {
     @Test
     fun `a merge where an unfinished part was NOT deleted by the user stays QUEUED for the missing stretch`() = runBlocking {
         recordingWithTranscript("b.ogg")
-        RecordingCatalog.recordLocal(context, "a.ogg", "content://local/a.ogg".toUri(), 10L, 100L) // never transcribed
+        RecordingCatalog.recordLocal(context, "a.ogg", "content://local/a.ogg".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED) // never transcribed
 
         MergeMetadata.onMerge(context, "merged.ogg", listOf(
             MergePartEntry("merged.ogg", 1, "a.ogg", 0, 236, 0L, 5_000_000L, 1L, 21_333L, 0L),

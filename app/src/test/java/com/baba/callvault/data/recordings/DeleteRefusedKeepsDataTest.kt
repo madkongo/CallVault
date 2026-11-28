@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
@@ -64,7 +65,7 @@ class DeleteRefusedKeepsDataTest {
         }
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         TwoFoldersProvider.files += listOf("dev/$a", "drive/$a")
-        dao.upsert(RecordingEntry(a, localUri = uri("dev", a).toString(), driveUri = uri("drive", a).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(a, localUri = uri("dev", a).toString(), driveUri = uri("drive", a).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         tdb.noteDao().upsertNote(RecordingNoteEntry(a, "note for $a", 1L))
         tdb.favouriteDao().add(a)
     }

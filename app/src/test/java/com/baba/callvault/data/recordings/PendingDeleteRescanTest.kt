@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.db.PendingUserDeleteEntry
@@ -57,7 +58,7 @@ class PendingDeleteRescanTest {
     @Test
     fun `a pending name whose file is gone is completed as a user delete, and a lost one is still parked`() = runBlocking {
         listOf(deleted, lost).forEach { n ->
-            dao.upsert(RecordingEntry(n, localUri = "content://dev/$n", localSizeBytes = 100L, lastModified = 1_000L))
+            dao.upsert(RecordingEntry(n, localUri = "content://dev/$n", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
             tdb.noteDao().upsertNote(RecordingNoteEntry(n, "note $n", 1L))
         }
         RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(deleted, System.currentTimeMillis())))

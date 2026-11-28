@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
@@ -77,7 +78,7 @@ class AfterCallWithdrawTest {
         AfterCallDecisions.pendingNames(context).forEach { AfterCallDecisions.release(context, it) }
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         TwoFoldersProvider.files += listOf("dev/$name", "drive/$name")
-        dao.upsert(RecordingEntry(name, localUri = uri("dev").toString(), driveUri = uri("drive").toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(name, localUri = uri("dev").toString(), driveUri = uri("drive").toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         assertNotNull(AfterCallDecisions.hold(context, name, uri("dev"), "audio/ogg", isVoip = false))
     }
 

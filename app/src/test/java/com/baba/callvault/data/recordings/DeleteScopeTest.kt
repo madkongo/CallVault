@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -67,7 +68,7 @@ class DeleteScopeTest {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         RecordingDatabase.get(context).pendingUserDeleteDao().clear(RecordingDatabase.get(context).pendingUserDeleteDao().names())
         TwoFoldersProvider.files += listOf("dev/$a", "drive/$a")
-        dao.upsert(RecordingEntry(a, localUri = uri("dev", a).toString(), driveUri = uri("drive", a).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(a, localUri = uri("dev", a).toString(), driveUri = uri("drive", a).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         tdb.noteDao().upsertNote(RecordingNoteEntry(a, "note", 1L))
         tdb.favouriteDao().add(a)
     }

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -122,10 +123,10 @@ class DurableKeepTest {
     @Test
     fun `d - the size of a parked starred record protects a file nothing found again`() = runBlocking {
         val parkedName = name(1)
-        RecordingCatalog.recordLocal(context, parkedName, Uri.parse("content://fake/$parkedName"), 777L, 5L)
+        RecordingCatalog.recordLocal(context, parkedName, Uri.parse("content://fake/$parkedName"), 777L, 5L, origin = RecordingOrigin.RECORDED)
         tdb.noteDao().upsertNote(RecordingNoteEntry(parkedName, "n"))
         tdb.favouriteDao().add(parkedName)
-        val entry = RecordingEntry(parkedName, localUri = "content://fake/$parkedName", localSizeBytes = 777L, lastModified = 5L)
+        val entry = RecordingEntry(parkedName, localUri = "content://fake/$parkedName", localSizeBytes = 777L, lastModified = 5L, origin = RecordingOrigin.RECORDED)
         assertNotNull("parked", ForgottenRecordings.park(context, entry))
         assertFalse("the star moved to the parked key", tdb.favouriteDao().isFavourite(parkedName))
 

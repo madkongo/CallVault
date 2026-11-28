@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -58,7 +59,7 @@ class SidecarDriveSettingOffTest {
             setStorageTarget(StorageTarget.BOTH)
             setWriteTranscriptSidecarEnabled(false)
         }
-        RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L)
+        RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L, origin = RecordingOrigin.RECORDED)
         RecordingExtrasRepository.saveNote(context, name, "kept part")
         // A sidecar may exist (written while the setting was on): set after the note save, which settles nothing here.
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()

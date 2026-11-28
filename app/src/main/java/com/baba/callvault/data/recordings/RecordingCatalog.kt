@@ -13,6 +13,9 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.data.transcripts.TranscriptCascade
@@ -45,9 +48,12 @@ object RecordingCatalog {
     /**
      * Records (or refreshes) the device-folder copy of a finished recording, preserving any Drive copy
      * already stamped on the same-named row. Called at record-finish for every storage target.
+     *
+     * [origin] says who put the file there (G16 §4.2); a writer passes its own origin and [localUri] is the URI its publish returned,
+     * which is the proof [RecordingOrigin.merge] needs to replace a FOUND, DRIVE_SEEN, UNKNOWN or LEGACY row.
      */
-    suspend fun recordLocal(context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long) {
-        recordLocalReporting(context, displayName, localUri, sizeBytes, lastModified)
+    suspend fun recordLocal(context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin) {
+        recordLocalReporting(context, displayName, localUri, sizeBytes, lastModified, origin)
     }
 
     /**
@@ -55,26 +61,70 @@ object RecordingCatalog {
      * [recordLocal] swallows. For the end-of-call log, which has to say whether the write really happened.
      */
     suspend fun recordLocalReporting(
-        context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long
+        context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin,
+        fromDrain: Boolean = false,
     ): Throwable? {
         return runCatching {
-            val dao = dao(context)
-            val existing = dao.findByName(displayName)
-            val merged = (existing ?: RecordingEntry(displayName)).copy(
-                localUri = localUri.toString(),
-                localSizeBytes = sizeBytes.takeIf { it > 0L },
-                lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L,
-                // The fingerprint describes one file: kept only while it is still that file.
-                fingerprint = existing?.fingerprint?.takeIf {
-                    existing.localUri == localUri.toString() && existing.localSizeBytes == sizeBytes.takeIf { s -> s > 0L }
-                },
-            )
-            dao.upsert(merged)
-            // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
-            com.baba.callvault.data.merge.AppCallJoinSuggestion.scheduleIfAppCall(context, displayName)
-            FingerprintBackfill.schedule(context)
-        }.onFailure { AppLogger.w(TAG, "recordLocal('$displayName') failed: ${it.message}") }.exceptionOrNull()
+            if (origin.isOwnWriter && takeDebugFault()) throw java.io.IOException("debug fault g16_record_local_fail")
+            val db = RecordingDatabase.get(context)
+            val conflict = db.withTransaction {
+                val dao = db.recordingDao()
+                // The origin first, against the row's OLD device copy: the proof is "that copy is unknown or is the URI we published".
+                val provenUri = localUri.toString().takeIf { origin.isOwnWriter || origin == RecordingOrigin.IMPORTED }
+                val outcome = dao.mergeOrigin(displayName, origin, provenUri)
+                val existing = dao.findByName(displayName)
+                val merged = (existing ?: RecordingEntry(displayName, origin = origin)).copy(
+                    localUri = localUri.toString(),
+                    localSizeBytes = sizeBytes.takeIf { it > 0L },
+                    lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L,
+                    // The fingerprint describes one file: kept only while it is still that file.
+                    fingerprint = existing?.fingerprint?.takeIf {
+                        existing.localUri == localUri.toString() && existing.localSizeBytes == sizeBytes.takeIf { s -> s > 0L }
+                    },
+                )
+                dao.upsert(merged)
+                // A new recording under the name (another device document): the old Drive-gone marks were about another call (§4.4).
+                if (existing != null && existing.localUri != localUri.toString()) dao.clearDriveGoneMarks(displayName)
+                outcome == RecordingOrigin.MergeOutcome.CONFLICT
+            }
+            if (conflict) UsbDebuggingEvents.record(context, "catalog: origin conflict ${CallEndLog.safeName(displayName)}")
+        }.also { written ->
+            // After a committed write only (round 2, L9): a failure to schedule these is not a failed write, so it never reaches the
+            // ledger or the call-end log's "not catalogued".
+            if (written.isSuccess) {
+                // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
+                runCatchingSuspend { com.baba.callvault.data.merge.AppCallJoinSuggestion.scheduleIfAppCall(context, displayName) }
+                runCatchingSuspend { FingerprintBackfill.schedule(context) }
+            }
+        }.onFailure {
+            AppLogger.w(TAG, "recordLocal('$displayName') failed: ${it.message}")
+            if (origin.isOwnWriter && !fromDrain) rememberOwnPublish(context, displayName, localUri, origin)
+        }.exceptionOrNull()
     }
+
+    /**
+     * An own writer's catalog write failed (G16 §4.2, H1): the file goes into the own-publish ledger, so the rescan or the seed records
+     * it as UNKNOWN (copied, never moved or deleted) rather than FOUND (foreign), and [OwnPublishDrain] retries the write. If the ledger
+     * cannot be written either, the always-on line says so: the file will then read as foreign until the user's switch (R3).
+     */
+    private fun rememberOwnPublish(context: Context, displayName: String, localUri: Uri, origin: RecordingOrigin) {
+        if (OwnPublishLedger.append(context, displayName, origin, localUri.toString())) {
+            OwnPublishDrain.schedule(context)
+        } else {
+            UsbDebuggingEvents.record(context, "catalog: own write failed and not recorded ${CallEndLog.safeName(displayName)}")
+        }
+    }
+
+    /** `g16_record_local_fail` (debug builds): the NEXT own write fails, once per process. */
+    private val debugFaultTaken = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun takeDebugFault(): Boolean =
+        com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.G16_RECORD_LOCAL_FAIL) &&
+            debugFaultTaken.compareAndSet(false, true)
+
+    /** Tests only: the `g16_record_local_fail` fault may be taken again. */
+    @androidx.annotation.VisibleForTesting
+    internal fun resetDebugFaultForTest() = debugFaultTaken.set(false)
 
     /**
      * The recording called [from] was renamed to [to] in the device folder (C100): its row moves to the new name with
@@ -164,6 +214,9 @@ object RecordingCatalog {
      * refuses to age out (it will not delete a recording whose age it cannot establish), so a Drive-only
      * row created without it would never expire. The sync path leaves it at 0 as before: it always stamps
      * Drive onto a row [recordLocal] has already dated.
+     *
+     * [origin] is written only when this inserts a row (every caller passes [RecordingOrigin.DRIVE_SEEN]: a file first met in Drive
+     * carries no proof that CallVault wrote it, G16 §4.2); an existing row's origin is never changed here.
      */
     suspend fun markDrive(
         context: Context,
@@ -171,6 +224,7 @@ object RecordingCatalog {
         driveUri: Uri,
         driveSizeBytes: Long?,
         deleteLocalAfter: Boolean,
+        origin: RecordingOrigin,
         lastModified: Long = 0L,
     ) = withContext(NonCancellable) {
         // Not cancellable: by the time this runs the file IS in Drive. A worker stopped at this moment
@@ -194,7 +248,7 @@ object RecordingCatalog {
                     AppLogger.w(TAG, "A Drive upload under the new name is not proven yet; the old-name copy is kept and tracked")
                     return@runCatching
                 }
-                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false))
+                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false, driveGoneAt = null, driveGoneFirstAt = null, driveSeenEqualAt = null))
                 existing.driveUri?.let { old ->
                     val gone = com.baba.callvault.system.storage.SafHelper.deleteDocument(
                         androidx.documentfile.provider.DocumentFile.fromSingleUri(context, Uri.parse(old)), "the old-name Drive copy",
@@ -211,10 +265,13 @@ object RecordingCatalog {
                         driveUri = driveUri.toString(),
                         driveSizeBytes = size,
                         lastModified = lastModified.takeIf { it > 0L } ?: 0L,
+                        origin = origin,
                     )
                 )
             } else {
                 dao.setDrive(displayName, driveUri.toString(), size)
+                // A Drive copy exists again (re-uploaded, or listed): the Drive-gone marks are evidence about a copy that is back.
+                if (dao.clearDriveGoneMarks(displayName) > 0) AppLogger.i(TAG, "A Drive copy is back; its Drive-gone marks are cleared")
                 if (deleteLocalAfter) dao.clearLocal(displayName)
             }
         }.onFailure { AppLogger.w(TAG, "markDrive('$displayName') failed: ${it.message}") }
@@ -307,6 +364,16 @@ object RecordingCatalog {
         runCatching { dao(context).getAll() }.getOrElse {
             AppLogger.w(TAG, "allOrNull() failed: ${it.message}"); null
         }
+
+    /** The names of merge outputs, or null when they cannot be read. Never throws (cancellation aside). */
+    suspend fun mergedNamesOrNull(context: Context): Set<String>? =
+        runCatchingSuspend { RecordingDatabase.get(context).mergePartDao().allMergedNames().toSet() }.getOrElse {
+            AppLogger.w(TAG, "mergedNamesOrNull() failed: ${it.javaClass.simpleName}"); null
+        }
+
+    /** The row named [displayName] (null inside a success: no row), or a failure when the catalog cannot be read. */
+    suspend fun findResult(context: Context, displayName: String): Result<RecordingEntry?> =
+        runCatchingSuspend { dao(context).findByName(displayName) }
 
     /** All catalogued recordings, newest-first. Never throws (returns empty on failure). */
     suspend fun all(context: Context): List<RecordingEntry> =
@@ -416,9 +483,15 @@ object RecordingCatalog {
      * harmless), never inserted and not queued (their stars and tags would never be adopted). Throws on a database failure; the run then
      * ends and is retried.
      */
-    internal suspend fun seedBatch(context: Context, rows: List<RecordingEntry>): List<String> {
-        if (rows.isEmpty()) return emptyList()
+    internal suspend fun seedBatch(context: Context, input: List<RecordingEntry>): List<String> {
+        if (input.isEmpty()) return emptyList()
         val db = RecordingDatabase.get(context)
+        // A device file the own-publish ledger names is an own call whose catalog write failed: UNKNOWN, never FOUND (G16 §4.2). An
+        // unreadable ledger leaves FOUND (foreign: not uploaded without the switch, never moved), the safe direction.
+        val ledger = OwnPublishLedger.hashedNames(context).orEmpty()
+        val rows = input.map { r ->
+            if (r.origin == RecordingOrigin.FOUND && OwnPublishLedger.hashOf(r.displayName) in ledger) r.copy(origin = RecordingOrigin.UNKNOWN) else r
+        }
         val absent = rows.map { it.displayName }.distinct().let { names -> names - db.recordingDao().existingNames(names).toSet() }
         UserDataReconciler.enqueue(context, absent)
         return db.withTransaction {

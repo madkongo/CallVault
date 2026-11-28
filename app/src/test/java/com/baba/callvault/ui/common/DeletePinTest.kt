@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.common
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
@@ -166,7 +167,7 @@ class DeletePinTest {
     private fun seedRow(fingerprint: String? = null) = runBlocking {
         AppPreferences(context).setRecordingFolderUri("content://dev/tree/d".toUri())
         RecordingDatabase.get(context).recordingDao().upsert(
-            RecordingEntry(name, localUri = dev, driveUri = drv, localSizeBytes = 100L, driveSizeBytes = 200L, lastModified = 1L, fingerprint = fingerprint),
+            RecordingEntry(name, localUri = dev, driveUri = drv, localSizeBytes = 100L, driveSizeBytes = 200L, lastModified = 1L, fingerprint = fingerprint, origin = RecordingOrigin.RECORDED),
         )
     }
 

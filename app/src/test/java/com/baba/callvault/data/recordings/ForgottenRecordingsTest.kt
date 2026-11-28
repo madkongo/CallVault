@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import androidx.core.net.toUri
@@ -58,9 +59,9 @@ class ForgottenRecordingsTest {
     fun release() = TranscriptionInFlight.releaseAll()
 
     private suspend fun seedRow(): com.baba.callvault.data.recordings.db.RecordingEntry {
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
         notes().upsertNote(RecordingNoteEntry(name, "ring back Friday", 1L))
-        return com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = 900L, lastModified = 5L, fingerprint = print)
+        return com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = 900L, lastModified = 5L, fingerprint = print, origin = RecordingOrigin.RECORDED)
     }
 
     @Test
@@ -78,9 +79,9 @@ class ForgottenRecordingsTest {
 
     @Test
     fun `a call with no data leaves no record`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
 
-        val record = ForgottenRecordings.park(context, com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name"))
+        val record = ForgottenRecordings.park(context, com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name", origin = RecordingOrigin.RECORDED))
 
         assertNull(record)
         assertEquals(emptyList<Forgotten>(), ForgottenRecordings.all(context))
@@ -98,7 +99,7 @@ class ForgottenRecordingsTest {
     @Test
     fun `a tap attaches the data to the new file and the record is spent`() = runBlocking {
         val record = ForgottenRecordings.park(context, seedRow())!!
-        RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
 
         val result = ForgottenRecordings.attach(context, record.key, newName)
 
@@ -119,7 +120,7 @@ class ForgottenRecordingsTest {
     @Test
     fun `attaching to a file that already has its own data is refused`() = runBlocking {
         val record = ForgottenRecordings.park(context, seedRow())!!
-        RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
         notes().upsertNote(RecordingNoteEntry(newName, "its own", 1L))
 
         assertEquals(ForgottenRecordings.AttachResult.REFUSED_HAS_DATA, ForgottenRecordings.attach(context, record.key, newName))
@@ -129,7 +130,7 @@ class ForgottenRecordingsTest {
     @Test
     fun `attaching is refused while the file is being transcribed`() = runBlocking {
         val record = ForgottenRecordings.park(context, seedRow())!!
-        RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
         TranscriptionInFlight.claim(newName)
 
         assertEquals(ForgottenRecordings.AttachResult.REFUSED_TRANSCRIBING, ForgottenRecordings.attach(context, record.key, newName))
@@ -140,7 +141,7 @@ class ForgottenRecordingsTest {
         val row = seedRow()
 
         DeviceFolderRescan.forgetRows(context, listOf(row), setOf("content://dev/$name"))
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
 
         assertNull("the reused name shows nothing of the old call", notes().note(name))
         assertEquals(1, ForgottenRecordings.all(context).size)
@@ -166,8 +167,8 @@ class ForgottenRecordingsTest {
 
     @Test
     fun `a row with no data at all is simply forgotten`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
-        val row = com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = 900L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
+        val row = com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = 900L, origin = RecordingOrigin.RECORDED)
 
         DeviceFolderRescan.forgetRows(context, listOf(row), setOf("content://dev/$name"))
 

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.transcripts
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -131,8 +132,8 @@ class TranscriptRekeyTest {
     fun `a catalog row moves to the new name keeping its Drive copy only as a flagged, unproven reference, and without a cascade`() = runBlocking {
         val from = "rekey-cat-old.ogg"
         val to = "rekey-cat-new.ogg"
-        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L)
-        RecordingCatalog.markDrive(context, from, "content://drive/1".toUri(), 900L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, from, "content://drive/1".toUri(), 900L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         seed(from)
 
         val moved = RecordingCatalog.renameLocal(context, from, to, "content://dev/$to".toUri(), 900L, 5L)
@@ -153,7 +154,7 @@ class TranscriptRekeyTest {
     @Test
     fun `forgetting a copy in a rescan keeps the transcript, note and tags`() = runBlocking {
         val name = "rekey-forget.ogg"
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
         seed(name)
 
         RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), reason = null)
@@ -168,7 +169,7 @@ class TranscriptRekeyTest {
     @Test
     fun `a user delete still removes everything`() = runBlocking {
         val name = "rekey-userdelete.ogg"
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
         seed(name)
 
         RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), CascadeReason.USER_DELETE)

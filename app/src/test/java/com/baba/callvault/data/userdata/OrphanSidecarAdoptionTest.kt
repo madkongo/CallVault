@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -62,8 +63,8 @@ class OrphanSidecarAdoptionTest {
         io.put(device, renamed, "audio"); io.put(device, other, "audio")
         // the sidecar of the old name, whose audio is gone
         io.put(device, "old-name.json", UserBlockFormat.write(null, UserBlock(print.contentKey(), true, listOf("work"), 6, 0L)))
-        RecordingCatalog.recordLocal(context, renamed, Uri.parse("$device/document/$renamed"), 4096L, 1L)
-        RecordingCatalog.recordLocal(context, other, Uri.parse("$device/document/$other"), 4096L, 1L)
+        RecordingCatalog.recordLocal(context, renamed, Uri.parse("$device/document/$renamed"), 4096L, 1L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.recordLocal(context, other, Uri.parse("$device/document/$other"), 4096L, 1L, origin = RecordingOrigin.RECORDED)
         val dao = RecordingDatabase.get(context).recordingDao()
         dao.upsert(dao.findByName(renamed)!!.copy(fingerprint = print.encode()))
         dao.upsert(dao.findByName(other)!!.copy(fingerprint = FileFingerprint(4096L, 1L, "different").encode()))

@@ -77,9 +77,11 @@ interface RecordingDao {
      * compares NULLs as values. Returns how many rows changed.
      */
     @Query(
-        "UPDATE recordings SET driveUri = :driveUri, driveSizeBytes = :driveSizeBytes WHERE displayName = :displayName " +
+        "UPDATE recordings SET driveSeenEqualAt = CASE WHEN driveUri IS NOT :driveUri THEN NULL ELSE driveSeenEqualAt END, " +
+            "driveUri = :driveUri, driveSizeBytes = :driveSizeBytes WHERE displayName = :displayName " +
             "AND (driveUri IS NOT :driveUri OR driveSizeBytes IS NOT :driveSizeBytes)"
     )
+    // G16-C round 2 (L4): a NEW Drive copy (another URI) forgets the first sighting, which was about the old copy.
     suspend fun setDrive(displayName: String, driveUri: String, driveSizeBytes: Long?): Int
 
     /** Clear the local copy after a DRIVE-only sync deletes it on device. Writes only if a local copy is recorded (R50). */
@@ -148,6 +150,59 @@ interface RecordingDao {
             "AND driveUri = :driveUri AND localUri IS NOT NULL"
     )
     suspend fun dropDriveAsGone(displayName: String, driveUri: String, at: Long): Int
+
+    /**
+     * A Drive copy of [displayName] exists again (carry (b), rv-g16b L1(a)): both Drive-gone marks are dropped, so neither the sweep's
+     * and catch-up's skip nor retention's doubt outlives the copy. Writes only when a mark is set (R50).
+     */
+    @Query("UPDATE recordings SET driveGoneAt = NULL, driveGoneFirstAt = NULL WHERE displayName = :displayName AND (driveGoneAt IS NOT NULL OR driveGoneFirstAt IS NOT NULL)")
+    suspend fun clearDriveGoneMarks(displayName: String): Int
+
+    /** "Upload again" (G16 §4.4), pinned to the snapshot shown: only rows marked at or before [snapshotAt] are cleared. Returns them. */
+    @Query("SELECT displayName FROM recordings WHERE driveGoneAt IS NOT NULL AND driveGoneAt <= :snapshotAt")
+    suspend fun markedDeletedUpTo(snapshotAt: Long): List<String>
+
+    @Query("UPDATE recordings SET driveGoneAt = NULL, driveGoneFirstAt = NULL WHERE driveGoneAt IS NOT NULL AND driveGoneAt <= :snapshotAt")
+    suspend fun clearMarkedDeletedUpTo(snapshotAt: Long): Int
+
+    /** How many rows are marked deleted in Drive, for the Settings row. */
+    @Query("SELECT COUNT(*) FROM recordings WHERE driveGoneAt IS NOT NULL")
+    suspend fun markedDeletedCount(): Int
+
+    /** The first equal sighting (G16 §4.3, M1a): set only where none is stored, so the oldest sighting stands. */
+    @Query("UPDATE recordings SET driveSeenEqualAt = :at WHERE displayName IN (:names) AND driveSeenEqualAt IS NULL")
+    suspend fun setSeenEqualIfNull(names: List<String>, at: Long): Int
+
+    /** A listing showed the name absent or with another size (or a proof said DIFFERENT / GONE): the sighting is forgotten. */
+    @Query("UPDATE recordings SET driveSeenEqualAt = NULL WHERE displayName IN (:names) AND driveSeenEqualAt IS NOT NULL")
+    suspend fun clearSeenEqual(names: List<String>): Int
+
+    /** Records strong evidence for the Drive copy [driveUri] (Q36, round 4), only while it is still the row's Drive copy. */
+    @Query(
+        "UPDATE recordings SET driveEvidenceUri = :driveUri, driveEvidenceSize = :size, driveEvidenceKind = :kind, driveEvidenceMtime = :mtime " +
+            "WHERE displayName = :displayName AND driveUri = :driveUri"
+    )
+    suspend fun setDriveEvidence(displayName: String, driveUri: String, size: Long, kind: String, mtime: Long?): Int
+
+    /** The Drive copy changed since its evidence was taken (round 4b): the evidence is dropped, so nothing relies on it any more. */
+    @Query("UPDATE recordings SET driveEvidenceUri = NULL, driveEvidenceSize = NULL, driveEvidenceKind = NULL, driveEvidenceMtime = NULL WHERE displayName = :displayName")
+    suspend fun clearDriveEvidence(displayName: String): Int
+
+    @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
+    suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int
+
+    /**
+     * The one origin merge (G16 §4.2, H1): applies [RecordingOrigin.merge] to the row [displayName] for a writer reporting [incoming]
+     * with [provenUri], the URI its own publish returned (null: no proof). Runs inside the caller's transaction when there is one, so
+     * the read and the write see the same row. Returns what it did; null when there is no row (the caller inserts one with [incoming]).
+     */
+    @androidx.room.Transaction
+    suspend fun mergeOrigin(displayName: String, incoming: RecordingOrigin, provenUri: String?): RecordingOrigin.MergeOutcome? {
+        val row = findByName(displayName) ?: return null
+        val (origin, outcome) = RecordingOrigin.merge(row.origin, row.localUri, incoming, provenUri)
+        if (origin != row.origin) setOrigin(displayName, origin)
+        return outcome
+    }
 
     /** Drop rows whose every copy is gone (housekeeping after partial deletes). */
     @Query("DELETE FROM recordings WHERE localUri IS NULL AND driveUri IS NULL")

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -73,7 +74,7 @@ class AfterCallUnansweredWorkerTest {
 
     @Test
     fun `an untouched recording is deleted under delete after 24 hours once its question had its day`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
         AfterCallDecisions.markShown(context, name, now = System.currentTimeMillis() - AfterCallPolicy.UNANSWERED_DELAY_MS - 1_000L)
 
@@ -85,7 +86,7 @@ class AfterCallUnansweredWorkerTest {
 
     @Test
     fun `a recording whose question was never shown is kept under delete after 24 hours (C104)`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
 
         runCheck()
@@ -96,7 +97,7 @@ class AfterCallUnansweredWorkerTest {
 
     @Test
     fun `a question shown only an hour ago keeps its recording and is checked again later`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
         AfterCallDecisions.markShown(context, name, now = System.currentTimeMillis() - 3_600_000L)
 
@@ -110,7 +111,7 @@ class AfterCallUnansweredWorkerTest {
 
     @Test
     fun `a starred recording is kept even under delete after 24 hours`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
         TranscriptDatabase.get(context).favouriteDao().add(name)
 
@@ -137,7 +138,7 @@ class AfterCallUnansweredWorkerTest {
 
     @Test
     fun `a refused delete makes the delete worker retry, and the unanswered check too`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
         AfterCallDecisions.setDeleteRequested(context, name, true)
         val realDeleter = AfterCallDecision.recordingDeleter

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -84,6 +85,7 @@ class RetentionKeepWiringTest {
                 RecordingEntry(
                     n, localUri = local(n), localSizeBytes = if (n == renamed) 4096L else 500L, lastModified = 1_000L,
                     fingerprint = if (n == renamed) print.encode() else null,
+                    origin = RecordingOrigin.RECORDED,
                 )
             )
             io.put(folder, n, "audio")

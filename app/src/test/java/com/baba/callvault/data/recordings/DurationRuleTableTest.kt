@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -60,9 +61,9 @@ class DurationRuleTableTest {
     fun setUp(): Unit = runBlocking {
         workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         db.recordingDao().getAll().forEach { db.recordingDao().deleteByName(it.displayName) }
-        db.recordingDao().upsert(RecordingEntry(a, localUri = "content://dev/a", localSizeBytes = 1L, lastModified = 1L, durationSeconds = 12L))
-        listOf(b, c, d).forEachIndexed { i, x -> db.recordingDao().upsert(RecordingEntry(x, localUri = "content://dev/$i", localSizeBytes = 1L + i, lastModified = 1L)) }
-        db.recordingDao().upsert(RecordingEntry(e, driveUri = "content://drive/e", driveSizeBytes = 1L, lastModified = 1L))
+        db.recordingDao().upsert(RecordingEntry(a, localUri = "content://dev/a", localSizeBytes = 1L, lastModified = 1L, durationSeconds = 12L, origin = RecordingOrigin.RECORDED))
+        listOf(b, c, d).forEachIndexed { i, x -> db.recordingDao().upsert(RecordingEntry(x, localUri = "content://dev/$i", localSizeBytes = 1L + i, lastModified = 1L, origin = RecordingOrigin.RECORDED)) }
+        db.recordingDao().upsert(RecordingEntry(e, driveUri = "content://drive/e", driveSizeBytes = 1L, lastModified = 1L, origin = RecordingOrigin.RECORDED))
         db.mergePartDao().insertAll(listOf(MergePartEntry(c, 1, "part.ogg", 0, 1, 0, 1, 1, 0, 0)))
         val logged = setOf(a, b, c).mapNotNull { RecordingsRepository.parseName(it).startedAtMillis }.toSet()
         RecordingsRepository.callLogOverride = { _, starts -> starts.filter { it in logged }.associateWith { CallDurationLookup.CallMatch(30L, true) } }

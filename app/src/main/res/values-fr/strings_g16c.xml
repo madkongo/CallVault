@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Sauvegarder aussi les autres fichiers audio de ce dossier</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d fichier ici n’a pas été enregistré par CallVault. Activez pour le sauvegarder aussi sur Drive.</item>
+        <item quantity="other">%d fichiers ici n’ont pas été enregistrés par CallVault. Activez pour les sauvegarder aussi sur Drive.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d fichier ici n’a pas été enregistré par CallVault. Activez pour l’envoyer sur Drive et le retirer de ce téléphone.</item>
+        <item quantity="other">%d fichiers ici n’ont pas été enregistrés par CallVault. Activez pour les envoyer sur Drive et les retirer de ce téléphone.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Ces fichiers seront envoyés sur Drive, puis supprimés de ce téléphone. Continuer ?</string>
+    <string name="settings_other_audio_confirm_ok">Envoyer et retirer</string>
+    <string name="settings_other_audio_needs_confirm">Confirmez pour les retirer de ce téléphone</string>
+    <string name="drive_marked_deleted_title">Appels supprimés de Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d appel a été supprimé de Drive, CallVault ne l’enverra donc plus. Il est toujours sur ce téléphone. Paramètres → Sauvegarde et synchronisation → Envoyer à nouveau.</item>
+        <item quantity="other">%d appels ont été supprimés de Drive, CallVault ne les enverra donc plus. Ils sont toujours sur ce téléphone. Paramètres → Sauvegarde et synchronisation → Envoyer à nouveau.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d appel supprimé de Drive n’est plus envoyé.</item>
+        <item quantity="other">%d appels supprimés de Drive ne sont plus envoyés.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Envoyer à nouveau</string>
+    <string name="settings_drive_upload_again_scheduled">Sera envoyé lors de la prochaine sauvegarde planifiée.</string>
+    <string name="settings_drive_wifi_only_label">Sauvegarder sur Drive uniquement en Wi-Fi non limité</string>
+    <string name="settings_drive_wifi_only_desc">Les appels attendent sur le téléphone jusqu’à ce que vous soyez sur un Wi-Fi non limité. Une copie déjà en cours se termine. Un partage de connexion d’un téléphone peut compter comme données mobiles.</string>
+    <string name="drive_waiting_wifi_title">En attente du Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">La sauvegarde Drive attend un Wi-Fi non limité : %d appel</item>
+        <item quantity="other">La sauvegarde Drive attend un Wi-Fi non limité : %d appels</item>
+    </plurals>
+    <string name="drive_checking_copies">Vérification des copies sur Drive</string>
+    <plurals name="notif_retention_proof_failed_title">
+        <item quantity="one">Ancien enregistrement gardé sur le téléphone : sa copie Drive n’a pas pu être confirmée (%d)</item>
+        <item quantity="other">Anciens enregistrements gardés sur le téléphone : leurs copies Drive n’ont pas pu être confirmées (%d)</item>
+    </plurals>
+    <string name="notif_retention_proof_failed_text">Vos réglages de nettoyage retireraient ces enregistrements du téléphone. CallVault a vérifié leurs copies dans Google Drive sans pouvoir les confirmer, ils restent donc ici. Il vérifiera de nouveau plus tard ; rien à changer dans vos réglages.</string>
+</resources>

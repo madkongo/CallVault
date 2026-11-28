@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -64,7 +65,7 @@ class FingerprintBackfillWorkerTest {
         every { DocumentFile.fromSingleUri(any(), any()) } returns mockk<DocumentFile>(relaxed = true).also { every { it.lastModified() } returns 5_000L }
         repeat(rows) {
             val file = File(context.filesDir, "fpw-$it.ogg").apply { writeBytes(ByteArray(300) { b -> (b + it).toByte() }) }
-            RecordingCatalog.recordLocal(context, "fpw-$it.ogg", file.toUri(), 300L, 5L)
+            RecordingCatalog.recordLocal(context, "fpw-$it.ogg", file.toUri(), 300L, 5L, origin = RecordingOrigin.RECORDED)
         }
     }
 

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
@@ -62,7 +63,7 @@ class SyncSweepDriveSizeTest {
         prefs.setStorageTarget(StorageTarget.BOTH)
         prefs.setRecordingFolderUri(deviceFolder)
         prefs.setDriveFolderUri(driveFolder)
-        RecordingCatalog.recordLocal(context, name, src, size, 1_000L)
+        RecordingCatalog.recordLocal(context, name, src, size, 1_000L, origin = RecordingOrigin.RECORDED)
 
         val file = mockk<DocumentFile>(relaxed = true)
         every { file.name } returns name

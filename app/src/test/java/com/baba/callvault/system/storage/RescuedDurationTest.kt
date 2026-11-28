@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -40,14 +41,14 @@ class RescuedDurationTest {
 
     @Test
     fun `the probed length is stored, rounded to whole seconds`() = runBlocking {
-        RecordingCatalog.recordLocal(context, "n9a.ogg", uri, 100L, 1L)
+        RecordingCatalog.recordLocal(context, "n9a.ogg", uri, 100L, 1L, origin = RecordingOrigin.RECORDED)
         RescuedDuration.store(context, "n9a.ogg", uri) { _, _ -> 128_400L }
         assertEquals(128L, stored("n9a.ogg"))
     }
 
     @Test
     fun `an unreadable file stores nothing and does not throw`() = runBlocking {
-        RecordingCatalog.recordLocal(context, "n9b.ogg", uri, 100L, 1L)
+        RecordingCatalog.recordLocal(context, "n9b.ogg", uri, 100L, 1L, origin = RecordingOrigin.RECORDED)
         RescuedDuration.store(context, "n9b.ogg", uri) { _, _ -> 0L }
         RescuedDuration.store(context, "n9b.ogg", uri) { _, _ -> error("provider gone") }
         assertNull(stored("n9b.ogg"))

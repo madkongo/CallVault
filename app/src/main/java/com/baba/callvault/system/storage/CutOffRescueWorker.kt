@@ -323,8 +323,8 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             catalogued: Boolean = false,
             kind: SavedCallSteps.Kind = SavedCallSteps.Kind.CUT_OFF,
         ) {
-            // G16-C: origin from register.caller, provenUri = register.uri (the RESCUED / REPAIRED origin lands with G16-C).
-            if (!catalogued) RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt)
+            // The rescue published [uri] itself: RESCUED, with that URI as the proof (G16 §4.2). A repair publish catalogues itself (REPAIRED).
+            if (!catalogued) RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt, com.baba.callvault.data.recordings.db.RecordingOrigin.RESCUED)
             val saved = SavedCallSteps.Saved(
                 fileName, uri, mimeType, bytes, startedAt, kind, held = false,
                 cut = SavedCallSteps.CutFacts(cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis),
@@ -416,8 +416,17 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }
             override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
             override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
-                // G16-C: origin from register.caller, provenUri = register.uri (a URI in our own register proves we wrote it).
-                RecordingCatalog.recordLocal(context, name, Uri.parse(uri), size, row.createdAt)
+                // The origin from the register's caller; the URI in our own register is the proof we wrote it (G16 §4.2).
+                RecordingCatalog.recordLocal(
+                    context, name, Uri.parse(uri), size, row.createdAt,
+                    when (row.caller) {
+                        StagingRegister.Caller.CALL, StagingRegister.Caller.VOIP -> com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED
+                        StagingRegister.Caller.WAITING -> com.baba.callvault.data.recordings.db.RecordingOrigin.WAITING
+                        StagingRegister.Caller.RESCUE -> com.baba.callvault.data.recordings.db.RecordingOrigin.RESCUED
+                        StagingRegister.Caller.REPAIR -> com.baba.callvault.data.recordings.db.RecordingOrigin.REPAIRED
+                        StagingRegister.Caller.MERGE -> com.baba.callvault.data.recordings.db.RecordingOrigin.MERGED
+                    },
+                )
                 if (row.caller == StagingRegister.Caller.MERGE) return // catalogued as merged, without its merge manifest
                 val mime = runCatching { tree(row).query(uri)?.mime }.getOrNull()?.takeIf { it.startsWith("audio/") }
                     ?: if (name.endsWith(".m4a", ignoreCase = true)) "audio/mp4" else "audio/ogg"

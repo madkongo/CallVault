@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -64,7 +65,7 @@ class UserSidecarBackfillTest {
         AppPreferences(context).setDriveFolderUri(null)
         all.forEach { n ->
             io.put(device, n, "audio")
-            RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 10L, 1_000L)
+            RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 10L, 1_000L, origin = RecordingOrigin.RECORDED)
         }
         starred.forEach { tdb.favouriteDao().add(it) }
         tdb.tagDao().add(RecordingTagEntry(tagged, "work"))

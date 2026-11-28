@@ -68,4 +68,26 @@ data class RecordingEntry(
      * copy (G16 §4.4). Written only by the presence pass; read by G16-C (the catch-up and sweep skip, Settings "Upload again").
      */
     val driveGoneAt: Long? = null,
+    /**
+     * When a Drive listing first showed this name with a size equal to the device copy (G16 §4.3, M1a, the first of the two sightings).
+     * Set by a listing with an equal size while null; cleared by a listing that shows the name absent or with a different size. A
+     * Drive-only move needs it at least 24 h old AND a VERIFIED proof in the same run.
+     */
+    val driveSeenEqualAt: Long? = null,
+    /**
+     * Who put the file in the folder (G16 §4.2, H1). Deliberately no Kotlin default: every construction states it (OriginRequiredTest).
+     * The SQL default `'LEGACY'` exists only for the rows the v9 migration found.
+     */
+    @ColumnInfo(defaultValue = "'LEGACY'") val origin: RecordingOrigin,
+    /**
+     * Strong evidence that the Drive copy at [driveEvidenceUri] holds [driveEvidenceSize] bytes of THIS recording (Q36, round 4):
+     * [driveEvidenceKind] UPLOAD (our own upload, its size confirmed by Drive at upload time; SAF exposes no checksum) or PROOF (a
+     * VERIFIED move or copy proof, MSG_VERIFY per PROOF_MODE). A size from a folder listing never sets it. Retention and the size cap
+     * delete a phone copy only while it matches the row's current Drive copy, plus a same-run metadata check by URI.
+     */
+    val driveEvidenceUri: String? = null,
+    val driveEvidenceSize: Long? = null,
+    val driveEvidenceKind: String? = null,
+    /** Round 4b: the Drive document's lastModified when the UPLOAD evidence was taken (read from the provider after the stream closed). */
+    val driveEvidenceMtime: Long? = null,
 )

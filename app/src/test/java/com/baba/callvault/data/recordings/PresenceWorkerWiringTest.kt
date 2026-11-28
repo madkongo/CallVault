@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
@@ -67,7 +68,7 @@ class PresenceWorkerWiringTest {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         DrivePresenceStamps.clearForTest(context)
         AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())
-        dao.upsert(RecordingEntry(gone, driveUri = goneUri, driveSizeBytes = 9L, lastModified = 5L))
+        dao.upsert(RecordingEntry(gone, driveUri = goneUri, driveSizeBytes = 9L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
         DrivePresenceWorker.copierFactory = { copier.factory()() }
         DrivePresenceWorker.networkProbe = { Network(validated = true, unmetered = true) }
         copier.listing = listOf("someone-else.ogg")

@@ -112,7 +112,9 @@ object RetentionPolicy {
         if (target == StorageTarget.LOCAL) return true
         if (entry.driveGoneFirstAt != null) return false
         val local = entry.localSizeBytes ?: return false
-        return entry.driveUri != null && local > 0L && entry.driveSizeBytes == local
+        // Q36 (round 4): a listed size never counts; only our confirmed upload or a recorded proof of THIS Drive copy does. The same-run
+        // metadata check by URI is the caller's (RetentionSweepWorker), right before the delete.
+        return entry.driveUri != null && local > 0L && entry.driveSizeBytes == local && DriveEvidence.isStrong(entry)
     }
 
     /**
@@ -125,4 +127,11 @@ object RetentionPolicy {
      */
     fun isOursToSweep(displayName: String, activeTemplate: String, mergedNames: Set<String>): Boolean =
         displayName in mergedNames || AuthoredName.isCallVaultName(displayName, activeTemplate)
+
+    /**
+     * [isOursToSweep] for a catalogued row: a row whose origin is UNKNOWN (an own write whose catalog row failed, G16 §4.2) is kept
+     * like a foreign one, whatever its name: never deleted automatically until the drain proves it.
+     */
+    fun isOursToSweep(entry: RecordingEntry, activeTemplate: String, mergedNames: Set<String>): Boolean =
+        entry.origin != com.baba.callvault.data.recordings.db.RecordingOrigin.UNKNOWN && isOursToSweep(entry.displayName, activeTemplate, mergedNames)
 }

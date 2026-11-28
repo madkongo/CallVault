@@ -93,6 +93,10 @@ class SettingDecisionsTest {
         "write_transcript_sidecar" to Decision(SettingsOnly("PC-backup users; changeable any time and back-fills")),
         "hide_recordings" to Decision(SettingsOnly("privacy opt-in; changeable any time and applies at once")),
         "keep_originals_after_merge" to Decision(SettingsOnly("only meaningful once merging is used")),
+        // G16 §4.2 (#343): the row appears only once a backup run met audio CallVault did not write; off keeps a stranger's file private.
+        // G16 §4.1 (#371): for people on metered mobile data; off keeps today's behaviour (any network that is not roaming).
+        "drive_wifi_only" to Decision(SettingsOnly("G16 #371: a data-cost choice next to the upload schedule; off keeps today's behaviour")),
+        "backup_other_audio" to Decision(SettingsOnly("G16 #343: shown only when the folder holds audio CallVault did not write; off is the private default")),
         // Sync schedule
         "sync_schedule_mode" to Decision(Wizard(WizardStep.SCHEDULE)),
         "sync_time_hour" to Decision(Wizard(WizardStep.SCHEDULE)),

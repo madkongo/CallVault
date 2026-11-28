@@ -42,6 +42,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SyncSweepCopySpellTest {
+    // G16-C: the sweep uploads only files the catalog says CallVault wrote (T5); these recordings are catalogued as such.
+    @get:org.junit.Rule val dbRule = com.baba.callvault.testing.IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val nm get() = context.getSystemService(NotificationManager::class.java)
@@ -68,6 +70,13 @@ class SyncSweepCopySpellTest {
     }
 
     private fun device(vararg names: String) {
+        runBlocking {
+            names.forEach {
+                com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(
+                    context, it, doc(it).uri, size, 1_000L, com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED,
+                )
+            }
+        }
         val dir = mockk<DocumentFile>(relaxed = true)
         every { dir.exists() } returns true
         every { dir.listFiles() } returns names.map { doc(it) }.toTypedArray()

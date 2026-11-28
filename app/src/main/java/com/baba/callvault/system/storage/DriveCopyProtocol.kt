@@ -146,6 +146,94 @@ object DriveCopyProtocol {
 
     fun presenceRequest(uri: Uri) = Bundle().apply { putParcelable(K_URI, uri) }
 
+    // ---- MSG_VERIFY (G16 §4.3, #294): is the Drive app's copy identical to the device file? ----
+
+    /** G16-C: one move proof, read and hashed in the copier (C11, M11). */
+    const val MSG_VERIFY = 4
+
+    /**
+     * G16-C round 4 (Q36): a cheap metadata check of ONE Drive document by its URI (never by name), in the copier: its size now, or
+     * GONE (no row or FileNotFound with a validated network), or UNKNOWN. Retention's same-run confirmation before a phone-copy delete.
+     */
+    const val MSG_STAT = 5
+    const val K_STAT_SIZE = "statSize"
+
+    fun statRequest(uri: Uri) = Bundle().apply { putParcelable(K_URI, uri) }
+
+    const val K_STAT_MTIME = "statMtime"
+
+    fun statReply(answer: Presence, size: Long, mtime: Long = -1L) = Bundle().apply {
+        putBoolean(K_OK, true)
+        putInt(K_PRESENCE, answer.wire)
+        putLong(K_STAT_SIZE, size)
+        putLong(K_STAT_MTIME, mtime)
+    }
+
+    /** One metadata answer: presence, size and lastModified (-1 unknown). */
+    data class Stat(val presence: Presence, val size: Long, val mtime: Long)
+
+    /** A failed reply or an unknown value is UNKNOWN. */
+    fun readStat(reply: Bundle): Stat = Stat(readPresence(reply), reply.getLong(K_STAT_SIZE, -1L), reply.getLong(K_STAT_MTIME, -1L))
+    const val K_EXPECTED_SIZE = "expectedSize"
+    const val K_EXPECTED_KEY = "expectedKey"
+    const val K_MODE = "mode"
+    const val K_VERIFY = "verify"
+    const val K_UNSEEKABLE = "unseekable"
+    const val K_BYTES_READ = "bytesRead"
+    const val K_MS = "ms"
+
+    /**
+     * How a proof reads the Drive copy (M1c). STREAMED: the first and last 64 KB, compared by G01's content key. DOWNLOADED: the whole
+     * stream, compared by its SHA-256 (middle-of-file damage is caught too, M1d). Device run 5 decides which the provider needs; until it
+     * is measured the stricter one is shipped ([PROOF_MODE], the design's "no reading -> DOWNLOADED").
+     */
+    enum class ProofMode { STREAMED, DOWNLOADED }
+
+    /** G16 §4.3 / C6: DOWNLOADED until device run 5 measures the provider (coordinator's run; flip only on a measurement). */
+    val PROOF_MODE = ProofMode.DOWNLOADED
+
+    /**
+     * A proof's answer. Only [VERIFIED] lets a device copy go, and only after the app's own re-read; [DIFFERENT] needs a seekable regular
+     * descriptor whose size or key differs; [GONE] a FileNotFound with a validated network; everything else is [UNKNOWN] (with
+     * [VerifyReply.unseekable] when the descriptor was not a regular file or had no size, M1b).
+     */
+    enum class Verify(val wire: Int) { VERIFIED(0), DIFFERENT(1), GONE(2), UNKNOWN(3) }
+
+    data class VerifyRequest(val uri: Uri, val expectedSize: Long, val expectedKey: String, val mode: ProofMode)
+
+    data class VerifyReply(val answer: Verify, val unseekable: Boolean, val bytesRead: Long, val ms: Long)
+
+    fun verifyRequest(r: VerifyRequest) = Bundle().apply {
+        putParcelable(K_URI, r.uri)
+        putLong(K_EXPECTED_SIZE, r.expectedSize)
+        putString(K_EXPECTED_KEY, r.expectedKey)
+        putString(K_MODE, r.mode.name)
+    }
+
+    fun readVerifyRequest(b: Bundle): VerifyRequest? {
+        @Suppress("DEPRECATION")
+        val uri = b.getParcelable<Uri>(K_URI) ?: return null
+        val key = b.getString(K_EXPECTED_KEY) ?: return null
+        val mode = ProofMode.entries.firstOrNull { it.name == b.getString(K_MODE) } ?: return null
+        val size = b.getLong(K_EXPECTED_SIZE, -1L).takeIf { it > 0L } ?: return null
+        return VerifyRequest(uri, size, key, mode)
+    }
+
+    fun verifyReply(answer: Verify, bytesRead: Long, ms: Long, unseekable: Boolean = false) = Bundle().apply {
+        putBoolean(K_OK, true)
+        putInt(K_VERIFY, answer.wire)
+        putBoolean(K_UNSEEKABLE, unseekable)
+        putLong(K_BYTES_READ, bytesRead)
+        putLong(K_MS, ms)
+    }
+
+    /** A failed reply, or a value this build does not know, is [Verify.UNKNOWN]. */
+    fun readVerifyReply(reply: Bundle): VerifyReply {
+        if (!reply.getBoolean(K_OK)) return VerifyReply(Verify.UNKNOWN, false, 0L, 0L)
+        val answer = Verify.entries.firstOrNull { it.wire == reply.getInt(K_VERIFY, Verify.UNKNOWN.wire) } ?: Verify.UNKNOWN
+        return VerifyReply(answer, reply.getBoolean(K_UNSEEKABLE), reply.getLong(K_BYTES_READ), reply.getLong(K_MS))
+    }
+
     fun presenceReply(answer: Presence) = Bundle().apply {
         putBoolean(K_OK, true)
         putInt(K_PRESENCE, answer.wire)
@@ -253,9 +341,10 @@ object DriveCopyProtocol {
      * not say). It is what the app checks before deleting the device copy: a delete never rests on "the copy
      * call returned". [name] is the recording the request named, so the app can refuse a reply for another one.
      */
-    fun copyReply(result: SafHelper.CopyResult, timings: CopyTimings, driveSize: Long, name: String) = Bundle().apply {
+    fun copyReply(result: SafHelper.CopyResult, timings: CopyTimings, driveSize: Long, name: String, driveMtime: Long = -1L) = Bundle().apply {
         putBoolean(K_OK, true)
         putLong(K_DRIVE_SIZE, driveSize)
+        putLong(K_DRIVE_MTIME, driveMtime)
         putString(K_NAME, name)
         when (result) {
             is SafHelper.CopyResult.Copied -> {
@@ -274,7 +363,10 @@ object DriveCopyProtocol {
     }
 
     /** A copy reply read back: the result, the copier's step timings, and the Drive document's reported length. */
-    data class CopyReply(val result: SafHelper.CopyResult, val steps: String, val driveSize: Long)
+    data class CopyReply(val result: SafHelper.CopyResult, val steps: String, val driveSize: Long, val driveMtime: Long = -1L)
+
+    /** Round 4b: the fresh copy's lastModified, read from the provider after the stream was closed; -1 unknown. */
+    const val K_DRIVE_MTIME = "driveMtime"
 
     /**
      * The reply turned back into a result. A successful reply that names another recording than [expectedName]
@@ -303,7 +395,7 @@ object DriveCopyProtocol {
             else SafHelper.CopyResult.Failed("the copier returned no document")
             else -> SafHelper.CopyResult.Failed(reply.getString(K_ERROR) ?: "copy failed")
         }
-        return CopyReply(result, timing, driveSize)
+        return CopyReply(result, timing, driveSize, reply.getLong(K_DRIVE_MTIME, -1L))
     }
 }
 
