@@ -95,8 +95,9 @@ internal fun TranscriptionServiceRows(preferences: AppPreferences, updateTrigger
     var pendingConsent by remember { mutableStateOf<TranscriptionService?>(null) }
 
     // The http OK notice's request (general r1 M1) is taken here once Settings shows these rows.
+    // The custom server's rows act on it (CloudServiceDetails); with another service chosen there is no question to open.
     val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
-    LaunchedEffect(httpOkWanted) { if (httpOkWanted) HttpOkQuestion.take() }
+    LaunchedEffect(httpOkWanted, service) { if (httpOkWanted && service != TranscriptionService.CUSTOM) HttpOkQuestion.take() }
 
     SettingsSubHeader(stringResource(R.string.transcription_where_title))
     Column(Modifier.selectableGroup()) {
@@ -223,6 +224,19 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
     // question (the dialog), pinned to the host and network it was asked for.
     var httpWaiting by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
     var httpAsk by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
+
+    // The "waiting for your OK" notice was tapped (general r1 M3): ask at once, or, when this network already has the OK,
+    // queue the waiting recordings again at once. Read off the main thread (a bounded name lookup).
+    val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
+    LaunchedEffect(service, httpOkWanted) {
+        if (!httpOkWanted || service != TranscriptionService.CUSTOM || !HttpOkQuestion.take()) return@LaunchedEffect
+        val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, baseUrl) }
+        when (HttpOkQuestion.onTap(status)) {
+            HttpOkQuestion.OnTap.ASK -> httpAsk = HttpConsentAsk.of(status as CleartextConsent.Status.Ask, forTest = false)
+            HttpOkQuestion.OnTap.QUEUE_AGAIN -> withContext(Dispatchers.IO) { HttpOkRequeue.afterOk(context) }
+            HttpOkQuestion.OnTap.NOTHING -> AppLogger.i(TAG, "The http OK notice was tapped, but the address cannot be sent to")
+        }
+    }
 
     // What the address needs, read off the main thread (a bounded name lookup) a moment after the last keystroke.
     LaunchedEffect(service, baseUrl) {

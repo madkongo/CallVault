@@ -52,6 +52,24 @@ object HttpOkQuestion {
     /** Taken by whoever acts on it; true when it was still asked for. */
     fun take(): Boolean = asked.getAndUpdateFalse()
 
+    /** What a tap on the notice does, for what the custom address needs NOW (general r1 M3: one tap, never a silent wait). */
+    enum class OnTap {
+        /** Ask now: the dialog opens at once, and its "Send anyway" keeps the OK and queues the waiting recordings again. */
+        ASK,
+
+        /** This network already has the OK (or needs none): the waiting recordings are queued again at once. */
+        QUEUE_AGAIN,
+
+        /** Not an address anything can be sent to, or its name did not resolve: the field says so; nothing is queued. */
+        NOTHING,
+    }
+
+    fun onTap(status: CleartextConsent.Status): OnTap = when (status) {
+        is CleartextConsent.Status.Ask -> OnTap.ASK
+        CleartextConsent.Status.Allowed, CleartextConsent.Status.NoQuestion -> OnTap.QUEUE_AGAIN
+        CleartextConsent.Status.Refused, CleartextConsent.Status.Unresolved -> OnTap.NOTHING
+    }
+
     private fun kotlinx.coroutines.flow.MutableStateFlow<Boolean>.getAndUpdateFalse(): Boolean {
         while (true) {
             val was = value
