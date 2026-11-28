@@ -21,7 +21,7 @@ import java.io.File
 class SetupTagLineGuardTest {
 
     companion object {
-        val MESSAGE_FORM = Regex("""\.message\b|\.localizedMessage\b|toString\(\)|\$\{?(e|ex|t|error|msg)\}?(?![A-Za-z0-9_.(])""")
+        val MESSAGE_FORM = Regex("""\.message\b|\.localizedMessage\b|toString\(\)|\$\{?(it|e|ex|t|error|failure|msg|message)\}?(?![A-Za-z0-9_.(])""")
         /** The seeded number of rows: 261 (F0b) + the 27 of RecorderServerLauncher and 1 of RecorderBackend that the first scanner missed + 5 unresolved-tag calls (F0b r2) + 2 RecorderBinderProvider literal lines of G13-A - the 7 lines G13-A replaced with refuse() (owner decision after the rebase). Only ever lowered, by SJ1 and SJ2. */
         const val CEILING = 289
 
@@ -263,10 +263,10 @@ class SetupTagLineGuardTest {
         assertEquals("a setup line prints an exception's message: use FailureText.describe(it) (design §11)", emptyList<String>(), leaky)
     }
 
-    /** F0c round 2 (security LOW): a message also reaches a line through a local (`$msg`), `$e` or `toString()`. */
+    /** F0c round 2 (security LOW): a message also reaches a line through a local (`$msg`), `$e`, `${it}` or `toString()`. */
     @Test
     fun theMessageFormsAreRecognised() {
-        listOf("\"a: ${'$'}msg\"", "\"a: ${'$'}{it.message}\"", "\"a: ${'$'}e\"", "\"a: ${'$'}{e.toString()}\"", "\"a: ${'$'}{x.localizedMessage}\"")
+        listOf("\"a: ${'$'}msg\"", "\"a: ${'$'}{it.message}\"", "\"a: ${'$'}e\"", "\"a: ${'$'}{it}\"", "\"a: ${'$'}{e.toString()}\"", "\"a: ${'$'}{x.localizedMessage}\"", "\"a: ${'$'}message\"")
             .forEach { assertTrue(it, MESSAGE_FORM.containsMatchIn(it)) }
         listOf("\"a: ${'$'}port\"", "\"a: ${'$'}{FailureText.describe(it)}\"", "\"a: ${'$'}why\"", "\"a: ${'$'}error_count\"")
             .forEach { assertTrue(it, !MESSAGE_FORM.containsMatchIn(it)) }
