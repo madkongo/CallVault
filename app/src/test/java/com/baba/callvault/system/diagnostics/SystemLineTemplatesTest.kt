@@ -69,6 +69,29 @@ class SystemLineTemplatesTest {
         )
     }
 
+    /** Round 3 (G R2-M1): real debuggerd shapes: demangled C++, templates, anonymous namespaces, APK offsets. */
+    @Test
+    fun demangledAndApkMappedFramesKeepTheirSymbolOnlyForSystemAndOurLibraries() {
+        val raw: (String) -> String? = { msg -> SystemLineTemplates.rebuild("DEBUG", msg, { skeleton.of("DEBUG", clean(it)) }, clean) }
+        val bid = "a87e1c3f5b2d4e6f8091a2b3c4d5e6f708192a3b"
+        assertEquals(
+            "      #00 pc 4e8f0  /system/lib64/libaudioclient.so (android::AudioRecord::start(android::AudioSystem::sync_event_t, audio_session_t)+120) (BuildId: $bid)",
+            raw("      #00 pc 000000000004e8f0  /system/lib64/libaudioclient.so (android::AudioRecord::start(android::AudioSystem::sync_event_t, audio_session_t)+120) (BuildId: $bid)"),
+        )
+        assertEquals(
+            "      #01 pc 1000  /apex/com.android.art/lib64/libart.so (art::JNI<true>::CallVoidMethodV(_JNIEnv*, _jobject*, _jmethodID*, std::__va_list)+484)",
+            raw("      #01 pc 0000000000001000  /apex/com.android.art/lib64/libart.so (art::JNI<true>::CallVoidMethodV(_JNIEnv*, _jobject*, _jmethodID*, std::__va_list)+484)"),
+        )
+        assertEquals(
+            "      #02 pc 12340  libcallvault.so (offset 0x2a000) ((anonymous namespace)::Recorder::run()+44) (BuildId: $bid)",
+            raw("      #02 pc 0000000000012340  /data/app/~~a==/com.baba.callvault-1/base.apk!libcallvault.so (offset 0x2a000) ((anonymous namespace)::Recorder::run()+44) (BuildId: $bid)"),
+        )
+        assertEquals(
+            "      #03 pc 2000  [path] (offset 0x1000)",
+            raw("      #03 pc 0000000000002000  /data/app/~~b==/com.secret.dating-2/base.apk!libdate.so (offset 0x1000) (DanaCohen::secret()+8) (BuildId: $bid)"),
+        )
+    }
+
     /** Round 2 (G-M2): SELinux denials keep the contexts, class and permission; names and paths go to the skeleton. */
     @Test
     fun avcDenialsKeepTheirLabels() {

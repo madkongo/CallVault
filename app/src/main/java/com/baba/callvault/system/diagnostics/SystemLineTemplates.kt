@@ -71,10 +71,10 @@ object SystemLineTemplates {
         ) { m, _ -> listOf(m.groupValues[1], m.groupValues[2], m.groupValues[3]).filter { it.isNotEmpty() }.joinToString(" ") },
         // DEBUG (debuggerd's tombstone in logcat, the only record of a shell/root recorder's native crash):
         // "      #00 pc 000000000004e8f0  /apex/com.android.runtime/lib64/bionic/libc.so (abort+164) (BuildId: <40 hex>)".
-        Template(setOf("DEBUG"), Regex("""^ {0,8}#(\d{2,3}) pc ([0-9a-f]{1,16}) {1,4}(/\S+)(?: \(([A-Za-z0-9_:.$~]+)\+(\d{1,9})\))?(?: \(BuildId: ([0-9a-f]{40})\))?$""")) { m, _ ->
-            val g = m.groupValues
-            "      #${g[1]} pc ${g[2].trimStart('0').ifEmpty { "0" }}  ${tombstonePath(g[3])}" +
-                (if (g[4].isNotEmpty()) " (${g[4]}+${g[5]})" else "") + (if (g[6].isNotEmpty()) " (BuildId: ${g[6]})" else "")
+        // Round 3 (review G R2-M1): debuggerd demangles (`android::AudioRecord::start(…)+120`, templates, `(anonymous
+        // namespace)`) and prints ` (offset 0x…)` for a library mapped from an APK; the tail is parsed by hand (linear).
+        Template(setOf("DEBUG"), Regex("""^ {0,8}#(\d{2,3}) pc ([0-9a-f]{1,16}) {1,4}(/[^ ]+)((?: .*)?)$""")) { m, _ ->
+            frameLine(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4])
         },
         // DEBUG: "Cmdline: com.baba.callvault" / "Cmdline: app_process / com.baba.callvault.server.RecorderServer …".
         Template(setOf("DEBUG"), Regex("""^Cmdline: (.*)$""")) { m, _ -> "Cmdline: ${RecorderProcessReport.shownName(m.groupValues[1])}" },
@@ -103,12 +103,46 @@ object SystemLineTemplates {
     private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
 
     /**
-     * A frame's file: a system path (`/apex`, `/system`, `/vendor`, `/product`, `/system_ext`) as it is; a path in our own
-     * app folder by its base name; any other path (another app's library) is `[path]`.
+     * One backtrace frame. A system library (`/apex`, `/system`, `/vendor`, `/product`, `/system_ext`, `/odm`) keeps its
+     * path and symbol; a library of ours keeps its base name (the part after `!` for an APK-mapped one) and symbol; any
+     * other library (another app's) is `[path]` with its symbol dropped. The symbol is printable ASCII only.
+     */
+    private fun frameLine(n: String, pc: String, path: String, tailRaw: String): String {
+        var tail = tailRaw
+        val buildId = Regex(""" \(BuildId: ([0-9a-f]{40})\)$""").find(tail)?.let { tail = tail.removeRange(it.range); it.groupValues[1] }
+        var offset: String? = null
+        if (tail.startsWith(" (offset 0x")) {
+            val end = tail.indexOf(')')
+            if (end > 0) {
+                offset = tail.substring(" (offset ".length, end).takeIf { o -> o.length <= 18 && o.drop(2).all { it in '0'..'9' || it in 'a'..'f' } }
+                tail = tail.substring(end + 1)
+            }
+        }
+        var symbol: String? = null
+        if (tail.startsWith(" (") && tail.endsWith(")")) {
+            val inner = tail.substring(2, tail.length - 1)
+            val plus = inner.lastIndexOf('+')
+            if (plus > 0 && inner.substring(plus + 1).let { o -> o.isNotEmpty() && o.length <= 9 && o.all { it in '0'..'9' } }) {
+                symbol = inner.takeIf { it.length <= MAX_SYMBOL && it.all { c -> c in ' '..'~' } }
+            }
+        }
+        val where = tombstonePath(path)
+        val keepSymbol = where != "[path]"
+        return "      #$n pc ${pc.trimStart('0').ifEmpty { "0" }}  $where" +
+            (offset?.let { " (offset $it)" } ?: "") +
+            (if (keepSymbol && symbol != null) " ($symbol)" else "") +
+            (if (keepSymbol && buildId != null) " (BuildId: $buildId)" else "")
+    }
+
+    private const val MAX_SYMBOL = 400
+
+    /**
+     * A frame's file: a system path as it is; a path in our own app folder by its base name (after `!` when the library is
+     * mapped from an APK); any other path (another app's library) is `[path]`.
      */
     private fun tombstonePath(path: String): String = when {
-        SYSTEM_PATH.any { path.startsWith(it) } && path.none { it == ' ' } -> path
-        path.contains("/$OUR_PACKAGE") -> path.substringAfterLast('/')
+        SYSTEM_PATH.any { path.startsWith(it) } -> path
+        path.contains("/$OUR_PACKAGE") -> path.substringAfterLast('!').substringAfterLast('/')
         else -> "[path]"
     }
 
