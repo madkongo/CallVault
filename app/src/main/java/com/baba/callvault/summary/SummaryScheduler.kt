@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.summary
 
 import android.content.Context
@@ -29,6 +27,8 @@ import com.baba.callvault.transcription.TranscriptionKick
 import com.baba.callvault.transcription.TranscriptionTags
 import com.baba.callvault.transcription.TranscriptionWorkList
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.withLock
@@ -123,7 +123,7 @@ object SummaryScheduler {
             return
         }
         val read = DeleteStamps.requestSeqNow(context)
-        if (read.unread) CallEndLog.record(context, "summary request: delete sequence unread; flagged")
+        if (read.unread) CallEndLog.record(context, SafeLine.of(LibraryLines.SUMMARY_REQUEST_DELETE_SEQ_UNREAD))
         enqueue(context, displayName, model.id, requestSeq = if (read.unread) null else read.seq, requestSeqUnread = read.unread)
     }
 

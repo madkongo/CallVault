@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.summary
 
 import android.content.Context
@@ -18,6 +16,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.ChineseScript
@@ -37,6 +36,9 @@ import com.baba.callvault.transcription.YieldTicker
 import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import com.baba.callvault.utils.workerStopReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -124,7 +126,11 @@ class SummaryWorker(
         // Always on, counts and codes only: how it ended (kept without the template counts when D11 is reverted).
         CallEndLog.record(
             applicationContext,
-            "summary end: ${runner.outcome?.code ?: "none"} ${runner.interrupt?.code ?: "clear"}",
+            SafeLine.of(
+                LibraryLines.SUMMARY_END,
+                runner.outcome?.let { Arg.code(it) } ?: LibraryWords.word(LibraryLines.SUMMARY_WORD_NONE),
+                runner.interrupt?.let { Arg.line(it.codeLine()) } ?: LibraryWords.word(LibraryLines.SUMMARY_WORD_CLEAR),
+            ),
         )
         if (result == null) return@withContext deferred(queued, deferCause(runner))
         finished(queued, result)
@@ -148,18 +154,18 @@ class SummaryWorker(
                 true -> queued
                 null -> return Preflight.Defer(TranscriptionDeferrals.Cause.STORE_UNREAD)
                 false -> {
-                    CallEndLog.record(applicationContext, "summary not run: recording gone")
+                    CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_NOT_RUN_RECORDING_GONE))
                     return Preflight.Done(Result.failure(workDataOf(KEY_ERROR to ERROR_RECORDING_GONE)))
                 }
             }
         }
         if (requestSeqUnread) {
-            CallEndLog.record(applicationContext, LINE_UNCONFIRMED)
+            CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_NOT_RUN_UNCONFIRMED))
             return Preflight.Done(noSummary(REASON_UNCONFIRMED))
         }
         when (val stamp = DeleteStamps.newestId(applicationContext, displayName, DeleteStamps.Kind.SUMMARY)) {
             is DeleteStamps.Read -> if (stamp.id > requestSeq) {
-                CallEndLog.record(applicationContext, LINE_DELETED_AFTER_REQUEST)
+                CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_NOT_RUN_DELETED_AFTER_REQUEST))
                 return Preflight.Done(noSummary(REASON_DELETED_AFTER_REQUEST))
             }
             // Unknown is never "not deleted" (§2.7): the request waits, its row untouched.
@@ -169,12 +175,12 @@ class SummaryWorker(
         val modelPath = modelPathOf(applicationContext, model) ?: run {
             // Terminal (#261): a retry with no cap held this request, and on the old shared chain every later one. The card
             // shows the download blocker; Summarise again once it is installed.
-            CallEndLog.record(applicationContext, "summary not run: model missing")
+            CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_NOT_RUN_MODEL_MISSING))
             return Preflight.Done(Result.failure(workDataOf(KEY_ERROR to ERROR_MODEL_MISSING)))
         }
         // Unknown is not a call (S6): a read that throws lets the summary go, as the ticker's does.
         if (runCatchingSuspend { watch.reason(applicationContext, includeHotSaver = false) }.getOrNull() == YieldReason.CALL) {
-            CallEndLog.record(applicationContext, "summary deferred: call")
+            CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_DEFERRED_CALL))
             return Preflight.Defer(TranscriptionDeferrals.Cause.YIELD)
         }
         // Anyone: a transcription on the same cores, a clip, or another summary. Released, the permit kicks this one.
@@ -267,7 +273,7 @@ class SummaryWorker(
                 yieldTicker.tick(applicationContext)?.takeIf { it == YieldReason.CALL }?.let { reason ->
                     if (EngineRuns.interruptWork(id, Interrupt.Yield(reason)) > 0 && !toldYield) {
                         toldYield = true
-                        CallEndLog.record(applicationContext, "summary yielded: call")
+                        CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_YIELDED_CALL))
                     }
                 }
                 shownPercent = TranscriptionProgress.display(
@@ -336,7 +342,7 @@ class SummaryWorker(
             // disk, a locked database) never re-runs a multi-minute generation for ever (review G10-D r1 G-M3, r2 G2-M1).
             runner.outcome == SummaryRunner.Outcome.STORE_UNREAD ->
                 if (SummaryStoreFailures.record(applicationContext, displayName) >= MAX_STORE_FAILURES) {
-                    CallEndLog.record(applicationContext, "summary not stored: store unreadable; not retried again")
+                    CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_NOT_STORED_NOT_RETRIED))
                     noSummary(REASON_STORE_UNREADABLE)
                 } else null
             else -> Result.failure(workDataOf(KEY_ERROR to ERROR_NO_SUMMARY))
@@ -428,8 +434,6 @@ class SummaryWorker(
         /** A recording whose store failed after its generation this many times ends with a reason, never another run. */
         const val MAX_STORE_FAILURES = 2
 
-        const val LINE_UNCONFIRMED = "summary not run: could not confirm the text was not deleted; tap again"
-        const val LINE_DELETED_AFTER_REQUEST = "summary not run: deleted after request"
 
         /** Test seams; production values below. */
         @VisibleForTesting
