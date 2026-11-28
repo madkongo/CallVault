@@ -53,14 +53,14 @@ class DrivePresenceWorker(context: Context, params: WorkerParameters) : Coroutin
         }
         if (report.stop != DrivePresencePass.Stop.COPIER_FAILED) return Result.success()
         val again = runAttemptCount < MAX_RETRIES
-        UsbDebuggingEvents.record(
-            ctx,
-            if (again) {
-                SafeLine.of(LibraryLines.DRIVE_PRESENCE_COPIER_RETRY, Arg.count(runAttemptCount + 1), Arg.count(MAX_RETRIES), Arg.count((RETRY_MINUTES * (runAttemptCount + 1)).toInt()))
-            } else {
-                SafeLine.of(LibraryLines.DRIVE_PRESENCE_COPIER_NO_RETRY)
-            },
-        )
+        val retryRun = runAttemptCount + 1
+        val retryMinutes = (RETRY_MINUTES * retryRun).toInt()
+        val copierLine: SafeLine = if (again) {
+            SafeLine.of(LibraryLines.DRIVE_PRESENCE_COPIER_RETRY, Arg.count(retryRun), Arg.count(MAX_RETRIES), Arg.count(retryMinutes))
+        } else {
+            SafeLine.of(LibraryLines.DRIVE_PRESENCE_COPIER_NO_RETRY)
+        }
+        UsbDebuggingEvents.record(ctx, copierLine)
         return if (again) Result.retry() else Result.success()
     }
 

@@ -86,9 +86,10 @@ internal object DurationBackfill {
             failedProbes.clear(name)
             store(name, read)
         } else if (failedProbes.markFailed(name, size, modified, nowMs)) {
+            val shownName = Arg.recording(name)
             CallEndLog.record(
                 context,
-                SafeLine.of(LibraryLines.DURATION_UNREADABLE, Arg.recording(name), Arg.bytes(size), Arg.count(FAILED_PROBE_RETRY_MIN)),
+                SafeLine.of(LibraryLines.DURATION_UNREADABLE, shownName, Arg.bytes(size), Arg.count(FAILED_PROBE_RETRY_MIN)),
             )
         }
         return read

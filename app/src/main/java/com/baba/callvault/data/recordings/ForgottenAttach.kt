@@ -61,7 +61,7 @@ internal object ForgottenAttachNotifier {
     private fun post(base: Context, m: ForgottenMatcher.Match): Boolean {
         val context = LocalizedContext.of(base)
         if (!PermissionChecks.hasNotificationPermission(context)) {
-            DriveCopyJournal.record(base, SafeLine.of(LibraryLines.FORGOTTEN_NO_NOTIFICATION_PERMISSION))
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.FORGOTTEN_NO_NOTIFICATION_PERMISSION))
             return false
         }
         ensureChannel(context)

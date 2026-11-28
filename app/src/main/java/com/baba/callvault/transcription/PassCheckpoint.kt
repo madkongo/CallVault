@@ -123,8 +123,12 @@ internal object PassCheckpoint {
         val dir = dirFor(context, displayName)
         val generation = deletions[dir.name] ?: 0L
         return Session(File(dir, sha256(key) + ".json"), key, tokenId, { (deletions[dir.name] ?: 0L) != generation }) { line ->
-            CallEndLog.record(context, line)
+            tell(context, line)
         }
+    }
+
+    private fun tell(context: Context, line: SafeLine) {
+        CallEndLog.record(context, line)
     }
 
     /** Deletes the checkpoints of [names] (their whole directories). Never throws; returns how many directories went. */

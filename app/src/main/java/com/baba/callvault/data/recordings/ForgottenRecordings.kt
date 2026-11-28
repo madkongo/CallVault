@@ -196,7 +196,8 @@ object ForgottenRecordings {
             else refuse(context, LibraryLines.FORGOTTEN_ATTACH_REFUSED_NOT_MOVED, AttachResult.REFUSED_RECORD_GONE)
         }
         remove(context, key)
-        journal(context, SafeLine.of(LibraryLines.FORGOTTEN_ATTACHED, Arg.recording(to)))
+        val shownTo = Arg.recording(to)
+        journal(context, SafeLine.of(LibraryLines.FORGOTTEN_ATTACHED, shownTo))
         return AttachResult.ATTACHED
     }
 

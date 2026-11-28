@@ -215,7 +215,7 @@ object AfterCallSimGate {
         SimChoice.All -> LibraryWords.word(LibraryLines.SIMKEY_ALL)
         is SimChoice.Only -> when (val id = choice.id) {
             is SimId.Icc -> LibraryWords.word(LibraryLines.SIMKEY_ICC)
-            is SimId.Sub -> Arg.line(SafeLine.of(LibraryLines.SIMKEY_SUB, Arg.id(id.value.toLong())))
+            is SimId.Sub -> Arg.line(SafeLine.of(LibraryLines.SIMKEY_SUB, Arg.count(id.value)))
             is SimId.Slot -> Arg.line(SafeLine.of(LibraryLines.SIMKEY_SLOT, Arg.count(id.value)))
         }
     }

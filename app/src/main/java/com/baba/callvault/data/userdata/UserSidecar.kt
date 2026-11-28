@@ -344,7 +344,11 @@ class UserSidecarWorker(context: Context, params: WorkerParameters) : CoroutineW
             }
         }
         val change = UserSidecarBackoff.record(applicationContext, failed = failedNames.isNotEmpty())
-        if (change != null) DriveCopyJournal.record(applicationContext, change) // once per state change, not once per run
+        if (change != null) {
+            // Once per state change, not once per run.
+            val line: SafeLine = change
+            DriveCopyJournal.record(applicationContext, line)
+        }
         if (failedNames.isNotEmpty()) followUp(UserSidecarBackoff.delayMinutes(UserSidecarBackoff.streak(applicationContext)))
         return Result.success()
     }

@@ -255,7 +255,9 @@ object AppCallJoin {
         if (AppCallJoinSuggestion.namesWithTranscriptionWork(context, listOf(first, then)).isNotEmpty()) {
             return refuse(context, LibraryLines.APPJOIN_REFUSED_WORK_QUEUED)
         }
-        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_TAPPED, Arg.recording(first), Arg.recording(then)))
+        val shownFirst = Arg.recording(first)
+        val shownThen = Arg.recording(then)
+        DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_TAPPED, shownFirst, shownThen))
         val outcome = runCatchingSuspend { merger(context, first, then) }
             .getOrElse { MergeService.Outcome.Failed(MergeFailure.JOIN_FAILED, "${it.javaClass.simpleName}: ${it.message}") }
         DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_RESULT, Arg.cls(outcome::class)))

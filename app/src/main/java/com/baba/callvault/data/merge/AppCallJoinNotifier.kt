@@ -43,7 +43,7 @@ internal object AppCallJoinNotifier {
     fun post(base: Context, suggestion: AppCallJoinSuggestion.Suggestion) {
         val context = LocalizedContext.of(base)
         if (!PermissionChecks.hasNotificationPermission(context)) {
-            DriveCopyJournal.record(base, SafeLine.of(LibraryLines.APPJOIN_NO_NOTIFICATION_PERMISSION))
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.APPJOIN_NO_NOTIFICATION_PERMISSION))
             return
         }
         ensureChannel(context)

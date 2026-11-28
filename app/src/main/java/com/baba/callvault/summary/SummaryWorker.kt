@@ -124,14 +124,9 @@ class SummaryWorker(
         val summary = summarise(go.displayName, model, go.modelPath, go.language, requestSeq, watch, runner)
         val result = resultFor(go.displayName, summary != null, runner, requestSeq)
         // Always on, counts and codes only: how it ended (kept without the template counts when D11 is reverted).
-        CallEndLog.record(
-            applicationContext,
-            SafeLine.of(
-                LibraryLines.SUMMARY_END,
-                runner.outcome?.let { Arg.code(it) } ?: LibraryWords.word(LibraryLines.SUMMARY_WORD_NONE),
-                runner.interrupt?.let { Arg.line(it.codeLine()) } ?: LibraryWords.word(LibraryLines.SUMMARY_WORD_CLEAR),
-            ),
-        )
+        val outcomeWord: Arg = runner.outcome.let { if (it == null) LibraryWords.word(LibraryLines.SUMMARY_WORD_NONE) else Arg.code(it) }
+        val interruptWord: Arg = runner.interrupt.let { if (it == null) LibraryWords.word(LibraryLines.SUMMARY_WORD_CLEAR) else Arg.line(it.codeLine()) }
+        CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SUMMARY_END, outcomeWord, interruptWord))
         if (result == null) return@withContext deferred(queued, deferCause(runner))
         finished(queued, result)
     }

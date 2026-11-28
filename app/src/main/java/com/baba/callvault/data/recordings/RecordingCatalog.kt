@@ -66,6 +66,7 @@ object RecordingCatalog {
         context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin,
         fromDrain: Boolean = false,
     ): Throwable? {
+        val shownName = Arg.recording(displayName)
         return runCatching {
             if (origin.isOwnWriter && takeDebugFault()) throw java.io.IOException("debug fault g16_record_local_fail")
             val db = RecordingDatabase.get(context)
@@ -89,7 +90,7 @@ object RecordingCatalog {
                 if (existing != null && existing.localUri != localUri.toString()) dao.clearDriveGoneMarks(displayName)
                 outcome == RecordingOrigin.MergeOutcome.CONFLICT
             }
-            if (conflict) UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_ORIGIN_CONFLICT, Arg.recording(displayName)))
+            if (conflict) UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_ORIGIN_CONFLICT, shownName))
         }.also { written ->
             // After a committed write only (round 2, L9): a failure to schedule these is not a failed write, so it never reaches the
             // ledger or the call-end log's "not catalogued".
@@ -113,7 +114,8 @@ object RecordingCatalog {
         if (OwnPublishLedger.append(context, displayName, origin, localUri.toString())) {
             OwnPublishDrain.schedule(context)
         } else {
-            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_OWN_WRITE_NOT_RECORDED, Arg.recording(displayName)))
+            val shownName = Arg.recording(displayName)
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_OWN_WRITE_NOT_RECORDED, shownName))
         }
     }
 

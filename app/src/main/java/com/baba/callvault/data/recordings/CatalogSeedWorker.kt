@@ -219,17 +219,15 @@ internal class CatalogSeedRun(
         val last = tries >= CatalogSeedWorker.MAX_TRIES
         if (last) CatalogSeed.markGaveUp(db, folderKey)
         val partList = Arg.list(parts.map { LibraryWords.word(seedPartWord(it)) }, ListSep.COMMA_TIGHT)
-        UsbDebuggingEvents.record(
-            context,
-            if (last) {
-                SafeLine.of(LibraryLines.CATALOG_SEED_PART_UNKNOWN_LAST, partList, Arg.count(inserted), Arg.count(tries), Arg.count(CatalogSeedWorker.MAX_TRIES))
-            } else {
-                SafeLine.of(
-                    LibraryLines.CATALOG_SEED_PART_UNKNOWN_RETRY, partList, Arg.count(inserted), Arg.count(tries), Arg.count(CatalogSeedWorker.MAX_TRIES),
-                    Arg.count(attempt + 1), Arg.count((CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)).toInt()),
-                )
-            },
-        )
+        val maxTries = Arg.count(CatalogSeedWorker.MAX_TRIES)
+        val nextRun = Arg.count(attempt + 1)
+        val waitMinutes = Arg.count((CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)).toInt())
+        val unknownLine: SafeLine = if (last) {
+            SafeLine.of(LibraryLines.CATALOG_SEED_PART_UNKNOWN_LAST, partList, Arg.count(inserted), Arg.count(tries), maxTries)
+        } else {
+            SafeLine.of(LibraryLines.CATALOG_SEED_PART_UNKNOWN_RETRY, partList, Arg.count(inserted), Arg.count(tries), maxTries, nextRun, waitMinutes)
+        }
+        UsbDebuggingEvents.record(context, unknownLine)
         return if (last) Outcome.GAVE_UP else Outcome.RETRY
     }
 

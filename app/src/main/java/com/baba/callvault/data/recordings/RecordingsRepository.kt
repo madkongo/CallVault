@@ -31,6 +31,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FileNameStamp
 import com.baba.callvault.utils.VoicemailLabel
 import com.baba.callvault.transcription.AudioDecoder
+import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -278,9 +279,13 @@ object RecordingsRepository {
                                 val probeStartedAt = android.os.SystemClock.elapsedRealtime()
                                 val probedMs = (seams.probe ?: durationProbe ?: AudioDecoder::durationMs)(context, uri)
                                 // Logging only: a probe over two seconds is what stalls the one-piece list emit.
-                                CallEndLog.slowRowProbe(
+                                val slow = CallEndLog.slowRowProbe(
                                     item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
-                                )?.let { CallEndLog.record(context, it) }
+                                )
+                                if (slow != null) {
+                                    val slowLine: SafeLine = slow
+                                    CallEndLog.record(context, slowLine)
+                                }
                                 probedMs
                             },
                         ) { name, s -> RecordingCatalog.setDuration(context, name, s) }

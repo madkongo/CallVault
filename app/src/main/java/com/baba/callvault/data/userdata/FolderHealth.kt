@@ -151,7 +151,8 @@ object FolderHealth {
             if (unannounced.isEmpty()) return@runCatchingSuspend
             val posted = FolderPausedNotice.post(context)
             unannounced.forEach { dao.markNotified(it.folderUri, it.episode) } // announced once per episode, posted or not
-            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.USERDATA_CLEANUP_PAUSED, Arg.count(paused.sumOf { it.openCalls }), Arg.count(paused.size), Arg.flag(posted)))
+            val openCalls = paused.sumOf { it.openCalls }
+            DriveCopyJournal.record(context, SafeLine.of(LibraryLines.USERDATA_CLEANUP_PAUSED, Arg.count(openCalls), Arg.count(paused.size), Arg.flag(posted)))
         }.onFailure { AppLogger.w(TAG, "Could not update the paused-folder state: ${it.javaClass.simpleName}") }
     }
 }

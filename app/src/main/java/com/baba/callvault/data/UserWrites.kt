@@ -260,7 +260,7 @@ object UserWrites {
     /** [kind] null is a failure that belongs to no queued item: [where] says which. */
     private fun logFailure(kind: Kind?, where: String?, e: Throwable) {
         val context = appContext ?: return
-        val line = when {
+        val line: SafeLine = when {
             kind != null -> SafeLine.of(LibraryLines.USER_WRITE_FAILED_KIND, Arg.code(kind), Arg.cls(e))
             where == "item" -> SafeLine.of(LibraryLines.USER_WRITE_FAILED_ITEM, Arg.cls(e))
             else -> SafeLine.of(LibraryLines.USER_WRITE_FAILED_LAUNCH, Arg.cls(e))

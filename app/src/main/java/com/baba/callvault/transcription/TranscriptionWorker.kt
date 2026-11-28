@@ -58,13 +58,11 @@ class TranscriptionWorker(
      */
     override suspend fun doWork(): Result {
         val started = SystemClock.elapsedRealtime()
-        val journal = { line: SafeLine -> com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, line) }
-        journal(
-            SafeLine.of(
-                LibraryLines.TRANSCRIPTION_RUN_START, Arg.count(runAttemptCount + 1),
-                Arg.flag(inputData.getBoolean(KEY_USER_REQUESTED, false)), Arg.flag(inputData.getString(KEY_DISPLAY_NAME) != null),
-            ),
-        )
+        fun journal(line: SafeLine) = com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, line)
+        val attempt = runAttemptCount + 1
+        val userRequested = inputData.getBoolean(KEY_USER_REQUESTED, false)
+        val hasRecording = inputData.getString(KEY_DISPLAY_NAME) != null
+        journal(SafeLine.of(LibraryLines.TRANSCRIPTION_RUN_START, Arg.count(attempt), Arg.flag(userRequested), Arg.flag(hasRecording)))
         // A run that was parked for mobile data (audit #16) or held (G10-C) is no longer waiting once it starts.
         TranscriptionParking.clearRun(applicationContext, parkedRun())
         // An after-call run is its own unique work (review C124), so two runs can now be scheduled at once;
@@ -77,16 +75,13 @@ class TranscriptionWorker(
         // The mode decides at run time too (G10 §3.5, N2-116): switched away from "after each call" since it was queued.
         val mode = AppPreferences(applicationContext).getTranscriptionMode()
         if (afterCallName != null && !mode.transcribesOnCallEnd) {
-            com.baba.callvault.system.diagnostics.CallEndLog.record(
-                applicationContext,
-                SafeLine.of(
-                    when (mode) {
-                        TranscriptionMode.MANUAL -> LibraryLines.AFTER_CALL_DROPPED_MANUAL
-                        TranscriptionMode.AFTER_EACH_CALL -> LibraryLines.AFTER_CALL_DROPPED_AFTER_EACH_CALL
-                        TranscriptionMode.AUTOMATIC -> LibraryLines.AFTER_CALL_DROPPED_AUTOMATIC
-                    },
-                ),
-            )
+            val droppedTemplate = when (mode) {
+                TranscriptionMode.MANUAL -> LibraryLines.AFTER_CALL_DROPPED_MANUAL
+                TranscriptionMode.AFTER_EACH_CALL -> LibraryLines.AFTER_CALL_DROPPED_AFTER_EACH_CALL
+                TranscriptionMode.AUTOMATIC -> LibraryLines.AFTER_CALL_DROPPED_AUTOMATIC
+            }
+            val dropped: SafeLine = SafeLine.of(droppedTemplate)
+            com.baba.callvault.system.diagnostics.CallEndLog.record(applicationContext, dropped)
             return Result.success()
         }
         if (afterCallName != null && withContext(Dispatchers.IO) { afterCallSimSkip(applicationContext, afterCallName, id) }) {

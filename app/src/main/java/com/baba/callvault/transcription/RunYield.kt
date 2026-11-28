@@ -162,6 +162,10 @@ internal object RunYield {
         fun verdict(context: Context, includeHotSaver: Boolean = true): YieldVerdict =
             reason(context, includeHotSaver)?.let { YieldVerdict.Yield(it) } ?: YieldVerdict.Continue
 
+        private fun tell(context: Context, line: SafeLine) {
+            CallEndLog.record(context, line)
+        }
+
         fun reason(context: Context, includeHotSaver: Boolean = true): YieldReason? {
             val raw = reader(context, includeHotSaver)
             val reading = raw.copy(signals = withoutStale(context, raw.signals))
@@ -177,7 +181,7 @@ internal object RunYield {
                     if (toldUnread) return@forEach
                     toldUnread = true
                 }
-                CallEndLog.record(context, line)
+                tell(context, line)
             }
             return decision.reason?.takeIf { includeHotSaver || it == YieldReason.CALL }
         }

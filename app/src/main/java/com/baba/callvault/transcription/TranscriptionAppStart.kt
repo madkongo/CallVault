@@ -106,9 +106,9 @@ internal object LegacyTranscriptionWork {
         }
         val summary = summaries.count { !it.state.isFinished && it.tags.none { tag -> tag.startsWith("cv_summary_all") } }
         val line = if (tapIds.size + afterCall + summary > 0) {
-            SafeLine.of(LibraryLines.LEGACY_WORK_FOUND, Arg.count(tapIds.size), Arg.count(afterCall), Arg.count(summary)).also {
-                CallEndLog.record(context, it)
-            }
+            val found = SafeLine.of(LibraryLines.LEGACY_WORK_FOUND, Arg.count(tapIds.size), Arg.count(afterCall), Arg.count(summary))
+            CallEndLog.record(context, found)
+            found
         } else null
         prefs.edit().putInt(KEY_CHECKED, version).commit()
         return line?.render()

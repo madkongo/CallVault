@@ -118,14 +118,9 @@ internal object TranscriptionPendingNames : AfterCallPending {
         if (now.isEmpty() && !anyReady) return
         val before = told.getAndSet(now)
         if (before == now || (before == null && now.isEmpty())) return
-        CallEndLog.record(
-            context,
-            if (now.isEmpty()) {
-                SafeLine.of(LibraryLines.DRIVE_MOVE_CAN_RUN_AGAIN)
-            } else {
-                SafeLine.of(LibraryLines.DRIVE_MOVE_CANNOT_RUN, Arg.list(now.sortedBy { it.ordinal }.map { LibraryWords.word(it.template) }, ListSep.COMMA))
-            },
-        )
+        val blockers = Arg.list(now.sortedBy { it.ordinal }.map { LibraryWords.word(it.template) }, ListSep.COMMA)
+        val line: SafeLine = if (now.isEmpty()) SafeLine.of(LibraryLines.DRIVE_MOVE_CAN_RUN_AGAIN) else SafeLine.of(LibraryLines.DRIVE_MOVE_CANNOT_RUN, blockers)
+        CallEndLog.record(context, line)
     }
 
     /** The [rows] a name-less sweep may still transcribe ([TranscriptionQueue.pending]'s states); null when they cannot be read. */

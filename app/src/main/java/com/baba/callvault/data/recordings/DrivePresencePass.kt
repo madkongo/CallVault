@@ -136,7 +136,8 @@ internal class DrivePresencePass(
         DrivePresenceStamps.recordAttempt(context, now())
         val report = pass(isStopped)
         if (report.completed) DrivePresenceStamps.recordChecked(context, now())
-        UsbDebuggingEvents.record(context, report.safeLine())
+        val passLine: SafeLine = report.safeLine()
+        UsbDebuggingEvents.record(context, passLine)
         if (report.marked > 0) announceMarked(report.marked)
         dailySummary()
         report
@@ -289,7 +290,8 @@ internal class DrivePresencePass(
         val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(now()))
         if (!DrivePresenceStamps.takeSummaryDay(context, day)) return
         val waiting = com.baba.callvault.utils.runCatchingSuspend { db.driveCheckBackoffDao().waitingCount(KIND, now()) }.getOrNull()
-        UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.PRESENCE_BACKOFF_ROWS, waiting?.let { Arg.count(it) } ?: LibraryWords.word(LibraryLines.WORD_UNREADABLE)))
+        val rows: Arg = if (waiting == null) LibraryWords.word(LibraryLines.WORD_UNREADABLE) else Arg.count(waiting)
+        UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.PRESENCE_BACKOFF_ROWS, rows))
     }
 
     companion object {
