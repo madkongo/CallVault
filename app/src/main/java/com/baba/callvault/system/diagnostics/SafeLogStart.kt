@@ -42,12 +42,37 @@ object SafeLogStart {
     /** The background step the last [atAppStart] launched, for a test to wait on. */
     @Volatile internal var lastJob: Job? = null
 
+    /** The salt of this install, read at the app start. Tests replace it with a blank one. */
+    @Volatile internal var saltReader: (Context) -> String = { context -> AppLogger.logSaltOf(context) }
+
+    /** How many app starts found no salt to install (this process). */
+    internal val saltFailures = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The salt failure is said once per process, however many starts find it. */
+    private val saltSaid = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    internal fun resetForTest() {
+        saltFailures.set(0)
+        saltSaid.set(false)
+    }
+
     fun atAppStart(context: Context, scope: CoroutineScope) {
-        LogSalt.install(AppLogger.logSaltOf(context))
+        installSalt(context)
         lastJob = scope.launch {
             installVocabulary(context)
             drainProblem(context)
         }
+    }
+
+    /**
+     * A blank salt (unreadable preferences) leaves every key printing `k:?`, the safe direction, but silently (Q5): it is counted,
+     * and said once on the shared always-on file. A salt that is already installed (a second start) is not a failure.
+     */
+    private fun installSalt(context: Context) {
+        val salt = saltReader(context)
+        if (LogSalt.install(salt) || salt.isNotBlank()) return
+        saltFailures.incrementAndGet()
+        if (saltSaid.compareAndSet(false, true)) UsbDebuggingEvents.record(context, SafeLine.of(WriterLines.LOG_SALT_NOT_INSTALLED))
     }
 
     private fun installVocabulary(context: Context) {

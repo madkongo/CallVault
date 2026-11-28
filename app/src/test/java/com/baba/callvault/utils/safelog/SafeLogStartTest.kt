@@ -45,6 +45,7 @@ class SafeLogStartTest {
     private val shared get() = File(app.filesDir, "usb_debugging_events.txt")
     private val originalHandler = Thread.getDefaultUncaughtExceptionHandler()
     private val originalReader = SafeLogStart.assetReader
+    private val originalSaltReader = SafeLogStart.saltReader
 
     @Before
     fun setUp() {
@@ -52,10 +53,12 @@ class SafeLogStartTest {
         shared.delete()
         LogSalt.resetForTest()
         Vocabulary.resetForTest()
+        SafeLogStart.resetForTest()
     }
 
     @After
     fun tearDown() {
+        SafeLogStart.saltReader = originalSaltReader
         Thread.setDefaultUncaughtExceptionHandler(originalHandler)
         SafeLogStart.assetReader = originalReader
         LogSalt.resetForTest()
@@ -152,5 +155,65 @@ class SafeLogStartTest {
             m.substring(at, GuardKit.matching(m, m.indexOf('{', at)) + 1)
         }
         assertTrue("AppLogger.init must call SafeLogStart.atAppStart", Regex("""SafeLogStart\s*\.\s*atAppStart\s*\(""").containsMatchIn(body))
+    }
+
+    // ---- a salt that does not install (security review L1, F0b r2) ----
+
+    @Test
+    fun `a blank salt is said once on an always-on line and counted`() {
+        SafeLogStart.saltReader = { "" }
+        startApp()
+        val said = "log salt not installed: this install's salt could not be read; keys print k:? until the next start"
+        assertEquals(shared.readText(), 1, shared.readLines().count { it.endsWith(said) })
+        assertEquals("k:?", Arg.key("0544557278").render())
+        assertEquals(1, SafeLogStart.saltFailures.get())
+        // A second start in the same process counts again but does not say it twice.
+        SafeLogStart.atAppStart(app, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        AlwaysOnWriter.drainForTest()
+        assertEquals(2, SafeLogStart.saltFailures.get())
+        assertEquals(1, shared.readLines().count { it.endsWith(said) })
+    }
+
+    @Test
+    fun `an installed salt says nothing and counts nothing`() {
+        startApp()
+        assertEquals(0, SafeLogStart.saltFailures.get())
+        assertFalse(shared.exists() && shared.readText().contains("log salt not installed"))
+    }
+
+    // ---- CallVaultApplication starts the log (security review L2, F0b r2) ----
+
+    /** The brace-matched body of `onCreate`; the check that it starts the log in the main process only, after the :drive return. */
+    fun appStartProblems(source: String): List<String> {
+        val m = GuardKit.clean(source).masked
+        val fn = Regex("""\bfun\s+onCreate\s*\(\s*\)""").find(m) ?: return listOf("no onCreate")
+        val open = m.indexOf('{', fn.range.last)
+        val body = m.substring(open, GuardKit.matching(m, open) + 1)
+        val copier = body.indexOf("isCopierProcess")
+        if (copier < 0) return listOf("onCreate has no :drive early return")
+        val branchOpen = body.indexOf('{', copier)
+        val branchClose = GuardKit.matching(body, branchOpen)
+        if (!body.substring(branchOpen, branchClose).contains("return")) return listOf("the :drive branch does not return")
+        val init = Regex("""\bAppLogger\s*\.\s*init\s*\(""").find(body) ?: return listOf("onCreate never calls AppLogger.init")
+        return if (init.range.first > branchClose) emptyList() else listOf("AppLogger.init is not after the :drive branch's return")
+    }
+
+    @Test
+    fun `CallVaultApplication onCreate starts AppLogger, which starts the safe-log pieces, in the main process only`() {
+        val source = GuardKit.mainSources().first { it.first == "CallVaultApplication.kt" }.second
+        assertEquals(emptyList<String>(), appStartProblems(source))
+    }
+
+    @Test
+    fun `the application start check sees a missing, a misplaced and an early log start`() {
+        val q = '"'
+        fun app(body: String) = "class CallVaultApplication : Application() {\n    override fun onCreate() {\n$body\n    }\n}"
+        val copier = "        if (isCopierProcess(Application.getProcessName())) {\n            record(${q}x$q)\n            return\n        }"
+        assertEquals(emptyList<String>(), appStartProblems(app("$copier\n        AppLogger.init(applicationContext)")))
+        assertTrue("no init at all", appStartProblems(app(copier)).isNotEmpty())
+        assertTrue("init before the :drive return", appStartProblems(app("        AppLogger.init(applicationContext)\n$copier")).isNotEmpty())
+        assertTrue("init only inside the :drive branch", appStartProblems(app("        if (isCopierProcess(n)) {\n            AppLogger.init(applicationContext)\n            return\n        }")).isNotEmpty())
+        assertTrue("init only in a comment", appStartProblems(app("$copier\n        // AppLogger.init(applicationContext)")).isNotEmpty())
+        assertTrue("no onCreate", appStartProblems("class CallVaultApplication : Application()").isNotEmpty())
     }
 }
