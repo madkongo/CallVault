@@ -295,7 +295,7 @@ internal fun StorageUsageLine(updateTrigger: Int, model: StorageUsageViewModel =
     LaunchedEffect(updateTrigger) { model.refresh() }
     val usage = model.usage.collectAsStateWithLifecycle().value ?: return
     val context = LocalContext.current
-    SettingsHint(StorageUsageText.lines(context, usage).joinToString("\n"))
+    SettingsLiveStatus(StorageUsageText.lines(context, usage).joinToString("\n"))
 }
 
 /**
