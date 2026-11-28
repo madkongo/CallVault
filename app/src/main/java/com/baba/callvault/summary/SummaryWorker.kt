@@ -119,10 +119,10 @@ class SummaryWorker(
         val runner = runnerFactory(applicationContext)
         val summary = summarise(go.displayName, model, go.modelPath, go.language, requestSeq, watch, runner)
         val result = resultFor(go.displayName, summary != null, runner, requestSeq)
-        // Always on, counts and codes only: how it ended, and how its prompts were put to the model (#272, gate D11).
+        // Always on, counts and codes only: how it ended (kept without the template counts when D11 is reverted).
         CallEndLog.record(
             applicationContext,
-            "summary end: ${runner.outcome?.code ?: "none"} ${runner.interrupt?.code ?: "clear"} (template ${runner.templateModes.label})",
+            "summary end: ${runner.outcome?.code ?: "none"} ${runner.interrupt?.code ?: "clear"}",
         )
         if (result == null) return@withContext deferred(queued, deferCause(runner))
         finished(queued, result)

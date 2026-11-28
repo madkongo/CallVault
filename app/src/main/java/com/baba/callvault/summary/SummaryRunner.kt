@@ -104,11 +104,6 @@ class SummaryRunner(
     var outcome: Outcome? = null
         private set
 
-    /** How the last [run]'s generates were put to the model (#272): counted by the engine, read by the end line. */
-    @Volatile
-    var templateModes = SummaryTemplateCounts()
-        private set
-
     private val db get() = TranscriptDatabase.get(context)
 
     /**
@@ -134,7 +129,6 @@ class SummaryRunner(
         onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }
     ): CallSummary? {
         outcome = null
-        templateModes = SummaryTemplateCounts()
         // One token per summary run (G10 §2.0): it owns the run's stop, and a recording delete or a summary Stop reaches
         // it by name and kind. Registered for the whole run, the store included, and unregistered on every exit.
         val token = com.baba.callvault.transcription.RunToken(
@@ -143,7 +137,7 @@ class SummaryRunner(
         )
         com.baba.callvault.transcription.EngineRuns.register(token)
         try {
-            return kotlinx.coroutines.withContext(token + templateModes) { runToken(token, displayName, modelId, modelPath, language, now, shouldStop, onProgress) }
+            return kotlinx.coroutines.withContext(token) { runToken(token, displayName, modelId, modelPath, language, now, shouldStop, onProgress) }
         } finally {
             interrupt = token.interrupt
             com.baba.callvault.transcription.EngineRuns.unregister(token)
