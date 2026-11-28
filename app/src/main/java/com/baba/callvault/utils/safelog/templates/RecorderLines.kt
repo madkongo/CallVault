@@ -10,6 +10,8 @@ package com.baba.callvault.utils.safelog.templates
 
 enum class RecorderLines(override val text: String) : LogTemplate {
     UNTRUSTED_TEXT("{}"),
+    VOIP_START_FAILED("{}"),
+    RECORDER_TEXT_UNTRUSTED("the recorder's text is kept as skeletons: its APK did not match this install or could not be read"),
     ;
     override val area get() = "RECORDER"
 }

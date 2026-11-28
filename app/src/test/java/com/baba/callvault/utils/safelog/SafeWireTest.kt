@@ -167,4 +167,17 @@ class SafeWireTest {
         repeat(WireBudget.PER_READ) { read.forField().take() }
         assertFalse(read.forField().take())
     }
+
+    @Test
+    fun rewriteReplacesEachFieldByItsRenderAndLeavesOtherTextAlone() {
+        val a = SafeWire.encode(SafeLine.of(T, Arg.count(1)))
+        val b = SafeWire.encode(SafeLine.of(T, Arg.flag(true)))
+        assertFalse(SafeWire.hasField("finish: id=1 state=FINALISED"))
+        assertTrue(SafeWire.hasField("x $a"))
+        val machine = "finish: id=1\nlevels ch=2"
+        assertSame(machine, SafeWire.rewrite(machine, trusted = true).plain)
+        val r = SafeWire.rewrite("p $a;\n$b q", trusted = true)
+        assertEquals("p 1;\ntrue q", r.plain)
+        assertEquals(listOf("1", "true"), r.lines.map { it.render() })
+    }
 }
