@@ -31,6 +31,8 @@ package com.baba.callvault.system.diagnostics
  */
 object MicOpReport {
 
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
+
     /** Android's own uid for the shell user; every privileged capture of ours is attributed to it. */
     const val SHELL_UID = "2000"
 
@@ -56,7 +58,8 @@ object MicOpReport {
 
         /** One evidence line, attributed by [recorder] (§3.6). */
         fun describe(recorder: RecorderUid): String =
-            "uid=$uid pack=$pack op=$op running since $startedAt" +
+            // G12-B (design §3.9): pack named only when ours, android, com.android.shell or a known calling app.
+            "uid=$uid pack=${ReportPackages.shown(pack, uid, OUR_PACKAGE)} op=$op running since $startedAt" +
                 if (MicAttribution.isPrivileged(uid)) "   <-- ${MicAttribution.label(uid, recorder, SHELL_HOLDER)}" else ""
     }
 
@@ -75,7 +78,7 @@ object MicOpReport {
             .filter { it.startsWith("shell ") || it.startsWith("shell\t") }.toList()
         return buildString {
             appendLine(head)
-            if (shell.isEmpty()) appendLine("None.") else shell.take(MAX_SHELL_PROCS).forEach { appendLine("    $it") }
+            if (shell.isEmpty()) appendLine("None.") else shell.take(MAX_SHELL_PROCS).forEach { appendLine("    ${RecorderProcessReport.shownProcess(it)}") }
             if (shell.size > MAX_SHELL_PROCS) appendLine("    … ${shell.size - MAX_SHELL_PROCS} more")
         }.trimEnd()
     }

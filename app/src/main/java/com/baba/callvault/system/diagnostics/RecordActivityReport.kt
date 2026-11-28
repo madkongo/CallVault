@@ -100,7 +100,8 @@ object RecordActivityReport {
 
         /** One evidence line, attributed by [recorder] (§3.6). */
         fun describe(recorder: RecorderUid): String =
-            "[$kind] riid=$riid uid=$uid session=$session src=$source pack=$pack" +
+            // G12-B (design §3.9): riid, uid, session, src and pack only; pack named only when ours or known.
+            "[$kind] riid=$riid uid=$uid session=$session src=$source pack=${ReportPackages.shown(pack, uid, OUR_PACKAGE)}" +
                 if (MicAttribution.isPrivileged(uid)) "   <-- ${MicAttribution.label(uid, recorder, OURS_LABEL)}" else ""
     }
 
@@ -158,6 +159,8 @@ object RecordActivityReport {
 
     /** Entries Android structurally cannot pair. Shown for completeness; never evidence of a leak. */
     fun unpairableEntries(dumpsysAudio: String): List<OpenCapture> = scan(dumpsysAudio).unpairable
+
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
 
     /** What a shell-uid capture is called when the recorder runs as the shell user. */
     const val OURS_LABEL = "CallVault's privileged capture"

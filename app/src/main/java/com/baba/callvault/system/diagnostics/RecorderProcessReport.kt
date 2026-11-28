@@ -58,6 +58,36 @@ object RecorderProcessReport {
         return argv0.isNotEmpty() && RecorderProcessFilter.isRecorderHost(argv0)
     }
 
+    private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
+
+    /**
+     * Command base names the report may print (G12-B, design §3.9): a WHOLE base name from this list, else `[other]`.
+     * Arguments never: they carry other tools' paths and options.
+     */
+    private val KNOWN_NAMES = setOf(
+        "app_process", "app_process64", "adbd", "shizuku_server", "sh", "logcat", "dumpsys",
+        OUR_PACKAGE, "$OUR_PACKAGE:recorder", "$OUR_PACKAGE:drive",
+    )
+
+    /**
+     * [args]' command as the report shows it: its base name when it is in the known list, `[other]` otherwise, and for an
+     * `app_process` whether its arguments name our package (the recorder) or not.
+     */
+    fun shownName(args: String): String {
+        val argv0 = args.trim().substringBefore(' ')
+        val base = argv0.substringAfterLast('/')
+        if (base !in KNOWN_NAMES) return "[other]"
+        if (!base.startsWith("app_process")) return base
+        val ours = args.split(' ').drop(1).any { it.startsWith(OUR_PACKAGE) }
+        return base + if (ours) " (CallVault's recorder)" else " (not CallVault's)"
+    }
+
+    /** One `ps -A -o USER,PID,ARGS` line as USER, PID and [shownName]; a line of another shape is `[other]`. */
+    fun shownProcess(line: String): String {
+        val parts = line.trim().split(Regex("\\s+"), limit = 3)
+        return if (parts.size < 3) "[other]" else "${parts[0]} ${parts[1]} ${shownName(parts[2])}"
+    }
+
     /** The section as it appears in the report: the count is the finding, the list is the evidence. */
     fun render(psOutput: String?): String {
         if (psOutput.isNullOrBlank()) {
@@ -75,7 +105,7 @@ object RecorderProcessReport {
                         "nothing in CallVault's own logs can see inside it."
                 )
             }
-            procs.forEach { appendLine("    ${it.user} ${it.pid} ${it.args}") }
+            procs.forEach { appendLine("    ${it.user} ${it.pid} ${shownName(it.args)}") }
         }
     }
 }
