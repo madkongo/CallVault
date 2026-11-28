@@ -82,7 +82,7 @@ object RecorderProcessReport {
      * recorder runs as: RecorderSession's capture child, which a leftover keeps holding the microphone with. Any other
      * `app_process` is not CallVault's. Arguments are tested, never printed.
      */
-    fun shownName(args: String, user: String? = null): String {
+    fun shownName(args: String, user: String? = null, recorderRunning: Boolean? = null): String {
         val argv = args.trim().split(' ').filter { it.isNotEmpty() }
         val base = argv.firstOrNull()?.substringAfterLast('/') ?: return "[other]"
         if (base !in KNOWN_NAMES) return "[other]"
@@ -91,7 +91,10 @@ object RecorderProcessReport {
         if (rest.any { it.startsWith(OUR_PACKAGE) }) return "$base (CallVault's recorder)"
         val privileged = user == null || user == "shell" || user == "root" || user == "2000" || user == "0"
         if (SCRCPY_MAIN_CLASS in rest && SCRCPY_AUDIO_ONLY.all { it in rest } && privileged) {
-            return "$base (CallVault's recorder: its scrcpy audio capture)"
+            // Round 3: told by its arguments (the jar path is not visible), so said as such; with no recorder of ours
+            // running beside it, it is most likely our leftover, still holding the microphone.
+            return if (recorderRunning == false) "$base (likely CallVault's: an audio-only scrcpy while CallVault's recorder is not running)"
+            else "$base (CallVault's recorder's scrcpy capture, by its arguments)"
         }
         return "$base (not CallVault's)"
     }
@@ -119,7 +122,8 @@ object RecorderProcessReport {
                         "nothing in CallVault's own logs can see inside it."
                 )
             }
-            procs.forEach { appendLine("    ${it.user} ${it.pid} ${shownName(it.args, it.user)}") }
+            val recorderRunning = procs.any { p -> p.args.split(' ').drop(1).any { it.startsWith(OUR_PACKAGE) } || p.args.trim().substringBefore(' ').endsWith(":recorder") }
+            procs.forEach { appendLine("    ${it.user} ${it.pid} ${shownName(it.args, it.user, recorderRunning)}") }
         }
     }
 }
