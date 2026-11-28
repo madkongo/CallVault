@@ -22,7 +22,7 @@ class SetupTagLineGuardTest {
 
     companion object {
         /** The seeded number of rows (F0b). Only ever lowered, by SJ1 and SJ2. */
-        const val CEILING = 263
+        const val CEILING = 261
 
         private val REASON = Regex("""^(?:not moved yet \((?:SJ1|SJ2|unassigned)\)|traced: \S.* \S+\.kt:\d+|reason: \S.*)$""")
     }
