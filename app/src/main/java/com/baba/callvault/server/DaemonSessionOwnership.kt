@@ -60,14 +60,17 @@ object DaemonSessionOwnership {
 
     /** Waits up to [timeoutMs] until no owner other than [self] is left. True when they are all gone. */
     fun awaitOthersReleased(self: Any, timeoutMs: Long): Boolean = synchronized(owners) {
-        val deadline = System.currentTimeMillis() + timeoutMs
+        // Monotonic (N2-128): a wall-clock change must neither cut this wait short nor stretch it.
+        val deadline = monotonicMs() + timeoutMs
         while (owners.keys.any { it !== self }) {
-            val left = deadline - System.currentTimeMillis()
+            val left = deadline - monotonicMs()
             if (left <= 0) return@synchronized false
             (owners as Object).wait(left)
         }
         true
     }
+
+    private fun monotonicMs(): Long = System.nanoTime() / 1_000_000L
 
     /** For tests only. */
     internal fun clearForTest() = synchronized(owners) { owners.clear() }

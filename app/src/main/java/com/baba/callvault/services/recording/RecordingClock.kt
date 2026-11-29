@@ -20,9 +20,11 @@ package com.baba.callvault.services.recording
  * Deliberately does not touch the capture path — it only counts. The audio pipeline is the most
  * safety-critical code in the app and a bookmark feature has no business reaching into it.
  *
- * @param now Injectable so the arithmetic can be tested without sleeping.
+ * Counts on the monotonic clock (N2-128): a wall-clock change mid-call (the user, or the network time) must not move a mark.
+ *
+ * @param now Injectable so the arithmetic can be tested without sleeping. Elapsed-realtime milliseconds by default.
  */
-class RecordingClock(private val now: () -> Long = System::currentTimeMillis) {
+class RecordingClock(private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
 
     private var startedAtMs: Long? = null
     private var pausedAtMs: Long? = null
