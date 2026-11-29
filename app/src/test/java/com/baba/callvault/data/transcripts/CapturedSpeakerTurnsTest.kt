@@ -21,37 +21,43 @@ import org.junit.Test
  */
 class CapturedSpeakerTurnsTest {
 
+    private val callA = 101L
+    private val callB = 102L
+
     @Before
-    fun reset() = CapturedSpeakerTurns.clear()
+    fun reset() {
+        CapturedSpeakerTurns.clear(callA)
+        CapturedSpeakerTurns.clear(callB)
+    }
 
     @Test
     fun `hands over what the capture published`() {
-        CapturedSpeakerTurns.publish("0:A;1200:B")
+        CapturedSpeakerTurns.publish(callA, "0:A;1200:B")
 
-        assertEquals("0:A;1200:B", CapturedSpeakerTurns.takeIfPresent())
+        assertEquals("0:A;1200:B", CapturedSpeakerTurns.take(callA))
     }
 
     @Test
     fun `forgets the turns once they are taken`() {
         // The next recording must not inherit them.
-        CapturedSpeakerTurns.publish("0:A")
-        CapturedSpeakerTurns.takeIfPresent()
+        CapturedSpeakerTurns.publish(callA, "0:A")
+        CapturedSpeakerTurns.take(callA)
 
-        assertEquals("", CapturedSpeakerTurns.takeIfPresent())
+        assertEquals("", CapturedSpeakerTurns.take(callA))
     }
 
     @Test
     fun `reports nothing when no capture published anything`() {
-        assertEquals("", CapturedSpeakerTurns.takeIfPresent())
+        assertEquals("", CapturedSpeakerTurns.take(callA))
     }
 
     @Test
-    fun `a new capture clears what the last one left behind`() {
+    fun `a thrown-away capture's turns are cleared`() {
         // The path that matters: a call whose encoder never reached its publish — a crash, a mono
         // capture, a daemon death — must not be given the previous call's turns.
-        CapturedSpeakerTurns.publish("0:A;900:B")
-        CapturedSpeakerTurns.clear()
+        CapturedSpeakerTurns.publish(callA, "0:A;900:B")
+        CapturedSpeakerTurns.clear(callA)
 
-        assertEquals("", CapturedSpeakerTurns.takeIfPresent())
+        assertEquals("", CapturedSpeakerTurns.take(callA))
     }
 }

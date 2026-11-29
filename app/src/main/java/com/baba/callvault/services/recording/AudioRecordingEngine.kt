@@ -35,6 +35,7 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.data.health.CapturedCaptureLevels
+import com.baba.callvault.data.transcripts.CapturedSpeakerTurns
 import com.baba.callvault.services.recording.verdict.CapturePath
 import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.server.CaptureLevels
@@ -394,6 +395,12 @@ class AudioRecordingEngine {
      * The levels of a file finished late (a late handoff encoder's own result, or the recorder's diagnostics re-read after its
      * late finish), for the verdict; null when none were measured. Read after [completeLateFinish].
      */
+    /**
+     * This call's capture session (N2-050): what the capture measures (speaker turns, levels) is stored under it, and the call
+     * end takes exactly this entry, so a back-to-back call can neither take nor wipe it.
+     */
+    val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.next()
+
     @Volatile var lateLevels: com.baba.callvault.server.CaptureLevels? = null
         private set
 
@@ -1445,6 +1452,7 @@ class AudioRecordingEngine {
                 bitRate = bitRate,
                 downmixToMono = !recordStereo,
                 journal = handoffJournal,
+                captureSessionId = captureSessionId,
             ),
             stagingFile = stagingFile,
             // How the receiver rebuilds a capture the platform tore down mid-call. It asks for exactly
@@ -1637,7 +1645,14 @@ class AudioRecordingEngine {
                 lastDiagnostics = diagnostics
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.
-                if (!isAppCallMix) CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(it) }
+                if (!isAppCallMix) CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(captureSessionId, it) }
+                // The speaker turns of THIS call, read now, while the recorder is still the one the call started on: asked later, a
+                // recorder that has since begun the next call would answer with that call's turns (N2-050).
+                if (!recorderLostAtRelease) {
+                    runCatching { daemon.speakerTurns().orEmpty() }.getOrDefault("")
+                        .takeIf { it.isNotBlank() }
+                        ?.let { CapturedSpeakerTurns.publish(captureSessionId, it) }
+                }
                 diagnostics
                     ?.let { CaptureLevels.strip(it) }
                     ?.takeIf { it.isNotBlank() }

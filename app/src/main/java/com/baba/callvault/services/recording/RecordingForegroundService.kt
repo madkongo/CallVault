@@ -969,7 +969,6 @@ class RecordingForegroundService : Service() {
 
         // A capture starts: nothing an earlier one measured may judge this call (review N28), and a late encoder of the
         // last call must not keep driving this call's hold and Microphone-access probes (BabApps #432, N2-066).
-        CapturedCaptureLevels.clear()
         com.baba.callvault.server.LiveCaptureZeroRun.begin()
         // Whether the answer wait started this capture on an ACTIVE read: the call had connected when it began. Snapshotted
         // here, never asked of the live setting at the end of the call (N2-100).
@@ -1345,8 +1344,8 @@ class RecordingForegroundService : Service() {
         }
         // Turns measured by the discarded capture must not label the new file. The clock and the
         // user's marks are left alone: marks keep their place on the call's timeline.
-        CapturedSpeakerTurns.clear()
-        CapturedCaptureLevels.clear()
+        CapturedSpeakerTurns.clear(old.captureSessionId)
+        CapturedCaptureLevels.clear(old.captureSessionId)
         captureRestartedMidCall = true // whatever replaces it starts a new clock
         val startedAt = old.currentStartedAt
         var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX)
@@ -1456,7 +1455,7 @@ class RecordingForegroundService : Service() {
         // What the carrier capture measured (review N28): published by the handoff encoder, or read from the
         // direct capture's diagnostics by release(). Null on the app-call capture, which has its own check, and
         // on a path that measures nothing; both read as "not measured".
-        val levels = CapturedCaptureLevels.take().takeUnless { appCallMix }
+        val levels = CapturedCaptureLevels.take(activeSession.captureSessionId).takeUnless { appCallMix }
         if (appCallMix || switchedToMix) {
             AppLogger.i(WifiCallRoute.TAG, "end appCallMix=$appCallMix farHeard=$farHeard bytes=${activeSession.lastCapturedByteCount}")
         }
@@ -1476,7 +1475,7 @@ class RecordingForegroundService : Service() {
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
         noteCallRoute() // the end of the call, before anything late can change it; the snapshot below is what judges the call
         val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
-        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, route = callRoute,
+        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, speakerTurns = CapturedSpeakerTurns.take(activeSession.captureSessionId), captureSessionId = activeSession.captureSessionId, route = callRoute,
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
@@ -1955,7 +1954,7 @@ class RecordingForegroundService : Service() {
                 // Not "outgoing" for the app-call capture: its channel layout is fixed, and feeding it to
                 // the learned carrier mapping would teach that mapping the wrong thing.
                 SpeakerTurnsRepository.collectAfterCall(
-                    applicationContext, name, outgoing = direction == RecordingDirection.OUTGOING && !mix.appCallMix
+                    applicationContext, name, mix.turnsNow(), outgoing = direction == RecordingDirection.OUTGOING && !mix.appCallMix
                 )
                 // The BCR-compatible details file, when the user asked for one. Driven off the FINAL
                 // name, after any call-log rename: a sidecar written against the pre-rename name would
@@ -2233,6 +2232,7 @@ class RecordingForegroundService : Service() {
                 applicationContext, file, name, ProbePath.carrier,
                 outgoingForTurns = direction == RecordingDirection.OUTGOING && !mix.appCallMix,
                 marks = mix.marks,
+                turns = mix.turnsNow(),
             )
             if (!kept) return@launch
             val judged = mix.judged(sizeBytes, daemonLossNotified)
@@ -2430,7 +2430,14 @@ internal data class MixResult(
     val nearSource: String = "unknown",
     /** The marks the user placed during this call, taken at the stop and carried with it (N2-007). */
     val marks: List<Long> = emptyList(),
+    /** The speaker turns this call's capture measured, taken at the stop (N2-050); a late encoder's are taken by [turnsNow]. */
+    val speakerTurns: String = "",
+    /** The capture session the turns of a late finish are published under. */
+    val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
 ) {
+    /** The turns taken at the stop, or, when a late encoder finished after it, that call's own entry (never another call's). */
+    fun turnsNow(): String = speakerTurns.ifBlank { CapturedSpeakerTurns.take(captureSessionId) }
+
     /**
      * Everything the one verdict reads, as one immutable snapshot (BabApps #432). The sampler's times are elapsed-realtime ms; the
      * verdict's are ms from the start of the capture, so they are shifted here by [uptimeAtStartMs]. A start that is not known

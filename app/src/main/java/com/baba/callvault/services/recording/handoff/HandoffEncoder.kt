@@ -59,6 +59,8 @@ class HandoffEncoder(
     private val bitRate: Int = 64_000,
     /** The AAC sample journal (G02-E §2b): records only samples the muxer accepted, after the write; closed with the muxer. */
     private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
+    /** The capture session this encoder's turns and levels are published under (N2-050). */
+    private val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
 ) {
     /** What one encode produced. [confirmed] only when the tail reached EOS and the muxer wrote its trailer. */
     data class Result(val levels: CaptureLevels?, val end: EncoderPump.End?, val encodedSeconds: Float) {
@@ -178,8 +180,6 @@ class HandoffEncoder(
         // CAPTURE — keying it on the downmix is what cost the 2026-09-15 stereo probe its labels on
         // carrier calls. Only a stereo capture carries it — a mono one has nothing to compare.
         val speakers = if (stereoCapture) SpeakerTurnDetector(sampleRate) else null
-        CapturedSpeakerTurns.clear()
-        CapturedCaptureLevels.clear()
         // Loudness per channel before the downmix (review N28), published at the end like the turns.
         // This encoder's own session: if the call ends and another begins while it is still finishing, its zeros stop counting (N2-066).
         val liveRun = com.baba.callvault.server.LiveCaptureZeroRun.begin()
@@ -216,11 +216,11 @@ class HandoffEncoder(
             // Published before the tail is flushed, so the turns are waiting by the time the
             // recording is catalogued and the app comes looking for them.
             if (speakers != null && publishOutputs) {
-                runCatching { CapturedSpeakerTurns.publish(SpeakerTurnCodec.encode(speakers.finish())) }
+                runCatching { CapturedSpeakerTurns.publish(captureSessionId, SpeakerTurnCodec.encode(speakers.finish())) }
                     .onFailure { AppLogger.w(TAG, "Could not encode speaker turns: ${it.message}") }
             }
             levels = runCatching { meter.levels() }.getOrNull()
-            if (publishOutputs) levels?.let { l -> runCatching { CapturedCaptureLevels.publish(l) }
+            if (publishOutputs) levels?.let { l -> runCatching { CapturedCaptureLevels.publish(captureSessionId, l) }
                 .onFailure { AppLogger.w(TAG, "Could not publish the capture levels: ${it.message}") } }
         } finally {
             if (faults.has(DebugFaults.Fault.ENC_SLOW_EOS)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_SLOW_EOS)) }
