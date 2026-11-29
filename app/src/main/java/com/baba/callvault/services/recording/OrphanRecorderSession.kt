@@ -299,7 +299,7 @@ object OrphanRecorderSession {
 
     /**
      * The two triggers the app-call path (R2) uses, as a closed set: the String forms stay for their other callers until R3 types
-     * them (#484 cross-batch sibling, additive). [word] is the trigger's bracketed word in the lines, as it always was.
+     * them (#484 cross-batch sibling, additive). Each one forwards to the same String the String form takes (`app call start`, `app call ended`).
      */
     enum class AppCallTrigger {
         START,

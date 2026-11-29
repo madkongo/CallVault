@@ -90,7 +90,7 @@ class VoipNotReadyMissTest {
         val orphan = stagedFile("rec_stage_9.tmp", startedAt = t - 15_000, modifiedAt = t + 29_000)
         val env = FakeEnv(t).apply { staged = listOf(orphan); recorderRecordingUnowned = false }
         assertEquals(NotReadyVerdict.RECORDED_ELSEWHERE, startEndSettle(VoipNotReadyMiss(), env, call = 0, endAt = t + 30_000))
-        assertTrue(env.lines.toString(), env.lines.any { it.contains("staged=?.ext") })
+        assertTrue(env.lines.toString(), env.lines.any { it.contains("staged=?.tmp") })
     }
 
     @Test

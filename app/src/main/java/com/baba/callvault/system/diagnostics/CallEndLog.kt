@@ -202,13 +202,6 @@ object CallEndLog {
         return result
     }
 
-    /** Runs [block], the end-of-call duration probe, with a start and an end line around it. A path that is neither carrier nor VoIP has no probe: [block] just runs. */
-    @LegacyAlwaysOnLine
-    inline fun timedProbe(context: Context, path: String, name: String, block: () -> Long): Long {
-        val known = ProbePath.of(path) ?: return block()
-        return timedProbe(context, Arg.code(known), name, block)
-    }
-
     const val TAG = "CV:CallEnd"
 }
 
@@ -222,6 +215,5 @@ enum class ProbePath {
 
     companion object {
         /** The path named [path] (as the line prints it), or null when it is none of the two. */
-        fun of(path: String): ProbePath? = entries.firstOrNull { it.name == path }
     }
 }

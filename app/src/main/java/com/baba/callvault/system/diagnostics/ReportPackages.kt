@@ -24,6 +24,9 @@ object ReportPackages {
         "com.skype.raider", "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.apps.tachyon",
         "com.facebook.orca", "jp.naver.line.android", "com.discord", "com.google.android.dialer", "com.android.dialer",
         "com.samsung.android.dialer", "com.android.phone", "com.android.server.telecom",
+        // Variants of the calling apps above (round 2, L6): the web build, Telegram X, Molly, imo, WeChat, Instagram, Meet.
+        "org.telegram.messenger.web", "org.thunderdog.challegram", "im.molly.app", "com.imo.android.imoim", "com.tencent.mm",
+        "com.instagram.android", "com.google.android.apps.meetings",
     )
 
     private val ALWAYS = setOf("android", "com.android.shell")

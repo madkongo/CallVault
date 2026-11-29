@@ -597,10 +597,8 @@ class RecordingForegroundService : Service() {
     }
 
     private fun reportHandOff(outcome: AppCallHandOff.Outcome) {
-        kotlin.run {
-            val line: SafeLine = AppCallHandOff.line(outcome)
-            CallEndLog.record(applicationContext, line)
-        }
+        val line: SafeLine = AppCallHandOff.line(outcome)
+        CallEndLog.record(applicationContext, line)
     }
 
     /**
