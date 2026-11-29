@@ -7,7 +7,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault
 
@@ -405,7 +404,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // A recorder still recording for a process that is gone (the phone killed CallVault mid-call):
                 // stopped when no call is up so its file is rescued, kept when it may be the live call's (C2, Q25).
                 if (started) {
-                    runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, "app start") }
+                    runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, com.baba.callvault.services.recording.SettleTrigger.APP_START) }
                         .onFailure { setupFailure('e', SetupLines.APP_ORPHAN_FAILED, it, true) }
                 }
                 ProcessScope.scope.launch {

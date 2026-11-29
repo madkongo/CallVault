@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -52,6 +51,7 @@ import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
 import com.baba.callvault.integrations.adb.RecorderReach
 import com.baba.callvault.integrations.adb.RecorderRingPing
 import com.baba.callvault.integrations.adb.AdbdState
+import com.baba.callvault.integrations.adb.DisarmTrigger
 import com.baba.callvault.integrations.adb.OfflineRecording
 import com.baba.callvault.integrations.adb.WifiLinkChangeTracker
 import com.baba.callvault.integrations.adb.LinkChangeAttribution
@@ -80,8 +80,11 @@ import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.server.RecorderServerLauncher
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
+import com.baba.callvault.utils.safelog.templates.WdLines
 import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /**
@@ -112,11 +115,14 @@ class DaemonKeepAliveService : Service() {
      * on Android 11 the detector's constructor threw (2026-11-20), and the plain [VoipCallDetector.sync] below threw
      * again after the notification's guarded read, crash-looping the app on every start.
      */
+    /** The always-on record of a part the keep-alive went on without; the once-per-process rule is [UnavailablePartLog]'s. */
+    private fun recordUnavailablePart(line: SafeLine) = CallEndLog.record(applicationContext, line)
+
     private val voipDetector: VoipCallDetector? by lazy {
         voipDetectorFactoryForTest?.let { return@lazy it(applicationContext) }
         val what = "App-call detection"
         val alwaysOn: (Throwable) -> Unit = { failure ->
-            UnavailablePartLog.recordOnce(what, failure) { line -> CallEndLog.record(applicationContext, line) }
+            UnavailablePartLog.recordOnce(what, failure, ::recordUnavailablePart)
         }
         buildOptionalPart(TAG, what, onFailure = alwaysOn) {
             VoipCallDetector(applicationContext).apply {
@@ -156,7 +162,7 @@ class DaemonKeepAliveService : Service() {
 
     private val watchdog = object : Runnable {
         override fun run() {
-            reconcileAdbWatchers("tick")
+            reconcileAdbWatchers(WatchWhy.TICK)
             // One look at adbd per tick, so a running adbd clears a stopped streak and a real one accumulates (H1).
             if (usesAdb()) {
                 runCatching { AdbShell.observeAdbd() }
@@ -169,7 +175,7 @@ class DaemonKeepAliveService : Service() {
             // came up) used to leave no death line at all. Once per down period; the death path marks it too.
             // Only where the ADB transport is in use: in Shizuku mode the adbd props say nothing about why it is down.
             if (usesAdb() && downPeriodLogged.shouldWrite(down = !alive)) {
-                runCatching { TransportTimeline.recorderDied(applicationContext, "recorder down (first seen by the keep-alive tick)") }
+                runCatching { TransportTimeline.recorderDied(applicationContext, SafeLine.of(AdbLines.DEATH_LABEL_FIRST_SEEN)) }
                     .onFailure { AppLogger.w(TAG, "keep-alive: could not write the recorder-down line: ${it.message}") }
             }
             if (alive != (lastReady == true)) {
@@ -228,12 +234,12 @@ class DaemonKeepAliveService : Service() {
                 .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
             if (alive) requestMicPrivacyCheck()
             if (alive && usesAdb()) syncShellUsbRead()
-            if (usesAdb()) timelineSnapshot(alive, "tick")
+            if (usesAdb()) timelineSnapshot(alive, SnapshotWhy.TICK)
             // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
-            else if (com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).isPending()) timelineSnapshot(alive, "tick", writeSnapshot = false)
+            else if (com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).isPending()) timelineSnapshot(alive, SnapshotWhy.TICK, writeSnapshot = false)
             healSharedNotice()
             // A disarm that waited for a call (audit #15); a cheap flag read when nothing is pending. Looks for no call itself.
-            OfflineRecording.runPendingDisarmAsync(applicationContext, "keep-alive tick")
+            OfflineRecording.runPendingDisarmAsync(applicationContext, DisarmTrigger.KEEP_ALIVE_TICK)
             // The recording folder, at most every few minutes and on its own thread (review C98): a folder deleted
             // between calls turns Home red and raises the alert before the next call, not after it.
             // Rides this existing tick (no timer of its own) and skips while a call is up (review 2026-11-20).
@@ -351,7 +357,7 @@ class DaemonKeepAliveService : Service() {
             val notice = ReadinessNoticeText.current(this, ready = false)
             val reason = LocalizedContext.of(this).getString(ReadinessNoticeText.downTextNow(this, notice))
             RecorderDownAlertRunner.Cause(
-                notice.name, reason,
+                notice, reason,
                 shizukuMode = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
             )
         },
@@ -467,9 +473,9 @@ class DaemonKeepAliveService : Service() {
             // The recorder's read describes the switch as it was; drop it and read again in the background.
             UsbDebuggingShellRead.forget()
             // Can change the answer (adbd restarts with the switch): a backed-off relaunch loop starts over (item 143).
-            endBackoff("the USB debugging switch changed")
+            endBackoff(BackoffEnd.USB_SWITCH_CHANGED)
             refreshShellUsbRead()
-            TransportTimeline.event(applicationContext, "USB debugging switch changed")
+            TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_USB_SWITCH_CHANGED))
             val usb = AdbShell.usbDebuggingState(applicationContext)
             val wdOn = AdbShell.isWirelessDebuggingEnabled(applicationContext)
             // Both debugging switches forced off together right after our switch-on is Samsung Auto Blocker's signature (BabApps #418).
@@ -603,28 +609,34 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** One line of the always-on timeline, off the main thread (it reads several settings). */
-    @LegacyAlwaysOnLine
-    private fun timelineSnapshot(alive: Boolean, why: String, writeSnapshot: Boolean = true) {
+    private fun timelineSnapshot(alive: Boolean, why: SnapshotWhy, writeSnapshot: Boolean = true) {
         Thread {
-            if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
+            if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, SafeLine.of(why.word)) }
             // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
-            if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
+            if (why == SnapshotWhy.TICK) runCatching { recoverInterruptedToggle(RecoverWhy.TICK) }
             // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
-            if (why == "tick" && watchersForAdb) runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) }
+            if (why == SnapshotWhy.TICK && watchersForAdb) runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) }
             // A reboot decision waiting for the recorder's records tries again (cheap: nothing runs unless it is waiting).
-            if (why == "tick" && watchersForAdb && com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
+            if (why == SnapshotWhy.TICK && watchersForAdb && com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
                 runCatching { ShutdownWdHook.retryWaiting(applicationContext, WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 1, pauseMs = 0)) }
             }
         }.apply { isDaemon = true; name = "cv-timeline" }.start()
     }
 
     /** A relaunch not attempted, written once per reason in a row so a long outage is one line, not hundreds. */
-    @Volatile private var lastSkip: String? = null
-    @LegacyAlwaysOnLine
-    private fun timelineSkip(reason: String) {
+    @Volatile private var lastSkip: SkipReason? = null
+    private fun timelineSkip(reason: SkipReason) {
         if (reason == lastSkip) return
         lastSkip = reason
-        TransportTimeline.event(applicationContext, "not relaunching: $reason")
+        TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_NOT_RELAUNCHING, Arg.line(reason.line())))
+    }
+
+    /** The words of the three actions the screen receiver registers for; anything else reads `screen`, as a missing action always did. */
+    private fun screenActionWord(action: String?): KeepAliveLines = when (action) {
+        android.content.Intent.ACTION_SCREEN_ON -> KeepAliveLines.TL_SCREEN_ON
+        android.content.Intent.ACTION_SCREEN_OFF -> KeepAliveLines.TL_SCREEN_OFF
+        android.content.Intent.ACTION_USER_PRESENT -> KeepAliveLines.TL_USER_PRESENT
+        else -> KeepAliveLines.TL_SCREEN
     }
 
     /** Screen and lock changes go on the timeline: the screen-off adbd restart is the suspect on these phones. */
@@ -636,8 +648,8 @@ class DaemonKeepAliveService : Service() {
                 requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.USB_STATE_CHANGED)
                 return
             }
-            TransportTimeline.event(applicationContext, intent.action?.substringAfterLast('.') ?: "screen")
-            timelineSnapshot(isDaemonAlive(), "screen")
+            TransportTimeline.event(applicationContext, SafeLine.of(screenActionWord(intent.action)))
+            timelineSnapshot(isDaemonAlive(), SnapshotWhy.SCREEN)
             if (intent.action == android.content.Intent.ACTION_SCREEN_ON) {
                 requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.SCREEN_ON)
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
@@ -720,8 +732,7 @@ class DaemonKeepAliveService : Service() {
             set(value) { this@DaemonKeepAliveService.lastWirelessDebuggingOnAtMs = value }
         override val lastWifiLostAtMs: Long get() = this@DaemonKeepAliveService.lastWifiLostAtMs
         override fun usesAdb() = this@DaemonKeepAliveService.usesAdb()
-        @LegacyAlwaysOnLine
-        override fun endBackoff(why: String) = this@DaemonKeepAliveService.endBackoff(why)
+        override fun endBackoff(why: BackoffEnd) = this@DaemonKeepAliveService.endBackoff(why)
         override fun syncShellUsbRead() = this@DaemonKeepAliveService.syncShellUsbRead()
         override fun postToMain(work: () -> Unit) = this@DaemonKeepAliveService.postToMain(work)
         override fun updateNotification(ready: Boolean) = this@DaemonKeepAliveService.updateNotification(ready)
@@ -754,7 +765,7 @@ class DaemonKeepAliveService : Service() {
             lastWifiLostAtMs = SystemClock.elapsedRealtime()
             linkChanges.note(lastWifiLostAtMs, "onLost")
             // Can change the answer: a backed-off relaunch loop starts over at once (BabApps item 143).
-            endBackoff("Wi-Fi lost")
+            endBackoff(BackoffEnd.WIFI_LOST)
             wifiLostSinceRegistration = true
         }
 
@@ -792,7 +803,7 @@ class DaemonKeepAliveService : Service() {
             watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
             watchdogHandler.postDelayed(relaunchAfterWifiJoin, WIFI_JOIN_SETTLE_MS)
             // A new Wi-Fi can change the answer, so a backed-off relaunch loop starts over at once (BabApps item 143).
-            endBackoff("Wi-Fi joined")
+            endBackoff(BackoffEnd.WIFI_JOINED)
             // The callback also fires for a Wi-Fi that was already up when it was registered (every service start):
             // that is not a join, and it must not arm the toggle (review H1).
             if (isRealWifiJoin()) WifiJoinRecoveryPolicy.shared.onJoin()
@@ -800,16 +811,19 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** Ends the "no connect service" retry backoff because something that can change the answer happened. */
-    @LegacyAlwaysOnLine
-    private fun endBackoff(why: String) {
-        if (ConnectServiceBackoff.shared.reset()) journal("retry backoff ended: $why")
+    private fun endBackoff(why: BackoffEnd) {
+        if (ConnectServiceBackoff.shared.reset()) journal(SafeLine.of(KeepAliveLines.BO_ENDED, Arg.line(SafeLine.of(why.template))))
+    }
+
+    /** The same, after an early adbd check: the trigger is in the line. */
+    private fun endBackoff(trigger: AdbdEarlyCheckTrigger) {
+        if (ConnectServiceBackoff.shared.reset()) journal(SafeLine.of(KeepAliveLines.BO_ENDED, Arg.line(SafeLine.of(KeepAliveLines.BO_EARLY_CHECK, Arg.line(KeepAliveJoinWords.trigger(trigger))))))
     }
 
     /** An always-on line (the journal in every debug report) that also goes to the debug log. */
-    @LegacyAlwaysOnLine
-    private fun journal(text: String) {
-        TransportTimeline.event(applicationContext, text)
-        AppLogger.i(TAG, text)
+    private fun journal(line: SafeLine) {
+        TransportTimeline.event(applicationContext, line)
+        AppLogger.i(TAG, line.render())
     }
 
     /** True from registering the Wi-Fi callback while Wi-Fi was already up, until Wi-Fi is lost: its first onAvailable replays an existing network, not a join. */
@@ -845,45 +859,45 @@ class DaemonKeepAliveService : Service() {
         if (decision != WifiJoinRecoveryPolicy.Decision.TOGGLE) {
             // Quiet for the ordinary relaunch that has nothing to do with a join; a line only when a join is waiting.
             if (joinAtStart > 0L && decision != WifiJoinRecoveryPolicy.Decision.ALREADY_TRIED) {
-                journal("Wi-Fi join #$joinAtStart: not toggling Wireless debugging: ${decision.reason}; connect port so far: ${ConnectPortFinder.lastOutcome}")
+                journal(SafeLine.of(KeepAliveLines.WJ_NOT_TOGGLING, Arg.seq(joinAtStart), Arg.line(KeepAliveJoinWords.decision(decision)), Arg.line(ConnectPortFinder.lastOutcome)))
             }
             return
         }
         WifiJoinRecoveryPolicy.shared.markToggled(joinAtStart)
-        journal("Wi-Fi join #$joinAtStart: the relaunch ended with no connect service; connect port so far: ${ConnectPortFinder.lastOutcome}; toggling adb_wifi_enabled 0 → 1 once")
+        journal(SafeLine.of(KeepAliveLines.WJ_TOGGLING, Arg.seq(joinAtStart), Arg.line(ConnectPortFinder.lastOutcome)))
         val result = AdbShell.toggleWirelessDebuggingForJoin(
             applicationContext,
             mayWriteNow = {
                 // The last look before the first write.
                 val reason = when {
-                    !isRunning || !watchersForAdb -> "the service is stopping or the mode changed"
-                    !usesAdb() -> "the mode changed"
-                    isCallInProgressNow() -> "a call is in progress"
-                    prefs.wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending() -> "the user switched Wireless debugging off"
+                    !isRunning || !watchersForAdb -> ToggleAbort.SERVICE_STOPPING
+                    !usesAdb() -> ToggleAbort.MODE_CHANGED
+                    isCallInProgressNow() -> ToggleAbort.CALL_IN_PROGRESS
+                    prefs.wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending() -> ToggleAbort.USER_SWITCHED_OFF
                     else -> null
                 }
-                if (reason != null) journal("Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason")
+                if (reason != null) journal(SafeLine.of(KeepAliveLines.WJ_ABORTED, Arg.seq(joinAtStart), Arg.line(SafeLine.of(reason.template))))
                 reason == null
             },
             callUp = { isCallInProgressNow() },
         )
         when (result) {
             AdbShell.JoinToggle.ON_AFTER_TOGGLE -> {
-                journal("Wi-Fi join #$joinAtStart: toggled adb_wifi_enabled, it reads on again; retrying the connection shortly")
+                journal(SafeLine.of(KeepAliveLines.WJ_ON_AGAIN, Arg.seq(joinAtStart)))
                 watchdogHandler.removeCallbacks(retryAfterJoinToggle)
                 watchdogHandler.postDelayed(retryAfterJoinToggle, JOIN_RETRY_DELAY_MS)
             }
             AdbShell.JoinToggle.ANDROID_PUT_IT_BACK_OFF -> {
                 // The same typed refusal the relaunch records: terminal until the network changes or the user switches it on.
                 refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation)
-                journal("Wi-Fi join #$joinAtStart: toggled adb_wifi_enabled but Android put it back off: this network is not trusted for Wireless debugging, or its approval prompt is waiting for a tap; not retrying until the network changes or you switch it on")
+                journal(SafeLine.of(KeepAliveLines.WJ_PUT_BACK_OFF, Arg.seq(joinAtStart)))
                 watchdogHandler.post { updateNotification(isDaemonAlive()) }
             }
             AdbShell.JoinToggle.WRITE_FAILED -> {
-                journal("Wi-Fi join #$joinAtStart: toggling adb_wifi_enabled failed (a write was refused); the in-flight marker stays and the switch is put back on at the next keep-alive tick")
+                journal(SafeLine.of(KeepAliveLines.WJ_WRITE_FAILED, Arg.seq(joinAtStart)))
             }
             AdbShell.JoinToggle.BUSY ->
-                journal("Wi-Fi join #$joinAtStart: another switch cycle is running; not toggling, the normal relaunch carries on")
+                journal(SafeLine.of(KeepAliveLines.WJ_BUSY, Arg.seq(joinAtStart)))
             AdbShell.JoinToggle.VETOED_AT_WRITE -> Unit // the reason was journalled by the last look
         }
         if (result == AdbShell.JoinToggle.ON_AFTER_TOGGLE || result == AdbShell.JoinToggle.ANDROID_PUT_IT_BACK_OFF) {
@@ -903,13 +917,12 @@ class DaemonKeepAliveService : Service() {
      * the thread of the tick's timeline snapshot and from the relaunch thread. Tried again at EVERY tick while a marker is
      * pending (busy lock, another mode, a refused write); a stale marker never writes the switch, it only restores ownership.
      */
-    @LegacyAlwaysOnLine
-    private fun recoverInterruptedToggle(why: String) {
+    private fun recoverInterruptedToggle(why: RecoverWhy) {
         if (!isRunning) return
-        AdbShell.recoverInterruptedJoinToggle(
+        AdbShell.recoverInterruptedJoinToggleLine(
             applicationContext, adbMode = usesAdb(),
             onAndroidRefused = { refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation) },
-        )?.let { journal("Wi-Fi join toggle ($why): $it") }
+        )?.let { journal(SafeLine.of(KeepAliveLines.WJ_RECOVERY, Arg.line(SafeLine.of(why.template)), Arg.line(it))) }
     }
 
     /** About a minute after the toggle: say whether it worked, and if not, what the connect search last said. */
@@ -924,12 +937,14 @@ class DaemonKeepAliveService : Service() {
     /** About a minute after the toggle: say whether it worked, and if not, what the connect search last said. */
     private fun checkAfterToggle(join: Long) {
         if (isDaemonAlive()) {
-            journal("Wi-Fi join #$join: the recorder is up ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle (connect: ${ConnectPortFinder.lastOutcome})")
+            journal(SafeLine.of(KeepAliveLines.WJ_UP, Arg.seq(join), Arg.seconds(JOIN_CHECK_AFTER_MS / 1000), Arg.line(ConnectPortFinder.lastOutcome)))
         } else {
             journal(
-                "Wi-Fi join #$join: Wi-Fi is up but there is still no connect service ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle " +
-                    "(wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} wifi=${WifiState.of(applicationContext)} " +
-                    "no-service streak=${ConnectServiceBackoff.shared.streak()}; connect: ${ConnectPortFinder.lastOutcome})",
+                SafeLine.of(
+                    KeepAliveLines.WJ_STILL_NONE, Arg.seq(join), Arg.seconds(JOIN_CHECK_AFTER_MS / 1000),
+                    Arg.flag(AdbShell.isWirelessDebuggingEnabled(applicationContext)), Arg.code(WifiState.of(applicationContext)),
+                    Arg.count(ConnectServiceBackoff.shared.streak()), Arg.line(ConnectPortFinder.lastOutcome),
+                ),
             )
         }
     }
@@ -1005,21 +1020,22 @@ class DaemonKeepAliveService : Service() {
 
         // The debugging switches are our embedded ADB's business only. This service outlives a mode switch, so the
         // watchers are reconciled with the mode now and again at every start and tick (P1a review).
-        reconcileAdbWatchers("create")
+        reconcileAdbWatchers(WatchWhy.CREATE)
     }
 
     /** True while the debugging-switch observers, screen receiver and Wi-Fi callback are registered. */
     @Volatile private var watchersForAdb = false
 
     /** Registers or drops the ADB watchers so they match the mode as it is NOW; one always-on line per change. */
-    private fun reconcileAdbWatchers(why: String) {
+    private fun reconcileAdbWatchers(why: WatchWhy) {
         when (KeepAlivePolicy.reconcileWatchers(watchersForAdb, usesAdb())) {
             KeepAlivePolicy.WatcherAction.NONE -> return
             KeepAlivePolicy.WatcherAction.REGISTER -> registerAdbWatchers()
             KeepAlivePolicy.WatcherAction.UNREGISTER -> unregisterAdbWatchers()
         }
-        val line = "keep-alive: ADB watchers ${if (watchersForAdb) "registered" else if (usesAdb()) "registration FAILED, retrying at the next tick" else "dropped"} ($why); mode=${AppPreferences(applicationContext).getPrivilegedMode()}"
-        AppLogger.i(TAG, line)
+        val state = if (watchersForAdb) KeepAliveLines.WT_REGISTERED else if (usesAdb()) KeepAliveLines.WT_FAILED else KeepAliveLines.WT_DROPPED
+        val line = SafeLine.of(KeepAliveLines.WT_LINE, Arg.line(SafeLine.of(state)), Arg.line(SafeLine.of(why.template)), Arg.code(AppPreferences(applicationContext).getPrivilegedMode()))
+        AppLogger.i(TAG, line.render())
         // A registration that keeps failing is retried every tick; say so once, not once a minute, in the always-on file.
         val repeatedFailure = usesAdb() && !watchersForAdb && watcherFailureLogged
         if (usesAdb() && !watchersForAdb) watcherFailureLogged = true else if (watchersForAdb) watcherFailureLogged = false
@@ -1057,7 +1073,7 @@ class DaemonKeepAliveService : Service() {
         runCatching {
             val covered = daemon?.coverage == com.baba.callvault.integrations.adb.WdDaemonRecords.Coverage.COVERED
             if (WirelessDebuggingReading.lastRegistrationGapThisBoot && first == WdState.OFF && snapshot?.value == 1 && !covered) {
-                ShutdownWdHook.askForGapOff(applicationContext, "the process died earlier in this boot, the switch reads off and the recorder's records do not cover the gap")
+                ShutdownWdHook.askForGapOff(applicationContext, SafeLine.of(WdLines.WHY_PROCESS_DIED_GAP))
             }
         }.onFailure { AppLogger.w(TAG, "Could not judge an off found after a process restart: ${it.javaClass.simpleName}") }
         // Back from another mode (Shizuku): an on we owned is only ours while it still reads the same; otherwise it is never released (BabApps #434).
@@ -1065,7 +1081,7 @@ class DaemonKeepAliveService : Service() {
             val read = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }
             // At every start of the watch, not only after another mode: a read that differs from the ledger, or cannot be read, drops ownership.
             if (com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).reconcileAtWatchStart(read, com.baba.callvault.integrations.adb.WdAwayWatch.takeSawChange())) {
-                TransportTimeline.event(applicationContext, "Wireless debugging: it differs from what was last seen, cannot be read, or changed while another mode held it; no longer treated as ours, so it is not switched off")
+                TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_WD_NOT_OURS))
             }
             com.baba.callvault.integrations.adb.WdAwayWatch.stop(applicationContext)
             // A question that was never put (an old flag migrated to ASKING, or the process died first) goes up now.
@@ -1161,7 +1177,7 @@ class DaemonKeepAliveService : Service() {
         // elsewhere: every ADB path here is gated on usesAdb(), which reads the mode each time, so a keep-alive
         // left over from standalone cannot relaunch our daemon in Shizuku mode (the OP9 bug).
         logDecisionIfChanged(applicationContext)
-        reconcileAdbWatchers("start command")
+        reconcileAdbWatchers(WatchWhy.START_COMMAND)
         if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTick.arm()
 
         val startedForeground = runCatching {
@@ -1212,7 +1228,7 @@ class DaemonKeepAliveService : Service() {
             watchdogHandler.removeCallbacks(healSharedNoticeRunnable)
             watchdogHandler.postDelayed(healSharedNoticeRunnable, SHARED_NOTICE_HEAL_DELAY_MS)
             // The call is over: close an off-Wi-Fi listener that was left open when the setting went off during it (audit #15).
-            OfflineRecording.runPendingDisarmAsync(applicationContext, "call ended", callJustEnded = true)
+            OfflineRecording.runPendingDisarmAsync(applicationContext, DisarmTrigger.CALL_ENDED, callJustEnded = true)
         }
         // The Record button on the "Ask me" prompt. Handled after startForeground above, so the
         // service is always in a legal foreground state before any work begins.
@@ -1247,7 +1263,7 @@ class DaemonKeepAliveService : Service() {
             com.baba.callvault.server.ShizukuRecorderHealth.onConnected(SystemClock.elapsedRealtime())
             ShizukuDownDiagnosis.onRecorderUp()
             // Whoever brought it up, the "no connect service" run is over.
-            if (ConnectServiceBackoff.shared.recordConnected()) journal("retry backoff ended: the recorder connected")
+            if (ConnectServiceBackoff.shared.recordConnected()) journal(SafeLine.of(KeepAliveLines.BO_ENDED, Arg.line(SafeLine.of(BackoffEnd.RECORDER_CONNECTED.template))))
             // The phone's log around a USB-debugging-off event can only be read once the recorder is back.
             Thread {
                 runCatching { UsbDebuggingRestorer.captureLogsIfPending(applicationContext) }
@@ -1315,7 +1331,7 @@ class DaemonKeepAliveService : Service() {
         when {
             serviceDestroyed -> Unit
             // Round 2 (L2): said, not silent; the early check is ADB-only.
-            !usesAdb() -> if (!shizukuRingSaid) { shizukuRingSaid = true; TransportTimeline.event(applicationContext, "ringing: no recorder ping at the ring in Shizuku mode") }
+            !usesAdb() -> if (!shizukuRingSaid) { shizukuRingSaid = true; TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RING_NO_PING)) }
             ringGate.admit(SystemClock.elapsedRealtime()) -> requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.RINGING)
         }
     }
@@ -1339,7 +1355,7 @@ class DaemonKeepAliveService : Service() {
         // The confirming look is part of an admitted check; only a fresh event goes through the gate.
         if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
         // The early check exists to recover before a call (audit #4): a backed-off loop must not hold it up (item 143).
-        endBackoff("early adbd check (${trigger.label})")
+        endBackoff(trigger)
         Thread {
             var relaunch = AdbdEarlyCheckPolicy.Relaunch.NONE
             runCatching {
@@ -1353,20 +1369,22 @@ class DaemonKeepAliveService : Service() {
                 ) return@runCatching
                 val state = AdbShell.adbdState()
                 val streak = AdbShell.observeAdbd()
-                val look = "early adbd check (${trigger.label}${if (confirming) ", confirming look" else ""}): adbd=$state, " +
-                    "stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
-                AppLogger.i(TAG, "keep-alive: $look")
+                val look = SafeLine.of(
+                    if (confirming) KeepAliveLines.EC_LOOK_CONFIRMING else KeepAliveLines.EC_LOOK,
+                    Arg.line(KeepAliveJoinWords.trigger(trigger)), Arg.code(state), Arg.count(streak.checks), Arg.ms(streak.stoppedForMs),
+                )
+                AppLogger.i(TAG, "keep-alive: ${look.render()}")
                 if (state != AdbdState.STOPPED) return@runCatching
                 TransportTimeline.event(applicationContext, look)
                 // While Android's refusal of Wireless debugging stands on this network, an early check must not write it on either.
                 if (!usesAdb()) return@runCatching
                 val refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation)
-                if (refusalStands) TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): a Wireless debugging refusal stands on this network; not switching it on")
+                if (refusalStands) TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.EC_REFUSAL_STANDS, Arg.line(KeepAliveJoinWords.trigger(trigger))))
                 val revival = AdbShell.reviveAdbdIfStopped(
                     applicationContext, "early check (${trigger.label})",
                     mayEnable = AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb(), refusalStands),
                 )
-                TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}) revival decision: $revival")
+                TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.EC_REVIVAL, Arg.line(KeepAliveJoinWords.trigger(trigger)), Arg.code(revival)))
                 if (!confirming && AdbdEarlyCheckPolicy.needsConfirmingLook(state, streak)) {
                     pendingConfirmTrigger = trigger
                     watchdogHandler.removeCallbacks(earlyConfirmRunnable)
@@ -1394,16 +1412,16 @@ class DaemonKeepAliveService : Service() {
         val boundMs: Long = RecorderReach.PING_CAP_MS
         if (!ping.alive) TransportTimeline.event(
             applicationContext,
-            if (ping == RecorderReach.Ping.TIMED_OUT) "early adbd check (${trigger.name}): recorder ping: ${ping.name} (no answer within $boundMs ms)"
-            else "early adbd check (${trigger.name}): recorder ping: ${ping.name}",
+            if (ping == RecorderReach.Ping.TIMED_OUT) SafeLine.of(KeepAliveLines.EC_PING_TIMED_OUT, Arg.code(trigger), Arg.code(ping), Arg.ms(boundMs))
+            else SafeLine.of(KeepAliveLines.EC_PING, Arg.code(trigger), Arg.code(ping)),
         )
         val recordingOff = AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED
         val relaunch = AdbdEarlyCheckPolicy.relaunchFor(trigger, ping, confirming, recordingOff)
         when {
-            relaunch == AdbdEarlyCheckPolicy.Relaunch.FORCED -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): ${ping.name}; relaunching now (a call is coming)")
-            relaunch == AdbdEarlyCheckPolicy.Relaunch.NORMAL -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): ${ping.name}; relaunching now if the keep-alive's throttle and back-off allow")
+            relaunch == AdbdEarlyCheckPolicy.Relaunch.FORCED -> TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.EC_RELAUNCH_FORCED, Arg.code(trigger), Arg.code(ping)))
+            relaunch == AdbdEarlyCheckPolicy.Relaunch.NORMAL -> TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.EC_RELAUNCH_NORMAL, Arg.code(trigger), Arg.code(ping)))
             !ping.alive && !confirming && AdbdEarlyCheckPolicy.relaunchesAtOnce(trigger) && !recordingOff ->
-                TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): ${ping.name}; not relaunching on that alone (the recorder may be slow, not gone)")
+                TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.EC_NOT_RELAUNCHING, Arg.code(trigger), Arg.code(ping)))
         }
         return EarlyLookFacts(ping.alive, recordingOff, relaunch)
     }
@@ -1412,13 +1430,13 @@ class DaemonKeepAliveService : Service() {
         watchdogHandler.post {
             AppLogger.i(TAG, "keep-alive: binder-death signal — ${RecorderLogMarkers.RELAUNCH} immediately")
             // In every mode, and always on: what the phone says about adbd and the USB gadget right now (GH #89).
-            runCatching { TransportTimeline.recorderDied(applicationContext) }
+            runCatching { TransportTimeline.recorderDied(applicationContext, SafeLine.of(AdbLines.DEATH_LABEL_DIED)) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not write the death line: ${it.message}") }
             downPeriodLogged.shouldWrite(down = true) // the tick must not repeat this period's line
             if (!usesAdb()) com.baba.callvault.server.ShizukuRecorderHealth.onRecorderDied(SystemClock.elapsedRealtime())
             if (usesAdb()) {
-                TransportTimeline.event(applicationContext, "recorder died")
-                timelineSnapshot(false, "death")
+                TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RECORDER_DIED))
+                timelineSnapshot(false, SnapshotWhy.DEATH)
             }
             lastReady = false
             updateNotification(false)
@@ -1463,12 +1481,12 @@ class DaemonKeepAliveService : Service() {
         }
         // A recording on the local ADB fallback rides the very connection a relaunch drops or reconfigures (review C89).
         if (LocalFallbackLease.shared.expireIfStale()) {
-            val line = "keep-alive: the local-fallback lease was held over ${LocalFallbackLease.MAX_HOLD_MS / 60_000} min; treating it as a missed release"
-            AppLogger.w(TAG, line)
+            val line = SafeLine.of(KeepAliveLines.TL_LEASE_EXPIRED, Arg.count((LocalFallbackLease.MAX_HOLD_MS / 60_000).toInt()))
+            AppLogger.w(TAG, line.render())
             runCatching { UsbDebuggingEvents.record(applicationContext, line) }
         }
         if (LocalFallbackLease.shared.active) {
-            timelineSkip("a recording on the local fallback is using the ADB connection")
+            timelineSkip(SkipReason.LocalFallbackBusy)
             return
         }
         // A switch change or confirmed death is new evidence: earn the open-port path a fresh set of tries.
@@ -1476,7 +1494,7 @@ class DaemonKeepAliveService : Service() {
         val offline = runCatching { AppPreferences(this).isOfflineRecordingEnabled() }.getOrDefault(false)
         // Every network, not the default one: a Wi-Fi without internet while mobile data is up is still Wi-Fi (review C34).
         if (!RewarmDecisions.wifiAllowsRelaunch(offline, WifiState.of(this))) {
-            timelineSkip("no Wi-Fi and off-Wi-Fi recording is off")
+            timelineSkip(SkipReason.NoWifiOffWifiOff)
             return // the WD relaunch path needs Wi-Fi; loopback doesn't
         }
         // Nothing to try while recovery is known to be impossible — the user turned the only way in off, or
@@ -1485,7 +1503,7 @@ class DaemonKeepAliveService : Service() {
         // moment either switch changes, and the watchdog still ticks for Wi-Fi returning.
         val known = ReadinessNoticeText.current(this, ready = false)
         if (known == ReadinessNotice.NEEDS_WIFI || known == ReadinessNotice.AUTO_BLOCKER) {
-            timelineSkip("recovery impossible: $known")
+            timelineSkip(SkipReason.RecoveryImpossible(known))
             updateNotification(false)
             return
         }
@@ -1494,7 +1512,7 @@ class DaemonKeepAliveService : Service() {
         if (!force) {
             val verdict = ConnectServiceBackoff.shared.check(SystemClock.elapsedRealtime())
             if (!verdict.allowed) {
-                timelineSkip("backing off: Wireless debugging published no connect service ${verdict.streak} times in a row; trying again at the next slot, or at once when Wi-Fi or the Wireless debugging switch changes")
+                timelineSkip(SkipReason.BackingOff(verdict.streak))
                 return
             }
         }
@@ -1505,10 +1523,10 @@ class DaemonKeepAliveService : Service() {
         Thread {
             var probeResult: PairingProbe.Result? = null
             rewarmGate.leavingAfter {
-            recoverInterruptedToggle("relaunch")
+            recoverInterruptedToggle(RecoverWhy.RELAUNCH)
             val noServiceStreak = ConnectServiceBackoff.shared.streak()
             if (noServiceStreak > ConnectServiceBackoff.DEFAULT_FREE_ATTEMPTS) {
-                journal("retry backoff: trying again after $noServiceStreak no-connect-service failures in a row")
+                journal(SafeLine.of(KeepAliveLines.BO_RETRY_AFTER, Arg.count(noServiceStreak)))
             }
             AppLogger.i(TAG, "keep-alive: daemon down — ${RecorderLogMarkers.RELAUNCH} (force=$force offline=$offline)")
             // Restore a usable endpoint FIRST, explicitly. The connect path only rediscovers a missing
@@ -1526,7 +1544,7 @@ class DaemonKeepAliveService : Service() {
             // the switch observer missed — the service was not running when it happened, or it rebooted.
             val plan = RewarmDecisions.relaunchPlan(known, openPortFailures.count, pairingProbeDue = pairingProbe.due(SystemClock.elapsedRealtime())) { probeOpenPort() }
             if (plan == RewarmDecisions.RelaunchPlan.STAND_DOWN) {
-                timelineSkip("recovery impossible: $known (no open adb tcp port answers, or ${openPortFailures.count} launches through it failed)")
+                timelineSkip(SkipReason.RecoveryImpossible(known, openPortFailures.count))
                 watchdogHandler.post { updateNotification(false) }
                 return@leavingAfter
             }
@@ -1539,10 +1557,10 @@ class DaemonKeepAliveService : Service() {
                 val generation = linkChanges.generation
                 if (refusalLatch.blocks(identity, generation)) {
                     latchedNoWrite = true
-                    timelineSkip("Android refused Wireless debugging on this network: relaunching without writing the switch until the network changes or you switch it on")
+                    timelineSkip(SkipReason.RefusalStands)
                 } else if (refusalLatch.clear()) {
-                    val line = "keep-alive: the network changed since Android refused Wireless debugging; trying again"
-                    AppLogger.i(TAG, line)
+                    val line = SafeLine.of(KeepAliveLines.TL_NETWORK_CHANGED)
+                    AppLogger.i(TAG, line.render())
                     runCatching { TransportTimeline.event(applicationContext, line) }
                 }
             }
@@ -1556,7 +1574,7 @@ class DaemonKeepAliveService : Service() {
             }
             val switchFree = viaOpenPort || latchedNoWrite
             if (viaOpenPort) AppLogger.i(TAG, "keep-alive: Wireless debugging is off by the user's choice but adbd answers on an open tcp port — relaunching through it (earlier failures in a row: ${openPortFailures.count})")
-            if (!adbStillAllowed("revive adbd")) return@leavingAfter
+            if (!adbStillAllowed(AdbStep.REVIVE_ADBD)) return@leavingAfter
             if (!switchFree) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not check adbd: ${it.message}") }
             if (!switchFree) when (
@@ -1572,7 +1590,7 @@ class DaemonKeepAliveService : Service() {
                     // the user tapped Wireless debugging off and this switched it back on 50 ms later, before
                     // anything had recorded that it was the user's tap. The gate reads that record.
                     Thread.sleep(RESTORE_SETTLE_MS)
-                    if (!adbStillAllowed("re-enable Wireless debugging")) { rewarmGate.leave(); return@leavingAfter }
+                    if (!adbStillAllowed(AdbStep.REENABLE_WIRELESS_DEBUGGING)) { rewarmGate.leave(); return@leavingAfter }
                     runCatching { AdbShell.enableWirelessDebugging(applicationContext) }
                         .onFailure { AppLogger.w(TAG, "keep-alive: could not re-enable Wireless debugging: ${it.message}") }
                 }
@@ -1583,10 +1601,10 @@ class DaemonKeepAliveService : Service() {
                     // endpoint to reach even if the loopback one is the wedged half. Manually enabling
                     // Wireless debugging is exactly what un-wedged the 2026-08-18 device.
                     AppLogger.w(TAG, "keep-alive: relaunch keeps timing out — ${RecorderLogMarkers.ADB_REBUILD}")
-                    if (!adbStillAllowed("rebuild the ADB connection")) { rewarmGate.leave(); return@leavingAfter }
+                    if (!adbStillAllowed(AdbStep.REBUILD_CONNECTION)) { rewarmGate.leave(); return@leavingAfter }
                     runCatching { AdbShell.dropConnection(applicationContext) }
                         .onFailure { AppLogger.w(TAG, "keep-alive: could not drop the ADB connection: ${it.message}") }
-                    if (!adbStillAllowed("re-enable Wireless debugging")) { rewarmGate.leave(); return@leavingAfter }
+                    if (!adbStillAllowed(AdbStep.REENABLE_WIRELESS_DEBUGGING)) { rewarmGate.leave(); return@leavingAfter }
                     runCatching { AdbShell.enableWirelessDebugging(applicationContext) }
                         .onFailure { AppLogger.w(TAG, "keep-alive: could not re-enable Wireless debugging: ${it.message}") }
                 }
@@ -1607,7 +1625,7 @@ class DaemonKeepAliveService : Service() {
                         !force && !viaOpenPort
                     ) {
                         runCatching { joinToggleStep(joinAtStart, sawNoService.get()) }
-                            .onFailure { journal("Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}") }
+                            .onFailure { journal(SafeLine.of(KeepAliveLines.WJ_STEP_FAILED, Arg.seq(joinAtStart), Arg.cls(it))) }
                     }
                 }
             } finally {
@@ -1618,15 +1636,15 @@ class DaemonKeepAliveService : Service() {
             val ok = outcome == LaunchOutcome.CONNECTED
             if (!ok && !viaOpenPort && attemptRefused.get()) {
                 refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation)
-                val line = "keep-alive: Android refused Wireless debugging on this network; not retrying until the network changes or you switch it on"
-                AppLogger.w(TAG, line)
+                val line = SafeLine.of(KeepAliveLines.TL_REFUSED_NOT_RETRYING)
+                AppLogger.w(TAG, line.render())
                 runCatching { TransportTimeline.event(applicationContext, line) }
             }
             TransportTimeline.event(
                 applicationContext,
-                "relaunch (force=$force offline=$offline) → $outcome in ${SystemClock.elapsedRealtime() - startedAt} ms",
+                SafeLine.of(KeepAliveLines.TL_RELAUNCH_OUTCOME, Arg.flag(force), Arg.flag(offline), Arg.code(outcome), Arg.ms(SystemClock.elapsedRealtime() - startedAt)),
             )
-            timelineSnapshot(ok, "relaunch")
+            timelineSnapshot(ok, SnapshotWhy.RELAUNCH)
             // Feed the outcome back so a run of failures escalates instead of repeating unchanged. This comes
             // BEFORE the rescue below on purpose: on 2026-09-14 the rescue itself blocked, this line was never
             // reached, and six hours of relaunches never once escalated or told the user.
@@ -1636,7 +1654,7 @@ class DaemonKeepAliveService : Service() {
                 val n = openPortFailures.recordFailure()
                 AppLogger.w(TAG, "keep-alive: relaunch through the open tcp port failed ($outcome), $n in a row; stands down at ${RewarmDecisions.MAX_OPEN_PORT_FAILURES}")
             }
-            if (outcome == LaunchOutcome.TIMED_OUT && adbStillAllowed("drop the timed-out ADB connection")) AdbShell.dropConnection(applicationContext)
+            if (outcome == LaunchOutcome.TIMED_OUT && adbStillAllowed(AdbStep.DROP_TIMED_OUT_CONNECTION)) AdbShell.dropConnection(applicationContext)
             // Flip the notification to "ready" the INSTANT the relaunch succeeds — don't wait for the next
             // 60s watchdog tick. Without this the daemon reconnects in seconds but the user would still see
             // "starting up" for up to a minute (a perceived-but-false slow recovery).
@@ -1688,14 +1706,15 @@ class DaemonKeepAliveService : Service() {
         } finally {
             gate.finish()
         }
-        val line = "keep-alive: pairing probe → $result" + when (result) {
-            PairingProbe.Result.CONNECTED -> "; the connect worked, so the pairing is clear again"
-            PairingProbe.Result.REFUSED -> "; still refused, standing down until the next probe"
-            PairingProbe.Result.BUSY -> "; the ADB connect lock was busy, not waited for"
-            PairingProbe.Result.CANCELLED_BEFORE_CONNECT, PairingProbe.Result.CANCELLED_AFTER_CONNECT -> "; a recorder bring-up started and cancelled it"
+        val probeWords = when (result) {
+            PairingProbe.Result.CONNECTED -> KeepAliveLines.PP_CONNECTED
+            PairingProbe.Result.REFUSED -> KeepAliveLines.PP_REFUSED
+            PairingProbe.Result.BUSY -> KeepAliveLines.PP_BUSY
+            PairingProbe.Result.CANCELLED_BEFORE_CONNECT, PairingProbe.Result.CANCELLED_AFTER_CONNECT -> KeepAliveLines.PP_CANCELLED
         }
-        AppLogger.i(TAG, line)
-        TransportTimeline.event(applicationContext, line)
+        val probeLine = SafeLine.of(probeWords, Arg.code(result))
+        AppLogger.i(TAG, probeLine.render())
+        TransportTimeline.event(applicationContext, probeLine)
         return result
     }
 
@@ -1743,10 +1762,7 @@ class DaemonKeepAliveService : Service() {
             runCatching { worker.join(LAUNCH_PROGRESS_SLICE_MS) }
         }
         if (worker.isAlive) {
-            journal(
-                "keep-alive relaunch: no step boundary for ${LAUNCH_BUDGET_MS / 1000} s " +
-                    "(last: ${com.baba.callvault.server.LaunchProgress.lastStep}); dropping the connection",
-            )
+            journal(SafeLine.of(KeepAliveLines.TL_NO_STEP_BOUNDARY, Arg.seconds(LAUNCH_BUDGET_MS / 1000), Arg.line(com.baba.callvault.server.LaunchProgress.lastStepLine)))
             AppLogger.w(
                 TAG,
                 "keep-alive: relaunch made no progress for ${LAUNCH_BUDGET_MS}ms — abandoning it and " +
@@ -1789,10 +1805,10 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** Re-checks the mode right before an ADB action of a relaunch that began in standalone; logs an abort once, always-on. */
-    private fun adbStillAllowed(step: String): Boolean {
+    private fun adbStillAllowed(step: AdbStep): Boolean {
         if (usesAdb()) return true
-        val line = "keep-alive: relaunch aborted before step $step: the mode changed to ${AppPreferences(applicationContext).getPrivilegedMode()}"
-        AppLogger.i(TAG, line)
+        val line = SafeLine.of(KeepAliveLines.TL_ABORT_BEFORE_STEP, Arg.line(SafeLine.of(step.template)), Arg.code(AppPreferences(applicationContext).getPrivilegedMode()))
+        AppLogger.i(TAG, line.render())
         runCatching { UsbDebuggingEvents.record(applicationContext, line) }
         return false
     }
@@ -1850,8 +1866,8 @@ class DaemonKeepAliveService : Service() {
         if ((notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT) != (lastNoticeWasAllowPrompt)) {
             lastNoticeWasAllowPrompt = notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT
             journal(
-                if (lastNoticeWasAllowPrompt) "notice shown: tap Allow if Android asks about wireless debugging on this network (Wi-Fi is up, the recorder is down, no connect service found)"
-                else "notice cleared: the \"tap Allow\" notice is gone (now $notice)",
+                if (lastNoticeWasAllowPrompt) SafeLine.of(KeepAliveLines.NT_ALLOW_SHOWN)
+                else SafeLine.of(KeepAliveLines.NT_ALLOW_CLEARED, Arg.code(notice)),
             )
         }
         val baseText = when {
@@ -1932,7 +1948,7 @@ class DaemonKeepAliveService : Service() {
         // Only our own handler is cleared: a newer instance may already have set its own.
         if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null
         // Nobody else clears the alert once this service is gone (review R1 follow-up).
-        runCatching { downAlert.onServiceStopping("service destroyed") }
+        runCatching { downAlert.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED) }
         AppPauseWatch.stop()
         unregisterAdbWatchers()
         serviceDestroyed = true
@@ -2084,11 +2100,11 @@ class DaemonKeepAliveService : Service() {
         private fun logDecisionIfChanged(context: Context) {
             runCatching {
                 val prefs = AppPreferences(context)
-                val line = decisionLog.lineIfChanged(
+                val decisionLine: SafeLine = decisionLog.lineIfChanged(
                     KeepAlivePolicy.decision(prefs.getPrivilegedMode(), prefs.isVoipRecordingEnabled()),
                 ) ?: return
-                AppLogger.i(TAG, line)
-                UsbDebuggingEvents.record(context, line)
+                AppLogger.i(TAG, decisionLine.render())
+                UsbDebuggingEvents.record(context, decisionLine)
             }.onFailure { AppLogger.w(TAG, "Could not log the keep-alive decision: ${it.message}") }
         }
 
@@ -2172,12 +2188,12 @@ class DaemonKeepAliveService : Service() {
             if (fromSwitch) com.baba.callvault.server.ModeSwitchRunner.keepAliveStartPaid()
             if (leftToSwitch(fromSwitch)) {
                 val starter = when {
-                    afterBoot -> "boot"
-                    retryAttempt > 0 -> "retry $retryAttempt"
-                    else -> "start"
+                    afterBoot -> Starter.Boot
+                    retryAttempt > 0 -> Starter.Retry(retryAttempt)
+                    else -> Starter.Plain
                 }
                 // Off the main thread (r2, Kotlin L5): a caller here can be main.
-                com.baba.callvault.integrations.adb.SwitchLog.line(context, "keep-alive start skipped: a mode switch is running ($starter)")
+                com.baba.callvault.integrations.adb.SwitchLog.line(context, SafeLine.of(KeepAliveLines.SW_SKIPPED, Arg.line(starter.line())))
                 return false
             }
             // The user turned recording off — honour it here so EVERY caller (boot, app launch,

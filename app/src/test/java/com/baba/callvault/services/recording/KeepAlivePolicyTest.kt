@@ -54,12 +54,12 @@ class KeepAlivePolicyTest {
     fun `the decision is logged once per change, not on every start`() {
         val log = KeepAliveDecisionLog()
         val a = KeepAlivePolicy.decision(PrivilegedMode.SHIZUKU, false)
-        assertTrue(log.lineIfChanged(a)!!.contains("keep-alive runs"))
+        assertTrue(log.lineIfChanged(a)!!.render().contains("keep-alive runs"))
         assertNull("same decision again", log.lineIfChanged(a))
         assertNull(log.lineIfChanged(KeepAlivePolicy.decision(PrivilegedMode.SHIZUKU, false)))
         val b = KeepAlivePolicy.decision(PrivilegedMode.SHIZUKU, true)
-        assertTrue("flag change is logged", log.lineIfChanged(b)!!.contains("appCalls=true"))
-        assertTrue("mode change is logged", log.lineIfChanged(KeepAlivePolicy.decision(PrivilegedMode.STANDALONE, true))!!.contains("mode=STANDALONE"))
+        assertTrue("flag change is logged", log.lineIfChanged(b)!!.render().contains("appCalls=true"))
+        assertTrue("mode change is logged", log.lineIfChanged(KeepAlivePolicy.decision(PrivilegedMode.STANDALONE, true))!!.render().contains("mode=STANDALONE"))
     }
 
     @Test

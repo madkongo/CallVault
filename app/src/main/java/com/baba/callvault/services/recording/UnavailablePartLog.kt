@@ -8,7 +8,9 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -21,12 +23,14 @@ internal object UnavailablePartLog {
 
     private val reported: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** "app-call detection unavailable: NoClassDefFoundError: ...": the error's class and message, never a stack. */
-    fun line(what: String, failure: Throwable): String =
-        "${what.lowercase()} unavailable: ${CallEndLog.describe(failure)}"
+    /**
+     * "app-call detection unavailable: NoClassDefFoundError (...)": the error's class and the facts of its first frame, never a stack
+     * or a message. App-call detection is the only part the keep-alive goes on without, so its words are the template's.
+     */
+    fun line(failure: Throwable): SafeLine = SafeLine.of(KeepAliveLines.UP_APP_CALL, Arg.failure(failure))
 
-    /** Hands [write] the line for [what], the first time [what] fails in this process only. */
-    fun recordOnce(what: String, failure: Throwable, write: (String) -> Unit) {
-        if (reported.add(what)) write(line(what, failure))
+    /** Hands [write] the line for the part named [what], the first time [what] fails in this process only ([what] is the once-key). */
+    fun recordOnce(what: String, failure: Throwable, write: (SafeLine) -> Unit) {
+        if (reported.add(what)) write(line(failure))
     }
 }

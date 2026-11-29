@@ -42,6 +42,8 @@ object TemplateRegistry {
         RepairLines::class.java,
         LibraryLines::class.java,
         MiscLines::class.java,
+        OrphanLines::class.java,
+        MicHealLines::class.java,
         WdLines::class.java,
         SessionLines::class.java,
         SystemLines::class.java,

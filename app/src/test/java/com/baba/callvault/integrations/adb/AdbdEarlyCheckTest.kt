@@ -199,6 +199,8 @@ class AdbdEarlyCheckTest {
         assertTrue(rewarm.contains("if (!force) {"))
         val ring = block(svc, "private val ringHandler")
         assertTrue(ring.contains("ringGate.admit("))
-        assertTrue(ring.contains("no recorder ping at the ring in Shizuku mode"))
+        // The sentence moved to its template (BabApps #484 R3B): the ring says it through the template, and the template keeps the words.
+        assertTrue(ring.contains("KeepAliveLines.TL_RING_NO_PING"))
+        assertEquals("ringing: no recorder ping at the ring in Shizuku mode", com.baba.callvault.utils.safelog.templates.KeepAliveLines.TL_RING_NO_PING.text)
     }
 }

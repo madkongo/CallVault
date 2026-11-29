@@ -12,62 +12,6 @@ services/recording/AudioRecordingEngine.kt	"carrier wait: not entered (${outcome
 services/recording/AudioRecordingEngine.kt	"fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" + "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged"
 services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	it
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: Wi-Fi is up but there is still no connect service ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle " + "(wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} wifi=${WifiState.of(applicationContext)} " + "no-service streak=${ConnectServiceBackoff.shared.streak()}; connect: ${ConnectPortFinder.lastOutcome})"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: the recorder is up ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle (connect: ${ConnectPortFinder.lastOutcome})"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging: ${decision.reason}; connect port so far: ${ConnectPortFinder.lastOutcome}"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join toggle ($why): $it"
-services/recording/DaemonKeepAliveService.kt	"backing off: Wireless debugging published no connect service ${verdict.streak} times in a row; trying again at the next slot, or at once when Wi-Fi or the Wireless debugging switch changes"
-services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label}) revival decision: $revival"
-services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label})"
-services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label}): a Wireless debugging refusal stands on this network; not switching it on"
-services/recording/DaemonKeepAliveService.kt	"keep-alive relaunch: no step boundary for ${LAUNCH_BUDGET_MS / 1000} s " + "(last: ${com.baba.callvault.server.LaunchProgress.lastStep}); dropping the connection"
-services/recording/DaemonKeepAliveService.kt	"keep-alive start skipped: a mode switch is running ($starter)"
-services/recording/DaemonKeepAliveService.kt	"recovery impossible: $known (no open adb tcp port answers, or ${openPortFailures.count} launches through it failed)"
-services/recording/DaemonKeepAliveService.kt	"recovery impossible: $known"
-services/recording/DaemonKeepAliveService.kt	"relaunch (force=$force offline=$offline) → $outcome in ${SystemClock.elapsedRealtime() - startedAt} ms"
-services/recording/DaemonKeepAliveService.kt	"retry backoff: trying again after $noServiceStreak no-connect-service failures in a row"
-services/recording/DaemonKeepAliveService.kt	applicationContext
-services/recording/DaemonKeepAliveService.kt	if (lastNoticeWasAllowPrompt) "notice shown: tap Allow if Android asks about wireless debugging on this network (Wi-Fi is up, the recorder is down, no connect service found)" else "notice cleared: the \"tap Allow\" notice is gone (now $notice)"
-services/recording/DaemonKeepAliveService.kt	intent.action?.substringAfterLast('.') ?: "screen"
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	look
-services/recording/MicOpAutoHeal.kt	"after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" + (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + ", registered capture(s) in the recorder: ${captures?.describe() ?: "unknown"}" + ", app handoff proxy held=$proxyHeld → $decision"
-services/recording/MicOpAutoHeal.kt	"microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])"
-services/recording/MicOpAutoHeal.kt	"no microphone op is running but a capture is still held with nothing recording: releasing it in place; one that cannot be released is left and checked again, and the recorder is never restarted for it (canRelaunch=$canRelaunch [$inputs])"
-services/recording/MicOpAutoHeal.kt	"problem state: ${MicHealProblem.encode(state).ifEmpty { "none" }} shown=${MicHealProblem.shown(state)}"
-services/recording/MicOpAutoHeal.kt	"respawn: asking the recorder for a successor (nonce $nonce, apk ${context.applicationInfo.sourceDir})"
-services/recording/MicOpAutoHeal.kt	if (strayOnly) "captures released (${result.clearedBy})" else "the microphone indicator is clear (${result.clearedBy})"
-services/recording/MicOpAutoHeal.kt	if (strayOnly) "the captures could not be released: ${result.message}" else "the microphone indicator could not be cleared: ${result.message}"
-services/recording/MicOpAutoHeal.kt	what
-services/recording/MicOpHealRunner.kt	"after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}; captures still held: $strays"
-services/recording/MicOpHealRunner.kt	"app side: $it"
-services/recording/MicOpHealRunner.kt	"next step: $step"
-services/recording/MicOpHealRunner.kt	"release in place: ${report.describe()} → cause ${report.cause()}"
-services/recording/MicOpHealRunner.kt	"respawn held off by the backoff for another ${respawnBlockedForMs / 60_000} min"
-services/recording/MicOpHealRunner.kt	"respawn: ${out.kind} ${out.detail}"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: ${CallEndLog.safeName(found.file.name)} is not a recording the daemon finished after its call ended " + "(no self-stop word, or the call end is not shown); left to the quiet-wait rescue"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: app call judged cut off: its end is not shown " + "(call in progress=$inCall, orphanCallEnded=$ended)$detail"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: app call judged cut off: the recorder's call count is " + "\"${episodes ?: "missing"}\", not one clean call (the file may span two calls)$detail"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: app call judged saved in full: the recorder was still recording " + "when it was stopped after the call ended, and saw exactly one call$detail"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: file outlasts its call by $ranOn s (stopped that long after the call ended)"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: file outlasts its call by $ranOn s (the recorder stopped itself)"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: not marked saved-in-full, " + if (other == true) "a later call is in the call log (the file may span two calls)" else "the call log could not be read"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: recorder is recording for a process that is gone, $facts; " + "keeping it, it may be the live call's own recording (Q25)"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: recorder is recording for a process that is gone, $facts; stopping it"
-services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: stop FAILED (still recording=${still ?: "unknown"}" + (stopFailure?.let { " " + CallEndLog.describe(it) } ?: "") + ")"
-services/recording/OrphanRecorderSession.kt	"orphan session: no instant rescue, $why; the quiet-wait rescue covers it"
-services/recording/OrphanRecorderSession.kt	AndroidEnvironment(context.applicationContext)
-services/recording/OrphanRecorderSession.kt	env
-services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
 services/recording/VoipCallDetector.kt	admitted
@@ -82,7 +26,6 @@ services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
 system/diagnostics/CallEndLog.kt	"call: $safe"
 system/diagnostics/MicOpDiagnostics.kt	format(label, mode, appops, ps)
-system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
 system/storage/InCallSpaceWatch.kt	line
 system/storage/SafPublish.kt	s
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
@@ -91,7 +34,6 @@ services/call/CallSessionManager.kt	answerLine
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	fallbackLine
-services/call/CallSessionManager.kt	OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED
 services/call/CallSessionManager.kt	it
 system/health/MicPrivacy.kt	line
 system/phone/PhoneProfileReport.kt	it

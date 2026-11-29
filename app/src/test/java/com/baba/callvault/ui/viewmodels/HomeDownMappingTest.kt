@@ -87,7 +87,7 @@ class HomeDownMappingTest {
         var off = false
         val runner = RecorderDownAlertRunner(
             isSwitchedOff = { off }, nowMs = { now },
-            describeCause = { RecorderDownAlertRunner.Cause("STARTING", "x", shizukuMode = false) },
+            describeCause = { RecorderDownAlertRunner.Cause(com.baba.callvault.services.recording.ReadinessNotice.STARTING, "x", shizukuMode = false) },
             post = { false }, clear = {}, alwaysOnLog = {},
         )
         fun tick(alive: Boolean) { runner.onTick(alive); now += 60_000L }
@@ -112,7 +112,7 @@ class HomeDownMappingTest {
         repeat(6) { rig.tick(false) }
         assertTrue(RecorderDownState.alerted)
 
-        rig.runner.onServiceStopping("test")
+        rig.runner.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED)
 
         assertFalse(RecorderDownState.alerted)
     }

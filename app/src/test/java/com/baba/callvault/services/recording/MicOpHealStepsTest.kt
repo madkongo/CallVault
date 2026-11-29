@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.server.StuckCause
 import com.baba.callvault.services.recording.MicOpHealPolicy.FailureKind
 import com.baba.callvault.services.recording.MicOpHealPolicy.Step
+import com.baba.callvault.utils.safelog.Arg
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,13 +74,15 @@ class MicOpHealStepsTest {
         assertEquals(4, Step.values().size)
     }
 
+    /** A detail the sentence must carry through: an enum of ours prints its name. */
+    private enum class Detail { DETAIL }
+
     @Test
     fun every_failure_has_its_own_specific_message_naming_the_cause() {
-        val messages = FailureKind.values().associateWith { MicOpHealPolicy.userMessage(it, "DETAIL") }
+        val messages = FailureKind.values().associateWith { HealWhy(it, Arg.code(Detail.DETAIL)).line().render() }
         assertTrue(messages.values.all { it.isNotBlank() })
         assertEquals("every message differs", messages.size, messages.values.toSet().size)
-        assertTrue(messages.getValue(FailureKind.OTHER_SHELL_PROCESS).contains("DETAIL"))
-        assertTrue(messages.getValue(FailureKind.SUCCESSOR_DID_NOT_START).contains("DETAIL"))
+        assertTrue(messages.values.all { it.contains("DETAIL") })
         assertTrue(messages.getValue(FailureKind.SHIZUKU_NOT_RUNNING).contains("Shizuku"))
     }
 

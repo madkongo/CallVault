@@ -22,11 +22,11 @@ class RecorderDownAlertRunnerTest {
             nowMs = { now },
             describeCause = {
                 causeAsked++
-                RecorderDownAlertRunner.Cause("NEEDS_WIFI", "Join a Wi-Fi network", shizukuMode = false)
+                RecorderDownAlertRunner.Cause(ReadinessNotice.NEEDS_WIFI, "Join a Wi-Fi network", shizukuMode = false)
             },
             post = { posted += it; postResult },
             clear = { cleared++ },
-            alwaysOnLog = { log += it },
+            alwaysOnLog = { log += it.render() },
         )
 
         fun tick(alive: Boolean) { runner.onTick(alive); now += 60_000L }
@@ -89,7 +89,7 @@ class RecorderDownAlertRunnerTest {
     fun `the service stopping while the alert is up clears it and logs it`() {
         val rig = Rig()
         rig.downTicks(5)
-        rig.runner.onServiceStopping("stood down for Shizuku mode")
+        rig.runner.onServiceStopping(RecorderDownAlertRunner.StopCause.STOOD_DOWN_FOR_SHIZUKU)
         assertEquals(1, rig.cleared)
         assertTrue(rig.log.last(), rig.log.last().contains("keep-alive stopping (stood down for Shizuku mode)"))
     }
@@ -98,7 +98,7 @@ class RecorderDownAlertRunnerTest {
     fun `the service stopping with no alert up clears nothing`() {
         val rig = Rig()
         rig.downTicks(2)
-        rig.runner.onServiceStopping("service destroyed")
+        rig.runner.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED)
         assertEquals(0, rig.cleared)
         assertTrue(rig.log.isEmpty())
     }
@@ -107,7 +107,7 @@ class RecorderDownAlertRunnerTest {
     fun `a stopped service does not clear twice and a later outage can alert again`() {
         val rig = Rig()
         rig.downTicks(5)
-        rig.runner.onServiceStopping("service destroyed")
+        rig.runner.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED)
         rig.tick(true)
         assertEquals(1, rig.cleared)
         rig.downTicks(5)

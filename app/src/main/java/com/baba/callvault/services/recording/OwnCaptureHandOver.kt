@@ -42,11 +42,12 @@ object OwnCaptureHandOver {
         fun scheduleRescue()
         /** The file is in waiting storage: finish it there. */
         fun finishWaiting(file: File, name: String, mimeType: String): Boolean
-        fun record(line: String)
+        /** The text form: only for an Env that has not taken [recordLine] (a test fake); the phone side (MicOpAutoHeal) overrides [recordLine] instead. */
+        fun record(line: String) {}
 
         /**
-         * The typed form (BabApps #484, R1): what the hand-over writes. It renders into [record] until the batch that owns the
-         * phone side (R3, MicOpAutoHeal) takes the typed line directly; a fake in a test still reads the same text.
+         * The typed form (BabApps #484, R1): what the hand-over writes. It renders into [record] unless the Env takes the typed
+         * line directly, as the phone side does (R3B); a fake in a test still reads the same text.
          */
         fun recordLine(line: SafeLine) = record(line.render())
     }

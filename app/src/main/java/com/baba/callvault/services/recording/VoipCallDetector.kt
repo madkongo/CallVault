@@ -273,7 +273,7 @@ class VoipCallDetector(private val context: Context) {
             // The app call is over: a recording no process owns (left by a CallVault that was killed during this
             // call) is stopped now rather than at the rescue check, and a call-free moment is noted only if no
             // phone call is up either (C2).
-            OrphanRecorderSession.settleAsync(context, OrphanRecorderSession.AppCallTrigger.ENDED)
+            OrphanRecorderSession.settleAsync(context, SettleTrigger.APP_CALL_ENDED)
             isRecording = false
             onRecordingStateChanged?.invoke()
         }

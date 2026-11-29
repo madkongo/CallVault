@@ -12,6 +12,8 @@ package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
+import com.baba.callvault.services.recording.KeepAliveJoinWords
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.Arg
@@ -1821,13 +1823,13 @@ object AdbShell {
      * What the switch reads a moment after a restore write: the success line comes from this, not from the write's answer
      * (Android can put it straight back). Off the lock: it waits and may ask the shell. No new write follows an OFF.
      */
-    private fun restoreReadBackNote(context: Context, onAndroidRefused: () -> Unit = {}): String {
+    private fun restoreReadBackNote(context: Context, onAndroidRefused: () -> Unit = {}): SafeLine {
         try { Thread.sleep(RESTORE_READBACK_MS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         return when (WirelessDebuggingReading.state(context)) {
-            WdState.ON -> "reads on after the write"
+            WdState.ON -> SafeLine.of(KeepAliveLines.JT_READ_ON)
             // Same typed refusal as the toggle's ANDROID_PUT_IT_BACK_OFF: the caller arms the latch so the next relaunch does not re-prompt (#420).
-            WdState.OFF -> onAndroidRefused().let { "reads OFF again after the write: Android put it back off; nothing is written again (the marker is cleared); the refusal is remembered for this network" }
-            WdState.UNKNOWN, WdState.NO_INFO -> "could not be read back"
+            WdState.OFF -> onAndroidRefused().let { SafeLine.of(KeepAliveLines.JT_READ_OFF) }
+            WdState.UNKNOWN, WdState.NO_INFO -> SafeLine.of(KeepAliveLines.JT_READ_UNKNOWN)
         }
     }
 
@@ -1941,7 +1943,10 @@ object AdbShell {
     }
 
     /** What recovery should do next; [needsFallback] means the app's own 1 was refused and the recorder/shell must try outside the lock. */
-    internal class RecoverStep(val line: String?, val needsFallback: Boolean = false, val wroteOn: Boolean = false)
+    internal class RecoverStep(val note: SafeLine?, val needsFallback: Boolean = false, val wroteOn: Boolean = false) {
+        /** The note as text, for the callers that still read it so. */
+        val line: String? get() = note?.render()
+    }
 
     /**
      * Repairs a join toggle that was cut short (the process died between the 0 and the 1, or the 1 was refused): the marker
@@ -1950,17 +1955,23 @@ object AdbShell {
      * Never while the revival lock is held elsewhere (it tries again at the next call). Returns a line for the journal, or null.
      * The app's own write goes first inside the lock; the recorder and the shell, if needed, run outside it.
      */
-    fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): String? = runCatching {
+    @LegacyAlwaysOnLine
+    fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): String? =
+        recoverInterruptedJoinToggleLine(context, adbMode, onAndroidRefused)?.render()
+
+    /** [recoverInterruptedJoinToggle] with the line typed: the one producer, so the text and the typed line cannot drift. */
+    fun recoverInterruptedJoinToggleLine(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): SafeLine? = runCatching {
         val marker = JoinToggleMarker(context)
         if (!marker.isPending()) return@runCatching null
         var step: RecoverStep? = null
         reviveLock.withLockIfFree(onBusy = { null }) { step = recoverStep(context, adbMode); null }
         val taken = step ?: return@runCatching null
-        if (!taken.needsFallback) return@runCatching if (taken.wroteOn) "${taken.line}; ${restoreReadBackNote(context, onAndroidRefused)}" else taken.line
+        val note = taken.note
+        if (!taken.needsFallback) return@runCatching if (taken.wroteOn && note != null) SafeLine.of(KeepAliveLines.JT_WITH_NOTE, Arg.line(note), Arg.line(restoreReadBackNote(context, onAndroidRefused))) else note
         when (restoreOnFallback(context, marker)) {
-            RestoreEnd.ON -> "an interrupted Wireless debugging toggle: switched back on through the recorder or the shell; ${restoreReadBackNote(context, onAndroidRefused)}"
-            RestoreEnd.USER_OFF -> "an interrupted Wireless debugging toggle: the user switched it off meanwhile; left as the user has it"
-            RestoreEnd.GAVE_UP -> "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick" // marker stays
+            RestoreEnd.ON -> SafeLine.of(KeepAliveLines.JT_FALLBACK_ON, Arg.line(restoreReadBackNote(context, onAndroidRefused)))
+            RestoreEnd.USER_OFF -> SafeLine.of(KeepAliveLines.JT_USER_OFF)
+            RestoreEnd.GAVE_UP -> SafeLine.of(KeepAliveLines.JT_GAVE_UP) // marker stays
         }
     }.getOrNull()
 
@@ -2001,7 +2012,7 @@ object AdbShell {
             }
             // No bound while the watch is continuous: a gap or an unseen change sets "change seen" instead, and nothing lets go silently.
             renewMarker(context, marker)
-            return RecoverStep(if (stateChanged) "an interrupted Wireless debugging toggle: the switch reads $wdState; kept until it can be read${if (wdState == WdState.UNKNOWN) ", the user is asked to check" else ""}" else null)
+            return RecoverStep(if (stateChanged) SafeLine.of(if (wdState == WdState.UNKNOWN) KeepAliveLines.JT_UNREADABLE_ASK else KeepAliveLines.JT_UNREADABLE, Arg.code(wdState)) else null)
         }
         var wrote = false
         val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
@@ -2012,7 +2023,7 @@ object AdbShell {
                 renewMarker(context, marker)
                 val first = marker.lastUnreadableState() != "NO_WIFI"
                 marker.noteUnreadableState("NO_WIFI")
-                return RecoverStep(if (first) "an interrupted Wireless debugging toggle: no Wi-Fi, so nothing is written; the marker is kept until Wi-Fi is back" else null)
+                return RecoverStep(if (first) SafeLine.of(KeepAliveLines.JT_NO_WIFI) else null)
             }
             // A call is no reason to leave it off: the app's own write is allowed through one (it undoes our own off).
             val result = restoreOnAppFirst(context, marker) // null: the user switched it off just now, so it is only restored below
@@ -2026,9 +2037,12 @@ object AdbShell {
         prefs.setWirelessDebuggingEnabledByUs(prior)
         marker.clear()
         return RecoverStep(
-            if (stale) "an interrupted Wireless debugging toggle: marker stale, switch left as the user has it (read=$raw, age=${age}ms, ownership put back to $prior${if (!prior) ", kept as the user's until the switch next changes" else ""})"
-            else if (wrote) "an interrupted Wireless debugging toggle: switched back on ($action; read=$raw, ownership put back to $prior)"
-            else "an interrupted Wireless debugging toggle: nothing written, left as the user has it ($action; read=$raw, userOff=$userOff, ownership put back to $prior)",
+            if (stale) SafeLine.of(
+                if (prior) KeepAliveLines.JT_STALE else KeepAliveLines.JT_STALE_USERS,
+                KeepAliveJoinWords.nullable(raw), KeepAliveJoinWords.nullableMs(age), Arg.flag(prior),
+            )
+            else if (wrote) SafeLine.of(KeepAliveLines.JT_SWITCHED_ON, Arg.code(action), KeepAliveJoinWords.nullable(raw), Arg.flag(prior))
+            else SafeLine.of(KeepAliveLines.JT_LEFT, Arg.code(action), KeepAliveJoinWords.nullable(raw), Arg.flag(userOff), Arg.flag(prior)),
             wroteOn = wrote,
         )
     }

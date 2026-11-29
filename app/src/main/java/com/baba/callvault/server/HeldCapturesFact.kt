@@ -7,6 +7,10 @@
  */
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines
+
 /**
  * What the recorder still holds, as its own books say (BabApps #414): the captures registered for an in-place release
  * ([StrayCaptureRegistry]), whether the daemon still holds a handoff record, and how many captures the open/close ledger
@@ -24,6 +28,9 @@ internal data class HeldCapturesFact(val registry: Int, val handoff: Boolean, va
 
     /** One readable fragment for the always-on log. */
     fun describe(): String = "$strayCount (registry $registry, held handoff record $handoff, audit ledger $audit)"
+
+    /** [describe] as a typed fragment (BabApps #484 R3B): the same words, from the typed fields. */
+    fun line(): SafeLine = SafeLine.of(MicHealLines.HC_FACT, Arg.count(strayCount), Arg.count(registry), Arg.flag(handoff), Arg.count(audit))
 
     companion object {
         const val DUMP_KEY = "held_captures"

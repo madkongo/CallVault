@@ -88,11 +88,13 @@ class MicOpAutoHealStrayCaptureTest {
     fun a_registered_capture_with_no_op_is_released_in_place_and_the_inputs_are_logged() {
         registry = 1
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         verify(exactly = 1) { service.releaseStrayCaptures() }
         verify(exactly = 0) { service.respawnSuccessor(any(), any()) }
         val log = log()
+        assertTrue(log, log.contains("mic heal: after the carrier recording: 0 recorder microphone op(s) running, registered capture(s) in the recorder: 1 (registry 1"))
+        assertTrue(log, log.contains("-> RELEASE_STRAY"))
         assertTrue(log, log.contains("mic heal:") && log.contains("0 recorder microphone op(s)"))
         assertTrue(log, log.contains("registered capture(s) in the recorder: 1"))
         assertTrue(log, log.contains("app handoff proxy held=false"))
@@ -104,7 +106,7 @@ class MicOpAutoHealStrayCaptureTest {
     fun a_held_handoff_record_in_the_recorder_counts_too() {
         handoffHeld = true
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         verify(exactly = 1) { service.releaseStrayCaptures() }
         assertTrue(log(), log().contains("captures released (RELEASE_IN_PLACE)"))
@@ -114,7 +116,7 @@ class MicOpAutoHealStrayCaptureTest {
     fun the_apps_own_handoff_proxy_with_no_op_is_released_through_the_real_receiver() {
         HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         assertFalse("the proxy is dropped", HandoffReceiver.holdsCapture())
         assertTrue(log(), log().contains("app handoff proxy held=true"))
@@ -123,7 +125,7 @@ class MicOpAutoHealStrayCaptureTest {
 
     @Test
     fun nothing_registered_and_no_op_does_nothing() {
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         verify(exactly = 0) { service.releaseStrayCaptures() }
         assertTrue(log(), log().contains("NOTHING_HELD"))
@@ -133,7 +135,7 @@ class MicOpAutoHealStrayCaptureTest {
     fun a_recorder_that_cannot_report_its_captures_is_logged_as_unknown_and_left_alone() {
         every { service.diagnosticDump(HeldCapturesFact.DUMP_KEY, null) } returns null
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         verify(exactly = 0) { service.releaseStrayCaptures() }
         assertTrue(log(), log().contains("registered capture(s) in the recorder: unknown"))
@@ -144,7 +146,7 @@ class MicOpAutoHealStrayCaptureTest {
         registry = 1
         SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, Notification())
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         verify(exactly = 0) { service.releaseStrayCaptures() }
         assertTrue(log(), log().contains("CALL_ACTIVE"))
@@ -155,7 +157,7 @@ class MicOpAutoHealStrayCaptureTest {
         registry = 1
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         verify(exactly = 0) { service.releaseStrayCaptures() }
         assertTrue(log(), log().contains("could not read the microphone app-op; leaving it"))
@@ -166,7 +168,7 @@ class MicOpAutoHealStrayCaptureTest {
         registry = 1
         releaseWorks = false
 
-        repeat(3) { MicOpAutoHeal.checkAndHeal(context, "call end ${it + 1}") }
+        repeat(3) { MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING) }
 
         verify(exactly = 3) { service.releaseStrayCaptures() }
         verify(exactly = 0) { service.respawnSuccessor(any(), any()) }
@@ -182,7 +184,7 @@ class MicOpAutoHealStrayCaptureTest {
         registry = 1
         releaseWorks = false
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         assertTrue(log(), log().contains("keeping the check pending"))
     }
@@ -193,7 +195,7 @@ class MicOpAutoHealStrayCaptureTest {
         releaseWorks = false
         com.baba.callvault.data.AppPreferences(context).setMicHealProblem("OTHER_SHELL_PROCESS:1")
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         org.junit.Assert.assertEquals("OTHER_SHELL_PROCESS:1", com.baba.callvault.data.AppPreferences(context).getMicHealProblem())
     }
@@ -202,7 +204,7 @@ class MicOpAutoHealStrayCaptureTest {
     fun the_start_line_says_the_recorder_is_never_restarted_for_a_leftover_capture() {
         registry = 1
 
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         val log = log()
         assertTrue(log, log.contains("never restarted for it"))
@@ -213,7 +215,7 @@ class MicOpAutoHealStrayCaptureTest {
     fun a_stray_that_stays_is_not_rechecked_by_a_trigger_within_fifteen_minutes() {
         registry = 1
         releaseWorks = false
-        MicOpAutoHeal.checkAndHeal(context, "the test call")
+        MicOpAutoHeal.checkAndHeal(context, CheckAfter.CARRIER_RECORDING)
 
         MicOpAutoHeal.onWayBackMayHaveAppeared(context, MicOpHealPolicy.Trigger.SCREEN_ON)
         Thread.sleep(1_500)

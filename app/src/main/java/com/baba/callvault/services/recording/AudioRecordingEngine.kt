@@ -1189,10 +1189,10 @@ class AudioRecordingEngine {
     }
 
     /** The three start paths the bring-up and the admit line name, as the lines have always printed them. */
-    private enum class StartPath(val label: String, val word: CallLines) {
-        APP_CALL_MIX("app-call mix", CallLines.ENG_PATH_APP_CALL_MIX),
-        DAEMON("daemon", CallLines.ENG_PATH_DAEMON),
-        HANDOFF("handoff", CallLines.ENG_PATH_HANDOFF),
+    private enum class StartPath(val label: String, val word: CallLines, val settleTrigger: SettleTrigger, val settleTriggerAfterWaiting: SettleTrigger) {
+        APP_CALL_MIX("app-call mix", CallLines.ENG_PATH_APP_CALL_MIX, SettleTrigger.CALL_START_APP_CALL_MIX, SettleTrigger.CALL_START_APP_CALL_MIX_AFTER_WAITING),
+        DAEMON("daemon", CallLines.ENG_PATH_DAEMON, SettleTrigger.CALL_START_DAEMON, SettleTrigger.CALL_START_DAEMON_AFTER_WAITING),
+        HANDOFF("handoff", CallLines.ENG_PATH_HANDOFF, SettleTrigger.CALL_START_HANDOFF, SettleTrigger.CALL_START_HANDOFF_AFTER_WAITING),
         ;
 
         /** Prints as its label, so the recorder-session label `call start, app-call mix` keeps its bytes. */
@@ -1732,7 +1732,7 @@ class AudioRecordingEngine {
     private fun admitStart(context: Context, startPath: StartPath): Boolean {
         val startWord: Arg = CallWords.word(startPath.word)
         val t0 = android.os.SystemClock.elapsedRealtime()
-        var outcome = OrphanRecorderSession.resolve(context, "call start, $startPath", exclude = stagingFile)
+        var outcome = OrphanRecorderSession.resolve(context, startPath.settleTrigger, exclude = stagingFile)
         var verdict = startVerdict(outcome)
         if (verdict == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER) {
             // C1: the app call this phone call interrupted is being stopped on another thread. The phone call must
@@ -1742,7 +1742,7 @@ class AudioRecordingEngine {
                 context,
                 SafeLine.of(CallLines.ENG_START_WAITED, startWord, Arg.ms(android.os.SystemClock.elapsedRealtime() - t0), Arg.flag(freed)),
             )
-            outcome = OrphanRecorderSession.resolve(context, "call start, $startPath, after waiting", exclude = stagingFile)
+            outcome = OrphanRecorderSession.resolve(context, startPath.settleTriggerAfterWaiting, exclude = stagingFile)
             verdict = startVerdict(outcome).takeUnless { it == OrphanSessionPolicy.StartVerdict.WAIT_FOR_OWNER }
                 ?: OrphanSessionPolicy.StartVerdict.FAIL_BUSY
         }

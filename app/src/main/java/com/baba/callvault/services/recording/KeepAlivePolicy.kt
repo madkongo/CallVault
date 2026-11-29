@@ -9,6 +9,9 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.data.PrivilegedMode
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 
 /**
  * When [DaemonKeepAliveService] runs, and what it may do.
@@ -50,6 +53,8 @@ object KeepAlivePolicy {
 
     data class Decision(
         val run: Boolean,
+        val mode: PrivilegedMode,
+        val appCalls: Boolean,
         val role: Role,
         val mayUseAdb: Boolean,
         val adbActions: Set<AdbAction>,
@@ -64,6 +69,8 @@ object KeepAlivePolicy {
         }
         return Decision(
             run = true,
+            mode = mode,
+            appCalls = voipEnabled,
             role = role,
             mayUseAdb = mayUseAdb(mode),
             adbActions = allowedAdbActions(mode),
@@ -93,10 +100,17 @@ object KeepAlivePolicy {
 class KeepAliveDecisionLog {
     private var last: String? = null
 
+    /** The line is built from the typed fields; [KeepAlivePolicy.Decision.reason] is only the key that tells one decision from the next. */
     @Synchronized
-    fun lineIfChanged(decision: KeepAlivePolicy.Decision): String? {
+    fun lineIfChanged(decision: KeepAlivePolicy.Decision): SafeLine? {
         if (decision.reason == last) return null
         last = decision.reason
-        return "keep-alive runs: ${decision.reason}"
+        return SafeLine.of(
+            when (decision.role) {
+                KeepAlivePolicy.Role.DAEMON_WATCHDOG -> KeepAliveLines.DEC_DAEMON
+                KeepAlivePolicy.Role.SHIZUKU_ANCHOR -> KeepAliveLines.DEC_ANCHOR
+            },
+            Arg.code(decision.mode), Arg.flag(decision.appCalls), Arg.code(decision.role),
+        )
     }
 }

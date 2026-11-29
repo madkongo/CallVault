@@ -53,7 +53,7 @@ internal interface WdChangeHost {
     var lastWirelessDebuggingOnAtMs: Long
     val lastWifiLostAtMs: Long
     fun usesAdb(): Boolean
-    fun endBackoff(why: String)
+    fun endBackoff(why: BackoffEnd)
     fun syncShellUsbRead()
     fun postToMain(work: () -> Unit)
     fun updateNotification(ready: Boolean)
