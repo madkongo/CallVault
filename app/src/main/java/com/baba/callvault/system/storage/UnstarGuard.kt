@@ -18,6 +18,7 @@ import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.UnstarRisk.Kind
 import com.baba.callvault.ui.common.RecordingLabel
+import com.baba.callvault.ui.common.RecordingWhen
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -59,6 +60,7 @@ object UnstarGuard {
     data class Ask(
         val displayName: String,
         val label: String,
+        val startedAtMillis: Long?,
         val verdict: UnstarRisk.Verdict,
         val hour: Int,
         val minute: Int,
@@ -102,7 +104,7 @@ object UnstarGuard {
                 env.record(SafeLine.of(RescueLines.UNSTAR_ASKED, Arg.code(verdict.kind)))
                 val hour = env.cleanupHour()
                 val minute = env.cleanupMinute()
-                return Ask(subject.displayName, subject.label, verdict, hour, minute, RetentionScheduler.nextRunMillis(env.now(), hour, minute))
+                return Ask(subject.displayName, subject.label, RecordingWhen.millisOf(subject.startedAtMillis, subject.lastModified), verdict, hour, minute, RetentionScheduler.nextRunMillis(env.now(), hour, minute))
             } finally {
                 inFlight.remove(subject.displayName)
             }
@@ -190,7 +192,7 @@ object UnstarGuard {
 
     private fun subjectOf(item: RecordingItem) = Subject(
         displayName = item.displayName,
-        label = listOfNotNull(RecordingLabel.of(item) ?: RecordingLabel.forName(item.displayName), item.displayDate).joinToString(", "),
+        label = RecordingLabel.of(item) ?: RecordingLabel.forName(item.displayName),
         startedAtMillis = item.startedAtMillis,
         lastModified = item.lastModified,
     )

@@ -252,8 +252,8 @@ internal fun libraryRowTitle(item: RecordingItem?, cached: RecordingLabelEntry?,
         ?: RecordingLabel.forName(displayName)
 
 /** The date line under a library row, from the list if it is there, else from what was last known. */
-internal fun libraryRowSubtitle(item: RecordingItem?, cached: RecordingLabelEntry?): String? =
-    item?.displayDate ?: cached?.subtitle
+internal fun libraryRowSubtitle(context: android.content.Context, item: RecordingItem?, cached: RecordingLabelEntry?): String? =
+    item?.let { com.baba.callvault.ui.common.RecordingWhen.label(context, it) } ?: cached?.subtitle
 
 /**
  * The trailing slot's size, fixed rather than wrapped.

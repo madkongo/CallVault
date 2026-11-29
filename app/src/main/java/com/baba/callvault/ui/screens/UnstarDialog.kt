@@ -24,6 +24,7 @@ import com.baba.callvault.system.storage.UnstarRisk
 import com.baba.callvault.system.storage.UnstarWording
 import com.baba.callvault.system.storage.UnstarWhen
 import com.baba.callvault.ui.common.BidiText
+import com.baba.callvault.ui.common.RecordingWhen
 import java.util.Date
 
 /**
@@ -82,7 +83,7 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Which recording, as the list shows it (contact or number, date).
-                Text(ask.label, style = MaterialTheme.typography.titleSmall)
+                Text(listOfNotNull(ask.label, ask.startedAtMillis?.let { RecordingWhen.label(LocalContext.current, it) }).joinToString(", "), style = MaterialTheme.typography.titleSmall)
                 ageLine?.let { Text(it) }
                 Text(body)
                 if (parts.mayBeOnlyCopy && past != null) Text(stringResource(R.string.unstar_only_copy))

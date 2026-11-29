@@ -277,7 +277,7 @@ private fun MergeRow(
         }
         Spacer(Modifier.size(10.dp))
         Text(
-            text = item.displayDate ?: item.displayName,
+            text = RecordingWhen.label(androidx.compose.ui.platform.LocalContext.current, item) ?: item.displayName,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f)
         )

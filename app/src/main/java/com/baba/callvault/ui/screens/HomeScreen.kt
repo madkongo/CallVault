@@ -2051,7 +2051,7 @@ fun HomeScreen(
         val headerSubtitle = row?.let { r ->
             listOfNotNull(
                 r.number?.takeIf { it.isNotBlank() && r.contactName != null },
-                r.displayDate,
+                com.baba.callvault.ui.common.RecordingWhen.label(context, r),
             ).joinToString(" · ").ifBlank { null }
         }
 
@@ -2092,7 +2092,7 @@ fun HomeScreen(
             val (before, after) = TranscriptNeighbours.around(readingOrder, displayName)
             fun describe(name: String?): TranscriptNeighbour? = name?.let { n ->
                 val r = libraryRecordings.firstOrNull { it.displayName == n }
-                TranscriptNeighbour(n, RecordingLabel.of(r) ?: RecordingLabel.forName(n), r?.displayDate)
+                TranscriptNeighbour(n, RecordingLabel.of(r) ?: RecordingLabel.forName(n), r?.let { com.baba.callvault.ui.common.RecordingWhen.label(context, it) })
             }
             describe(before) to describe(after)
         }
