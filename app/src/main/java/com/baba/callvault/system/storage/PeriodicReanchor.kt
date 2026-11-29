@@ -56,16 +56,4 @@ object PeriodicReanchor {
         workManager.enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, build(delayToAnchorMillis))
         return Reanchored(driftMin, delayToAnchorMillis / 60_000)
     }
-
-    /** [reanchor], as the journal line (RetentionScheduler's form, until its batch moves it). Null when nothing was drifted. */
-    fun reanchorIfDrifted(
-        workManager: WorkManager,
-        info: WorkInfo,
-        workName: String,
-        delayToAnchorMillis: Long,
-        now: Long = System.currentTimeMillis(),
-        build: (delayMillis: Long) -> PeriodicWorkRequest,
-    ): String? = reanchor(workManager, info, workName, delayToAnchorMillis, now, build)?.let {
-        "scheduler: next run was ${it.driftMin} min from the chosen time (WorkManager dates each period from the end of the last run) → re-anchored, next run in ${it.nextInMin} min"
-    }
 }

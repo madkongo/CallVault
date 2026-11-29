@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
+
 /**
  * One look at the recording folder, as [RecordingFolderCheck] measured it.
  *
@@ -16,7 +18,7 @@ package com.baba.callvault.system.storage
  * @param cloud    the folder is served by a cloud provider (Drive, OneDrive, Dropbox): offline it cannot answer, so
  *                 only a missing grant ever counts as gone (see [FolderCheckPolicy]).
  */
-data class FolderReading(val uri: String?, val kind: Kind, val evidence: String, val cloud: Boolean = false) {
+data class FolderReading(val uri: String?, val kind: Kind, val evidence: SafeLine, val cloud: Boolean = false) {
     enum class Kind {
         /** The provider says the folder exists and can be written. */
         OK,

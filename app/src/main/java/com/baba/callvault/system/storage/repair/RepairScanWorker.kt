@@ -6,10 +6,9 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.system.storage.RescueLog
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -22,6 +21,9 @@ import com.baba.callvault.data.recordings.db.RepairPendingEntry
 import com.baba.callvault.data.recordings.db.RepairScanStateEntry
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import com.baba.callvault.utils.runCatchingSuspend
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +41,7 @@ class RepairScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val db = RecordingDatabase.get(context)
         val dao = db.repairDao()
         val state = runCatchingSuspend { dao.scanState() }.getOrElse {
-            CallEndLog.record(context, "scan: the scan's state could not be read; tried at the next start")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_SCAN_STATE_UNREADABLE))
             return@withContext Result.success()
         }
         if (state?.completedAt == null) scan(context, db, state)
@@ -51,14 +53,14 @@ class RepairScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
     private suspend fun scan(context: Context, db: RecordingDatabase, state: RepairScanStateEntry?) {
         val dao = db.repairDao()
         val rows = RecordingCatalog.allOrNull(context) ?: run {
-            CallEndLog.record(context, "scan: the catalog could not be read; tried at the next start")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_SCAN_CATALOG_UNREADABLE))
             return
         }
         val parts = runCatchingSuspend { db.mergePartDao().allMergedNames().toSet() + db.mergePartDao().allPartNames() }.getOrNull()
         val superseded = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context)
         val queued = runCatchingSuspend { dao.allPending().map { it.originalName }.toSet() }.getOrNull()
         if (parts == null || superseded == null || queued == null) {
-            CallEndLog.record(context, "scan: the merge, superseded or queue state could not be read; nothing scanned, tried at the next start")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_SCAN_QUEUE_UNREADABLE))
             return
         }
         val report = RepairScan.run(rows, parts, superseded, queued, CaptureClock::elapsedMs, startAfter = state?.cursor) { row ->
@@ -75,12 +77,20 @@ class RepairScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         }
         val unqueued = unqueuedRows.size
         val next = RepairScan.nextState(state, report, unqueuedRows, now)
-        CallEndLog.record(
+        RescueLog.record(
             context,
-            report.line() + " queued=$queuedNow not_queued=$unqueued resumed=${state?.cursor != null} " +
-                if (next.completedAt != null) "done" else if (next.cursor != null) "continues_next_start" else "new_pass_next_start",
+            SafeLine.of(
+                RepairLines.RP_SCAN_RESULT, Arg.line(report.line()), Arg.count(queuedNow), Arg.count(unqueued), Arg.flag(state?.cursor != null),
+                RepairLog.word(
+                    when {
+                        next.completedAt != null -> RepairLines.RP_SCAN_DONE
+                        next.cursor != null -> RepairLines.RP_SCAN_CONTINUES
+                        else -> RepairLines.RP_SCAN_NEW_PASS
+                    },
+                ),
+            ),
         )
-        RepairScan.skippedLine(next)?.let { CallEndLog.record(context, it) }
+        RepairScan.skippedLine(next)?.let { RescueLog.record(context, it) }
         runCatchingSuspend { dao.setScanState(next) }
             .onFailure { AppLogger.w(TAG, "Could not store the scan's state: ${it.javaClass.simpleName}") }
     }

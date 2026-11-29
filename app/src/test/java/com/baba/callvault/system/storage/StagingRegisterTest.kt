@@ -112,7 +112,7 @@ class StagingRegisterTest {
         val reg = StagingRegister(f)
         reg.put(row("p1"), durable = true)
         val lines = ArrayList<String>()
-        StagingRegister.onBroken = { lines += it }
+        StagingRegister.onBroken = { lines += it.render() }
         var now = 1_000_000L
         StagingRegister.clock = { now }
         StagingRegister.readForTest = { throw java.io.IOException("unreadable") }

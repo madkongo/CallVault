@@ -1,5 +1,6 @@
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -41,7 +42,7 @@ class UnstarGuardCoreTest {
             removed += displayName
             events += "REMOVED"
         }
-        override fun record(line: String) { events += line }
+        override fun record(line: SafeLine) { events += line.render() }
         override fun debug(message: String) {}
     }
 

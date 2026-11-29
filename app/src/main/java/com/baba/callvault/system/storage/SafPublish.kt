@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -19,7 +17,9 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.RandomAccessFile
@@ -63,7 +63,7 @@ object SafPublish {
     fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "${caller.name}:$publishId:$op"
 
     /** The folder adapter for one tree and one publish, writing [src]. */
-    class TreeSaf @LegacyAlwaysOnLine constructor(
+    class TreeSaf(
         private val context: Context,
         private val tree: Uri,
         private val src: File,
@@ -73,7 +73,7 @@ object SafPublish {
         private val deadlineElapsedMs: Long? = null,
         /** G02-E's debug fault REPAIR_CRASH_MID_COPY: kill the process half-way through the copy. */
         private val crashMidCopy: Boolean = false,
-        private val log: (String) -> Unit = {},
+        private val log: (SafeLine) -> Unit = {},
     ) : StagedPublish.Saf {
         private val folderId: String = runCatching { DocumentsContract.getDocumentId(tree) }
             .getOrElse { DocumentsContract.getTreeDocumentId(tree) }
@@ -81,18 +81,22 @@ object SafPublish {
         /** ExternalStorageProvider ids are `<root>:<path>`; a child is the parent's id plus `/name`. */
         override val pathIds: Boolean = tree.authority == EXTERNAL_STORAGE && folderId.contains(':')
 
-        @LegacyAlwaysOnLine
-        private fun <T : Any> bounded(op: String, capMs: Long, work: () -> T?): T? {
+        /** The seven folder calls, by the name each has always had in the always-on line. */
+        private enum class FolderOp { create, delete, key, list, query, rename, write }
+
+        private fun <T : Any> bounded(op: FolderOp, capMs: Long, work: () -> T?): T? {
             val left = deadlineElapsedMs?.let { it - android.os.SystemClock.elapsedRealtime() } ?: Long.MAX_VALUE
             val cap = minOf(capMs, left)
             if (cap <= 0L) throw StagedPublish.Unknown("$op: no time left")
             // Round 3 (general L3): slots unique per publish defeat "one stuck thread per name", so cap the provider calls still
             // running process-wide; over the cap a new call is UNKNOWN at once, with no new thread.
             if (BoundedCall.runningCount(BoundedName.PUBLISH_FOLDER_STEP) >= MAX_RUNNING_CALLS) {
-                log("publish: $MAX_RUNNING_CALLS folder calls are still running; this one was not started")
+                log(SafeLine.of(RescueLines.PUBLISH_CALLS_RUNNING, Arg.count(MAX_RUNNING_CALLS)))
                 throw StagedPublish.CapReached("$op: too many folder calls still running")
             }
-            return when (val r = BoundedCall.run(BoundedName.PUBLISH_FOLDER_STEP, cap, { log("publish: folder step $op did not answer") }, slot = slot(caller, publishId, op)) { work() }) {
+            return when (val r = BoundedCall.run(
+                BoundedName.PUBLISH_FOLDER_STEP, cap, { log(SafeLine.of(RescueLines.PUBLISH_STEP_NO_ANSWER, Arg.code(op))) }, slot = slot(caller, publishId, op.name),
+            ) { work() }) {
                 is BoundedResult.Done -> r.value
                 BoundedResult.NoValue -> null
                 is BoundedResult.Threw -> throw r.error
@@ -100,12 +104,12 @@ object SafPublish {
             }
         }
 
-        override fun create(name: String, mime: String): String? = bounded("create", CREATE_CAP_MS) {
+        override fun create(name: String, mime: String): String? = bounded(FolderOp.create, CREATE_CAP_MS) {
             DocumentsContract.createDocument(context.contentResolver, parentUri(), mime, name)?.toString()
         }
 
         override fun write(uri: String): StagedPublish.Write =
-            bounded("write", writeCapMs(src.length())) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
+            bounded(FolderOp.write, writeCapMs(src.length())) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
 
         override fun writeRunning(publishId: String): Boolean =
             StagingRegister.Caller.entries.any { BoundedCall.isRunning(BoundedName.PUBLISH_FOLDER_STEP, slot(it, publishId, "write")) }
@@ -113,13 +117,13 @@ object SafPublish {
         override fun createRunning(publishId: String): Boolean =
             StagingRegister.Caller.entries.any { BoundedCall.isRunning(BoundedName.PUBLISH_FOLDER_STEP, slot(it, publishId, "create")) }
 
-        override fun rename(uri: String, name: String): String? = bounded("rename", META_CAP_MS) {
+        override fun rename(uri: String, name: String): String? = bounded(FolderOp.rename, META_CAP_MS) {
             DocumentsContract.renameDocument(context.contentResolver, Uri.parse(uri), name)?.toString()
         }
 
-        override fun query(uri: String): StagedPublish.Doc? = bounded("query", META_CAP_MS) { queryDoc(context, uri) ?: GONE }?.takeIf { it !== GONE }
+        override fun query(uri: String): StagedPublish.Doc? = bounded(FolderOp.query, META_CAP_MS) { queryDoc(context, uri) ?: GONE }?.takeIf { it !== GONE }
 
-        override fun contentKey(uri: String, size: Long): String? = bounded("key", META_CAP_MS) {
+        override fun contentKey(uri: String, size: Long): String? = bounded(FolderOp.key, META_CAP_MS) {
             FileFingerprint.of(context, Uri.parse(uri), size, 0L)?.contentKey()
         }
 
@@ -133,7 +137,7 @@ object SafPublish {
             }
             // Kotlin L3: ONE direct children query per publish (never findFile per child); a failure, an error or a still-loading
             // provider is UNKNOWN, never "not found".
-            val names = listing ?: (bounded("list", META_CAP_MS) { listNames() } ?: throw StagedPublish.Unknown("list: no answer"))
+            val names = listing ?: (bounded(FolderOp.list, META_CAP_MS) { listNames() } ?: throw StagedPublish.Unknown("list: no answer"))
                 .also { listing = it }
             return names[name]
         }
@@ -152,7 +156,7 @@ object SafPublish {
             }
         }
 
-        override fun delete(uri: String): Boolean = bounded("delete", META_CAP_MS) {
+        override fun delete(uri: String): Boolean = bounded(FolderOp.delete, META_CAP_MS) {
             DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri))
         } == true
 
@@ -247,7 +251,7 @@ object SafPublish {
         val owner = publishId ?: resume?.publishId ?: java.util.UUID.randomUUID().toString()
         // Round 3 (M1): a FRESH id per attempt keys the register row and the slots; the owner stays the token's and repair's key.
         val id = java.util.UUID.randomUUID().toString()
-        val line = { s: String -> CallEndLog.record(context, s) }
+        val line = { s: SafeLine -> CallEndLog.record(context, s) }
         val faults = DebugFaults.current()
         val saf = safForTest ?: TreeSaf(context, folderUri, src, caller, id, shouldStop, deadlineElapsedMs, crashMidCopy, line)
         StagedPublish(saf, reg(context, durable), line) { faults.has(DebugFaults.Fault.G16_CRASH_AFTER_RENAME) }.publish(

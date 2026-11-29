@@ -1,5 +1,6 @@
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.WaitingNote
 import com.baba.callvault.system.storage.repair.CutOffRepairRunner.Run
@@ -68,7 +69,7 @@ class CutOffRepairRunnerTest {
         override fun notice(kind: CutOffRepairRunner.Notice) { notices += kind }
         override fun stopped() = stopped
         override fun newId() = "id${repaired.size}"
-        override fun record(line: String) { lines += line }
+        override fun record(line: SafeLine) { lines += line.render() }
         override fun kickPublisher() { kicks++ }
         var failDeletes = 0
         var failStates = 0

@@ -1,6 +1,5 @@
 # G12-B r3: always-on sink arguments the allowlist cannot prove hold no person, one per site (file TAB expression).
 # Ratchet: a fixed site leaves this file; nothing is ever added. BabApps #484 sweeps it to 0.
-data/recordings/AudioImport.kt	displayName
 data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${it.javaClass.simpleName} (files=${files.size}, chars=${files.sumOf { (_, c) -> c.length }})"
 integrations/adb/TransportTimeline.kt	deathLine( label = label, adbd = AdbShell.adbdDescribedForReport(), usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"), usbState = AdbShell.systemPropertyForReport("sys.usb.state"), )
 server/RecorderBinderProvider.kt	it
@@ -25,12 +24,8 @@ services/recording/AppCallMissWatch.kt	line(Decision(Verdict.ENDED_BEFORE_HAND_O
 services/recording/AudioRecordingEngine.kt	"carrier wait: ended with nothing recorded after ${outcome.waitedMs / 1000} s, ${outcome.attempts} attempts (${outcome.reason})"
 services/recording/AudioRecordingEngine.kt	"carrier wait: not entered (${outcome.reason}); the call ends as before"
 services/recording/AudioRecordingEngine.kt	"fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" + "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged"
-services/recording/AudioRecordingEngine.kt	fileName
 services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	it
-services/recording/AudioRecordingEngine.kt	mime
-services/recording/AudioRecordingEngine.kt	name
-services/recording/AudioRecordingEngine.kt	why
 services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: Wi-Fi is up but there is still no connect service ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle " + "(wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} wifi=${WifiState.of(applicationContext)} " + "no-service streak=${ConnectServiceBackoff.shared.streak()}; connect: ${ConnectPortFinder.lastOutcome})"
 services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: the recorder is up ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle (connect: ${ConnectPortFinder.lastOutcome})"
 services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason"
@@ -117,9 +112,6 @@ services/recording/OrphanRecorderSession.kt	env
 services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
-services/recording/RecordingForegroundService.kt	mimeType
-services/recording/RecordingForegroundService.kt	mimeType
-services/recording/RecordingForegroundService.kt	mimeType
 services/recording/ShizukuDownDiagnosis.kt	line
 services/recording/ShizukuWifiApproval.kt	line
 services/recording/VoipCallDetector.kt	admitted
@@ -128,15 +120,9 @@ services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogEnd(name, size,
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogStart(name, size)
 services/recording/VoipRecordingCoordinator.kt	action.pkg
 services/recording/VoipRecordingCoordinator.kt	action.pkg
-services/recording/VoipRecordingCoordinator.kt	fileName
-services/recording/VoipRecordingCoordinator.kt	mime
-services/recording/VoipRecordingCoordinator.kt	mime
-services/recording/VoipRecordingCoordinator.kt	mime
 services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
-services/recording/VoipRecordingCoordinator.kt	outName
-services/recording/VoipRecordingCoordinator.kt	why
 services/recording/VoipStartRun.kt	step.trigger
 services/recording/WdChangeHandler.kt	"${l.text}; evidence ${WdEvidence.describe(evidence)}"
 services/recording/WdChangeHandler.kt	"Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown"
@@ -163,90 +149,9 @@ system/interop/SidecarMarks.kt	"text sidecar marks: check not queued ($failureCl
 system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: device pass, $failed file(s) not brought in line; retried"
 system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (device=$local drive=$remote); kept"
 system/phone/PhoneProfileReport.kt	it
-system/storage/CallGuard.kt	"checks wait for the call to end ($trigger; audio mode $mode, phone call $carrierCall)"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue job started (standby bucket $bucket)"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(file.name)} holds no audio (${file.length()} bytes, under ${CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES}); removed, not published"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(fileName)} matches no call in the call log" + (if (appCall) " (an app call never does)" else "") + if (completeCall) "; saved in full, so the status card gets no update for it yet" else ""
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: a stopped recording still looks busy after ${attempt + 1} re-checks; the ordinary quiet-wait rescue takes over"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: files have waited for a call to end for over an hour; checking every ${CutOffRescuePolicy.BUSY_BACKOFF_DELAY_MS / 60_000} min until the next call ends"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: no call-log entry for ${CallEndLog.safeName(name)} after $attempt re-checks; giving up"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: the call of ${CallEndLog.safeName(name)} showed in the call log on re-check $attempt; marked observed"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: the file queued for an instant rescue (${CallEndLog.safeName(File(requestedPath).name)}) is no longer staged; " + "another run published it, or it is gone"
-system/storage/CutOffRescueWorker.kt	"cut-off rescue: the stopped recording ${CallEndLog.safeName(file.name)} is deferred " + when { owned -> "because a live recording here owns it" callActive -> "because a call is up" else -> "until it has been quiet ${CutOffRescuePolicy.CONFIRMED_QUIET_MS / 1000} s (quiet ${ageMs / 1000} s so far)" }
-system/storage/CutOffRescueWorker.kt	"temp sweep: removed ${r.mergeStageDeleted} merge temp(s) from staging and ${r.mergeTempDeleted} merge download(s) " + "from cache (${r.bytesFreed} bytes); ${r.noteLessStagedCount} staged recording(s) with no note kept " + "(${r.noteLessStagedBytes} bytes)"
-system/storage/CutOffRescueWorker.kt	CutOffRescuePolicy.stagedFileLine(CallEndLog.safeName(file.name), file.length(), sweepNow - file.lastModified(), StagingNote.fileFor(file).exists())
-system/storage/CutOffRescueWorker.kt	fileName
-system/storage/CutOffRescueWorker.kt	fileName
-system/storage/CutOffRescueWorker.kt	it
-system/storage/CutOffRescueWorker.kt	note.mimeType
-system/storage/CutOffRescueWorker.kt	note.mimeType
-system/storage/CutOffRescueWorker.kt	report.line
 system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
-system/storage/DriveCopyHandler.kt	r.name
-system/storage/FolderProtection.kt	"alert ($why): waiting $count calls, $bytes bytes -> " + if (notice is FolderNotice.Post) (if (shown) "shown" else "NOT shown (no notification permission, or posting failed)") else "cleared"
 system/storage/InCallSpaceWatch.kt	line
-system/storage/RecordingFolderCheck.kt	"folder: " + AppLogger.redactForReport(line.replace(Regex("[\\r\\n]+"), " ")) + note
-system/storage/RecordingFolderCheck.kt	line
-system/storage/RescuedDuration.kt	"cut-off rescue: length of ${CallEndLog.safeName(name)} read as $ms ms; not stored, the list will read it later"
-system/storage/RetentionScheduler.kt	"retention: $line"
-system/storage/RetentionScheduler.kt	"retention: sweep re-scheduled (${if (forceReanchor) "time or zone changed" else "settings changed"}) signature=$newSignature, first run in " + "${nextDailyDelayMillis(hour, minute) / 60_000} min"
-system/storage/RetentionSweepWorker.kt	"retention: freeze seen in the last 30 days; foreground " + if (outcome.isSuccess) "on" else "refused (${outcome.exceptionOrNull()?.let { com.baba.callvault.system.diagnostics.CallEndLog.describe(it) }})"
-system/storage/RetentionSweepWorker.kt	"retention: sweep ran (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap, kept for Drive=$keptUnproven)"
-system/storage/RetentionSweepWorker.kt	it
-system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: an existing document reports 0 bytes " + (if (modifiedMs > 0L) "(${(System.currentTimeMillis() - modifiedMs) / 60_000L} min old)" else "(age unknown)") + "; left alone, not settled for certain"
-system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.let(CallEndLog::failureClass)}"
-system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: the empty document was removed; publishing the whole copy ($bytes bytes)"
-system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: the old document filled in meanwhile ($oldSizeNow bytes); kept, the new copy dropped"
-system/storage/SafPublish.kt	op: String
 system/storage/SafPublish.kt	s
-system/storage/SavedCallSteps.kt	report.line(saved, heldIgnored)
-system/storage/SavedCallSteps.kt	saved.name
-system/storage/StagedPublish.kt	"publish: ${s.why}; the private copy is kept for a later try"
-system/storage/StagedPublish.kt	"publish: provider reports ${reported ?: "no type"} after rename"
-system/storage/StagingLeftoverSweep.kt	"publish: finished a staging file left by a killed publish: ${com.baba.callvault.system.diagnostics.CallEndLog.safeName(given)}" + if (row.caller == StagingRegister.Caller.MERGE) " (a merge, catalogued without its merge manifest)" else ""
-system/storage/StagingLeftoverSweep.kt	"temp sweep: a staging document is kept, not proven (caller=${row.caller})"
-system/storage/StagingLeftoverSweep.kt	"temp sweep: a staging document unchanged for 30 days is no longer re-checked; kept (caller=${row.caller})"
-system/storage/UnstarGuard.kt	"unstar: asked (verdict=${verdict.kind})"
-system/storage/UnstarGuard.kt	"unstar: kept starred (verdict=${ask.verdict.kind})"
-system/storage/UnstarGuard.kt	"unstar: unstarred despite warning (verdict=${ask.verdict.kind})"
-system/storage/WaitingPublisher.kt	"waiting call saved into the folder: ${CallEndLog.safeName(name)} size=$bytes bytes" + (failure?.let { "; library entry FAILED: ${CallEndLog.describe(it)}" } ?: "") + (if (removed) "" else "; its private copy could not be removed")
-system/storage/WaitingPublisher.kt	"waiting recording ${CallEndLog.safeName(file.name)} does not play (it was not finished); kept here, not saved to the folder; repair state ${state ?: "not queued"}"
-system/storage/WaitingPublisher.kt	"waiting: recovered a recording with no note: ${CallEndLog.safeName(recovered.name)} fmt=${recovered.format} from=${recovered.source.tag}"
-system/storage/WaitingRecordings.kt	"$kind kept in CallVault until a recording folder is usable: ${CallEndLog.safeName(note.fileName)} " + "size=${file.length()} bytes; waiting now: ${count(context)} calls, ${totalBytes(context)} bytes"
-system/storage/WaitingRecordings.kt	"$kind: ${why ?: "saving into the folder failed"}; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " + "size=${target.length()} bytes" + (if (noteWritten) "" else " (its note could not be written: the staging note is kept, and the publisher leaves an unnamed recording in place, never deleting it)")
-system/storage/WaitingRecordings.kt	"$kind: recording folder not usable ($why); cannot keep it in CallVault either: " + (if (admission == WaitingPolicy.Admission.FULL) "waiting calls reached their ${WaitingPolicy.CAP_BYTES} byte cap" else "the phone has under ${WaitingPolicy.MIN_FREE_BYTES} bytes free") + "; not recorded"
-system/storage/repair/CutOffRepairRunner.kt	"repair: $safe id=$id result=WAIT publish not settled (${published.why}); the raw file is kept, tried again later"
-system/storage/repair/CutOffRepairRunner.kt	"repair: $safe result=FAILED(TOO_SLOW) after ${RepairState.MAX_ATTEMPTS} attempts; the raw file is kept"
-system/storage/repair/CutOffRepairRunner.kt	id
-system/storage/repair/CutOffRepairRunner.kt	line(outcome)
-system/storage/repair/CutOffRepairRunner.kt	line(outcome)
-system/storage/repair/CutOffRepairRunner.kt	line(outcome) + "; it plays as it is, handed to the waiting publisher"
-system/storage/repair/CutOffRepairRunner.kt	line(outcome) + if (byCall) " (a call started)" else if (byBound) " (TIMEOUT: past the ${REPAIR_BOUND_MS / 60_000} min bound)" else " (stopped)"
-system/storage/repair/CutOffRepairRunner.kt	line(outcome) + if (removed) "; it holds no audio, removed" else "; it holds no audio, but could not be removed"
-system/storage/repair/CutOffRepairRunner.kt	line(outcome).replace("result=${outcome.result}", "result=WAIT") + " (the raw changed during the repair)"
-system/storage/repair/CutOffRepairRunner.kt	resumeId
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/OriginalRepairEnv.kt	"repair: ${CallEndLog.safeName(original.originalName)} reading sources: call_log=${match.javaClass.simpleName.lowercase()} " + "name_time=${nameStart != null} mtime=${documentModifiedMs != null} clock_change=$changed"
-system/storage/repair/OriginalRepairRunner.kt	"$line; no audio could be read, the original is kept as it is"
-system/storage/repair/OriginalRepairRunner.kt	"$line; the original is kept as it is, nothing published"
-system/storage/repair/OriginalRepairRunner.kt	"repair: $safe id=$id result=WAIT publish not settled (${published.why}); the original is untouched, tried again later"
-system/storage/repair/OriginalRepairRunner.kt	"repair: $safe result=FAILED(TOO_SLOW) after ${RepairState.MAX_ATTEMPTS} attempts; the original is kept as it is"
-system/storage/repair/OriginalRepairRunner.kt	id
-system/storage/repair/OriginalRepairRunner.kt	line
-system/storage/repair/OriginalRepairRunner.kt	line + if (byCall) " (a call started)" else if (byBound) " (TIMEOUT: past the ${CutOffRepairRunner.REPAIR_BOUND_MS / 60_000} min bound)" else " (stopped)"
-system/storage/repair/OriginalRepairRunner.kt	newId
-system/storage/repair/RepairFolder.kt	"repair: folder step $line"
-system/storage/repair/RepairOriginals.kt	"repair: $safe the user deleted the unplayable original: ${targets.size - (if (keepLocal) 1 else 0) - (if (keepDrive) 1 else 0)} " + "of ${targets.size} copies gone, ${stale.size} no longer tracked at their stored identity; the repaired recording keeps its data"
-system/storage/repair/RepairScanWorker.kt	it
-system/storage/repair/RepairScanWorker.kt	report.line() + " queued=$queuedNow not_queued=$unqueued resumed=${state?.cursor != null} " + if (next.completedAt != null) "done" else if (next.cursor != null) "continues_next_start" else "new_pass_next_start"
-system/storage/repair/UnfinishedRecordings.kt	note.fileName
-system/storage/repair/UnfinishedRecordings.kt	note.mimeType
-system/storage/repair/UnrepairedRecordings.kt	raw
-system/storage/repair/UnrepairedRecordings.kt	raw
-system/storage/repair/UnrepairedRecordings.kt	raw
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
 utils/AppLogger.kt	"$time [$level] $tag: $message"

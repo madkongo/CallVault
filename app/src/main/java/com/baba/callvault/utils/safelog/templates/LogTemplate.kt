@@ -39,6 +39,7 @@ object TemplateRegistry {
         KeepAliveLines::class.java,
         DriveLines::class.java,
         RescueLines::class.java,
+        RepairLines::class.java,
         LibraryLines::class.java,
         MiscLines::class.java,
         WdLines::class.java,

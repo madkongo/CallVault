@@ -80,7 +80,8 @@ import androidx.work.WorkManager
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.data.waveform.WaveformDrawWorker
 import com.baba.callvault.transcription.TranscriptionEngine
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -1104,7 +1105,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 // The recording folder too, now even when its answer is bad (review C98): the list pass below may be
                 // coalesced into one already running, which would skip this look.
-                lookAtFolderIfStale("pull-to-refresh")
+                lookAtFolderIfStale(SafeLine.of(RescueLines.FOLDER_TRIGGER_PULL))
                 withContext(Dispatchers.IO) { DeviceFolderRescan.run(appContext) }
                 refresh()
                 listJob?.join()
@@ -1122,8 +1123,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun onHomeVisible() = lookAtFolderIfStale()
 
-    @LegacyAlwaysOnLine
-    private fun lookAtFolderIfStale(trigger: String = "Home") {
+    private fun lookAtFolderIfStale(trigger: SafeLine = SafeLine.of(RescueLines.FOLDER_TRIGGER_HOME)) {
         HomeFolderLook.onVisible(appContext, trigger) {
             viewModelScope.launch { _uiState.update { it.copy(status = computeStatus()) } }
         }

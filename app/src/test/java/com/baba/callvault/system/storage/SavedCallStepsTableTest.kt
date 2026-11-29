@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -39,7 +40,7 @@ class SavedCallStepsTableTest {
         override fun recordHealth(saved: SavedCallSteps.Saved) = call("health")
         override fun route(uri: Uri, name: String, mimeType: String) = call("route")
         override fun ask(name: String) = call("ask")
-        override fun record(line: String) { lines += line }
+        override fun record(line: SafeLine) { lines += line.render() }
     }
 
     private val name = "20260928_143000.123+0300_in_secret-contact.ogg"

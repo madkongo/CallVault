@@ -9,6 +9,10 @@
 package com.baba.callvault.system.storage.repair
 
 import com.baba.callvault.data.recordings.db.RepairScanStateEntry
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 
 import com.baba.callvault.data.recordings.db.RecordingEntry
 
@@ -44,9 +48,18 @@ object RepairScan {
         /** This run reached the end of the catalog (in name order). */
         val reachedEnd: Boolean get() = stoppedBy == null
         val complete: Boolean get() = stoppedBy == null && skippedUnknown == 0
-        fun line(): String =
-            "scan: checked=$checked broken=${broken.size} skipped_cloud=$skippedCloud skipped_unknown=$skippedUnknown" +
-                " stopped=${stoppedBy ?: "none"}"
+        fun line(): SafeLine = SafeLine.of(
+            RepairLines.RP_SCAN_LINE, Arg.count(checked), Arg.count(broken.size), Arg.count(skippedCloud), Arg.count(skippedUnknown),
+            RepairLog.word(
+                when (stoppedBy) {
+                    null -> RepairLines.RP_WORD_NONE
+                    "files" -> RepairLines.RP_SCAN_STOP_FILES
+                    "time" -> RepairLines.RP_SCAN_STOP_TIME
+                    "timeouts" -> RepairLines.RP_SCAN_STOP_TIMEOUTS
+                    else -> RepairLines.RP_SCAN_STOP_UNLISTED
+                },
+            ),
+        )
     }
 
     /** A device-local document: the external-storage provider or a plain file. Anything else may be a cloud document. */
@@ -132,10 +145,15 @@ object RepairScan {
     }
 
     /** The always-on line for a scan that completed with rows it never could read: counts per reason, never a name. Null otherwise. */
-    fun skippedLine(state: RepairScanStateEntry): String? {
+    fun skippedLine(state: RepairScanStateEntry): SafeLine? {
         if (state.completedAt == null || state.skipped.isEmpty()) return null
         val reasons = state.skipped.split('\n').filter { it.isNotEmpty() }.groupingBy { it.substringBefore('\t') }.eachCount()
-        return "scan: done after ${state.restarts} restarts; ${reasons.values.sum()} file(s) skipped as never readable " +
-            reasons.entries.sortedBy { it.key }.joinToString(" ") { "${it.key}=${it.value}" } + "; they stay as they are and are not scanned again"
+        // The three reasons our own code writes, each by name; a reason from a state this version did not write is counted as one
+        // `unlisted` group (never copied), and read after the three.
+        val known = listOf(REASON_NOT_QUEUED to RepairLines.RP_SCAN_SKIP_NOT_QUEUED, REASON_TIMEOUT to RepairLines.RP_SCAN_SKIP_TIMEOUT, REASON_UNREADABLE to RepairLines.RP_SCAN_SKIP_UNREADABLE)
+        val items = known.mapNotNull { (key, template) -> reasons[key]?.let { Arg.line(SafeLine.of(template, Arg.count(it))) } }
+        val unlisted = reasons.filterKeys { key -> known.none { it.first == key } }.values.sum()
+        val all = if (unlisted > 0) items + Arg.line(SafeLine.of(RepairLines.RP_SCAN_SKIP_UNLISTED, Arg.count(unlisted))) else items
+        return SafeLine.of(RepairLines.RP_SCAN_SKIPPED, Arg.count(state.restarts), Arg.count(reasons.values.sum()), Arg.list(all, ListSep.SPACE))
     }
 }

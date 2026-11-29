@@ -8,7 +8,9 @@
 
 package com.baba.callvault.system.storage
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -59,10 +61,10 @@ data class PublishToken(val publishId: String, val stagingUri: String?, val fina
  *   URI no longer resolves) a name-family candidate, AND the expected size, AND the private copy's content key. An unreadable key is
  *   UNKNOWN (retry), never a mismatch that would publish a duplicate.
  */
-class StagedPublish @LegacyAlwaysOnLine constructor(
+class StagedPublish(
     private val saf: Saf,
     private val register: Reg,
-    private val log: (String) -> Unit,
+    private val log: (SafeLine) -> Unit,
     /** Debug hook `g16_crash_after_rename`: a crash right after the rename, before the caller has the URI. */
     private val crashAfterRename: () -> Boolean = { false },
 ) {
@@ -144,7 +146,7 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
     /** A step's outcome: a result, keep everything and retry later ([Keep]), or go on. */
     private sealed interface Step {
         data class Done(val result: Result) : Step
-        data class Keep(val why: String) : Step
+        data class Keep(val why: SafeLine) : Step
         data object Next : Step
     }
 
@@ -159,7 +161,7 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
         try {
             return when (val s = steps(r, owner, publishId)) {
                 is Step.Done -> s.result
-                is Step.Keep -> { log("publish: ${s.why}; the private copy is kept for a later try"); null }
+                is Step.Keep -> { log(SafeLine.of(RescueLines.PUB_KEPT_PRIVATE, Arg.line(s.why))); null }
                 Step.Next -> null
             }
         } finally {
@@ -170,13 +172,13 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
     private fun steps(r: Request, owner: String, publishId: String): Step {
         val key = lazy { runCatching { r.privateKey() }.getOrNull() }
         if (r.token != null) {
-            if (r.keyFailures >= PublishToken.MAX_KEY_FAILURES) return Step.Keep("an earlier save cannot be read back to compare it")
+            if (r.keyFailures >= PublishToken.MAX_KEY_FAILURES) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_SAVE_CANNOT_BE_READ))
             when (val s = resume(r, r.token, key)) {
-                Step.Next -> log("publish: resume found no matching earlier save")
+                Step.Next -> log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_RESUME_FOUND_NO_MATCHING_EARLIER))
                 else -> return s
             }
         }
-        val all = register.all() ?: return Step.Keep("the staging register cannot be read")
+        val all = register.all() ?: return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_STAGING_REGISTER_CANNOT_BE_READ))
         // Only earlier publishes of THIS private file: another file's leftover is the sweep's to judge, never touched here.
         for (row in all.filter { it.privatePath == r.privatePath }) {
             when (val s = ownRow(r, row, publishId, key)) {
@@ -193,41 +195,41 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
             publishId, StagingRegister.State.CREATING, null, stagingName, r.folder, r.nowMs, r.caller, r.fileName, r.expectedSize,
             r.privatePath, r.mergeInputs, ownerKey = owner, contentKey = keyNow(r),
         )
-        if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep("staging register write failed")
+        if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_STAGING_REGISTER_WRITE_FAILED))
         val staged = try {
             saf.create(stagingName, r.mime)
         } catch (e: CapReached) {
             runCatching { register.remove(publishId) } // never started: no create can land, so the row goes at once
-            return Step.Keep("too many folder calls are still running")
+            return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_TOO_MANY_FOLDER_CALLS_ARE_STILL))
         } catch (e: Unknown) {
-            return Step.Keep("the staging create did not answer in time") // the CREATING row stays: a late create is still found
+            return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_STAGING_CREATE_DID_NOT_ANSWER)) // the CREATING row stays: a late create is still found
         } catch (e: Exception) {
             null
         }
         if (staged == null) {
             runCatching { register.remove(publishId) }
-            log("publish: direct (provider refused a staging name)")
+            log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_DIRECT_PROVIDER_REFUSED_A_STAGING))
             return direct(r, owner)
         }
-        if (!runCatching { register.stage(publishId, staged) }.getOrDefault(false)) log("publish: staging register update failed")
+        if (!runCatching { register.stage(publishId, staged) }.getOrDefault(false)) log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_STAGING_REGISTER_UPDATE_FAILED))
         val token = PublishToken(owner, staged, null, r.expectedSize)
-        runCatching { r.onCreated(token) }.onFailure { log("publish: the token could not be written (${it.javaClass.simpleName})") }
+        runCatching { r.onCreated(token) }.onFailure { log(SafeLine.of(RescueLines.PUB_TOKEN_NOT_WRITTEN, Arg.cls(it))) }
         when (writeOf(staged)) {
-            null -> return Step.Keep("the copy did not finish in time") // no delete: the late write may still be running
-            Write.STOPPED -> return Step.Keep("the copy stopped for a call")
-            Write.FAILED -> { deleteOwn(staged, publishId); return Step.Keep("the copy failed") }
+            null -> return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_DID_NOT_FINISH_IN)) // no delete: the late write may still be running
+            Write.STOPPED -> return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_STOPPED_FOR_A_CALL))
+            Write.FAILED -> { deleteOwn(staged, publishId); return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_COPY_FAILED)) }
             Write.OK -> Unit
         }
         val renamed = try {
             saf.rename(staged, r.fileName)
         } catch (e: Unknown) {
-            return Step.Keep("the rename did not answer in time") // the token and the row let a resume adopt a late rename
+            return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAME_DID_NOT_ANSWER_IN)) // the token and the row let a resume adopt a late rename
         } catch (e: Exception) {
             return afterRenameThrew(r, token, lazy { runCatching { r.privateKey() }.getOrNull() }, publishId)
         }
         if (renamed == null) {
             deleteOwn(staged, publishId)
-            log("publish: direct (provider refused the rename)")
+            log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_DIRECT_PROVIDER_REFUSED_THE_RENAME))
             return direct(r, owner)
         }
         return Step.Done(finish(r, token, renamed, adopted = false, rowId = publishId))
@@ -245,9 +247,9 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
     private fun resume(r: Request, t: PublishToken, key: Lazy<String?>): Step {
         try {
             // The attempt that made the token's staging document: never touched while its timed-out write may still be landing.
-            val rows = register.all() ?: return Step.Keep("the staging register cannot be read")
+            val rows = register.all() ?: return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_STAGING_REGISTER_CANNOT_BE_READ))
             val tokenRow = t.stagingUri?.let { u -> rows.firstOrNull { it.uri == u } }
-            if (tokenRow != null && saf.writeRunning(tokenRow.publishId)) return Step.Keep("an earlier copy of this call is still being written")
+            if (tokenRow != null && saf.writeRunning(tokenRow.publishId)) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_COPY_OF_THIS_CALL))
             t.finalUri?.let { uri ->
                 val doc = saf.query(uri)
                 if (doc != null) when (matches(uri, doc, r, key)) {
@@ -270,7 +272,7 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
             }
             return familyMatch(r, t, key)
         } catch (e: Exception) {
-            return Step.Keep("the earlier save could not be read")
+            return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_EARLIER_SAVE_COULD_NOT_BE))
         }
     }
 
@@ -292,10 +294,10 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
                 val renamed = try {
                     saf.rename(uri, r.fileName)
                 } catch (e: Unknown) {
-                    return Step.Keep("the rename did not answer in time")
+                    return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAME_DID_NOT_ANSWER_IN))
                 } catch (e: Exception) {
                     return afterRenameThrew(r, t.copy(stagingUri = uri), key, rowId)
-                } ?: return Step.Keep("the provider refused to rename an earlier save")
+                } ?: return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_PROVIDER_REFUSED_TO_RENAME_AN))
                 Step.Done(finish(r, t.copy(stagingUri = uri), renamed, adopted = true, rowId = rowId))
             }
         }
@@ -303,12 +305,12 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
 
     /** Round 2, H1: an earlier publish of this same private file, found from its register row, never by a name search. */
     private fun ownRow(r: Request, row: StagingRegister.Row, publishId: String, key: Lazy<String?>): Step {
-        if (row.publishId != publishId && row.publishId in LIVE) return Step.Keep("another save of this call is running")
-        if (saf.writeRunning(row.publishId)) return Step.Keep("an earlier copy of this call is still being written")
+        if (row.publishId != publishId && row.publishId in LIVE) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_ANOTHER_SAVE_OF_THIS_CALL_IS))
+        if (saf.writeRunning(row.publishId)) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_COPY_OF_THIS_CALL))
         return try {
             val uri = row.uri ?: run {
                 // Round 3 (general L1, Kotlin L5): a create of that attempt still hung in this process may yet land: keep.
-                if (saf.createRunning(row.publishId)) return Step.Keep("an earlier create of this call has not answered yet")
+                if (saf.createRunning(row.publishId)) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_CREATE_OF_THIS_CALL))
                 if (saf.pathIds) saf.findByName(row.hiddenName) else return Step.Next // the sweep looks for it
             }
             if (uri == null) {
@@ -333,7 +335,7 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
             if (!RecordingNames.isHiddenStaging(doc.name)) return Step.Next
             finishOwnStaging(r, owned, uri, doc, key, row.publishId)
         } catch (e: Exception) {
-            Step.Keep("an earlier copy of this call could not be read")
+            Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_COPY_OF_THIS_CALL2))
         }
     }
 
@@ -391,11 +393,11 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
 
     private fun keyUnknown(r: Request): Step {
         runCatching { r.onKeyUnknown() }
-        return Step.Keep("an earlier save's content key could not be read")
+        return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_AN_EARLIER_SAVE_S_CONTENT_KEY))
     }
 
     private fun adopt(r: Request, t: PublishToken, uri: String, doc: Doc, rowId: String? = null): Result {
-        log("publish: adopted an earlier save")
+        log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_ADOPTED_AN_EARLIER_SAVE))
         runCatching { r.onRenamed(t.copy(finalUri = uri)) }
         forget(rowId, t.stagingUri)
         supersede(t.publishId, uri)
@@ -404,25 +406,25 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
 
     /** T12 "rename happened but threw" and "rename refused", told apart by reading the staging URI again. */
     private fun afterRenameThrew(r: Request, token: PublishToken, key: Lazy<String?>, rowId: String?): Step {
-        val staged = token.stagingUri ?: return Step.Keep("the rename threw")
+        val staged = token.stagingUri ?: return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAME_THREW))
         val doc = try {
             saf.query(staged)
         } catch (e: Exception) {
-            return Step.Keep("the rename outcome is unknown")
+            return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAME_OUTCOME_IS_UNKNOWN))
         }
         return when {
             // A path-id provider renamed it (the old URI no longer resolves): this attempt's own name family, size + key.
-            doc == null -> try { familyMatch(r, token, key).also { if (it is Step.Done) forget(rowId, null) } } catch (e: Exception) { Step.Keep("the renamed save could not be found") }
-                .let { if (it == Step.Next) Step.Keep("the renamed save could not be found") else it }
+            doc == null -> try { familyMatch(r, token, key).also { if (it is Step.Done) forget(rowId, null) } } catch (e: Exception) { Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAMED_SAVE_COULD_NOT_BE)) }
+                .let { if (it == Step.Next) Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAMED_SAVE_COULD_NOT_BE)) else it }
             RecordingNames.isHiddenStaging(doc.name) -> {
                 deleteOwn(staged, rowId)
-                log("publish: direct (provider refused the rename)")
+                log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_DIRECT_PROVIDER_REFUSED_THE_RENAME))
                 direct(r, token.publishId)
             }
             else -> when (matches(staged, doc, r, key)) {
                 true -> Step.Done(finish(r, token, staged, adopted = false, rowId = rowId))
                 null -> keyUnknown(r)
-                false -> Step.Keep("the renamed save does not match")
+                false -> Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_RENAMED_SAVE_DOES_NOT_MATCH))
             }
         }
     }
@@ -441,7 +443,7 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
     private fun knownMime(doc: Doc, r: Request): String {
         val reported = doc.mime
         if (reported != null && reported.startsWith("audio/")) return reported
-        log("publish: provider reports ${reported ?: "no type"} after rename")
+        log(SafeLine.of(RescueLines.PUB_PROVIDER_REPORTS, reported?.let { Arg.mime(it) } ?: Arg.line(SafeLine.of(RescueLines.PUB_NO_TYPE))))
         return r.mime
     }
 
@@ -457,27 +459,27 @@ class StagedPublish @LegacyAlwaysOnLine constructor(
                 rowId, StagingRegister.State.CREATING, null, r.fileName, r.folder, r.nowMs, r.caller, r.fileName, r.expectedSize,
                 r.privatePath, r.mergeInputs, ownerKey = owner,
             )
-            if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep("staging register write failed")
+            if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_STAGING_REGISTER_WRITE_FAILED))
             val uri = try {
                 saf.create(r.fileName, r.mime)
             } catch (e: CapReached) {
                 runCatching { register.remove(rowId) }
-                return Step.Keep("too many folder calls are still running")
+                return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_TOO_MANY_FOLDER_CALLS_ARE_STILL))
             } catch (e: Unknown) {
-                return Step.Keep("the direct create did not answer in time")
+                return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_DIRECT_CREATE_DID_NOT_ANSWER))
             } catch (e: Exception) {
                 null
             } ?: run {
                 runCatching { register.remove(rowId) }
-                return Step.Keep("the provider refused the file")
+                return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_PROVIDER_REFUSED_THE_FILE))
             }
-            if (!runCatching { register.direct(rowId, uri) }.getOrDefault(false)) log("publish: staging register update failed")
+            if (!runCatching { register.direct(rowId, uri) }.getOrDefault(false)) log(SafeLine.of(RescueLines.PUB_LOG_PUBLISH_STAGING_REGISTER_UPDATE_FAILED))
             when (writeOf(uri)) {
-                null -> return Step.Keep("the direct copy did not finish in time") // tracked: judged by size and key later
+                null -> return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_DIRECT_COPY_DID_NOT_FINISH)) // tracked: judged by size and key later
                 Write.OK -> Unit
                 Write.STOPPED, Write.FAILED -> {
                     deleteOwn(uri, rowId) // our own just-created document, its write over: never a partial under the final name
-                    return Step.Keep("the direct copy did not finish")
+                    return Step.Keep(SafeLine.of(RescueLines.PUB_KEEP_THE_DIRECT_COPY_DID_NOT_FINISH2))
                 }
             }
             runCatching { register.remove(rowId) }

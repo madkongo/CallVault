@@ -2243,7 +2243,7 @@ class RecordingForegroundService : Service() {
             reportMixOutcome(name, mix, judged)
             recordHealth(sizeBytes, name, mix, mix.callAtMs, judged)
             WaitingRecordings.ready(
-                applicationContext, file, mimeType, "phone call",
+                applicationContext, file, mimeType, WaitingRecordings.Kind.PHONE_CALL,
                 WaitingNote.Extras(isVoip = false, appCallMix = mix.appCallMix, direction = null),
             )
         }

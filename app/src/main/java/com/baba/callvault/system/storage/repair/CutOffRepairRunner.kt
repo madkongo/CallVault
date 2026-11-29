@@ -6,13 +6,12 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
-import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.repair.RepairOutcome.Result
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import java.io.File
 
 /**
@@ -41,7 +40,7 @@ class CutOffRepairRunner(private val env: Env) {
         /** WorkManager stopped this run (not our own call check). */
         fun stopped(): Boolean
         fun newId(): String
-        fun record(line: String)
+        fun record(line: SafeLine)
         /** Asks the waiting publisher to look again (a raw that plays as it is). */
         fun kickPublisher()
 
@@ -75,12 +74,12 @@ class CutOffRepairRunner(private val env: Env) {
     suspend fun runOnce(): Run {
         if (env.callActive()) return Run.RETRY_CALL
         com.baba.callvault.utils.runCatchingSuspend { ClockChangeLog.rotateIfNeeded(env.repairDir()) }
-        com.baba.callvault.utils.runCatchingSuspend { env.adoptUnfinished() }.onFailure { env.record("repair: moving unfinished recordings into waiting failed: ${CallEndLog.describe(it)}") }
+        com.baba.callvault.utils.runCatchingSuspend { env.adoptUnfinished() }.onFailure { env.record(SafeLine.of(RepairLines.RP_MOVE_UNFINISHED_FAILED, Arg.failure(it))) }
         val files = env.waitingFiles()
         val pending = RepairQueue.pending(files, RepairState::state, RepairLocks::isLocked, env::isLive)
         val raw = pending.firstOrNull() ?: return Run.DONE
         if (!RepairLocks.tryLock(raw)) {
-            env.record("repair: ${CallEndLog.safeName(raw.name)} busy (another repair holds it); skipped, tried again later")
+            env.record(SafeLine.of(RepairLines.RP_BUSY, Arg.recording(raw.name)))
             return Run.RETRY_LATER
         }
         current = raw
@@ -103,12 +102,12 @@ class CutOffRepairRunner(private val env: Env) {
             RepairState.KEY_STOPS to ((f[RepairState.KEY_STOPS]?.toIntOrNull() ?: 0) + 1).toString(),
             RepairState.KEY_ATTEMPTS to ((f[RepairState.KEY_ATTEMPTS]?.toIntOrNull() ?: 0) + 1).toString(),
         ))
-        env.record("repair: ${CallEndLog.safeName(raw.name)} result=STOPPED (the system stopped the job); counted as an attempt")
+        env.record(SafeLine.of(RepairLines.RP_STOPPED, Arg.recording(raw.name)))
     }
 
     /** Repairs [raw]; true when its on-disk state moved on (progress), false when it stays as it was (try later). */
     private suspend fun one(raw: File): Boolean {
-        val safe = CallEndLog.safeName(raw.name)
+        val rawName = raw.name
         val f = RepairState.fields(raw) ?: return false
         val name = f["name"] ?: return false
         val mime = f["mime"] ?: return false
@@ -120,17 +119,17 @@ class CutOffRepairRunner(private val env: Env) {
         if (resumeId != null && kind != null && (f.containsKey(RepairPublish.KEY_REPAIRED) || f.containsKey(RepairPublish.KEY_PUBLISHING))) {
             val tmp = tmpFor(resumeId)
             if (f.containsKey(RepairPublish.KEY_REPAIRED) || tmp.isFile) {
-                return publishAndFinish(raw, tmp, name, mime, resumeId, kind, safe, started, attempt, resumed = true)
+                return publishAndFinish(raw, tmp, name, mime, resumeId, kind, rawName, started, attempt, resumed = true)
             }
             // The repaired file is gone before the copy was settled: forget the publish and repair again.
             RepairState.update(raw, PUBLISH_KEYS.associateWith { null } + (KEY_KIND to null))
         }
         if (RepairState.countedAttempts(f) >= RepairState.MAX_ATTEMPTS) {
-            return finishFailed(raw, RepairOutcome.Reason.TOO_SLOW, safe, "repair: $safe result=FAILED(TOO_SLOW) after ${RepairState.MAX_ATTEMPTS} attempts; the raw file is kept")
+            return finishFailed(raw, RepairOutcome.Reason.TOO_SLOW, SafeLine.of(RepairLines.RP_TOO_SLOW_RAW, Arg.recording(rawName), Arg.count(RepairState.MAX_ATTEMPTS)))
         }
         // D13: never start without room for the output.
         if (env.freeBytes() in 0 until raw.length() + SPACE_MARGIN_BYTES) {
-            env.record("repair: $safe result=NO_SPACE (free storage under the recording's size + 10 MiB); waiting, the raw file is kept")
+            env.record(SafeLine.of(RepairLines.RP_NO_SPACE_RAW, Arg.recording(rawName)))
             return false
         }
         val id = resumeId ?: env.newId().also { if (!RepairState.update(raw, mapOf(RepairState.KEY_ID to it))) return false }
@@ -148,30 +147,31 @@ class CutOffRepairRunner(private val env: Env) {
             }
         }
         val elapsed = env.elapsedMs() - started
-        val line = { o: RepairOutcome -> o.line(safe, id, elapsed, attempt) }
+        val line = { o: RepairOutcome -> o.line(rawName, id, elapsed, attempt) }
+        val boundMin = (REPAIR_BOUND_MS / 60_000).toInt()
         return when (outcome.result) {
             Result.CANCELLED -> {
                 out.delete()
                 val fresh = RepairState.fields(raw) ?: return false
                 val change = if (byCall) RepairState.KEY_CALL_CANCELS else RepairState.KEY_ATTEMPTS
                 val counted = RepairState.update(raw, mapOf(change to ((fresh[change]?.toIntOrNull() ?: 0) + 1).toString()))
-                env.record(line(outcome) + if (byCall) " (a call started)" else if (byBound) " (TIMEOUT: past the ${REPAIR_BOUND_MS / 60_000} min bound)" else " (stopped)")
+                env.record(RepairLog.withNote(line(outcome), RepairLog.cancelNote(byCall, byBound, boundMin)))
                 counted
             }
             Result.NO_AUDIO -> {
                 val removed = RepairState.deleteRaw(raw)
-                env.record(line(outcome) + if (removed) "; it holds no audio, removed" else "; it holds no audio, but could not be removed")
+                env.record(RepairLog.withNote(line(outcome), if (removed) RepairLines.RP_NOTE_NO_AUDIO_REMOVED else RepairLines.RP_NOTE_NO_AUDIO_KEPT))
                 removed
             }
             Result.FAILED -> {
                 out.delete()
-                finishFailed(raw, outcome.reason ?: RepairOutcome.Reason.UNKNOWN_DAMAGE, safe, line(outcome))
+                finishFailed(raw, outcome.reason ?: RepairOutcome.Reason.UNKNOWN_DAMAGE, line(outcome))
             }
             Result.PLAYS_AS_IS -> {
                 out.delete()
                 // It plays as it is (D1, or the D2 fallback): the waiting publisher saves it, unchanged, like any cut-off.
                 val handed = RepairState.update(raw, mapOf(RepairState.KEY to null))
-                env.record(line(outcome) + "; it plays as it is, handed to the waiting publisher")
+                env.record(RepairLog.withNote(line(outcome), RepairLines.RP_NOTE_PLAYS))
                 env.kickPublisher()
                 handed
             }
@@ -179,34 +179,33 @@ class CutOffRepairRunner(private val env: Env) {
                 // D15: the raw changed while it was being repaired (still being written): discard and wait.
                 if (raw.length() != sizeBefore || raw.lastModified() != mtimeBefore) {
                     out.delete()
-                    env.record(line(outcome).replace("result=${outcome.result}", "result=WAIT") + " (the raw changed during the repair)")
+                    env.record(RepairLog.withNote(outcome.line(rawName, id, elapsed, attempt, waiting = true), RepairLines.RP_NOTE_CHANGED))
                     return false
                 }
                 env.record(line(outcome))
                 if (!RepairState.update(raw, mapOf(KEY_KIND to outcome.result.name))) { out.delete(); return false }
-                publishAndFinish(raw, out, name, mime, id, outcome.result, safe, started, attempt, resumed = false)
+                publishAndFinish(raw, out, name, mime, id, outcome.result, rawName, started, attempt, resumed = false)
             }
         }
     }
 
     /** True when the raw's state moved on (published and finished); false when the publish did not settle. */
-    @LegacyAlwaysOnLine
     private suspend fun publishAndFinish(
-        raw: File, out: File, name: String, mime: String, id: String, kind: Result, safe: String, started: Long, attempt: Int, resumed: Boolean,
+        raw: File, out: File, name: String, mime: String, id: String, kind: Result, rawName: String, started: Long, attempt: Int, resumed: Boolean,
     ): Boolean {
         // The folder steps get what is left of the attempt's bound (decision 2026-11-27), never less than the floor.
         val budget = maxOf(PUBLISH_FLOOR_MS, REPAIR_BOUND_MS - (env.elapsedMs() - started))
         val published = env.publish(raw, out, name, mime, id, budget) { env.callActive() || env.stopped() }
         if (published is RepairPublish.Result.Retry) {
             // D14: the folder is not usable or a step is unknown: the raw stays (pending), the output stays for the resume.
-            env.record("repair: $safe id=$id result=WAIT publish not settled (${published.why}); the raw file is kept, tried again later")
+            env.record(SafeLine.of(RepairLines.RP_WAIT_NOT_SETTLED_RAW, Arg.recording(rawName), RepairLog.id(id), RepairLog.publishWhy(published.why)))
             return false
         }
         published as RepairPublish.Result.Published
         val f = RepairState.fields(raw) ?: return false
         if (f[RepairState.KEY_HANDED_OFF] != "1") {
             com.baba.callvault.utils.runCatchingSuspend { env.afterPublished(raw, published.uri, published.name, mime) }
-                .onFailure { env.record("repair: $safe the library entry or hand-offs failed: ${CallEndLog.describe(it)}; the copy is saved") }
+                .onFailure { env.record(SafeLine.of(RepairLines.RP_HANDOFFS_FAILED_COPY, Arg.recording(rawName), Arg.failure(it))) }
             RepairState.update(raw, mapOf(RepairState.KEY_HANDED_OFF to "1"))
         }
         if (kind == Result.REPAIRED) {
@@ -214,7 +213,12 @@ class CutOffRepairRunner(private val env: Env) {
             out.delete()
             noticeOnce(raw, id, Notice.REPAIRED)
             val removed = env.deleteRaw(raw)
-            env.record("repair: $safe id=$id result=${if (resumed) "RESUMED " else ""}REPAIRED published; the raw file ${if (removed) "was removed" else "could not be removed and stays; tried again later"}")
+            env.record(
+                SafeLine.of(
+                    RepairLines.RP_REPAIRED_PUBLISHED, Arg.recording(rawName), RepairLog.id(id), RepairLog.resumed(resumed),
+                    RepairLog.word(if (removed) RepairLines.RP_RAW_REMOVED else RepairLines.RP_RAW_NOT_REMOVED),
+                ),
+            )
             // A raw that could not be removed is no progress (Kotlin L1): retried later, the notice not repeated.
             return removed
         }
@@ -222,7 +226,12 @@ class CutOffRepairRunner(private val env: Env) {
         val state = if (kind == Result.PARTIAL) RepairState.PARTIAL else RepairState.UNVERIFIED
         val wrote = env.setState(raw, state)
         if (wrote) out.delete()
-        env.record("repair: $safe id=$id result=${if (resumed) "RESUMED " else ""}$kind published; the raw file is kept until the user checks it" + if (wrote) "" else "; its state could not be written, tried again later")
+        env.record(
+            SafeLine.of(
+                RepairLines.RP_KIND_PUBLISHED, Arg.recording(rawName), RepairLog.id(id), RepairLog.resumed(resumed), Arg.code(kind),
+                RepairLog.word(if (wrote) RepairLines.RP_NOTHING else RepairLines.RP_NOTE_STATE_NOT_WRITTEN_LATER),
+            ),
+        )
         noticeOnce(raw, id, if (kind == Result.PARTIAL) Notice.PARTIAL else Notice.UNVERIFIED)
         return wrote
     }
@@ -234,10 +243,9 @@ class CutOffRepairRunner(private val env: Env) {
         RepairState.update(raw, mapOf(RepairState.KEY_NOTICED to id))
     }
 
-    @LegacyAlwaysOnLine
-    private fun finishFailed(raw: File, reason: RepairOutcome.Reason, safe: String, line: String): Boolean {
+    private fun finishFailed(raw: File, reason: RepairOutcome.Reason, line: SafeLine): Boolean {
         val wrote = RepairState.update(raw, mapOf(RepairState.KEY to RepairState.FAILED_PREFIX + reason.name))
-        env.record(line + if (wrote) "" else "; its state could not be written, it stays pending")
+        env.record(if (wrote) line else RepairLog.withNote(line, RepairLines.RP_NOTE_STATE_NOT_WRITTEN))
         if (wrote) env.notice(Notice.FAILED)
         return wrote
     }

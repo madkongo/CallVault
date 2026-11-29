@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -18,6 +16,8 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.system.storage.DocState
 import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -41,7 +41,7 @@ object OriginalsIo {
     /** Each bounded call has its own name, so a hung one never makes the next answer Busy; the scan stops after 3 timeouts. */
     private val seq = AtomicInteger()
     private fun slot() = seq.incrementAndGet().toString()
-    private val debugLog: (com.baba.callvault.utils.safelog.SafeLine) -> Unit = { AppLogger.w(TAG, it.render()) }
+    private val debugLog: (SafeLine) -> Unit = { AppLogger.w(TAG, it.render()) }
 
     /** A header-only box walk of the document at [uri] (design §5c): CUT_OFF only for "MP4 without moov". */
     fun headerCheck(context: Context, uri: String, capMs: Long = RepairScan.OPEN_CAP_MS): RepairScan.Check {

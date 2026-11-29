@@ -9,6 +9,8 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -139,7 +141,7 @@ class HomeFolderLookTest {
         val measuredAt = System.currentTimeMillis() - 60_000L
         storeConfirmedGone(measuredAt)
         folderIsBack()
-        assertFalse(RecordingFolderCheck.checkIfStale(context, "keep-alive tick", FolderWatchPlan.KEEP_ALIVE_GOOD_MAX_AGE_MS))
+        assertFalse(RecordingFolderCheck.checkIfStale(context, SafeLine.of(RescueLines.FOLDER_TRIGGER_KEEP_ALIVE), FolderWatchPlan.KEEP_ALIVE_GOOD_MAX_AGE_MS))
         RecordingFolderCheck.awaitIdleForTest()
         assertEquals(measuredAt, RecordingFolderCheck.cached(context)?.measuredAt)
     }

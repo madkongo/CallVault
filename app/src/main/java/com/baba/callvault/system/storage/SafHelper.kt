@@ -19,7 +19,10 @@ import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -339,7 +342,6 @@ object SafHelper {
      * @param sourceSize    Byte length of the source, used to recognise a truncated earlier attempt.
      *                      Pass a non-positive value when it is unknown (nothing is then replaced).
      */
-    @LegacyAlwaysOnLine
     fun copyFileToFolder(
         context: Context,
         srcUri: Uri,
@@ -377,18 +379,19 @@ object SafHelper {
                     // Reports 0 bytes: unsettled at first (Q47), an empty leftover once it is old enough (C50).
                     val modifiedMs = runCatching { existing.lastModified() }.getOrDefault(0L)
                     if (!EmptyDriveCopyPolicy.isStaleEmpty(existingSize, sourceSize, modifiedMs, System.currentTimeMillis())) {
-                        DriveCopyJournal.record(
+                        RescueLog.drive(
                             context,
-                            "copy of ${CallEndLog.safeName(displayName)}: an existing document reports 0 bytes " +
-                                (if (modifiedMs > 0L) "(${(System.currentTimeMillis() - modifiedMs) / 60_000L} min old)" else "(age unknown)") +
-                                "; left alone, not settled for certain",
+                            SafeLine.of(
+                                RescueLines.SAF_ZERO_BYTES, Arg.recording(displayName),
+                                Arg.line(
+                                    if (modifiedMs > 0L) SafeLine.of(RescueLines.SAF_AGE_MIN, Arg.count(((System.currentTimeMillis() - modifiedMs) / 60_000L).toInt()))
+                                    else SafeLine.of(RescueLines.SAF_AGE_UNKNOWN),
+                                ),
+                            ),
                         )
                         return CopyResult.AlreadyPresent(existing.uri)
                     }
-                    DriveCopyJournal.record(
-                        context,
-                        "copy of ${CallEndLog.safeName(displayName)}: the existing document has reported 0 bytes for over a day; uploading a new copy beside it, swapped in only once whole",
-                    )
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_ZERO_OVER_DAY, Arg.recording(displayName)))
                     replacingEmpty = existing
                 }
                 ExistingCopyVerdict.PARTIAL -> {
@@ -408,10 +411,16 @@ object SafHelper {
             if (leftover != null && EmptyDriveCopyPolicy.canPublishLeftover(leftoverSize, sourceSize, finalNameExists = false)) {
                 val renamed = runCatching { DocumentsContract.renameDocument(context.contentResolver, leftover.uri, displayName) }
                 if (renamed.isSuccess) {
-                    DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: a whole staged copy from an earlier attempt was published")
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_STAGED_PUBLISHED, Arg.recording(displayName)))
                     return CopyResult.Copied(renamed.getOrNull() ?: leftover.uri, leftoverSize)
                 }
-                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.let(CallEndLog::failureClass)}")
+                RescueLog.drive(
+                    context,
+                    SafeLine.of(
+                        RescueLines.SAF_STAGED_FAILED_AGAIN, Arg.recording(displayName),
+                        renamed.exceptionOrNull()?.let { Arg.failure(it) } ?: Arg.line(SafeLine.of(RescueLines.SAF_WORD_NULL)),
+                    ),
+                )
             }
         }
 
@@ -435,7 +444,7 @@ object SafHelper {
             runCatching { staged.delete() }
             if (replacingEmpty != null) {
                 // Without rename the swap cannot be made safely; the empty document stays as it was.
-                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: the provider cannot rename, so the empty document is not replaced")
+                RescueLog.drive(context, SafeLine.of(RescueLines.SAF_NO_RENAME, Arg.recording(displayName)))
                 return CopyResult.AlreadyPresent(replacingEmpty.uri)
             }
             AppLogger.i(TAG, "Destination provider cannot rename; writing ${CallEndLog.safeName(displayName)} directly")
@@ -451,7 +460,7 @@ object SafHelper {
             when (EmptyDriveCopyPolicy.swapDecision(oldSizeNow, bytes, sourceSize)) {
                 EmptyDriveCopyPolicy.Swap.KEEP_EXISTING -> {
                     runCatching { staged.delete() }
-                    DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: the old document filled in meanwhile ($oldSizeNow bytes); kept, the new copy dropped")
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_FILLED_MEANWHILE, Arg.recording(displayName), Arg.bytes(oldSizeNow)))
                     return CopyResult.AlreadyPresent(replacingEmpty.uri)
                 }
                 EmptyDriveCopyPolicy.Swap.DISCARD_STAGED -> {
@@ -465,7 +474,7 @@ object SafHelper {
                         return CopyResult.Failed("the empty ${CallEndLog.safeName(displayName)} could not be removed to publish the new copy")
                     }
                     emptyRemoved = true
-                    DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: the empty document was removed; publishing the whole copy ($bytes bytes)")
+                    RescueLog.drive(context, SafeLine.of(RescueLines.SAF_EMPTY_REMOVED, Arg.recording(displayName), Arg.bytes(bytes)))
                 }
             }
         }
@@ -478,7 +487,7 @@ object SafHelper {
             if (emptyRemoved) {
                 // The empty document is gone and this staged one is the only whole copy in Drive: it stays, and the next
                 // attempt publishes it (EmptyDriveCopyPolicy.canPublishLeftover) instead of uploading again.
-                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing failed (${CallEndLog.failureClass(e)}); the whole staged copy is kept for the next attempt")
+                RescueLog.drive(context, SafeLine.of(RescueLines.SAF_PUBLISH_FAILED, Arg.recording(displayName), Arg.failure(e)))
                 return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed, the staged copy was kept: ${CallEndLog.failureClass(e)}")
             }
             runCatching { staged.delete() }
@@ -723,18 +732,41 @@ object SafHelper {
     /** True when the provider flagged [c] as a partial answer it is still filling ([DocumentsContract.EXTRA_LOADING]). */
     internal fun isLoading(c: Cursor): Boolean = c.extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) == true
 
+    /** Why a folder is not usable: one of four fixed sentences (as their words), or the failure the check itself threw. */
+    private sealed interface FolderProblem {
+        class Words(val word: DriveLines) : FolderProblem
+        class Failed(val failure: Throwable) : FolderProblem
+    }
+
+    private fun folderProblemOf(context: Context, folderUri: Uri?): FolderProblem? = runCatching<FolderProblem?> {
+        if (folderUri == null) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NONE)
+        val directory = DocumentFile.fromTreeUri(context, folderUri)
+            ?: return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NO_DOCUMENT)
+        if (!directory.exists()) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_MISSING)
+        if (!directory.canWrite()) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NOT_WRITABLE)
+        null
+    }.getOrElse { FolderProblem.Failed(it) }
+
     /**
      * Why [folderUri] is not a usable destination, or null when it is. The same test as [isFolderValid],
      * split so the log says WHICH part failed (no document, does not exist, not writable) and any exception.
+     * The text form, for callers that show or compare it; an always-on line takes [folderProblemLine].
      */
-    fun folderProblem(context: Context, folderUri: Uri?): String? = runCatching {
-        if (folderUri == null) return@runCatching "no folder given"
-        val directory = DocumentFile.fromTreeUri(context, folderUri)
-            ?: return@runCatching "DocumentFile.fromTreeUri returned null"
-        if (!directory.exists()) return@runCatching "the folder does not exist (or the provider did not answer)"
-        if (!directory.canWrite()) return@runCatching "the folder is not writable"
-        null
-    }.getOrElse { CallEndLog.failureClass(it) }
+    fun folderProblem(context: Context, folderUri: Uri?): String? = when (val p = folderProblemOf(context, folderUri)) {
+        null -> null
+        is FolderProblem.Words -> SafeLine.of(p.word).render()
+        is FolderProblem.Failed -> CallEndLog.failureClass(p.failure)
+    }
+
+    /**
+     * [folderProblem] as a typed line for the always-on log (BabApps #484 S2 r2 M1): the four sentences are our closed words and a
+     * failure is [Arg.failure] (class, errno or our frame), never text of ours put through a skeleton. Null when the folder is usable.
+     */
+    fun folderProblemLine(context: Context, folderUri: Uri?): SafeLine? = when (val p = folderProblemOf(context, folderUri)) {
+        null -> null
+        is FolderProblem.Words -> SafeLine.of(p.word)
+        is FolderProblem.Failed -> SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, Arg.failure(p.failure))
+    }
 
     /**
      * The byte length the provider reports for the document at [uri], or -1 when it will not say. Used to

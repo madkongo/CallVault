@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import android.net.Uri
 import androidx.core.net.toUri
 import kotlinx.coroutines.runBlocking
@@ -50,7 +51,7 @@ class WaitingCutOffReachesDriveTest {
             healthStarts += saved.startedAt
             SavedCallSteps.afterSaved(saved, steps)
         }
-        override fun record(line: String) {}
+        override fun record(line: SafeLine) {}
     }
 
     private fun cutOff(extra: Map<String, String> = emptyMap()): File {

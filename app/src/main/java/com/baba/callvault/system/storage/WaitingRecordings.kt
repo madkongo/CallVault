@@ -13,7 +13,11 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 
 /**
@@ -41,6 +45,50 @@ object WaitingRecordings {
     const val DIR_NAME = "waiting"
     private const val PREFIX = "rec_wait_"
     private const val SUFFIX = ".tmp"
+
+    /** What a waiting recording is, for the always-on lines: a word of ours, never the caller's text (BabApps #484). */
+    enum class Kind(private val template: RescueLines) {
+        PHONE_CALL(RescueLines.KIND_PHONE_CALL),
+        APP_CALL(RescueLines.KIND_APP_CALL),
+        CUT_OFF(RescueLines.KIND_CUT_OFF),
+        UNFINISHED(RescueLines.KIND_UNFINISHED),
+
+        /** A String form's text this list does not name: said so, never thrown (the String forms are documented "never throws"). */
+        UNKNOWN(RescueLines.KIND_UNKNOWN),
+        ;
+
+        internal fun arg(): Arg = Arg.line(SafeLine.of(template))
+
+        companion object {
+            /** The String forms' words; any other text is [UNKNOWN], so a typo in a legacy caller is visible in the log and cannot throw. */
+            internal fun of(text: String): Kind = when (text) {
+                "phone call" -> PHONE_CALL
+                "app call" -> APP_CALL
+                "cut-off recording" -> CUT_OFF
+                "unfinished recording" -> UNFINISHED
+                else -> UNKNOWN
+            }
+        }
+    }
+
+    /** Why the folder was not used, from [SafHelper.folderProblemLine]'s typed answer (null: the folder looked usable, no more is known). */
+    fun folderWhy(problem: SafeLine?): SafeLine = problem ?: SafeLine.of(RescueLines.WAITING_WHY_NOT_USABLE)
+
+    /**
+     * The String shim's reason as a word of ours. Our own failure-class text is never put through a skeleton (FIXER-RULES, R2 H1):
+     * the four folder sentences and the four reasons of this file map to their words, anything else is "the folder had a problem".
+     */
+    internal fun whyOf(text: String): SafeLine = when (text) {
+        "its file could not be created" -> SafeLine.of(RescueLines.WAITING_WHY_FILE)
+        "not usable" -> SafeLine.of(RescueLines.WAITING_WHY_NOT_USABLE)
+        "it does not play (not finished)" -> SafeLine.of(RescueLines.WAITING_WHY_NOT_PLAYABLE)
+        "its encoder never finished" -> SafeLine.of(RescueLines.WAITING_WHY_ENCODER)
+        "no folder given" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_NONE)
+        "DocumentFile.fromTreeUri returned null" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_NO_DOCUMENT)
+        "the folder does not exist (or the provider did not answer)" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_MISSING)
+        "the folder is not writable" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_NOT_WRITABLE)
+        else -> SafeLine.of(RescueLines.WAITING_WHY_FOLDER_PROBLEM)
+    }
 
     /** The call-end check skipped because the audio mode still said "call": tried once more after this. */
     private const val CALL_END_RECHECK_MS = 45_000L
@@ -95,21 +143,22 @@ object WaitingRecordings {
      *
      * @param kind "phone call" or "app call", for the always-on log.
      */
-    @LegacyAlwaysOnLine
-    fun create(context: Context, folderUri: Uri?, fileName: String, mimeType: String, why: String, kind: String): SafHelper.SafResult? {
+    fun create(context: Context, folderUri: Uri?, fileName: String, mimeType: String, why: SafeLine, kind: Kind): SafHelper.SafResult? {
         val admission = admission(context)
         if (admission != WaitingPolicy.Admission.OK) {
-            CallEndLog.record(
+            RescueLog.record(
                 context,
-                "$kind: recording folder not usable ($why); cannot keep it in CallVault either: " +
-                    (if (admission == WaitingPolicy.Admission.FULL) "waiting calls reached their ${WaitingPolicy.CAP_BYTES} byte cap"
-                    else "the phone has under ${WaitingPolicy.MIN_FREE_BYTES} bytes free") + "; not recorded",
+                if (admission == WaitingPolicy.Admission.FULL) {
+                    SafeLine.of(RescueLines.WAITING_REFUSED_FULL, kind.arg(), Arg.line(why), Arg.bytes(WaitingPolicy.CAP_BYTES))
+                } else {
+                    SafeLine.of(RescueLines.WAITING_REFUSED_SPACE, kind.arg(), Arg.line(why), Arg.bytes(WaitingPolicy.MIN_FREE_BYTES))
+                },
             )
             onRefused(context, admission)
             return null
         }
         val file = runCatching { File.createTempFile(PREFIX, SUFFIX, dir(context)) }
-            .getOrElse { e -> CallEndLog.record(context, "$kind: could not create a waiting recording: ${CallEndLog.describe(e)}"); return null }
+            .getOrElse { e -> RescueLog.record(context, SafeLine.of(RescueLines.WAITING_CREATE_FAILED, kind.arg(), Arg.failure(e))); return null }
         val note = WaitingNote(
             StagingNote(
                 folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis(),
@@ -125,16 +174,13 @@ object WaitingRecordings {
         val fd = runCatching {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)
         }.getOrElse { e ->
-            CallEndLog.record(context, "$kind: could not open a waiting recording: ${CallEndLog.describe(e)}")
+            RescueLog.record(context, SafeLine.of(RescueLines.WAITING_OPEN_FAILED, kind.arg(), Arg.failure(e)))
             StagingNote.deleteWithNote(file)
             return null
         }
         // Never taken for an abandoned file while its call goes on: a paused recording is quiet (review C12).
         LiveStagingFiles.register(file)
-        CallEndLog.record(
-            context,
-            "$kind: recording folder not usable ($why); recording into CallVault's own storage, to save into a folder later: ${CallEndLog.safeName(fileName)}",
-        )
+        RescueLog.record(context, SafeLine.of(RescueLines.WAITING_CREATED, kind.arg(), Arg.line(why), Arg.recording(fileName)))
         return SafHelper.SafResult(
             uri = null,
             descriptor = fd,
@@ -148,19 +194,23 @@ object WaitingRecordings {
         )
     }
 
+    /** [create] with the String forms of its reason and kind, for the callers that have not moved yet (R2, R3). */
+    @LegacyAlwaysOnLine
+    fun create(context: Context, folderUri: Uri?, fileName: String, mimeType: String, why: String, kind: String): SafHelper.SafResult? =
+        create(context, folderUri, fileName, mimeType, whyOf(why), Kind.of(kind))
+
     /**
      * The call of a waiting recording ended (its capture is closed): keep it under [name] for the after-call steps, or
      * remove it when it holds no audio. Returns whether a recording is kept. The file stays owned
      * ([LiveStagingFiles]) and unfinished until [ready], so it is never saved under a name the call log is about to
      * change. Never throws.
      */
-    @LegacyAlwaysOnLine
-    fun end(context: Context, file: File, name: String, mimeType: String, kind: String): Boolean = runCatching {
+    fun end(context: Context, file: File, name: String, mimeType: String, kind: Kind): Boolean = runCatching {
         val bytes = if (file.exists()) file.length() else 0L
         if (bytes <= 0L) {
             LiveStagingFiles.release(file)
             StagingNote.deleteWithNote(file)
-            CallEndLog.record(context, "$kind: the waiting recording holds no audio; nothing kept")
+            RescueLog.record(context, SafeLine.of(RescueLines.WAITING_NO_AUDIO, kind.arg()))
             return@runCatching false
         }
         LiveStagingFiles.register(file)
@@ -170,6 +220,10 @@ object WaitingRecordings {
         AppLogger.e(TAG, "Ending the waiting recording ${file.name} failed; it stays where it is", e)
         true
     }
+
+    /** [end] with the String form of its kind, for the callers that have not moved yet. */
+    @LegacyAlwaysOnLine
+    fun end(context: Context, file: File, name: String, mimeType: String, kind: String): Boolean = end(context, file, name, mimeType, Kind.of(kind))
 
     /**
      * Gives a waiting recording the name it will be saved under (the call-log rename). Never throws. [durable] is false on the stop
@@ -205,8 +259,7 @@ object WaitingRecordings {
      * The after-call steps of a waiting recording are done: mark it finished with what saving needs ([extras]), so the
      * publisher may take it, and tell the user. Never throws.
      */
-    @LegacyAlwaysOnLine
-    fun ready(context: Context, file: File, mimeType: String, kind: String, extras: WaitingNote.Extras?, durable: Boolean = false) {
+    fun ready(context: Context, file: File, mimeType: String, kind: Kind, extras: WaitingNote.Extras?, durable: Boolean = false) {
         runCatching {
             LiveStagingFiles.release(file)
             var note = StagingNote("none", file.name, mimeType, file.lastModified())
@@ -216,27 +269,35 @@ object WaitingRecordings {
                 WaitingNote(note, System.currentTimeMillis(), extras).encode()
             }
             if (!written) AppLogger.w(TAG, "Could not mark ${file.name} finished; it will be saved as a cut-off")
-            CallEndLog.record(
+            RescueLog.record(
                 context,
-                "$kind kept in CallVault until a recording folder is usable: ${CallEndLog.safeName(note.fileName)} " +
-                    "size=${file.length()} bytes; waiting now: ${count(context)} calls, ${totalBytes(context)} bytes",
+                SafeLine.of(RescueLines.WAITING_KEPT, kind.arg(), Arg.recording(note.fileName), Arg.bytes(file.length()), Arg.count(count(context)), Arg.bytes(totalBytes(context))),
             )
             // The call is real evidence that the folder is gone: measure now (at the call's end, never its start) so Home
             // and the alert follow.
             RecordingFolderCheck.checkAsync(
-                context, "a call found the folder not usable", skipDuringCall = true, retryIfSkippedMs = CALL_END_RECHECK_MS,
+                context, SafeLine.of(RescueLines.FOLDER_TRIGGER_CALL_FOUND_UNUSABLE), skipDuringCall = true, retryIfSkippedMs = CALL_END_RECHECK_MS,
             )
             onKept(context)
         }.onFailure { AppLogger.e(TAG, "Finishing the waiting recording ${file.name} failed; it stays where it is", it) }
     }
 
-    /** [end] and [ready] together, for a call with no after-call steps to run. Returns whether a recording is kept. */
+    /** [ready] with the String form of its kind, for the callers that have not moved yet. */
     @LegacyAlwaysOnLine
-    fun finish(context: Context, file: File, finalName: String, mimeType: String, kind: String): Boolean {
+    fun ready(context: Context, file: File, mimeType: String, kind: String, extras: WaitingNote.Extras?, durable: Boolean = false) =
+        ready(context, file, mimeType, Kind.of(kind), extras, durable)
+
+    /** [end] and [ready] together, for a call with no after-call steps to run. Returns whether a recording is kept. */
+    fun finish(context: Context, file: File, finalName: String, mimeType: String, kind: Kind): Boolean {
         if (!end(context, file, finalName, mimeType, kind)) return false
-        ready(context, file, mimeType, kind, WaitingNote.Extras(isVoip = kind == "app call", appCallMix = false, direction = null))
+        ready(context, file, mimeType, kind, WaitingNote.Extras(isVoip = kind == Kind.APP_CALL, appCallMix = false, direction = null))
         return true
     }
+
+    /** [finish] with the String form of its kind, for the callers that have not moved yet. */
+    @LegacyAlwaysOnLine
+    fun finish(context: Context, file: File, finalName: String, mimeType: String, kind: String): Boolean =
+        finish(context, file, finalName, mimeType, Kind.of(kind))
 
     /**
      * Moves a staged recording whose save into the folder failed (the folder was lost mid-call, review 2026-11-20) into
@@ -245,13 +306,12 @@ object WaitingRecordings {
      * already, and refusing would only leave it in staging. [finished]: no after-call steps follow (the cut-off rescue).
      * Returns the new file, or null when it could not be moved (the caller then keeps today's behaviour).
      */
-    @LegacyAlwaysOnLine
     fun adopt(
-        context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean,
+        context: Context, staged: File, name: String, mimeType: String, kind: Kind, finished: Boolean,
         /** Owned by a live call in this process (the call-end flow, which calls [ready] later). The rescue and the repair pass false. */
         live: Boolean = !finished,
         /** What happened, for the always-on line; null for today's "saving into the folder failed". */
-        why: String? = null,
+        why: SafeLine? = null,
         /** The caller's: false on the stop path (the engine, VRC: the fsync follows on NoteSync), true from a worker (the rescue). */
         durable: Boolean,
     ): File? {
@@ -267,13 +327,13 @@ object WaitingRecordings {
             if (staged.renameTo(targetFile)) targetFile else null
         }.onFailure { AppLogger.e(TAG, "Moving ${staged.name} into waiting storage threw; it stays in staging", it) }.getOrNull()
         if (target == null) {
-            CallEndLog.record(context, "$kind: could not move the unsaved recording into waiting storage; it stays in staging")
+            RescueLog.record(context, SafeLine.of(RescueLines.WAITING_ADOPT_NOT_MOVED, kind.arg()))
             return null
         }
         // The AAC sample journal moves with its recording (G02-E §2b L4); a journal that cannot move is only a lost prevention.
         val journal = com.baba.callvault.media.journal.AacJournal.fileFor(staged)
         if (journal.exists() && !runCatching { journal.renameTo(com.baba.callvault.media.journal.AacJournal.fileFor(target)) }.getOrDefault(false)) {
-            CallEndLog.record(context, "$kind: the sample journal could not move with the recording; it is repaired without it")
+            RescueLog.record(context, SafeLine.of(RescueLines.WAITING_ADOPT_JOURNAL, kind.arg()))
         }
         // The audio has moved: from here the new file is returned whatever else fails (second review 2026-11-20, S4).
         // The waiting note is written BEFORE the staging note is removed, so a kill in between leaves a named recording.
@@ -286,15 +346,26 @@ object WaitingRecordings {
             .getOrDefault(false)
         // Removed only once the new note exists: otherwise the staging note is the one left that names the recording.
         if (noteWritten) runCatching { stagingNoteFile.delete() }
-        CallEndLog.record(
+        RescueLog.record(
             context,
-            "$kind: ${why ?: "saving into the folder failed"}; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " +
-                "size=${target.length()} bytes" + (if (noteWritten) "" else " (its note could not be written: the staging note is kept, and the publisher leaves an unnamed recording in place, never deleting it)"),
+            SafeLine.of(
+                RescueLines.WAITING_ADOPT_MOVED, kind.arg(), Arg.line(why ?: SafeLine.of(RescueLines.WAITING_WHY_SAVE_FAILED)), Arg.recording(name), Arg.bytes(target.length()),
+                Arg.line(SafeLine.of(if (noteWritten) RescueLines.CUTOFF_NOTHING else RescueLines.WAITING_NOTE_UNWRITTEN)),
+            ),
         )
         // A cut-off carries no call identity (S5): saved like the rescue saves one, without details file or question.
         if (finished) ready(context, target, mimeType, kind, extras = null, durable = durable) else if (live) LiveStagingFiles.register(target)
         return target
     }
+
+    /** [adopt] with the String forms of its kind and reason, for the callers that have not moved yet. */
+    @LegacyAlwaysOnLine
+    fun adopt(
+        context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean,
+        live: Boolean = !finished,
+        why: String? = null,
+        durable: Boolean,
+    ): File? = adopt(context, staged, name, mimeType, Kind.of(kind), finished, live, why?.let(::whyOf), durable)
 
     private fun onKept(context: Context) = FolderProtection.onWaitingKept(context)
 

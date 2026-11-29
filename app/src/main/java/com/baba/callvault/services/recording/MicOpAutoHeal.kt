@@ -395,7 +395,7 @@ object MicOpAutoHeal {
         override fun scheduleRescue() = orphan.scheduleRescue()
         @LegacyAlwaysOnLine
         override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
-            com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, "phone call")
+            com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, com.baba.callvault.system.storage.WaitingRecordings.Kind.PHONE_CALL)
         @LegacyAlwaysOnLine
         override fun record(line: String) = record(context, line)
     }

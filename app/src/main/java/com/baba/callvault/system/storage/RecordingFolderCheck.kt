@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -21,9 +19,9 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,15 +104,14 @@ object RecordingFolderCheck {
      * Looks now, on a background thread; with [skipDuringCall], not while a call is up ([CallGuard]). A skipped check
      * with [retryIfSkippedMs] is tried once more after that delay (the audio mode can lag a hang-up: F2).
      */
-    @LegacyAlwaysOnLine
-    fun checkAsync(context: Context, trigger: String, skipDuringCall: Boolean = false, retryIfSkippedMs: Long? = null) {
+    fun checkAsync(context: Context, trigger: SafeLine, skipDuringCall: Boolean = false, retryIfSkippedMs: Long? = null) {
         val app = context.applicationContext
         runCatching {
             worker.execute {
                 if (!(skipDuringCall && CallGuard.shouldSkip(app, trigger))) {
                     checkNow(app, trigger)
                 } else if (retryIfSkippedMs != null) {
-                    runCatching { worker.schedule({ checkAsync(app, "$trigger (again)", skipDuringCall = true) }, retryIfSkippedMs, TimeUnit.MILLISECONDS) }
+                    runCatching { worker.schedule({ checkAsync(app, SafeLine.of(RescueLines.FOLDER_TRIGGER_AGAIN, Arg.line(trigger)), skipDuringCall = true) }, retryIfSkippedMs, TimeUnit.MILLISECONDS) }
                 }
             }
         }
@@ -128,10 +125,9 @@ object RecordingFolderCheck {
      * during a call, failed, or another check measured first so the stored answer is fresh already). Cheap to call
      * often: a preference read when nothing is due. Returns whether a look was queued.
      */
-    @LegacyAlwaysOnLine
     fun checkIfStale(
         context: Context,
-        trigger: String,
+        trigger: SafeLine,
         maxAgeMs: Long,
         foreground: Boolean = false,
         then: ((FolderCheckPolicy.Step?) -> Unit)? = null,
@@ -153,7 +149,7 @@ object RecordingFolderCheck {
      * Measures, decides and stores. Blocking (provider queries): never on the main thread.
      * Never throws; a failure is logged and leaves the stored result as it was.
      */
-    fun checkNow(context: Context, trigger: String): FolderCheckPolicy.Step? = runCatching {
+    fun checkNow(context: Context, trigger: SafeLine): FolderCheckPolicy.Step? = runCatching {
         val app = context.applicationContext
         val startedAt = System.currentTimeMillis()
         val reading = measure(app)
@@ -179,7 +175,7 @@ object RecordingFolderCheck {
     private fun scheduleRecheck(context: Context, inMs: Long?) {
         pendingRecheck?.cancel(false)
         pendingRecheck = inMs?.let { delay ->
-            runCatching { worker.schedule({ checkNow(context, "re-check") }, delay, TimeUnit.MILLISECONDS) }
+            runCatching { worker.schedule({ checkNow(context, SafeLine.of(RescueLines.FOLDER_TRIGGER_RECHECK)) }, delay, TimeUnit.MILLISECONDS) }
                 .onFailure { AppLogger.w(TAG, "Could not schedule the folder re-check: ${it.message}") }
                 .getOrNull()
         }
@@ -195,17 +191,17 @@ object RecordingFolderCheck {
 
     private fun measureLocked(context: Context): FolderReading {
         val uri = AppPreferences(context).getRecordingFolderUri()
-            ?: return FolderReading(null, FolderReading.Kind.NOT_SET, "no folder set")
+            ?: return FolderReading(null, FolderReading.Kind.NOT_SET, SafeLine.of(RescueLines.FOLDER_EV_NO_FOLDER))
         val u = uri.toString()
         val cloud = SafHelper.isCloudFolder(uri)
-        fun reading(kind: FolderReading.Kind, evidence: String) =
-            FolderReading(u, kind, if (cloud) "cloud folder; $evidence" else evidence, cloud)
+        fun reading(kind: FolderReading.Kind, evidence: SafeLine) =
+            FolderReading(u, kind, if (cloud) SafeLine.of(RescueLines.FOLDER_EV_CLOUD, Arg.line(evidence)) else evidence, cloud)
         outstandingProbe?.takeIf { !it.isDone }?.let {
-            return reading(FolderReading.Kind.TRANSIENT, "a previous probe is still waiting on the folder's provider")
+            return reading(FolderReading.Kind.TRANSIENT, SafeLine.of(RescueLines.FOLDER_EV_PROBE_PENDING))
         }
         // The same test a call makes, so "usable" here means exactly what it means when a call starts; and, only when
         // it fails, what the provider says about the folder document. One task, on the one probe thread.
-        val probe = providerCalls.submit<Pair<Boolean, String?>> {
+        val probe = providerCalls.submit<Pair<Boolean, ProviderAnswer?>> {
             val ok = SafHelper.isFolderValid(context, uri)
             ok to (if (ok) null else providerAnswer(context, uri))
         }
@@ -213,15 +209,15 @@ object RecordingFolderCheck {
         val (usable, answer) = try {
             probe.get(PROVIDER_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
-            return reading(FolderReading.Kind.TRANSIENT, "the folder's provider did not answer within $PROVIDER_TIMEOUT_MS ms")
+            return reading(FolderReading.Kind.TRANSIENT, SafeLine.of(RescueLines.FOLDER_EV_PROVIDER_TIMEOUT, Arg.ms(PROVIDER_TIMEOUT_MS)))
         } catch (e: Exception) {
-            return reading(FolderReading.Kind.TRANSIENT, "the usability test threw ${describe(e.cause ?: e)}")
+            return reading(FolderReading.Kind.TRANSIENT, SafeLine.of(RescueLines.FOLDER_EV_TEST_THREW, Arg.failure(e.cause ?: e)))
         }
-        if (usable) return reading(FolderReading.Kind.OK, "exists and writable")
+        if (usable) return reading(FolderReading.Kind.OK, SafeLine.of(RescueLines.FOLDER_EV_USABLE))
 
         val unlocked = runCatching { context.getSystemService(UserManager::class.java)?.isUserUnlocked }.getOrNull()
-        if (unlocked == false) return reading(FolderReading.Kind.TRANSIENT, "storage is still locked after a reboot")
-        val detail = answer ?: "$PROVIDER_FAILED no answer"
+        if (unlocked == false) return reading(FolderReading.Kind.TRANSIENT, SafeLine.of(RescueLines.FOLDER_EV_LOCKED))
+        val detail = answer ?: ProviderAnswer(failed = true, SafeLine.of(RescueLines.FOLDER_PROVIDER_NO_ANSWER))
         val grantHeld = runCatching {
             context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
         }.getOrNull()
@@ -231,7 +227,7 @@ object RecordingFolderCheck {
             unlocked = unlocked,
             grantHeld = grantHeld,
             volume = volume,
-            providerFailed = detail.startsWith(PROVIDER_FAILED),
+            providerFailed = detail.failed,
             localPrimary = !cloud && relativePath != null,
         )
         // A provider that gave no answer about a folder on the phone's own storage gets a second opinion from the
@@ -242,14 +238,23 @@ object RecordingFolderCheck {
             null
         }
         val evidence = base.copy(path = pathResult?.look ?: PathLook.NOT_LOOKED)
-        val pathNote = pathResult?.let { "; path: ${it.look} (${it.evidence})" }.orEmpty()
+        val pathNote = pathResult?.let { SafeLine.of(RescueLines.FOLDER_PATH_NOTE, Arg.code(it.look), Arg.line(it.evidence)) }
+            ?: SafeLine.of(RescueLines.CUTOFF_NOTHING)
         val kind = FolderCheckPolicy.classify(evidence)
         return when {
             kind == FolderReading.Kind.GRANT_MISSING ->
-                reading(kind, "CallVault no longer holds write access to the folder; provider: $detail")
+                reading(kind, SafeLine.of(RescueLines.FOLDER_EV_GRANT_MISSING, Arg.line(detail.line)))
             volume != null && volume != Environment.MEDIA_MOUNTED ->
-                reading(kind, "the folder's storage is $volume; provider: $detail")
-            else -> reading(kind, "grant held=${grantHeld ?: "?"}, storage=${volume ?: "n/a"}; provider: $detail$pathNote")
+                reading(kind, SafeLine.of(RescueLines.FOLDER_EV_STORAGE_STATE, volumeArg(volume), Arg.line(detail.line)))
+            else -> reading(
+                kind,
+                SafeLine.of(
+                    RescueLines.FOLDER_EV_GRANT_STORAGE,
+                    grantHeld?.let { Arg.flag(it) } ?: Arg.line(SafeLine.of(RescueLines.FOLDER_WORD_UNKNOWN)),
+                    volume?.let { volumeArg(it) } ?: Arg.line(SafeLine.of(RescueLines.FOLDER_WORD_NA)),
+                    Arg.line(detail.line), Arg.line(pathNote),
+                ),
+            )
         }
     }
 
@@ -259,26 +264,27 @@ object RecordingFolderCheck {
         FolderPathLook.relativePathOnPrimary(DocumentsContract.getTreeDocumentId(treeUri))
     }.getOrNull()
 
-    private const val PROVIDER_FAILED = "failed:"
+    /** What the provider said about the folder document: [failed] when the provider itself failed (which may pass), and the line for the log. */
+    private class ProviderAnswer(val failed: Boolean, val line: SafeLine)
 
     /**
      * What the provider says about the folder document itself, for the log and to separate "no such folder" (a
-     * definite answer) from a provider that failed (which may pass). Starts with [PROVIDER_FAILED] for the latter.
+     * definite answer) from a provider that failed (which may pass).
      */
-    private fun providerAnswer(context: Context, treeUri: Uri): String = try {
+    private fun providerAnswer(context: Context, treeUri: Uri): ProviderAnswer = try {
         run {
             val doc = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
             context.contentResolver.query(
                 doc, arrayOf(DocumentsContract.Document.COLUMN_FLAGS, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null,
             ).use { c ->
                 when {
-                    c == null -> "${PROVIDER_FAILED} no answer (null cursor)"
-                    !c.moveToFirst() -> "no such folder (empty answer)"
+                    c == null -> ProviderAnswer(failed = true, SafeLine.of(RescueLines.FOLDER_PROVIDER_NO_ANSWER_CURSOR))
+                    !c.moveToFirst() -> ProviderAnswer(failed = false, SafeLine.of(RescueLines.FOLDER_PROVIDER_NO_SUCH_EMPTY))
                     else -> {
                         val flags = c.getInt(0)
                         val isDir = c.getString(1) == DocumentsContract.Document.MIME_TYPE_DIR
                         val canCreate = flags and DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE != 0
-                        "present, directory=$isDir, can create files=$canCreate"
+                        ProviderAnswer(failed = false, SafeLine.of(RescueLines.FOLDER_PROVIDER_PRESENT, Arg.flag(isDir), Arg.flag(canCreate)))
                     }
                 }
             }
@@ -289,9 +295,9 @@ object RecordingFolderCheck {
         // ExternalStorageProvider reports a deleted folder as "Missing file for …" (FileNotFoundException), often
         // wrapped in an IllegalArgumentException. Anything else is a provider failure, not proof the folder is gone.
         if (cause is java.io.FileNotFoundException || text.contains("FileNotFoundException") || text.contains("Missing file")) {
-            "no such folder ($text)"
+            ProviderAnswer(failed = false, SafeLine.of(RescueLines.FOLDER_PROVIDER_NO_SUCH, Arg.failure(cause)))
         } else {
-            "$PROVIDER_FAILED $text"
+            ProviderAnswer(failed = true, SafeLine.of(RescueLines.FOLDER_PROVIDER_FAILED, Arg.failure(cause)))
         }
     }
 
@@ -307,44 +313,57 @@ object RecordingFolderCheck {
         volumes.firstOrNull { it.uuid.equals(volumeId, ignoreCase = true) }?.state ?: "absent"
     }.getOrNull()
 
+    /** A mount state of the folder's volume as a word of ours; a state this list does not name is said so, not copied. */
+    internal fun volumeArgForTest(state: String): Arg = volumeArg(state)
+
+    private fun volumeArg(state: String): Arg = Arg.line(
+        SafeLine.of(
+            when (state) {
+                Environment.MEDIA_MOUNTED -> RescueLines.FOLDER_VOLUME_MOUNTED
+                Environment.MEDIA_MOUNTED_READ_ONLY -> RescueLines.FOLDER_VOLUME_MOUNTED_RO
+                Environment.MEDIA_REMOVED -> RescueLines.FOLDER_VOLUME_REMOVED
+                Environment.MEDIA_UNMOUNTED -> RescueLines.FOLDER_VOLUME_UNMOUNTED
+                Environment.MEDIA_CHECKING -> RescueLines.FOLDER_VOLUME_CHECKING
+                Environment.MEDIA_NOFS -> RescueLines.FOLDER_VOLUME_NOFS
+                Environment.MEDIA_SHARED -> RescueLines.FOLDER_VOLUME_SHARED
+                Environment.MEDIA_BAD_REMOVAL -> RescueLines.FOLDER_VOLUME_BAD_REMOVAL
+                Environment.MEDIA_UNMOUNTABLE -> RescueLines.FOLDER_VOLUME_UNMOUNTABLE
+                Environment.MEDIA_EJECTING -> RescueLines.FOLDER_VOLUME_EJECTING
+                Environment.MEDIA_UNKNOWN -> RescueLines.FOLDER_VOLUME_UNKNOWN
+                "absent" -> RescueLines.FOLDER_VOLUME_ABSENT
+                else -> RescueLines.FOLDER_VOLUME_OTHER_STATE
+            },
+        ),
+    )
+
     private fun describe(t: Throwable): String =
         t.javaClass.simpleName + (t.message?.let { ": " + it.take(MAX_MESSAGE).replace('\n', ' ') } ?: "")
 
     private const val MAX_MESSAGE = 160
 
-    private fun log(context: Context, trigger: String, previous: FolderCheckState?, reading: FolderReading, step: FolderCheckPolicy.Step) {
+    private fun log(context: Context, trigger: SafeLine, previous: FolderCheckState?, reading: FolderReading, step: FolderCheckPolicy.Step) {
+        val recheckInMs = step.recheckInMs
         val verdict = when {
-            step.alert -> "GONE (confirmed now)"
-            step.state.confirmedUnusable -> "gone (confirmed earlier)"
-            step.cleared -> "usable again"
-            reading.kind == FolderReading.Kind.OK || reading.kind == FolderReading.Kind.NOT_SET -> "usable"
-            else -> "not confirmed yet, looking again in ${step.recheckInMs?.let { "${it / 1000} s" } ?: "?"}"
+            step.alert -> SafeLine.of(RescueLines.FOLDER_VERDICT_GONE_NOW)
+            step.state.confirmedUnusable -> SafeLine.of(RescueLines.FOLDER_VERDICT_GONE_EARLIER)
+            step.cleared -> SafeLine.of(RescueLines.FOLDER_VERDICT_USABLE_AGAIN)
+            reading.kind == FolderReading.Kind.OK || reading.kind == FolderReading.Kind.NOT_SET -> SafeLine.of(RescueLines.FOLDER_VERDICT_USABLE)
+            recheckInMs == null -> SafeLine.of(RescueLines.FOLDER_VERDICT_LOOKING_AGAIN_NO_TIME)
+            else -> SafeLine.of(RescueLines.FOLDER_VERDICT_LOOKING_AGAIN, Arg.seconds(recheckInMs / 1000))
         }
-        val line = "check ($trigger): ${reading.kind} [${reading.evidence}] -> $verdict"
+        val line = SafeLine.of(RescueLines.FOLDER_CHECK_LINE, Arg.line(trigger), Arg.code(reading.kind), Arg.line(reading.evidence), Arg.line(verdict))
         val changed = previous?.kind != reading.kind || previous.confirmedUnusable != step.state.confirmedUnusable
         if (reading.kind == FolderReading.Kind.OK && !changed) {
-            AppLogger.d(TAG, line)
+            AppLogger.d(TAG, line.render())
             return
         }
-        AppLogger.i(TAG, line)
+        AppLogger.i(TAG, line.render())
         if (changed || step.alert) recordAlwaysOn(context, line, important = step.alert || step.cleared || step.state.confirmedUnusable)
     }
 
-    /** A line in the always-on events file (kept with debug logging off), redacted like every other one there. */
-    @LegacyAlwaysOnLine
-    fun recordAlwaysOn(context: Context, line: String, important: Boolean = false) {
-        runCatching {
-            // A confirmed loss, a cleared one and every alert are never dropped (second review 2026-11-20, N1); the limit
-            // is for a provider that flaps.
-            val dropped = if (important) 0 else synchronized(alwaysOnLimit) { alwaysOnLimit.take(SystemClock.elapsedRealtime()) } ?: return
-            val note = if (dropped > 0) " ($dropped earlier folder lines dropped by the rate limit)" else ""
-            UsbDebuggingEvents.record(context, "folder: " + AppLogger.redactForReport(line.replace(Regex("[\\r\\n]+"), " ")) + note)
-        }
-    }
-
     /**
-     * [recordAlwaysOn] for a typed line (BabApps #484, R1): the same rate limit and the same `folder: ` prefix; a line built from
-     * a [SafeLine] holds nothing but ours, so there is nothing to redact. The String form above stays for its owning batch.
+     * A line in the always-on events file (kept with debug logging off). The same rate limit and the same `folder: ` prefix as ever;
+     * a line built from a [SafeLine] holds nothing but ours, so there is nothing to redact (BabApps #484).
      */
     fun recordAlwaysOn(context: Context, line: SafeLine, important: Boolean = false) {
         runCatching {

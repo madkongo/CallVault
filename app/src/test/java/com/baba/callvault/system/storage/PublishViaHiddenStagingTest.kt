@@ -42,7 +42,7 @@ class PublishViaHiddenStagingTest {
         StagingRegister.Row(id, state, uri, ".call.cvpart.ogg", "content://tree", 1L, StagingRegister.Caller.WAITING, "call.ogg", bytes.size.toLong(), path)
 
     private fun publisher(saf: FakeFolderProvider, reg: FakeRegister = FakeRegister(), crash: Boolean = false) =
-        StagedPublish(saf, reg, { lines += it }, crashAfterRename = { crash })
+        StagedPublish(saf, reg, { lines += it.render() }, crashAfterRename = { crash })
 
     @Test
     fun `a fresh publish creates the hidden staging name with the real mime, then renames it`() {
@@ -71,7 +71,7 @@ class PublishViaHiddenStagingTest {
             override fun create(name: String, mime: String): String? { rowAtCreate = reg.rows.values.singleOrNull(); return inner.create(name, mime) }
             override fun write(uri: String): StagedPublish.Write { rowAtWrite = reg.rows.values.singleOrNull(); return inner.write(uri) }
         }
-        StagedPublish(spy, reg, { lines += it }).publish(request(caller = StagingRegister.Caller.MERGE))
+        StagedPublish(spy, reg, { lines += it.render() }).publish(request(caller = StagingRegister.Caller.MERGE))
         assertEquals(StagingRegister.State.CREATING, rowAtCreate!!.state)
         assertEquals(StagingRegister.Caller.MERGE, rowAtCreate!!.caller)
         assertEquals(StagingRegister.State.STAGED, rowAtWrite!!.state)
@@ -385,7 +385,7 @@ class PublishViaHiddenStagingTest {
         val spy = object : StagedPublish.Reg by reg {
             override fun put(row: StagingRegister.Row): Boolean { events += "put:" + row.publishId; return reg.put(row) }
         }
-        val r = StagedPublish(saf, spy, { lines += it }).publish(request(publishId = "p0"))!!
+        val r = StagedPublish(saf, spy, { lines += it.render() }).publish(request(publishId = "p0"))!!
         assertEquals("call.ogg", r.name)
         assertTrue("the new attempt never reused the earlier row's key", events.none { it == "put:p0" })
         assertTrue("superseded: removed by its URI, never finished", saf.deleted.contains(old))
@@ -411,7 +411,7 @@ class PublishViaHiddenStagingTest {
         val capped = object : StagedPublish.Saf by inner {
             override fun create(name: String, mime: String): String? = throw StagedPublish.CapReached("cap")
         }
-        assertNull(StagedPublish(capped, reg, { lines += it }).publish(request()))
+        assertNull(StagedPublish(capped, reg, { lines += it.render() }).publish(request()))
         assertTrue(reg.rows.isEmpty())
     }
 

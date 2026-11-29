@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.system.storage.FolderReading.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +26,7 @@ import org.junit.Test
 class FolderCheckPolicyTest {
 
     private val uri = "content://com.android.externalstorage.documents/tree/primary%3ARecordings"
-    private fun reading(kind: Kind, u: String? = uri) = FolderReading(u, kind, "test")
+    private fun reading(kind: Kind, u: String? = uri) = FolderReading(u, kind, SafeLine.of(RescueLines.FOLDER_EV_USABLE))
 
     @Test
     fun `a usable folder is never unusable and asks for nothing`() {
@@ -151,7 +153,7 @@ class FolderCheckPolicyTest {
     fun `a cloud folder offline never counts as gone, however long it lasts`() {
         var state: FolderCheckState? = null
         listOf(Kind.TRANSIENT, Kind.MISSING, Kind.TRANSIENT).forEachIndexed { i, kind ->
-            val step = FolderCheckPolicy.next(state, FolderReading(uri, kind, "offline", cloud = true), now = 1_000L + i * FolderCheckPolicy.TRANSIENT_GRACE_MS * 3)
+            val step = FolderCheckPolicy.next(state, FolderReading(uri, kind, SafeLine.of(RescueLines.FOLDER_EV_USABLE), cloud = true), now = 1_000L + i * FolderCheckPolicy.TRANSIENT_GRACE_MS * 3)
             assertFalse(step.state.confirmedUnusable)
             assertFalse(step.alert)
             state = step.state
@@ -160,7 +162,7 @@ class FolderCheckPolicyTest {
 
     @Test
     fun `a cloud folder whose grant is gone is still gone`() {
-        val step = FolderCheckPolicy.next(null, FolderReading(uri, Kind.GRANT_MISSING, "x", cloud = true), now = 1_000L)
+        val step = FolderCheckPolicy.next(null, FolderReading(uri, Kind.GRANT_MISSING, SafeLine.of(RescueLines.FOLDER_EV_USABLE), cloud = true), now = 1_000L)
         assertTrue(step.state.confirmedUnusable)
     }
 

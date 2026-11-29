@@ -55,6 +55,7 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallEndLines
 import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -922,8 +923,8 @@ class AudioRecordingEngine {
             folderUsable,
             inFolder = { folderUri?.let { SafHelper.createAudioFile(context, it, fileName, codecEnum.mimeType) } },
             waiting = {
-                val why = if (folderUsable) "its file could not be created" else SafHelper.folderProblem(context, folderUri) ?: "not usable"
-                WaitingRecordings.create(context, folderUri, fileName, codecEnum.mimeType, why, kind = "phone call")
+                val why = if (folderUsable) SafeLine.of(RescueLines.WAITING_WHY_FILE) else WaitingRecordings.folderWhy(SafHelper.folderProblemLine(context, folderUri))
+                WaitingRecordings.create(context, folderUri, fileName, codecEnum.mimeType, why, kind = WaitingRecordings.Kind.PHONE_CALL)
             },
         ) ?: if (folderUsable) {
             throw PipelineInitializationException(
@@ -1858,7 +1859,7 @@ class AudioRecordingEngine {
                 return
             }
             val bytes = temp.length()
-            if (WaitingRecordings.end(ctx, temp, name, mime, kind = "phone call")) {
+            if (WaitingRecordings.end(ctx, temp, name, mime, kind = WaitingRecordings.Kind.PHONE_CALL)) {
                 waitingRecording = temp
                 lastCapturedByteCount = bytes
             } else {
@@ -1899,7 +1900,7 @@ class AudioRecordingEngine {
             // The folder was lost during the call (review 2026-11-20): move it into waiting storage, to be saved into
             // whichever folder is usable later, instead of the rescue retrying the lost folder for ever. If the move
             // fails it stays in staging, as before.
-            WaitingRecordings.adopt(ctx, temp, name, mime, kind = "phone call", finished = false, durable = false)?.let { adopted ->
+            WaitingRecordings.adopt(ctx, temp, name, mime, kind = WaitingRecordings.Kind.PHONE_CALL, finished = false, durable = false)?.let { adopted ->
                 waitingRecording = adopted
                 lastCapturedByteCount = bytes
             }

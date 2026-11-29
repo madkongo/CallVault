@@ -6,13 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 import java.io.FileNotFoundException
 import java.net.URLDecoder
@@ -179,8 +180,8 @@ class StagingRegister(private val file: File) {
         // Written at once, so the fresh register holds them even if the next access is a write of only its own row.
         if (salvaged.isNotEmpty()) StagingNote.writeAtomically(file, salvaged.joinToString("\n") { it.encode() }, durable = false)
         onBroken?.invoke(
-            if (moved) "publish: the staging register could not be read $count times; it was moved aside and a new one started with ${salvaged.size} rows it could still read"
-            else "publish: the staging register could not be read $count times and could not be moved aside",
+            if (moved) SafeLine.of(RescueLines.REGISTER_BROKEN_MOVED, Arg.count(count), Arg.count(salvaged.size))
+            else SafeLine.of(RescueLines.REGISTER_BROKEN_NOT_MOVED, Arg.count(count)),
         )
         return if (moved) Content(salvaged, emptyList()) else null
     }
@@ -240,7 +241,7 @@ class StagingRegister(private val file: File) {
         private val NO_ROWS = Content(emptyList(), emptyList())
 
         /** The always-on line for a register moved aside; set by [of]. */
-        @Volatile internal var onBroken: ((String) -> Unit)? = null
+        @Volatile internal var onBroken: ((SafeLine) -> Unit)? = null
 
         private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
         private fun dec(s: String): String = URLDecoder.decode(s, "UTF-8")

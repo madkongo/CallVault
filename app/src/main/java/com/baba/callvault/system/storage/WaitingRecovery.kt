@@ -30,7 +30,11 @@ object WaitingRecovery {
     /** Written into the waiting note by [WaitingRecordings.adopt]: the staging path it came from. */
     const val KEY_FROM = "from"
 
-    enum class Source(val tag: String) { TMP("tmp"), STAGING("staging"), FILE("file") }
+    enum class Source(val tag: String) : com.baba.callvault.utils.safelog.LogKeyed {
+        TMP("tmp"), STAGING("staging"), FILE("file");
+
+        override val logKey: String get() = tag
+    }
 
     data class Recovered(val name: String, val source: Source, val format: String)
 

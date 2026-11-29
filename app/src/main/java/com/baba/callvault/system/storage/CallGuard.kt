@@ -14,7 +14,6 @@ import android.telephony.TelephonyManager
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.system.diagnostics.CallWords
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 
@@ -52,13 +51,6 @@ object CallGuard {
     @Synchronized
     fun shouldSkip(context: Context, trigger: SafeLine): Boolean = skip(context) { mode, carrierCall ->
         RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(CallLines.GUARD_WAIT, Arg.line(trigger), modeArg(mode), Arg.flag(carrierCall)))
-    }
-
-    /** The String form, kept for the batch that owns its callers (S2, RecordingFolderCheck and WaitingRecordingsWorker) to delete. */
-    @Synchronized
-    @LegacyAlwaysOnLine
-    fun shouldSkip(context: Context, trigger: String): Boolean = skip(context) { mode, carrierCall ->
-        RecordingFolderCheck.recordAlwaysOn(context, "checks wait for the call to end ($trigger; audio mode $mode, phone call $carrierCall)")
     }
 
     private fun modeArg(mode: Int?): Arg = if (mode == null) CallWords.word(CallLines.WORD_NULL) else Arg.count(mode)

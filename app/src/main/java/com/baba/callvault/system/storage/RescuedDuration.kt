@@ -14,7 +14,9 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /**
  * Review N9: a rescued (cut-off) recording shows its OWN length in the list. The call log knows only the one call it
@@ -24,16 +26,15 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 object RescuedDuration {
     private const val TAG = "CV:RescuedDuration"
 
-    @LegacyAlwaysOnLine
     suspend fun store(
         context: Context, name: String, uri: Uri,
         probe: (Context, Uri) -> Long = AudioDecoder::durationMs,
     ) {
         val ms = runCatching { probe(context, uri) }
-            .onFailure { CallEndLog.record(context, "cut-off rescue: length of ${CallEndLog.safeName(name)} unreadable ${CallEndLog.describe(it)}; the list will read it later") }
+            .onFailure { RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_LENGTH_UNREADABLE, Arg.recording(name), Arg.failure(it))) }
             .getOrNull() ?: return
         if (ms <= 0L) {
-            CallEndLog.record(context, "cut-off rescue: length of ${CallEndLog.safeName(name)} read as $ms ms; not stored, the list will read it later")
+            RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_LENGTH_NOT_STORED, Arg.recording(name), Arg.ms(ms)))
             return
         }
         val seconds = (ms + 500) / 1000

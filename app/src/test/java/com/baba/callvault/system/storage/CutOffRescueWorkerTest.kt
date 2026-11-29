@@ -119,17 +119,17 @@ class CutOffRescueWorkerTest {
 
     @Test
     fun the_standby_bucket_is_named_for_the_log() {
-        assertEquals("EXEMPTED", CutOffRescueWorker.standbyBucketName(5))
-        assertEquals("ACTIVE", CutOffRescueWorker.standbyBucketName(10))
+        assertEquals("EXEMPTED", CutOffRescueWorker.standbyBucketName(5).render())
+        assertEquals("ACTIVE", CutOffRescueWorker.standbyBucketName(10).render())
         assertEquals("rescue check", CutOffRescueWorker.settleTrigger(callEndCheck = false))
         assertEquals("call end check", CutOffRescueWorker.settleTrigger(callEndCheck = true))
         assertEquals(20_000L, CutOffRescueWorker.CALL_END_CHECK_DELAY_MS)
-        assertEquals("WORKING_SET", CutOffRescueWorker.standbyBucketName(20))
-        assertEquals("FREQUENT", CutOffRescueWorker.standbyBucketName(30))
-        assertEquals("RARE", CutOffRescueWorker.standbyBucketName(40))
-        assertEquals("RESTRICTED", CutOffRescueWorker.standbyBucketName(45))
-        assertEquals("NEVER", CutOffRescueWorker.standbyBucketName(50))
-        assertEquals("unknown(99)", CutOffRescueWorker.standbyBucketName(99))
+        assertEquals("WORKING_SET", CutOffRescueWorker.standbyBucketName(20).render())
+        assertEquals("FREQUENT", CutOffRescueWorker.standbyBucketName(30).render())
+        assertEquals("RARE", CutOffRescueWorker.standbyBucketName(40).render())
+        assertEquals("RESTRICTED", CutOffRescueWorker.standbyBucketName(45).render())
+        assertEquals("NEVER", CutOffRescueWorker.standbyBucketName(50).render())
+        assertEquals("unknown(99)", CutOffRescueWorker.standbyBucketName(99).render())
     }
 }
 

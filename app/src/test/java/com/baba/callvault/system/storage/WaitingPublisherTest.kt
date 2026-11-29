@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import android.net.Uri
 import androidx.core.net.toUri
 import kotlinx.coroutines.async
@@ -101,7 +102,7 @@ class WaitingPublisherTest {
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? {
             catalogued += Triple(name, bytes, startedAt); return null
         }
-        override fun record(line: String) { lines += line }
+        override fun record(line: SafeLine) { lines += line.render() }
         val cutOffs = mutableListOf<String>()
         val savedInFullFlags = mutableListOf<Boolean>()
         val savedCalls = mutableListOf<SavedCallSteps.Saved>()

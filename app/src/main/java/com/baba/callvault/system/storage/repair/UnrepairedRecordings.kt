@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -15,7 +13,9 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.WaitingRecordings
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import java.io.File
 
 /**
@@ -37,7 +37,7 @@ object UnrepairedRecordings {
     const val KEPT_NOTICE_BYTES = 1L * 1024 * 1024 * 1024
 
     /** "Try again": the attempts start over and the raw is pending again. */
-    fun retry(context: Context, raw: File): Boolean = locked(context, raw, "try again") {
+    fun retry(context: Context, raw: File): Boolean = locked(context, raw, SafeLine.of(RepairLines.RP_TAP_TRY_AGAIN)) {
         val ok = RepairState.update(raw, mapOf(
             RepairState.KEY to RepairState.PENDING, RepairState.KEY_ATTEMPTS to null, RepairState.KEY_STOPS to null,
             RepairState.KEY_CALL_CANCELS to null,
@@ -50,12 +50,15 @@ object UnrepairedRecordings {
      * "Sounds right" (D17, D5): the user listened to the published repaired copy; only now does the private raw go. Refused unless a
      * repaired copy was recorded as published (`repaired=`).
      */
-    fun soundsRight(context: Context, raw: File): Boolean = locked(context, raw, "sounds right") {
+    fun soundsRight(context: Context, raw: File): Boolean = locked(context, raw, SafeLine.of(RepairLines.RP_TAP_SOUNDS_RIGHT)) {
         val f = RepairState.fields(raw) ?: return@locked false
         val state = f[RepairState.KEY]
         if ((state != RepairState.UNVERIFIED && state != RepairState.PARTIAL) || f[RepairPublish.KEY_REPAIRED].isNullOrBlank()) return@locked false
         val removed = RepairState.deleteRaw(raw)
-        CallEndLog.record(context, "repair: ${CallEndLog.safeName(raw.name)} the user confirmed the repaired copy; the raw file ${if (removed) "was removed" else "could not be removed"}")
+        CallEndLog.record(
+            context,
+            SafeLine.of(RepairLines.RP_USER_CONFIRMED_RAW, Arg.recording(raw.name), RepairLog.word(if (removed) RepairLines.RP_RAW_WAS_REMOVED else RepairLines.RP_RAW_COULD_NOT_REMOVE)),
+        )
         removed
     }
 
@@ -65,7 +68,7 @@ object UnrepairedRecordings {
      * (`saveRaw.*`, keyed by a stored id), so a second run adopts or cleans up the first copy, never makes another. It never deletes
      * the private raw (state `saved_raw`, "Try again" still works) and never copies the journal into the user's folder (E1-4).
      */
-    suspend fun saveRaw(context: Context, raw: File, folder: android.net.Uri? = AppPreferences(context).getRecordingFolderUri()): Boolean = locked(context, raw, "save raw") {
+    suspend fun saveRaw(context: Context, raw: File, folder: android.net.Uri? = AppPreferences(context).getRecordingFolderUri()): Boolean = locked(context, raw, SafeLine.of(RepairLines.RP_TAP_SAVE_RAW)) {
         val f = RepairState.fields(raw) ?: return@locked false
         if (f[RepairState.KEY] == RepairState.SAVED_RAW) return@locked true
         val name = f["name"] ?: return@locked false
@@ -77,12 +80,12 @@ object UnrepairedRecordings {
             raw, notPlayableName(name), mime, id,
         )
         if (result !is RepairPublish.Result.Published) {
-            CallEndLog.record(context, "repair: saving the raw file ${CallEndLog.safeName(raw.name)} into the folder did not settle; it stays here, tap again later")
+            CallEndLog.record(context, SafeLine.of(RepairLines.RP_SAVE_RAW_NOT_SETTLED, Arg.recording(raw.name)))
             return@locked false
         }
         if (saveRawPublishForTest == null) RecordingCatalog.recordLocal(context, result.name, android.net.Uri.parse(result.uri), raw.length(), f["started"]?.toLongOrNull() ?: raw.lastModified(), com.baba.callvault.data.recordings.db.RecordingOrigin.REPAIRED)
         RepairState.update(raw, mapOf(RepairState.KEY to RepairState.SAVED_RAW))
-        CallEndLog.record(context, "repair: ${CallEndLog.safeName(raw.name)} saved into the folder as not playable, at the user's tap; the private raw file is kept")
+        CallEndLog.record(context, SafeLine.of(RepairLines.RP_SAVE_RAW_DONE, Arg.recording(raw.name)))
         true
     }
 
@@ -99,10 +102,9 @@ object UnrepairedRecordings {
         return name.substring(0, dot) + " (not playable)" + name.substring(dot)
     }
 
-    @LegacyAlwaysOnLine
-    private inline fun locked(context: Context, raw: File, what: String, block: () -> Boolean): Boolean {
+    private inline fun locked(context: Context, raw: File, what: SafeLine, block: () -> Boolean): Boolean {
         if (!RepairLocks.tryLock(raw)) {
-            CallEndLog.record(context, "repair: ${CallEndLog.safeName(raw.name)} busy (a repair holds it); \"$what\" not done, try again shortly")
+            CallEndLog.record(context, SafeLine.of(RepairLines.RP_TAP_BUSY, Arg.recording(raw.name), Arg.line(what)))
             return false
         }
         return try { block() } finally { RepairLocks.unlock(raw) }

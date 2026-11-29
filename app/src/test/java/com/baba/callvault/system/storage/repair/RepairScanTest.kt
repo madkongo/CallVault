@@ -50,7 +50,7 @@ class RepairScanTest {
         assertEquals(2, r.skippedCloud)
         assertEquals(listOf("a.m4a", "f.m4a"), r.broken.map { it.displayName })
         assertTrue(r.complete)
-        assertEquals("scan: checked=2 broken=2 skipped_cloud=2 skipped_unknown=0 stopped=none", r.line())
+        assertEquals("scan: checked=2 broken=2 skipped_cloud=2 skipped_unknown=0 stopped=none", r.line().render())
     }
 
     @Test
@@ -158,7 +158,7 @@ class RepairScanTest {
         assertEquals("one first pass and three restarts", 4, passes)
         assertEquals(RepairScan.MAX_RESTARTS, state!!.restarts)
         assertEquals("timeout\t$stuck", state!!.skipped)
-        val line = RepairScan.skippedLine(state!!)!!
+        val line = RepairScan.skippedLine(state!!)!!.render()
         assertTrue(line, line.contains("timeout=1"))
         assertFalse("the always-on line never names the file: $line", line.contains("t0002"))
     }
@@ -186,6 +186,6 @@ class RepairScanTest {
             state = RepairScan.nextState(state, r, listOf(RepairScan.REASON_NOT_QUEUED to "a.m4a"), 9L)
         }
         assertEquals(9L, state!!.completedAt)
-        assertTrue(RepairScan.skippedLine(state!!)!!.contains("not_queued=1"))
+        assertTrue(RepairScan.skippedLine(state!!)!!.render().contains("not_queued=1"))
     }
 }

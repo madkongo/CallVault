@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -25,7 +23,8 @@ import com.baba.callvault.services.recording.WaitingCallSteps
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -95,7 +94,6 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
             return AfterCallDecision.tryHold(context, name, uri, mimeType, isVoip = note.extras?.isVoip ?: false)
         }
 
-        @LegacyAlwaysOnLine
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? =
             RecordingCatalog.recordLocalReporting(context, name, uri, bytes, startedAt, com.baba.callvault.data.recordings.db.RecordingOrigin.WAITING)
 
@@ -107,8 +105,7 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
         override fun enqueueRepair(file: File): String? = com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(context, file)
 
 
-        @LegacyAlwaysOnLine
-        override fun record(line: String) = CallEndLog.record(context, line)
+        override fun record(line: SafeLine) = CallEndLog.record(context, line)
 
     }
 
@@ -164,7 +161,8 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
 /** The periodic folder check, only while [FolderWatchPlan] needs one (review C98, 2026-11-20). Skipped during a call. */
 class FolderWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        if (!CallGuard.shouldSkip(applicationContext, "periodic")) RecordingFolderCheck.checkNow(applicationContext, "periodic")
+        val trigger = SafeLine.of(RescueLines.FOLDER_TRIGGER_PERIODIC)
+        if (!CallGuard.shouldSkip(applicationContext, trigger)) RecordingFolderCheck.checkNow(applicationContext, trigger)
         return Result.success()
     }
 }

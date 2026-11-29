@@ -51,12 +51,12 @@ class CutOffRescueTest {
     @Test
     fun `a staged file line says its size, its age and whether a recovery note sits beside it`() {
         assertEquals(
-            "staging file rec_stage_1.ogg: 4096 bytes, 93s old, note=true",
-            CutOffRescuePolicy.stagedFileLine("rec_stage_1.ogg", bytes = 4096L, ageMs = 93_400L, hasNote = true),
+            "staging file ${com.baba.callvault.system.diagnostics.CallEndLog.safeName("rec_stage_1.ogg")}: 4096 bytes, 93s old, note=true",
+            CutOffRescuePolicy.stagedFileLine("rec_stage_1.ogg", bytes = 4096L, ageMs = 93_400L, hasNote = true).render(),
         )
         assertEquals(
-            "staging file x.ogg: 0 bytes, 0s old, note=false",
-            CutOffRescuePolicy.stagedFileLine("x.ogg", bytes = 0L, ageMs = -5L, hasNote = false),
+            "staging file ${com.baba.callvault.system.diagnostics.CallEndLog.safeName("x.ogg")}: 0 bytes, 0s old, note=false",
+            CutOffRescuePolicy.stagedFileLine("x.ogg", bytes = 0L, ageMs = -5L, hasNote = false).render(),
         )
     }
 

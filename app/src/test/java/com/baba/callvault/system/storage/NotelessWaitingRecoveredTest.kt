@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import android.net.Uri
 import androidx.core.net.toUri
 import kotlinx.coroutines.runBlocking
@@ -61,7 +62,7 @@ class NotelessWaitingRecoveredTest {
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? = null
         override suspend fun afterSaved(saved: SavedCallSteps.Saved) {}
         override fun enqueueRepair(file: File): String? { queued += file; return "pending" }
-        override fun record(line: String) { lines += line }
+        override fun record(line: SafeLine) { lines += line.render() }
     }
 
     private fun noteless(bytes: ByteArray = ogg, name: String = "rec_wait_1.tmp", ageMs: Long = quiet + 1): File =
