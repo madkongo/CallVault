@@ -21,6 +21,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -731,18 +732,41 @@ object SafHelper {
     /** True when the provider flagged [c] as a partial answer it is still filling ([DocumentsContract.EXTRA_LOADING]). */
     internal fun isLoading(c: Cursor): Boolean = c.extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) == true
 
+    /** Why a folder is not usable: one of four fixed sentences (as their words), or the failure the check itself threw. */
+    private sealed interface FolderProblem {
+        class Words(val word: DriveLines) : FolderProblem
+        class Failed(val failure: Throwable) : FolderProblem
+    }
+
+    private fun folderProblemOf(context: Context, folderUri: Uri?): FolderProblem? = runCatching<FolderProblem?> {
+        if (folderUri == null) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NONE)
+        val directory = DocumentFile.fromTreeUri(context, folderUri)
+            ?: return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NO_DOCUMENT)
+        if (!directory.exists()) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_MISSING)
+        if (!directory.canWrite()) return@runCatching FolderProblem.Words(DriveLines.FOLDER_PROBLEM_NOT_WRITABLE)
+        null
+    }.getOrElse { FolderProblem.Failed(it) }
+
     /**
      * Why [folderUri] is not a usable destination, or null when it is. The same test as [isFolderValid],
      * split so the log says WHICH part failed (no document, does not exist, not writable) and any exception.
+     * The text form, for callers that show or compare it; an always-on line takes [folderProblemLine].
      */
-    fun folderProblem(context: Context, folderUri: Uri?): String? = runCatching {
-        if (folderUri == null) return@runCatching "no folder given"
-        val directory = DocumentFile.fromTreeUri(context, folderUri)
-            ?: return@runCatching "DocumentFile.fromTreeUri returned null"
-        if (!directory.exists()) return@runCatching "the folder does not exist (or the provider did not answer)"
-        if (!directory.canWrite()) return@runCatching "the folder is not writable"
-        null
-    }.getOrElse { CallEndLog.failureClass(it) }
+    fun folderProblem(context: Context, folderUri: Uri?): String? = when (val p = folderProblemOf(context, folderUri)) {
+        null -> null
+        is FolderProblem.Words -> SafeLine.of(p.word).render()
+        is FolderProblem.Failed -> CallEndLog.failureClass(p.failure)
+    }
+
+    /**
+     * [folderProblem] as a typed line for the always-on log (BabApps #484 S2 r2 M1): the four sentences are our closed words and a
+     * failure is [Arg.failure] (class, errno or our frame), never text of ours put through a skeleton. Null when the folder is usable.
+     */
+    fun folderProblemLine(context: Context, folderUri: Uri?): SafeLine? = when (val p = folderProblemOf(context, folderUri)) {
+        null -> null
+        is FolderProblem.Words -> SafeLine.of(p.word)
+        is FolderProblem.Failed -> SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, Arg.failure(p.failure))
+    }
 
     /**
      * The byte length the provider reports for the document at [uri], or -1 when it will not say. Used to

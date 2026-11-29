@@ -193,7 +193,32 @@ class RescueSafeLogGoldenTest {
         assertEquals(WaitingRecordings.Kind.CUT_OFF, WaitingRecordings.Kind.of("cut-off recording"))
         assertEquals(WaitingRecordings.Kind.UNFINISHED, WaitingRecordings.Kind.of("unfinished recording"))
         assertEquals("not usable", WaitingRecordings.folderWhy(null).render())
-        assertEquals("the folder is not writable", WaitingRecordings.folderWhy("the folder is not writable").render())
+        assertEquals("the folder is not writable", WaitingRecordings.whyOf("the folder is not writable").render())
+    }
+
+    @Test
+    fun anUnknownKindStringIsAClosedWordNeverAThrow() {
+        assertEquals(WaitingRecordings.Kind.UNKNOWN, WaitingRecordings.Kind.of("a typo"))
+        assertEquals("unknown kind", SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, WaitingRecordings.Kind.UNKNOWN.arg()).render())
+    }
+
+    @Test
+    fun theStringReasonShimNeverPutsOurOwnTextThroughASkeleton() {
+        // SafHelper.folderProblem's catch branch returns OUR failure-class text; it must come out as a closed word, never a skeleton of it.
+        val ours = "SecurityException (errno 13 EACCES)"
+        assertEquals("the folder had a problem", WaitingRecordings.whyOf(ours).render())
+        assertEquals("the folder had a problem", WaitingRecordings.whyOf("IllegalStateException").render())
+        assertEquals("no folder given", WaitingRecordings.whyOf("no folder given").render())
+    }
+
+    @Test
+    fun theTypedFolderProblemCarriesTheFailureNotTheMessage() {
+        assertEquals("no folder given", SafHelper.folderProblemLine(context, null)!!.render())
+        // A URI that is not a tree URI makes DocumentFile.fromTreeUri throw: the failure is shaped (class), its message is gone.
+        val line = SafHelper.folderProblemLine(context, android.net.Uri.parse("content://some.provider/not-a-tree"))!!.render()
+        assertTrue(line, line.startsWith("IllegalArgumentException"))
+        assertFalse(line, line.contains("Invalid", ignoreCase = true))
+        assertEquals("the String form is unchanged", "IllegalArgumentException", SafHelper.folderProblem(context, android.net.Uri.parse("content://some.provider/not-a-tree")))
     }
 
     @Test

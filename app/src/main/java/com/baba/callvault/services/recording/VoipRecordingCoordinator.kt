@@ -55,6 +55,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.RecorderLines
 import com.baba.callvault.utils.safelog.templates.VoipLines
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.isActive
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -438,8 +439,8 @@ object VoipRecordingCoordinator {
             folderUsable,
             inFolder = { folderUri?.let { SafHelper.createAudioFile(context, it, fileName, codec.mimeType) } },
             waiting = {
-                val why = if (folderUsable) "its file could not be created" else SafHelper.folderProblem(context, folderUri) ?: "not usable"
-                WaitingRecordings.create(context, folderUri, fileName, codec.mimeType, why, kind = "app call")
+                val why = if (folderUsable) SafeLine.of(RescueLines.WAITING_WHY_FILE) else WaitingRecordings.folderWhy(SafHelper.folderProblemLine(context, folderUri))
+                WaitingRecordings.create(context, folderUri, fileName, codec.mimeType, why, kind = WaitingRecordings.Kind.APP_CALL)
             },
         )
         if (saf == null) {
@@ -1718,7 +1719,7 @@ object VoipRecordingCoordinator {
             if (result.waiting) {
                 // The folder was not usable when the call started (review N5): kept under its final name, with the
                 // after-call steps of a saved call, and saved into a folder once one is usable.
-                if (WaitingRecordings.end(context, staging, outName, mime, kind = "app call")) {
+                if (WaitingRecordings.end(context, staging, outName, mime, kind = WaitingRecordings.Kind.APP_CALL)) {
                     keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)
                 } else {
                     logOutcome(context, VoipOutcome.Reason.NO_AUDIO, recordedMs, 0L)
@@ -1747,7 +1748,7 @@ object VoipRecordingCoordinator {
                 // deleted one is not.
                 // The folder was lost during the call (review 2026-11-20): moved into waiting storage, to be saved into
                 // whichever folder is usable later. If the move fails it stays in staging for the rescue, as before.
-                val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false, durable = false)
+                val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = WaitingRecordings.Kind.APP_CALL, finished = false, durable = false)
                 if (adopted != null) {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; moved into waiting storage to save later")
                     keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)
@@ -1933,7 +1934,7 @@ object VoipRecordingCoordinator {
                 )
             }.onFailure { AppLogger.w(TAG, "Could not record setup health for the waiting '$name': ${it.message}") }
             WaitingRecordings.ready(
-                context, file, mime, "app call",
+                context, file, mime, WaitingRecordings.Kind.APP_CALL,
                 WaitingNote.Extras(isVoip = true, appCallMix = false, direction = VoipDirection.nameToken(direction)),
             )
         }

@@ -238,6 +238,8 @@ enum class RescueLines(override val text: String) : LogTemplate {
     PUB_PROVIDER_REPORTS("publish: provider reports {} after rename"),
     PUB_NO_TYPE("no type"),
     FOLDER_VOLUME_UNKNOWN("unknown"),
+    KIND_UNKNOWN("unknown kind"),
+    WAITING_WHY_FOLDER_PROBLEM("the folder had a problem"),
     ;
     override val area get() = "RESCUE"
 }

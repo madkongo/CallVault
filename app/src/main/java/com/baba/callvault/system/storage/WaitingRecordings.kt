@@ -16,6 +16,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 
@@ -51,33 +52,42 @@ object WaitingRecordings {
         APP_CALL(RescueLines.KIND_APP_CALL),
         CUT_OFF(RescueLines.KIND_CUT_OFF),
         UNFINISHED(RescueLines.KIND_UNFINISHED),
+
+        /** A String form's text this list does not name: said so, never thrown (the String forms are documented "never throws"). */
+        UNKNOWN(RescueLines.KIND_UNKNOWN),
         ;
 
         internal fun arg(): Arg = Arg.line(SafeLine.of(template))
 
         companion object {
-            /** The String forms' three words; anything else is a programming error, never a fourth kind. */
+            /** The String forms' words; any other text is [UNKNOWN], so a typo in a legacy caller is visible in the log and cannot throw. */
             internal fun of(text: String): Kind = when (text) {
                 "phone call" -> PHONE_CALL
                 "app call" -> APP_CALL
                 "cut-off recording" -> CUT_OFF
                 "unfinished recording" -> UNFINISHED
-                else -> error("unknown waiting-recording kind")
+                else -> UNKNOWN
             }
         }
     }
 
-    /** Why the folder was not used, from [SafHelper.folderProblem]'s answer: its four sentences as words, a failure's class shaped. */
-    fun folderWhy(problem: String?): SafeLine =
-        if (problem == null) SafeLine.of(RescueLines.WAITING_WHY_NOT_USABLE)
-        else SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, DriveLogArgs.folderProblem(problem))
+    /** Why the folder was not used, from [SafHelper.folderProblemLine]'s typed answer (null: the folder looked usable, no more is known). */
+    fun folderWhy(problem: SafeLine?): SafeLine = problem ?: SafeLine.of(RescueLines.WAITING_WHY_NOT_USABLE)
 
-    private fun whyOf(text: String): SafeLine = when (text) {
+    /**
+     * The String shim's reason as a word of ours. Our own failure-class text is never put through a skeleton (FIXER-RULES, R2 H1):
+     * the four folder sentences and the four reasons of this file map to their words, anything else is "the folder had a problem".
+     */
+    internal fun whyOf(text: String): SafeLine = when (text) {
         "its file could not be created" -> SafeLine.of(RescueLines.WAITING_WHY_FILE)
         "not usable" -> SafeLine.of(RescueLines.WAITING_WHY_NOT_USABLE)
         "it does not play (not finished)" -> SafeLine.of(RescueLines.WAITING_WHY_NOT_PLAYABLE)
         "its encoder never finished" -> SafeLine.of(RescueLines.WAITING_WHY_ENCODER)
-        else -> SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, DriveLogArgs.folderProblem(text))
+        "no folder given" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_NONE)
+        "DocumentFile.fromTreeUri returned null" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_NO_DOCUMENT)
+        "the folder does not exist (or the provider did not answer)" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_MISSING)
+        "the folder is not writable" -> SafeLine.of(DriveLines.FOLDER_PROBLEM_NOT_WRITABLE)
+        else -> SafeLine.of(RescueLines.WAITING_WHY_FOLDER_PROBLEM)
     }
 
     /** The call-end check skipped because the audio mode still said "call": tried once more after this. */

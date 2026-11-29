@@ -923,7 +923,7 @@ class AudioRecordingEngine {
             folderUsable,
             inFolder = { folderUri?.let { SafHelper.createAudioFile(context, it, fileName, codecEnum.mimeType) } },
             waiting = {
-                val why = if (folderUsable) SafeLine.of(RescueLines.WAITING_WHY_FILE) else WaitingRecordings.folderWhy(SafHelper.folderProblem(context, folderUri))
+                val why = if (folderUsable) SafeLine.of(RescueLines.WAITING_WHY_FILE) else WaitingRecordings.folderWhy(SafHelper.folderProblemLine(context, folderUri))
                 WaitingRecordings.create(context, folderUri, fileName, codecEnum.mimeType, why, kind = WaitingRecordings.Kind.PHONE_CALL)
             },
         ) ?: if (folderUsable) {
