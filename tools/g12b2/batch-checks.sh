@@ -1,7 +1,7 @@
 #!/bin/bash
 # batch-checks.sh <base> <head> [repo-dir]   (BabApps #484, G12-B2)
 # The coordinator's gate for a batch: what the batch dropped from its log lines, and what it weakened in the checks.
-#   dropped-values.py   reports interpolated values that no Arg of the replacing SafeLine carries (never fails).
+#   dropped-values.py   reports the values and key= labels of every removed string literal that nothing added in the file carries (never fails).
 #   test-weakening.py   reports removed asserts / samples and ceilings that went up (exit 1 when a ceiling or baseline went up).
 # Exit status: that of test-weakening.py.
 set -u

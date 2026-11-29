@@ -13,12 +13,7 @@ object Moved {
         AppLogger.w(TAG, "gave up after $n tries in ${state.lowercase()} for ${who}")
     }
 
-    fun deleted(count: Int) {
-        AppLogger.d(TAG, "went away $count")
-    }
-
-    fun twoInOne(a: Int, b: Int) {
-        AppLogger.i(TAG, "first $a")
-        AppLogger.i(TAG, "second $b")
+    fun typesAreNotValues(n: Int) {
+        AppLogger.i(TAG, "at ${SystemClock.elapsedRealtime()} ${CallEndLog.describe(n)} ${Limits.MAX} x=$n")
     }
 }
