@@ -3,6 +3,7 @@ package com.baba.callvault.guards
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.TemplateText
 import com.baba.callvault.utils.safelog.templates.TemplateRegistry
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,7 +30,7 @@ class LongNumberSinkGuardTest {
 
     companion object {
         /** The rows of LongNumberSink.tsv today. Only ever lowered. */
-        const val CEILING = 1114
+        const val CEILING = 932
 
         const val PHONE = "[PHONE_REDACTED]"
         const val NUMBER = "12345678"
@@ -45,25 +46,57 @@ class LongNumberSinkGuardTest {
         )
         private val OF_CALL = Regex("""SafeLine\.of\s*\(""")
         private val FACTORY = Regex("""^Arg\.(\w+)\s*\(""")
+        private val WORD_HELPER = Regex("""^CallWords\.word\s*\(""")
+        private val ALIAS = Regex("""import\s+[\w.]+\.(\w+Lines)\s+as\s+(\w+)""")
         private val TEMPLATE_REF = Regex("""(?:[\w.]+\.)?(\w+Lines)\.(\w+)""")
 
         /** True when [arg] (the source of one `SafeLine.of` argument) is a factory call that cannot produce a long number. */
-        fun isNotNumeric(arg: String): Boolean = FACTORY.find(arg.trim())?.groupValues?.get(1) in NOT_NUMERIC
+        fun isNotNumeric(arg: String): Boolean =
+            FACTORY.find(arg.trim())?.groupValues?.get(1) in NOT_NUMERIC || WORD_HELPER.containsMatchIn(arg.trim())
+
+        private val DEF_VAL = Regex("""(?:val|var)\s+(\w+)\s*(?::\s*Arg)?\s*=\s*Arg\.(\w+)\s*\(""")
+        private val DEF_FUN = Regex("""fun\s+(\w+)\s*\([^\n]*?\)\s*:\s*Arg\s*=\s*Arg\.(\w+)\s*\(""")
+        private val DEF_VAL_CALL = Regex("""(?:val|var)\s+(\w+)\s*(?::\s*Arg)?\s*=\s*(\w+)\s*[({]""")
+        private val CALLEE = Regex("""^(\w+)\s*(?:[({].*)?$""", RegexOption.DOT_MATCHES_ALL)
+
+        /**
+         * The names in [code] that only ever hold an Arg of a not-numeric factory: `val x = Arg.code(..)`, `val x = f { }` where
+         * `fun f(..): Arg = Arg.code(..)`, and those functions. A name with ANY other definition in the file is left out (risky).
+         */
+        fun typedNames(code: String): Set<String> {
+            val good = mutableSetOf<String>()
+            val bad = mutableSetOf<String>()
+            fun note(name: String, factory: String) { if (factory in NOT_NUMERIC) good += name else bad += name }
+            DEF_FUN.findAll(code).forEach { note(it.groupValues[1], it.groupValues[2]) }
+            DEF_VAL.findAll(code).forEach { note(it.groupValues[1], it.groupValues[2]) }
+            DEF_VAL_CALL.findAll(code).filter { !it.groupValues[2].startsWith("Arg") }.forEach {
+                if (it.groupValues[2] in good) good += it.groupValues[1] else if (DEF_VAL.find(it.value) == null) bad += it.groupValues[1]
+            }
+            return good - bad
+        }
+
+        /** [isNotNumeric], or a bare name / call of a name from [typed] (see [typedNames]). */
+        fun isNotNumeric(arg: String, typed: Set<String>): Boolean =
+            isNotNumeric(arg) || CALLEE.find(arg.trim())?.groupValues?.get(1)?.let { it in typed } == true
 
         /** Per template (`AreaLines.NAME`): the positions some call fills with something that can be long. Absent: no call found. */
         fun riskyPositions(sources: List<Pair<String, String>>): Map<String, Set<Int>> {
             val out = HashMap<String, MutableSet<Int>>()
             for ((_, src) in sources) {
                 val cl = GuardKit.clean(src)
+                val typed = typedNames(cl.code)
+                val aliases = ALIAS.findAll(cl.code).associate { it.groupValues[2] to it.groupValues[1] }
                 for (m in OF_CALL.findAll(cl.masked)) {
                     val open = m.range.last
                     val close = GuardKit.matching(cl.masked, open).takeIf { it >= 0 } ?: continue
                     val args = topLevelArgs(cl, open, close)
                     // The template argument may be `if (c) AreaLines.A else AreaLines.B`: every template it names takes the arguments.
-                    val refs = TEMPLATE_REF.findAll(args.firstOrNull()?.trim().orEmpty()).toList().ifEmpty { continue }
-                    for (ref in refs) {
-                        val set = out.getOrPut("${ref.groupValues[1]}.${ref.groupValues[2]}") { mutableSetOf() }
-                        args.drop(1).forEachIndexed { i, a -> if (!isNotNumeric(a)) set += i }
+                    val first = args.firstOrNull()?.trim().orEmpty()
+                    val refs = (TEMPLATE_REF.findAll(first).map { it.groupValues[1] to it.groupValues[2] } +
+                        aliases.flatMap { (alias, area) -> Regex("""\b$alias\.(\w+)""").findAll(first).map { area to it.groupValues[1] }.toList() }).toList().ifEmpty { continue }
+                    for ((area, name) in refs) {
+                        val set = out.getOrPut("$area.$name") { mutableSetOf() }
+                        args.drop(1).forEachIndexed { i, a -> if (!isNotNumeric(a, typed)) set += i }
                     }
                 }
             }
@@ -94,7 +127,8 @@ class LongNumberSinkGuardTest {
 
     @Test
     fun noPlaceholderTurnsAnEightDigitNumberIntoAPhone() {
-        val risky = riskyPositions(GuardKit.mainSources())
+        val debug = File(GuardKit.moduleDir, "src/debug/java").walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.map { it.name to it.readText() }.toList()
+        val risky = riskyPositions(GuardKit.mainSources() + debug)
         assertTrue("the call scan found almost nothing (${risky.size})", risky.size > 300)
         val found = TemplateRegistry.all.flatMap { t ->
             val seen = risky["${(t as Enum<*>).declaringJavaClass.simpleName}.${t.name}"]
@@ -117,6 +151,19 @@ class LongNumberSinkGuardTest {
         assertEquals(mapOf("AdbLines.A" to setOf(1, 2)), riskyPositions(listOf("s.kt" to src)))
         val cond = "fun f() { SafeLine.of(if (a) AdbLines.A else AdbLines.B, Arg.recording(n), Arg.ms(2)) }"
         assertEquals(mapOf("AdbLines.A" to setOf(1), "AdbLines.B" to setOf(1)), riskyPositions(listOf("s.kt" to cond)))
+    }
+
+    @Test
+    fun aLocalOrHelperThatOnlyHoldsANotNumericArgIsNotNumeric() {
+        val src = "fun f() { val mode = Arg.code(m); val n = Arg.ms(3); val s = tri { x }; SafeLine.of(AdbLines.A, mode, n, s, other, tri { y }, tri(z)) }\n" +
+            "private fun tri(read: () -> Boolean): Arg = Arg.code(runCatching { read() })"
+        assertEquals(mapOf("AdbLines.A" to setOf(1, 3)), riskyPositions(listOf("s.kt" to src)))
+        // An import alias names its template area; a closed word helper is not numeric.
+        val aliased = "import a.b.MiscLines as L\nfun f() { SafeLine.of(L.X, Arg.ms(1), CallWords.word(w)) }"
+        assertEquals(mapOf("MiscLines.X" to setOf(0)), riskyPositions(listOf("s.kt" to aliased)))
+        // A name with a second, numeric definition stays risky.
+        val twice = "fun f() { val v = Arg.code(a); SafeLine.of(AdbLines.A, v) }\nfun g() { val v = Arg.ms(a) }"
+        assertEquals(mapOf("AdbLines.A" to setOf(0)), riskyPositions(listOf("s.kt" to twice)))
     }
 
     @Test
