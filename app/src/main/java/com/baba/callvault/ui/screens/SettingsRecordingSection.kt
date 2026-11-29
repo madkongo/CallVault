@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.scrcpy.AUDIO_BIT_RATE_OPTIONS
 import com.baba.callvault.integrations.scrcpy.RECOMMENDED_AUDIO_BIT_RATE
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioSource
 import com.baba.callvault.ui.common.ContactSelectionDialog
@@ -111,10 +112,12 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
                 )
             }
 
-        val selectedAudio = audioSourceOptions.find { it.key == audioSource }
+        // The row shows what the engine records: a stored key this version does not know reads as the default, and says so (G09-A N3).
+        val resolvedSource = AudioSettingResolver.source(audioSource, currentSdk)
+        val selectedAudio = audioSourceOptions.find { it.key == resolvedSource.value.cliKey }
             ?: audioSourceOptions.first()
 
-        WithInfo(stringResource(R.string.settings_audio_source), selectedAudio.description) {
+        WithInfo(stringResource(R.string.settings_audio_source), joinExplanations(selectedAudio.description, if (resolvedSource.kind == AudioSettingResolver.Kind.UNKNOWN) stringResource(R.string.g09_audio_source_unknown) else null)) {
         DropdownRow {
             M3DropdownField(
                 label    = stringResource(R.string.settings_audio_source),
@@ -126,20 +129,22 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
             selectedAudio.description?.let { desc ->
                 HintExplanation(desc)
             }
+            if (resolvedSource.kind == AudioSettingResolver.Kind.UNKNOWN) HintExplanation(stringResource(R.string.g09_audio_source_unknown))
         }
         }
 
         val codecOptions = ScrcpyAudioCodec.entries
             .map { OptionItem(it.cliKey, stringResource(it.titleResId)) }
 
+        val resolvedCodec = AudioSettingResolver.codec(audioCodec)
         val showsAacAdvice = !LocalInspectionMode.current && audioCodec != ScrcpyAudioCodec.AAC.cliKey
         val aacAdvice = stringResource(R.string.settings_audio_bitrate_recommendation)
-        WithInfo(stringResource(R.string.settings_audio_codec), aacAdvice.takeIf { showsAacAdvice }) {
+        WithInfo(stringResource(R.string.settings_audio_codec), joinExplanations(aacAdvice.takeIf { showsAacAdvice }, if (resolvedCodec.kind == AudioSettingResolver.Kind.UNKNOWN) stringResource(R.string.g09_audio_format_unknown) else null)) {
 
         DropdownRow {
             M3DropdownField(
                 label    = stringResource(R.string.settings_audio_codec),
-                selected = codecOptions.find { it.key == audioCodec }
+                selected = codecOptions.find { it.key == resolvedCodec.value.cliKey }
                     ?: codecOptions.first(),
                 options  = codecOptions,
                 onOptionSelected = { actions.setAudioCodec(it.key) },
@@ -149,6 +154,7 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
             if (showsAacAdvice) {
                 HintExplanation(aacAdvice)
             }
+            if (resolvedCodec.kind == AudioSettingResolver.Kind.UNKNOWN) HintExplanation(stringResource(R.string.g09_audio_format_unknown))
         }
         }
 

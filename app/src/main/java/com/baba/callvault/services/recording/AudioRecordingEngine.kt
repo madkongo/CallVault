@@ -10,6 +10,7 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import android.app.Service
 import com.baba.callvault.integrations.scrcpy.ServerExtractor
 import android.content.Context
@@ -916,9 +917,9 @@ class AudioRecordingEngine {
         // and saved into a folder later. The same test as before, at the same point; see the output choice below.
         val folderUsable = SafHelper.isFolderValid(context, folderUri)
 
-        val codecEnum = ScrcpyAudioCodec.fromKey(preferences.getAudioCodec())
+        val codecEnum = AudioSettingResolver.codec(preferences.getAudioCodec()).value
         val bitRate = preferences.getAudioBitRate().takeIf { it > 0 } ?: codecEnum.defaultBitRate
-        val audioSourceEnum = ScrcpyAudioSource.fromKey(preferences.getAudioSource())
+        val audioSourceEnum = AudioSettingResolver.source(preferences.getAudioSource(), android.os.Build.VERSION.SDK_INT).value
         // #74: keep each side on its own channel. The user's mono rate travels as is; whoever encodes
         // lifts it to the stereo floor only if it really encodes two channels.
         val recordStereo = preferences.getRecordStereo()
