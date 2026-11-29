@@ -28,7 +28,7 @@ class CallEndLogTest {
         // The cleaning (numbers, names, LAN addresses, content links) happens once, in the sink UsbDebuggingEvents.record; it is pinned
         // by AlwaysOnLogPrivacyTest. Here only that record() hands its one-line text to that sink.
         // G12-A1: with the call's event time, so a line posted from main keeps the moment it happened.
-        assertTrue(source.contains("UsbDebuggingEvents.record(context, \"call: \$safe\", at)"))
+        assertTrue(source.contains("UsbDebuggingEvents.record(context, SafeLine.of(CallEndLines.CALL_LINE, Arg.line(line)), at)"))
     }
 
     @Test
