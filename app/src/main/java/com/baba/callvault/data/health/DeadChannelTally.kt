@@ -9,6 +9,10 @@
 package com.baba.callvault.data.health
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Counts, per phone, the calls whose capture had a channel that was exact zero all call (BabApps #432). A lost side on ONE call is a
@@ -25,16 +29,19 @@ class DeadChannelTally(context: Context) {
 
     fun historySize(): Int = history().size
 
-    /** Notes one call ([deadChannel] null for a call with no dead channel); a line when the same channel is dead on 2 or more of the kept calls. */
-    fun note(deadChannel: Int?): String? {
+    /** Notes one call ([deadChannel] null for a call with no dead channel); a typed line when the same channel is dead on 2 or more of the kept calls. */
+    fun noteLine(deadChannel: Int?): SafeLine? {
         val all = (history() + (deadChannel ?: NONE)).takeLast(KEPT)
         prefs.edit().putString(KEY, all.joinToString(",")).apply()
         if (deadChannel == null) return null
         val same = all.count { it == deadChannel }
         if (same < 2) return null
-        return "dead channel repeats: channel $deadChannel was the dead side in $same of the last ${all.size} calls " +
-            "(structural if it is every call, a lost side if it is not)"
+        return SafeLine.of(CallLines.DEAD_CHANNEL_REPEATS, Arg.count(deadChannel), Arg.count(same), Arg.count(all.size))
     }
+
+    /** [noteLine] as text, for the caller that has not moved yet. */
+    @LegacyAlwaysOnLine
+    fun note(deadChannel: Int?): String? = noteLine(deadChannel)?.render()
 
     private companion object {
         const val FILE = "cv_dead_channel"

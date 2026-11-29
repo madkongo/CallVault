@@ -1,5 +1,7 @@
 package com.baba.callvault.system.diagnostics
 
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,23 +24,24 @@ class MicOpDiagnosticsTest {
     private val ps = """
         USER           PID  PPID STIME ARGS
         root             1     0 11:00 /init
-        shell         8852  8850 19:43 sh -c setsid sh -c 'CLASSPATH=/a exec app_process / com.baba.callvault.server.RecorderServer /a' & sleep 3
-        shell         8854     1 19:43 app_process / com.baba.callvault.server.RecorderServer /a
+        shell         8852  8850 19:43:07 sh -c setsid sh -c 'CLASSPATH=/a exec app_process / com.baba.callvault.server.RecorderServer /a' & sleep 3
+        shell         8854     1 19:43:08 app_process / com.baba.callvault.server.RecorderServer /a
         u0_a310       9000     1 19:00 com.other
     """.trimIndent()
 
     @Test
     fun shell_ops_are_reported_with_when_they_started_and_other_uids_are_not() {
-        assertEquals("RECORD_AUDIO running since +1m41s110ms", MicOpDiagnostics.shellOpsSummary(appops))
-        assertEquals("none running", MicOpDiagnostics.shellOpsSummary("  Uid 2000:\n    Package com.android.shell:\n      CAMERA (allow): \n"))
-        assertEquals("unreadable", MicOpDiagnostics.shellOpsSummary(null))
+        // +1m41s110ms is 101110 ms; the other uid's op (+5s) is never printed.
+        assertEquals("RECORD_AUDIO running since 101110 ms", MicOpDiagnostics.shellOpsLine(appops).render())
+        assertEquals("none running", MicOpDiagnostics.shellOpsLine("  Uid 2000:\n    Package com.android.shell:\n      CAMERA (allow): \n").render())
+        assertEquals("unreadable", MicOpDiagnostics.shellOpsLine(null).render())
     }
 
     @Test
     fun the_process_list_keeps_shell_processes_with_parent_and_start_time() {
-        val out = MicOpDiagnostics.shellProcessLines(ps)
-        assertTrue(out, "shell 8852 8850 19:43" in out)
-        assertTrue(out, "shell 8854 1 19:43" in out)
+        val out = MicOpDiagnostics.shellProcessesLine(ps).render()
+        assertTrue(out, "pid=8852 ppid=8850 stime=19:43:07" in out)
+        assertTrue(out, "pid=8854 ppid=1 stime=19:43:08" in out)
         assertFalse(out, "/init" in out)
         assertFalse(out, "com.other" in out)
     }
@@ -53,9 +56,9 @@ class MicOpDiagnosticsTest {
 
     @Test
     fun a_snapshot_line_has_the_label_the_mode_the_op_and_the_processes() {
-        val line = MicOpDiagnostics.format("track invalidated", 3, appops, ps)
+        val line = MicOpDiagnostics.line(SafeLine.of(MicHealLines.MICDIAG_LABEL_INVALIDATED), 3, appops, ps).render()
         assertTrue(line, line.startsWith("mic diag [track invalidated]: audioMode=3 "))
-        assertTrue(line, "shellMicOps=RECORD_AUDIO running since +1m41s110ms" in line)
+        assertTrue(line, "shellMicOps=RECORD_AUDIO running since 101110 ms" in line)
         assertTrue(line, "shellProcesses=" in line)
     }
 }
