@@ -703,7 +703,6 @@ KEEP_ALIVE.KN_AVAILABLE_FOLDED#2	pre-existing: a position that can hold a long n
 KEEP_ALIVE.KN_CHECK_THREW#0	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
 KEEP_ALIVE.KN_CONFIRM_THREW#0	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
 KEEP_ALIVE.KN_UNREGISTER_FAILED#0	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
-KEEP_ALIVE.KN_WATCHING#0	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
 KEEP_ALIVE.KN_WATCH_FAILED#0	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
 KEEP_ALIVE.KR_ALLOWED#1	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
 KEEP_ALIVE.KR_ATTEMPT_LATE#3	pre-existing: a position that can hold a long number; the batch that owns the KEEP_ALIVE lines gives it a keyed position or a capped kind
@@ -859,7 +858,6 @@ MIC_HEAL.D_MIN_LEFT#0	not numeric: a closed word, flag, class, capped count (7 d
 MIC_HEAL.D_KIND_DETAIL#0	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
 MIC_HEAL.D_KIND_DETAIL#1	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
 MIC_HEAL.D_PROCESS_REPLACED_WITH#0	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
-MIC_HEAL.D_PID#0	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
 MIC_HEAL.D_PID#1	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
 MIC_HEAL.D_PID_UNKNOWN#0	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
 MIC_HEAL.D_AFTER#0	not numeric: a closed word, flag, class, capped count (7 digits at most) or nested typed line whose own positions are checked as their own templates (BabApps #484 R3B)
@@ -934,3 +932,10 @@ MISC.DBG_MH_RESPAWN#2	F-end: an Arg built by a helper (a closed code, word or ne
 MISC.HO_ROUTE#0	F-end: the mode or device is an Arg from a helper (a closed code, or the platform's number as Arg.status, at most 5 digits); the guard reads no helper bodies
 MISC.HO_ROUTE_COMM#0	F-end: the mode or device is an Arg from a helper (a closed code, or the platform's number as Arg.status, at most 5 digits); the guard reads no helper bodies
 MISC.HO_ROUTE_COMM#4	F-end: the mode or device is an Arg from a helper (a closed code, or the platform's number as Arg.status, at most 5 digits); the guard reads no helper bodies
+LIBRARY.SCHEMA_SET_ASIDE_REFUSED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+LIBRARY.SCHEMA_SET_ASIDE_FINISHED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+LIBRARY.SCHEMA_CORRUPT_REFUSED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+LIBRARY.SCHEMA_RESTORED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+LIBRARY.SCHEMA_RESTORE_REFUSED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+LIBRARY.SCHEMA_SETTLED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+LIBRARY.DR_JOURNAL_WITH#0	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it

@@ -371,7 +371,6 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     DR_OUTCOME_HELD("held"),
     DR_VERDICT_OK("Ok"),
     DR_VERDICT_NEWER("Newer"),
-    DR_VERDICT_UNKNOWN("Unknown"),
     DR_VERDICT_HELD("Held"),
     ;
     override val area get() = "LIBRARY"
