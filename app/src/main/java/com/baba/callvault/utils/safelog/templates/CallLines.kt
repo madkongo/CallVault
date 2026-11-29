@@ -205,6 +205,12 @@ enum class CallLines(override val text: String) : LogTemplate {
     GUARD_TRIGGER_CATALOG_SEED("catalog seed"),
     CALL_APP_CALL_MIX("app-call mix: {}"),
     CALL_PHONE_CALL("phone call: {}"),
+    CALL_HOLD_RAW_UNREADABLE("unreadable"),
+    CALL_HOLD_RAW_PHONES("{} phone(s): {}"),
+    CALL_HOLD_RAW_PHONE("fg={} bg={} ringing={}"),
+    CALL_HOLD_RAW_UNPARSED("{} chars, not in the format the parser reads"),
+    CALL_HOLD_ZERO_RUN_READ("call state read during a long zero run: {}"),
+    DEAD_CHANNEL_REPEATS("dead channel repeats: channel {} was the dead side in {} of the last {} calls (structural if it is every call, a lost side if it is not)"),
     ;
     override val area get() = "CALL"
 }

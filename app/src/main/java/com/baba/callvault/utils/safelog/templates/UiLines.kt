@@ -22,6 +22,10 @@ enum class UiLines(override val text: String) : LogTemplate {
     NUMBERDATA_WARM("number data warm: touched={} listed={} cpu={}ms wall={}ms heap~{}KB try={} region={}"),
     NUMBERDATA_GAVE_UP("number data warm failed {} times ({}); app-call ignore checks stay unsure and record; {} re-checks dropped"),
     WORD_NULL("null"),
+    HOME_RECORDING_GONE("home: a recording is gone (deleted or renamed outside the app); reconciling the folder"),
+    HOME_MIC_TOGGLE_READ_FAILED("home: the microphone toggle read failed ({})"),
+    HOME_QUIET_RELOAD_SKIPPED("home: the catalog changed with no UI visible; the list reloads on the next resume (logged once per hidden spell)"),
+    HOME_SETUP_SWEEP_FAILED("home: the setup-health sweep failed ({}); claiming nothing"),
     ;
     override val area get() = "UI"
 }

@@ -328,6 +328,17 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     SCHEMA_RESTART_CANNOT_END("schema guard: restart for the staged restore not done, this process cannot be ended by the hand-over"),
     SCHEMA_RESTART_NOT_SCHEDULED("schema guard: restart for the staged restore not done, relaunch not set ({})"),
     SCHEMA_SETTLED("schema guard: {} unknown at the pre-read; opened, {}"),
+    PREFS_UNKNOWN_IGNORE_MODE("settings: an unknown ignore-contacts mode ({}) was stored; reading it as NONE"),
+    PREFS_UNKNOWN_THEME_MODE("settings: an unknown theme mode ({}) was stored; reading it as SYSTEM"),
+    IMPORT_SETTINGS_UNREADABLE("settings import: the file could not be read ({})"),
+    IMPORT_SETTINGS_TYPE_MISMATCH("settings import: skipped {}: the file says {} but this phone stores {}"),
+    IMPORT_SETTINGS_VALUE_UNKNOWN("settings import: skipped {}: the value is not one this build knows"),
+    IMPORT_SETTINGS_DONE("settings import: imported {} setting(s)"),
+    AUDIO_IMPORTED("audio import: imported {} ({} bytes, {} s)"),
+    AUDIO_IMPORTED_LENGTH_UNKNOWN("audio import: imported {} ({} bytes, length unknown)"),
+    AUDIO_IMPORT_PROBE_FAILED("audio import: the decode probe failed ({})"),
+    AUDIO_IMPORT_REFUSED("audio import: refused ({})"),
+    EXPORT_WRITE_FAILED("Could not write the export: {} (files={}, chars={})"),
     ;
     override val area get() = "LIBRARY"
 }

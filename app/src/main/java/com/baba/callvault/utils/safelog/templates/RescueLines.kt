@@ -240,6 +240,23 @@ enum class RescueLines(override val text: String) : LogTemplate {
     FOLDER_VOLUME_UNKNOWN("unknown"),
     KIND_UNKNOWN("unknown kind"),
     WAITING_WHY_FOLDER_PROBLEM("the folder had a problem"),
+    CUTOFF_ORPHAN_CHECK_FAILED("cut-off rescue: the orphan recorder check failed ({})"),
+    CUTOFF_LEAVE_OWNED("cut-off rescue: {} belongs to a recording still running here (paused, or a call with no call mode); leaving it"),
+    CUTOFF_LEAVE_IN_USE("cut-off rescue: {} may still be in use; looking again later"),
+    CUTOFF_EMPTY_REMOVING("cut-off rescue: {} is empty; removing it"),
+    CUTOFF_NO_NOTE_LEAVING("cut-off rescue: {} has no recovery note; leaving it, not reporting a cut-off"),
+    CUTOFF_SAVE_FAILED_MOVED("cut-off rescue: could not save the cut-off recording {} as {}; moved into waiting storage"),
+    CUTOFF_SAVE_FAILED_KEPT("cut-off rescue: could not save the cut-off recording {} as {}; keeping it for the next try"),
+    CUTOFF_SAVED_CRASHED("cut-off rescue: saved a recording cut off when CallVault crashed: {} ({} bytes, {} ms) -> {}"),
+    CUTOFF_SAVED_CLOSED("cut-off rescue: saved a recording cut off when CallVault was closed: {} ({} bytes, {} ms) -> {}"),
+    CUTOFF_AFTER_SAVE_FAILED("cut-off rescue: the after-save steps of the rescued recording failed ({})"),
+    CUTOFF_NOTHING_STAGED("cut-off rescue: nothing staged at start; rescue check not queued"),
+    CUTOFF_BELONGS_TO_CALL("cut-off rescue: the cut-off recording belongs to the call at {}"),
+    CUTOFF_BELONGS_TO_NO_CALL("cut-off rescue: the cut-off recording belongs to no call in the call log"),
+    CUTOFF_STATUS_CARD_FAILED("cut-off rescue: could not update the status card ({})"),
+    CUTOFF_INSTANT_SCHEDULE_FAILED("cut-off rescue: could not schedule the instant rescue ({})"),
+    CUTOFF_CHECK_SCHEDULE_FAILED("cut-off rescue: could not schedule the cut-off recording check ({})"),
+    PUBLISH_FOLDER_FAILED("publish: publishing into the folder failed; the private copy is kept ({})"),
     ;
     override val area get() = "RESCUE"
 }

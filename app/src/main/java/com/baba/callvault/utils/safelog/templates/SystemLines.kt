@@ -86,6 +86,9 @@ enum class SystemLines(override val text: String) : LogTemplate {
     RULES_ON("rules: {} on changedAt={}"),
     RULES_OFF("rules: {} off changedAt={}"),
     PROFILE_CHECK_FAILED("phone profile check failed: {}"),
+    MIC_TOGGLE_LINE_WRITE_FAILED("mic privacy: could not write the toggle line ({})"),
+    MIC_SETTINGS_OPEN_FAILED("mic privacy: could not open settings ({})"),
+    PROFILE_CHECK_FAILED_LOG("phone profile: the check failed ({})"),
     ;
     override val area get() = "SYSTEM"
 }
