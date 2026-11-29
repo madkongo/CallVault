@@ -134,7 +134,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     BOOT_RECV_START_FAILED_SERVICE("Boot: could not start the boot connection service: {}"),
     BOOT_RECV_START_FAILED_MONITOR("Boot: could not start the post-boot call monitor: {}"),
     BOOT_RECV_START_FAILED_KEEP_ALIVE("Boot: could not start the keep-alive: {}"),
-    UPDATE_PACKAGE_REPLACED("Package replaced (pending update tag: {})"),
+    UPDATE_PACKAGE_REPLACED("Package replaced; now {} (pending update tag set: {}, names this version: {})"),
     UPDATE_APP_REPLACED("App replaced (mode={}, grant survived={}): {}"),
     UPDATE_PLAN("Plan(healGrant={}, ensureRecorder={}, restartShizukuService={}, restartKeepAlive={})"),
     UPDATE_KEEP_ALIVE_FAILED("Could not restart the keep-alive after the replace: {}"),

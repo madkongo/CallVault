@@ -205,6 +205,12 @@ internal object ArgText {
         return out.toString()
     }
 
+    private val VERSION_FORM = Regex("[A-Za-z0-9.+_-]{1,40}")
+
+    /** Our version name: `[A-Za-z0-9.+_-]`, 40 characters at most, `?` for null or empty. */
+    fun versionText(raw: String?): String = raw.orEmpty().trim().map { if (it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in ".+_-") it else '?' }
+        .joinToString("").take(BUILD_MAX).ifEmpty { "?" }
+
     /**
      * 10 lower-case hex of a SHA-256's first 5 bytes as `12345:67890`, `?` unless the input is exactly 32 bytes. The colon is on purpose: ten
      * decimal digits in a row are a phone number to the report redactor (found by the round 1b journal test), and no number rule joins across `:`.
@@ -331,6 +337,7 @@ internal object ArgText {
         ArgKind.SVC -> text in SVC_STATES || otherOf("svc", text)
         ArgKind.USBFN -> text.split(',').let { p -> p.size <= USB_PARTS_MAX && p.all { it in USB_FUNCTIONS || USB_OTHER.matches(it) } } || otherOf("usbfn", text)
         ArgKind.DEVICE, ArgKind.ROM -> BUILD_FORM.matches(text)
+        ArgKind.APPVER -> text == "?" || VERSION_FORM.matches(text)
         ArgKind.DIGEST -> text == "?" || DIGEST_FORM.matches(text)
         ArgKind.URI -> text == "<uri:file>" || otherOf("uri", text) ||
             (text.startsWith(CONTENT) && text.removePrefix(CONTENT) in URI_AUTHORITIES)

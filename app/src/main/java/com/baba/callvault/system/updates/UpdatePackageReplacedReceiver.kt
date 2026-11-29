@@ -46,7 +46,9 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val preferences = AppPreferences(context)
         val pendingTag = preferences.getPendingUpdateTag()
-        SetupLog.i(LOG, SafeLine.of(SetupLines.UPDATE_PACKAGE_REPLACED, Arg.flag(pendingTag != null)))
+        // The tag text is not printed (it is a release name from the network); whether it names THIS version is the fact that matters.
+        val namesThisVersion = pendingTag != null && pendingTag.removePrefix("v") == BuildConfig.VERSION_NAME.removePrefix("v")
+        SetupLog.i(LOG, SafeLine.of(SetupLines.UPDATE_PACKAGE_REPLACED, Arg.appVersion(), Arg.flag(pendingTag != null), Arg.flag(namesThisVersion)))
 
         if (pendingTag != null) {
             UpdateNotifications.showUpdateSuccess(context, BuildConfig.VERSION_NAME)

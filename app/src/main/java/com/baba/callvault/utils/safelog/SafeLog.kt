@@ -87,7 +87,7 @@ internal object TemplateText {
 /** The kinds of argument; the wire carries the name. */
 enum class ArgKind {
     COUNT, SEQ, MS, BYTES, SECONDS, PID, UID, PORT, ERRNO, STATUS, EPOCH, DEC, ID, FLAG, CODE, CLASS, FAIL, REC, HOST, SSID,
-    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST, DEVICE, ROM, DIGEST,
+    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST, DEVICE, ROM, DIGEST, APPVER,
 }
 
 /** The separators a list may use: a fixed set, never caller text. */
@@ -192,6 +192,9 @@ class Arg private constructor(
          * one, and short of the 12-hex MAC rule so the redactor keeps it. Any other length prints `?`, so text cannot ride in as bytes.
          */
         fun digest(bytes: ByteArray): Arg = Arg(ArgKind.DIGEST, ArgText.digestHex(bytes))
+
+        /** OUR app's `BuildConfig.VERSION_NAME` (no parameter), cut to `[A-Za-z0-9.+_-]` and 40 characters. */
+        fun appVersion(): Arg = Arg(ArgKind.APPVER, ArgText.versionText(com.baba.callvault.BuildConfig.VERSION_NAME))
 
         fun usbFunctions(text: String): Arg = Arg(ArgKind.USBFN, ArgText.usbFunctions(text))
         fun uri(text: String): Arg = Arg(ArgKind.URI, ArgText.uri(text))
