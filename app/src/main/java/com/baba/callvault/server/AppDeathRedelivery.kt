@@ -8,7 +8,9 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 
 /**
  * The daemon's answer to the app process dying while it records (2026-11-22).
@@ -159,7 +161,9 @@ class CallEpisodes {
     @Synchronized fun reset() { episodes = 0; unreadable = false; up = false; answered = false }
 
     /** The dump the app queries: "call_episodes=<n> unreadable=<0|1>". */
-    @Synchronized fun fact(): String = "call_episodes=$episodes unreadable=${if (unreadable) 1 else 0}"
+    @Synchronized fun factLine(): SafeLine = SafeLine.of(RecorderLines.RS_EP_FACT, Arg.count(episodes), Arg.count(if (unreadable) 1 else 0))
+
+    @Synchronized fun fact(): String = factLine().render()
 }
 
 /**
@@ -174,14 +178,14 @@ class CallEpisodes {
  * full (audit #5). Only a sign inside [PRE_ANSWER_WINDOW_MS] drops earlier episodes, and an app that never shows one is
  * counted exactly as before.
  */
-class CallEpisodeSampler @LegacyAlwaysOnLine constructor(
+class CallEpisodeSampler(
     private val read: () -> Boolean?,
     private val isRecording: () -> Boolean,
     private val isCurrent: () -> Boolean,
     private val episodes: CallEpisodes,
     private val unreadableNames: () -> List<String> = { emptyList() },
     private val now: () -> Long = { 0L },
-    private val log: (String) -> Unit = {},
+    private val log: (SafeLine) -> Unit = {},
     private val detail: EpisodeDetail = EpisodeDetail(),
     private val answerSign: () -> Boolean = { false },
 ) {
@@ -195,12 +199,12 @@ class CallEpisodeSampler @LegacyAlwaysOnLine constructor(
         if (!isCurrent() || !isRecording()) {
             if (!summaryLogged) {
                 summaryLogged = true
-                log("Call episodes at session end: ${episodes.fact()}")
+                log(SafeLine.of(RecorderLines.RS_EP_END, Arg.line(episodes.factLine())))
             }
             return false
         }
         val value = try { read() } catch (t: Exception) {
-            if (!readFailureLogged) { readFailureLogged = true; log("Call-episode sampler could not read the call signals: ${t.javaClass.simpleName}") }
+            if (!readFailureLogged) { readFailureLogged = true; log(SafeLine.of(RecorderLines.RS_EP_READ_FAILED, Arg.cls(t))) }
             null
         }
         val offsetSec = (now() - startedAt) / 1000
@@ -210,17 +214,17 @@ class CallEpisodeSampler @LegacyAlwaysOnLine constructor(
         if (!episodes.answered && !episodes.unreadable && now() - startedAt <= PRE_ANSWER_WINDOW_MS && runCatching(answerSign).getOrDefault(false)) {
             val dropped = episodes.markAnswered()
             detail.answered(offsetSec, dropped)
-            log("Call answered sign at +${offsetSec}s into the recording; $dropped pre-answer episode(s) not counted")
+            log(SafeLine.of(RecorderLines.RS_EP_ANSWERED, Arg.seconds(offsetSec), Arg.count(dropped)))
         }
         val before = episodes.episodes
         episodes.onPoll(value)
         if (value == null) {
             unreadableNames().ifEmpty { listOf("call signals") }.forEach { detail.unreadable(it, offsetSec) }
-            unreadableNames().filter { unreadableLogged.add(it) }.forEach { log("Cannot read the call signal '$it'; an app call judged by this count reads cut off") }
+            unreadableNames().filter { unreadableLogged.add(it) }.forEach { log(SafeLine.of(RecorderLines.RS_EP_CANNOT_READ, SignalWords.name(it))) }
         }
         if (episodes.episodes > before) {
             detail.episode(offsetSec)
-            log("Call episode ${episodes.episodes} began at +${offsetSec}s into the recording")
+            log(SafeLine.of(RecorderLines.RS_EP_BEGAN, Arg.count(episodes.episodes), Arg.seconds(offsetSec)))
         }
         return true
     }
@@ -236,15 +240,14 @@ class CallEpisodeSampler @LegacyAlwaysOnLine constructor(
 
 /** Starts the sampler thread without ever letting a failure to start leave the recording latch stuck. */
 object EpisodeSamplerLauncher {
-    @LegacyAlwaysOnLine
-    fun launch(episodes: CallEpisodes, log: (String) -> Unit, detail: EpisodeDetail = EpisodeDetail(), starter: () -> Unit) {
+    fun launch(episodes: CallEpisodes, log: (SafeLine) -> Unit, detail: EpisodeDetail = EpisodeDetail(), starter: () -> Unit) {
         try {
             starter()
             detail.sampler(EpisodeDetail.SamplerState.OK)
         } catch (t: Throwable) {
             detail.sampler(EpisodeDetail.SamplerState.FAILED)
             episodes.onPoll(null) // unreadable: the verdict falls back to cut off
-            log("Could not start the call-episode sampler (${t.javaClass.simpleName}); an app call reads cut off")
+            log(SafeLine.of(RecorderLines.RS_EP_NOT_STARTED, Arg.cls(t)))
         }
     }
 }
@@ -291,4 +294,20 @@ class EpisodeDetail {
         const val SHOWN = 6
         const val MAX_CHARS = 200
     }
+}
+
+/** The call signals' own names as closed words for the sampler's lines (BabApps #484 A2); anything else reads `<other>`. */
+internal object SignalWords {
+    fun name(text: String): Arg = Arg.line(
+        SafeLine.of(
+            when (text) {
+                "audio mode" -> RecorderLines.RS_SIG_AUDIO_MODE
+                "voice-communication playback" -> RecorderLines.RS_SIG_PLAYBACK
+                "call signals" -> RecorderLines.RS_SIG_ALL
+                "foreign voice-communication recorder" -> RecorderLines.RS_SIG_FOREIGN
+                "Telecom in-call flag" -> RecorderLines.RS_SIG_TELECOM
+                else -> RecorderLines.RS_SIG_OTHER
+            },
+        ),
+    )
 }

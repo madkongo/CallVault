@@ -27,7 +27,7 @@ class CallEpisodeSamplerTest {
             read = { val v = queue.removeFirstOrNull(); if (v is Throwable) throw v else v as Boolean? },
             unreadableNames = { names },
             now = { clock },
-            log = { logs += it },
+            log = { logs += it.render() },
             isRecording = { recording },
             isCurrent = { current },
             episodes = episodes,
@@ -97,7 +97,7 @@ class CallEpisodeSamplerTest {
         private var up: Boolean? = null
         private var voice = false
         val sampler = CallEpisodeSampler(
-            read = { up }, answerSign = { voice }, now = { clock }, log = { logs += it },
+            read = { up }, answerSign = { voice }, now = { clock }, log = { logs += it.render() },
             isRecording = { true }, isCurrent = { true }, episodes = episodes, detail = detail,
         )
         fun tick(callUp: Boolean?, voicePlaying: Boolean) { up = callUp; voice = voicePlaying; clock += 1_000; sampler.tick() }
@@ -183,7 +183,7 @@ class CallEpisodeSamplerLoggingTest {
     @Test fun `each new episode is logged with its offset and the first null of a signal once by name`() {
         val q = ArrayDeque<Boolean?>(listOf(true, null, null, false, true)); val logs = mutableListOf<String>(); var clock = 0L
         val s = CallEpisodeSampler(read = { q.removeFirst() }, unreadableNames = { listOf("Telecom in-call flag") }, isRecording = { true },
-            isCurrent = { true }, episodes = CallEpisodes(), now = { clock }, log = { logs += it })
+            isCurrent = { true }, episodes = CallEpisodes(), now = { clock }, log = { logs += it.render() })
         repeat(5) { clock += 1_000; s.tick() }
         assertEquals(2, logs.count { it.contains("episode") && it.contains("began") })
         assertTrue(logs.any { it.contains("episode 1") && it.contains("+1s") })
@@ -194,7 +194,7 @@ class CallEpisodeSamplerLoggingTest {
     @Test fun `the end of the session logs one summary line`() {
         var rec = true; val logs = mutableListOf<String>(); val q = ArrayDeque<Boolean?>(listOf(true))
         val s = CallEpisodeSampler(read = { q.removeFirst() }, isRecording = { rec }, isCurrent = { true },
-            episodes = CallEpisodes(), now = { 0L }, log = { logs += it })
+            episodes = CallEpisodes(), now = { 0L }, log = { logs += it.render() })
         s.tick(); rec = false; s.tick(); s.tick()
         assertEquals(1, logs.count { it.contains("episodes=1 unreadable=0") })
     }
@@ -203,7 +203,7 @@ class CallEpisodeSamplerLoggingTest {
 class EpisodeSamplerLauncherTest {
     @Test fun `a thread that cannot start marks the episodes unreadable and does not throw`() {
         val ep = CallEpisodes(); val logs = mutableListOf<String>()
-        EpisodeSamplerLauncher.launch(ep, { logs += it }) { throw OutOfMemoryError("no thread") }
+        EpisodeSamplerLauncher.launch(ep, { logs += it.render() }) { throw OutOfMemoryError("no thread") }
         assertEquals("call_episodes=0 unreadable=1", ep.fact())
         assertEquals(1, logs.size)
     }
@@ -244,7 +244,7 @@ class EpisodeDetailTest {
     @Test fun `the sampler feeds the detail and a failing read is logged once per session`() {
         val d = EpisodeDetail(); val logs = mutableListOf<String>(); var clock = 0L
         val s = CallEpisodeSampler(read = { throw IllegalStateException("boom") }, unreadableNames = { listOf("telecom") }, isRecording = { true },
-            isCurrent = { true }, episodes = CallEpisodes(), now = { clock }, log = { logs += it }, detail = d)
+            isCurrent = { true }, episodes = CallEpisodes(), now = { clock }, log = { logs += it.render() }, detail = d)
         repeat(3) { clock += 1_000; s.tick() }
         assertEquals(1, logs.count { it.contains("could not read") })
         assertTrue(d.format().contains("telecom@+1s"))

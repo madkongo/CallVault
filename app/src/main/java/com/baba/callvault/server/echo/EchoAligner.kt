@@ -10,6 +10,9 @@ package com.baba.callvault.server.echo
 
 import kotlin.math.abs
 import kotlin.math.max
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 
 /**
  * Lines the far side up with the copy of it that leaks back into the near mic, so the mono mix holds
@@ -40,7 +43,7 @@ class EchoAligner(
     val appliedDelayMs: Double get() = appliedDelayFrames * 1000.0 / SAMPLE_RATE
 
     /** Last estimate, for the capture diagnostics. */
-    var lastEstimate: String = "none"
+    var lastEstimateLine: SafeLine = SafeLine.of(RecorderLines.RS_ECHO_NONE)
         private set
 
     private val nearHist = DoubleArray(HIST)
@@ -117,7 +120,7 @@ class EchoAligner(
     }
 
     private fun take(e: EchoLagEstimator.Estimate) {
-        lastEstimate = String.format(java.util.Locale.ROOT, "%.1fms peak %.2f x%.1f", e.lag * 1000.0 / RATE_16K, e.peak, e.prominence)
+        lastEstimateLine = SafeLine.of(RecorderLines.RS_ECHO_ESTIMATE, Arg.dec(e.lag * 1000.0 / RATE_16K, 1), Arg.dec(e.peak, 2), Arg.dec(e.prominence, 1))
         recent.addLast(e)
         if (recent.size > AGREE) recent.removeFirst()
         settledDelay()?.let { frames ->

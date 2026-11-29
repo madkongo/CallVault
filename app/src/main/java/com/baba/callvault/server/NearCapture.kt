@@ -8,7 +8,9 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 
 /**
  * The near feeder's decision and swap, split from the thread and the AudioRecord so it can be driven with fakes.
@@ -19,15 +21,15 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
  * lock (the audit ids move in the same critical section), and only then release the record it replaced. A stop or
  * suspend that got in first leaves the slot rejecting the fresh record, which it releases itself (review C120).
  */
-internal class NearCapture<T : Any> @LegacyAlwaysOnLine constructor(
+internal class NearCapture<T : Any>(
     val slot: RecordSlot<T>,
     private val quiet: QuietMicStreak,
     private val mute: MicMuteWatch,
     private val mode: CallModeWatch,
     private val mayHold: () -> Boolean,
     private val release: (T) -> Unit,
-    private val log: (String) -> Unit,
-    private val warn: (String) -> Unit,
+    private val log: (SafeLine) -> Unit,
+    private val warn: (SafeLine) -> Unit,
     /** Starts a fresh record; returns the failure, or null when it started. */
     private val start: (T) -> Throwable? = { null },
 ) {
@@ -70,11 +72,11 @@ internal class NearCapture<T : Any> @LegacyAlwaysOnLine constructor(
         if (startFailure != null) {
             // An unstarted record swapped in would fail its first read and end the near side for the rest of the call.
             runCatching { release(fresh) }
-            warn("VoIP re-take: the fresh mic record failed to start (${startFailure.message}); keeping the current record, will try again")
+            warn(SafeLine.of(RecorderLines.RS_NC_RETAKE_FAILED, Arg.failure(startFailure)))
             return Result(Kind.OPEN_FAILED)
         }
         val swap = slot.swap(fresh, mayHold, swapAudit)
-        swap.hookError?.let { warn("VoIP re-take: audit bookkeeping failed (${it.message}); the swap itself went through") }
+        swap.hookError?.let { warn(SafeLine.of(RecorderLines.RS_NC_AUDIT_FAILED, Arg.failure(it))) }
         if (!swap.accepted) return Result(Kind.REJECTED)
         swap.previous?.let(release)
         return Result(Kind.RETOOK, fresh, platformSilenced)
@@ -147,8 +149,9 @@ internal class NearCapture<T : Any> @LegacyAlwaysOnLine constructor(
 
     private fun noteEnded() {
         if (endNote.isNotEmpty()) return
-        endNote = "VoIP near mic quiet after the call audio ended (mode left call mode at ${mode.leftAtMs}ms): no re-take"
-        log(endNote)
+        val line = SafeLine.of(RecorderLines.RS_NC_QUIET_ENDED, Arg.seconds(mode.leftAtMs / 1000))
+        endNote = line.render()
+        log(line)
     }
 
     /** The mute state now; logs each change as it happens (the always-on copy rides on the capture diagnostics). */
@@ -157,9 +160,9 @@ internal class NearCapture<T : Any> @LegacyAlwaysOnLine constructor(
         val wasMuted = mute.muted
         val wasReadable = mute.readable
         val muted = mute.sample(nowMs)
-        if (muted && !wasMuted && mute.spells > spellsBefore) log("VoIP mic muted by the call app at ${nowMs}ms")
-        if (!muted && wasMuted) log("VoIP mic unmuted at ${nowMs}ms (spell ${mute.spells}, ${mute.totalMutedMs}ms muted so far, ${quiet.avoided} re-takes avoided)")
-        if (wasReadable && !mute.readable) warn("VoIP mic mute state unreadable; re-takes behave as before")
+        if (muted && !wasMuted && mute.spells > spellsBefore) log(SafeLine.of(RecorderLines.RS_NC_MUTED, Arg.seconds(nowMs / 1000)))
+        if (!muted && wasMuted) log(SafeLine.of(RecorderLines.RS_NC_UNMUTED, Arg.seconds(nowMs / 1000), Arg.count(mute.spells), Arg.ms(mute.totalMutedMs), Arg.count(quiet.avoided)))
+        if (wasReadable && !mute.readable) warn(SafeLine.of(RecorderLines.RS_NC_UNREADABLE))
         return muted
     }
 }

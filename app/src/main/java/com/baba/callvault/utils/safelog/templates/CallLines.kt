@@ -203,6 +203,8 @@ enum class CallLines(override val text: String) : LogTemplate {
     GUARD_TRIGGER_DRIVE_PRESENCE("Drive presence pass"),
     GUARD_TRIGGER_DURATION_BACKFILL("duration backfill"),
     GUARD_TRIGGER_CATALOG_SEED("catalog seed"),
+    CALL_APP_CALL_MIX("app-call mix: {}"),
+    CALL_PHONE_CALL("phone call: {}"),
     ;
     override val area get() = "CALL"
 }

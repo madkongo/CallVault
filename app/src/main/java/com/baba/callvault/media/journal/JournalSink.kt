@@ -14,6 +14,9 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * Where an encoder's writer tells the [AacJournal] what it handed the muxer (G02-E §2b, E8). One encoder thread calls it.
@@ -52,11 +55,20 @@ interface JournalSink {
  * The real [JournalSink] over an unbuffered stream (a `FileOutputStream` on the journal fd: each write is one `write(2)` into the page
  * cache, which survives a process kill; no fsync, so a power loss falls to the parser path).
  */
-class StreamJournalSink @LegacyAlwaysOnLine constructor(
+class StreamJournalSink private constructor(
     private val out: OutputStream,
     private val clockMs: () -> Long,
-    private val onBroken: (String) -> Unit,
+    private val onBrokenLine: Said,
 ) : JournalSink {
+
+    /** Where the "broken" line goes: typed, so a caller that wants text renders it itself. */
+    private fun interface Said { fun said(line: SafeLine) }
+
+    /** The String form, for the callers that have not moved yet: the line reads as it always did. */
+    @LegacyAlwaysOnLine
+    constructor(out: OutputStream, clockMs: () -> Long, onBroken: (String) -> Unit) :
+        this(out, clockMs, Said { line -> onBroken(line.render()) })
+
     @Volatile var broken: Boolean = false
         private set
 
@@ -72,7 +84,7 @@ class StreamJournalSink @LegacyAlwaysOnLine constructor(
     override fun format(rate: Int, channels: Int, csd: ByteArray, frameUs: Int) {
         if (broken || formatWritten) return
         this.frameUs = frameUs.toLong()
-        if (write(AacJournal.formatBlock(rate, channels, csd, frameUs), "format")) formatWritten = true
+        if (write(AacJournal.formatBlock(rate, channels, csd, frameUs), Part.FORMAT)) formatWritten = true
     }
 
     override fun beforeSample() {
@@ -81,38 +93,48 @@ class StreamJournalSink @LegacyAlwaysOnLine constructor(
         if (lastStamp != Long.MIN_VALUE && now - lastStamp < JournalSink.STAMP_EVERY_MS) return
         stamp.clear()
         stamp.putShort(AacJournal.ESC_CLOCK.toShort()).putLong(now)
-        if (write(stamp.array(), "stamp", 10)) lastStamp = now
+        if (write(stamp.array(), Part.STAMP, 10)) lastStamp = now
     }
 
     override fun afterSample(size: Int, ptsUs: Long) {
         if (broken || !formatWritten) return
-        if (size !in 1..AacJournal.MAX_SAMPLE) { breakWith("sample_size"); return }
+        if (size !in 1..AacJournal.MAX_SAMPLE) { breakWith(MiscLines.JRN_SAMPLE_SIZE); return }
         rec.clear()
         val off = kotlin.math.abs(ptsUs - expectedPts) > frameUs
         if (off) rec.putShort(AacJournal.ESC_PTS.toShort()).putLong(ptsUs)
         rec.putShort(size.toShort())
         // One write(2) for the pts escape and its sample, so a kill never splits them.
-        if (write(rec.array(), "sample", rec.position())) expectedPts = ptsUs + frameUs
+        if (write(rec.array(), Part.SAMPLE, rec.position())) expectedPts = ptsUs + frameUs
     }
 
     override fun close() {
         runCatching { out.close() }
     }
 
-    @LegacyAlwaysOnLine
-    private fun write(bytes: ByteArray, what: String, length: Int = bytes.size): Boolean {
+    private fun write(bytes: ByteArray, what: Part, length: Int = bytes.size): Boolean {
         val started = clockMs()
         val ok = runCatching { out.write(bytes, 0, length) }.isSuccess
-        if (!ok) { breakWith("${what}_threw"); return false }
-        if (clockMs() - started > JournalSink.SLOW_WRITE_MS) { breakWith("${what}_slow"); return true }
+        if (!ok) { breakWith(what.threw); return false }
+        if (clockMs() - started > JournalSink.SLOW_WRITE_MS) { breakWith(what.slow); return true }
         return true
     }
 
-    @LegacyAlwaysOnLine
-    private fun breakWith(reason: String) {
+    /** What a write was for, with the words its two failures say. */
+    private enum class Part(val threw: MiscLines, val slow: MiscLines) {
+        FORMAT(MiscLines.JRN_FORMAT_THREW, MiscLines.JRN_FORMAT_SLOW),
+        STAMP(MiscLines.JRN_STAMP_THREW, MiscLines.JRN_STAMP_SLOW),
+        SAMPLE(MiscLines.JRN_SAMPLE_THREW, MiscLines.JRN_SAMPLE_SLOW),
+    }
+
+    private fun breakWith(reason: MiscLines) {
         if (broken) return
         broken = true
         runCatching { out.close() }
-        runCatching { onBroken("journal: broken reason=$reason; the recording goes on without it") }
+        runCatching { onBrokenLine.said(SafeLine.of(MiscLines.JRN_BROKEN, Arg.line(SafeLine.of(reason)))) }
+    }
+
+    companion object {
+        /** A sink whose "broken" line is typed. */
+        fun typed(out: OutputStream, clockMs: () -> Long, onBroken: (SafeLine) -> Unit): StreamJournalSink = StreamJournalSink(out, clockMs, Said { onBroken(it) })
     }
 }

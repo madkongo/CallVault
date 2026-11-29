@@ -38,7 +38,7 @@ class NearCaptureTest {
     private val quiet = QuietMicStreak(15)
     private val muteWatch = MicMuteWatch({ muteReads++; muteState }, pollMs = 20)
     private val modeWatch = CallModeWatch({ mode }, pollMs = 20)
-    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it }, { lines += it })
+    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() })
 
     private var opened = 0
     private var onOpen: () -> Unit = {}
@@ -159,7 +159,7 @@ class NearCaptureTest {
     @Test
     fun `a fresh record that fails to start is released and the old one kept`() {
         val rec = start()
-        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it }, { lines += it }, { IllegalStateException("start refused") })
+        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it.render() }, { lines += it.render() }, { IllegalStateException("start refused") })
         var fresh: Rec? = null
         val results = (0 until 15).map {
             failing.onChunk(rec, true, false, 100L + it * 20, { null }, { Rec(live).also { r -> fresh = r } }, { swaps++ })

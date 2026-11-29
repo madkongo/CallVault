@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -161,7 +160,7 @@ internal object AppStartBinderSender {
      */
     private fun startEpisodeSampler(isRecording: () -> Boolean) {
         val gen = ++episodeGen
-        EpisodeSamplerLauncher.launch(callEpisodes, { AppLogger.w(TAG, it) }, episodeDetail) {
+        EpisodeSamplerLauncher.launch(callEpisodes, { AppLogger.w(TAG, it.render()) }, episodeDetail) {
             val thread = Thread({
                 val audio = AudioProbe()
                 val telecom = TelecomProbe()
@@ -184,7 +183,7 @@ internal object AppStartBinderSender {
                     isCurrent = { gen == episodeGen },
                     episodes = callEpisodes,
                     now = android.os.SystemClock::elapsedRealtime,
-                    log = { AppLogger.i(TAG, it) },
+                    log = { AppLogger.i(TAG, it.render()) },
                     detail = episodeDetail,
                     // The call-voice player (VOICE_COMMUNICATION) is what the ring dip policy treats as the answer.
                     answerSign = { playbackUp },
