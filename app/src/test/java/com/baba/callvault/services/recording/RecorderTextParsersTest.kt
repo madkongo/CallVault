@@ -211,9 +211,9 @@ class RecorderTextParsersTest {
 
     @Test
     fun `the recorder start words keep old_recorder and the class`() {
-        assertEquals("journal: off reason=old_recorder", RecorderStartText.journal("journal: off reason=old_recorder").render())
+        assertEquals("journal: off reason=old_recorder", RecorderStartText.startWords("journal: off reason=old_recorder").render())
         val level = "journal: the recorder's level could not be read (IllegalStateException); this start uses the old method, the next one asks again"
-        assertEquals(level, RecorderStartText.journal(level).render())
+        assertEquals(level, RecorderStartText.startWords(level).render())
     }
 
     @Test
@@ -246,7 +246,7 @@ class RecorderTextParsersTest {
             "sync" to RecorderHealthText::sync, "fault" to RecorderHealthText::fault, "readFaults" to RecorderHealthText::readFaults,
             "finish" to RecorderHealthText::finish, "health" to { s -> RecorderHealthText.health(s).render() },
             "failure" to { s -> RecorderFailureText.parse(s).render() }, "recovery" to { s -> RecorderRecoveryText.summary(s).render() },
-            "journal" to { s -> RecorderStartText.journal(s).render() },
+            "journal" to { s -> RecorderStartText.startWords(s).render() },
         )
         for ((name, parse) in parsers) for (input in listOf(garbage, garbageDigits, "MIC_CONTENTION: " + "x".repeat(65_536), "sink=" + "a > ".repeat(16_000))) {
             val t0 = System.nanoTime()

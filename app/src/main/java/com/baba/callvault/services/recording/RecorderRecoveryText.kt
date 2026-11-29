@@ -156,7 +156,7 @@ internal object RecorderRecoveryText {
 internal object RecorderStartText {
     private val LEVEL = Regex("""journal: the recorder's level could not be read \(([A-Za-z_$][\w$]{0,63})\); this start uses the old method, the next one asks again""")
 
-    fun journal(text: String): Arg {
+    fun startWords(text: String): Arg {
         val t = cap(text)
         if (t == V.RT_JOURNAL_OFF_OLD_RECORDER.text) return word(V.RT_JOURNAL_OFF_OLD_RECORDER)
         LEVEL.matchEntire(t)?.let { return line(V.RT_JOURNAL_LEVEL_UNREADABLE, ReportedFailureClasses.arg(it.groupValues[1])) }

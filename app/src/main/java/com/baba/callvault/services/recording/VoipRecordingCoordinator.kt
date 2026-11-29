@@ -256,7 +256,7 @@ object VoipRecordingCoordinator {
                             CallEndLog.record(app, SafeLine.of(VoipLines.CO_STILL_BUSY, Arg.code(verdict)))
                         }
                         // FAIL_BUSY continues too: the recorder refuses it and the existing missed-app-call notice says so.
-                        runCatching { onCallStarted(app, manual, viaNormalMode, orphanSettled = true, callDetectedAt = detectedAt, start = start) }
+                        runCatching { onCallStartedThenLog(app, manual, viaNormalMode, orphanSettled = true, callDetectedAt = detectedAt, start = start) }
                             .onFailure { AppLogger.w(TAG, "VoIP start after the orphan check failed: ${it.message}") }
                     }
                 }
@@ -290,6 +290,31 @@ object VoipRecordingCoordinator {
     }
 
     /**
+     * [onCallStarted], then the recorder start's own words it collected under the lock are typed and logged (review M2: no parsing or
+     * formatting work inside the start lock).
+     */
+    internal fun onCallStartedThenLog(
+        context: Context,
+        manual: Boolean = false,
+        viaNormalMode: Boolean = false,
+        orphanSettled: Boolean = false,
+        callDetectedAt: Long? = null,
+        start: StartRequest? = null,
+    ): StartResult {
+        try {
+            return onCallStarted(context, manual, viaNormalMode, orphanSettled, callDetectedAt, start)
+        } finally {
+            val words = synchronized(recorderWordsLock) { recorderWords.toList().also { recorderWords.clear() } }
+            words.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, RecorderStartText.startWords(it))) }
+        }
+    }
+
+    private val recorderWordsLock = Any()
+
+    /** The recorder start's own words, kept as written under the start lock and typed after it. */
+    private val recorderWords = ArrayList<String>(2)
+
+    /**
      * Opens the capture for an app call whose start was decided on the start worker (G03-A, BabApps #255 / #450): the
      * identity read, the skip confirmation and "Ask me" all ran before this, off the main thread and outside this lock.
      * Nothing here reads the call's identity, its caller or the ignore list; it checks under the lock that the episode is
@@ -299,6 +324,7 @@ object VoipRecordingCoordinator {
      *   list, as it does for phone calls, and the per-app exclusion (N2-008); the identity job never discards it.
      * @param start the worker's decision; null only for a start that has no identity read (UNKNOWN: recorded, unnamed).
      */
+    @Synchronized
     internal fun onCallStarted(
         context: Context,
         manual: Boolean = false,
@@ -306,25 +332,6 @@ object VoipRecordingCoordinator {
         orphanSettled: Boolean = false,
         callDetectedAt: Long? = null,
         start: StartRequest? = null,
-    ): StartResult {
-        // The recorder start's own words are only collected under the start lock; they are parsed and logged after it (review M2).
-        val recorderWords = ArrayList<String>(2)
-        try {
-            return onCallStartedLocked(context, manual, viaNormalMode, orphanSettled, callDetectedAt, start, recorderWords)
-        } finally {
-            recorderWords.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, RecorderStartText.journal(it))) }
-        }
-    }
-
-    @Synchronized
-    private fun onCallStartedLocked(
-        context: Context,
-        manual: Boolean,
-        viaNormalMode: Boolean,
-        orphanSettled: Boolean,
-        callDetectedAt: Long?,
-        start: StartRequest?,
-        recorderWords: MutableList<String>,
     ): StartResult {
         if (recording) return StartResult.NOT_STARTED
         if (orphanCheckInFlight) return StartResult.NOT_STARTED
@@ -458,7 +465,7 @@ object VoipRecordingCoordinator {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
                 // The recorder start's own words (journal off, the API level read): kept as they are and typed after the lock.
-                recorderWords.add(it)
+                synchronized(recorderWordsLock) { recorderWords.add(it) }
             }
         }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)
 
@@ -954,7 +961,7 @@ object VoipRecordingCoordinator {
      */
     internal fun startFromWorker(context: Context, request: StartRequest): StartResult {
         val missing = RecorderConnection.service == null
-        val result = runCatching { onCallStarted(context, request.manual, request.viaNormalMode, callDetectedAt = request.callDetectedAt, start = request) }
+        val result = runCatching { onCallStartedThenLog(context, request.manual, request.viaNormalMode, callDetectedAt = request.callDetectedAt, start = request) }
             .onFailure { AppLogger.w(TAG, "VoIP start failed: ${it.message}") }
             .getOrDefault(StartResult.NOT_STARTED)
         if (missing && !recording && request.isLive()) {
