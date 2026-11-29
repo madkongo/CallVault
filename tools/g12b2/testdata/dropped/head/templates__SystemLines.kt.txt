@@ -1,0 +1,6 @@
+package com.baba.callvault.x.templates
+
+enum class SystemLines(val text: String) {
+    PROFILE_CHANGED("profile: {} {}"),
+    PROFILE_LINE("model={} sdk={} calls={}"),
+}

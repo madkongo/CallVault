@@ -1,0 +1,4 @@
+Legacy.kt:5	AppLogger.i	"started $n times, because ${e.javaClass.simpleName}"	$n, ${e.javaClass.simpleName}
+Legacy.kt:8	CallEndLog.record	"ended after ${n} ms"	${n}
+Legacy.kt:9	journal	"split over lines $n"	$n
+Legacy.kt:19	AppLogger.d	"no interpolation at all"	

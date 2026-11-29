@@ -1,0 +1,9 @@
+package com.baba.callvault.x
+
+data class D2Profile(val maker: String, val model: String, val sdk: Int) {
+    fun logLine(): String =
+        "maker=$maker model=$model sdk=$sdk " +
+            "calls=${sdk}"
+
+    fun safeLine(): SafeLine = SafeLine.of(SystemLines.PROFILE_LINE, Arg.deviceModel(), Arg.count(sdk))
+}
