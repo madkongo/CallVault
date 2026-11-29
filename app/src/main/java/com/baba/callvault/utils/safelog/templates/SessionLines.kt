@@ -31,6 +31,7 @@ enum class SessionLines(override val text: String) : LogTemplate {
     RULE_INPUT_NO_CONTACTS("rule ignore-contacts=ALL not applied: no contacts permission"),
     RULE_INPUT_NO_CALL_LOG("rule number rules not applied: no call-log permission"),
     RULE_RECORD_ONLY_NOT_APPLIED("rule record-only-selected not applied: number {}"),
+    RULE_CONTACT_FILTER_UNREADABLE("rule contact-filter {}: unreadable; recorded; distribution frozen"),
     RULE_IGNORE_SELECTED_UNSURE("rule ignore-selected: match unsure; recorded"),
     RULE_RECORD_ONLY_UNSURE("record-only: match unsure"),
     LINE_WITH_REGION("{} region={}"),

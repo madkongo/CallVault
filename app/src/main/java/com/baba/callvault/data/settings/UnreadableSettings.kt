@@ -69,12 +69,18 @@ object UnreadableSettings {
     /** A string setting stored as another type: its default (an enum key falls back to its own default in its reader). */
     fun string(@Suppress("UNUSED_PARAMETER") key: String, @Suppress("UNUSED_PARAMETER") raw: Any?, default: String?): String? = default
 
-    fun set(key: String, raw: Any?, default: Set<String>): Set<String> {
-        val text = raw as? String ?: return default
-        val parsed = runCatching {
-            val array = JSONArray(text)
-            (0 until array.length()).map { array.get(it) as? String ?: return default }.toSet()
-        }.getOrNull() ?: return default
-        return if (SettingsSchema.RULES[key]?.accepts?.invoke(parsed) == true) parsed else default
+    fun set(key: String, raw: Any?, default: Set<String>): Set<String> = setOrNull(key, raw) ?: default
+
+    /** The set a stored value reads as (a real set, or a JSON-array string that passes the key's rule), or null when it is neither. */
+    fun setOrNull(key: String, raw: Any?): Set<String>? {
+        val parsed: Set<String> = when (raw) {
+            is Set<*> -> raw.filterIsInstance<String>().toSet().takeIf { it.size == raw.size } ?: return null
+            is String -> runCatching {
+                val array = JSONArray(raw)
+                (0 until array.length()).map { array.get(it) as? String ?: return null }.toSet()
+            }.getOrNull() ?: return null
+            else -> return null
+        }
+        return parsed.takeIf { SettingsSchema.RULES[key]?.accepts?.invoke(it) == true }
     }
 }

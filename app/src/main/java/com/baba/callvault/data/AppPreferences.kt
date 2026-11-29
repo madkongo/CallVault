@@ -30,6 +30,7 @@ import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.data.settings.SettingsImportPlan
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.settings.UnreadableSettings
 import com.baba.callvault.utils.AppLogger
 import org.json.JSONArray
@@ -1582,10 +1583,10 @@ class AppPreferences(context: Context) {
     fun isVoipApplyIgnoredContactsEnabled() =
         getBoolean(Key.VOIP_APPLY_IGNORED_CONTACTS, DefaultsValue.VOIP_APPLY_IGNORED_CONTACTS)
 
-    fun setVoipApplyIgnoredContactsEnabled(enabled: Boolean) = setBoolean(Key.VOIP_APPLY_IGNORED_CONTACTS, enabled)
+    fun setVoipApplyIgnoredContactsEnabled(enabled: Boolean) { writeFilter(Key.VOIP_APPLY_IGNORED_CONTACTS.id, enabled) }
 
     /** Replaces the set of apps whose calls are not recorded. */
-    fun setVoipExcludedPackages(packages: Set<String>) = setStringSet(Key.VOIP_EXCLUDED_PACKAGES, packages)
+    fun setVoipExcludedPackages(packages: Set<String>) { writeFilter(Key.VOIP_EXCLUDED_PACKAGES.id, packages) }
 
     /** Whether the recordings folder carries a `.nomedia` file, hiding it from media apps. */
     fun isHideRecordingsEnabled() = getBoolean(Key.HIDE_RECORDINGS, DefaultsValue.HIDE_RECORDINGS)
@@ -1734,35 +1735,35 @@ class AppPreferences(context: Context) {
     fun getIgnoreContactsModeIncoming() = IgnoreContactsMode.fromKey(getString(Key.IGNORE_CONTACTS_MODE_INCOMING, DefaultsValue.IGNORE_CONTACTS_MODE_INCOMING.key))
     
     /** Sets the contacts mode defining which incoming calls are ignored. */
-    fun setIgnoreContactsModeIncoming(mode: IgnoreContactsMode) = setString(Key.IGNORE_CONTACTS_MODE_INCOMING, mode.key)
+    fun setIgnoreContactsModeIncoming(mode: IgnoreContactsMode) { writeFilter(Key.IGNORE_CONTACTS_MODE_INCOMING.id, mode.key) }
 
     /** Gets the contacts mode defining which outgoing calls are ignored. */
     fun getIgnoreContactsModeOutgoing() = IgnoreContactsMode.fromKey(getString(Key.IGNORE_CONTACTS_MODE_OUTGOING, DefaultsValue.IGNORE_CONTACTS_MODE_OUTGOING.key))
     
     /** Sets the contacts mode defining which outgoing calls are ignored. */
-    fun setIgnoreContactsModeOutgoing(mode: IgnoreContactsMode) = setString(Key.IGNORE_CONTACTS_MODE_OUTGOING, mode.key)
+    fun setIgnoreContactsModeOutgoing(mode: IgnoreContactsMode) { writeFilter(Key.IGNORE_CONTACTS_MODE_OUTGOING.id, mode.key) }
 
     /** Gets the set of specific contact numbers to ignore for incoming calls. */
     fun getIgnoredContactsIncoming() = getStringSet(Key.IGNORED_CONTACTS_INCOMING, DefaultsValue.IGNORED_CONTACTS_INCOMING)
     
     /** Sets the set of specific contact numbers to ignore for incoming calls. */
-    fun setIgnoredContactsIncoming(numbers: Set<String>) = setStringSet(Key.IGNORED_CONTACTS_INCOMING, numbers)
+    fun setIgnoredContactsIncoming(numbers: Set<String>) { writeFilter(Key.IGNORED_CONTACTS_INCOMING.id, numbers) }
 
     /** Gets the set of specific contact numbers to ignore for outgoing calls. */
     fun getIgnoredContactsOutgoing() = getStringSet(Key.IGNORED_CONTACTS_OUTGOING, DefaultsValue.IGNORED_CONTACTS_OUTGOING)
     
     /** Sets the set of specific contact numbers to ignore for outgoing calls. */
-    fun setIgnoredContactsOutgoing(numbers: Set<String>) = setStringSet(Key.IGNORED_CONTACTS_OUTGOING, numbers)
+    fun setIgnoredContactsOutgoing(numbers: Set<String>) { writeFilter(Key.IGNORED_CONTACTS_OUTGOING.id, numbers) }
 
     /** Numbers recorded automatically on incoming calls when the mode is [IgnoreContactsMode.ONLY_SELECTED]. */
     fun getRecordOnlyContactsIncoming() = getStringSet(Key.RECORD_ONLY_CONTACTS_INCOMING, DefaultsValue.RECORD_ONLY_CONTACTS_INCOMING)
 
-    fun setRecordOnlyContactsIncoming(numbers: Set<String>) = setStringSet(Key.RECORD_ONLY_CONTACTS_INCOMING, numbers)
+    fun setRecordOnlyContactsIncoming(numbers: Set<String>) { writeFilter(Key.RECORD_ONLY_CONTACTS_INCOMING.id, numbers) }
 
     /** Numbers recorded automatically on outgoing calls when the mode is [IgnoreContactsMode.ONLY_SELECTED]. */
     fun getRecordOnlyContactsOutgoing() = getStringSet(Key.RECORD_ONLY_CONTACTS_OUTGOING, DefaultsValue.RECORD_ONLY_CONTACTS_OUTGOING)
 
-    fun setRecordOnlyContactsOutgoing(numbers: Set<String>) = setStringSet(Key.RECORD_ONLY_CONTACTS_OUTGOING, numbers)
+    fun setRecordOnlyContactsOutgoing(numbers: Set<String>) { writeFilter(Key.RECORD_ONLY_CONTACTS_OUTGOING.id, numbers) }
 
     // -------- Debug --------
 
@@ -2110,19 +2111,70 @@ class AppPreferences(context: Context) {
      * @return false when the write threw; nothing was written then.
      */
     fun applySettings(values: Map<String, Any>): Boolean = runCatching {
-        val editor = prefs.edit()
-        for ((key, value) in values) {
-            require(key in EXPORTABLE_KEYS) { "not an exported setting" }
-            when (value) {
-                is Boolean -> editor.putBoolean(key, value)
-                is Int -> editor.putInt(key, value)
-                is Long -> editor.putLong(key, value)
-                is String -> editor.putString(key, value)
-                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
-                else -> error("unsupported type")
-            }
-        }
-        editor.apply()
+        for (key in values.keys) require(key in EXPORTABLE_KEYS) { "not an exported setting" }
+        commitWithFreeze(values)
     }.isSuccess
+
+    /** The preferences as stored now (every key, stored type). A snapshot: it does not follow later writes. */
+    fun rawValues(): Map<String, Any?> = prefs.all
+
+    /** A filter setter: the filter value and the freeze window go in ONE commit (design 3.5), so either both land or neither. */
+    private fun writeFilter(key: String, value: Any) = commitWithFreeze(mapOf(key to value))
+
+    /** W1: writes [value] under [key] only while the stored value is still [expected] (the caller re-read it on the writing thread). */
+    fun writeBackIfUnchanged(key: String, expected: Any?, value: Any): Boolean {
+        if (prefs.all[key] != expected) return false
+        return applySettings(mapOf(key to value))
+    }
+
+    /** Opens the freeze window for filters that were already unreadable when this version was installed (design 3.5). */
+    fun openFreezeWindowAtUpdate(units: Set<String>) {
+        writeFreezeWindow(mapOf(DistributionFreeze.SINCE to lastUpdateMs(), DistributionFreeze.UNITS to units.sorted().joinToString(",")))
+    }
+
+    /**
+     * The card's answer for the freeze window: [values] (a filter written known, or nothing) and the judged window go in ONE
+     * commit, so either both land or neither does. A window never written is opened at the update time (never "ended, no review").
+     */
+    fun answerFreezeWindow(values: Map<String, Any>): Boolean = runCatching {
+        val before = prefs.all
+        val window = LinkedHashMap(DistributionFreeze.reviewedWindow(System.currentTimeMillis()))
+        if (before[DistributionFreeze.SINCE] !is Long) window[DistributionFreeze.SINCE] = lastUpdateMs()
+        commitWithFreeze(values, window)
+    }.isSuccess
+
+    /** "Keep safe value": the key goes, so the reader's own default reads (an exported key only). */
+    fun removeSetting(key: String): Boolean = runCatching {
+        require(key in EXPORTABLE_KEYS) { "not an exported setting" }
+        prefs.edit().remove(key).apply()
+    }.isSuccess
+
+    /** Writes the freeze window keys alone, in one commit (the card's answer, the lift's clear, the per-start opening). */
+    fun writeFreezeWindow(window: Map<String, Any?>) = commitWithFreeze(emptyMap(), window)
+
+    private fun commitWithFreeze(values: Map<String, Any>, extraWindow: Map<String, Any?> = emptyMap()) {
+        val before = prefs.all
+        val window = if (extraWindow.isNotEmpty()) extraWindow
+        else DistributionFreeze.windowAfter(before, values, System.currentTimeMillis(), lastUpdateMs())
+        val editor = prefs.edit()
+        for ((key, value) in values) putTyped(editor, key, value)
+        for ((key, value) in window) if (value == null) editor.remove(key) else putTyped(editor, key, value)
+        editor.apply()
+    }
+
+    private fun putTyped(editor: android.content.SharedPreferences.Editor, key: String, value: Any) {
+        when (value) {
+            is Boolean -> editor.putBoolean(key, value)
+            is Int -> editor.putInt(key, value)
+            is Long -> editor.putLong(key, value)
+            is String -> editor.putString(key, value)
+            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            else -> error("unsupported type")
+        }
+    }
+
+    private fun lastUpdateMs(): Long = runCatching {
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime
+    }.getOrDefault(System.currentTimeMillis())
 
 }

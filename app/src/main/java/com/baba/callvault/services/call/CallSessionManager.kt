@@ -25,6 +25,8 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.health.SetupHealthStore
+import com.baba.callvault.data.settings.ContactFilterRead
+import com.baba.callvault.data.settings.FilterRead
 import com.baba.callvault.data.health.SetupPrerequisites
 import com.baba.callvault.data.health.recordMissedForMissingPrerequisite
 import com.baba.callvault.data.recordings.RecordingDirection
@@ -834,7 +836,7 @@ class CallSessionManager private constructor(context: Context) {
                     return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_CROSS_COUNTRY)
                 }
 
-                val contacts = ignoreContact(evidence, preferences.getIgnoreContactsModeIncoming(), preferences.getIgnoredContactsIncoming(), preferences.getRecordOnlyContactsIncoming(), matcher)
+                val contacts = ignoreContact(evidence, RecordingDirection.INCOMING, matcher)
                 if (contacts.ignore) {
                     AppLogger.i(TAG, "Auto-record is ignoring incoming call based on contact filtering.")
                     return AutoRecord(record = false, ruleSkip = contactRule(preferences.getIgnoreContactsModeIncoming()), lines = notes + contacts.lines)
@@ -856,7 +858,7 @@ class CallSessionManager private constructor(context: Context) {
                     return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_CROSS_COUNTRY)
                 }
 
-                val contacts = ignoreContact(evidence, preferences.getIgnoreContactsModeOutgoing(), preferences.getIgnoredContactsOutgoing(), preferences.getRecordOnlyContactsOutgoing(), matcher)
+                val contacts = ignoreContact(evidence, RecordingDirection.OUTGOING, matcher)
                 if (contacts.ignore) {
                     AppLogger.i(TAG, "Auto-record is ignoring outgoing call for based on contact filtering.")
                     return AutoRecord(record = false, ruleSkip = contactRule(preferences.getIgnoreContactsModeOutgoing()), lines = notes + contacts.lines)
@@ -881,6 +883,22 @@ class CallSessionManager private constructor(context: Context) {
 
     private fun notApplied(rule: String, unknown: NumberEvidence.Unknown): SafeLine =
         SafeLine.of(SessionLines.RULE_NOT_APPLIED_NUMBER, CarrierDecision.Rule.wordArg(rule), Arg.line(unknown.line))
+
+    /**
+     * The contact filter of [direction], read as ONE unit (G09-A F1). A filter that cannot be read (a wrong-typed mode, or a
+     * selected list that is not a list) RECORDS the call and says so; it never skips from a list that read as empty. The
+     * distribution freeze (DistributionFreeze) is read by the distributors, not here: nothing new is written on this path.
+     */
+    private fun ignoreContact(evidence: NumberEvidence, direction: RecordingDirection, matcher: RegionMatcher): ContactIgnoreRule.Decision =
+        when (val filter = ContactFilterRead.read(preferences.rawValues(), direction == RecordingDirection.INCOMING)) {
+            FilterRead.Unknown -> ContactIgnoreRule.Decision(false, listOf(SafeLine.of(SessionLines.RULE_CONTACT_FILTER_UNREADABLE, Arg.code(direction))))
+            is FilterRead.Known -> ignoreContact(
+                evidence, filter.value.mode,
+                if (filter.value.mode == AppPreferences.IgnoreContactsMode.SELECTED) filter.value.list else emptySet(),
+                if (filter.value.mode == AppPreferences.IgnoreContactsMode.ONLY_SELECTED) filter.value.list else emptySet(),
+                matcher,
+            )
+        }
 
     private fun ignoreContact(
         evidence: NumberEvidence,

@@ -18,6 +18,7 @@ enum class CallEndLines(override val text: String) : LogTemplate {
     SLOW_ROW_PROBE("slow list duration probe: {} length={} elapsed={}ms result={}ms"),
     START_FAILED("call start FAILED: {} recorderConnected={} adbd={}"),
     CAPTURE_PATH("capture path: {} mode={} source={} codec={}"),
+    CAPTURE_SETTING_UNKNOWN("capture setting not known to this version, default used: source={} codec={}"),
     CAPTURE_PATH_APP_CALL_MIX("app-call mix (daemon)"),
     CAPTURE_PATH_HANDOFF("handoff (resilient)"),
     CAPTURE_PATH_DAEMON_DIRECT("daemon direct AudioRecord"),

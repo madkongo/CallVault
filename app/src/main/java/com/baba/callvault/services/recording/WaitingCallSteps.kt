@@ -12,6 +12,7 @@ import android.content.Context
 import android.net.Uri
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.calls.PhoneCallMatch
 import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
@@ -63,7 +64,7 @@ object WaitingCallSteps {
             // The two callers name the path carrier or VoIP; the closed enum prints exactly those words.
             val probePath = Arg.code(path)
             val durationMs = CallEndLog.timedProbe(context, probePath, name) { AudioDecoder.durationMs(context, Uri.fromFile(file)) }
-            if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
+            if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds, DistributionFreeze.active(context))) {
                 AppLogger.i(TAG, "Discarding the waiting '$name': ${durationMs}ms is under the ${minSeconds}s minimum.")
                 LiveStagingFiles.release(file)
                 StagingNote.deleteWithNote(file)

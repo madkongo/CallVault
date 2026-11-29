@@ -187,6 +187,13 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 .onFailure { setupFailure('w', SetupLines.APP_AFTERCALL_RESTORE_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-after-call-restore" }.start()
 
+        // G09-A: a stored setting of the wrong type is named (typed lines), an unambiguous one is written back once, and a lift the
+        // review owed is finished. Off the main thread; each step on its own so one failing never skips the other.
+        ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.settings.StoredSettingsStart.run(applicationContext) }
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.settings.FreezeLift.finishIfOwed(applicationContext) }
+        }
+
         // Two maintainer test switches were removed (BabApps item 126): clear what a phone stored for them.
         Thread {
             runCatching { AppPreferences(applicationContext).clearRetiredTestSwitches() }
