@@ -40,20 +40,6 @@ services/recording/DaemonKeepAliveService.kt	line
 services/recording/DaemonKeepAliveService.kt	line
 services/recording/DaemonKeepAliveService.kt	line
 services/recording/DaemonKeepAliveService.kt	look
-services/recording/MicOpAutoHeal.kt	"after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" + (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + ", registered capture(s) in the recorder: ${captures?.describe() ?: "unknown"}" + ", app handoff proxy held=$proxyHeld → $decision"
-services/recording/MicOpAutoHeal.kt	"microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])"
-services/recording/MicOpAutoHeal.kt	"no microphone op is running but a capture is still held with nothing recording: releasing it in place; one that cannot be released is left and checked again, and the recorder is never restarted for it (canRelaunch=$canRelaunch [$inputs])"
-services/recording/MicOpAutoHeal.kt	"problem state: ${MicHealProblem.encode(state).ifEmpty { "none" }} shown=${MicHealProblem.shown(state)}"
-services/recording/MicOpAutoHeal.kt	"respawn: asking the recorder for a successor (nonce $nonce, apk ${context.applicationInfo.sourceDir})"
-services/recording/MicOpAutoHeal.kt	if (strayOnly) "captures released (${result.clearedBy})" else "the microphone indicator is clear (${result.clearedBy})"
-services/recording/MicOpAutoHeal.kt	if (strayOnly) "the captures could not be released: ${result.message}" else "the microphone indicator could not be cleared: ${result.message}"
-services/recording/MicOpAutoHeal.kt	what
-services/recording/MicOpHealRunner.kt	"after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}; captures still held: $strays"
-services/recording/MicOpHealRunner.kt	"app side: $it"
-services/recording/MicOpHealRunner.kt	"next step: $step"
-services/recording/MicOpHealRunner.kt	"release in place: ${report.describe()} → cause ${report.cause()}"
-services/recording/MicOpHealRunner.kt	"respawn held off by the backoff for another ${respawnBlockedForMs / 60_000} min"
-services/recording/MicOpHealRunner.kt	"respawn: ${out.kind} ${out.detail}"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
 services/recording/VoipCallDetector.kt	admitted
