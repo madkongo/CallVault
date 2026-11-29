@@ -105,6 +105,13 @@ object LogRedaction {
     private const val WHOLE_NUMBER_KEYS =
         "(?:(?:^|[^A-Za-z0-9])(?i:ppid|uptime|tail0|gap0)|[a-z0-9](?:Ppid|Uptime))"
 
+    /**
+     * `pid 4242` and `(pid 4242)`: a process id after the word `pid` and a space, the form several templates print (the `pid=` and
+     * `pid:` forms are in [MEASUREMENT_KEYS]). Same narrow rule as [WHOLE_NUMBER_KEYS]: only a whole number with no leading 0 and no
+     * separator inside is exempt, so `pid 0541234567` is still hidden. A 7-digit pid is long enough to match the phone rule otherwise.
+     */
+    private const val PID_WORD_KEY = "(?:^|[^A-Za-z0-9])(?i:pid)\\s"
+
     /** The value after a [WHOLE_NUMBER_KEYS] key that stays unhidden: starts with 1-9, then digits, and no separator-and-digit after. */
     private const val WHOLE_NUMBER_VALUE = "[1-9][0-9]*(?![-.\\s]?[0-9])"
 
@@ -123,6 +130,7 @@ object LogRedaction {
         "(?<!\\d)" +                      // Negative Lookbehind: Don't start in the middle of another number
             "(?<!$MEASUREMENT_KEYS[=:]\\s?)" + // ...nor right after a measurement key
             "(?>(?<!$WHOLE_NUMBER_KEYS[=:]\\s?)|(?!$WHOLE_NUMBER_VALUE))" + // ...nor a whole number after uptime, ppid, tail0, gap0
+            "(?>(?<!$PID_WORD_KEY)|(?!$WHOLE_NUMBER_VALUE))" +               // ...nor a whole number after the word pid and a space
             "(?>(?<!$EPOCH_MS_KEY[=:]\\s?)|(?!$EPOCH_MS_VALUE))" +           // ...nor an epoch-ms value after an ...At key
             // G12-B0 (security H2, R2-3): up to three separators from [-.\s/_] between groups ("054 - 455 7278",
             // "054/455/7278", "054_4557278"), and an optional (0) trunk after a country code ("+972 (0)54 …"). Bounded,

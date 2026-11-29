@@ -138,6 +138,15 @@ class AlwaysOnLogPrivacyTest {
     }
 
     @Test
+    fun aPidAfterTheWordPidAndASpaceIsNotAPhoneNumber() {
+        listOf("copier service created (pid 1234567), ok", "pid 7654321 (audio session 5)", "watching Wi-Fi joins in the recorder (pid 12345678)")
+            .forEach { assertEquals(it, cleaned(it)) }
+        assertFalse(cleaned("pid 0541234567").contains("0541234567"))
+        assertFalse(cleaned("pid 541-234-5678").contains("234-5678"))
+        assertFalse(cleaned("rapid 5412345678").contains("5412345678"))
+    }
+
+    @Test
     fun theWholeNumberKeysExemptOnlyAWholeNumber() {
         assertFalse(cleaned("ppid=0541234567").contains("0541234567"))
         assertFalse(cleaned("uptime=541-234-5678").contains("234-5678"))
