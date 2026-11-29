@@ -23,6 +23,7 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.VoipLines
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * An app call's start, decided off the main thread (G03-A, BabApps #433 §2.3, §2.4, §2.5): what the worker hands the
@@ -295,7 +296,7 @@ internal class VoipStartHost(
     override fun onTooLate(episode: Int) { mainHandler.post { tooLate(episode) } }
     override fun callerFor(pkg: String): String? {
         val service = RecorderConnection.service ?: return null
-        return (BoundedCall.run("cv-voip-caller", CALLER_READ_CAP_MS) { service.voipCallerName(pkg) } as? BoundedResult.Done)?.value
+        return (BoundedCall.run(BoundedName.VOIP_CALLER, CALLER_READ_CAP_MS) { service.voipCallerName(pkg) } as? BoundedResult.Done)?.value
     }
 
     companion object {

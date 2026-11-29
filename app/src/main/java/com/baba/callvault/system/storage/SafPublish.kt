@@ -23,6 +23,7 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.RandomAccessFile
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The folder side of [StagedPublish] over SAF (G16 §2.4; round 2, M1): every provider call is its OWN bound through [BoundedCall],
@@ -51,7 +52,6 @@ object SafPublish {
     /** The copy's bound: 60 s + 1 s per 512 KB, at most 15 min (round 2). */
     fun writeCapMs(bytes: Long): Long = (WRITE_BASE_MS + (bytes.coerceAtLeast(0L) / WRITE_BLOCK_BYTES) * WRITE_PER_BLOCK_MS).coerceAtMost(WRITE_MAX_MS)
 
-    private const val SLOT_PREFIX = "publish:"
 
     /** Round 3 (general L3): at most this many publish provider calls running at once, process-wide (stuck ones included). */
     const val MAX_RUNNING_CALLS = 8
@@ -60,7 +60,7 @@ object SafPublish {
     @Volatile internal var safForTest: StagedPublish.Saf? = null
 
     /** The slot of [op] for attempt [publishId] of [caller]. */
-    fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "$SLOT_PREFIX${caller.name}:$publishId:$op"
+    fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "${caller.name}:$publishId:$op"
 
     /** The folder adapter for one tree and one publish, writing [src]. */
     class TreeSaf @LegacyAlwaysOnLine constructor(
@@ -88,11 +88,11 @@ object SafPublish {
             if (cap <= 0L) throw StagedPublish.Unknown("$op: no time left")
             // Round 3 (general L3): slots unique per publish defeat "one stuck thread per name", so cap the provider calls still
             // running process-wide; over the cap a new call is UNKNOWN at once, with no new thread.
-            if (BoundedCall.runningCount(SLOT_PREFIX) >= MAX_RUNNING_CALLS) {
+            if (BoundedCall.runningCount(BoundedName.PUBLISH_FOLDER_STEP) >= MAX_RUNNING_CALLS) {
                 log("publish: $MAX_RUNNING_CALLS folder calls are still running; this one was not started")
                 throw StagedPublish.CapReached("$op: too many folder calls still running")
             }
-            return when (val r = BoundedCall.run(slot(caller, publishId, op), cap, { log("publish: folder step $op did not answer") }) { work() }) {
+            return when (val r = BoundedCall.run(BoundedName.PUBLISH_FOLDER_STEP, cap, { log("publish: folder step $op did not answer") }, slot = slot(caller, publishId, op)) { work() }) {
                 is BoundedResult.Done -> r.value
                 BoundedResult.NoValue -> null
                 is BoundedResult.Threw -> throw r.error
@@ -108,10 +108,10 @@ object SafPublish {
             bounded("write", writeCapMs(src.length())) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
 
         override fun writeRunning(publishId: String): Boolean =
-            StagingRegister.Caller.entries.any { BoundedCall.isRunning(slot(it, publishId, "write")) }
+            StagingRegister.Caller.entries.any { BoundedCall.isRunning(BoundedName.PUBLISH_FOLDER_STEP, slot(it, publishId, "write")) }
 
         override fun createRunning(publishId: String): Boolean =
-            StagingRegister.Caller.entries.any { BoundedCall.isRunning(slot(it, publishId, "create")) }
+            StagingRegister.Caller.entries.any { BoundedCall.isRunning(BoundedName.PUBLISH_FOLDER_STEP, slot(it, publishId, "create")) }
 
         override fun rename(uri: String, name: String): String? = bounded("rename", META_CAP_MS) {
             DocumentsContract.renameDocument(context.contentResolver, Uri.parse(uri), name)?.toString()

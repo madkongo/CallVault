@@ -23,6 +23,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * One identity read of the app call in progress (G03-A, BabApps #450 / #433 §2.2, §2.5): the recorder's candidates, the
@@ -41,8 +42,8 @@ internal object VoipIdentityReader {
     const val READ_CAP_MS = 1_000L
 
     /** The start's reads (R1, R2, skip-watch, Record tap) and the identity job's: two slots, so a job read never makes R1 Busy (A1-4). */
-    const val START_SLOT = "voip-candidates"
-    const val JOB_SLOT = "voip-candidates-job"
+    val START_SLOT = BoundedName.VOIP_CANDIDATES
+    val JOB_SLOT = BoundedName.VOIP_CANDIDATES_JOB
 
     /** Test hook: the main-thread check (Robolectric runs tests on the main looper). */
     @Volatile internal var isMainThreadForTest: (() -> Boolean)? = null
@@ -59,7 +60,7 @@ internal object VoipIdentityReader {
         context: Context,
         service: IRecorderService?,
         readTelecom: Boolean = false,
-        slot: String = START_SLOT,
+        slot: BoundedName = START_SLOT,
         gate: DeepReadGate? = null,
     ): CallAppIdentity.Verdict {
         val excluded = AppPreferences(context).getVoipExcludedPackages()
@@ -72,7 +73,7 @@ internal object VoipIdentityReader {
         if (service == null) return decide(null, pm, excluded)
         val deep = gate?.mayReadDeep() ?: true
         val excludedUids = if (!deep) IntArray(0) else excluded.mapNotNull { pkg -> runCatching { pm.getPackageUid(pkg, 0) }.getOrNull() }.toIntArray()
-        val answer = when (val r = BoundedCall.run(slot, READ_CAP_MS, log = { AppLogger.w(TAG, it) }) {
+        val answer = when (val r = BoundedCall.run(slot, READ_CAP_MS, log = { AppLogger.w(TAG, it.render()) }) {
             service.voipCallCandidates(excludedUids, readTelecom)
         }) {
             is BoundedResult.Done -> r.value

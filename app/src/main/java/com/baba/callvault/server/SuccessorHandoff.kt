@@ -7,7 +7,8 @@
  */
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
 
 private val NONCE_FORMAT = Regex("[0-9a-f]{16,64}")
 
@@ -96,6 +97,16 @@ internal class RespawnHandshake(private val nowMs: () -> Long = System::currentT
 internal object SuccessorArrival {
     enum class Verdict { ORDINARY, ACCEPTED, REFUSED_BUSY, REFUSED_NONCE }
 
+    /** Why a successor was sent away: a closed list, said by its words (BabApps #484 A2; the old text is each word's text). */
+    enum class RefuseWhy(val word: SwitchLines) {
+        NONCE_NOT_ASKED_FOR(SwitchLines.SW_RW_NONCE),
+        CALL_SIGNAL_ACTIVE(SwitchLines.SW_RW_CALL_SIGNAL),
+        RECORDING_RUNNING(SwitchLines.SW_RW_RECORDING),
+
+        /** The recorder gave a busy answer that is none of ours (an older or foreign build): said as such, its text is not copied. */
+        RECORDER_OWN_REASON(SwitchLines.SW_RW_RECORDER_OWN),
+    }
+
     /**
      * True while the old recorder is being ended and the successor armed. The old one's death arrives in the app at the
      * same time; it must not be taken for "the recorder died" (that fires the keep-alive's ADB relaunch, which could end
@@ -106,14 +117,13 @@ internal object SuccessorArrival {
     var swapping: Boolean = false
         private set
 
-    @LegacyAlwaysOnLine
     fun handle(
         nonce: String?,
         consume: (String?) -> Boolean,
-        busyReason: () -> String?,
+        busyReason: () -> RefuseWhy?,
         killOthers: () -> Unit,
         arm: () -> Unit,
-        refuse: (String) -> Unit,
+        refuse: (RefuseWhy) -> Unit,
         armFirst: Boolean = false,
     ): Verdict {
         if (nonce == null) {
@@ -123,7 +133,7 @@ internal object SuccessorArrival {
         // A nonce that was not consumed (withdrawn after a timeout, expired, the app restarted, an update in between) is a
         // successor nobody is waiting for. Arming it would put two recorders side by side: send it away.
         if (!consume(nonce)) {
-            refuse("the nonce is not the one asked for")
+            refuse(RefuseWhy.NONCE_NOT_ASKED_FOR)
             return Verdict.REFUSED_NONCE
         }
         // Flagged from the moment the nonce is consumed: a caller that times out meanwhile must see a swap in progress.
@@ -165,19 +175,18 @@ internal object SuccessorExit {
 
 /** After a respawn timed out: the nonce is withdrawn, then every other recorder (a late successor) is cleared. */
 internal object TimedOutCleanup {
-    @LegacyAlwaysOnLine
-    fun run(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (String) -> Unit) {
+    fun run(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (SafeLine) -> Unit) {
         val withdrew = runCatching(cancel).getOrDefault(false)
         if (withdrew) {
             // Nobody consumed the nonce, so a successor that turns up later is refused by the provider and exits; one already up
             // is cleared here.
             runCatching(killLateSuccessor)
-            log("the nonce was withdrawn; any late successor was cleared")
+            log(SafeLine.of(SwitchLines.SW_TC_WITHDRAWN))
         } else {
             // The provider already consumed the nonce and is between killing the old recorder and arming the successor:
             // killing now would leave no recorder at all. Wait for the swap (bounded by the caller) instead.
             runCatching(awaitSwap)
-            log("the nonce was already consumed; waited for the swap to finish instead of clearing recorders")
+            log(SafeLine.of(SwitchLines.SW_TC_CONSUMED))
         }
     }
 }
@@ -191,7 +200,10 @@ internal object TimedOutCleanup {
 internal object RecorderBusy {
     const val DUMP_KEY = "recorder_busy"
 
-    fun reason(isRecording: Boolean): String? = if (isRecording) "a recording is running" else null
+    fun reason(isRecording: Boolean): String? = if (isRecording) RECORDING_TEXT else null
+
+    /** The text [reason] gives, which the app reads back from the dump as [SuccessorArrival.RefuseWhy.RECORDING_RUNNING]. */
+    const val RECORDING_TEXT = "a recording is running"
 }
 
 /** The debug-only variant switch that arms the successor before the old recorder is killed; never honoured in a release build. */

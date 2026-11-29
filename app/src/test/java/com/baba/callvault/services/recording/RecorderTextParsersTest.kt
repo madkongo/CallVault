@@ -211,9 +211,10 @@ class RecorderTextParsersTest {
 
     @Test
     fun `the recorder start words keep old_recorder and the class`() {
-        assertEquals("journal: off reason=old_recorder", RecorderStartText.startWords("journal: off reason=old_recorder").render())
+        // The recorder start's lines are typed at the source now (RecorderStart), so no parser reads them back; the bytes are the old ones.
+        assertEquals("journal: off reason=old_recorder", com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.RecorderLines.RS_JOURNAL_OFF_OLD).render())
         val level = "journal: the recorder's level could not be read (IllegalStateException); this start uses the old method, the next one asks again"
-        assertEquals(level, RecorderStartText.startWords(level).render())
+        assertEquals(level, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.RecorderLines.RS_LEVEL_UNREADABLE, com.baba.callvault.utils.safelog.Arg.cls(IllegalStateException())).render())
     }
 
     @Test
@@ -246,7 +247,6 @@ class RecorderTextParsersTest {
             "sync" to RecorderHealthText::sync, "fault" to RecorderHealthText::fault, "readFaults" to RecorderHealthText::readFaults,
             "finish" to RecorderHealthText::finish, "health" to { s -> RecorderHealthText.health(s).render() },
             "failure" to { s -> RecorderFailureText.parse(s).render() }, "recovery" to { s -> RecorderRecoveryText.summary(s).render() },
-            "journal" to { s -> RecorderStartText.startWords(s).render() },
         )
         for ((name, parse) in parsers) for (input in listOf(garbage, garbageDigits, "MIC_CONTENTION: " + "x".repeat(65_536), "sink=" + "a > ".repeat(16_000))) {
             val t0 = System.nanoTime()

@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -22,7 +21,11 @@ import com.baba.callvault.services.recording.AppPauseWatch
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 
 /**
  * CallVault Plan 5, Task 4 — PRODUCTION launcher for the persistent privileged recorder daemon.
@@ -184,17 +187,12 @@ object RecorderServerLauncher {
     private fun modeStillBuiltIn(context: Context, n: Int): Boolean {
         val mode = savedMode(context)
         if (mode != null && !mode.needsShizuku) return true
-        timeline(
-            context,
-            "launch attempt $n: not re-arming the off-Wi-Fi listener: the mode is no longer built-in (${mode?.name ?: "unreadable"}); " +
-                "arming restarts adbd, which stops Shizuku",
-        )
+        timeline(context, SafeLine.of(SwitchLines.SW_L_NOT_REARMING, Arg.seq(n), if (mode == null) SwitchWords.word(SwitchLines.SW_L_UNREADABLE) else Arg.code(mode)))
         return false
     }
 
     /** The launcher's one door to the app's always-on transport timeline (this file runs in the app process, never in the daemon). */
-    @LegacyAlwaysOnLine
-    private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
+    private fun timeline(context: Context, line: SafeLine) = TransportTimeline.event(context, line)
 
     /**
      * M2: one always-on line when the held binder is dead and is dropped; nothing when it is alive or absent.
@@ -211,7 +209,7 @@ object RecorderServerLauncher {
         val held = RecorderConnection.service?.asBinder() ?: return
         val forcedDead = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_DEAD_REUSE) // run D2
         if (!forcedDead && runCatching { held.isBinderAlive }.getOrDefault(true)) return
-        timeline(context, "daemon launch: the held recorder binder is dead; dropping it and launching (M2)")
+        timeline(context, SafeLine.of(SwitchLines.SW_L_HELD_DEAD))
         RecorderConnection.forceClear("the held recorder binder is dead (M2)")
     }
 
@@ -242,7 +240,7 @@ object RecorderServerLauncher {
             }
             // General M1: a STOP during the hand-over wait is not "none came". Launching now would go through ADB and kill the
             // outlived daemon whose hand-over may still come (BabApps item 115), for a call that is over.
-            Poll.STOPPED -> return stoppedByCall(context, launch, "while waiting for a running recorder's hand-over")
+            Poll.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_HANDOVER))
             Poll.NONE -> Unit
         }
 
@@ -254,12 +252,9 @@ object RecorderServerLauncher {
         launch.launchedThisRun = true
         val askedAt = SystemClock.elapsedRealtime()
         val caller = launch.caller
-        timeline(context, "daemon launch requested by $caller")
+        timeline(context, SafeLine.of(SwitchLines.SW_L_REQUESTED, Arg.code(caller)))
         val ok = launchWithAttempts(context, launch, apk, perAttemptMs)
-        timeline(
-            context,
-            "daemon launch for $caller finished: connected=$ok after ${SystemClock.elapsedRealtime() - askedAt}ms",
-        )
+        timeline(context, SafeLine.of(SwitchLines.SW_L_FINISHED, Arg.code(caller), Arg.flag(ok), Arg.ms(SystemClock.elapsedRealtime() - askedAt)))
         return ok
     }
 
@@ -283,7 +278,7 @@ object RecorderServerLauncher {
         repeat(MAX_LAUNCH_ATTEMPTS) { attempt ->
             val n = attempt + 1
             // General M1: the call's STOP ends the launch: no further attempt (each one reconnects, relaunches and clears).
-            if (BringUpDeadline.current()()) return stoppedByCall(context, launch, "before attempt $n")
+            if (BringUpDeadline.current()()) return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_BEFORE, Arg.seq(n)))
             // A prior attempt's daemon may have delivered its binder late; if so, don't kill+relaunch it.
             if (RecorderConnection.isConnected) {
                 AppLogger.i(TAG, "Recorder daemon connected before attempt $n; reusing binder")
@@ -293,10 +288,10 @@ object RecorderServerLauncher {
             // (Re)establish ADB. On a retry, force a fresh connection — a stale half-dead connection
             // still reports isConnected but its openStream throws "Stream closed". This also re-enables
             // Wireless debugging if the WD policy had turned it off (needed to relaunch the daemon).
-            LaunchProgress.stamp("attempt $n: connect started")
+            LaunchProgress.stamp(ProgressStep.CONNECT_STARTED, n)
             var connected = if (attempt == 0) AdbShell.ensureConnected(context)
             else AdbShell.forceReconnect(context)
-            LaunchProgress.stamp("attempt $n: connect done")
+            LaunchProgress.stamp(ProgressStep.CONNECT_DONE, n)
             // Offline mode: if we couldn't connect, the loopback listener is DOWN (e.g. tcpip cleared on
             // reboot). Re-ARM it (a deliberate, transient WD bootstrap) rather than run on persistent
             // Wireless Debugging — WD's adbd churn is what kills the daemon. Held under heavyAdbLock
@@ -307,11 +302,11 @@ object RecorderServerLauncher {
                 var mayRearm = !AdbShell.adbdPersistentlyStopped()
                 if (!mayRearm) {
                     AppLogger.i(TAG, "Attempt $n: offline mode, no connection and adbd has read stopped for a while — deciding on a revival instead of re-arming through mDNS")
-                    LaunchProgress.stamp("attempt $n: revival started")
+                    LaunchProgress.stamp(ProgressStep.REVIVAL_STARTED, n)
                     val revival = runCatching { AdbShell.reviveAdbdIfStopped(context, "launch attempt $n (adbd stopped)") }
                         .onFailure { AppLogger.w(TAG, "Attempt $n: could not check adbd: ${FailureText.describe(it)}") }
                         .getOrNull()
-                    LaunchProgress.stamp("attempt $n: revival done")
+                    LaunchProgress.stamp(ProgressStep.REVIVAL_DONE, n)
                     mayRearm = !AdbShell.adbdPersistentlyStopped()
                     if (!mayRearm) {
                         AppLogger.w(TAG, "Attempt $n: adbd is still stopped after the revival decision; not re-arming")
@@ -319,7 +314,11 @@ object RecorderServerLauncher {
                         runCatching {
                             timeline(
                                 context,
-                                "launch attempt $n: revival decision ${revival ?: "(threw)"}; adbd ${AdbShell.adbdDescribedForReport()}; not re-arming through mDNS",
+                                SafeLine.of(
+                                    SwitchLines.SW_L_REVIVAL_DECISION, Arg.seq(n),
+                                    if (revival == null) SwitchWords.word(SwitchLines.SW_L_THREW) else Arg.code(revival),
+                                    Arg.line(AdbShell.adbdDescribedForReport()),
+                                ),
                             )
                         }
                     }
@@ -327,12 +326,12 @@ object RecorderServerLauncher {
                 if (mayRearm && !modeStillBuiltIn(context, n)) mayRearm = false
                 if (mayRearm) {
                     AppLogger.i(TAG, "Attempt $n: offline mode but no connection — re-arming loopback")
-                    LaunchProgress.stamp("attempt $n: arm started")
+                    LaunchProgress.stamp(ProgressStep.ARM_STARTED, n)
                     if (AdbShell.armLoopbackIfNeeded(context)) {
-                        LaunchProgress.stamp("attempt $n: arm done")
+                        LaunchProgress.stamp(ProgressStep.ARM_DONE, n)
                         connected = AdbShell.ensureConnected(context)
                     }
-                    LaunchProgress.stamp("attempt $n: arm and reconnect done")
+                    LaunchProgress.stamp(ProgressStep.ARM_AND_RECONNECT_DONE, n)
                 }
             }
             if (!connected) {
@@ -348,10 +347,10 @@ object RecorderServerLauncher {
                 AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: loopback shell not ready (adbd restarting); retrying")
                 return@repeat
             }
-            LaunchProgress.stamp("attempt $n: shell ready")
+            LaunchProgress.stamp(ProgressStep.SHELL_READY, n)
 
             val step = launchOnce(context, apk, n)
-            LaunchProgress.stamp("attempt $n: launch command sent")
+            LaunchProgress.stamp(ProgressStep.LAUNCH_COMMAND_SENT, n)
             if (step == LaunchStep.SPARED_RECORDING_DAEMON) {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another
                 // would put two recorders on the audio input, so stop here; its hand-over may still be on its way, and
@@ -370,7 +369,7 @@ object RecorderServerLauncher {
                     applyWdPolicy(context)
                     return true
                 }
-                Poll.STOPPED -> return stoppedByCall(context, launch, "during attempt $n's wait for the binder")
+                Poll.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_WAIT, Arg.seq(n)))
                 Poll.NONE -> Unit
             }
             AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: binder not delivered within ${perAttemptMs}ms")
@@ -518,7 +517,7 @@ object RecorderServerLauncher {
      * self-exclusion detail. The command is not backgrounded, so the shell EOFs when the scan finishes.
      */
     private fun killStaleDaemons(context: Context) {
-        runShell(context, "cv-launcher-kill", KILL_STALE_CMD)
+        runShell(context, BoundedName.LAUNCHER_KILL, KILL_STALE_CMD)
     }
 
     /**
@@ -539,9 +538,9 @@ object RecorderServerLauncher {
     private fun clearStaleDaemons(context: Context): Boolean = StaleDaemonClearing.clear(object : StaleDaemonClearing.Env {
         override fun staging(): StaleDaemonClearing.Staging {
             val path = OrphanRecorderSession.sessionStagingPath(context)
-                ?: return StaleDaemonClearing.Staging(null, false, "the app records no session")
+                ?: return StaleDaemonClearing.Staging(null, false, SafeLine.of(RecorderLines.RS_SDC_DETAIL_NO_SESSION))
             val file = java.io.File(path)
-            if (!file.exists()) return StaleDaemonClearing.Staging(path, false, "file missing")
+            if (!file.exists()) return StaleDaemonClearing.Staging(path, false, SafeLine.of(RecorderLines.RS_SDC_DETAIL_MISSING))
             val age = System.currentTimeMillis() - file.lastModified()
             val before = file.length()
             // Only when the modification time is old does a second read, a moment later, settle it.
@@ -551,7 +550,11 @@ object RecorderServerLauncher {
                 file.length()
             }
             return StaleDaemonClearing.Staging(
-                path, StaleDaemonPolicy.isGrowing(age, before, after), "age=${age}ms size=$before size2=${after ?: "n/a"}",
+                path, StaleDaemonPolicy.isGrowing(age, before, after),
+                SafeLine.of(
+                    RecorderLines.RS_SDC_DETAIL_AGE, Arg.ms(age), Arg.bytes(before),
+                    if (after == null) Arg.line(SafeLine.of(RecorderLines.RS_SDC_NA)) else Arg.bytes(after),
+                ),
             )
         }
 
@@ -562,13 +565,13 @@ object RecorderServerLauncher {
         }.onFailure { AppLogger.w(TAG, "Could not read the audio mode: ${FailureText.describe(it)}") }.getOrNull()
 
         override fun probeOutput(): String? = runShell(
-            context, "cv-launcher-scan", LIST_DAEMONS_CMD,
+            context, BoundedName.LAUNCHER_SCAN, LIST_DAEMONS_CMD,
             stopWhen = { text -> text.lines().any { it.trim() == StaleDaemonPolicy.END_MARKER } },
             park = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_PARK_SCAN),
         )
         override fun kill() = killStaleDaemons(context)
-        override fun log(line: String) = AppLogger.i(TAG, line)
-        override fun warn(line: String) = AppLogger.w(TAG, line)
+        override fun log(line: SafeLine) = AppLogger.i(TAG, line.render())
+        override fun warn(line: SafeLine) = AppLogger.w(TAG, line.render())
         override fun spareAllowed(inCall: Boolean?) = SpareMemory.shared.stillAllowed(SystemClock.elapsedRealtime(), inCall)
         override fun orphanCallEnded(): Boolean = OrphanRecorderSession.sessionCallEnded(context)
         override fun noteSpared() = SpareMemory.shared.noteSpared(SystemClock.elapsedRealtime())
@@ -579,15 +582,14 @@ object RecorderServerLauncher {
      * [LauncherShellRead] (N2-040): a read that parks is given up after [LauncherShellRead.CAP_MS] and its stream closed,
      * so it can no longer hold the heavy ADB lock. A cut-short scan lacks its end marker and so reads as unknown.
      */
-    @LegacyAlwaysOnLine
-    private fun runShell(context: Context, name: String, command: String, stopWhen: (String) -> Boolean = { false }, park: Boolean = false): String? =
+    private fun runShell(context: Context, name: BoundedName, command: String, stopWhen: (String) -> Boolean = { false }, park: Boolean = false): String? =
         LauncherShellRead.read(
             name,
             open = { AdbShell.openShell(context, command) },
             input = { it.openInputStream() },
             stopWhen = stopWhen,
             park = park,
-            log = { AppLogger.w(TAG, it) },
+            log = { AppLogger.w(TAG, it.render()) },
         )
 
     /**
@@ -600,12 +602,12 @@ object RecorderServerLauncher {
         var nextTick = System.currentTimeMillis() + POLL_PROGRESS_TICK_MS
         while (System.currentTimeMillis() < deadline) {
             if (RecorderConnection.isConnected) {
-                LaunchProgress.stamp("binder arrived")
+                LaunchProgress.stamp(ProgressStep.BINDER_ARRIVED)
                 return Poll.CONNECTED
             }
             if (stop()) return Poll.STOPPED
             if (System.currentTimeMillis() >= nextTick) {
-                LaunchProgress.stamp("binder poll tick")
+                LaunchProgress.stamp(ProgressStep.BINDER_POLL_TICK)
                 nextTick += POLL_PROGRESS_TICK_MS
             }
             runCatching { Thread.sleep(POLL_INTERVAL_MS) }
@@ -620,10 +622,9 @@ object RecorderServerLauncher {
      * General M1: the call's STOP ended this launch. One always-on line; no further attempt and no launch. A daemon launched a
      * moment ago may still deliver its binder, and is left to do so.
      */
-    @LegacyAlwaysOnLine
-    private fun stoppedByCall(context: Context, launch: LaunchContext, where: String): Boolean {
+    private fun stoppedByCall(context: Context, launch: LaunchContext, where: SafeLine): Boolean {
         launch.stoppedByCall = true
-        timeline(context, "daemon launch for ${launch.caller}: the call's start ended $where; not launching further (a launched daemon may still deliver)")
+        timeline(context, SafeLine.of(SwitchLines.SW_L_STOPPED_BY_CALL, Arg.code(launch.caller), Arg.line(where)))
         return RecorderConnection.isConnected
     }
 

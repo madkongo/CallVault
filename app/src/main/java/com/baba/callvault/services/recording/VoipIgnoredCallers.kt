@@ -27,6 +27,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * [VoipIgnoreRule] fed from the user's settings and contacts (issue #51).
@@ -112,24 +113,24 @@ object VoipIgnoredCallers {
         var timedOut = false
             private set
 
-        fun nameForNumber(number: String): String? = read("voip-ignore-contacts") {
+        fun nameForNumber(number: String): String? = read(BoundedName.VOIP_IGNORE_CONTACTS) {
             val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
             context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }
 
         /** The saved names the contacts provider's own name filter returns for [name]: a few rows, never the whole list. */
-        fun namesMatching(name: String): List<String> = read<List<String>>("voip-ignore-contacts") {
+        fun namesMatching(name: String): List<String> = read<List<String>>(BoundedName.VOIP_IGNORE_CONTACTS) {
             val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(name))
             context.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
                 ?.use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let(::add) } }
         }.orEmpty()
 
-        private fun <T : Any> read(name: String, work: () -> T?): T? {
+        private fun <T : Any> read(name: BoundedName, work: () -> T?): T? {
             if (!enabled) return null
             val left = deadline - android.os.SystemClock.elapsedRealtime()
             if (left <= 0) { timedOut = true; return null }
-            return when (val r = BoundedCall.run(name, left, log = { AppLogger.d(TAG, it) }, queueMs = minOf(left, QUEUE_MS), work = work)) {
+            return when (val r = BoundedCall.run(name, left, log = { AppLogger.d(TAG, it.render()) }, queueMs = minOf(left, QUEUE_MS), work = work)) {
                 is BoundedResult.Done -> r.value
                 is BoundedResult.TimedOut, is BoundedResult.Busy -> { timedOut = true; null }
                 else -> null

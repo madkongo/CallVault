@@ -6,13 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
  * The question behind [UserWdWish.ASKING] (BabApps #434): the switch went off and nothing proves who did it, so CallVault writes nothing and
@@ -39,12 +40,12 @@ object WdAsking {
         if (!posted) {
             // Not marked: nothing was put to the user, so the next watch start or unknown off tries again. Said once per failure, in words.
             // Said once per question, not at every retry (decision key: the question).
-            if (ledger.markPostFailureSaid()) runCatching { TransportTimeline.event(context, "Wireless debugging: the question about who switched it off could not be posted (notifications blocked?); it is tried again") }
+            if (ledger.markPostFailureSaid()) runCatching { TransportTimeline.event(context, SafeLine.of(WdLines.WD_ASK_NOT_POSTED)) }
             return false
         }
         // Marked only after the post succeeded.
         ledger.markAsked()
-        runCatching { TransportTimeline.event(context, "Wireless debugging: asked the user who switched it off (${if (nobodyKnows) "nothing explains it" else "a Wi-Fi change was near"})") }
+        runCatching { TransportTimeline.event(context, SafeLine.of(WdLines.WD_ASK_ASKED, WdWords.word(if (nobodyKnows) WdLines.WD_ASK_NOTHING_EXPLAINS else WdLines.WD_ASK_WIFI_NEAR))) }
         return true
     }
 

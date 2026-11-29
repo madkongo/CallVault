@@ -51,16 +51,16 @@ class RecorderReachTest {
     @Test fun `no binder is not reachable, without a ping`() {
         var asked = false
         RecorderReach.pinger = { asked = true; true }
-        assertEquals(RecorderReach.Ping.NO_BINDER, RecorderReach.ping { lines += it })
+        assertEquals(RecorderReach.Ping.NO_BINDER, RecorderReach.ping { lines += it.render() })
         assertTrue("nothing to ping", !asked)
     }
 
     @Test fun `a binder that answers is reachable, one that does not is dead`() {
         connect()
         RecorderReach.pinger = { true }
-        assertEquals(RecorderReach.Ping.ALIVE, RecorderReach.ping { lines += it })
+        assertEquals(RecorderReach.Ping.ALIVE, RecorderReach.ping { lines += it.render() })
         RecorderReach.pinger = { false }
-        assertEquals(RecorderReach.Ping.DEAD, RecorderReach.ping { lines += it })
+        assertEquals(RecorderReach.Ping.DEAD, RecorderReach.ping { lines += it.render() })
         assertTrue(lines.toString(), lines.any { it.contains("recorder ping: DEAD") })
     }
 
@@ -71,15 +71,15 @@ class RecorderReachTest {
             while (release.count > 0) { try { release.await() } catch (_: InterruptedException) { } }
             true
         }
-        assertEquals(RecorderReach.Ping.TIMED_OUT, RecorderReach.ping { lines += it })
-        assertEquals("one ping in flight at most", RecorderReach.Ping.BUSY, RecorderReach.ping { lines += it })
+        assertEquals(RecorderReach.Ping.TIMED_OUT, RecorderReach.ping { lines += it.render() })
+        assertEquals("one ping in flight at most", RecorderReach.Ping.BUSY, RecorderReach.ping { lines += it.render() })
         assertTrue(lines.toString(), lines.any { it.contains("recorder ping: TIMED_OUT (no answer within ${RecorderReach.PING_CAP_MS} ms)") })
     }
 
     @Test fun `a ping that throws is a failed ping and is said`() {
         connect()
         RecorderReach.pinger = { throw android.os.DeadObjectException() }
-        assertEquals(RecorderReach.Ping.FAILED, RecorderReach.ping { lines += it })
+        assertEquals(RecorderReach.Ping.FAILED, RecorderReach.ping { lines += it.render() })
         assertTrue(lines.toString(), lines.any { it.contains("threw") })
     }
 

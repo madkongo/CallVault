@@ -88,7 +88,7 @@ class JournalRecordRuleTest {
         val throwing = com.baba.callvault.media.journal.StreamJournalSink(object : java.io.OutputStream() {
             override fun write(b: Int) = throw java.io.IOException("disk")
             override fun write(b: ByteArray, off: Int, len: Int) = throw java.io.IOException("disk")
-        }, { 0L }) { lines += it }
+        }, { 0L }) { lines += it.render() }
         val pump = EncoderPump(MediaEncoderIo(enc, mux, throwing))
         repeat(10) { pump.feed(ByteArray(100), 100, it * 21_333L) }
         val end = pump.finish()

@@ -84,6 +84,7 @@ import com.baba.callvault.data.transcripts.FlagRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * Turns "a VoIP call started/ended" into a recording, writing into the same folder as carrier
@@ -305,14 +306,14 @@ object VoipRecordingCoordinator {
             return onCallStarted(context, manual, viaNormalMode, orphanSettled, callDetectedAt, start)
         } finally {
             val words = synchronized(recorderWordsLock) { recorderWords.toList().also { recorderWords.clear() } }
-            words.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, RecorderStartText.startWords(it))) }
+            words.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, Arg.line(it))) }
         }
     }
 
     private val recorderWordsLock = Any()
 
-    /** The recorder start's own words, kept as written under the start lock and typed after it. */
-    private val recorderWords = ArrayList<String>(2)
+    /** The recorder start's own typed lines, kept under the start lock and said after it (nothing is formatted or parsed under the lock). */
+    private val recorderWords = ArrayList<SafeLine>(2)
 
     /**
      * Opens the capture for an app call whose start was decided on the start worker (G03-A, BabApps #255 / #450): the
@@ -464,7 +465,7 @@ object VoipRecordingCoordinator {
         val started = runCatching {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
-                // The recorder start's own words (journal off, the API level read): kept as they are and typed after the lock.
+                // The recorder start's own typed lines (journal off, the API level read): kept and said after the lock.
                 synchronized(recorderWordsLock) { recorderWords.add(it) }
             }
         }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)
@@ -503,7 +504,7 @@ object VoipRecordingCoordinator {
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
         // Bounded (round 5). TIMEOUT MEANING (round 6, R5-3): no id; the end then reads its line by the "newer than last" rule and
         // still waits while it says UNFINALISED, so an unread id never switches the finish gate off.
-        val idRead = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-id", START_ID_READ_CAP_MS) { com.baba.callvault.server.RecorderDiagnostics.read(service, context.applicationInfo?.sourceDir)?.plain ?: "" }
+        val idRead = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.VOIP_START_ID, START_ID_READ_CAP_MS) { com.baba.callvault.server.RecorderDiagnostics.read(service, context.applicationInfo?.sourceDir)?.plain ?: "" }
             as? com.baba.callvault.integrations.adb.BoundedResult.Done
         voipStartFinishId = RecorderFinish.startedId(idRead?.value)
         // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
@@ -937,7 +938,7 @@ object VoipRecordingCoordinator {
 
     /** One bounded caller-name read; a timeout, throw or busy slot is "no name this time". */
     private fun readCallerName(service: IRecorderService, pkg: String): String? =
-        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-caller", CALLER_READ_CAP_MS) { service.voipCallerName(pkg) }) {
+        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.VOIP_CALLER, CALLER_READ_CAP_MS) { service.voipCallerName(pkg) }) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
             else -> null
         }
@@ -975,7 +976,7 @@ object VoipRecordingCoordinator {
 
     /** One of the recorder's small facts by key (the start attempt, its refusal reason), bounded; null when it did not answer. */
     private fun readRecorderFact(service: IRecorderService, key: String): String? =
-        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-fact", START_ID_READ_CAP_MS) { service.diagnosticDump(key, null) ?: "" }) {
+        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.VOIP_START_FACT, START_ID_READ_CAP_MS) { service.diagnosticDump(key, null) ?: "" }) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
             else -> null
         }
@@ -1416,7 +1417,7 @@ object VoipRecordingCoordinator {
                     val line = VoipFinishGate.await(
                         read = {
                             // Each read bounded: TIMEOUT MEANING "no answer this poll"; the gate's bound then decides.
-                            when (val a = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-finish-read", FINISH_READ_CAP_MS) { com.baba.callvault.server.RecorderDiagnostics.read(recorder, context.applicationInfo?.sourceDir)?.plain ?: "" }) {
+                            when (val a = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.VOIP_FINISH_READ, FINISH_READ_CAP_MS) { com.baba.callvault.server.RecorderDiagnostics.read(recorder, context.applicationInfo?.sourceDir)?.plain ?: "" }) {
                                 is com.baba.callvault.integrations.adb.BoundedResult.Done -> a.value
                                 else -> null
                             }

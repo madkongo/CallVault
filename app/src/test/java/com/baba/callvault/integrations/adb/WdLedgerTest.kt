@@ -8,6 +8,8 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.templates.WdLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
@@ -307,9 +309,24 @@ class WdLedgerTest {
     @Test
     fun `a wish move and a failed write are said in the log`() {
         val lines = mutableListOf<String>()
-        val l = WdLedger(prefs, { now }, { boot }, log = { lines += it })
-        l.setWish(UserWdWish.WANTS_OFF, "the user tapped")
-        assertTrue(lines.toString(), lines.single().contains("NONE to WANTS_OFF") && lines.single().contains("the user tapped"))
+        val l = WdLedger(prefs, { now }, { boot }, log = { lines += it.render() })
+        l.setWish(UserWdWish.WANTS_OFF, SafeLine.of(WdLines.WHY_USER_OFF))
+        assertEquals(listOf("Wireless debugging: what the user wants moves from NONE to WANTS_OFF (user off)"), lines)
+    }
+
+    @Test
+    fun `a reason given as text is looked up in the closed table, and anything else reads other`() {
+        val lines = mutableListOf<String>()
+        val l = WdLedger(prefs, { now }, { boot }, log = { lines += it.render() })
+        l.setWish(UserWdWish.WANTS_OFF, "the user answered: it was them")
+        l.setWish(UserWdWish.ASKING, "the user tapped Dana Cohen")
+        assertEquals(
+            listOf(
+                "Wireless debugging: what the user wants moves from NONE to WANTS_OFF (the user answered: it was them)",
+                "Wireless debugging: what the user wants moves from WANTS_OFF to ASKING (<other>)",
+            ),
+            lines,
+        )
     }
 
     @Test

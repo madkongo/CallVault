@@ -6,15 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
 import com.baba.callvault.utils.safelog.FailureText
+import com.baba.callvault.services.recording.VoipCaptureController
 import com.baba.callvault.integrations.adb.SwitchLog
 import android.content.Context
 import android.os.SystemClock
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import com.baba.callvault.data.AppPreferences
@@ -23,10 +22,13 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.TransportTimeline
-import com.baba.callvault.system.diagnostics.MicOpDiagnostics
 import com.baba.callvault.services.recording.DaemonKeepAliveService
-import com.baba.callvault.services.recording.VoipCaptureController
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.utils.safelog.ListSep
 
 /**
  * The one way to get a recorder running, whichever backend the user chose.
@@ -118,15 +120,14 @@ object RecorderBackend {
      * R2-M1: the stop the run's leader works under. The leading call's STOP ends the run only when no non-call caller waits for
      * it; otherwise the call detaches (one line) and the run goes on, so the keep-alive never reads a call's STOP as a failure.
      */
-    @LegacyAlwaysOnLine
-    private fun leaderStop(context: Context, caller: String, callStop: () -> Boolean): () -> Boolean {
+    private fun leaderStop(context: Context, caller: BringUpCaller, callStop: () -> Boolean): () -> Boolean {
         val detachSaid = java.util.concurrent.atomic.AtomicBoolean(false)
         return {
             when {
                 !callStop() -> false
                 nonCallJoiners.get() > 0 -> {
                     if (detachSaid.compareAndSet(false, true)) {
-                        timeline(context, "recorder bring-up by $caller: the call's start ended; the run goes on for the ${nonCallJoiners.get()} other caller(s) waiting for it")
+                        timeline(context, SafeLine.of(SwitchLines.SW_BU_CALL_START_ENDED, Arg.code(caller), Arg.count(nonCallJoiners.get())))
                     }
                     false
                 }
@@ -143,8 +144,7 @@ object RecorderBackend {
         runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
 
     /** This app-side class's one door to the always-on transport timeline (it runs in the app process, never in the daemon). */
-    @LegacyAlwaysOnLine
-    private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
+    private fun timeline(context: Context, line: SafeLine) = TransportTimeline.event(context, line)
 
     /**
      * The last standalone run that COMPLETED (G06-A, review M5), or null in Shizuku mode. Written only by the run's own
@@ -161,32 +161,34 @@ object RecorderBackend {
      * Both calls are bounded (G06-A, #214, r1 M8): a host that does not answer within [STALE_CLEAR_CAP_MS] cannot hold the
      * call's start. A call that did not answer is said as unknown, never as "nothing to clear".
      */
-    @LegacyAlwaysOnLine
-    private fun clearStaleRecorders(context: Context, caller: String, withProcessList: Boolean) {
+    private fun clearStaleRecorders(context: Context, caller: BringUpCaller, withProcessList: Boolean) {
         val service = RecorderConnection.service ?: return
         // Only after a real launch: an ensureRunning that found the recorder up must not add a `ps` to a call's start.
         val psLine = if (!withProcessList) null else {
-            val ps = BoundedCall.run("cv-stale-ps", STALE_CLEAR_CAP_MS, log = { AppLogger.w(TAG, it) }) {
+            val ps = BoundedCall.run(BoundedName.STALE_PS, STALE_CLEAR_CAP_MS, log = { AppLogger.w(TAG, it.render()) }) {
                 service.diagnosticDump("processes_times", null)
             }
-            StaleClearLine.unanswered(ps)?.let { "the process list did not come back ($it)" }
-                ?: "before clearing leftovers, ${MicOpDiagnostics.recorderProcessLines((ps as BoundedResult.Done).value)}"
+            StaleClearLine.unansweredLine(ps)?.let { SafeLine.of(SwitchLines.SW_BU_PS_NO_ANSWER, Arg.line(it)) }
+                ?: SafeLine.of(SwitchLines.SW_BU_PS_BEFORE, Arg.line(BringUpProcessLines.of((ps as BoundedResult.Done).value)))
         }
-        val said = listOfNotNull(psLine, clearLeftovers(service)).joinToString("; ")
-        if (said.isNotEmpty()) runCatching { timeline(context, "recorder bring-up by $caller: $said") }
+        val said = listOfNotNull(psLine, clearLeftovers(service))
+        if (said.isNotEmpty()) {
+            val line: SafeLine = SafeLine.of(SwitchLines.SW_BU_BY, Arg.code(caller), Arg.list(said.map { Arg.line(it) }, ListSep.SEMICOLON))
+            runCatching { timeline(context, line) }
+        }
     }
 
     /**
      * The bounded "clear other recorder processes" call to [service], then the host's own count of what it did (the
      * [StaleRecorderScan.DUMP_KEY] dump). Returns the line to say, or null when there was nothing to clear.
      */
-    private fun clearLeftovers(service: IRecorderService): String? {
-        val r = BoundedCall.run("cv-stale-kill", STALE_CLEAR_CAP_MS, log = { AppLogger.w(TAG, it) }) {
+    private fun clearLeftovers(service: IRecorderService): SafeLine? {
+        val r = BoundedCall.run(BoundedName.STALE_KILL, STALE_CLEAR_CAP_MS, log = { AppLogger.w(TAG, it.render()) }) {
             service.killStaleRecorders()
             service.diagnosticDump(StaleRecorderScan.DUMP_KEY, null).orEmpty()
         }
-        return StaleClearLine.unanswered(r)?.let { "clearing other recorder processes did not answer ($it); unknown whether any were cleared" }
-            ?: StaleClearLine.describe((r as BoundedResult.Done).value).also {
+        return StaleClearLine.unansweredLine(r)?.let { SafeLine.of(SwitchLines.SW_BU_CLEAR_NO_ANSWER, Arg.line(it)) }
+            ?: StaleClearLine.describeLine((r as BoundedResult.Done).value).also {
                 // W3-G06 §2.3 (e): only a FINISHED clear marks this host for the call-start fast path.
                 StaleClearMemo.noteCleared(runCatching { service.asBinder() }.getOrNull())
             }
@@ -243,7 +245,7 @@ object RecorderBackend {
                 // R3-L2: a non-call caller that joined just after the leading call read its STOP (no joiner yet) got a result the
                 // call's STOP made, not its own. It runs once more for itself; it never reads a call's STOP as a failure.
                 if (!isCall && !first.connected && first.context.stoppedByCall) {
-                    timeline(context, "recorder bring-up: $caller joined a run a call's STOP ended; starting a fresh run for it")
+                    timeline(context, SafeLine.of(SwitchLines.SW_BU_JOINED_STOPPED, Arg.code(caller)))
                     sharedStandaloneRun(context, caller, timeoutMs, isCall = false).connected
                 } else {
                     first.connected
@@ -257,8 +259,7 @@ object RecorderBackend {
     }
 
     /** One shared standalone run (SingleFlight): this caller leads it or joins it. Its whole result, the run's own context included. */
-    @LegacyAlwaysOnLine
-    private fun sharedStandaloneRun(context: Context, caller: String, timeoutMs: Long, isCall: Boolean): LaunchResult {
+    private fun sharedStandaloneRun(context: Context, caller: BringUpCaller, timeoutMs: Long, isCall: Boolean): LaunchResult {
         val callStop = BringUpDeadline.current()
         val joinedAt = LaunchProgress.clock()
         var countedAsWaiting = false
@@ -269,14 +270,14 @@ object RecorderBackend {
                         nonCallJoiners.incrementAndGet()
                         countedAsWaiting = true
                     }
-                    timeline(context, "recorder bring-up: $caller joined the one already running")
+                    timeline(context, SafeLine.of(SwitchLines.SW_BU_JOINED, Arg.code(caller)))
                 },
                 joinStop = if (isCall) callStop else ({ LaunchProgress.wedged(joinedAt, NON_CALL_JOIN_QUIET_MS) }),
                 onJoinStopped = {
                     timeline(
                         context,
-                        if (isCall) "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)"
-                        else "recorder bring-up: $caller gave up on the run it joined: no step for ${NON_CALL_JOIN_QUIET_MS / 1000} s (last: ${LaunchProgress.lastStep})",
+                        if (isCall) SafeLine.of(SwitchLines.SW_BU_STOPPED_WAITING, Arg.code(caller))
+                        else SafeLine.of(SwitchLines.SW_BU_GAVE_UP, Arg.code(caller), Arg.seconds(NON_CALL_JOIN_QUIET_MS / 1000), Arg.line(LaunchProgress.lastStepLine)),
                     )
                     LaunchResult(false, LaunchContext(caller))
                 },
@@ -301,7 +302,7 @@ object RecorderBackend {
         val faults = DebugFaults.current()
         if (faults.has(DebugFaults.Fault.BRINGUP_SLOW_LEADER)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.BRINGUP_SLOW_LEADER)) }
         if (faults.has(DebugFaults.Fault.BRINGUP_NO_BINDER)) {
-            timeline(context, "recorder bring-up by $caller: debug fault bringup_no_binder, no recorder")
+            timeline(context, SafeLine.of(SwitchLines.SW_BU_DEBUG_FAULT, Arg.code(caller)))
             return LaunchResult(false, launch)
         }
         val launched = RecorderServerLauncher.ensureServerRunning(context, launch, timeoutMs)
@@ -313,7 +314,7 @@ object RecorderBackend {
         if (!stillStandalone) {
             launch.sparedDaemon = false
             AppLogger.w(TAG, "The mode changed to Shizuku while a standalone launch ran; its result is not used")
-            timeline(context, "recorder bring-up by $caller: mode changed during the launch; its result is not used")
+            timeline(context, SafeLine.of(SwitchLines.SW_BU_MODE_CHANGED, Arg.code(caller)))
             return LaunchResult(false, launch)
         }
         // Symmetric with the Shizuku branch: our daemon clears any Shizuku-hosted recorder left
@@ -605,7 +606,7 @@ object RecorderBackend {
             BackendChoice.SHIZUKU -> {
                 AppLogger.i(TAG, "Leaving Shizuku mode; releasing the user service")
                 underShizukuLock("retiring the Shizuku recorder for a switch",
-                    otherwise = Teardown.Aborted(ModeSwitchResult.RefusedBusy, "Shizuku lock timed out")) {
+                    otherwise = Teardown.Aborted(ModeSwitchResult.RefusedBusy, SafeLine.of(SwitchLines.SW_REASON_SHIZUKU_LOCK))) {
                     // Read at the act, after the lock wait: the host held NOW, whoever delivered it.
                     val host = RecorderConnection.service
                     gateRefusal(context, host)?.let { return@underShizukuLock it }
@@ -613,7 +614,7 @@ object RecorderBackend {
                     if (!destroyBounded(host)) {
                         // Its own mode's host, and the mode is unchanged: Shizuku ends the wedged process; the next bind replaces it.
                         runCatching { ShizukuBackend.stop(remove = true) }
-                        return@underShizukuLock Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer")
+                        return@underShizukuLock Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, SafeLine.of(SwitchLines.SW_REASON_DESTROY_NO_ANSWER))
                     }
                     runCatching { ShizukuBackend.stop(remove = true) }
                         .onFailure { AppLogger.w(TAG, "Could not stop the Shizuku service: ${FailureText.describe(it)}") }
@@ -636,24 +637,24 @@ object RecorderBackend {
             .onFailure { AppLogger.w(TAG, "Could not clear the wedged daemon: ${it.javaClass.simpleName}") }
             .getOrDefault(false)
         if (!ended) {
-            return Teardown.Aborted(ModeSwitchResult.OldRecorderMayBeRecording, "destroy did not answer; its session is still growing or the clear failed, so it was left")
+            return Teardown.Aborted(ModeSwitchResult.OldRecorderMayBeRecording, SafeLine.of(SwitchLines.SW_REASON_DESTROY_STILL_GROWING))
         }
         RecorderConnection.forceClear("the built-in daemon did not answer destroy() and was ended by pid")
-        return Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer; ended by pid and dropped")
+        return Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, SafeLine.of(SwitchLines.SW_REASON_DESTROY_ENDED_BY_PID))
     }
 
     private fun gateRefusal(context: Context, host: IRecorderService?): Teardown.Aborted? {
         val gate = ModeSwitchGate.check(context, host)
         if (gate.passes) return null
         val result = if (gate == GateResult.REFUSED_CALL) ModeSwitchResult.RefusedCall else ModeSwitchResult.RefusedUnknown
-        return Teardown.Aborted(result, gate.name)
+        return Teardown.Aborted(result, SafeLine.of(SwitchLines.SW_REASON_GATE, Arg.code(gate)))
     }
 
     /** `destroy()` = stop + exit, bounded (§15.2). False only when it did not answer in time; a throw means the host is gone. */
     private fun destroyBounded(host: IRecorderService?): Boolean {
         if (host == null) return true
         // A slot still held by an earlier hung destroy is waited for briefly; still held = no answer, like a timeout.
-        val r = BoundedCall.run("cv-switch-destroy", DESTROY_CAP_MS, log = { AppLogger.w(TAG, it) }, queueMs = DESTROY_QUEUE_MS) { host.destroy() }
+        val r = BoundedCall.run(BoundedName.SWITCH_DESTROY, DESTROY_CAP_MS, log = { AppLogger.w(TAG, it.render()) }, queueMs = DESTROY_QUEUE_MS) { host.destroy() }
         return r !is BoundedResult.TimedOut && r !is BoundedResult.Busy
     }
 
@@ -740,11 +741,11 @@ object RecorderBackend {
     private fun listenerLeftOpen(context: Context): Boolean {
         val open = runCatching { com.baba.callvault.integrations.adb.AdbShell.isOwnLoopbackListenerOpen(context) }
         open.exceptionOrNull()?.let {
-            SwitchLog.line(context, "entering Shizuku mode: listener state unreadable (${it.javaClass.simpleName})")
+            SwitchLog.line(context, SafeLine.of(SwitchLines.SW_BU_LISTENER_UNREADABLE, Arg.cls(it)))
             return false
         }
         if (open.getOrDefault(false)) {
-            SwitchLog.line(context, "entering Shizuku mode: our off-Wi-Fi listener is open (it closes when the phone restarts)")
+            SwitchLog.line(context, SafeLine.of(SwitchLines.SW_BU_LISTENER_OPEN))
             return true
         }
         return false
@@ -770,7 +771,7 @@ object RecorderBackend {
             kept
         }
         // Not stopped: the transaction now ends in the source mode, so any late Shizuku delivery is refused and removed (MED-4).
-        if (!locked) SwitchLog.line(context, "mode switch restore: the Shizuku lock timed out; a late Shizuku recorder is refused on arrival")
+        if (!locked) SwitchLog.line(context, SafeLine.of(SwitchLines.SW_BU_RESTORE_LOCK_TIMED_OUT))
         return kept
     }
 
@@ -856,7 +857,7 @@ object RecorderBackend {
                 // Measured on the OP9: an app in Shizuku mode recorded through the leftover daemon.
                 // Always on (G06-A r2): the Shizuku host's clear result, like the standalone bring-up's.
                 RecorderConnection.service?.let { clearLeftovers(it) }
-                    ?.let { runCatching { timeline(context, "Shizuku recorder start: $it") } }
+                    ?.let { runCatching { timeline(context, SafeLine.of(SwitchLines.SW_BU_SHIZUKU_START, Arg.line(it))) } }
                 return if (stillShizuku(context)) ShizukuBind.ReadyBound else ShizukuBind.ModeChanged
             }
             Thread.sleep(POLL_MS)

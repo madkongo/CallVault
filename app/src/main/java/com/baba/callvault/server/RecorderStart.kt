@@ -10,8 +10,10 @@ package com.baba.callvault.server
 
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.WeakHashMap
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 
 /**
  * The recorder's API level, read once per binder (G02-E §2c, E1, r2 L1). A recorder older than 2.5.2 does not know
@@ -21,8 +23,7 @@ import java.util.WeakHashMap
 object RecorderApiLevel {
     private val cache = WeakHashMap<IBinder, Int>()
 
-    @LegacyAlwaysOnLine
-    fun of(service: IRecorderService, log: (String) -> Unit): Int {
+    fun of(service: IRecorderService, log: (SafeLine) -> Unit): Int {
         val binder = service.asBinder()
         synchronized(cache) { cache[binder]?.let { return it } }
         return try {
@@ -30,23 +31,24 @@ object RecorderApiLevel {
             synchronized(cache) { cache[binder] = level }
             level
         } catch (e: android.os.RemoteException) {
-            log("journal: the recorder's level could not be read (${e.javaClass.simpleName}); this start uses the old method, the next one asks again")
+            log(SafeLine.of(RecorderLines.RS_LEVEL_UNREADABLE, Arg.cls(e)))
             0
         } catch (e: RuntimeException) {
-            log("journal: the recorder's level could not be read (${e.javaClass.simpleName}); this start uses the old method, the next one asks again")
+            log(SafeLine.of(RecorderLines.RS_LEVEL_UNREADABLE, Arg.cls(e)))
             0
         }
     }
+
 
     /**
      * The onDaemonReady pre-probe (§2c): reads the level once for a fresh binder, bounded (the recorder answers at once; a hung one
      * costs at most [PREFETCH_CAP_MS] on the callback thread), so the call-start path rarely pays for it. A timeout or a throw caches
      * nothing: the start probes again (r2 L1).
      */
-    @LegacyAlwaysOnLine
-    fun prefetch(service: IRecorderService, log: (String) -> Unit) {
-        com.baba.callvault.integrations.adb.BoundedCall.run("cv-recorder-level", PREFETCH_CAP_MS, log) { of(service, log) }
+    fun prefetch(service: IRecorderService, log: (SafeLine) -> Unit) {
+        com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, PREFETCH_CAP_MS, log) { of(service, log) }
     }
+
 
     const val PREFETCH_CAP_MS = 2_000L
 
@@ -59,16 +61,15 @@ object RecorderApiLevel {
  * The app's own copy of [journalFd] is closed on every exit (the recorder holds its received copy).
  */
 object RecorderStart {
-    @LegacyAlwaysOnLine
     fun recording(
         service: IRecorderService, source: String, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?,
-        log: (String) -> Unit,
+        log: (SafeLine) -> Unit,
     ) {
         try {
             if (journalFd != null && RecorderApiLevel.of(service, log) >= 1) {
                 service.startRecording2(source, codec, bitRate, outFd, journalFd)
             } else {
-                if (journalFd != null) log("journal: off reason=old_recorder")
+                if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
                 service.startRecording(source, codec, bitRate, outFd)
             }
         } finally {
@@ -76,19 +77,20 @@ object RecorderStart {
         }
     }
 
-    @LegacyAlwaysOnLine
+
     fun voip(
-        service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, log: (String) -> Unit,
+        service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, log: (SafeLine) -> Unit,
     ): Boolean {
         try {
             return if (journalFd != null && RecorderApiLevel.of(service, log) >= 1) {
                 service.startVoipRecording2(codec, bitRate, outFd, journalFd)
             } else {
-                if (journalFd != null) log("journal: off reason=old_recorder")
+                if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
                 service.startVoipRecording(codec, bitRate, outFd)
             }
         } finally {
             runCatching { journalFd?.close() }
         }
     }
+
 }

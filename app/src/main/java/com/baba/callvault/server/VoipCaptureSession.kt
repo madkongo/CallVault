@@ -6,14 +6,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
 import android.media.AudioFormat
+import android.media.MediaCodecInfo
 import android.media.AudioRecord
 import android.media.MediaCodec
-import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
@@ -199,7 +198,7 @@ internal class VoipCaptureSession(
 
     private val nearCapture = NearCapture(
         nearSlot, quietStreak, muteWatch, callModeWatch, ::mayHoldRecords,
-        { releaseRecord(it) }, { AppLogger.i(TAG, it) }, { AppLogger.w(TAG, it) },
+        { releaseRecord(it) }, { AppLogger.i(TAG, it.render()) }, { AppLogger.w(TAG, it.render()) },
         { runCatching { HostAudioRecord.start("VoIP mic re-take", it) }.exceptionOrNull() },
     )
 
@@ -444,7 +443,7 @@ internal class VoipCaptureSession(
         val speakers = SpeakerTurnDetector(SAMPLE_RATE)
         // Lines the far side up with its copy leaking back into the mic, so the mix has one far voice
         // instead of two 60-76 ms apart (the echo report, OnePlus A17). No leak = far side untouched.
-        val farAligner = SafeFarAligner(CHUNK_BYTES) { AppLogger.i(TAG, it) }
+        val farAligner = SafeFarAligner(CHUNK_BYTES) { AppLogger.i(TAG, it.render()) }
         val mono = ByteArray(CHUNK_BYTES)
         var totalFrames = 0L
         // Frames encoded after the first pause (review N20): zero with a pause means held to the end. Encode thread only.

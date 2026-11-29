@@ -26,6 +26,7 @@ import com.baba.callvault.system.storage.repair.CaptureClock
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.atomic.AtomicBoolean
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * #362 (design G07 §2.3): a check that runs OUTSIDE the keep-alive, for the time it is down and nothing else would look (after
@@ -361,7 +362,7 @@ internal object BackupChecks {
         checks.forEachIndexed { index, check ->
             // BoundedCall's own lines carry exception messages: debug log only; the always-on lines below carry class names.
             val name = "backup check ${index + 1} (${check.javaClass.simpleName})"
-            when (val result = BoundedCall.run("cv-backup-check-$index", CAP_MS, { AppLogger.d("CV:KeepAliveBackup", it) }) { check.run(context) }) {
+            when (val result = BoundedCall.run(BoundedName.BACKUP_CHECK, CAP_MS, { AppLogger.d("CV:KeepAliveBackup", it.render()) }, slot = index.toString()) { check.run(context) }) {
                 is BoundedResult.Done, BoundedResult.NoValue -> Unit
                 BoundedResult.TimedOut -> log("backup alarm: $name took longer than ${CAP_MS / 1000} s; gave up waiting, the next checks go on")
                 BoundedResult.Busy -> log("backup alarm: $name is still running from an earlier delivery; skipped")

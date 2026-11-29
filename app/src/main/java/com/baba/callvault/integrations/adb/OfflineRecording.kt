@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -15,7 +14,6 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.SharedStatusNotice
-import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
@@ -23,6 +21,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlin.concurrent.withLock
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * Enables/disables the opt-in "offline recording" (classic-tcpip loopback) transport, so the same
@@ -36,7 +35,6 @@ import kotlin.concurrent.withLock
  */
 object OfflineRecording {
 
-    private const val TAG = "CV:OfflineRecording"
     private val LOG = SetupTag.OFFLINE_RECORDING
 
     /**
@@ -58,7 +56,7 @@ object OfflineRecording {
         // Arming restarts adbd, and a restart ends the call being recorded (C35). Only this button asks here;
         // the recorder launcher re-arms through AdbShell directly and is never refused.
         if (!OfflineToggleGuard.mayRestartAdbd(isRecordingLive())) {
-            TransportTimeline.event(context, "off-Wi-Fi recording not switched on: a call is being recorded (arming restarts adbd)")
+            TransportTimeline.event(context, SafeLine.of(AdbLines.OFFLINE_NOT_SWITCHED_ON))
             SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_NOT_ARMING_RECORDING))
             return LoopbackArm.BUSY_RECORDING
         }
@@ -114,7 +112,7 @@ object OfflineRecording {
             },
             skipped = {
                 // Closing the listener restarts adbd and would end the call being recorded (C35).
-                TransportTimeline.event(context, "off-Wi-Fi listener left open: a call is being recorded (closed by CallVault when the call ends, or on reboot); listener open=$listenerOpen")
+                TransportTimeline.event(context, SafeLine.of(AdbLines.OFFLINE_LEFT_OPEN, Arg.flag(listenerOpen)))
                 SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_NOT_CLOSING, Arg.flag(listenerOpen)))
             },
             clearOptIn = { AppPreferences(context).setOfflineRecordingEnabled(false) },
@@ -129,11 +127,10 @@ object OfflineRecording {
      * Audit #15: closes a listener whose disarm had to wait for a call, once no call is up. Returns what was decided.
      * A request is cleared only after the close ran without throwing, so a failure is retried at the next look.
      */
-    @LegacyAlwaysOnLine
     internal fun runPendingDisarm(
         store: PendingDisarmStore, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
         screenOff: Boolean, msSinceCallEnded: Long?,
-        disarm: (veto: () -> String?) -> Boolean, veto: () -> String?, afterClose: () -> Unit, log: (String) -> Unit,
+        disarm: (veto: () -> String?) -> Boolean, veto: () -> String?, afterClose: () -> Unit, log: (SafeLine) -> Unit,
     ): PendingDisarmPolicy.Action {
         // One at a time across the tick and the call-ended path: two closes would restart adbd twice.
         if (!pendingDisarmRunning.compareAndSet(false, true)) return PendingDisarmPolicy.Action.NONE
@@ -143,19 +140,19 @@ object OfflineRecording {
                 PendingDisarmPolicy.Action.NONE -> Unit
                 PendingDisarmPolicy.Action.DROP -> {
                     store.clear()
-                    log("pending close of the off-Wi-Fi listener dropped: ${if (optInOn) "the setting is on again" else "the listener is already closed"}")
+                    log(SafeLine.of(if (optInOn) AdbLines.OFFLINE_PD_DROPPED_ON else AdbLines.OFFLINE_PD_DROPPED_CLOSED))
                 }
                 PendingDisarmPolicy.Action.DISARM -> {
-                    log("no call is up: closing the off-Wi-Fi listener that was left open when the setting was switched off during a call")
+                    log(SafeLine.of(AdbLines.OFFLINE_PD_CLOSING))
                     val closed = runCatching { disarm(veto) }
-                        .onFailure { log("pending close of the off-Wi-Fi listener failed (${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}); will try again") }
+                        .onFailure { log(SafeLine.of(AdbLines.OFFLINE_PD_FAILED, Arg.failure(it))) }
                         .getOrDefault(false)
                     if (closed) {
                         store.clear()
-                        log("pending close of the off-Wi-Fi listener done")
+                        log(SafeLine.of(AdbLines.OFFLINE_PD_DONE))
                         afterClose()
                     } else {
-                        log("pending close of the off-Wi-Fi listener not done (a call began, or no connection); will try again")
+                        log(SafeLine.of(AdbLines.OFFLINE_PD_NOT_DONE))
                     }
                 }
             }
@@ -182,8 +179,7 @@ object OfflineRecording {
      * Looks at the pending disarm request; blocking ADB I/O when it acts, so call off the main thread. Cheap when nothing is
      * pending. [trigger] names who asked, for the log.
      */
-    @LegacyAlwaysOnLine
-    fun runPendingDisarmIfDue(context: Context, trigger: String) {
+    fun runPendingDisarmIfDue(context: Context, trigger: DisarmTrigger) {
         val store = PendingDisarmStore(context)
         if (!store.isPending) return
         // W3-G05 §6 (G05-B, N2-015): held in Shizuku mode, before any ADB I/O or stamp.
@@ -191,10 +187,12 @@ object OfflineRecording {
         // Not while the enable path is arming; the next look tries again.
         if (!transitionLock.tryLock()) return
         try {
-            val log: (String) -> Unit = { line ->
-                AppLogger.i(TAG, "$line ($trigger)")
+            val log: (SafeLine) -> Unit = { said ->
+                val withTrigger = SafeLine.of(AdbLines.OFFLINE_WITH_TRIGGER, Arg.line(said), AdbWords.word(trigger.word))
+                SetupLog.i(LOG, withTrigger)
+                val line = said.render()
                 if (!line.startsWith("pending") || line.contains("not done") || line.contains("failed") || line.contains("dropped")) {
-                    runCatching { TransportTimeline.event(context, "$line ($trigger)") }
+                    runCatching { TransportTimeline.event(context, withTrigger) }
                 }
             }
             // The call end is persisted (wall clock, it must survive a restart). Unknown counts as "just now": record it now and wait
@@ -215,7 +213,7 @@ object OfflineRecording {
                     // Closing restarted adbd and the recorder went with it: ask for the ordinary relaunch, which brings it back over
                     // Wireless debugging on Wi-Fi. Off Wi-Fi the user chose not to record when they switched this off: say so.
                     if (WifiState.of(context) == WifiState.NOT_CONNECTED) {
-                        log("no Wi-Fi after closing the off-Wi-Fi listener: the recorder stays down until Wi-Fi is back (the user switched off-Wi-Fi recording off)")
+                        log(SafeLine.of(AdbLines.OFFLINE_PD_NO_WIFI))
                     } else {
                         runCatching { RecorderBackend.ensureRunning(context) }
                             .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_RELAUNCH_FAILED, Arg.failure(it))) }
@@ -228,17 +226,24 @@ object OfflineRecording {
         }
     }
 
-    /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
+    /** [runPendingDisarmIfDue] with the trigger as text, for the callers that have not moved yet: a trigger outside the closed list reads `<other>`. */
     @LegacyAlwaysOnLine
-    fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) {
+    fun runPendingDisarmIfDue(context: Context, trigger: String) = runPendingDisarmIfDue(context, DisarmTrigger.of(trigger))
+
+    /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
+    fun runPendingDisarmAsync(context: Context, trigger: DisarmTrigger, callJustEnded: Boolean = false) {
         if (!PendingDisarmStore(context).isPending) return
         Thread { runPendingDisarmNow(context, trigger, callJustEnded) }
             .apply { isDaemon = true; name = "cv-pending-disarm" }.start()
     }
 
-    /** The body of [runPendingDisarmAsync], on its worker thread. */
+    /** [runPendingDisarmAsync] with the trigger as text, for the callers that have not moved yet. */
     @LegacyAlwaysOnLine
-    internal fun runPendingDisarmNow(context: Context, trigger: String, callJustEnded: Boolean) {
+    fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) =
+        runPendingDisarmAsync(context, DisarmTrigger.of(trigger), callJustEnded)
+
+    /** The body of [runPendingDisarmAsync], on its worker thread. */
+    internal fun runPendingDisarmNow(context: Context, trigger: DisarmTrigger, callJustEnded: Boolean) {
         // Held in Shizuku mode before the call-end stamp too (W3-G05 §6): nothing about the close is touched in that mode.
         PendingDisarmStore(context).let { if (it.isPending && heldForShizuku(context, it)) return }
         // Stamped here, on the worker thread: commit() must not run on the caller's (possibly main) thread.
@@ -263,14 +268,14 @@ object OfflineRecording {
         if (store.callEndedAtWallMs != null) store.forgetCallEnded()
         if (AdbShell.ownLoopbackListenerOpenOrUnknown(context) == false) {
             store.clear()
-            val line = "pending close of the off-Wi-Fi listener dropped: the listener is already closed (Shizuku mode)"
+            val line = SafeLine.of(AdbLines.OFFLINE_PENDING_DROPPED)
             SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_PENDING_DROPPED))
             runCatching { TransportTimeline.event(context, line) }
             return true
         }
         if (heldLineWritten.compareAndSet(false, true)) {
-            val why = if (mode == null) "the mode is unreadable, treated as Shizuku" else "Shizuku mode"
-            val line = "pending close of the off-Wi-Fi listener held: $why (closing restarts adbd, which stops Shizuku)"
+            val why = AdbWords.word(if (mode == null) AdbLines.OFFLINE_WHY_UNREADABLE else AdbLines.OFFLINE_WHY_SHIZUKU)
+            val line = SafeLine.of(AdbLines.OFFLINE_PENDING_HELD, why)
             SetupLog.i(LOG, SafeLine.of(if (mode == null) SetupLines.OFFLINE_PENDING_HELD_UNREADABLE else SetupLines.OFFLINE_PENDING_HELD))
             runCatching { TransportTimeline.event(context, line) }
         }
@@ -317,4 +322,22 @@ object OfflineRecording {
     private fun isRecordingLive(): Boolean =
         runCatching { RecorderConnection.service?.isRecording == true }.getOrDefault(false) ||
             SharedStatusNotice.isHeldByRecording
+
+    /** [runPendingDisarmNow] with the trigger as text. */
+    @LegacyAlwaysOnLine
+    internal fun runPendingDisarmNow(context: Context, trigger: String, callJustEnded: Boolean) =
+        runPendingDisarmNow(context, DisarmTrigger.of(trigger), callJustEnded)
+}
+
+/** Who asked the pending close of the off-Wi-Fi listener to be looked at (BabApps #484 A2): a closed list, said by its words. */
+enum class DisarmTrigger(val word: AdbLines) {
+    KEEP_ALIVE_TICK(AdbLines.OFFLINE_TRIG_TICK),
+    CALL_ENDED(AdbLines.OFFLINE_TRIG_ENDED),
+    OTHER(AdbLines.OFFLINE_TRIG_OTHER),
+    ;
+
+    companion object {
+        /** The trigger a caller names by text: one of the two the keep-alive uses, else [OTHER]. */
+        fun of(text: String): DisarmTrigger = entries.firstOrNull { it != OTHER && it.word.text == text } ?: OTHER
+    }
 }

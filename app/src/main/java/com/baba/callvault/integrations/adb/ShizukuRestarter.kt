@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -19,6 +18,8 @@ import com.baba.callvault.utils.AppLogger
 import io.github.muntashirakon.adb.AdbStream
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * Starts a Shizuku server again after CallVault's own `adbd` restart killed it, and says so.
@@ -91,7 +92,7 @@ object ShizukuRestarter {
         }
         if (!healing.compareAndSet(false, true)) {
             AppLogger.i(TAG, "A Shizuku restart is already running; it runs once more when it ends, for $what")
-            runCatching { TransportTimeline.event(appContext, "Shizuku restart already running: it runs once more when it ends (another adbd restart came in)") }
+            runCatching { TransportTimeline.event(appContext, SafeLine.of(AdbLines.SZR_ALREADY_RUNNING)) }
             return
         }
         healThread = Thread {
@@ -106,7 +107,7 @@ object ShizukuRestarter {
                 runCatching {
                     TransportTimeline.event(
                         appContext,
-                        "Shizuku restart loop ended by an unexpected throw" + if (orphaned) "; a queued restart request was dropped" else "",
+                        SafeLine.of(if (orphaned) AdbLines.SZR_LOOP_ENDED_DROPPED else AdbLines.SZR_LOOP_ENDED),
                     )
                 }
             }

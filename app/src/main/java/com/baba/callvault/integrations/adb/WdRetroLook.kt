@@ -6,13 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
  * The look back at an off that nothing could explain while no recorder was there to look (BabApps #434, G04-A): the first recorder that comes
@@ -32,25 +34,25 @@ object WdRetroLook {
         if (age !in 0..WINDOW_MS || ledger.wish != UserWdWish.ASKING) return false
         // A newer change of the switch makes the older off history: nothing is looked back at, and nothing is recorded over the newer value.
         if (ledger.hasChangeNewerThan(at)) {
-            TransportTimeline.event(context, "Wireless debugging: the switch changed again since the unexplained off; the look back is dropped")
+            TransportTimeline.event(context, SafeLine.of(WdLines.WD_RETRO_CHANGED_AGAIN))
             return false
         }
         val evidence = RecorderWdEvidence.read(context, System.currentTimeMillis() - age, screenAsleep = null)
         if (evidence.isAbsent) {
-            TransportTimeline.event(context, "Wireless debugging: the look back at the unexplained off had no recorder answer; the question stands")
+            TransportTimeline.event(context, SafeLine.of(WdLines.WD_RETRO_NO_ANSWER))
             return false
         }
         // The look back settles on ONE thing: the measured system-log line proves Android disabled WD for a network change. A third-party fact never settles it:
         // the screen and the focus at the time of the off are not known now, so "the user was not at Settings" cannot be shown.
         val settledBy = if (evidence.networkChange == Probe.YES) WdActor.ANDROID else run {
-            TransportTimeline.event(context, "Wireless debugging: the look back found no network-change line (${WdEvidence.describe(evidence)}); the question stands")
+            TransportTimeline.event(context, SafeLine.of(WdLines.WD_RETRO_NO_NETWORK_LINE, Arg.line(WdWords.evidence(evidence))))
             return false
         }
         // Not the user's act, so the wish goes back to what it was before the question and the off is recorded: ONE atomic ledger step that applies only if the
         // question still stands and nothing newer than the off was recorded meanwhile (an answer or a newer change is never overwritten).
         if (!ledger.settleLookBack(at, settledBy, "looked back: ${settledBy.name}")) return false
         runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(context) }
-        TransportTimeline.event(context, "Wireless debugging: the look back explains the off ($settledBy); the question is withdrawn and nothing was held against the user")
+        TransportTimeline.event(context, SafeLine.of(WdLines.WD_RETRO_EXPLAINS, Arg.code(settledBy)))
         return true
     }
 }

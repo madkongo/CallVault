@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -172,7 +171,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (journalFd == null) return com.baba.callvault.media.journal.JournalSink.None
         return runCatching {
             com.baba.callvault.media.journal.StreamJournalSink(ParcelFileDescriptor.AutoCloseOutputStream(journalFd), android.os.SystemClock::elapsedRealtime) { line ->
-                AppLogger.w(TAG, line)
+                AppLogger.w(TAG, line.render())
             }
         }.getOrElse { runCatching { journalFd.close() }; com.baba.callvault.media.journal.JournalSink.None }
     }
@@ -434,7 +433,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
         // G03 §5.1 (#249, M8): a start whose every live call-voice track predates the arm would capture the near side only.
         // Refused, with the reason in the diagnostics slot. The live read is bounded: TIMEOUT MEANING unread, which starts.
-        val livePlayers = (com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-start-players", LATE_START_READ_MS) {
+        val livePlayers = (com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.LATE_START_PLAYERS, LATE_START_READ_MS) {
             VcPlayerIds.read(activeOnly = true)
         } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
         if (LateStartCheck.verdict(VoipAudioPolicy.armSnapshot, livePlayers) == LateStartCheck.Verdict.TOO_LATE) {
@@ -731,8 +730,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     private val staleScan = StaleRecorderScan(
         myPid = android.os.Process.myPid(),
         kill = { pid -> android.system.Os.kill(pid, android.system.OsConstants.SIGKILL) },
-        log = { AppLogger.i(TAG, it) },
-        warn = { AppLogger.w(TAG, it) },
+        log = { AppLogger.i(TAG, it.render()) },
+        warn = { AppLogger.w(TAG, it.render()) },
     )
 
     override fun stopHandoff() {

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.SafeLine
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -66,7 +67,7 @@ class PendingDisarmTest {
         store: PendingDisarmStore, callUp: Boolean = false, optInOn: Boolean = false, listenerOpen: Boolean = true,
         screenOff: Boolean = true, since: Long? = null,
         disarm: (() -> String?) -> Boolean = { true }, veto: () -> String? = { null },
-        afterClose: () -> Unit = { }, log: (String) -> Unit = { },
+        afterClose: () -> Unit = { }, log: (SafeLine) -> Unit = { },
     ) = OfflineRecording.runPendingDisarm(store, callUp, optInOn, listenerOpen, screenOff, since, disarm, veto, afterClose, log)
 
     @Test
@@ -75,7 +76,7 @@ class PendingDisarmTest {
         val log = mutableListOf<String>()
         var disarms = 0
         var relaunches = 0
-        val done = run(store, disarm = { disarms++; true }, afterClose = { relaunches++ }, log = { log += it })
+        val done = run(store, disarm = { disarms++; true }, afterClose = { relaunches++ }, log = { log += it.render() })
         assertEquals(PendingDisarmPolicy.Action.DISARM, done)
         assertEquals(1, disarms)
         assertEquals(1, relaunches)

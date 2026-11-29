@@ -92,7 +92,7 @@ class CallStartBudget internal constructor(
 
     enum class EndReasonCode { STOP, NEW_CALL, NEWER_START, SWITCHED_OFF }
 
-    fun ended(): Boolean = endReason() != null
+    fun ended(): Boolean = endReasonCode() != null
 
     /**
      * R2-L1 / R3-L1: a STANDBY announcing the next call came after this start began, so its not-recorded notice is due whatever

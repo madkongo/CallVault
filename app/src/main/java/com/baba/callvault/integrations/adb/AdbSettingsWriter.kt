@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -261,7 +260,7 @@ object AdbSettingsWriter {
     internal fun readShell(dumpKey: String, log: (SafeLine) -> Unit = {}): ShellRead {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return ShellRead.NoRecorder
-        val outcome = BoundedCall.run("cv-recorder-setting-read", READ_CAP_MS, { log(boundedSaid(it)) }, queueMs = READ_QUEUE_MS) { recorder.diagnosticDump(dumpKey, null) }
+        val outcome = BoundedCall.run(BoundedName.RECORDER_SETTING_READ, READ_CAP_MS, { log(boundedSaid(it)) }, queueMs = READ_QUEUE_MS) { recorder.diagnosticDump(dumpKey, null) }
         return when (outcome) {
             is BoundedResult.Done -> com.baba.callvault.server.WirelessDebuggingApproval.parseSettingValue(outcome.value)?.let { ShellRead.Value(it) } ?: ShellRead.Unreadable
             BoundedResult.NoValue -> ShellRead.Unreadable
@@ -342,7 +341,7 @@ object AdbSettingsWriter {
      * What [BoundedCall] says about a call that did not run or finish, as a typed line. [BoundedCall] still reports in text (its owner
      * types it later), so the text is shaped by the vocabulary: its own sentences and our slot names, nothing of a name or a number.
      */
-    private fun boundedSaid(text: String): SafeLine = SafeLine.of(AdbLines.ASW_BOUNDED, Arg.skeleton(text))
+    private fun boundedSaid(line: SafeLine): SafeLine = SafeLine.of(AdbLines.ASW_BOUNDED, Arg.line(line))
 
     private class RealRoutes(private val context: Context) : SettingWriteRoutes {
 
@@ -355,7 +354,7 @@ object AdbSettingsWriter {
         override fun viaRecorder(key: String, value: String): RecorderWriteAnswer {
             val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive } ?: return RecorderWriteAnswer.UNAVAILABLE
             // Bounded, one in flight: a hung recorder must not hold the caller, nor pile up stuck threads.
-            val outcome = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS, { say(context, boundedSaid(it)) }, queueMs = WRITE_QUEUE_MS) {
+            val outcome = BoundedCall.run(BoundedName.RECORDER_SETTING_WRITE, RECORDER_CAP_MS, { say(context, boundedSaid(it)) }, queueMs = WRITE_QUEUE_MS) {
                 recorder.setDebuggingSetting(key, value)
             }
             val answer = (outcome as? BoundedResult.Done)?.value
@@ -398,10 +397,10 @@ object AdbSettingsWriter {
     private fun viaOwnAdbShell(context: Context, key: String, value: String): ShellWriteAnswer {
         if (DebuggingSettingWrite.refusal(key, value) != null) return ShellWriteAnswer.FAILED
         val done = BoundedCall.runWithResource<AdbStream, ShellWriteAnswer>(
-            name = "cv-adb-setting-write",
+            name = BoundedName.ADB_SETTING_WRITE,
             capMs = SHELL_CAP_MS,
             // "No connection open" is the ordinary answer, not news: only real failures reach the always-on file.
-            log = { if (!it.contains(NoAdbConnection::class.java.simpleName)) say(context, boundedSaid(it)) },
+            log = { if (!it.render().contains(NoAdbConnection::class.java.simpleName)) say(context, boundedSaid(it)) },
             open = {
                 if (!AdbConnectionManager.getInstance(context).isConnected) throw NoAdbConnection()
                 // Read before write, in the shell itself: a rewrite of the value a switch holds restarts adbd on Samsung (BabApps #411).

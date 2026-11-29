@@ -6,14 +6,17 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.utils.safelog.ListSep
 
 /**
  * The recorder's "clear every other CallVault recorder process" step (G06-A, BabApps #436, #214), in-process.
@@ -40,11 +43,11 @@ import java.io.File
  *   walk, or `unknown:<why>`. `unreadable` counts the entries the walk or the re-verify could not read, so a blind walk
  *   is never mistaken for a clean one (r2 M-1).
  */
-internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
+internal class StaleRecorderScan(
     private val myPid: Int,
     private val kill: (Int) -> Unit,
-    private val log: (String) -> Unit,
-    private val warn: (String) -> Unit,
+    private val log: (SafeLine) -> Unit,
+    private val warn: (SafeLine) -> Unit,
     private val procRoot: File = File("/proc"),
     private val capMs: Long = SCAN_CAP_MS,
     private val betweenWalkAndKillsForTest: () -> Unit = {},
@@ -52,7 +55,7 @@ internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
 ) {
 
     /** One of our processes as the walk saw it: what the kill re-checks. */
-    data class Seen(val pid: Int, val cmdline: String, val startTicks: String, val uid: Int, val description: String)
+    data class Seen(val pid: Int, val cmdline: String, val startTicks: String, val uid: Int, val description: SafeLine)
 
     /** One walk's findings. */
     data class Found(
@@ -104,23 +107,23 @@ internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
      */
     fun clear(): String {
         val progress = Progress()
-        val r = BoundedCall.run(SCAN_NAME, capMs, log = warn, onTimeout = { progress.giveUp() }) { walkAndKill(progress) }
+        val r = BoundedCall.run(BoundedName.STALE_SCAN, capMs, log = warn, onTimeout = { progress.giveUp() }) { walkAndKill(progress) }
         val answer = when (r) {
             is BoundedResult.Done -> r.value
-            BoundedResult.TimedOut -> unknown("timeout", "did not finish in $capMs ms", progress)
-            BoundedResult.Busy -> unknown("busy", "found an earlier scan still running", progress)
-            is BoundedResult.Threw -> unknown("threw", "threw ${r.error.javaClass.simpleName}", progress)
-            BoundedResult.NoValue -> unknown("none", "gave no result", progress)
+            BoundedResult.TimedOut -> unknown("timeout", SafeLine.of(RecorderLines.RS_SRS_TIMED_OUT, Arg.ms(capMs)), progress)
+            BoundedResult.Busy -> unknown("busy", SafeLine.of(RecorderLines.RS_SRS_BUSY), progress)
+            is BoundedResult.Threw -> unknown("threw", SafeLine.of(RecorderLines.RS_SRS_THREW, Arg.cls(r.error)), progress)
+            BoundedResult.NoValue -> unknown("none", SafeLine.of(RecorderLines.RS_SRS_NO_RESULT), progress)
         }
         last = answer
         return answer
     }
 
-    private fun unknown(code: String, why: String, progress: Progress): String {
+    private fun unknown(code: String, why: SafeLine, progress: Progress): String {
         val (cleared, failed, unreadable) = progress.giveUp()
         warn(
-            "The stale-recorder clear $why: nothing more is killed and the rest is unknown" +
-                if (cleared + failed > 0) " ($cleared cleared and $failed failed before it stopped)" else " (nothing was killed)",
+            if (cleared + failed > 0) SafeLine.of(RecorderLines.RS_SRS_UNKNOWN_SOME, Arg.line(why), Arg.count(cleared), Arg.count(failed))
+            else SafeLine.of(RecorderLines.RS_SRS_UNKNOWN_NONE, Arg.line(why)),
         )
         return if (cleared + failed + unreadable == 0) "unknown:$code" else "unknown:$code;cleared=$cleared;failed=$failed;unreadable=$unreadable"
     }
@@ -128,18 +131,18 @@ internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
     private fun walkAndKill(progress: Progress): String {
         val found = walk()
         progress.addUnreadable(found.unreadable)
-        if (found.unreadable > 0) log("Skipped ${found.unreadable} /proc entr(ies) that could not be read (ended mid-scan or refused)")
+        if (found.unreadable > 0) log(SafeLine.of(RecorderLines.RS_SRS_SKIPPED, Arg.count(found.unreadable)))
         if (found.launchers.isNotEmpty()) {
-            log("Not clearing ${found.launchers.size} launcher process(es) that only mention the recorder: ${found.launchers.map { it.description }} (I am $myPid)")
+            log(SafeLine.of(RecorderLines.RS_SRS_LAUNCHERS, Arg.count(found.launchers.size), Arg.list(found.launchers.map { Arg.line(it.description) }, ListSep.COMMA), Arg.pid(myPid)))
         }
         if (found.foreignUid.isNotEmpty()) {
-            log("Not clearing ${found.foreignUid.size} process(es) under a uid no recorder runs as: ${found.foreignUid.map { "${it.description} uid=${it.uid}" }}")
+            log(SafeLine.of(RecorderLines.RS_SRS_FOREIGN, Arg.count(found.foreignUid.size), Arg.list(found.foreignUid.map { Arg.line(SafeLine.of(RecorderLines.RS_SRS_WITH_UID, Arg.line(it.description), Arg.uid(it.uid))) }, ListSep.COMMA)))
         }
         if (found.victims.isEmpty()) {
-            log("No other recorder processes to clear")
+            log(SafeLine.of(RecorderLines.RS_SRS_NONE))
             return answer(progress)
         }
-        log("Clearing ${found.victims.size} other recorder process(es): ${found.victims.map { it.description }} (I am $myPid, parent ${found.myParent})")
+        log(SafeLine.of(RecorderLines.RS_SRS_CLEARING, Arg.count(found.victims.size), Arg.list(found.victims.map { Arg.line(it.description) }, ListSep.COMMA), Arg.pid(myPid), found.myParent.toIntOrNull()?.let { Arg.pid(it) } ?: Arg.line(SafeLine.of(RecorderLines.RS_UNKNOWN_Q))))
         betweenWalkAndKillsForTest()
         val changed = ArrayList<Int>()
         for (seen in found.victims) {
@@ -154,14 +157,14 @@ internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
                     kill(seen.pid)
                     true
                 } catch (t: Throwable) {
-                    warn("Could not kill ${seen.pid}: ${t.javaClass.simpleName}: ${t.message}")
+                    warn(SafeLine.of(RecorderLines.RS_SRS_KILL_FAILED, Arg.pid(seen.pid), Arg.failure(t)))
                     false
                 }
             }
             if (!going) break
         }
         // One line per scan, never per entry (r3).
-        if (changed.isNotEmpty()) warn("Not killing ${changed.size} process(es) whose pid changed or unreadable since the scan: $changed")
+        if (changed.isNotEmpty()) warn(SafeLine.of(RecorderLines.RS_SRS_CHANGED, Arg.count(changed.size), Arg.list(changed.map { Arg.pid(it) }, ListSep.COMMA)))
         return answer(progress)
     }
 
@@ -227,13 +230,22 @@ internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
     }.getOrNull()
 
     /** `pid=123 ppid=45 start=<ticks since boot> argv=app_process / …` for the log. */
-    private fun describe(pid: Int, cmdline: String, f: List<String>?): String {
+    private fun describe(pid: Int, cmdline: String, f: List<String>?): SafeLine {
         val argv = cmdline.replace('\u0000', ' ').trim().take(120)
-        return "pid=$pid ppid=${f?.getOrNull(1) ?: "?"} start=${f?.getOrNull(START_FIELD) ?: "?"} argv=$argv"
+        val question = Arg.line(SafeLine.of(RecorderLines.RS_UNKNOWN_Q))
+        return SafeLine.of(
+            RecorderLines.RS_SRS_DESC, Arg.pid(pid),
+            f?.getOrNull(1)?.toIntOrNull()?.let { Arg.pid(it) } ?: question,
+            f?.getOrNull(START_FIELD)?.toLongOrNull()?.let { Arg.seconds(it / CLOCK_TICKS_PER_SECOND) } ?: question,
+            Arg.process(argv, null),
+        )
     }
 
     companion object {
         const val DUMP_KEY = "stale_clear_last"
+
+        /** `/proc/<pid>/stat` counts in clock ticks (USER_HZ, 100 on Android); the line says seconds so a long uptime stays under the number cap. */
+        private const val CLOCK_TICKS_PER_SECOND = 100L
         const val SCAN_CAP_MS = 1_500L
 
         /** The start time's index in [statFields] (field 22 of `/proc/<pid>/stat`, clock ticks since boot). */
@@ -241,7 +253,6 @@ internal class StaleRecorderScan @LegacyAlwaysOnLine constructor(
 
         /** The uids a CallVault recorder runs as: shell (our daemon, non-root Shizuku) and root (root Shizuku, Sui). */
         private val RECORDER_UIDS = setOf(2000, 0)
-        private const val SCAN_NAME = "cv-stale-scan"
         private const val DAEMON_CLASS = "com.baba.callvault.server.RecorderServer"
         private const val PACKAGE_PREFIX = "com.baba.callvault"
 

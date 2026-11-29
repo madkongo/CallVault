@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -17,6 +16,9 @@ import com.baba.callvault.server.WdWatchLog
 import com.baba.callvault.server.WdWatchRecord
 import com.baba.callvault.utils.AppLogger
 import java.io.File
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /** The app's durable record of its own Wireless-debugging writes, by wall time, so a daemon record of a change we made is never asked about. */
 object WdOwnWriteLog {
@@ -88,7 +90,7 @@ object WdDaemonRecords {
         var lastSeq = -1L
         var bad = 0
         repeat(MAX_PAGES) {
-            val answer = when (val r = BoundedCall.run("cv-wd-records", BINDER_CAP_MS) { recorder.wdWatchSince(boot, cursor) }) {
+            val answer = when (val r = BoundedCall.run(BoundedName.WD_RECORDS, BINDER_CAP_MS) { recorder.wdWatchSince(boot, cursor) }) {
                 is BoundedResult.Done -> r.value
                 else -> null
             }
@@ -133,39 +135,39 @@ object WdDaemonRecords {
     fun consume(context: Context, currentValue: Int?, source: Source = current(), nowMs: Long = System.currentTimeMillis()): Outcome {
         val app = context.applicationContext
         val boot = bootCount(app)
-        if (boot < 0) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, "the boot count cannot be read") }
+        if (boot < 0) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_BOOT_COUNT)) }
         val p = prefs(app)
         val hasCursor = p.getInt(KEY_BOOT, Int.MIN_VALUE) == boot && p.contains(KEY_SEQ)
         val cursor = if (hasCursor) p.getLong(KEY_SEQ, 0L) else 0L
         val got = runCatching { source.fetch(app, boot, cursor) }.getOrNull()
-            ?: return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, "no recorder or copy could be read") }
+            ?: return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_SOURCE)) }
         val thisBoot = got.records.filter { it.boot == boot }.sortedBy { it.seq }.distinctBy { it.seq }
-        if (thisBoot.isEmpty()) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, "no record of this boot") }
+        if (thisBoot.isEmpty()) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_BOOT_RECORD)) }
         val base = if (hasCursor) cursor else thisBoot.firstOrNull { it.kind == WdWatchRecord.Kind.START }?.seq
-            ?: return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, "this boot's START is no longer held") }
+            ?: return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_START)) }
         val stretch = thisBoot.filter { it.seq > base }
         val lastSeq = thisBoot.last().seq
         val why = when {
-            got.truncated -> "a page of records could not be completed"
-            got.unparseable > 0 -> "${got.unparseable} line(s) are no record"
-            lastSeq < base -> "the sequence went backwards"
+            got.truncated -> SafeLine.of(WdLines.WDR_WHY_TRUNCATED)
+            got.unparseable > 0 -> SafeLine.of(WdLines.WDR_WHY_UNPARSEABLE, Arg.count(got.unparseable))
+            lastSeq < base -> SafeLine.of(WdLines.WDR_WHY_BACKWARDS)
             // A hole anywhere between the cursor and the newest record: rotated away, dropped, torn.
-            stretch.isEmpty() && got.lastSeq != base -> "the recorder holds newer records that were not returned"
-            stretch.isNotEmpty() && !contiguous(stretch, base + 1, lastSeq) -> "a hole in the sequence after $base"
-            stretch.isNotEmpty() && lastSeq != got.lastSeq && !got.viaFile -> "the answer ends before the recorder's newest record"
-            stretch.any { it.kind == WdWatchRecord.Kind.START } -> "the recorder restarted inside the stretch"
-            stretch.any { it.kind == WdWatchRecord.Kind.BREAK } -> "the recorder could not read the switch for a while"
-            thisBoot.any { it.value !in 0..1 } -> "a record holds no valid value"
-            got.viaFile && nowMs - thisBoot.last().wallAt > STALE_COPY_MS -> "the copy is no longer being written"
+            stretch.isEmpty() && got.lastSeq != base -> SafeLine.of(WdLines.WDR_WHY_NEWER_NOT_RETURNED)
+            stretch.isNotEmpty() && !contiguous(stretch, base + 1, lastSeq) -> SafeLine.of(WdLines.WDR_WHY_HOLE, Arg.seq(base.toInt()))
+            stretch.isNotEmpty() && lastSeq != got.lastSeq && !got.viaFile -> SafeLine.of(WdLines.WDR_WHY_ENDS_EARLY)
+            stretch.any { it.kind == WdWatchRecord.Kind.START } -> SafeLine.of(WdLines.WDR_WHY_RESTARTED)
+            stretch.any { it.kind == WdWatchRecord.Kind.BREAK } -> SafeLine.of(WdLines.WDR_WHY_BREAK)
+            thisBoot.any { it.value !in 0..1 } -> SafeLine.of(WdLines.WDR_WHY_INVALID_VALUE)
+            got.viaFile && nowMs - thisBoot.last().wallAt > STALE_COPY_MS -> SafeLine.of(WdLines.WDR_WHY_STALE_COPY)
             else -> null
         }
         if (why != null) return Outcome(Coverage.BREAK, emptyList(), newCursor = lastSeq, boot = boot).also { logCoverage(app, it, why) }
         // The event itself can kill the recorder before it records it: a recent record proves the recorder was alive THEN. The last recorded value must equal the value now.
         val recorded = thisBoot.last().value
-        if (currentValue == null) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, "the value now cannot be read") }
-        if (recorded != currentValue) return Outcome(Coverage.BREAK, emptyList(), newCursor = lastSeq, boot = boot).also { logCoverage(app, it, "the last recorded value differs from the value now") }
+        if (currentValue == null) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_VALUE_UNREADABLE)) }
+        if (recorded != currentValue) return Outcome(Coverage.BREAK, emptyList(), newCursor = lastSeq, boot = boot).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_VALUE_DIFFERS)) }
         val unseen = stretch.filter { it.kind == WdWatchRecord.Kind.CHANGE && !WdWatchIntervals.watchedAt(app, it.wallAt) }
-        return Outcome(Coverage.COVERED, unseen, newCursor = lastSeq, boot = boot).also { logCoverage(app, it, "records=${thisBoot.size} stretch=${stretch.size} viaFile=${got.viaFile}") }
+        return Outcome(Coverage.COVERED, unseen, newCursor = lastSeq, boot = boot).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_COVERED, Arg.count(thisBoot.size), Arg.count(stretch.size), Arg.flag(got.viaFile))) }
     }
 
     /** Moves the cursor past what [outcome] covered. Called AFTER the replay is applied: a death in between replays it again, it never loses it. */
@@ -175,9 +177,9 @@ object WdDaemonRecords {
         prefs(context.applicationContext).edit().putInt(KEY_BOOT, outcome.boot).putLong(KEY_SEQ, seq).commit()
     }
 
-    private fun logCoverage(app: Context, o: Outcome, why: String) {
-        val line = "Wireless debugging recorder records: coverage ${o.coverage}, ${o.unseenChanges.size} change(s) the app was not watching for ($why)"
-        AppLogger.i(TAG, line)
+    private fun logCoverage(app: Context, o: Outcome, why: SafeLine) {
+        val line = SafeLine.of(WdLines.WDR_COVERAGE, Arg.code(o.coverage), Arg.count(o.unseenChanges.size), Arg.line(why))
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(app, line) }
     }
 

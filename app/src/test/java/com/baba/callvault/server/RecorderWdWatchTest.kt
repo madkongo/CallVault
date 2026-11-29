@@ -31,6 +31,12 @@ class RecorderWdWatchTest {
         var focus = "shade"
         var adbmgr = "none"
         var lookArounds = 0
+        var focusReport: FocusReport? = null
+        var focusThrows = false
+        /** The change records the ring held when describeFocus ran (the record must already be there). */
+        var recordsAtDescribe = -1
+        var onDescribe: () -> Unit = {}
+        override fun describeFocus(): FocusReport? { onDescribe(); if (focusThrows) throw IllegalStateException("boom"); return focusReport }
         val queue = ArrayList<Pair<Long, () -> Unit>>()
         override fun readValue() = read
         override fun bootCount() = boot
@@ -53,6 +59,12 @@ class RecorderWdWatchTest {
         val w = RecorderWdWatch(phone, l) { said.add(it) }
         w.start(); phone.tick(0L)
         return w to phone
+    }
+
+    private fun started2(phone: FakePhone, l: WdWatchLog, lines: MutableList<String>): RecorderWdWatch {
+        val w = RecorderWdWatch(phone, l, say = { lines.add(it.render()) })
+        w.start(); phone.tick(0L)
+        return w
     }
 
     private fun kinds(w: RecorderWdWatch, boot: Int = 5, after: Long = 0) = w.since(boot, after).drop(1).map { WdWatchRecord.parse(it)!!.kind }
@@ -258,5 +270,53 @@ class RecorderWdWatchTest {
         val answer = w.since(5, 0)
         assertEquals(0, reads)
         assertEquals(-1, WdWatchRecord.parseHeader(answer[0])!!.boot)
+    }
+
+    @Test
+    fun `the focus word is said after the change record is written, and never changes it`() {
+        val phone = FakePhone(); val lines = ArrayList<String>()
+        val w = started2(phone, log(), lines)
+        phone.focusReport = FocusReport(FocusWord.DEVSETTINGS)
+        phone.onDescribe = { phone.recordsAtDescribe = kinds(w).count { it == WdWatchRecord.Kind.CHANGE } }
+        phone.read = WdRead.Value(0)
+        phone.tick(RecorderWdWatch.POLL_MS)
+        assertEquals("the CHANGE record was already written when the query ran", 1, phone.recordsAtDescribe)
+        assertEquals(lines.toString(), listOf("Wireless debugging change: the screen in front was developer settings"), lines)
+        assertEquals("shade", WdWatchRecord.parse(w.since(5, 0).last())!!.focus)
+    }
+
+    @Test
+    fun `a failed query says one closed reason once per reason and the record is unchanged`() {
+        val phone = FakePhone(); val lines = ArrayList<String>()
+        val w = started2(phone, log(), lines)
+        phone.focusReport = FocusReport(FocusWord.UNKNOWN, FocusWhy.MISSING_API, NoSuchMethodException("secret"))
+        phone.read = WdRead.Value(0); phone.tick(RecorderWdWatch.POLL_MS)
+        phone.read = WdRead.Value(1); phone.tick(RecorderWdWatch.POLL_MS)
+        phone.focusReport = FocusReport(FocusWord.UNKNOWN, FocusWhy.TIMEOUT)
+        phone.read = WdRead.Value(0); phone.tick(RecorderWdWatch.POLL_MS)
+        assertEquals(lines.toString(), 2, lines.size)
+        assertTrue(lines.toString(), lines[0].contains("the package manager's query is missing") && lines[0].contains("NoSuchMethodException") && !lines[0].contains("secret"))
+        assertTrue(lines.toString(), lines[1].contains("the query took too long"))
+        assertEquals(3, kinds(w).count { it == WdWatchRecord.Kind.CHANGE })
+    }
+
+    @Test
+    fun `a query that throws loses no record and no later change`() {
+        val phone = FakePhone(); val lines = ArrayList<String>()
+        val w = started2(phone, log(), lines)
+        phone.focusThrows = true
+        phone.read = WdRead.Value(0); phone.tick(RecorderWdWatch.POLL_MS)
+        phone.read = WdRead.Value(1); phone.tick(RecorderWdWatch.POLL_MS)
+        assertEquals(2, kinds(w).count { it == WdWatchRecord.Kind.CHANGE })
+        assertTrue(lines.toString(), lines.isEmpty())
+    }
+
+    @Test
+    fun `a screen word with no package front says nothing`() {
+        val phone = FakePhone(); val lines = ArrayList<String>()
+        val w = started2(phone, log(), lines)
+        phone.read = WdRead.Value(0); phone.tick(RecorderWdWatch.POLL_MS)
+        assertEquals(1, kinds(w).count { it == WdWatchRecord.Kind.CHANGE })
+        assertTrue(lines.toString(), lines.isEmpty())
     }
 }

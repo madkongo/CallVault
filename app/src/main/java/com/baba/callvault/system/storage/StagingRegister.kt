@@ -17,6 +17,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.net.URLDecoder
 import java.net.URLEncoder
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The staging documents CallVault is creating or created in the user's folder and has not yet renamed or removed (G16 §2.4, r4
@@ -111,7 +112,7 @@ class StagingRegister(private val file: File) {
      * so a disk that hangs inside a writer's lock never holds a call end or the sweep; a timeout is UNKNOWN.
      */
     fun rowsOrNull(): List<Row>? {
-        val r = BoundedCall.run(READ_SLOT, READ_CAP_MS, queueMs = READ_CAP_MS) { synchronized(lock) { readTracked() } ?: NO_ROWS }
+        val r = BoundedCall.run(BoundedName.STAGING_REGISTER_READ, READ_CAP_MS, queueMs = READ_CAP_MS) { synchronized(lock) { readTracked() } ?: NO_ROWS }
         return (r as? BoundedResult.Done)?.value?.takeIf { it !== NO_ROWS }?.rows
     }
 
@@ -200,7 +201,7 @@ class StagingRegister(private val file: File) {
 
     private fun write(durable: Boolean, change: (List<Row>) -> List<Row>): Boolean {
         // Private file I/O, still bounded, so a stuck disk never holds a call end; a second writer queues behind it.
-        val result = BoundedCall.run(SLOT, WRITE_CAP_MS, queueMs = WRITE_CAP_MS) {
+        val result = BoundedCall.run(BoundedName.STAGING_REGISTER_WRITE, WRITE_CAP_MS, queueMs = WRITE_CAP_MS) {
             synchronized(lock) {
                 val before = readTracked() ?: return@synchronized false // unreadable: refuse, never erase rows
                 val after = change(before.rows)
@@ -216,7 +217,6 @@ class StagingRegister(private val file: File) {
 
     companion object {
         const val FILE_NAME = "staging_docs.tsv"
-        private const val SLOT = "staging-register-write"
         private const val VERSION = "v2"
         private const val V2_FIELDS = 14
         private const val V1_FIELDS = 9
@@ -226,7 +226,6 @@ class StagingRegister(private val file: File) {
 
         /** The bound of one register read (round 3, Kotlin L1). */
         const val READ_CAP_MS = 2_000L
-        private const val READ_SLOT = "staging-register-read"
         private const val FAIL_SUFFIX = ".failed-reads"
 
         /** Round 3 (Kotlin L2): after this many consecutive failed reads the file is moved aside. */

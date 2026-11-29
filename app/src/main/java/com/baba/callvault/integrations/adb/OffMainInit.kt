@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -20,7 +19,7 @@ import android.os.Looper
 internal object OffMainInit {
     fun onMainLooper(): Boolean = runCatching { Looper.myLooper() == Looper.getMainLooper() }.getOrDefault(false)
 
-    fun <T : Any> run(name: String, capMs: Long, block: () -> T): T {
+    fun <T : Any> run(name: BoundedName, capMs: Long, block: () -> T): T {
         if (!onMainLooper()) return block()
         return (BoundedCall.run(name, capMs, work = block) as? BoundedResult.Done)?.value ?: block()
     }

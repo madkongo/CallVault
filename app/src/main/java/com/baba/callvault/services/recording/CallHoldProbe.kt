@@ -13,6 +13,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * Whether the call is on hold, asked of the recorder's shell (`call_state`, the telephony registry's precise call states of both
@@ -29,7 +30,7 @@ object CallHoldProbe {
      */
     fun isHeld(onRaw: (String?) -> Unit = {}): Boolean? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
-        val outcome = BoundedCall.run("cv-call-hold-read", READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
+        val outcome = BoundedCall.run(BoundedName.CALL_HOLD_READ, READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
         val text = (outcome as? BoundedResult.Done)?.value
         runCatching { onRaw(text) }
         return heldFrom(text)

@@ -65,7 +65,7 @@ class LaunchStoppedByCallTest {
 
     @Test
     fun `a call already stopped at the hand-over wait launches nothing`() {
-        val launch = LaunchContext("test call")
+        val launch = LaunchContext(BringUpCaller.OTHER)
         val up = BringUpDeadline.withStop({ true }) { locked(launch) }
         assertFalse(up)
         assertFalse("no launch after a stopped hand-over wait", launch.launchedThisRun)
@@ -75,7 +75,7 @@ class LaunchStoppedByCallTest {
 
     @Test
     fun `a STOP during attempt 1's binder wait runs no attempt 2`() {
-        val launch = LaunchContext("test call")
+        val launch = LaunchContext(BringUpCaller.OTHER)
         val stop = { LaunchProgress.lastStep == "attempt 1: launch command sent" }
         val up = BringUpDeadline.withStop(stop) { locked(launch) }
         assertFalse(up)

@@ -12,6 +12,7 @@
 package com.baba.callvault.services.recording
 
 import android.app.Service
+import com.baba.callvault.integrations.scrcpy.ServerExtractor
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -47,7 +48,6 @@ import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.LiveStagingFiles
 import com.baba.callvault.system.storage.WaitingRecordings
-import com.baba.callvault.integrations.scrcpy.ServerExtractor
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.utils.safelog.Arg
@@ -478,7 +478,7 @@ class AudioRecordingEngine {
             val mine = late.recorder.asBinder()
             if ((current != null && current !== mine) || !mine.isBinderAlive) { lost = true; break }
             // Bounded (round 2, M1): a recorder that is alive but does not answer must not hold this thread past the deadline.
-            val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-finish-read", latePollReadCapMs) {
+            val answer = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.LATE_FINISH_READ, latePollReadCapMs) {
                 com.baba.callvault.server.RecorderDiagnostics.read(late.recorder, appContext?.applicationInfo?.sourceDir)?.plain ?: ""
             }
             when (answer) {
@@ -643,7 +643,7 @@ class AudioRecordingEngine {
 
     private fun decodeLevels() {
         val bound = decodeWatchdogMsForTest ?: ScrcpyLevelDecode.WATCHDOG_MS
-        val outcome = when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-level-decode", bound) { (levelDecoderForTest ?: ::decodeFile)() }) {
+        val outcome = when (val r = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.LEVEL_DECODE, bound) { (levelDecoderForTest ?: ::decodeFile)() }) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
             is com.baba.callvault.integrations.adb.BoundedResult.Threw -> ScrcpyLevelDecode.Outcome(null, false, "the decode failed (${r.error.javaClass.simpleName})")
             else -> ScrcpyLevelDecode.Outcome(null, false, "the decode, its file open included, did not end within ${bound / 1000} s")
@@ -1137,7 +1137,7 @@ class AudioRecordingEngine {
         }
         claimSession(context)
         val call = runCatching {
-            com.baba.callvault.server.RecorderStart.voip(service, codecEnum.cliKey, bitRate, outputPfd, takeJournal()) { CallEndLog.record(context, "app-call mix: $it") }
+            com.baba.callvault.server.RecorderStart.voip(service, codecEnum.cliKey, bitRate, outputPfd, takeJournal()) { CallEndLog.record(context, SafeLine.of(CallLines.CALL_APP_CALL_MIX, Arg.line(it))) }
         }
             .onFailure { AppLogger.w(WifiCallRoute.TAG, "startVoipRecording threw: ${it.message}") }
         val started = call.getOrDefault(false)
@@ -1332,7 +1332,7 @@ class AudioRecordingEngine {
             DaemonStereo.request(service, recordStereo) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.recording(
                 service, audioSourceEnum.cliKey, codecEnum.cliKey, bitRate, outputPfd, takeJournal(),
-            ) { CallEndLog.record(context, "phone call: $it") }
+            ) { CallEndLog.record(context, SafeLine.of(CallLines.CALL_PHONE_CALL, Arg.line(it))) }
             daemonRecording = true
             // The recorder says this capture's id as soon as it accepts the start (round 2, B1-2). One cheap read; null from an
             // older recorder (then the "newer than last" rule applies at release).
@@ -1605,7 +1605,7 @@ class AudioRecordingEngine {
                 // Only an EXPLICIT answer says the recorder is gone: a false ping, a dead binder, no binder, or another binder than the one
                 // the call started on. TimedOut, Busy, no value and a throw are UNKNOWN: a slow ping on a live recorder must never turn a
                 // good file into "the recorder stopped" (the stop that follows is the stronger evidence).
-                val ping = if (current == null) null else com.baba.callvault.integrations.adb.BoundedCall.run("cv-release-ping", RELEASE_PING_CAP_MS) {
+                val ping = if (current == null) null else com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RELEASE_PING, RELEASE_PING_CAP_MS) {
                     current.pingBinder()
                 }
                 val explicitlyNotAlive = (ping as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value == false ||

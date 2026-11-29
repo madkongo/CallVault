@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -15,6 +14,8 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
  * BabApps #463 round 2 (M5, coordinator decision): the unlock re-apply needs POSITIVE evidence that the user did not switch it off.
@@ -109,7 +110,7 @@ object UnlockReapplyCount {
         val n = get(context) + 1
         if (boot < 0) { memory = n; return n }
         if (!prefs(context).edit().putInt(K_BOOT, boot).putInt(K_COUNT, n).commit()) {
-            runCatching { TransportTimeline.event(context, "unlock revert: the re-apply count could not be written to storage") }
+            runCatching { TransportTimeline.event(context, SafeLine.of(WdLines.WD_UNLOCK_COUNT_NOT_WRITTEN)) }
         }
         return n
     }

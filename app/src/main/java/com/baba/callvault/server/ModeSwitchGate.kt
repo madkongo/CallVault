@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -15,6 +14,9 @@ import android.content.Context
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.services.recording.CallActivity
+import com.baba.callvault.utils.safelog.templates.SwitchLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.integrations.adb.BoundedName
 
 /** What the switch gate decided (W3-G05 §14.1). */
 enum class GateResult(val passes: Boolean) {
@@ -57,7 +59,7 @@ object ModeSwitchGate {
         val phone = if (recording == null) runCatching { CallActivity.deviceCallStillUp(context) }.getOrNull() else null
         val result = decide(recording, callActive, phone)
         if (result == GateResult.PASS_HOST_SILENT_PHONE_IDLE) {
-            SwitchLog.line(context, "switch gate: the recorder did not answer, and the phone says no call is up")
+            SwitchLog.line(context, SafeLine.of(SwitchLines.SW_GATE_PHONE_IDLE))
         }
         return result
     }
@@ -66,7 +68,7 @@ object ModeSwitchGate {
     internal fun hostRecording(host: IRecorderService?): Boolean? {
         if (host == null) return false
         if (!runCatching { host.asBinder().isBinderAlive }.getOrDefault(false)) return false
-        return when (val r = BoundedCall.run("cv-switch-gate-isrec", IS_RECORDING_CAP_MS) { host.isRecording }) {
+        return when (val r = BoundedCall.run(BoundedName.SWITCH_GATE_ISREC, IS_RECORDING_CAP_MS) { host.isRecording }) {
             is BoundedResult.Done -> r.value
             // A throw on a binder that has died since is "gone", not unknown.
             is BoundedResult.Threw -> if (runCatching { host.asBinder().isBinderAlive }.getOrDefault(false)) null else false

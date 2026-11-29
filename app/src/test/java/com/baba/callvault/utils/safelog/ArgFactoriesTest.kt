@@ -137,6 +137,11 @@ class ArgFactoriesTest {
         assertEquals("<thread>", Arg.threadName("cv-port-scan-dana").render())
         assertEquals("<thread>", Arg.threadName("cv-repair-danacohen-").render())
         assertEquals("<thread>", Arg.threadName("Dana Cohen").render())
+        // A bounded call's worker keeps its stem and drops the slot (security r1 L2).
+        assertEquals("cv-repair-size", Arg.threadName("cv-repair-size:12").render())
+        assertEquals("cv-backup-check", Arg.threadName("cv-backup-check:0").render())
+        assertEquals("<thread>", Arg.threadName("Dana Cohen:12").render())
+        assertEquals("<thread>", Arg.threadName("publish:CALLER:42:write").render())
         assertEquals("Binder:1234_2", Arg.threadName(Thread("Binder:1234_2")).render())
         assertEquals("com.baba.callvault:recorder", Arg.ourProcess("com.baba.callvault:recorder").render())
         assertEquals("<proc>", Arg.ourProcess("com.bank.app").render())

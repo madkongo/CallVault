@@ -16,6 +16,7 @@ import com.baba.callvault.utils.AppLogger
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * App-side receiver + controller for the audio-capture handoff ("Resilient recording", Option B).
@@ -777,7 +778,7 @@ object HandoffReceiver {
         // closes both pipe ends and returns false: the engine then records the call through the recorder, and the native drain
         // never starts staging audio for a reader that does not exist.
         val bound = prepareBoundMsForTest ?: PREPARE_BOUND_MS
-        val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-handoff-prepare", bound) { enc.prepare(); true }
+        val answer = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.HANDOFF_PREPARE, bound) { enc.prepare(); true }
         val opened: Result<Boolean> = when (answer) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done -> Result.success(true)
             is com.baba.callvault.integrations.adb.BoundedResult.Threw -> Result.failure(answer.error)

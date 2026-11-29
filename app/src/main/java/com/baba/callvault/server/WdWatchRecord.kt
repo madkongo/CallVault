@@ -43,6 +43,7 @@ data class WdWatchRecord(
 
     companion object {
         const val VERSION = "v1"
+
         private fun flag(b: Boolean) = if (b) "1" else "0"
 
         /** `pkg:<8 hex of SHA-256 of the package>`: the focus without a package name. */

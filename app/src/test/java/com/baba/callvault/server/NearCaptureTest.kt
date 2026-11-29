@@ -38,7 +38,7 @@ class NearCaptureTest {
     private val quiet = QuietMicStreak(15)
     private val muteWatch = MicMuteWatch({ muteReads++; muteState }, pollMs = 20)
     private val modeWatch = CallModeWatch({ mode }, pollMs = 20)
-    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it }, { lines += it })
+    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() })
 
     private var opened = 0
     private var onOpen: () -> Unit = {}
@@ -159,7 +159,7 @@ class NearCaptureTest {
     @Test
     fun `a fresh record that fails to start is released and the old one kept`() {
         val rec = start()
-        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it }, { lines += it }, { IllegalStateException("start refused") })
+        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it.render() }, { lines += it.render() }, { IllegalStateException("start refused") })
         var fresh: Rec? = null
         val results = (0 until 15).map {
             failing.onChunk(rec, true, false, 100L + it * 20, { null }, { Rec(live).also { r -> fresh = r } }, { swaps++ })
@@ -170,7 +170,7 @@ class NearCaptureTest {
         assertSame(rec, slot.current)
         assertEquals(0, swaps)
         assertEquals(1, live.get())
-        assertTrue(lines.any { it.contains("failed to start") && it.contains("start refused") })
+        assertTrue(lines.any { it.contains("failed to start") && it.contains("IllegalStateException") && !it.contains("start refused") })
     }
 
     @Test
@@ -183,6 +183,21 @@ class NearCaptureTest {
         fail = false
         val second = (0 until 15).map { flaky.onChunk(rec, true, false, 1_000L + it * 20, { null }, { Rec(live) }, { swaps++ }) }
         assertEquals(1, second.count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `the mute lines say milliseconds since capture start, not uptime, and keep every digit`() {
+        val rec = start()
+        muteWatch.sample(0)
+        muteState = true
+        chunk(rec, 1_234_567L)
+        muteState = false
+        chunk(rec, 1_234_600L, allZero = false)
+        val said = lines.filter { it.contains("mic muted") || it.contains("mic unmuted") }
+        assertEquals(lines.toString(), 2, said.size)
+        assertTrue(said.toString(), said[0].contains("at 1234567ms since capture start"))
+        assertTrue(said.toString(), said[1].contains("since capture start"))
+        assertTrue(lines.toString(), lines.none { it.contains("uptime") })
     }
 
     // Audit #3 (stale mute): a mute that was already on when the capture began and never changed is not the user's;

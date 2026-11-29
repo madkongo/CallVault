@@ -15,6 +15,7 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.LiveCaptureZeroRun
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.integrations.adb.BoundedName
 
 /** The live exact-zero run of the capture in progress: in process for the handoff encoder, over the binder for the recorder's direct capture. */
 object LiveZeroRunSource {
@@ -22,7 +23,7 @@ object LiveZeroRunSource {
     private const val READ_CAP_MS = 1_500L
 
     /** ms of the current all-channel zero run, [LiveCaptureZeroRun.NONE] when there is no capture, [LiveCaptureZeroRun.UNSUPPORTED] for a recorder without the getter. Blocking. */
-    fun read(): Long = read(LiveCaptureZeroRun.read(), "cv-live-zero-run") { it.liveZeroRunMs() }
+    fun read(): Long = read(LiveCaptureZeroRun.read(), BoundedName.LIVE_ZERO_RUN) { it.liveZeroRunMs() }
 
     /**
      * Both runs, all-channel then any-channel, in ONE binder transaction (BabApps #432, round 2), so a call costs one bounded read
@@ -37,7 +38,7 @@ object LiveZeroRunSource {
         val binder = runCatching { recorder.asBinder() }.getOrNull()
         // A recorder that already failed the pair call is not asked it again on every tick; a new recorder is.
         if (binder != null && pairUnsupportedFor === binder) return read() to readAny()
-        return when (val outcome = BoundedCall.run("cv-live-zero-runs", READ_CAP_MS) { recorder.liveZeroRunsMs() }) {
+        return when (val outcome = BoundedCall.run(BoundedName.LIVE_ZERO_RUNS, READ_CAP_MS) { recorder.liveZeroRunsMs() }) {
             is BoundedResult.Done -> {
                 val pair = outcome.value
                 if (pair.size >= 2) {
@@ -65,9 +66,9 @@ object LiveZeroRunSource {
     private fun Long?.orNone(): Long = this ?: LiveCaptureZeroRun.NONE
 
     /** As [read], for the run in which ANY channel is exact zero (BabApps #432). An older recorder without it is [LiveCaptureZeroRun.UNSUPPORTED]. */
-    fun readAny(): Long = read(LiveCaptureZeroRun.readAny(), "cv-live-any-zero-run") { it.liveAnyChannelZeroRunMs() }
+    fun readAny(): Long = read(LiveCaptureZeroRun.readAny(), BoundedName.LIVE_ANY_ZERO_RUN) { it.liveAnyChannelZeroRunMs() }
 
-    private fun read(local: Long, name: String, remote: (com.baba.callvault.server.IRecorderService) -> Long): Long {
+    private fun read(local: Long, name: BoundedName, remote: (com.baba.callvault.server.IRecorderService) -> Long): Long {
         if (local >= 0) return local
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return LiveCaptureZeroRun.NONE

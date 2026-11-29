@@ -41,6 +41,7 @@ object TemplateRegistry {
         RescueLines::class.java,
         LibraryLines::class.java,
         MiscLines::class.java,
+        WdLines::class.java,
     )
 
     val all: List<LogTemplate> get() = AREAS.flatMap { it.enumConstants.orEmpty().toList() }

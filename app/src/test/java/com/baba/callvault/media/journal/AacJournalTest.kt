@@ -17,7 +17,7 @@ class AacJournalTest {
     private fun journal(sizes: List<Int>, pts: List<Long>? = null, clock: Clock = Clock(), stepMs: Long = 21L, broken: MutableList<String> = mutableListOf()): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(AacJournal.preamble(bootCount = 7, createdElapsedMs = 9_000L))
-        val sink = StreamJournalSink(out, clock::now) { broken += it }
+        val sink = StreamJournalSink(out, clock::now) { broken += it.render() }
         sink.format(48_000, 1, csd, 21_333)
         sizes.forEachIndexed { i, s ->
             sink.beforeSample()

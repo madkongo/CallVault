@@ -13,6 +13,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.services.recording.StartSkipFlow.Step
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * One app call episode's start, carried out on the start worker (G03-A, BabApps #433 §2.3, §2.5): [StartSkipFlow]'s
@@ -138,7 +139,7 @@ internal class VoipStartRun(
         AppLogger.e(TAG, "app call #$episode start threw: ${first.javaClass.simpleName}", first)
         runCatching { effects.stepFailed(this, StepName.START, StepFailure.Threw(first), final = false) }
         if (ended) return
-        val retry = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-retry", RETRY_CAP_MS) {
+        val retry = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.VOIP_START_RETRY, RETRY_CAP_MS) {
             effects.proceed(this, step.read, step.confirmTookMs, step.trigger); true
         }
         val failure = when (retry) {

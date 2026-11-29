@@ -348,8 +348,6 @@ enum class VoipLines(override val text: String) : LogTemplate {
     RT_REFUSED_NOT_CONTEXT("the constructor crash is not a Context lookup on null"),
     RT_REFUSED_RUNTIME("the rebuild failed at run time, not for a missing field, method or class ({})"),
     RT_OWN_PLAYER("{}/{}"),
-    RT_JOURNAL_OFF_OLD_RECORDER("journal: off reason=old_recorder"),
-    RT_JOURNAL_LEVEL_UNREADABLE("journal: the recorder's level could not be read ({}); this start uses the old method, the next one asks again"),
     ;
     override val area get() = "VOIP"
 }

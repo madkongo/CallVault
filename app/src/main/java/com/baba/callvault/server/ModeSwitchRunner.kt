@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -23,6 +22,9 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
 
 /** What the switch dialog shows (W3-G05 §2.1, §14.2). Immutable; every value carries the `id` of the switch it belongs to. */
 sealed class SwitchState {
@@ -127,10 +129,10 @@ object ModeSwitchRunner {
     internal fun payOwedKeepAliveStart(context: Context, id: Long) {
         if (!takeOwedKeepAliveStart()) return
         runCatching {
-            SwitchLog.line(context, "mode switch id=$id: a keep-alive start skipped during the switch; starting it now")
+            SwitchLog.line(context, SafeLine.of(SwitchLines.SW_RUN_OWED_START, Arg.seq(id.toInt())))
             com.baba.callvault.services.recording.DaemonKeepAliveService.start(context, fromSwitch = true)
         }.onFailure { t ->
-            runCatching { SwitchLog.line(context, "mode switch id=$id: the owed keep-alive start threw (${t.javaClass.simpleName})") }
+            runCatching { SwitchLog.line(context, SafeLine.of(SwitchLines.SW_RUN_OWED_THREW, Arg.seq(id.toInt()), Arg.cls(t))) }
         }
     }
 
@@ -170,8 +172,10 @@ object ModeSwitchRunner {
     }
 
     /** For the refused-delivery line: the phase and where the transaction is heading, or "no switch running". Codes only. */
-    fun describeForDelivery(now: Long = clock()): String =
-        runningView(now)?.let { "switch phase ${it.first.name}, ending in ${it.second.name}" } ?: "no switch running"
+    fun describeForDeliveryLine(now: Long = clock()): SafeLine =
+        runningView(now)?.let { SafeLine.of(SwitchLines.SW_DELIVERY_PHASE, Arg.code(it.first), Arg.code(it.second)) } ?: SafeLine.of(SwitchLines.SW_DELIVERY_NONE)
+
+    fun describeForDelivery(now: Long = clock()): String = describeForDeliveryLine(now).render()
 
     private val BRING_UP_PHASES = setOf(SwitchPhase.BRING_UP, SwitchPhase.VOIP, SwitchPhase.RESTORE_BRING_UP)
     private val BEFORE_THE_ACT = setOf(SwitchPhase.GATE, SwitchPhase.TEARDOWN)
@@ -187,7 +191,7 @@ object ModeSwitchRunner {
     internal fun enterPhase(context: Context, id: Long, next: SwitchPhase, heading: PrivilegedMode, boundMs: Long) {
         val now = clock()
         val before = lease
-        if (before.until in 1..now) SwitchLog.line(context, "mode switch id=$id: the ${before.phase.name} step ran past its bound")
+        if (before.until in 1..now) SwitchLog.line(context, SafeLine.of(SwitchLines.SW_RUN_PAST_BOUND, Arg.seq(id.toInt()), Arg.code(before.phase)))
         lease = Lease(next, heading, now + boundMs)
     }
 
@@ -216,7 +220,7 @@ object ModeSwitchRunner {
         synchronized(this) {
             val now = _state.value
             if (now is SwitchState.Running) {
-                SwitchLog.line(app, "mode switch refused: another switch (id ${now.id}) is running")
+                SwitchLog.line(app, SafeLine.of(SwitchLines.SW_RUN_REFUSED_RUNNING, Arg.seq(now.id.toInt())))
                 return false
             }
             _state.value = SwitchState.Running(id, target)
@@ -232,7 +236,7 @@ object ModeSwitchRunner {
                 if ((_state.value as? SwitchState.Running)?.id == id) _state.value = null
                 lease = NO_LEASE
             }
-            SwitchLog.line(app, "mode switch id=$id: could not be started (${t.javaClass.simpleName}); nothing changed")
+            SwitchLog.line(app, SafeLine.of(SwitchLines.SW_RUN_NOT_STARTED, Arg.seq(id.toInt()), Arg.cls(t)))
             return false
         }
         return true

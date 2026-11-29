@@ -20,6 +20,7 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
 import java.time.ZoneId
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The recorder's shell read of who else is recording (BabApps #410, G8), made once during a call; see [RecordingClients].
@@ -62,7 +63,7 @@ object OtherRecorders {
     fun read(context: Context, callStartMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Outcome {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return Outcome.NoRecorder
-        return when (val outcome = BoundedCall.run("cv-recording-clients-read", READ_CAP_MS, { AppLogger.w(TAG, it) }, queueMs = READ_QUEUE_MS) {
+        return when (val outcome = BoundedCall.run(BoundedName.RECORDING_CLIENTS_READ, READ_CAP_MS, { AppLogger.w(TAG, it.render()) }, queueMs = READ_QUEUE_MS) {
             recorder.diagnosticDump(DUMP_KEY, null)
         }) {
             is BoundedResult.Done -> Outcome.Read(

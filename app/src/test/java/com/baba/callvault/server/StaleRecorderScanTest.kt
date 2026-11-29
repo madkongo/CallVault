@@ -55,7 +55,7 @@ class StaleRecorderScanTest {
         betweenWalkAndKills: () -> Unit = {},
         readText: (File) -> String = { it.readText() },
     ) = StaleRecorderScan(
-        myPid = 100, kill = kill, log = { lines += it }, warn = { lines += it }, procRoot = proc, capMs = capMs,
+        myPid = 100, kill = kill, log = { lines += it.render() }, warn = { lines += it.render() }, procRoot = proc, capMs = capMs,
         betweenWalkAndKillsForTest = betweenWalkAndKills, readText = readText,
     )
 
@@ -125,7 +125,7 @@ class StaleRecorderScanTest {
         val parkedRoot = object : File(proc.path) {
             override fun list(): Array<String> { Thread.sleep(10_000); return super.list() }
         }
-        val s = StaleRecorderScan(myPid = 100, kill = { killed += it }, log = { lines += it }, warn = { lines += it }, procRoot = parkedRoot, capMs = 300)
+        val s = StaleRecorderScan(myPid = 100, kill = { killed += it }, log = { lines += it.render() }, warn = { lines += it.render() }, procRoot = parkedRoot, capMs = 300)
         val began = System.nanoTime()
         val answer = s.clear()
         val tookMs = (System.nanoTime() - began) / 1_000_000

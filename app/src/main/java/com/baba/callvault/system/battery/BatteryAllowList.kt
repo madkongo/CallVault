@@ -26,6 +26,7 @@ import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * CallVault on the battery allow-list, put there by the recorder (shell) when that is not against the user (BabApps #421).
@@ -274,7 +275,7 @@ object BatteryAllowList {
         override fun apply(): ApplyResult {
             val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive }
                 ?: return ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no live recorder", counts = false)
-            val outcome = BoundedCall.run("cv-battery-allowlist", BINDER_CAP_MS, { AppLogger.w(TAG, it) }) { recorder.allowBatteryUse() }
+            val outcome = BoundedCall.run(BoundedName.BATTERY_ALLOWLIST, BINDER_CAP_MS, { AppLogger.w(TAG, it.render()) }) { recorder.allowBatteryUse() }
             return when (outcome) {
                 is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, "recorder said: ${outcome.value}", counts = it != RecorderWriteAnswer.REFUSED_CALL) }
                 is BoundedResult.Busy -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "the previous call is still running", counts = false)
