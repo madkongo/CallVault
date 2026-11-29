@@ -90,16 +90,16 @@ object TransportTimeline {
         SafeLine.of(AdbLines.DEATH_LINE, Arg.line(label), Arg.line(adbd), Arg.line(usbConfig), Arg.line(usbState))
 
     /** Writes [deathLine] from the live properties. Reads three properties; cheap. */
-    fun recorderDied(context: Context, label: SafeLine = SafeLine.of(AdbLines.DEATH_LABEL_DIED)) = event(
-        context,
-        deathLine(
+    fun recorderDied(context: Context, label: SafeLine = SafeLine.of(AdbLines.DEATH_LABEL_DIED)) {
+        val died: SafeLine = deathLine(
             label = label,
             // The enum plus the raw string: "restarting", "" and an unreadable property all fold into UNKNOWN.
             adbd = AdbShell.adbdDescribedForReport(),
             usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"),
             usbState = AdbShell.systemPropertyForReport("sys.usb.state"),
-        ),
-    )
+        )
+        event(context, died)
+    }
 
     /** [recorderDied] with the label as text: the one other label the keep-alive uses, anything else reads `recorder died`. */
     @LegacyAlwaysOnLine

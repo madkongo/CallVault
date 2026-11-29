@@ -128,12 +128,13 @@ class InCallSpaceWatch(
         /** The service's watch, on its [scope] (IO); free space and the cache request as at call start. */
         fun forService(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope): InCallSpaceWatch {
             val app = context.applicationContext
+            fun record(line: SafeLine) = com.baba.callvault.system.diagnostics.CallEndLog.record(app, line)
             return InCallSpaceWatch(
                 ScopeTicker(scope),
                 freeBytes = { FreeSpaceMonitor.freeBytes(app) },
                 freeCache = { FreeSpaceMonitor.freeCachedData(app) },
                 warn = { FreeSpaceMonitor.check(app, logLine = false) },
-                log = { line: SafeLine -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) },
+                log = ::record,
                 elapsed = android.os.SystemClock::elapsedRealtime,
             )
         }

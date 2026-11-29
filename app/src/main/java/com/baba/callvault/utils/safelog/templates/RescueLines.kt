@@ -251,7 +251,7 @@ enum class RescueLines(override val text: String) : LogTemplate {
     CUTOFF_SAVED_CLOSED("cut-off rescue: saved a recording cut off when CallVault was closed: {} ({} bytes, {} ms) -> {}"),
     CUTOFF_AFTER_SAVE_FAILED("cut-off rescue: the after-save steps of the rescued recording failed ({})"),
     CUTOFF_NOTHING_STAGED("cut-off rescue: nothing staged at start; rescue check not queued"),
-    CUTOFF_BELONGS_TO_CALL("cut-off rescue: the cut-off recording belongs to the call at {}"),
+    CUTOFF_BELONGS_TO_CALL("cut-off rescue: the cut-off recording belongs to the call that started at={}"),
     CUTOFF_BELONGS_TO_NO_CALL("cut-off rescue: the cut-off recording belongs to no call in the call log"),
     CUTOFF_STATUS_CARD_FAILED("cut-off rescue: could not update the status card ({})"),
     CUTOFF_INSTANT_SCHEDULE_FAILED("cut-off rescue: could not schedule the instant rescue ({})"),

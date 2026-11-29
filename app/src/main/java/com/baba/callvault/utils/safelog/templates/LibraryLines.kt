@@ -334,7 +334,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     IMPORT_SETTINGS_TYPE_MISMATCH("settings import: skipped {}: the file says {} but this phone stores {}"),
     IMPORT_SETTINGS_VALUE_UNKNOWN("settings import: skipped {}: the value is not one this build knows"),
     IMPORT_SETTINGS_DONE("settings import: imported {} setting(s)"),
-    AUDIO_IMPORTED("audio import: imported {} ({} bytes, {} s)"),
+    AUDIO_IMPORTED("audio import: imported {} ({} bytes, seconds={})"),
     AUDIO_IMPORTED_LENGTH_UNKNOWN("audio import: imported {} ({} bytes, length unknown)"),
     AUDIO_IMPORT_PROBE_FAILED("audio import: the decode probe failed ({})"),
     AUDIO_IMPORT_REFUSED("audio import: refused ({})"),

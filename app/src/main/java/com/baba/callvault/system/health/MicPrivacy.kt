@@ -214,7 +214,7 @@ object MicPrivacy {
 
     private fun logChange(context: Context, state: State, text: String?, reason: String) {
         val why = Arg.line(reasonLine(reason))
-        val line = when (state) {
+        val line: SafeLine = when (state) {
             State.BLOCKED -> SafeLine.of(SystemLines.MIC_TOGGLE_BLOCKED, why)
             State.ALLOWED -> SafeLine.of(SystemLines.MIC_TOGGLE_ON, why)
             // The shell's answer is foreign text: a skeleton of its first words, never the raw line.

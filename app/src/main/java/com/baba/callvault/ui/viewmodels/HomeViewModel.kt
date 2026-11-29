@@ -1442,7 +1442,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!batteryAskLogged) {
             batteryAskLogged = true
-            UsbDebuggingEvents.record(appContext, ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT))
+            val advice: SafeLine = ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
+            UsbDebuggingEvents.record(appContext, advice)
         }
         HomeStatus.BATTERY_EXEMPTION_ADVISED
     }.getOrNull()

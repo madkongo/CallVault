@@ -78,7 +78,10 @@ object PhoneProfileReport {
             val profile = PhoneProfileReader.read(context)
             val oldActive = prefs.getStringSet(KEY_ACTIVE, emptySet()).orEmpty()
             val lines = changeLines(prefs.getString(KEY_HASH, null), oldActive, profile)
-            lines.forEach { UsbDebuggingEvents.record(context, it) }
+            for (index in lines.indices) {
+                val line: SafeLine = lines[index]
+                UsbDebuggingEvents.record(context, line)
+            }
             if (lines.isNotEmpty()) {
                 prefs.edit()
                     .putString(KEY_HASH, profile.hash())

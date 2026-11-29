@@ -48,7 +48,8 @@ object MicOpDiagnostics {
                 val appops = runCatching { service?.diagnosticDump("appops_mic", null) }.getOrNull()
                 val ps = runCatching { service?.diagnosticDump("processes_times", null) }.getOrNull()
                 val mode = runCatching { app.getSystemService(AudioManager::class.java)?.mode }.getOrNull()
-                TransportTimeline.event(app, line(label, mode, appops, ps))
+                val snapshot: SafeLine = line(label, mode, appops, ps)
+                TransportTimeline.event(app, snapshot)
             }
         }.apply { isDaemon = true; name = "cv-mic-diag"; priority = Thread.MIN_PRIORITY }.start()
     }

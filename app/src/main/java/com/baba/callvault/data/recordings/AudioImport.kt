@@ -221,7 +221,7 @@ object AudioImport {
 
         AppLogger.i(
             TAG,
-            (if (durationSeconds != null) SafeLine.of(LibraryLines.AUDIO_IMPORTED, Arg.recording(displayName), Arg.bytes(sizeBytes), Arg.seconds(durationSeconds))
+            (if (durationSeconds != null) SafeLine.of(LibraryLines.AUDIO_IMPORTED, Arg.recording(displayName), Arg.bytes(sizeBytes), Arg.count(durationSeconds.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()))
             else SafeLine.of(LibraryLines.AUDIO_IMPORTED_LENGTH_UNKNOWN, Arg.recording(displayName), Arg.bytes(sizeBytes))).render(),
         )
         Outcome.Imported(displayName, durationMs)
