@@ -19,13 +19,14 @@ enum class ServerFolder {
     FILES, CACHE, OTHER;
 
     companion object {
-        fun of(file: File, context: Context): ServerFolder {
-            val parent = file.parentFile?.absolutePath ?: return OTHER
-            return when (parent) {
+        /** Never throws: naming the folder for a log line must not fail the setup step that logs it. */
+        fun of(file: File, context: Context): ServerFolder = runCatching {
+            val parent = file.parentFile?.absolutePath ?: return@runCatching OTHER
+            when (parent) {
                 context.getExternalFilesDir(null)?.absolutePath -> FILES
                 context.externalCacheDir?.absolutePath -> CACHE
                 else -> OTHER
             }
-        }
+        }.getOrDefault(OTHER)
     }
 }
