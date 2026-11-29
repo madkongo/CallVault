@@ -13,6 +13,7 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     RISK_NOTICE_FAILED("risk notice ({}): failed ({})"),
     RISK_READ_UNKNOWN("risk read unknown: {} ({})"),
     WORD_UNKNOWN("unknown"),
+    WORD_UNRECOGNISED("unrecognised"),
     START_REFUSED("keep-alive start refused: {} batteryExempt={}"),
     START_REFUSED_LATE("keep-alive start refused: {} batteryExempt={} (written late: the process that refused it died first)"),
     START_REFUSED_LATE_NO_CLASS("keep-alive start refused: the class was not kept batteryExempt={} (written late: the process that refused it died first)"),

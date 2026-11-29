@@ -35,13 +35,12 @@ internal object KeepAliveStartLog {
     internal fun line(cause: Throwable, batteryExempt: Boolean?): SafeLine =
         SafeLine.of(KeepAliveLines.START_REFUSED, Arg.cls(cause), KeepAliveArgs.tri(batteryExempt))
 
-    /** The marker's second and third fields: the class (loaded by name, never initialised) and the exemption word, so a late line is typed too. */
+    /** The marker's second and third fields: the class (looked up in the closed failure table) and the exemption word, so a late line is typed too. */
     private fun lateLine(p: android.content.SharedPreferences): SafeLine {
         val exempt = when (p.getString(KEY_PENDING_EXEMPT, null)) { "true" -> true; "false" -> false; else -> null }
-        val cls = p.getString(KEY_PENDING_CLASS, null)
-            ?.let { name -> runCatching { Class.forName(name, false, KeepAliveStartLog::class.java.classLoader).kotlin }.getOrNull() }
+        val name = p.getString(KEY_PENDING_CLASS, null)
             ?: return SafeLine.of(KeepAliveLines.START_REFUSED_LATE_NO_CLASS, KeepAliveArgs.tri(exempt))
-        return SafeLine.of(KeepAliveLines.START_REFUSED_LATE, Arg.cls(cls), KeepAliveArgs.tri(exempt))
+        return SafeLine.of(KeepAliveLines.START_REFUSED_LATE, KeepAliveArgs.storedClass(name), KeepAliveArgs.tri(exempt))
     }
 
     fun refused(context: Context, cause: Throwable, batteryExempt: Boolean?, now: Long = System.currentTimeMillis()) {

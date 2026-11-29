@@ -78,10 +78,8 @@ internal object KeepAliveBackupAlarm {
     fun armFailure(context: Context): Arg? {
         val p = runCatching { prefs(context) }.getOrNull() ?: return null
         runCatching { p.getString(KEY_ARM_FAILED, null) }.getOrNull() ?: return null
-        // The class is stored by name and loaded, never initialised; a name that no longer loads reads `unknown`.
-        val cls = runCatching { p.getString(KEY_ARM_FAILED_NAME, null) }.getOrNull()
-            ?.let { name -> runCatching { Class.forName(name, false, KeepAliveBackupAlarm::class.java.classLoader).kotlin }.getOrNull() }
-        return if (cls != null) Arg.cls(cls) else KeepAliveArgs.tri(null)
+        // The class is stored by name and looked up in the closed table, never loaded; a name outside it reads `unrecognised`.
+        return KeepAliveArgs.storedClass(runCatching { p.getString(KEY_ARM_FAILED_NAME, null) }.getOrNull())
     }
 
     data class State(val nextAtElapsed: Long, val step: Int, val bootCount: Int, val exemptKey: String, val armedAtElapsed: Long)

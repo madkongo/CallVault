@@ -22,4 +22,13 @@ internal object KeepAliveArgs {
     fun twoDigits(n: Int): Arg = if (n in 0..9) Arg.line(SafeLine.of(KeepAliveLines.DIGIT_PAD_0, Arg.count(n))) else Arg.count(n)
 
     fun tri(b: Boolean?): Arg = if (b == null) Arg.line(SafeLine.of(KeepAliveLines.WORD_UNKNOWN)) else Arg.flag(b)
+
+    /**
+     * A failure class stored by its full name in a preference (a record of what failed before a process death): looked up in the
+     * closed [ReportedFailureClasses] table, never loaded by name. A name outside the table prints `unrecognised`.
+     */
+    fun storedClass(fullName: String?): Arg {
+        val cls = fullName?.let { ReportedFailureClasses.resolve(it.substringAfterLast('.')) }
+        return if (cls != null) Arg.cls(cls) else Arg.line(SafeLine.of(KeepAliveLines.WORD_UNRECOGNISED))
+    }
 }
