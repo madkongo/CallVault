@@ -152,8 +152,11 @@ class AdbMdns(
             isLoopbackPortTaken = { isLoopbackPortTaken(port) },
         )
         if (verdict != MdnsServiceVerdict.ACCEPTED) {
-            val where = if (host == null) SetupLines.MDNS_DROPPED_NO_ADDRESS else SetupLines.MDNS_DROPPED
-            SetupLog.w(TAG, if (host == null) SafeLine.of(where, Arg.port(port), Arg.code(verdict)) else SafeLine.of(where, Arg.host(host), Arg.port(port), Arg.code(verdict)))
+            SetupLog.w(
+                TAG,
+                if (host == null) SafeLine.of(SetupLines.MDNS_DROPPED_NO_ADDRESS, Arg.port(port), Arg.code(verdict))
+                else SafeLine.of(SetupLines.MDNS_DROPPED, Arg.host(host), Arg.port(port), Arg.code(verdict)),
+            )
             return
         }
         SetupLog.i(TAG, SafeLine.of(SetupLines.MDNS_ACCEPTED, Arg.host(host.orEmpty()), Arg.port(port)))
