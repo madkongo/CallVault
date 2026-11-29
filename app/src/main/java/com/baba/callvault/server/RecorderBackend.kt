@@ -859,6 +859,12 @@ object RecorderBackend {
         shizukuSleep = { Thread.sleep(it) }
     }
 
+    /** The launcher's own spare rule for a Shizuku bind: false when the host is recording the call in progress and was left alone. */
+    private fun mayBindOverRunningHost(context: Context): Boolean =
+        runCatching { StaleDaemonClearing.clear(ShizukuSpareEnv(context)) }
+            .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_SPARE_CHECK_FAILED, Arg.failure(it))) }
+            .getOrDefault(true)
+
     private fun ensureShizukuRunningLocked(context: Context, bindWaitMs: Long): ShizukuBind {
         if (!stillShizuku(context)) return ShizukuBind.ModeChanged
         val installedApk = context.applicationInfo.sourceDir
@@ -880,7 +886,8 @@ object RecorderBackend {
         // rule leaves it alone: no bind, and the call's capture stands down quietly. The same version is adopted by the bind as before.
         // Not covered: a host from 2.5.1 or older never wrote the session record, so there is no growing file to see; the bind replaces
         // it and a call in progress at that one update splits into two files (W3-G17 §U3, a device run settles it; not "nothing lost").
-        if (ShizukuHostVersion.changed(context) && !StaleDaemonClearing.clear(ShizukuSpareEnv(context))) {
+        // A fact that cannot be read leaves today's behaviour (bind) and is said; it never throws into the call path.
+        if (ShizukuHostVersion.changed(context) && !mayBindOverRunningHost(context)) {
             SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_SPARED))
             return ShizukuBind.SparedRecordingHost
         }

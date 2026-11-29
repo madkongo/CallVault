@@ -180,4 +180,17 @@ class ShizukuVersionSpareTest {
 
         assertFalse(RecorderBackend.recordingDaemonSpared(app))
     }
+
+    @Test
+    fun `a spare check that cannot read its facts binds as before and says so, it never throws into the call path`() {
+        callUp(true)
+        mockkObject(OrphanRecorderSession)
+        every { OrphanRecorderSession.sessionStagingPath(any()) } throws IllegalStateException("prefs unreadable")
+
+        val ready = RecorderBackend.ensureRunning(app)
+
+        assertTrue("an unreadable fact is today's behaviour: bind", ready)
+        assertEquals(1, starts.get())
+        assertFalse(RecorderBackend.recordingDaemonSpared(app))
+    }
 }

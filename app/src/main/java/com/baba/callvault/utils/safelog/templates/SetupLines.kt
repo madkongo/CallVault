@@ -309,6 +309,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     RB_SHIZUKU_NOT_READY("Shizuku cannot serve a recorder right now: {}"),
     RB_SHIZUKU_BIND_TIMEOUT("Shizuku did not hand back a recorder binder within {}ms"),
     RB_SHIZUKU_SPARED("Not binding Shizuku: the last Shizuku recorder is of another version and is recording the call in progress; the call's capture stands down"),
+    RB_SHIZUKU_SPARE_CHECK_FAILED("Could not check whether a Shizuku recorder of another version is recording; binding as before: {}"),
     RB_SHIZUKU_REBOUND("The earlier Shizuku bind gave no recorder within its own answer window; binding again once"),
     LA_LOCK_HELD("Not launching: the heavy ADB lock is held by {} and this caller stopped waiting"),
     LA_LOCK_HELD_SOMEONE("someone"),
