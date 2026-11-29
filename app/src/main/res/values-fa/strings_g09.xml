@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">تنظیمات موجود در فایل جایگزین تنظیمات شما می‌شود. تنظیماتی که در فایل نیست همان‌طور می‌ماند. جفت‌سازی، پوشه‌ها و راه‌اندازی خود این گوشی تغییر نمی‌کند.</string>
+    <string name="g09_import_deleting_heading">همچنین تنظیماتی را که ضبط‌ها را حذف می‌کنند تغییر می‌دهد:</string>
+    <string name="g09_import_name_keep_local">نگه‌داشتن ضبط‌ها در این گوشی (روز)</string>
+    <string name="g09_import_name_keep_drive">نگه‌داشتن ضبط‌ها در Drive (روز)</string>
+    <string name="g09_import_name_space_limit">محدودیت فضا</string>
+    <string name="g09_import_name_min_length">رد کردن تماس‌های کوتاه‌تر از (ثانیه)</string>
+    <string name="g09_import_pair_line">بعد از تماس: نگه‌داشتن → پرسیدن، و حذف اگر ظرف ۲۴ ساعت پاسخ ندهم</string>
+    <string name="g09_import_apply_all">وارد کردن همه</string>
+    <string name="g09_import_apply_without">وارد کردن بدون این‌ها</string>
+    <string name="g09_import_skipped">%1$d تنظیم در فایل رد شد؛ این نسخه نمی‌تواند از مقدار آن‌ها استفاده کند.</string>
+    <string name="g09_import_changed_meanwhile">تنظیمات شما در حالی که این پنجره باز بود تغییر کرد. چیزی وارد نشد؛ دوباره تلاش کنید.</string>
+    <string name="g09_import_write_failed">تنظیمات واردشده ذخیره نشد؛ چیزی تغییر نکرد.</string>
+    <string name="g09_transfer_deleting_text">گوشی قبلی شما تنظیماتی هم داشت که ضبط‌ها را خودکار حذف می‌کنند. در این گوشی استفاده شوند؟</string>
+    <string name="g09_transfer_deleting_use">استفاده از تنظیمات گوشی قبلی</string>
+    <string name="g09_transfer_deleting_keep">نگه‌داشتن تنظیمات این گوشی</string>
+    <string name="g09_transfer_expired">تنظیمات پاک‌سازی گوشی قبلی استفاده نشد. تنظیمات این گوشی حفظ شد؛ می‌توانید آن‌ها را در تنظیمات تغییر دهید.</string>
+    <string name="g09_transfer_deleting_unreadable">تنظیمات پاک‌سازی گوشی قبلی خوانده نشد؛ تنظیمات این گوشی حفظ شد.</string>
+    <string name="g09_import_unreadable_value">ناخوانا</string>
+</resources>

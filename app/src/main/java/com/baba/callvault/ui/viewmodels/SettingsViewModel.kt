@@ -38,6 +38,9 @@ import com.baba.callvault.system.interop.TranscriptSidecarBackfillWorker
 import com.baba.callvault.system.storage.RetentionScheduler
 import com.baba.callvault.system.storage.SyncScheduler
 import com.baba.callvault.system.updates.UpdateScheduler
+import com.baba.callvault.data.settings.SettingsImportPlan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,6 +103,12 @@ interface SettingsActions {
     fun setWriteTranscriptSidecarEnabled(enabled: Boolean)
     fun exportSettingsJson(): String
     fun importSettings(json: String): Int
+
+    /** What the settings file [json] would do, worked out off the main thread. Nothing is written (G09-A). */
+    suspend fun buildImportPlan(json: String): SettingsImportPlan
+
+    /** Applies [plan] without [skipKeys]. Call it on `Dispatchers.Main.immediate`, the thread the rows write on. */
+    fun applyImportPlan(plan: SettingsImportPlan, skipKeys: Set<String>): SettingsImportPlan.Outcome
 
     fun setStorageCapBytes(bytes: Long)
 
@@ -446,15 +455,27 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     override fun exportSettingsJson(): String = preferences.exportToJson()
 
-    override fun importSettings(json: String): Int {
-        val voipBefore = preferences.isVoipRecordingEnabled()
-        val applied = preferences.importFromJson(json)
-        if (applied >= 0) refresh()
-        // Preferences alone change nothing that is already running: replay what the toggles do (review C96).
-        // This includes the ring listener's approval for an app-calls change (review C19).
-        if (applied > 0) SettingsReconcile.afterImport(voipBefore, SettingsReconcile.effectsFor(getApplication()))
-        return applied
+    override suspend fun buildImportPlan(json: String): SettingsImportPlan =
+        withContext(Dispatchers.IO) { SettingsImportPlan.build(json, preferences.currentSettings()) }
+
+    override fun applyImportPlan(plan: SettingsImportPlan, skipKeys: Set<String>): SettingsImportPlan.Outcome {
+        val before = SettingsReconcile.ImportBefore.read(preferences)
+        val outcome = SettingsImportPlan.applyPinned(preferences, plan, skipKeys)
+        if (outcome is SettingsImportPlan.Outcome.Applied) {
+            refresh()
+            // Preferences alone change nothing that is already running: replay what each changed toggle does (reviews C96, C19; #243).
+            if (outcome.count > 0) SettingsReconcile.afterImport(before, SettingsReconcile.effectsFor(getApplication()))
+        }
+        return outcome
     }
+
+    /** Imports everything the file holds that this version can read, with no question (the dialog path asks first). */
+    override fun importSettings(json: String): Int =
+        when (val outcome = applyImportPlan(SettingsImportPlan.build(json, preferences.currentSettings()), emptySet())) {
+            is SettingsImportPlan.Outcome.Applied -> outcome.count
+            SettingsImportPlan.Outcome.Unreadable -> -1
+            else -> 0
+        }
 
     /**
      * Saves the shortest recording worth keeping (seconds; 0 = keep every recording).

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Les réglages du fichier remplacent les vôtres. Ceux qu\'il ne contient pas restent inchangés. L\'appairage, les dossiers et la configuration propre à ce téléphone ne sont pas modifiés.</string>
+    <string name="g09_import_deleting_heading">Il modifie aussi des réglages qui suppriment des enregistrements :</string>
+    <string name="g09_import_name_keep_local">Conserver les enregistrements sur ce téléphone (jours)</string>
+    <string name="g09_import_name_keep_drive">Conserver les enregistrements dans Drive (jours)</string>
+    <string name="g09_import_name_space_limit">Limite d\'espace</string>
+    <string name="g09_import_name_min_length">Ignorer les appels plus courts que (secondes)</string>
+    <string name="g09_import_pair_line">Après l\'appel : conserver → demander, et supprimer si je ne réponds pas dans les 24 heures</string>
+    <string name="g09_import_apply_all">Tout importer</string>
+    <string name="g09_import_apply_without">Importer sans ceux-ci</string>
+    <string name="g09_import_skipped">%1$d réglage(s) du fichier ont été ignorés ; cette version ne peut pas utiliser leurs valeurs.</string>
+    <string name="g09_import_changed_meanwhile">Vos réglages ont changé pendant que cette fenêtre était ouverte. Rien n\'a été importé ; réessayez.</string>
+    <string name="g09_import_write_failed">Impossible d\'enregistrer les réglages importés ; rien n\'a été modifié.</string>
+    <string name="g09_transfer_deleting_text">Votre ancien téléphone avait aussi des réglages qui suppriment des enregistrements automatiquement. Les utiliser sur ce téléphone ?</string>
+    <string name="g09_transfer_deleting_use">Utiliser ceux de mon ancien téléphone</string>
+    <string name="g09_transfer_deleting_keep">Garder ceux de ce téléphone</string>
+    <string name="g09_transfer_expired">Les réglages de nettoyage de votre ancien téléphone n\'ont pas été utilisés. Ceux de ce téléphone sont conservés ; vous pouvez les modifier dans Réglages.</string>
+    <string name="g09_transfer_deleting_unreadable">Les réglages de nettoyage de votre ancien téléphone n\'ont pas pu être lus ; ceux de ce téléphone sont conservés.</string>
+    <string name="g09_import_unreadable_value">illisible</string>
+</resources>

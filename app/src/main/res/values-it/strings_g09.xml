@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Le impostazioni del file sostituiscono le tue. Quelle che non contiene restano invariate. Associazione, cartelle e configurazione propria di questo telefono non vengono modificate.</string>
+    <string name="g09_import_deleting_heading">Cambia anche impostazioni che eliminano registrazioni:</string>
+    <string name="g09_import_name_keep_local">Conserva le registrazioni su questo telefono (giorni)</string>
+    <string name="g09_import_name_keep_drive">Conserva le registrazioni su Drive (giorni)</string>
+    <string name="g09_import_name_space_limit">Limite di spazio</string>
+    <string name="g09_import_name_min_length">Salta le chiamate più brevi di (secondi)</string>
+    <string name="g09_import_pair_line">Dopo la chiamata: conserva → chiedi, ed elimina se non rispondo entro 24 ore</string>
+    <string name="g09_import_apply_all">Importa tutto</string>
+    <string name="g09_import_apply_without">Importa senza queste</string>
+    <string name="g09_import_skipped">%1$d impostazione/i del file sono state saltate; questa versione non può usarne i valori.</string>
+    <string name="g09_import_changed_meanwhile">Le impostazioni sono cambiate mentre questa finestra era aperta. Non è stato importato nulla; riprova.</string>
+    <string name="g09_import_write_failed">Impossibile salvare le impostazioni importate; non è stato modificato nulla.</string>
+    <string name="g09_transfer_deleting_text">Anche il tuo vecchio telefono aveva impostazioni che eliminano le registrazioni da sole. Usarle su questo telefono?</string>
+    <string name="g09_transfer_deleting_use">Usa quelle del mio vecchio telefono</string>
+    <string name="g09_transfer_deleting_keep">Mantieni quelle di questo telefono</string>
+    <string name="g09_transfer_expired">Le impostazioni di pulizia del vecchio telefono non sono state usate. Restano quelle di questo telefono; puoi cambiarle in Impostazioni.</string>
+    <string name="g09_transfer_deleting_unreadable">Non è stato possibile leggere le impostazioni di pulizia del vecchio telefono; restano quelle di questo telefono.</string>
+    <string name="g09_import_unreadable_value">illeggibile</string>
+</resources>

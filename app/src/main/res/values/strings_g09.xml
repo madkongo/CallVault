@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <string name="g09_import_confirm_text">Settings in the file replace yours. Settings it does not contain stay as they are. Pairing, folders and this phone\'s own setup are left unchanged.</string>
+    <string name="g09_import_deleting_heading">It also changes settings that delete recordings:</string>
+    <string name="g09_import_name_keep_local">Keep recordings on this phone (days)</string>
+    <string name="g09_import_name_keep_drive">Keep recordings in Drive (days)</string>
+    <string name="g09_import_name_space_limit">Space limit</string>
+    <string name="g09_import_name_min_length">Skip calls shorter than (seconds)</string>
+    <string name="g09_import_pair_line">After the call: keep → ask, and delete if I don\'t answer within 24 hours</string>
+    <string name="g09_import_apply_all">Import all</string>
+    <string name="g09_import_apply_without">Import without these</string>
+    <string name="g09_import_skipped">%1$d setting(s) in the file were skipped; this version cannot use their values.</string>
+    <string name="g09_import_changed_meanwhile">Your settings changed while this was open. Nothing was imported; please try again.</string>
+    <string name="g09_import_write_failed">Could not save the imported settings; nothing was changed.</string>
+    <string name="g09_transfer_deleting_text">Your old phone also had settings that delete recordings on their own. Use them on this phone?</string>
+    <string name="g09_transfer_deleting_use">Use my old phone\'s</string>
+    <string name="g09_transfer_deleting_keep">Keep this phone\'s</string>
+    <string name="g09_transfer_expired">Your old phone\'s clean-up settings were not used. This phone\'s settings are kept; you can change them in Settings.</string>
+    <string name="g09_transfer_deleting_unreadable">Your old phone\'s clean-up settings could not be read; this phone\'s are kept.</string>
+    <string name="g09_import_unreadable_value">unreadable</string>
+</resources>

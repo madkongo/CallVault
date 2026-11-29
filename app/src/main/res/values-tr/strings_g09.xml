@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Dosyadaki ayarlar sizinkilerin yerine geçer. İçermediği ayarlar olduğu gibi kalır. Eşleştirme, klasörler ve bu telefonun kendi kurulumu değiştirilmez.</string>
+    <string name="g09_import_deleting_heading">Ayrıca kayıtları silen ayarları da değiştirir:</string>
+    <string name="g09_import_name_keep_local">Kayıtları bu telefonda tut (gün)</string>
+    <string name="g09_import_name_keep_drive">Kayıtları Drive\'da tut (gün)</string>
+    <string name="g09_import_name_space_limit">Alan sınırı</string>
+    <string name="g09_import_name_min_length">Şundan kısa aramaları atla (saniye)</string>
+    <string name="g09_import_pair_line">Aramadan sonra: tut → sor, ve 24 saat içinde yanıtlamazsam sil</string>
+    <string name="g09_import_apply_all">Hepsini içe aktar</string>
+    <string name="g09_import_apply_without">Bunlar olmadan içe aktar</string>
+    <string name="g09_import_skipped">Dosyadaki %1$d ayar atlandı; bu sürüm değerlerini kullanamaz.</string>
+    <string name="g09_import_changed_meanwhile">Bu pencere açıkken ayarlarınız değişti. Hiçbir şey içe aktarılmadı; lütfen tekrar deneyin.</string>
+    <string name="g09_import_write_failed">İçe aktarılan ayarlar kaydedilemedi; hiçbir şey değiştirilmedi.</string>
+    <string name="g09_transfer_deleting_text">Eski telefonunuzda kayıtları kendiliğinden silen ayarlar da vardı. Bu telefonda kullanılsın mı?</string>
+    <string name="g09_transfer_deleting_use">Eski telefonumunkini kullan</string>
+    <string name="g09_transfer_deleting_keep">Bu telefonunkini koru</string>
+    <string name="g09_transfer_expired">Eski telefonunuzun temizlik ayarları kullanılmadı. Bu telefonun ayarları korundu; Ayarlar\'dan değiştirebilirsiniz.</string>
+    <string name="g09_transfer_deleting_unreadable">Eski telefonunuzun temizlik ayarları okunamadı; bu telefonunkiler korundu.</string>
+    <string name="g09_import_unreadable_value">okunamıyor</string>
+</resources>

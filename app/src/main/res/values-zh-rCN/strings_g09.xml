@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">文件中的设置将替换您的设置。文件中没有的设置保持不变。配对、文件夹和此手机自身的设置不会改变。</string>
+    <string name="g09_import_deleting_heading">它还会更改会删除录音的设置：</string>
+    <string name="g09_import_name_keep_local">在此手机上保留录音（天）</string>
+    <string name="g09_import_name_keep_drive">在云端硬盘中保留录音（天）</string>
+    <string name="g09_import_name_space_limit">空间上限</string>
+    <string name="g09_import_name_min_length">跳过短于以下时长的通话（秒）</string>
+    <string name="g09_import_pair_line">通话后：保留 → 询问，如果我 24 小时内未回答则删除</string>
+    <string name="g09_import_apply_all">全部导入</string>
+    <string name="g09_import_apply_without">不含这些导入</string>
+    <string name="g09_import_skipped">文件中有 %1$d 项设置被跳过；此版本无法使用它们的值。</string>
+    <string name="g09_import_changed_meanwhile">此窗口打开期间您的设置发生了变化。未导入任何内容；请重试。</string>
+    <string name="g09_import_write_failed">无法保存导入的设置；未做任何更改。</string>
+    <string name="g09_transfer_deleting_text">您的旧手机还有会自动删除录音的设置。要在此手机上使用吗？</string>
+    <string name="g09_transfer_deleting_use">使用旧手机的设置</string>
+    <string name="g09_transfer_deleting_keep">保留此手机的设置</string>
+    <string name="g09_transfer_expired">未使用旧手机的清理设置。已保留此手机的设置；您可以在“设置”中更改。</string>
+    <string name="g09_transfer_deleting_unreadable">无法读取旧手机的清理设置；已保留此手机的设置。</string>
+    <string name="g09_import_unreadable_value">无法读取</string>
+</resources>

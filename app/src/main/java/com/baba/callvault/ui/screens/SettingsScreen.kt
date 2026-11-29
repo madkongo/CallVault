@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.baba.callvault.R
+import com.baba.callvault.data.settings.SettingsImportPlan
 import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.system.PersistentFolderPickerContract
 import com.baba.callvault.system.diagnostics.SystemLogCollector
@@ -215,8 +216,8 @@ fun SettingsScreen(
         }
     }
 
-    // Import settings: pick a JSON file, read it, then confirm before overwriting.
-    var pendingImportJson by remember { mutableStateOf<String?>(null) }
+    // Import settings: pick a JSON file, read it, work out what it would do, then confirm (G09-A).
+    var pendingImport by remember { mutableStateOf<Pair<String, SettingsImportPlan>?>(null) }
     val importSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -224,10 +225,11 @@ fun SettingsScreen(
                 runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }
                     .getOrNull()
             }
-            if (text.isNullOrBlank()) {
+            val plan = if (text.isNullOrBlank()) null else viewModel.buildImportPlan(text)
+            if (text == null || plan == null || plan.parseFailed) {
                 Toast.makeText(context, R.string.settings_import_failed, Toast.LENGTH_LONG).show()
             } else {
-                pendingImportJson = text
+                pendingImport = text to plan
             }
         }
     }
@@ -320,27 +322,30 @@ fun SettingsScreen(
         )
     }
 
-    // Confirm before overwriting the current settings with an imported file.
-    pendingImportJson?.let { json ->
-        AlertDialog(
-            onDismissRequest = { pendingImportJson = null },
-            title = { Text(stringResource(R.string.settings_import_confirm_title)) },
-            text = { Text(stringResource(R.string.settings_import_confirm_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingImportJson = null
-                    val applied = viewModel.importSettings(json)
-                    Toast.makeText(
-                        context,
-                        if (applied >= 0) resources.getString(R.string.settings_import_done, applied)
-                        else resources.getString(R.string.settings_import_failed),
-                        Toast.LENGTH_LONG,
-                    ).show()
-                }) { Text(stringResource(R.string.settings_import_confirm_apply)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingImportJson = null }) {
-                    Text(stringResource(R.string.general_cancel))
+    // Confirm before changing the current settings with an imported file. The write runs on Main.immediate, the thread the rows
+    // write on, so nothing can land between the check that nothing moved and the write.
+    pendingImport?.let { (json, plan) ->
+        SettingsImportDialog(
+            plan = plan,
+            onCancel = { pendingImport = null },
+            onImport = { skipKeys ->
+                pendingImport = null
+                scope.launch(Dispatchers.Main.immediate) {
+                    when (val outcome = viewModel.applyImportPlan(plan, skipKeys)) {
+                        is SettingsImportPlan.Outcome.Applied -> {
+                            val done = resources.getString(R.string.settings_import_done, outcome.count)
+                            val skipped = if (plan.skipped.isEmpty()) "" else "\n" + resources.getString(R.string.g09_import_skipped, plan.skipped.size)
+                            Toast.makeText(context, done + skipped, Toast.LENGTH_LONG).show()
+                        }
+                        SettingsImportPlan.Outcome.Changed -> {
+                            Toast.makeText(context, R.string.g09_import_changed_meanwhile, Toast.LENGTH_LONG).show()
+                            pendingImport = json to viewModel.buildImportPlan(json)
+                        }
+                        SettingsImportPlan.Outcome.Unreadable ->
+                            Toast.makeText(context, R.string.settings_import_failed, Toast.LENGTH_LONG).show()
+                        SettingsImportPlan.Outcome.WriteFailed ->
+                            Toast.makeText(context, R.string.g09_import_write_failed, Toast.LENGTH_LONG).show()
+                    }
                 }
             },
         )
@@ -395,6 +400,8 @@ private fun SettingsScreenPreview() {
             override fun setWriteTranscriptSidecarEnabled(enabled: Boolean) {}
             override fun exportSettingsJson(): String = "{}"
             override fun importSettings(json: String): Int = 0
+            override suspend fun buildImportPlan(json: String) = SettingsImportPlan.EMPTY_FAILED
+            override fun applyImportPlan(plan: SettingsImportPlan, skipKeys: Set<String>) = SettingsImportPlan.Outcome.Unreadable
             override fun setStorageCapBytes(bytes: Long) {}
             override fun setRetentionLocalDays(days: Int) {}
             override fun setRetentionDriveDays(days: Int) {}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">A fájlban lévő beállítások felváltják a tiéidet. Amiket nem tartalmaz, azok változatlanok maradnak. A párosítás, a mappák és a telefon saját beállítása nem változik.</string>
+    <string name="g09_import_deleting_heading">Olyan beállításokat is módosít, amelyek felvételeket törölnek:</string>
+    <string name="g09_import_name_keep_local">Felvételek megtartása ezen a telefonon (nap)</string>
+    <string name="g09_import_name_keep_drive">Felvételek megtartása a Drive-on (nap)</string>
+    <string name="g09_import_name_space_limit">Tárhelykorlát</string>
+    <string name="g09_import_name_min_length">Ennél rövidebb hívások kihagyása (másodperc)</string>
+    <string name="g09_import_pair_line">Hívás után: megtartás → rákérdezés, és törlés, ha 24 órán belül nem válaszolok</string>
+    <string name="g09_import_apply_all">Mindet importálom</string>
+    <string name="g09_import_apply_without">Importálás ezek nélkül</string>
+    <string name="g09_import_skipped">A fájl %1$d beállítása kimaradt; ez a verzió nem tudja használni az értéküket.</string>
+    <string name="g09_import_changed_meanwhile">A beállításaid megváltoztak, amíg ez az ablak nyitva volt. Semmi sem lett importálva; próbáld újra.</string>
+    <string name="g09_import_write_failed">Az importált beállításokat nem sikerült menteni; semmi sem változott.</string>
+    <string name="g09_transfer_deleting_text">A régi telefonodon olyan beállítások is voltak, amelyek maguktól törölnek felvételeket. Használjuk őket ezen a telefonon?</string>
+    <string name="g09_transfer_deleting_use">A régi telefonom beállításai</string>
+    <string name="g09_transfer_deleting_keep">Ennek a telefonnak a beállításai maradjanak</string>
+    <string name="g09_transfer_expired">A régi telefon takarítási beállításait nem használtuk. Ennek a telefonnak a beállításai megmaradnak; a Beállításokban módosíthatod őket.</string>
+    <string name="g09_transfer_deleting_unreadable">A régi telefon takarítási beállításait nem sikerült beolvasni; ennek a telefonnak a beállításai megmaradnak.</string>
+    <string name="g09_import_unreadable_value">nem olvasható</string>
+</resources>

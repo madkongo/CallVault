@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">تحل الإعدادات الموجودة في الملف محل إعداداتك. أما الإعدادات التي لا يتضمنها فتبقى كما هي. لا يتغير الاقتران والمجلدات وإعداد هذا الهاتف الخاص.</string>
+    <string name="g09_import_deleting_heading">ويغيّر أيضًا إعدادات تحذف التسجيلات:</string>
+    <string name="g09_import_name_keep_local">الاحتفاظ بالتسجيلات على هذا الهاتف (أيام)</string>
+    <string name="g09_import_name_keep_drive">الاحتفاظ بالتسجيلات في Drive (أيام)</string>
+    <string name="g09_import_name_space_limit">حد المساحة</string>
+    <string name="g09_import_name_min_length">تخطي المكالمات الأقصر من (ثوانٍ)</string>
+    <string name="g09_import_pair_line">بعد المكالمة: احتفاظ → سؤال، وحذف إذا لم أجب خلال 24 ساعة</string>
+    <string name="g09_import_apply_all">استيراد الكل</string>
+    <string name="g09_import_apply_without">استيراد بدون هذه</string>
+    <string name="g09_import_skipped">تم تخطي %1$d من الإعدادات في الملف؛ لا يمكن لهذا الإصدار استخدام قيمها.</string>
+    <string name="g09_import_changed_meanwhile">تغيرت إعداداتك أثناء فتح هذه النافذة. لم يتم استيراد أي شيء؛ حاول مرة أخرى.</string>
+    <string name="g09_import_write_failed">تعذر حفظ الإعدادات المستوردة؛ لم يتغير شيء.</string>
+    <string name="g09_transfer_deleting_text">كان في هاتفك القديم أيضًا إعدادات تحذف التسجيلات تلقائيًا. هل تريد استخدامها على هذا الهاتف؟</string>
+    <string name="g09_transfer_deleting_use">استخدام إعدادات هاتفي القديم</string>
+    <string name="g09_transfer_deleting_keep">الإبقاء على إعدادات هذا الهاتف</string>
+    <string name="g09_transfer_expired">لم تُستخدم إعدادات التنظيف من هاتفك القديم. تم الإبقاء على إعدادات هذا الهاتف؛ يمكنك تغييرها من الإعدادات.</string>
+    <string name="g09_transfer_deleting_unreadable">تعذرت قراءة إعدادات التنظيف من هاتفك القديم؛ تم الإبقاء على إعدادات هذا الهاتف.</string>
+    <string name="g09_import_unreadable_value">غير مقروء</string>
+</resources>

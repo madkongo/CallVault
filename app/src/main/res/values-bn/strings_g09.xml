@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">ফাইলের সেটিংস আপনার সেটিংসের জায়গা নেয়। যে সেটিংস ফাইলে নেই সেগুলো যেমন আছে তেমনই থাকে। পেয়ারিং, ফোল্ডার ও এই ফোনের নিজস্ব সেটআপ বদলায় না।</string>
+    <string name="g09_import_deleting_heading">এটি রেকর্ডিং মুছে ফেলে এমন সেটিংসও বদলায়:</string>
+    <string name="g09_import_name_keep_local">এই ফোনে রেকর্ডিং রাখুন (দিন)</string>
+    <string name="g09_import_name_keep_drive">Drive-এ রেকর্ডিং রাখুন (দিন)</string>
+    <string name="g09_import_name_space_limit">জায়গার সীমা</string>
+    <string name="g09_import_name_min_length">এর চেয়ে ছোট কল বাদ দিন (সেকেন্ড)</string>
+    <string name="g09_import_pair_line">কলের পরে: রাখুন → জিজ্ঞাসা করুন, আর ২৪ ঘণ্টার মধ্যে উত্তর না দিলে মুছুন</string>
+    <string name="g09_import_apply_all">সব ইমপোর্ট করুন</string>
+    <string name="g09_import_apply_without">এগুলো ছাড়া ইমপোর্ট করুন</string>
+    <string name="g09_import_skipped">ফাইলের %1$d টি সেটিং বাদ দেওয়া হয়েছে; এই সংস্করণ সেগুলোর মান ব্যবহার করতে পারে না।</string>
+    <string name="g09_import_changed_meanwhile">এটি খোলা থাকার সময় আপনার সেটিংস বদলে গেছে। কিছুই ইমপোর্ট হয়নি; আবার চেষ্টা করুন।</string>
+    <string name="g09_import_write_failed">ইমপোর্ট করা সেটিংস সংরক্ষণ করা যায়নি; কিছুই বদলায়নি।</string>
+    <string name="g09_transfer_deleting_text">আপনার পুরোনো ফোনে এমন সেটিংসও ছিল যা নিজে থেকে রেকর্ডিং মুছে ফেলে। এই ফোনে ব্যবহার করবেন?</string>
+    <string name="g09_transfer_deleting_use">পুরোনো ফোনেরগুলো ব্যবহার করুন</string>
+    <string name="g09_transfer_deleting_keep">এই ফোনেরগুলো রাখুন</string>
+    <string name="g09_transfer_expired">পুরোনো ফোনের পরিষ্কারের সেটিংস ব্যবহার করা হয়নি। এই ফোনের সেটিংস রাখা হয়েছে; সেটিংসে গিয়ে বদলাতে পারেন।</string>
+    <string name="g09_transfer_deleting_unreadable">পুরোনো ফোনের পরিষ্কারের সেটিংস পড়া যায়নি; এই ফোনের সেটিংস রাখা হয়েছে।</string>
+    <string name="g09_import_unreadable_value">পড়া যায়নি</string>
+</resources>

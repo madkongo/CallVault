@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Los ajustes del archivo sustituyen a los tuyos. Los que no contiene se quedan como están. El emparejamiento, las carpetas y la configuración propia de este teléfono no cambian.</string>
+    <string name="g09_import_deleting_heading">También cambia ajustes que borran grabaciones:</string>
+    <string name="g09_import_name_keep_local">Conservar las grabaciones en este teléfono (días)</string>
+    <string name="g09_import_name_keep_drive">Conservar las grabaciones en Drive (días)</string>
+    <string name="g09_import_name_space_limit">Límite de espacio</string>
+    <string name="g09_import_name_min_length">Omitir llamadas más cortas que (segundos)</string>
+    <string name="g09_import_pair_line">Después de la llamada: conservar → preguntar, y borrar si no respondo en 24 horas</string>
+    <string name="g09_import_apply_all">Importar todo</string>
+    <string name="g09_import_apply_without">Importar sin estos</string>
+    <string name="g09_import_skipped">Se omitieron %1$d ajuste(s) del archivo; esta versión no puede usar sus valores.</string>
+    <string name="g09_import_changed_meanwhile">Tus ajustes cambiaron mientras esto estaba abierto. No se importó nada; inténtalo de nuevo.</string>
+    <string name="g09_import_write_failed">No se pudieron guardar los ajustes importados; no se cambió nada.</string>
+    <string name="g09_transfer_deleting_text">Tu teléfono anterior también tenía ajustes que borran grabaciones por sí solos. ¿Usarlos en este teléfono?</string>
+    <string name="g09_transfer_deleting_use">Usar los de mi teléfono anterior</string>
+    <string name="g09_transfer_deleting_keep">Mantener los de este teléfono</string>
+    <string name="g09_transfer_expired">No se usaron los ajustes de limpieza de tu teléfono anterior. Se mantienen los de este teléfono; puedes cambiarlos en Ajustes.</string>
+    <string name="g09_transfer_deleting_unreadable">No se pudieron leer los ajustes de limpieza de tu teléfono anterior; se mantienen los de este teléfono.</string>
+    <string name="g09_import_unreadable_value">ilegible</string>
+</resources>

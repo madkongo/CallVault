@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Cài đặt trong tệp thay thế cài đặt của bạn. Cài đặt tệp không có sẽ giữ nguyên. Việc ghép nối, thư mục và thiết lập riêng của điện thoại này không bị thay đổi.</string>
+    <string name="g09_import_deleting_heading">Tệp cũng thay đổi các cài đặt xóa bản ghi:</string>
+    <string name="g09_import_name_keep_local">Giữ bản ghi trên điện thoại này (ngày)</string>
+    <string name="g09_import_name_keep_drive">Giữ bản ghi trong Drive (ngày)</string>
+    <string name="g09_import_name_space_limit">Giới hạn dung lượng</string>
+    <string name="g09_import_name_min_length">Bỏ qua cuộc gọi ngắn hơn (giây)</string>
+    <string name="g09_import_pair_line">Sau cuộc gọi: giữ → hỏi, và xóa nếu tôi không trả lời trong 24 giờ</string>
+    <string name="g09_import_apply_all">Nhập tất cả</string>
+    <string name="g09_import_apply_without">Nhập không gồm các mục này</string>
+    <string name="g09_import_skipped">Đã bỏ qua %1$d cài đặt trong tệp; phiên bản này không dùng được giá trị của chúng.</string>
+    <string name="g09_import_changed_meanwhile">Cài đặt của bạn đã thay đổi khi hộp thoại này đang mở. Chưa nhập gì; vui lòng thử lại.</string>
+    <string name="g09_import_write_failed">Không lưu được cài đặt đã nhập; chưa có gì thay đổi.</string>
+    <string name="g09_transfer_deleting_text">Điện thoại cũ của bạn cũng có cài đặt tự xóa bản ghi. Dùng chúng trên điện thoại này?</string>
+    <string name="g09_transfer_deleting_use">Dùng của điện thoại cũ</string>
+    <string name="g09_transfer_deleting_keep">Giữ của điện thoại này</string>
+    <string name="g09_transfer_expired">Cài đặt dọn dẹp của điện thoại cũ chưa được dùng. Cài đặt của điện thoại này được giữ; bạn có thể đổi trong Cài đặt.</string>
+    <string name="g09_transfer_deleting_unreadable">Không đọc được cài đặt dọn dẹp của điện thoại cũ; cài đặt của điện thoại này được giữ.</string>
+    <string name="g09_import_unreadable_value">không đọc được</string>
+</resources>

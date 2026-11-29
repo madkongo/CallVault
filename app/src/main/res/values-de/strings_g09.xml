@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Die Einstellungen aus der Datei ersetzen Ihre. Einstellungen, die sie nicht enthält, bleiben unverändert. Kopplung, Ordner und die eigene Einrichtung dieses Telefons bleiben unberührt.</string>
+    <string name="g09_import_deleting_heading">Außerdem ändert sie Einstellungen, die Aufnahmen löschen:</string>
+    <string name="g09_import_name_keep_local">Aufnahmen auf diesem Telefon behalten (Tage)</string>
+    <string name="g09_import_name_keep_drive">Aufnahmen in Drive behalten (Tage)</string>
+    <string name="g09_import_name_space_limit">Speicherlimit</string>
+    <string name="g09_import_name_min_length">Anrufe überspringen, die kürzer sind als (Sekunden)</string>
+    <string name="g09_import_pair_line">Nach dem Anruf: behalten → fragen, und löschen, wenn ich nicht innerhalb von 24 Stunden antworte</string>
+    <string name="g09_import_apply_all">Alles importieren</string>
+    <string name="g09_import_apply_without">Ohne diese importieren</string>
+    <string name="g09_import_skipped">%1$d Einstellung(en) in der Datei wurden übersprungen; diese Version kann ihre Werte nicht verwenden.</string>
+    <string name="g09_import_changed_meanwhile">Ihre Einstellungen haben sich geändert, während dies geöffnet war. Es wurde nichts importiert; bitte erneut versuchen.</string>
+    <string name="g09_import_write_failed">Die importierten Einstellungen konnten nicht gespeichert werden; nichts wurde geändert.</string>
+    <string name="g09_transfer_deleting_text">Ihr altes Telefon hatte auch Einstellungen, die Aufnahmen von selbst löschen. Auf diesem Telefon verwenden?</string>
+    <string name="g09_transfer_deleting_use">Die meines alten Telefons verwenden</string>
+    <string name="g09_transfer_deleting_keep">Die dieses Telefons behalten</string>
+    <string name="g09_transfer_expired">Die Aufräum-Einstellungen Ihres alten Telefons wurden nicht verwendet. Die Einstellungen dieses Telefons bleiben erhalten; Sie können sie in den Einstellungen ändern.</string>
+    <string name="g09_transfer_deleting_unreadable">Die Aufräum-Einstellungen Ihres alten Telefons konnten nicht gelesen werden; die dieses Telefons bleiben erhalten.</string>
+    <string name="g09_import_unreadable_value">nicht lesbar</string>
+</resources>
