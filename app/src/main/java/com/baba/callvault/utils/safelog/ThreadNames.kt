@@ -31,7 +31,6 @@ internal object ThreadNames {
         "cv-battery-allowlist",
         "cv-binder-sender",
         "cv-call-episodes",
-        "cv-call-finish",
         "cv-call-hold-read",
         "cv-callapp-live",
         "cv-cand-audio",

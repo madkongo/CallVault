@@ -55,4 +55,3 @@ transcription/TranscriptionEngine.kt 1 # 1 raw Thread/HandlerThread/Executor sta
 server/RecorderWdWatchHost.kt 1 # the Wireless debugging watch's own looper thread (BabApps #454, G04-A r7): never the shared recorder-worker
 server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
 system/diagnostics/AlwaysOnWriter.kt 1 # cv-always-on: the always-on files' one writer thread (a single-thread executor, process lifetime, owned by AlwaysOnWriter; G12-A1, BabApps #442; threading-policy.md)
-services/recording/CallFinishQueue.kt 1 # the finish worker of W1-G02 4c (BabApps #279): one serial thread owned by the process, named cv-call-finish; the design names it

@@ -1760,7 +1760,7 @@ class RecordingForegroundService : Service() {
             leaveService()
         }
         }
-        if (inline) finishCall(null) else callFinishQueue.enqueue { job -> finishCall(job) }
+        if (inline) finishCall(null) else callFinishQueue.enqueue(lateFinishScope) { job -> finishCall(job) }
     }
 
     /** The end of a call's finish: the service leaves the foreground only when nothing is recording and no other call is still saving. */

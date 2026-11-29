@@ -19,12 +19,14 @@ import org.junit.Test
 /** W1-G02 §4c: phase A bounded for the next start, phase B never blocks it, one call finishes at a time. */
 class CallFinishQueueTest {
 
+    private val scope: kotlinx.coroutines.CoroutineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)
+
     @Test
     fun a_start_waits_for_the_last_calls_capture_to_stop_and_not_for_its_saving() {
         val queue = CallFinishQueue()
         val savingMayEnd = CountDownLatch(1)
         val savingEnded = CountDownLatch(1)
-        queue.enqueue { job ->
+        queue.enqueue(scope) { job ->
             job.markCaptureStopped() // phase A over
             savingMayEnd.await(10, TimeUnit.SECONDS) // phase B: a long save
             savingEnded.countDown()
@@ -40,7 +42,7 @@ class CallFinishQueueTest {
     fun the_wait_for_a_capture_that_does_not_stop_is_bounded() {
         val queue = CallFinishQueue()
         val release = CountDownLatch(1)
-        queue.enqueue { release.await(10, TimeUnit.SECONDS) }
+        queue.enqueue(scope) { release.await(10, TimeUnit.SECONDS) }
         assertEquals(CallFinishQueue.Wait.TIMED_OUT, queue.awaitCaptureStopped(150L))
         release.countDown()
     }
@@ -48,7 +50,7 @@ class CallFinishQueueTest {
     @Test
     fun a_work_that_throws_still_opens_the_latch() {
         val queue = CallFinishQueue()
-        queue.enqueue { throw IllegalStateException("boom") }
+        queue.enqueue(scope) { throw IllegalStateException("boom") }
         assertTrue(queue.awaitCaptureStopped(2_000L) != CallFinishQueue.Wait.TIMED_OUT)
     }
 
@@ -65,7 +67,7 @@ class CallFinishQueueTest {
         val order = java.util.Collections.synchronizedList(mutableListOf<Int>())
         val done = CountDownLatch(3)
         for (n in 1..3) {
-            queue.enqueue {
+            queue.enqueue(scope) {
                 maxRunning.accumulateAndGet(running.incrementAndGet()) { a, b -> maxOf(a, b) }
                 Thread.sleep(20)
                 order += n

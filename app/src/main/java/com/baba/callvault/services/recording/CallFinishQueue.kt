@@ -9,9 +9,10 @@
 package com.baba.callvault.services.recording
 
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * The end-of-call work of every call, one call at a time, off the main thread (BabApps #279, W1-G02 §4c).
@@ -33,20 +34,19 @@ class CallFinishQueue {
         val isCaptureStopped: Boolean get() = latch.count == 0L
     }
 
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor { r ->
-        Thread(r, THREAD_NAME).apply { isDaemon = true }
-    }
+    // One at a time, in the order queued: a lane of one on the shared IO pool, so no thread of our own is made.
+    private val lane = Dispatchers.IO.limitedParallelism(1)
 
     @Volatile private var lastJob: Job? = null
 
     /**
-     * Queues [work] behind the calls already waiting and returns its [Job]. Phase A's latch is opened in a `finally` here as well, so
+     * Queues [work], run by [scope] (one that outlives the call: a process-lifetime one), behind the calls already waiting and returns its [Job]. Phase A's latch is opened in a `finally` here as well, so
      * a work that throws, or never says, cannot hold the next start for longer than its bound.
      */
-    fun enqueue(work: (Job) -> Unit): Job {
+    fun enqueue(scope: CoroutineScope, work: (Job) -> Unit): Job {
         val job = Job()
         lastJob = job
-        executor.execute {
+        scope.launch(lane) {
             try {
                 work(job)
             } finally {
@@ -75,8 +75,6 @@ class CallFinishQueue {
     enum class Wait { NOTHING_PENDING, WAITED, TIMED_OUT }
 
     companion object {
-        private const val THREAD_NAME = "cv-call-finish"
-
         /**
          * The one queue of the process. The service is destroyed and made again around calls, and a start in the new instance must still
          * wait for the capture the old instance's call was stopping; a queue per instance could not.
