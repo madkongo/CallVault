@@ -1328,6 +1328,8 @@ fun HomeScreen(
                     }
                     // Settings from an old phone (a device-to-device move): asked once, applied only on a yes (BabApps #431).
                     TransferCard()
+                    // Settings this version could not read, and paused backups and clean-up while a skip list is unreadable (G09-A).
+                    UnreadableSettingsCard(recordings = uiState.recordings, onDelete = viewModel::deleteRecording)
                     // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
                     FolderPausedCard()
                     // App calls not recorded on purpose: a switched-off app, or a phone that cannot tell the app (G03-A, #433).

@@ -20,4 +20,30 @@
     <string name="g09_transfer_expired">Eski telefonunuzun temizlik ayarları kullanılmadı. Bu telefonun ayarları korundu; Ayarlar\'dan değiştirebilirsiniz.</string>
     <string name="g09_transfer_deleting_unreadable">Eski telefonunuzun temizlik ayarları okunamadı; bu telefonunkiler korundu.</string>
     <string name="g09_import_unreadable_value">okunamıyor</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Bazı ayarlar okunamadı</string>
+    <string name="g09_unreadable_row">%1$s: kayıtlı değer okunamadığı için güvenli bir değer kullanılıyor</string>
+    <string name="g09_unreadable_use">Kayıtlı değeri kullan</string>
+    <string name="g09_unreadable_keep">Güvenli değeri koru</string>
+    <string name="g09_unreadable_confirm">Bu değer kayıtları güvenli değerden daha erken siler. Kullanılsın mı?</string>
+    <string name="g09_freeze_filter_text">Atlanacak kişi veya uygulama listeniz okunamadı. Aramalar yine kaydedilir ve bu telefonda tutulur. Yedekleme, transkripsiyon ve otomatik temizlik siz yanıtlayana kadar duraklatıldı.</string>
+    <string name="g09_freeze_record_everyone">Herkesi kaydet</string>
+    <string name="g09_freeze_reviewed_text">Atlama listeniz yeniden okunabiliyor. Bu arada kaydedilen aramalar korunur. Yedekleme, transkripsiyon ve temizlik onayınızla devam eder ve duraklamadan önceki aramaları da kapsar.</string>
+    <string name="g09_freeze_keep_all">Hepsini koru ve devam et</string>
+    <string name="g09_freeze_corrupt_text">Yedekleme ve temizlik duraklatıldı: gözden geçirmek ve devam etmek için dokunun</string>
+    <string name="g09_frozen_toast">Atlama listeniz gözden geçirilene kadar duraklatıldı. Ana ekrana bakın.</string>
+    <string name="g09_frozen_question_text">Atlanacak kişi listeniz okunamadı, bu yüzden yedekleme ve temizlik duraklatıldı. Bu aramayı koru veya şimdi sil?</string>
+    <string name="g09_review_summary">Liste okunamazken %1$d arama kaydedildi. Bunlardan %2$d tanesi şimdi atlama listenizde veya denetlenemedi.</string>
+    <string name="g09_review_none">Liste okunamazken %1$d arama kaydedildi. Hiçbiri atlama listenizde değil.</string>
+    <string name="g09_review_button">Gözden geçir</string>
+    <string name="g09_review_title">Bakılacak aramalar</string>
+    <string name="g09_review_done">Bitti, gerisini koru</string>
+    <string name="g09_review_done_note">Geri kalanı her zamanki gibi yedeklenir ve yazıya dökülür.</string>
+    <string name="g09_review_done_only">Bitti</string>
+    <string name="g09_review_delete">Sil</string>
+    <string name="g09_review_tag_skip">Şimdi atlama listenizde</string>
+    <string name="g09_review_tag_unsure">Denetlenemedi</string>
+    <string name="g09_audio_format_unknown">Kayıtlı ses biçimi bu sürüm tarafından bilinmiyor, bu yüzden varsayılan kullanılıyor.</string>
+    <string name="g09_audio_source_unknown">Kayıtlı ses kaynağı bu sürüm tarafından bilinmiyor, bu yüzden varsayılan kullanılıyor.</string>
+    <string name="g09_card_write_failed">Kaydedilemedi; hiçbir şey değişmedi.</string>
 </resources>

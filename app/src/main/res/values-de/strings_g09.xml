@@ -20,4 +20,30 @@
     <string name="g09_transfer_expired">Die Aufräum-Einstellungen Ihres alten Telefons wurden nicht verwendet. Die Einstellungen dieses Telefons bleiben erhalten; Sie können sie in den Einstellungen ändern.</string>
     <string name="g09_transfer_deleting_unreadable">Die Aufräum-Einstellungen Ihres alten Telefons konnten nicht gelesen werden; die dieses Telefons bleiben erhalten.</string>
     <string name="g09_import_unreadable_value">nicht lesbar</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Einige Einstellungen konnten nicht gelesen werden</string>
+    <string name="g09_unreadable_row">%1$s: Der gespeicherte Wert war nicht lesbar, daher gilt ein sicherer Wert</string>
+    <string name="g09_unreadable_use">Gespeicherten Wert verwenden</string>
+    <string name="g09_unreadable_keep">Sicheren Wert behalten</string>
+    <string name="g09_unreadable_confirm">Dieser Wert löscht Aufnahmen früher als der sichere. Verwenden?</string>
+    <string name="g09_freeze_filter_text">Ihre Liste der zu überspringenden Personen oder Apps war nicht lesbar. Anrufe werden weiter aufgenommen und auf diesem Telefon behalten. Sicherung, Transkription und automatisches Aufräumen pausieren, bis Sie antworten.</string>
+    <string name="g09_freeze_record_everyone">Alle aufnehmen</string>
+    <string name="g09_freeze_reviewed_text">Ihre Überspringen-Liste ist wieder lesbar. Zwischenzeitlich aufgenommene Anrufe bleiben erhalten. Sicherung, Transkription und Aufräumen laufen nach Ihrer Bestätigung weiter und erfassen auch Anrufe von vor der Pause.</string>
+    <string name="g09_freeze_keep_all">Alles behalten und fortfahren</string>
+    <string name="g09_freeze_corrupt_text">Sicherungen und Aufräumen pausieren: tippen, um zu prüfen und fortzufahren</string>
+    <string name="g09_frozen_toast">Pausiert, bis Ihre Überspringen-Liste geprüft ist. Siehe Startseite.</string>
+    <string name="g09_frozen_question_text">Ihre Liste der zu überspringenden Kontakte war nicht lesbar, daher pausieren Sicherung und Aufräumen. Diesen Anruf behalten oder jetzt löschen?</string>
+    <string name="g09_review_summary">%1$d Anrufe wurden aufgenommen, während Ihre Liste nicht lesbar war. %2$d davon stehen jetzt auf Ihrer Überspringen-Liste oder ließen sich nicht prüfen.</string>
+    <string name="g09_review_none">%1$d Anrufe wurden aufgenommen, während Ihre Liste nicht lesbar war. Keiner davon steht auf Ihrer Überspringen-Liste.</string>
+    <string name="g09_review_button">Prüfen</string>
+    <string name="g09_review_title">Anrufe zum Ansehen</string>
+    <string name="g09_review_done">Fertig, den Rest behalten</string>
+    <string name="g09_review_done_note">Der Rest wird wie gewohnt gesichert und transkribiert.</string>
+    <string name="g09_review_done_only">Fertig</string>
+    <string name="g09_review_delete">Löschen</string>
+    <string name="g09_review_tag_skip">Jetzt auf Ihrer Überspringen-Liste</string>
+    <string name="g09_review_tag_unsure">Nicht prüfbar</string>
+    <string name="g09_audio_format_unknown">Das gespeicherte Audioformat kennt diese Version nicht, daher gilt der Standard.</string>
+    <string name="g09_audio_source_unknown">Die gespeicherte Audioquelle kennt diese Version nicht, daher gilt der Standard.</string>
+    <string name="g09_card_write_failed">Konnte nicht gespeichert werden; nichts wurde geändert.</string>
 </resources>

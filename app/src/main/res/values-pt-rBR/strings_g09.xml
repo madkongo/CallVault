@@ -20,4 +20,30 @@
     <string name="g09_transfer_expired">As configurações de limpeza do telefone antigo não foram usadas. As deste telefone foram mantidas; você pode alterá-las em Configurações.</string>
     <string name="g09_transfer_deleting_unreadable">Não foi possível ler as configurações de limpeza do telefone antigo; as deste telefone foram mantidas.</string>
     <string name="g09_import_unreadable_value">ilegível</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Algumas configurações não puderam ser lidas</string>
+    <string name="g09_unreadable_row">%1$s: o valor salvo não pôde ser lido, então um valor seguro está em uso</string>
+    <string name="g09_unreadable_use">Usar o valor salvo</string>
+    <string name="g09_unreadable_keep">Manter o valor seguro</string>
+    <string name="g09_unreadable_confirm">Este valor apaga gravações antes do valor seguro. Usar?</string>
+    <string name="g09_freeze_filter_text">Sua lista de pessoas ou apps a ignorar não pôde ser lida. As chamadas continuam sendo gravadas e mantidas neste telefone. Backup, transcrição e limpeza automática ficam pausados até você responder.</string>
+    <string name="g09_freeze_record_everyone">Gravar todos</string>
+    <string name="g09_freeze_reviewed_text">Sua lista de ignorados pode ser lida de novo. As chamadas gravadas nesse meio-tempo são mantidas. Backup, transcrição e limpeza retomam ao confirmar e incluem também as chamadas de antes da pausa.</string>
+    <string name="g09_freeze_keep_all">Manter tudo e retomar</string>
+    <string name="g09_freeze_corrupt_text">Backups e limpeza pausados: toque para revisar e retomar</string>
+    <string name="g09_frozen_toast">Pausado até sua lista de ignorados ser revisada. Veja o Início.</string>
+    <string name="g09_frozen_question_text">Sua lista de contatos a ignorar não pôde ser lida, então backup e limpeza estão pausados. Manter esta chamada ou apagá-la agora?</string>
+    <string name="g09_review_summary">%1$d chamadas foram gravadas enquanto sua lista não podia ser lida. %2$d delas estão agora na sua lista de ignorados ou não puderam ser verificadas.</string>
+    <string name="g09_review_none">%1$d chamadas foram gravadas enquanto sua lista não podia ser lida. Nenhuma está na sua lista de ignorados.</string>
+    <string name="g09_review_button">Revisar</string>
+    <string name="g09_review_title">Chamadas para ver</string>
+    <string name="g09_review_done">Concluir, manter o resto</string>
+    <string name="g09_review_done_note">O resto tem backup e transcrição como de costume.</string>
+    <string name="g09_review_done_only">Concluir</string>
+    <string name="g09_review_delete">Apagar</string>
+    <string name="g09_review_tag_skip">Agora na sua lista de ignorados</string>
+    <string name="g09_review_tag_unsure">Não foi possível verificar</string>
+    <string name="g09_audio_format_unknown">O formato de áudio salvo não é conhecido por esta versão, então o padrão é usado.</string>
+    <string name="g09_audio_source_unknown">A fonte de áudio salva não é conhecida por esta versão, então a padrão é usada.</string>
+    <string name="g09_card_write_failed">Não foi possível salvar; nada foi alterado.</string>
 </resources>

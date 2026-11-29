@@ -20,4 +20,30 @@
     <string name="g09_transfer_expired">Настройки очистки старого телефона не использованы. Настройки этого телефона сохранены; их можно изменить в Настройках.</string>
     <string name="g09_transfer_deleting_unreadable">Не удалось прочитать настройки очистки старого телефона; настройки этого телефона сохранены.</string>
     <string name="g09_import_unreadable_value">нечитаемо</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Некоторые настройки не удалось прочитать</string>
+    <string name="g09_unreadable_row">%1$s: сохранённое значение не читается, поэтому используется безопасное</string>
+    <string name="g09_unreadable_use">Использовать сохранённое</string>
+    <string name="g09_unreadable_keep">Оставить безопасное</string>
+    <string name="g09_unreadable_confirm">Это значение удаляет записи раньше, чем безопасное. Использовать?</string>
+    <string name="g09_freeze_filter_text">Список людей или приложений для пропуска не удалось прочитать. Звонки по-прежнему записываются и хранятся на этом телефоне. Резервное копирование, расшифровка и автоочистка приостановлены, пока вы не ответите.</string>
+    <string name="g09_freeze_record_everyone">Записывать всех</string>
+    <string name="g09_freeze_reviewed_text">Список пропуска снова читается. Звонки, записанные за это время, сохранены. Копирование, расшифровка и очистка возобновятся после подтверждения и затронут также звонки до паузы.</string>
+    <string name="g09_freeze_keep_all">Оставить всё и продолжить</string>
+    <string name="g09_freeze_corrupt_text">Копирование и очистка приостановлены: нажмите, чтобы проверить и продолжить</string>
+    <string name="g09_frozen_toast">Приостановлено, пока список пропуска не проверен. См. главный экран.</string>
+    <string name="g09_frozen_question_text">Список контактов для пропуска не удалось прочитать, поэтому копирование и очистка приостановлены. Оставить этот звонок или удалить сейчас?</string>
+    <string name="g09_review_summary">%1$d звонков записано, пока список не читался. %2$d из них теперь в вашем списке пропуска или их не удалось проверить.</string>
+    <string name="g09_review_none">%1$d звонков записано, пока список не читался. Ни один не в вашем списке пропуска.</string>
+    <string name="g09_review_button">Проверить</string>
+    <string name="g09_review_title">Звонки для просмотра</string>
+    <string name="g09_review_done">Готово, оставить остальное</string>
+    <string name="g09_review_done_note">Остальные копируются и расшифровываются как обычно.</string>
+    <string name="g09_review_done_only">Готово</string>
+    <string name="g09_review_delete">Удалить</string>
+    <string name="g09_review_tag_skip">Сейчас в вашем списке пропуска</string>
+    <string name="g09_review_tag_unsure">Не удалось проверить</string>
+    <string name="g09_audio_format_unknown">Сохранённый формат звука неизвестен этой версии, поэтому используется стандартный.</string>
+    <string name="g09_audio_source_unknown">Сохранённый источник звука неизвестен этой версии, поэтому используется стандартный.</string>
+    <string name="g09_card_write_failed">Не удалось сохранить; ничего не изменено.</string>
 </resources>
