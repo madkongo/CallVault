@@ -21,7 +21,7 @@ class NoBucketWordGuardTest {
 
     companion object {
         /** The rows of BucketWords.tsv today. Only ever lowered. */
-        const val CEILING = 45
+        const val CEILING = 43
 
         private val CATCH_ALL = """other|unknown|unspecified|unlisted|unclassified|not listed|something else|another reason|a reason this list does not hold|a reason not listed"""
         private val BARE = Regex("""^(?:the |an? )?(?:$CATCH_ALL)(?: (?:reason|cause|case|thing|value|source|kind|state|one))?$""", RegexOption.IGNORE_CASE)

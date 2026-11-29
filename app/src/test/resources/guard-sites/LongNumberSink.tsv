@@ -931,3 +931,6 @@ MISC.HO_ROUTE_COMM#6	F-end: an Arg built by a helper (a closed code, word or nes
 MISC.HO_ENCODER_NO_OPEN#0	F-end: an Arg built by a helper (a closed code, word or nested line); the guard reads no helper bodies, the value cannot be a long number
 MISC.HO_REARM_FAILED#0	F-end: an Arg built by a helper (a closed code, word or nested line); the guard reads no helper bodies, the value cannot be a long number
 MISC.DBG_MH_RESPAWN#2	F-end: an Arg built by a helper (a closed code, word or nested line); the guard reads no helper bodies, the value cannot be a long number
+MISC.HO_ROUTE#0	F-end: the mode or device is an Arg from a helper (a closed code, or the platform's number as Arg.status, at most 5 digits); the guard reads no helper bodies
+MISC.HO_ROUTE_COMM#0	F-end: the mode or device is an Arg from a helper (a closed code, or the platform's number as Arg.status, at most 5 digits); the guard reads no helper bodies
+MISC.HO_ROUTE_COMM#4	F-end: the mode or device is an Arg from a helper (a closed code, or the platform's number as Arg.status, at most 5 digits); the guard reads no helper bodies

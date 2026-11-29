@@ -42,5 +42,3 @@ enum	transcription/cloud/FormatRefusal.kt	Reading.OTHER	pre-existing: owner D1 (
 enum	data/calls/PhoneCall.kt	CallKind.OTHER	pre-existing: unbatched (a catch-all case; listed since the guard stopped narrowing to enums that name Arg.code; the owner batch names the cases or shows it never reaches a log)
 enum	system/phone/BatteryAdvice.kt	Maker.OTHER	pre-existing: unbatched (a catch-all case; listed since the guard stopped narrowing to enums that name Arg.code; the owner batch names the cases or shows it never reaches a log)
 template	KEEP_ALIVE.WORD_UNKNOWN	pre-existing: R3B (a bare catch-all word; owner batch gives it a typed identifier or names the cases)
-enum	services/recording/handoff/AudioRouteSnapshot.kt	RouteMode.OTHER	F-end: an audio mode of the platform not named here; the mode number is not logged (a follow-up item may carry it as Arg.status)
-enum	services/recording/handoff/AudioRouteSnapshot.kt	DeviceType.OTHER	F-end: an audio device type of the platform not named here; the type number is not logged (a follow-up item may carry it as Arg.status)
