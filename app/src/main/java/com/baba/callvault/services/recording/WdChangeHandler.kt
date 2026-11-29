@@ -92,8 +92,9 @@ internal class WdChangeHandler(
             val msSinceLastOn = lastWirelessDebuggingOnAtMs.takeIf { it != 0L }?.let { SystemClock.elapsedRealtime() - it }
             lastSeenWirelessDebuggingOn = nowOn
             if (nowOn) lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime()
-            // Any switch of Wireless debugging gives adbd a new port, so a port search that failed may run again (#65).
-            com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
+            // A switch that CHANGED value gives adbd a new port, so a port search that failed may run again (#65). The same value
+            // reported twice (or our own write seen again) is not a new session and resets nothing (N2-123).
+            if (resetsPortSearch(previouslySeenOn, nowOn)) com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
             endBackoff(BackoffEnd.WD_SWITCH_CHANGED)
             // A change that is not ours settles who owns the switch after a stale join-toggle marker (review N2).
             if (!AdbShell.didWeJustSetWirelessDebugging(nowOn) && !AdbShell.isOwnJoinToggleInFlight(applicationContext)) com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).releaseHold()
@@ -297,9 +298,12 @@ internal class WdChangeHandler(
         return c.value == 1 && c.by == WdActor.THIRD_PARTY && ageMs in 0..THIRD_PARTY_PAIR_MS
     }
 
-    private companion object {
+    internal companion object {
+        /** True when the value read differs from the last one read, or nothing was read before: only then is it a new session. */
+        fun resetsPortSearch(previouslySeenOn: Boolean?, nowOn: Boolean): Boolean = previouslySeenOn != nowOn
+
         /** An off this soon after another tool's on is that tool's own: the probes' own window. A slower pairing needs evidence, not time. */
-        const val THIRD_PARTY_PAIR_MS = 15_000L
+        private const val THIRD_PARTY_PAIR_MS = 15_000L
     }
 }
 

@@ -160,11 +160,15 @@ internal object ConnectPortFinder {
     /** Wireless debugging was switched (by anyone): adbd's port is new, so a failed search no longer holds. */
     fun onWirelessDebuggingChanged() {
         gate.reset()
+        gateResets.incrementAndGet()
         lookGate.reset()
         resume.reset()
     }
 
     /** A cut-short search's unasked ports, carried to the next attempt (BabApps item 143). */
+    /** How many times the failure gate was reset by a change of the switch; for tests. */
+    internal val gateResets = java.util.concurrent.atomic.AtomicInteger()
+
     private val resume = ConnectPortScanResume()
 
     private fun search(
@@ -187,8 +191,9 @@ internal object ConnectPortFinder {
             },
         )
         if (plan.resumed) TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_RESUMING, Arg.seq(plan.pass), Arg.count(ports.size)))
-        val result = ConnectPortScan.scan(ports, SCAN_THREADS, SCAN_BUDGET_MS) {
-            probe(it, SCAN_CONNECT_TIMEOUT_MS, SCAN_READ_TIMEOUT_MS)
+        // Each probe gets at most what is left of the budget, so the scan ends inside it (N2-115).
+        val result = ConnectPortScan.scanWithin(ports, SCAN_THREADS, SCAN_BUDGET_MS, SCAN_CONNECT_TIMEOUT_MS + SCAN_READ_TIMEOUT_MS.toLong()) { port, left ->
+            probe(port, minOf(SCAN_CONNECT_TIMEOUT_MS.toLong(), left).toInt().coerceAtLeast(1), minOf(SCAN_READ_TIMEOUT_MS.toLong(), left).toInt().coerceAtLeast(1))
         }
         val detail = SafeLine.of(
             AdbLines.CP_DETAIL, Arg.count(result.open), Arg.count(result.probed), Arg.ms(result.tookMs),

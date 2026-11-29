@@ -9,6 +9,7 @@
 package com.baba.callvault.integrations.adb
 
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicIntegerArray
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -75,6 +76,12 @@ object ConnectPortScan {
         val incomplete: Boolean,
         /** Index in the scanned array of the next port a worker would have taken (clamped to its size). */
         val nextIndex: Int = 0,
+        /**
+         * The lowest index in the scanned array that got no real answer (N2-115): a port a worker took but the deadline cut
+         * short is asked again next pass. Equals the array size when every port was answered. The default, for a result built
+         * without answer tracking, falls back to a window before [nextIndex].
+         */
+        val resumeFrom: Int = (nextIndex - ConnectPortScanResume.REASK_WINDOW).coerceAtLeast(0),
     )
 
     /**
@@ -90,6 +97,22 @@ object ConnectPortScan {
         now: () -> Long = System::currentTimeMillis,
         cancelled: AtomicBoolean = AtomicBoolean(false),
         probe: (Int) -> PortProbe,
+    ): Result = scanWithin(ports, threads, budgetMs, fullProbeMs = 0L, now, cancelled) { port, _ -> probe(port) }
+
+    /**
+     * [scan] with the budget handed down to each probe (N2-115). A probe gets what is left of the budget, so it can cap its own
+     * connect timeout and a scan ends inside its budget instead of up to one probe timeout after it. [fullProbeMs] is the
+     * longest a probe takes when nothing cuts it short: a probe that started with less than that left and found nothing was
+     * clipped by the deadline, so its port is NOT recorded as answered and the next pass asks it again.
+     */
+    fun scanWithin(
+        ports: IntArray,
+        threads: Int,
+        budgetMs: Long,
+        fullProbeMs: Long,
+        now: () -> Long = System::currentTimeMillis,
+        cancelled: AtomicBoolean = AtomicBoolean(false),
+        probe: (port: Int, budgetLeftMs: Long) -> PortProbe,
     ): Result {
         val startedAt = now()
         val deadline = startedAt + budgetMs
@@ -99,16 +122,25 @@ object ConnectPortScan {
         val found = AtomicReference<Int?>(null)
         val plain = java.util.concurrent.ConcurrentLinkedQueue<Int>()
         val stop = AtomicBoolean(false)
+        val answered = AtomicIntegerArray(ports.size)
 
-        fun stopped() = stop.get() || cancelled.get() || found.get() != null || now() >= deadline
+        /** The time the check was made at, or null when the scan is over: one clock read serves the check and the probe's budget. */
+        fun checkedAt(): Long? {
+            if (stop.get() || cancelled.get() || found.get() != null) return null
+            return now().takeIf { it < deadline }
+        }
 
         val workers = (1..threads.coerceIn(1, ports.size.coerceAtLeast(1))).map { n ->
             Thread {
-                while (!stopped()) {
+                while (true) {
+                    val at = checkedAt() ?: return@Thread
                     val i = next.getAndIncrement()
                     if (i >= ports.size) return@Thread
                     val port = ports[i]
-                    val answer = runCatching { probe(port) }.getOrDefault(PortProbe.CLOSED)
+                    val left = deadline - at
+                    val answer = runCatching { probe(port, left) }.getOrDefault(PortProbe.CLOSED)
+                    // A "nothing there" from a probe the deadline clipped is not an answer; anything else is.
+                    if (answer != PortProbe.CLOSED || left >= fullProbeMs) answered.set(i, 1)
                     probed.incrementAndGet()
                     if (answer != PortProbe.CLOSED) open.incrementAndGet()
                     when (answer) {
@@ -127,14 +159,16 @@ object ConnectPortScan {
         }
         stop.set(true)
         val port = found.get()
+        val resumeFrom = (0 until ports.size).firstOrNull { answered.get(it) == 0 } ?: ports.size
         return Result(
             port = port,
             probed = probed.get(),
             open = open.get(),
             plainAdbPorts = plain.sorted(),
             tookMs = now() - startedAt,
-            incomplete = port == null && next.get() < ports.size,
+            incomplete = port == null && resumeFrom < ports.size,
             nextIndex = next.get().coerceAtMost(ports.size),
+            resumeFrom = resumeFrom,
         )
     }
 
@@ -187,8 +221,8 @@ class ConnectPortScanResume(private val maxPasses: Int = DEFAULT_MAX_PASSES) {
     fun record(sessionKey: String, plan: Plan, result: ConnectPortScan.Result): Outcome {
         if (result.port != null) { clear(); return Outcome.Found }
         if (!result.incomplete) { clear(); return Outcome.Missed }
-        // Workers had already taken up to [threads] ports that may not have finished: ask those again.
-        val from = (result.nextIndex - REASK_WINDOW).coerceIn(0, plan.ports.size)
+        // From the lowest port that got no answer: the ones a worker had taken when the budget ended are asked again.
+        val from = result.resumeFrom.coerceIn(0, plan.ports.size)
         val left = plan.ports.copyOfRange(from, plan.ports.size)
         if (plan.pass >= maxPasses) { clear(); return Outcome.GaveUp(plan.pass, left.size) }
         session = sessionKey
@@ -210,7 +244,7 @@ class ConnectPortScanResume(private val maxPasses: Int = DEFAULT_MAX_PASSES) {
     companion object {
         const val DEFAULT_MAX_PASSES = 6
 
-        /** Ports a worker may have taken but not finished when the budget stopped it. */
+        /** Only for a [ConnectPortScan.Result] built without answer tracking: ports a worker may have taken but not finished. */
         const val REASK_WINDOW = 48
     }
 }

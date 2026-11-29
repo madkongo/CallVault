@@ -19,6 +19,7 @@ import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
@@ -1644,6 +1645,8 @@ object AdbShell {
     internal fun recordOurEnable(context: Context, prefs: AppPreferences, borrowing: Boolean) {
         // A join toggle that was cut short with the switch not ours before it: the switch stays the user's (#30).
         if (!JoinToggleMarker(context).treatsSwitchAsUsers()) prefs.setWirelessDebuggingEnabledByUs(true)
+        // Only reached by an ON that was really written (not ALREADY_SET): a new Wireless-debugging session, a new adbd port.
+        ConnectPortFinder.onWirelessDebuggingChanged()
         // Only a write that is ours to keep clears the user's choice. Clearing it on a borrow would
         // quietly convert "the user turned this off" into "CallVault owns this switch" after one
         // reboot, which is the opposite of what borrowing is for.
@@ -2173,8 +2176,8 @@ object AdbShell {
         noteOwnOnWrite(value)
         WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
         WdLedger.current().markOwn(value)
-        // A new Wireless-debugging session means a new adbd port: a failed port search no longer holds.
-        ConnectPortFinder.onWirelessDebuggingChanged()
+        // No port-search reset here (N2-123): a mark is a claim before the write, not a change. The search is reset by a REAL
+        // change: the observer seeing the value differ, or a write that came back written ([recordOurEnable], [confirmOwnWirelessDebuggingWrite]).
     }
 
     /** Marked before a write that may fail or take long; [confirmOwnWirelessDebuggingWrite] once it returned WRITTEN, [unmarkOwnWirelessDebuggingWrite] if not. */
@@ -2192,6 +2195,8 @@ object AdbShell {
     /** True while a join toggle of ours is in its first moments: an off seen now is ours, however late it was read. */
     fun isOwnJoinToggleInFlight(context: Context): Boolean =
         runCatching { JoinToggleMarker(context).inFlight(System.currentTimeMillis()) }.getOrDefault(false)
+        // Written, so adbd really restarted its Wireless-debugging session: a new port, a failed search no longer holds.
+        ConnectPortFinder.onWirelessDebuggingChanged()
 
     @Volatile private var ownAdbdRestartAtMs = 0L
 
@@ -2303,7 +2308,28 @@ object AdbShell {
         } finally {
             val last = WirelessDebuggingLease.release()
             SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ADB_USER_DONE, AdbWords.cause(reason), Arg.flag(last)))
-            if (last) releaseWirelessDebugging(context, reason)
+            if (last) releaseUnlessRecovering(context, reason)
+        }
+    }
+
+    /**
+     * The release at the end of an ADB use, except while our own switch is the way back to a recorder that is down (G04-C, #143):
+     * [RecoveryReleaseHold]. Every reading that says "hold" is a positive one; a thrown or unknown read falls to the ordinary release.
+     */
+    private fun releaseUnlessRecovering(context: Context, reason: String) {
+        val situation = runCatching {
+            val prefs = AppPreferences(context)
+            RecoveryReleaseHold.Situation(
+                builtInMode = !prefs.getPrivilegedMode().needsShizuku,
+                recorderUp = RecorderConnection.isConnected,
+                recordingOn = prefs.isCarrierRecordingEnabled() || prefs.isVoipRecordingEnabled(),
+                ownOnSwitch = WdLedger.of(context).mayReleaseOwnOn,
+                wifi = WifiState.of(context),
+            )
+        }.getOrNull()
+        if (situation != null && RecoveryReleaseHold.holds(situation)) {
+            decision(context, "release", "held-recovery", SafeLine.of(AdbLines.EG_REL_HELD))
+            return
         }
     }
 
