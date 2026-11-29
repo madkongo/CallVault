@@ -194,8 +194,9 @@ object MicPrivacy {
     }
 
     /**
-     * The reasons the callers give for a read, each a word of ours. A reason that is not listed reads `another reason`: the
-     * list is held to the callers' literals by MicPrivacyReasonsTest, so a new caller word fails there, not in a report.
+     * The reasons the callers give for a read, each a word of ours. MicPrivacyReasonsTest holds this list to every reason literal at the
+     * call sites, so a new caller word fails the build there. A reason that is not listed anyway (a path the test cannot see) is never
+     * bucketed as "another reason": the line carries a salted key of it and its length, so reports can still tell reasons apart.
      */
     internal val KNOWN_REASONS: Map<String, SystemLines> = mapOf(
         "Home shown" to SystemLines.MIC_R_HOME_SHOWN,
@@ -207,8 +208,12 @@ object MicPrivacy {
         "call, 6 s in" to SystemLines.MIC_R_CALL_6S,
     )
 
+    /** The reason's word, or for an unlisted one its salted key and length (never the text, never a shared bucket word). */
+    internal fun reasonLine(reason: String): SafeLine =
+        KNOWN_REASONS[reason]?.let { SafeLine.of(it) } ?: SafeLine.of(SystemLines.MIC_R_UNLISTED, Arg.key(reason), Arg.count(reason.length))
+
     private fun logChange(context: Context, state: State, text: String?, reason: String) {
-        val why = Arg.line(SafeLine.of(KNOWN_REASONS[reason] ?: SystemLines.MIC_R_OTHER))
+        val why = Arg.line(reasonLine(reason))
         val line = when (state) {
             State.BLOCKED -> SafeLine.of(SystemLines.MIC_TOGGLE_BLOCKED, why)
             State.ALLOWED -> SafeLine.of(SystemLines.MIC_TOGGLE_ON, why)

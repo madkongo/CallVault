@@ -51,7 +51,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     MIC_R_KEEPALIVE("keep-alive tick"),
     MIC_R_CALL_START("call start"),
     MIC_R_CALL_6S("call, 6 s in"),
-    MIC_R_OTHER("another reason"),
+    MIC_R_UNLISTED("a reason that is not listed, key={} length={}"),
     JRN_OFF("journal: off reason={}; the recording goes on without it"),
     ALERT_SHOWN_OFF("recorder-down alert SHOWN source={} cause={} posted=false (recording switched off)"),
     ALERT_SHOWN("recorder-down alert SHOWN source={} cause={} posted={}"),

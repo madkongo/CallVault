@@ -126,17 +126,21 @@ class D2SafeLogGoldenTest {
     }
 
     @Test
-    fun aKnownCallerReasonReadsItsWordAndAnUnlistedOneReadsAnotherReason() {
+    fun aKnownCallerReasonReadsItsWordAndAnUnlistedOneReadsAKeyAndALength() {
         val known = com.baba.callvault.system.health.MicPrivacy.KNOWN_REASONS
         assertEquals(SystemLines.MIC_R_HOME_SHOWN, known["Home shown"])
         assertEquals(null, known["something else"])
+        // Never a shared bucket word: an unlisted reason is a salted key of it and its length.
+        val line = com.baba.callvault.system.health.MicPrivacy.reasonLine("something else").render()
+        assertTrue(line, Regex("a reason that is not listed, key=k:[0-9a-f]{16} length=14").matches(line))
+        assertFalse(line, line.contains("something") || line.contains("another reason"))
     }
 
     @Test
     fun theMicToggleShellAnswerIsASkeletonNeverTheRawText() {
         // Foreign text: an unknown word reads as a placeholder; the phone number and the path never reach the line.
-        val line = SafeLine.of(SystemLines.MIC_TOGGLE_UNREADABLE, word(SystemLines.MIC_R_OTHER), Arg.skeleton("Dana 0544557278 /sdcard/Dana/rec.ogg")).render()
-        assertTrue(line, line.startsWith("Microphone access toggle: unreadable (another reason), the shell said: "))
+        val line = SafeLine.of(SystemLines.MIC_TOGGLE_UNREADABLE, word(SystemLines.MIC_R_HOME_SHOWN), Arg.skeleton("Dana 0544557278 /sdcard/Dana/rec.ogg")).render()
+        assertTrue(line, line.startsWith("Microphone access toggle: unreadable (Home shown), the shell said: "))
         listOf("Dana", "0544557278", "/sdcard").forEach { assertFalse("$it in $line", line.contains(it)) }
     }
 
