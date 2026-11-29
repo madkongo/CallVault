@@ -205,6 +205,9 @@ val agentFlagsActive = agentSuffix.isNotEmpty()
 // change the ordinary `installDebug` loop, which deliberately reinstalls over the top.
 val isolateTestApp = providers.gradleProperty("isolateTestApp").isPresent
 
+// Resolves mockk's dependency tree so the test JVMs can load its ByteBuddy agent statically (see the test fork settings).
+val mockkAgent by configurations.creating
+
 android {
     namespace = "com.baba.callvault"
     compileSdk = 36
@@ -430,6 +433,16 @@ android {
                 // timeout (BabApps #431 round 4). Whether heap exhaustion caused the earlier hangs is UNPROVEN; this makes the next one show.
                 it.maxHeapSize = "1536m"
                 it.doFirst { layout.buildDirectory.dir("test-heapdumps").get().asFile.mkdirs() } // the JVM does not create the dump directory
+                // mockk's inline mocking self-attaches the ByteBuddy agent at the first mock: it spawns an external process and a
+                // temp attach file, which failed under load ("Could not self-attach to current VM using external process", dozens of
+                // tests, passes on re-run). Loading the agent statically at fork start removes the attach step (it is also what JDK 21+
+                // wants). The jar comes from mockk's own resolved dependencies, so it is always the version mockk was built against.
+                val testTask = it
+                val agentFiles = mockkAgent
+                it.doFirst {
+                    val agentJar = agentFiles.files.single { f -> f.name.startsWith("byte-buddy-agent-") }
+                    testTask.jvmArgs("-javaagent:${agentJar.absolutePath}")
+                }
                 it.jvmArgs(
                     "-XX:+HeapDumpOnOutOfMemoryError",
                     "-XX:HeapDumpPath=${layout.buildDirectory.get().asFile}/test-heapdumps",
@@ -619,6 +632,7 @@ dependencies {
     // Test harness
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.13")
+    mockkAgent("io.mockk:mockk:1.13.13")
     testImplementation("org.robolectric:robolectric:4.14")
     testImplementation("androidx.test:core:1.6.1")
     // Lets tests exercise code that enqueues work. Without it WorkManager throws "not initialized"
