@@ -36,6 +36,16 @@ internal class VoipStartRun(
         fun remove(work: Runnable)
     }
 
+    /** Which step of the start threw or timed out (#484 R2: a closed set, [word] is what the line says). */
+    enum class StepName(val word: String) { START("start"), SKIP("skip"), REVERSAL("reversal"), END("end") }
+
+    /** What stopped a step: the exception (its class only is ever said), or a closed word. [label] is the class name or the word. */
+    sealed class StepFailure(val label: String) {
+        class Threw(val error: Throwable) : StepFailure(error.javaClass.simpleName)
+        data object TimedOut : StepFailure("TimedOut")
+        data object Busy : StepFailure("Busy")
+    }
+
     /** What the steps do. Called on the worker thread only. */
     interface Effects {
         /** One identity read; never throws (a failure is an UNKNOWN verdict). */
@@ -53,10 +63,10 @@ internal class VoipStartRun(
         fun endedUndecided(run: VoipStartRun)
 
         /**
-         * A step threw [errorClass] (the class only, never the message). [final]: no further attempt; write the start-failed
+         * A step threw or timed out ([failure]: the class only, never the message). [final]: no further attempt; write the start-failed
          * outcome. Always on, counts only (M1).
          */
-        fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean)
+        fun stepFailed(run: VoipStartRun, step: StepName, failure: StepFailure, final: Boolean)
     }
 
     private val flow = StartSkipFlow<CallAppIdentity.Verdict>(now)
@@ -92,7 +102,7 @@ internal class VoipStartRun(
         scheduler.remove(timer)
         scheduler.remove(heartbeat)
         scheduler.remove(change)
-        scheduler.post { if (flow.phase in UNDECIDED) contained("end") { effects.endedUndecided(this) } }
+        scheduler.post { if (flow.phase in UNDECIDED) contained(StepName.END) { effects.endedUndecided(this) } }
     }
 
     private companion object {
@@ -113,10 +123,10 @@ internal class VoipStartRun(
      * An action that throws is contained (the worker thread is the process's; a throw there ends it) and said, ALWAYS ON and
      * counts only: the step and the exception class, never its message (M1); then the start-failed outcome.
      */
-    private fun contained(what: String, action: () -> Unit) {
+    private fun contained(what: StepName, action: () -> Unit) {
         val error = runCatching(action).exceptionOrNull() ?: return
-        AppLogger.e(TAG, "app call #$episode $what threw: ${error.javaClass.simpleName}", error)
-        runCatching { effects.stepFailed(this, what, error.javaClass.simpleName, final = true) }
+        AppLogger.e(TAG, "app call #$episode ${what.word} threw: ${error.javaClass.simpleName}", error)
+        runCatching { effects.stepFailed(this, what, StepFailure.Threw(error), final = true) }
     }
 
     /**
@@ -126,18 +136,18 @@ internal class VoipStartRun(
     private fun startWithOneRetry(step: Step.Proceed<CallAppIdentity.Verdict>) {
         val first = runCatching { effects.proceed(this, step.read, step.confirmTookMs, step.trigger) }.exceptionOrNull() ?: return
         AppLogger.e(TAG, "app call #$episode start threw: ${first.javaClass.simpleName}", first)
-        runCatching { effects.stepFailed(this, "start", first.javaClass.simpleName, final = false) }
+        runCatching { effects.stepFailed(this, StepName.START, StepFailure.Threw(first), final = false) }
         if (ended) return
         val retry = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-retry", RETRY_CAP_MS) {
             effects.proceed(this, step.read, step.confirmTookMs, step.trigger); true
         }
         val failure = when (retry) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done, com.baba.callvault.integrations.adb.BoundedResult.NoValue -> return
-            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> retry.error.javaClass.simpleName
-            com.baba.callvault.integrations.adb.BoundedResult.TimedOut -> { startAbandoned = true; "TimedOut" }
-            com.baba.callvault.integrations.adb.BoundedResult.Busy -> "Busy"
+            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> StepFailure.Threw(retry.error)
+            com.baba.callvault.integrations.adb.BoundedResult.TimedOut -> { startAbandoned = true; StepFailure.TimedOut }
+            com.baba.callvault.integrations.adb.BoundedResult.Busy -> StepFailure.Busy
         }
-        runCatching { effects.stepFailed(this, "start", failure, final = true) }
+        runCatching { effects.stepFailed(this, StepName.START, failure, final = true) }
     }
 
     private fun exec(steps: List<Step<CallAppIdentity.Verdict>>) {
@@ -153,8 +163,8 @@ internal class VoipStartRun(
                     exec(flow.onRead(read, read.skipCandidate))
                 }
                 is Step.Proceed -> startWithOneRetry(step)
-                is Step.Skip -> contained("skip") { effects.skip(this, step.pkg, step.read, step.confirmTookMs, step.trigger) }
-                is Step.Reverse -> contained("reversal") { effects.reverse(this, step.read) }
+                is Step.Skip -> contained(StepName.SKIP) { effects.skip(this, step.pkg, step.read, step.confirmTookMs, step.trigger) }
+                is Step.Reverse -> contained(StepName.REVERSAL) { effects.reverse(this, step.read) }
                 is Step.ScheduleTimer -> scheduler.postDelayed(timer, step.ms)
                 Step.CancelTimer -> scheduler.remove(timer)
                 is Step.ScheduleHeartbeat -> scheduler.postDelayed(heartbeat, step.ms)

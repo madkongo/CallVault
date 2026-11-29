@@ -6,12 +6,12 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.RecorderServiceImpl
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
 import kotlinx.coroutines.delay
 
 /**
@@ -43,7 +43,7 @@ class VoipAnswerHoldLoop(
         /** The recording captures the call from now: "Recording started". False when the call is over: nothing shown. */
         fun recordingFromNow(): Boolean
         /** The always-on log. */
-        fun record(line: String)
+        fun record(line: SafeLine)
         /** The debug log. */
         fun debug(line: String)
     }
@@ -73,44 +73,43 @@ class VoipAnswerHoldLoop(
                     return
                 }
                 held = true
-                host.record("app call answer hold: held until the call is answered (host said ${answerName(answered)}, normal-mode=$normalMode)")
+                host.record(SafeLine.of(VoipLines.HOLD_HELD, Arg.line(answerName(answered)), Arg.flag(normalMode)))
             }
             delay(VoipAnswerHold.POLL_MS)
         }
     }
 
-    @LegacyAlwaysOnLine
-    private fun release(held: Boolean, polls: Int, elapsed: Long, why: String) {
+    private fun release(held: Boolean, polls: Int, elapsed: Long, why: SafeLine) {
         if (held && !host.setHeld(false)) {
-            host.debug("app call answer hold: the call ended before the release ($why)")
+            host.debug("app call answer hold: the call ended before the release (${why.render()})")
             return
         }
         if (!host.recordingFromNow()) {
-            host.debug("app call answer hold: the call ended before the recording could be announced ($why)")
+            host.debug("app call answer hold: the call ended before the recording could be announced (${why.render()})")
             return
         }
         // Always on (C31): the first LINE calls with the hold are read from these lines.
         host.record(
-            if (held) "app call answer hold: released after $polls polls: $why (${elapsed}ms, normal-mode=$normalMode)"
-            else "app call answer hold: not held: $why (normal-mode=$normalMode)"
+            if (held) SafeLine.of(VoipLines.HOLD_RELEASED, Arg.count(polls), Arg.line(why), Arg.ms(elapsed), Arg.flag(normalMode))
+            else SafeLine.of(VoipLines.HOLD_NOT_HELD, Arg.line(why), Arg.flag(normalMode))
         )
     }
 
-    private fun why(answered: Int?, ringAnswered: Boolean, elapsed: Long): String = when {
-        answered == RecorderServiceImpl.VOIP_ANSWERED -> "call answered"
-        ringAnswered -> "the ring listener saw the call answered"
-        elapsed >= VoipAnswerHold.MAX_HOLD_MS -> "held ${elapsed / 1000}s without an answer"
-        answered == null -> "the host has no answer to give (older daemon?)"
-        answered == RecorderServiceImpl.VOIP_NO_TIMER -> "this app's notification shows no call timer"
-        else -> "no call notification appeared within ${elapsed / 1000}s"
+    private fun why(answered: Int?, ringAnswered: Boolean, elapsed: Long): SafeLine = when {
+        answered == RecorderServiceImpl.VOIP_ANSWERED -> SafeLine.of(VoipLines.HOLD_WHY_ANSWERED)
+        ringAnswered -> SafeLine.of(VoipLines.HOLD_WHY_RING_ANSWERED)
+        elapsed >= VoipAnswerHold.MAX_HOLD_MS -> SafeLine.of(VoipLines.HOLD_WHY_HELD_LONG, Arg.seconds(elapsed / 1000))
+        answered == null -> SafeLine.of(VoipLines.HOLD_WHY_NO_ANSWER_GIVEN)
+        answered == RecorderServiceImpl.VOIP_NO_TIMER -> SafeLine.of(VoipLines.HOLD_WHY_NO_TIMER)
+        else -> SafeLine.of(VoipLines.HOLD_WHY_NO_NOTIFICATION, Arg.seconds(elapsed / 1000))
     }
 
-    private fun answerName(answered: Int?): String = when (answered) {
-        RecorderServiceImpl.VOIP_ANSWERED -> "answered"
-        RecorderServiceImpl.VOIP_RINGING -> "ringing"
-        RecorderServiceImpl.VOIP_NO_TIMER -> "no timer"
-        RecorderServiceImpl.VOIP_NO_NOTIFICATION -> "no notification"
-        null -> "nothing (older host)"
-        else -> "code $answered"
+    private fun answerName(answered: Int?): SafeLine = when (answered) {
+        RecorderServiceImpl.VOIP_ANSWERED -> SafeLine.of(VoipLines.HOLD_HOST_ANSWERED)
+        RecorderServiceImpl.VOIP_RINGING -> SafeLine.of(VoipLines.HOLD_HOST_RINGING)
+        RecorderServiceImpl.VOIP_NO_TIMER -> SafeLine.of(VoipLines.HOLD_HOST_NO_TIMER)
+        RecorderServiceImpl.VOIP_NO_NOTIFICATION -> SafeLine.of(VoipLines.HOLD_HOST_NO_NOTIFICATION)
+        null -> SafeLine.of(VoipLines.HOLD_HOST_NOTHING)
+        else -> SafeLine.of(VoipLines.HOLD_HOST_CODE, Arg.status(answered))
     }
 }

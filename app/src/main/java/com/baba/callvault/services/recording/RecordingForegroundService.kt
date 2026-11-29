@@ -597,13 +597,10 @@ class RecordingForegroundService : Service() {
     }
 
     private fun reportHandOff(outcome: AppCallHandOff.Outcome) {
-        val line = when (outcome) {
-            is AppCallHandOff.Outcome.Proven -> "#469 handed to VoIP recorder (${outcome.how} after ${outcome.afterMs} ms); phone-call service stands down"
-            is AppCallHandOff.Outcome.Stopped -> "#469 hand-off: the call ended after ${outcome.afterMs} ms, before the app-call recorder took it"
-            is AppCallHandOff.Outcome.NotProven -> "#469 hand-off not proven: ${outcome.reason}; no phone-call capture of an app call (both sides or nothing); " +
-                "whether the user is told is decided when the call ends"
+        kotlin.run {
+            val line: SafeLine = AppCallHandOff.line(outcome)
+            CallEndLog.record(applicationContext, line)
         }
-        CallEndLog.record(applicationContext, line)
     }
 
     /**
@@ -2235,7 +2232,7 @@ class RecordingForegroundService : Service() {
         val sizeBytes = knownByteCount ?: file.length()
         CoroutineScope(Dispatchers.IO).launch {
             val kept = WaitingCallSteps.atCallEnd(
-                applicationContext, file, name, "carrier",
+                applicationContext, file, name, ProbePath.carrier,
                 outgoingForTurns = direction == RecordingDirection.OUTGOING && !mix.appCallMix,
             )
             if (!kept) return@launch

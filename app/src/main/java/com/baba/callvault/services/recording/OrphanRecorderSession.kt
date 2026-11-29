@@ -297,6 +297,27 @@ object OrphanRecorderSession {
     fun resolve(context: Context, trigger: String, exclude: File? = null): Outcome =
         resolve(RecorderConnection.service?.let { BinderRecorder(it) }, AndroidEnvironment(context.applicationContext), trigger, exclude)
 
+    /**
+     * The two triggers the app-call path (R2) uses, as a closed set: the String forms stay for their other callers until R3 types
+     * them (#484 cross-batch sibling, additive). [word] is the trigger's bracketed word in the lines, as it always was.
+     */
+    enum class AppCallTrigger {
+        START,
+        ENDED,
+    }
+
+    /** [resolve] for an app-call trigger. */
+    fun resolve(context: Context, trigger: AppCallTrigger, exclude: File? = null): Outcome = when (trigger) {
+        AppCallTrigger.START -> resolve(context, "app call start", exclude)
+        AppCallTrigger.ENDED -> resolve(context, "app call ended", exclude)
+    }
+
+    /** [settleAsync] for an app-call trigger. */
+    fun settleAsync(context: Context, trigger: AppCallTrigger) = when (trigger) {
+        AppCallTrigger.START -> settleAsync(context, "app call start")
+        AppCallTrigger.ENDED -> settleAsync(context, "app call ended")
+    }
+
     /** [noteNoCallIfFree] then [resolve]; blocking, for a background thread after a call ended. */
     @LegacyAlwaysOnLine
     fun settle(context: Context, trigger: String): Outcome {

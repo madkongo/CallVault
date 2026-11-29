@@ -8,7 +8,10 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * Decides whether a uid the daemon named can be the app on a VoIP call, by what the uid IS.
@@ -33,6 +36,9 @@ internal object VoipCallAppFilter {
     /** Platform packages that are never a call, whatever else is known about them. */
     private val PLATFORM_PACKAGES = setOf("com.android.systemui", "android")
 
+    /** Which lookup this is (#484 R2: a closed set; the line says its word). */
+    enum class Stage(val template: VoipLines) { START(VoipLines.APPF_STAGE_START) }
+
     /** A new uid is tried at most this many times per lookup: each rejection costs a daemon call. */
     private const val MAX_TRIES = 3
 
@@ -49,29 +55,29 @@ internal object VoipCallAppFilter {
      * @param log one line per lookup, no notification text
      * @return the accepted uid and its packages, or null (nothing found, or only non-call apps)
      */
-    @LegacyAlwaysOnLine
     fun resolve(
-        stage: String,
+        stage: Stage,
         unknownUid: Int,
         askUid: (rejected: Set<Int>) -> Int,
         packagesFor: (Int) -> List<PackageFacts>,
-        log: (String) -> Unit,
+        log: (SafeLine) -> Unit,
     ): Resolved? {
         val rejected = LinkedHashSet<Int>()
         repeat(MAX_TRIES) {
             val uid = askUid(rejected)
             if (uid == unknownUid) return null
             val packages = packagesFor(uid)
-            val listed = packages.joinToString(",") { it.name }.ifEmpty { "none visible" }
+            val listed = if (packages.isEmpty()) Arg.line(SafeLine.of(VoipLines.APPF_NONE_VISIBLE)) else Arg.list(packages.map { Arg.pkg(it.name) }, ListSep.COMMA_TIGHT)
+            val stageWord = Arg.line(SafeLine.of(stage.template))
             if (packages.isEmpty()) {
-                log("VoIP call app ($stage): uid $uid, packages $listed: no visible package, skipped")
+                log(SafeLine.of(VoipLines.APPF_NO_VISIBLE, stageWord, Arg.uid(uid), listed))
                 return null
             }
             if (isCallApp(packages)) {
-                log("VoIP call app ($stage): uid $uid, packages $listed: accepted")
+                log(SafeLine.of(VoipLines.APPF_ACCEPTED, stageWord, Arg.uid(uid), listed))
                 return Resolved(uid, packages)
             }
-            log("VoIP call app ($stage): uid $uid, packages $listed: rejected, not a calling app")
+            log(SafeLine.of(VoipLines.APPF_REJECTED, stageWord, Arg.uid(uid), listed))
             if (!rejected.add(uid)) return null   // the daemon repeated a skipped uid (older host)
         }
         return null

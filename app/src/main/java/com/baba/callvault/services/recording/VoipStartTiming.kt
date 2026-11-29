@@ -8,6 +8,10 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
+
 /**
  * The always-on line for how long the work before an app call's capture opened took (review C108).
  *
@@ -15,6 +19,10 @@ package com.baba.callvault.services.recording
  * the caller is read after it opened, so it never delays the capture. Logging only.
  */
 object VoipStartTiming {
+    /** [line] as a typed line (#484 R2): the same words, the two times with their unit. */
+    fun safeLine(identityMs: Long, confirmMs: Long): SafeLine =
+        SafeLine.of(VoipLines.START_TIMING, Arg.ms(identityMs.coerceAtLeast(0L)), Arg.ms(confirmMs.coerceAtLeast(0L)))
+
     fun line(identityMs: Long, confirmMs: Long): String {
         val identity = identityMs.coerceAtLeast(0L)
         val confirm = confirmMs.coerceAtLeast(0L)

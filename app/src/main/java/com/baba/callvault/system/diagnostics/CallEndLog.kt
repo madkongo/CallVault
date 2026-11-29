@@ -202,23 +202,26 @@ object CallEndLog {
         return result
     }
 
-    /** Runs [block], the end-of-call duration probe, with a start and an end line around it. */
+    /** Runs [block], the end-of-call duration probe, with a start and an end line around it. A path that is neither carrier nor VoIP has no probe: [block] just runs. */
     @LegacyAlwaysOnLine
-    inline fun timedProbe(context: Context, path: String, name: String, block: () -> Long): Long =
-        timedProbe(context, Arg.code(ProbePath.of(path)), name, block)
+    inline fun timedProbe(context: Context, path: String, name: String, block: () -> Long): Long {
+        val known = ProbePath.of(path) ?: return block()
+        return timedProbe(context, Arg.code(known), name, block)
+    }
 
     const val TAG = "CV:CallEnd"
 }
 
 /**
- * The capture path of an end-of-call duration probe (carrier, VoIP, or another), printed as its name. The constants are named as
- * the line prints them, so the line keeps its bytes; a path that is none of them is [other].
+ * The capture path of an end-of-call duration probe, printed as its name. The constants are named as the line prints them, so the
+ * line keeps its bytes. A closed set (#484 R2): there is no "other" (a path that is neither carrier nor VoIP has no probe).
  */
 @Suppress("EnumEntryName")
 enum class ProbePath {
-    carrier, VoIP, other;
+    carrier, VoIP;
 
     companion object {
-        fun of(path: String): ProbePath = entries.firstOrNull { it.name == path } ?: other
+        /** The path named [path] (as the line prints it), or null when it is none of the two. */
+        fun of(path: String): ProbePath? = entries.firstOrNull { it.name == path }
     }
 }

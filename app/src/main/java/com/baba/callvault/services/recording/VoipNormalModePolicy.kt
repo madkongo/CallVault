@@ -9,6 +9,11 @@
 package com.baba.callvault.services.recording
 
 import android.media.AudioManager
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * A second start signal for app calls, for the few apps that never leave `MODE_NORMAL` (BabApps item 108).
@@ -163,6 +168,19 @@ object VoipNormalModePolicy {
             unchanged++
             return if (isLogPoint(unchanged)) "still checking: $line (unchanged for $unchanged checks)" else null
         }
+
+        /** [admit] for a typed line: the same gate (equal when rendered equal), the extra words as templates. */
+        fun admit(line: SafeLine): SafeLine? {
+            val text = line.render()
+            if (text != last) {
+                val skipped = unchanged
+                last = text
+                unchanged = 0
+                return if (skipped > 0) SafeLine.of(VoipLines.OWNERS_AFTER_UNCHANGED, Arg.line(line), Arg.count(skipped)) else line
+            }
+            unchanged++
+            return if (isLogPoint(unchanged)) SafeLine.of(VoipLines.OWNERS_STILL_CHECKING, Arg.line(line), Arg.count(unchanged)) else null
+        }
     }
 
     /**
@@ -276,6 +294,24 @@ object VoipNormalModePolicy {
     ): Set<String> {
         val read = voiceRecorderPackages(owners, packagesFor)
         return if (read.isEmpty() && owners.recorders.isEmpty() && appSeesVoiceRecording) playerPackages else read
+    }
+
+    /**
+     * [describe] as a typed line. The players' usage/content type and the recordings' source come from the host's dump (framework
+     * constants), so they are skeletons; the packages are [Arg.pkg] (a known calling app by name, any other one as a salted key).
+     */
+    fun ownersLine(owners: Owners, playerPackages: Set<String>, recorderPackages: Set<String>): SafeLine {
+        val matched = (playerPackages intersect recorderPackages intersect NORMAL_MODE_CALL_APPS)
+        fun pkgs(set: Set<String>) = Arg.list(set.sorted().map { Arg.pkg(it) }, ListSep.COMMA)
+        val allow = if (matched.isEmpty()) SafeLine.of(VoipLines.OWNERS_NO_MATCH) else SafeLine.of(VoipLines.OWNERS_MATCH, pkgs(matched))
+        return SafeLine.of(
+            VoipLines.OWNERS_LINE,
+            Arg.list(owners.players.map { Arg.skeleton("${it.usage.removePrefix("USAGE_")}/${it.contentType.removePrefix("CONTENT_TYPE_")}") }, ListSep.COMMA_TIGHT),
+            pkgs(playerPackages),
+            Arg.list(owners.recorders.map { Arg.skeleton(it.source) }, ListSep.COMMA_TIGHT),
+            pkgs(recorderPackages),
+            Arg.line(allow),
+        )
     }
 
     /** One line for the log: who owns what, and whether the allow-list matched. */

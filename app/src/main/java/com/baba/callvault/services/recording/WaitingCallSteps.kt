@@ -54,11 +54,11 @@ object WaitingCallSteps {
      * @param outgoingForTurns what the normal path passes to [SpeakerTurnsRepository.collectAfterCall]: true only for an
      *   outgoing carrier call recorded from the call source.
      */
-    suspend fun atCallEnd(context: Context, file: File, name: String, path: String, outgoingForTurns: Boolean): Boolean {
+    suspend fun atCallEnd(context: Context, file: File, name: String, path: ProbePath, outgoingForTurns: Boolean): Boolean {
         val minSeconds = AppPreferences(context).getMinDurationSeconds()
         if (minSeconds > 0) {
-            // The two callers name the path "carrier" or "VoIP"; the closed enum prints exactly those words.
-            val probePath = Arg.code(ProbePath.of(path))
+            // The two callers name the path carrier or VoIP; the closed enum prints exactly those words.
+            val probePath = Arg.code(path)
             val durationMs = CallEndLog.timedProbe(context, probePath, name) { AudioDecoder.durationMs(context, Uri.fromFile(file)) }
             if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
                 AppLogger.i(TAG, "Discarding the waiting '$name': ${durationMs}ms is under the ${minSeconds}s minimum.")

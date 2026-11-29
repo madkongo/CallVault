@@ -18,7 +18,11 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * An app call's start, decided off the main thread (G03-A, BabApps #433 §2.3, §2.4, §2.5): what the worker hands the
@@ -98,13 +102,13 @@ internal class VoipStartEffects(
             // Once per app call: a recorder-reconnect start of the same call does not count it again.
             if (call.trigger == TRIGGER_START) noteReadability(read)
         }
-        val decision = if (read.isSkipCandidate) "SKIP_CANDIDATE(${read.skipCandidate})" else "RECORD"
+        val decision = read.skipCandidate?.let { SafeLine.of(VoipLines.EFX_DECISION_SKIP_CANDIDATE, Arg.pkg(it)) } ?: SafeLine.of(VoipLines.EFX_DECISION_RECORD)
         val stage = when (purpose) {
-            StartSkipFlow.Purpose.R1 -> "r1"
-            StartSkipFlow.Purpose.R2 -> "r2"
-            StartSkipFlow.Purpose.WATCH -> "watch"
+            StartSkipFlow.Purpose.R1 -> VoipLines.EFX_STAGE_R1
+            StartSkipFlow.Purpose.R2 -> VoipLines.EFX_STAGE_R2
+            StartSkipFlow.Purpose.WATCH -> VoipLines.EFX_STAGE_WATCH
         }
-        val line = "app call identity #${run.episode} $stage: ${read.summary} -> $decision (read $lastReadMs ms)"
+        val line = SafeLine.of(VoipLines.EFX_READ, Arg.seq(run.episode), Arg.line(SafeLine.of(stage)), summaryOf(read), Arg.line(decision), Arg.ms(lastReadMs))
         val key = "${read.identity.kind}|${read.identity.label?.pkg}|${read.skipCandidate}"
         if (purpose != StartSkipFlow.Purpose.WATCH || key != lastWatchKey) CallEndLog.record(context, line)
         if (purpose == StartSkipFlow.Purpose.WATCH) lastWatchKey = key
@@ -113,7 +117,7 @@ internal class VoipStartEffects(
 
     override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) {
         if (confirmTookMs != null) {
-            CallEndLog.record(context, "app call identity #${run.episode}: confirm took $confirmTookMs ms ($trigger) -> not the same skip, recording")
+            CallEndLog.record(context, SafeLine.of(VoipLines.EFX_CONFIRM_NOT_SAME_SKIP, Arg.seq(run.episode), Arg.ms(confirmTookMs), Arg.line(confirmTrigger(trigger))))
         }
         act(run, read, confirmTookMs ?: 0L, call.trigger)
     }
@@ -122,34 +126,67 @@ internal class VoipStartEffects(
     override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) {
         CallEndLog.record(
             context,
-            "app call identity #${run.episode}: confirm took $confirmTookMs ms ($trigger) -> skip confirmed; nothing was captured" +
-                if (call.ask) "; no prompt" else "",
+            SafeLine.of(
+                VoipLines.EFX_SKIP_CONFIRMED, Arg.seq(run.episode), Arg.ms(confirmTookMs), Arg.line(confirmTrigger(trigger)),
+                Arg.line(SafeLine.of(if (call.ask) VoipLines.EFX_NO_PROMPT_SUFFIX else CallLines.WORD_EMPTY)),
+            ),
         )
-        CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.APP_SWITCHED_OFF, null, null, app = pkg))
+        kotlin.run {
+            val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.APP_SWITCHED_OFF, null, null, app = pkg)
+            CallEndLog.record(context, line)
+        }
         VoipArmState.onExcludedByAppRule(android.os.SystemClock.elapsedRealtime())   // #469: the user's per-app rule decided
         val at = System.currentTimeMillis()
         if (SkippedAppCalls.note(context, pkg, at)) notedSkip = pkg to at
     }
 
     override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) {
-        CallEndLog.record(context, "app call identity #${run.episode}: skip reversed: ${read.identity.kind} -> ${if (call.ask) "PROMPT" else "RECORD"} from now")
+        CallEndLog.record(
+            context,
+            SafeLine.of(
+                VoipLines.EFX_SKIP_REVERSED, Arg.seq(run.episode), Arg.code(read.identity.kind),
+                Arg.line(SafeLine.of(if (call.ask) VoipLines.EFX_WORD_PROMPT else VoipLines.EFX_WORD_RECORD)),
+            ),
+        )
         notedSkip?.let { (pkg, at) -> SkippedAppCalls.retract(context, pkg, at) }
         notedSkip = null
         act(run, read, 0L, TRIGGER_REVERSED)
     }
 
-    @LegacyAlwaysOnLine
-    override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) {
+    override fun stepFailed(run: VoipStartRun, step: VoipStartRun.StepName, failure: VoipStartRun.StepFailure, final: Boolean) {
+        val what = when (failure) {
+            is VoipStartRun.StepFailure.Threw -> Arg.cls(failure.error)
+            VoipStartRun.StepFailure.TimedOut -> Arg.line(SafeLine.of(VoipLines.EFX_FAIL_TIMED_OUT))
+            VoipStartRun.StepFailure.Busy -> Arg.line(SafeLine.of(VoipLines.EFX_FAIL_BUSY))
+        }
+        val stepWord = when (step) {
+            VoipStartRun.StepName.START -> VoipLines.EFX_STEP_START
+            VoipStartRun.StepName.SKIP -> VoipLines.EFX_STEP_SKIP
+            VoipStartRun.StepName.REVERSAL -> VoipLines.EFX_STEP_REVERSAL
+            VoipStartRun.StepName.END -> VoipLines.EFX_STEP_END
+        }
         CallEndLog.record(
             context,
-            "app call identity #${run.episode}: the $step step threw $errorClass; " + if (final) "not recorded" else "trying the start once more",
+            SafeLine.of(
+                VoipLines.EFX_STEP_THREW, Arg.seq(run.episode), Arg.line(SafeLine.of(stepWord)), what,
+                Arg.line(SafeLine.of(if (final) VoipLines.EFX_WORD_NOT_RECORDED else VoipLines.EFX_WORD_TRY_AGAIN)),
+            ),
         )
-        if (final) CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.START_FAILED, null, null))
+        if (final) kotlin.run {
+            val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.START_FAILED, null, null)
+            CallEndLog.record(context, line)
+        }
     }
 
     override fun endedUndecided(run: VoipStartRun) {
-        CallEndLog.record(context, "app call identity #${run.episode}: the call ended before its ${if (call.ask) "prompt" else "start"} was decided; nothing was captured")
-        CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null))
+        CallEndLog.record(
+            context,
+            SafeLine.of(VoipLines.EFX_ENDED_UNDECIDED, Arg.seq(run.episode), Arg.line(SafeLine.of(if (call.ask) VoipLines.EFX_WORD_PROMPT_LOWER else VoipLines.EFX_WORD_START))),
+        )
+        kotlin.run {
+            val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.ENDED_BEFORE_START, null, null)
+            CallEndLog.record(context, line)
+        }
     }
 
     /** Record now, or for "Ask me" post the prompt (named only after CONFIRMED or the capture owner). */
@@ -181,16 +218,19 @@ internal class VoipStartEffects(
         val pkg = read.identity.label?.pkg
         val caller = pkg?.let { host.callerFor(it) }
         val ignore = VoipIgnoredCallers.checkOffMain(context, caller)
-        ignore.lines.forEach { CallEndLog.record(context, it) }
+        ignore.safeLines.forEach { CallEndLog.record(context, it) }
         if (ignore.ignored) {
-            CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.CALLER_IGNORED, null, null, app = pkg))
+            kotlin.run {
+                val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.CALLER_IGNORED, null, null, app = pkg)
+                CallEndLog.record(context, line)
+            }
             VoipArmState.onExcludedByAppRule(android.os.SystemClock.elapsedRealtime())   // #469: the user's ignore list decided
             return
         }
         val label = pkg?.let { VoipAppLabels.labelFor(context, it) }
         host.onMain {
             if (!host.isLive(run.episode) || run.ended) {
-                CallEndLog.record(context, "app call identity #${run.episode}: the call ended before its prompt was posted; no prompt")
+                CallEndLog.record(context, SafeLine.of(VoipLines.EFX_ENDED_BEFORE_PROMPT_POSTED, Arg.seq(run.episode)))
                 return@onMain
             }
             VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: the user was asked about this call
@@ -204,19 +244,24 @@ internal class VoipStartEffects(
         if (!read.capUnread && blocked != null) {
             val n = IdentityReadability.notePackage(context, blocked, blocked = true)
             if (n.justCrossed) {
-                CallEndLog.record(context, "app call identity: $blocked owned the call voice on ${n.streak} calls in a row but the mode owner was unreadable; its switch cannot skip on this phone, so its calls are recorded")
+                CallEndLog.record(context, SafeLine.of(VoipLines.EFX_MODE_OWNER_UNREADABLE, Arg.pkg(blocked), Arg.count(n.streak)))
             }
             return
         }
         val note = IdentityReadability.note(context, read.capUnread)
         if (note.justCrossed) {
-            CallEndLog.record(
-                context,
-                "app call identity: the capture owner was unreadable on ${note.streak} app calls in a row; " +
-                    "a switched-off app cannot be skipped on this phone, so its calls are recorded",
-            )
+            CallEndLog.record(context, SafeLine.of(VoipLines.EFX_CAPTURE_OWNER_UNREADABLE, Arg.count(note.streak)))
         }
     }
+
+    /** The confirm trigger the flow names ("timer" or "change"), as words; anything else (it cannot be) reads "?". */
+    private fun confirmTrigger(trigger: String?): SafeLine = SafeLine.of(
+        when (trigger) {
+            "timer" -> VoipLines.EFX_TRIGGER_TIMER
+            "change" -> VoipLines.EFX_TRIGGER_CHANGE
+            else -> VoipLines.EFX_TRIGGER_UNKNOWN
+        },
+    )
 
     companion object {
         const val TRIGGER_START = "start"
@@ -274,7 +319,7 @@ internal class VoipStartHost(
                 val verdict = cache.forRecordTap(episode, CallAppIdentity.UNKNOWN_VERDICT) {
                     host.read(null).takeIf { it.identity.kind != CallAppIdentity.Kind.UNKNOWN }
                 }
-                CallEndLog.record(context, "app call identity #$episode record tap: ${verdict.summary} -> RECORD (a tap outranks the app list)")
+                CallEndLog.record(context, SafeLine.of(VoipLines.EFX_RECORD_TAP, Arg.seq(episode), summaryOf(verdict)))
                 val result = host.start(
                     StartRequest(
                         episode, verdict, endsAtPost, manual = true, viaNormalMode = viaNormalMode, callDetectedAt = callDetectedAt,
@@ -288,3 +333,21 @@ internal class VoipStartHost(
         }
     }
 }
+
+/** The identity read's summary as an argument: the typed line when the read has one, else its text as a skeleton. */
+internal fun summaryOf(read: CallAppIdentity.Verdict): Arg =
+    Arg.line(read.summaryLine ?: SafeLine.of(VoipLines.ID_SUMMARY_TEXT, Arg.skeleton(read.summary)))
+
+/** A start trigger ([VoipStartEffects.TRIGGER_START] and the others) as words; one that is none of them (it cannot be) reads `?`. */
+internal fun startTriggerArg(trigger: String): Arg = Arg.line(
+    SafeLine.of(
+        when (trigger) {
+            VoipStartEffects.TRIGGER_START -> VoipLines.TRIGGER_START
+            VoipStartEffects.TRIGGER_REVERSED -> VoipLines.TRIGGER_REVERSED
+            VoipStartEffects.TRIGGER_RECORD_TAP -> VoipLines.TRIGGER_RECORD_TAP
+            VoipStartEffects.TRIGGER_RECONNECT -> VoipLines.TRIGGER_RECONNECT
+            VoipStartEffects.TRIGGER_NEW_PLAYER -> VoipLines.TRIGGER_NEW_PLAYER
+            else -> VoipLines.EFX_TRIGGER_UNKNOWN
+        },
+    ),
+)

@@ -24,6 +24,9 @@ import com.baba.callvault.utils.NumberMatch
 import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * [VoipIgnoreRule] fed from the user's settings and contacts (issue #51).
@@ -45,7 +48,10 @@ object VoipIgnoredCallers {
     const val CONTACTS_BUDGET_MS = 800L
 
     /** The check's answer and the always-on lines it owes the call (no names, no numbers). */
-    data class OffMainCheck(val ignored: Boolean, val lines: List<String>)
+    data class OffMainCheck(val ignored: Boolean, val safeLines: List<SafeLine>) {
+        /** [safeLines] as text, for the tests that read them. */
+        val lines: List<String> get() = safeLines.map { it.render() }
+    }
 
     /** Off the main thread only: may build the library, load its data, read the country and the contacts (bounded). */
     fun checkOffMain(context: Context, caller: String?): OffMainCheck {
@@ -58,10 +64,16 @@ object VoipIgnoredCallers {
             modeIn, prefs.getIgnoredContactsIncoming(), modeOut, prefs.getIgnoredContactsOutgoing(),
         )
         val canReadContacts = PermissionChecks.hasContactsPermission(context)
-        val lines = ArrayList<String>()
+        val lines = ArrayList<SafeLine>()
         // N2-051, the app-call half, through G03-B's RuleInputs: a rule that cannot work records and is named, once per call.
         RuleInputs.missing(RuleInputs.Needs(contacts = IgnoreContactsMode.ALL in modes, numbers = false), canReadContacts, hasCallLog = true)
-            .forEach { lines += "app call: ${it.line}" }
+            .forEach {
+                val rule = when (it) {
+                    RuleInputs.Missing.CONTACTS -> VoipLines.IGN_RULE_CONTACTS_NOT_APPLIED
+                    RuleInputs.Missing.CALL_LOG -> VoipLines.IGN_RULE_NUMBERS_NOT_APPLIED
+                }
+                lines += SafeLine.of(VoipLines.IGN_APP_CALL_PREFIX, Arg.line(SafeLine.of(rule)))
+            }
         val contacts = BoundedContacts(context, enabled = canReadContacts)
         val ignored = VoipIgnoreRule.shouldIgnore(
             caller = caller,
@@ -74,8 +86,10 @@ object VoipIgnoredCallers {
             matcher = loadingMatcher(context),
         )
         if (contacts.timedOut) {
-            lines += "app call ignore check: the contacts read did not finish in $CONTACTS_BUDGET_MS ms; " +
-                if (ignored) "the caller was matched by number" else "not ignored, recording"
+            lines += SafeLine.of(
+                if (ignored) VoipLines.IGN_CONTACTS_TIMED_OUT_MATCHED else VoipLines.IGN_CONTACTS_TIMED_OUT_RECORDING,
+                Arg.ms(CONTACTS_BUDGET_MS),
+            )
         }
         if (ignored) AppLogger.i(TAG, "The app call's caller is on the ignore list")
         return OffMainCheck(ignored, lines)

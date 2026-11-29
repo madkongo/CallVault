@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -15,6 +13,10 @@ import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * BabApps #469, review G06B1-R1-M1: whether to tell the user that an app call handed over at its start was not recorded is decided
@@ -45,7 +47,7 @@ object AppCallMissWatch {
         val token: Long,
         val context: Context,
         val sinceMs: Long,
-        val reason: String?,
+        val reason: AppCallHandOff.NotProvenWhy?,
         val idleAtMs: Long?,
         val evidence: Samples = Samples(),
         val callSeq: Long = 0L,
@@ -79,13 +81,13 @@ object AppCallMissWatch {
          * ran, or more than [MAX_EVIDENCE_GAP_MS] passed without a read (a frozen process, a stalled loop), including up to [endMs].
          * Only a complete, gap-free, clean history is NONE. Missing evidence is unknown, never "clean".
          */
-        fun summary(endMs: Long): Pair<Evidence, String?> {
+        fun summary(endMs: Long): Pair<Evidence, Incomplete?> {
             val gap = maxOf(maxGapMs, lastAtMs?.let { endMs - it } ?: 0L)
             return when {
                 seen -> Evidence.SEEN to null
                 unreadable || taken == 0 -> Evidence.UNREADABLE to null
-                noReader -> Evidence.INCOMPLETE to "no reader"
-                gap > MAX_EVIDENCE_GAP_MS -> Evidence.INCOMPLETE to "gap $gap ms"
+                noReader -> Evidence.INCOMPLETE to Incomplete.NoReader
+                gap > MAX_EVIDENCE_GAP_MS -> Evidence.INCOMPLETE to Incomplete.Gap(gap)
                 else -> Evidence.NONE to null
             }
         }
@@ -132,7 +134,19 @@ object AppCallMissWatch {
         TELL,
     }
 
-    data class Decision(val verdict: Verdict, val afterMs: Long?, val evidence: Evidence = Evidence.UNREADABLE, val incomplete: String? = null)
+    /** Why the call evidence has a hole (#484 R2: a closed set, so the always-on line takes no free text). */
+    sealed interface Incomplete {
+        /** No repeating reader ran. */
+        data object NoReader : Incomplete
+
+        /** More than [MAX_EVIDENCE_GAP_MS] passed without a read. */
+        data class Gap(val ms: Long) : Incomplete
+
+        /** The process restarted during the call: the in-memory evidence was lost with it. */
+        data object Restarted : Incomplete
+    }
+
+    data class Decision(val verdict: Verdict, val afterMs: Long?, val evidence: Evidence = Evidence.UNREADABLE, val incomplete: Incomplete? = null)
 
     /** Below this, a call that ended is not reported (the same 3 s as the hand-off's wait and the recorder's own rule). */
     const val TOO_SHORT_MS = AppCallHandOff.PROOF_WAIT_MS
@@ -147,7 +161,7 @@ object AppCallMissWatch {
         marks: VoipArmState.Marks,
         settingsRecord: Boolean,
         evidence: Evidence = Evidence.UNREADABLE,
-        incomplete: String? = null,
+        incomplete: Incomplete? = null,
     ): Decision {
         fun after(at: Long?): Long? = at?.takeIf { it >= sinceMs }?.let { it - sinceMs }
         after(marks.recordingAtMs)?.let { return Decision(Verdict.TAKEN_LATE, it) }
@@ -205,8 +219,6 @@ object AppCallMissWatch {
     /** Two clocks agreeing within this mean the record is from this boot (its elapsedRealtime can be compared). */
     private const val SAME_BOOT_SLACK_MS = 60_000L
 
-    /** The unknown that a restart leaves: the in-memory evidence and outcome were lost with the process. */
-    const val RESTARTED = "process restarted during the call"
 
     /** Runs disk work off the main thread: the call-session manager's IO scope, registered by it; inline when unset (tests). */
     @Volatile
@@ -239,11 +251,11 @@ object AppCallMissWatch {
     fun persistStarted(context: Context, token: Long, sinceMs: Long) {
         // R4-L1: a record from an earlier call is never silently overwritten: decided first (a gone process's: the notice).
         runCatching { checkLeftover(context, atStart = false) }
-            .onFailure { CallEndLog.record(context, "#469 the earlier hand-off record could not be checked: ${CallEndLog.describe(it)}") }
+            .onFailure { CallEndLog.record(context, SafeLine.of(VoipLines.MISS_RECORD_CHECK_FAILED, Arg.failure(it))) }
         val ok = runCatching {
             HandOffRecordStore(context).write(HandOffRecordStore.Record(token, processId, sinceMs, wallClock()))
         }.getOrDefault(false)
-        if (!ok) CallEndLog.record(context, "#469 the hand-off record could not be written; a restart during this call would not be told")
+        if (!ok) CallEndLog.record(context, SafeLine.of(VoipLines.MISS_RECORD_WRITE_FAILED))
     }
 
     /** Clears this process's record of [token] once it is decided (or dropped). Off main. */
@@ -273,11 +285,11 @@ object AppCallMissWatch {
         val age = wallNow - r.wallMs
         if (age > STALE_RECORD_MS || age < 0) {
             store.clear()
-            CallEndLog.record(context, "#469 a hand-off record older than 24 h (or from a clock that moved back) is cleared; no notice (stale)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.MISS_RECORD_STALE))
             return
         }
         if (atStart && callUp(context)) {
-            CallEndLog.record(context, "#469 a hand-off record from a process that is gone; a call is still up, so it is decided at its end")
+            CallEndLog.record(context, SafeLine.of(VoipLines.MISS_RECORD_GONE_PROCESS))
             return
         }
         val now = clock()
@@ -285,7 +297,7 @@ object AppCallMissWatch {
         // Another boot: its elapsed stamps cannot be compared, so none count, and its length is unknown (never "too short").
         val since = if (sameBoot) r.sinceElapsedMs else Long.MAX_VALUE - TOO_SHORT_MS
         val end = if (sameBoot) now else Long.MAX_VALUE
-        finish(context, since, end, reason = null, evidence = Evidence.INCOMPLETE, incomplete = RESTARTED)
+        finish(context, since, end, reason = null, evidence = Evidence.INCOMPLETE, incomplete = Incomplete.Restarted)
         store.clear()
     }
 
@@ -327,7 +339,7 @@ object AppCallMissWatch {
                 p.context
             }
         }
-        capped?.let { CallEndLog.record(it, "#469 the call-evidence reads stopped at their ${MAX_SAMPLING_MS / 3_600_000L} h cap (R3-L1)") }
+        capped?.let { CallEndLog.record(it, SafeLine.of(VoipLines.MISS_SAMPLING_CAP, Arg.count((MAX_SAMPLING_MS / 3_600_000L).toInt()))) }
         context ?: return
         val sources = readEvidence(context)
         val at = clock()
@@ -352,7 +364,7 @@ object AppCallMissWatch {
             old
         }
         if (dropped != null) {
-            CallEndLog.record(context, "#469 an earlier hand-off never saw its call's end; it is dropped undecided (a new hand-off began)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.MISS_EARLIER_NEVER_SAW_END))
         }
         return token
     }
@@ -371,7 +383,7 @@ object AppCallMissWatch {
                 forget(p.context, token)
                 return
             }
-            val now = if (outcome is AppCallHandOff.Outcome.NotProven) p.copy(reason = outcome.reason) else p
+            val now = if (outcome is AppCallHandOff.Outcome.NotProven) p.copy(reason = outcome.why) else p
             if (now.callEndedBefore) {
                 // R2-L1: its call ended before the hand-off began; no later call's IDLE may decide it.
                 pending = null
@@ -394,7 +406,7 @@ object AppCallMissWatch {
             }
         }
         noRepeat?.let {
-            CallEndLog.record(it, "#469 hand-off: no call-session owner to read the call evidence after the wait; the evidence is incomplete (told at the end)")
+            CallEndLog.record(it, SafeLine.of(VoipLines.MISS_NO_SESSION_OWNER))
         }
         endedBefore?.let {
             CallEndLog.record(it.context, line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason))
@@ -418,7 +430,7 @@ object AppCallMissWatch {
             }
         }
         if (dropped != null) {
-            CallEndLog.record(context, "#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.MISS_MARKER_DROPPED))
             forget(context, dropped.token)
         }
     }
@@ -455,12 +467,12 @@ object AppCallMissWatch {
             }
         }
         foreign?.let {
-            CallEndLog.record(context, "#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.MISS_MARKER_DROPPED))
             forget(context, it)
             return
         }
         if (waits) {
-            CallEndLog.record(context, "#469 call end: the app-call detector still holds the call; decided when it lets go")
+            CallEndLog.record(context, SafeLine.of(VoipLines.MISS_DETECTOR_HOLDS))
             return
         }
         due?.let { conclude(it, nowMs) }
@@ -484,7 +496,7 @@ object AppCallMissWatch {
         forget(p.context, p.token)
     }
 
-    private fun finish(context: Context, sinceMs: Long, endMs: Long, reason: String?, evidence: Evidence, incomplete: String?) {
+    private fun finish(context: Context, sinceMs: Long, endMs: Long, reason: AppCallHandOff.NotProvenWhy?, evidence: Evidence, incomplete: Incomplete?) {
         val settingsRecord = runCatching {
             val prefs = AppPreferences(context)
             AppCallHandOff.shouldHaveBeenRecorded(
@@ -496,29 +508,45 @@ object AppCallMissWatch {
         // Unreadable settings are not "the user said no": decided as if they record (checklist 1), and said so.
         val unreadable = settingsRecord.isFailure
         val d = decide(sinceMs, endMs, VoipArmState.marks(), settingsRecord.getOrDefault(true), evidence, incomplete)
-        val restarted = if (incomplete == RESTARTED && d.verdict != Verdict.TELL) " ($RESTARTED)" else ""
-        CallEndLog.record(context, line(d, reason) + restarted + if (unreadable) " (the settings could not be read; taken as recording)" else "")
+        val restarted = if (incomplete == Incomplete.Restarted && d.verdict != Verdict.TELL) VoipLines.MISS_RESTARTED_SUFFIX else CallLines.WORD_EMPTY
+        val unreadableSuffix = if (unreadable) VoipLines.MISS_SETTINGS_UNREADABLE_SUFFIX else CallLines.WORD_EMPTY
+        CallEndLog.record(context, SafeLine.of(VoipLines.MISS_FINISH, Arg.line(line(d, reason)), Arg.line(SafeLine.of(restarted)), Arg.line(SafeLine.of(unreadableSuffix))))
         if (d.verdict != Verdict.TELL) return
         runCatching { tell(context) }
-            .onFailure { CallEndLog.record(context, "#469 could not post the missed-app-call notice: ${CallEndLog.describe(it)}") }
+            .onFailure { CallEndLog.record(context, SafeLine.of(VoipLines.MISS_NOTICE_POST_FAILED, Arg.failure(it))) }
     }
 
-    private fun line(d: Decision, reason: String?): String = when (d.verdict) {
-        Verdict.TAKEN_LATE -> "#469 app-call recorder took the call after ${d.afterMs} ms; no notice"
-        Verdict.EXCLUDED_BY_RULE -> "#469 call end: the user's own rule kept this app call from being recorded (after ${d.afterMs} ms); logged only, no notice"
-        Verdict.SETTINGS_DO_NOT_RECORD -> "#469 call end: the user's settings do not record this app call; no notice"
-        Verdict.RECEIVER_TOLD -> "#469 call end: the app-call path reported this call itself (after ${d.afterMs} ms); no second notice"
-        Verdict.TOO_SHORT -> "#469 call end: the call ended ${d.afterMs} ms after the hand-off began, under ${TOO_SHORT_MS} ms; no notice"
-        Verdict.ENDED_BEFORE_HAND_OFF -> "#469 call end: the call had already ended when the hand-off began (${reason ?: "no reason yet"}); no notice"
-        Verdict.NO_CALL_EVIDENCE -> "#469 no notice: unanswered (no call capture seen)"
-        Verdict.TELL -> if (d.incomplete == RESTARTED) {
-            "#469 notice: $RESTARTED; the hand-off's outcome was lost with that process"
-        } else if (d.evidence == Evidence.INCOMPLETE) {
-            "#469 notice: evidence incomplete (${d.incomplete}); no app-call recorder took this call (${reason ?: "the hand-off had not finished"})"
-        } else {
-            "#469 call end: no app-call recorder took this call (${reason ?: "the hand-off had not finished"}); the user is told (" +
-                (if (d.evidence == Evidence.SEEN) "call capture seen" else "evidence unreadable") + ")"
+    private fun line(d: Decision, reason: AppCallHandOff.NotProvenWhy?): SafeLine {
+        fun ms(v: Long?): Arg = v?.let { Arg.ms(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_NULL))
+        val why = Arg.line(SafeLine.of(reason?.let { AppCallHandOff.whyTemplate(it) } ?: VoipLines.MISS_WORD_NOT_FINISHED))
+        return when (d.verdict) {
+            Verdict.TAKEN_LATE -> SafeLine.of(VoipLines.MISS_TAKEN_LATE, ms(d.afterMs))
+            Verdict.EXCLUDED_BY_RULE -> SafeLine.of(VoipLines.MISS_EXCLUDED_BY_RULE, ms(d.afterMs))
+            Verdict.SETTINGS_DO_NOT_RECORD -> SafeLine.of(VoipLines.MISS_SETTINGS_DO_NOT_RECORD)
+            Verdict.RECEIVER_TOLD -> SafeLine.of(VoipLines.MISS_RECEIVER_TOLD, ms(d.afterMs))
+            Verdict.TOO_SHORT -> SafeLine.of(VoipLines.MISS_TOO_SHORT, ms(d.afterMs), Arg.ms(TOO_SHORT_MS))
+            Verdict.ENDED_BEFORE_HAND_OFF -> SafeLine.of(
+                VoipLines.MISS_ENDED_BEFORE_HAND_OFF,
+                Arg.line(SafeLine.of(reason?.let { AppCallHandOff.whyTemplate(it) } ?: VoipLines.MISS_WORD_NO_REASON_YET)),
+            )
+            Verdict.NO_CALL_EVIDENCE -> SafeLine.of(VoipLines.MISS_NO_CALL_EVIDENCE)
+            Verdict.TELL -> when {
+                d.incomplete == Incomplete.Restarted -> SafeLine.of(VoipLines.MISS_TELL_RESTARTED, Arg.line(SafeLine.of(VoipLines.MISS_WORD_RESTARTED)))
+                d.evidence == Evidence.INCOMPLETE -> SafeLine.of(VoipLines.MISS_TELL_INCOMPLETE, Arg.line(incompleteWord(d.incomplete)), why)
+                else -> SafeLine.of(
+                    VoipLines.MISS_TELL, why,
+                    Arg.line(SafeLine.of(if (d.evidence == Evidence.SEEN) VoipLines.MISS_WORD_CAPTURE_SEEN else VoipLines.MISS_WORD_EVIDENCE_UNREADABLE)),
+                )
+            }
         }
+    }
+
+    /** The hole's words. A null hole on an INCOMPLETE verdict cannot happen (summary sets both), and reads as "null" as it always did. */
+    private fun incompleteWord(incomplete: Incomplete?): SafeLine = when (incomplete) {
+        Incomplete.NoReader -> SafeLine.of(VoipLines.MISS_WORD_NO_READER)
+        is Incomplete.Gap -> SafeLine.of(VoipLines.MISS_WORD_GAP, Arg.ms(incomplete.ms))
+        Incomplete.Restarted -> SafeLine.of(VoipLines.MISS_WORD_RESTARTED)
+        null -> SafeLine.of(CallLines.WORD_NULL)
     }
 
     /** Test hook: no marker, the real notice. */

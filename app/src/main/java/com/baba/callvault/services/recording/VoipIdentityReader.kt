@@ -21,6 +21,8 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.services.recording.CallAppIdentity.UidApp
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * One identity read of the app call in progress (G03-A, BabApps #450 / #433 §2.2, §2.5): the recorder's candidates, the
@@ -64,7 +66,7 @@ internal object VoipIdentityReader {
         val pm = context.packageManager
         val onMain = isMainThreadForTest?.invoke() ?: (Looper.myLooper() == Looper.getMainLooper())
         if (onMain) {
-            CallEndLog.record(context, "app call identity: a read was asked for on the main thread; refused, treated as unknown (recorded)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.IDR_MAIN_THREAD_REFUSED))
             return decide(null, pm, excluded)
         }
         if (service == null) return decide(null, pm, excluded)
@@ -83,7 +85,7 @@ internal object VoipIdentityReader {
             else -> gate.merge(raw)
         }
         if (parsed.telFormatMismatch && telFormatLogged.compareAndSet(false, true)) {
-            CallEndLog.record(context, "tel: dump format not recognised; Telecom is read as unread (it can only remove a skip)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.IDR_TEL_FORMAT_NOT_RECOGNISED))
         }
         return CallAppIdentity.decide(parsed, { uid -> uidApp(pm, uid) }, excluded)
     }
