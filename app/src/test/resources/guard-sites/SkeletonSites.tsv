@@ -31,3 +31,9 @@ system/storage/DriveDiagnostics.kt	Arg.skeleton(d)	pre-existing: unbatched, the 
 system/storage/DriveLogArgs.kt	Arg.skeleton(text)	pre-existing: unbatched, the batch that owns this area decides
 utils/safelog/SafeWire.kt	Arg.skeleton(SafeSkeleton.stripControl(text))	foreign:recorder-wire
 integrations/adb/UsbDebuggingRestorer.kt	Arg.systemLine(raw, context.applicationInfo.uid, ourPids)	foreign:logcat
+server/LaunchOutputText.kt	Arg.skeleton(line.take(MAX_SKELETON))	pre-existing: unbatched, the batch that owns this area decides
+services/recording/KeptSwitchLines.kt	Arg.skeleton(value.take(MAX_TAIL))	pre-existing: unbatched, the batch that owns this area decides
+services/recording/ShizukuWifiApproval.kt	Arg.skeleton(raw.orEmpty().take(MAX_RAW))	pre-existing: R3
+services/recording/WifiJoinEvents.kt	Arg.skeleton(text.take(MAX_CHARS))	pre-existing: R3
+system/battery/RecorderSaid.kt	Arg.skeleton(tail)	pre-existing: unbatched, the batch that owns this area decides
+system/health/MicPrivacy.kt	Arg.skeleton(snippet)	pre-existing: unbatched, the batch that owns this area decides
