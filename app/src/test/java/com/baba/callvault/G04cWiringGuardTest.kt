@@ -31,14 +31,12 @@ class G04cWiringGuardTest {
         assertTrue("a failed approval returns before the release", b.indexOf("return false", ok) in ok until release)
     }
 
-    @Test fun `N2-102 Home never shows PAIRING_LOST over a connected recorder`() {
+    @Test fun `N2-102 Home passes the live recorder state into the PAIRING_LOST rule`() {
+        // The rule itself is run by HomePairingLossRuleTest; this only pins that the real site feeds it the live binder state.
         val src = text("ui/viewmodels/HomeViewModel.kt")
-        val at = src.indexOf("HomeStatus.PAIRING_LOST else base")
-        assertTrue("guard line missing", at >= 0)
-        val window = src.substring(maxOf(0, at - 400), at)
-        val connected = window.indexOf("!RecorderConnection.isConnected")
-        val lost = window.indexOf("PairingLoss.isLost")
-        assertTrue("PAIRING_LOST must require a recorder that is not connected", connected in 0 until lost)
+        val at = src.indexOf("return withPairingLoss(")
+        assertTrue("call site missing", at >= 0)
+        assertTrue("recorderConnected must be RecorderConnection.isConnected", src.substring(at, src.indexOf("\n        )", at)).contains("recorderConnected = RecorderConnection.isConnected"))
     }
 
     @Test fun `N2-070 every outcome has its own notice with Try again`() {

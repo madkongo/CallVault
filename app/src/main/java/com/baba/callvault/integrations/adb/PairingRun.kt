@@ -13,9 +13,15 @@ import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * One pairing handshake under a deadline (N2-035). The handshake runs on a daemon worker; when it does not answer within
- * [budgetMs] the caller is released with [Result.TimedOut] and the worker is interrupted and left to end on its own socket timeout.
- * What a late answer would have said is never used. The handshake runs on a manager of its own ([AdbConnectionManager.forPairing]), so
- * an abandoned worker holds no lock that a connect waits for.
+ * [budgetMs] the caller is released with [Result.TimedOut] and the worker is interrupted. The library's pairing socket has no connect
+ * or read timeout and is private, and an interrupt does not wake a blocking socket read, so a hung worker can NOT be ended from here:
+ * it is abandoned and leaks its thread and socket until the process dies. What a late answer would have said is never used. The
+ * handshake runs on a manager of its own ([AdbConnectionManager.forPairing]), so an abandoned worker holds no lock that a connect
+ * waits for.
+ *
+ * An abandoned worker must not make pairing unavailable for the rest of the process: every run takes a slot of its own, so a later
+ * "Try again" starts a fresh handshake while an abandoned one still hangs. The leak is bounded by [MAX_ABANDONED]; past it a run is
+ * [Result.Busy] (and the notice says to try again after closing the app).
  */
 object PairingRun {
 
@@ -30,18 +36,26 @@ object PairingRun {
         object Busy : Result()
     }
 
-    /** Longest the user waits for one handshake. The library's own socket timeout is longer. */
+    /** Longest the user waits for one handshake. */
     const val PAIR_BUDGET_MS = 20_000L
 
-    /** Runs [pair] through [BoundedCall] (one in flight, a daemon worker, interrupted when the budget passes). */
-    fun run(budgetMs: Long, log: (SafeLine) -> Unit = {}, pair: () -> Boolean): Result =
-        when (val r = BoundedCall.run(BoundedName.PAIR_HANDSHAKE, budgetMs, log = log) { pair() }) {
+    /** Most handshakes that may be hung and abandoned at once; the next run is [Result.Busy]. Bounds the leaked threads and sockets. */
+    const val MAX_ABANDONED = 3
+
+    private val runCounter = java.util.concurrent.atomic.AtomicLong()
+
+    /** Runs [pair] through [BoundedCall] (a daemon worker in a slot of its own, interrupted when the budget passes). */
+    fun run(budgetMs: Long, log: (SafeLine) -> Unit = {}, pair: () -> Boolean): Result {
+        if (BoundedCall.runningCount(BoundedName.PAIR_HANDSHAKE) >= MAX_ABANDONED) return Result.Busy  // the service says it (PAIR_BUSY)
+        val slot = "run${runCounter.incrementAndGet()}"
+        return when (val r = BoundedCall.run(BoundedName.PAIR_HANDSHAKE, budgetMs, log = log, slot = slot) { pair() }) {
             is BoundedResult.Done -> if (r.value) Result.Paired else Result.Rejected
             is BoundedResult.Threw -> Result.Threw(r.error)
             BoundedResult.TimedOut -> Result.TimedOut
             BoundedResult.Busy -> Result.Busy
             BoundedResult.NoValue -> Result.TimedOut
         }
+    }
 }
 
 /**

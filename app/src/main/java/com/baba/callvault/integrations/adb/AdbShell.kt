@@ -2322,21 +2322,34 @@ object AdbShell {
      * [RecoveryReleaseHold]. Every reading that says "hold" is a positive one; a thrown or unknown read falls to the ordinary release.
      */
     private fun releaseUnlessRecovering(context: Context, reason: String) {
-        val situation = runCatching {
-            val prefs = AppPreferences(context)
-            RecoveryReleaseHold.Situation(
-                builtInMode = !prefs.getPrivilegedMode().needsShizuku,
-                recorderUp = RecorderConnection.isConnected,
-                recordingOn = prefs.isCarrierRecordingEnabled() || prefs.isVoipRecordingEnabled(),
-                ownOnSwitch = WdLedger.of(context).mayReleaseOwnOn,
-                wifi = WifiState.of(context),
-            )
-        }.getOrNull()
-        if (situation != null && RecoveryReleaseHold.holds(situation)) {
+        if (holdsForRecovery(context)) {
             decision(context, "release", "held-recovery", SafeLine.of(AdbLines.EG_REL_HELD))
             return
         }
         releaseWirelessDebugging(context, reason)
+    }
+
+    /**
+     * Whether the end-of-use release is held back now (G04-C, #143): the [RecoveryReleaseHold.Situation] built from the prefs, the ledger,
+     * the recorder binder and the Wi-Fi reading. [recorderUp] and [wifi] are injectable so a test can drive every input.
+     * A read that throws gives `false` (the ordinary release).
+     */
+    internal fun holdsForRecovery(
+        context: Context,
+        recorderUp: Boolean = RecorderConnection.isConnected,
+        wifi: () -> WifiState = { WifiState.of(context) },
+    ): Boolean {
+        val situation = runCatching {
+            val prefs = AppPreferences(context)
+            RecoveryReleaseHold.Situation(
+                builtInMode = !prefs.getPrivilegedMode().needsShizuku,
+                recorderUp = recorderUp,
+                recordingOn = prefs.isCarrierRecordingEnabled() || prefs.isVoipRecordingEnabled(),
+                ownOnSwitch = WdLedger.of(context).mayReleaseOwnOn,
+                wifi = wifi(),
+            )
+        }.getOrNull()
+        return situation != null && RecoveryReleaseHold.holds(situation)
     }
 
     /**

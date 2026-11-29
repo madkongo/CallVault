@@ -60,17 +60,34 @@ class PairingRunTest {
         assertEquals(PairingRun.Result.TimedOut, result)
     }
 
+    /** A handshake stuck in a blocking socket read: the interrupt does not wake it, only [release] ends it. */
+    private fun stuck(release: java.util.concurrent.atomic.AtomicBoolean): () -> Boolean =
+        { while (!release.get()) { try { Thread.sleep(5) } catch (_: InterruptedException) { } }; true }
+
     @Test
-    fun `a second handshake while one is hung is not started`() {
-        // A handshake stuck in a socket read ignores the interrupt: it keeps its slot after the caller gave up.
+    fun `a try again after a hung handshake starts a fresh one`() {
+        // N2-035 (r1): the hung worker ignores the interrupt and keeps running; pairing must not stay unavailable for the process.
         val release = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
-            assertEquals(
-                PairingRun.Result.TimedOut,
-                PairingRun.run(50) { while (!release.get()) { try { Thread.sleep(5) } catch (_: InterruptedException) { } }; true },
-            )
-            assertEquals(PairingRun.Result.Busy, PairingRun.run(50) { true })
+            assertEquals(PairingRun.Result.TimedOut, PairingRun.run(50, pair = stuck(release)))
+            assertEquals(PairingRun.Result.Paired, PairingRun.run(1_000) { true })
+            assertEquals(PairingRun.Result.Rejected, PairingRun.run(1_000) { false })
+        } finally {
+            release.set(true)
+        }
+    }
+
+    @Test
+    fun `leaked handshakes are bounded, then a run is Busy until one ends`() {
+        val release = java.util.concurrent.atomic.AtomicBoolean(false)
+        try {
+            repeat(PairingRun.MAX_ABANDONED) { assertEquals(PairingRun.Result.TimedOut, PairingRun.run(30, pair = stuck(release))) }
+            assertEquals(PairingRun.Result.Busy, PairingRun.run(1_000) { true })
             assertEquals(PairingOutcome.DID_NOT_FINISH, PairingOutcome.of(PairingRun.Result.Busy))
+            release.set(true)
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (BoundedCall.runningCount(BoundedName.PAIR_HANDSHAKE) > 0 && System.nanoTime() < deadline) Thread.sleep(10)
+            assertEquals("once the hung ones end a run starts again", PairingRun.Result.Paired, PairingRun.run(1_000) { true })
         } finally {
             release.set(true)
         }

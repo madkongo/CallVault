@@ -1291,9 +1291,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val pairingDependent = base == HomeStatus.READY || base == HomeStatus.RECOVERY_STUCK ||
             base == HomeStatus.UPDATE_REGRANT_NEEDED
         // A recorder that is connected outranks a lost-pairing count: the pairing it came through works (G04-C, #399).
-        return if (pairingDependent && !RecorderConnection.isConnected && !AppPreferences(appContext).getPrivilegedMode().needsShizuku &&
-            PairingLoss.isLost(appContext)
-        ) HomeStatus.PAIRING_LOST else base
+        return withPairingLoss(
+            base = base,
+            pairingDependent = pairingDependent,
+            recorderConnected = RecorderConnection.isConnected,
+            shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku,
+            pairingLost = { PairingLoss.isLost(appContext) },
+        )
     }
 
     private fun baseStatus(): HomeStatus = when (SetupPrerequisites.missing(appContext)) {
@@ -1721,6 +1725,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
             ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF -> null
         }
+
+        /**
+         * PAIRING_LOST over [base] only for a pairing-dependent status, in built-in mode, with no recorder connected (G04-C, #399, N2-102):
+         * a connected recorder proves the pairing works. [pairingLost] is read last, so it is never read when an earlier input rules it out.
+         */
+        internal fun withPairingLoss(
+            base: HomeStatus,
+            pairingDependent: Boolean,
+            recorderConnected: Boolean,
+            shizukuMode: Boolean,
+            pairingLost: () -> Boolean,
+        ): HomeStatus =
+            if (pairingDependent && !recorderConnected && !shizukuMode && pairingLost()) HomeStatus.PAIRING_LOST else base
 
         /** How many call-log entries "All calls" reads: plenty for scrolling back weeks, bounded for a big log. */
         private const val CALL_HISTORY_LIMIT = 500
