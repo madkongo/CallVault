@@ -72,6 +72,16 @@ class BoundedCallTest {
     }
 
     @Test
+    fun `runningCount counts a name in every slot and no other name`() {
+        assertEquals(0, BoundedCall.runningCount(BoundedName.CAND_REFLECT))
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "c-1") { hang() }
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "c-2") { hang() }
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log) { hang() }
+        assertEquals(3, BoundedCall.runningCount(BoundedName.CAND_REFLECT))
+        assertEquals(0, BoundedCall.runningCount(BoundedName.WD_EVIDENCE))
+    }
+
+    @Test
     fun `a name is free again when its hung call ends, and other names are never held`() {
         BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "t-free") { hang() }
         assertEquals(BoundedResult.Done(1), BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-other") { 1 })
