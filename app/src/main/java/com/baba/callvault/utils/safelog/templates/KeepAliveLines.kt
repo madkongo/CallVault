@@ -147,6 +147,12 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     KS_UNMAPPED("approval outcome {} has no line written for it yet"),
     DN_RESTART_STOPPED("keep-alive: Restart now tapped while recording is stopped by the user; not kept running"),
     DN_RESTART_STARTED("keep-alive started from the down notice"),
+    RD_SHOWN("recorder-down alert SHOWN cause={} shizukuMode={} downFor={}s ticks={} posted={}"),
+    RD_CLEARED_SWITCHED_OFF("recorder-down alert CLEARED reason=recording switched off"),
+    RD_CLEARED_READY("recorder-down alert CLEARED reason=recorder ready again"),
+    RD_STOP_DESTROYED("service destroyed"),
+    RD_STOP_SHIZUKU("stood down for Shizuku mode"),
+    RD_CLEARED_STOPPING("recorder-down alert CLEARED reason=keep-alive stopping ({})"),
     ;
     override val area get() = "KEEP_ALIVE"
 }

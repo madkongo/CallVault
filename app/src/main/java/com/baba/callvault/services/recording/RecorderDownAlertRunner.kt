@@ -8,7 +8,9 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines as K
 
 /**
  * Drives [RecorderDownAlertPolicy] for the keep-alive service (review R1): reads the clock and the master switch,
@@ -17,7 +19,7 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
  * Every Android dependency is passed in so the wiring is tested at a desk. Not thread-safe: the service calls it
  * from its watchdog thread only.
  */
-class RecorderDownAlertRunner @LegacyAlwaysOnLine constructor(
+class RecorderDownAlertRunner(
     private val isSwitchedOff: () -> Boolean,
     private val nowMs: () -> Long,
     /** Names the cause and its reason sentence; asked only when an alert is about to be posted. */
@@ -25,10 +27,16 @@ class RecorderDownAlertRunner @LegacyAlwaysOnLine constructor(
     /** Posts the alert with the reason sentence; returns whether it was actually shown. */
     private val post: (reason: String) -> Boolean,
     private val clear: () -> Unit,
-    private val alwaysOnLog: (String) -> Unit,
+    private val alwaysOnLog: (SafeLine) -> Unit,
 ) {
-    /** [name] goes to the log; [reason] is the localized sentence the user reads. */
-    data class Cause(val name: String, val reason: String, val shizukuMode: Boolean)
+    /** [notice] goes to the log (as its name); [reason] is the localized sentence the user reads. */
+    data class Cause(val notice: ReadinessNotice, val reason: String, val shizukuMode: Boolean)
+
+    /** Why the keep-alive is ending; [word] prints the text the line has always carried. */
+    enum class StopCause(val word: K) {
+        SERVICE_DESTROYED(K.RD_STOP_DESTROYED),
+        STOOD_DOWN_FOR_SHIZUKU(K.RD_STOP_SHIZUKU),
+    }
 
     var state = RecorderDownAlertPolicy.State()
         private set
@@ -49,14 +57,15 @@ class RecorderDownAlertRunner @LegacyAlwaysOnLine constructor(
                 val shown = post(cause.reason)
                 val downForS = (now - (step.state.downSinceMs ?: now)) / 1000
                 alwaysOnLog(
-                    "recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " +
-                        "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown",
+                    SafeLine.of(
+                        K.RD_SHOWN, Arg.code(cause.notice), Arg.flag(cause.shizukuMode), Arg.seconds(downForS),
+                        Arg.count(step.state.downTicks), Arg.flag(shown),
+                    ),
                 )
             }
             RecorderDownAlertPolicy.Action.CLEAR -> {
                 clear()
-                val why = if (switchedOff && !alive) "recording switched off" else "recorder ready again"
-                alwaysOnLog("recorder-down alert CLEARED reason=$why")
+                alwaysOnLog(SafeLine.of(if (switchedOff && !alive) K.RD_CLEARED_SWITCHED_OFF else K.RD_CLEARED_READY))
             }
         }
     }
@@ -65,13 +74,12 @@ class RecorderDownAlertRunner @LegacyAlwaysOnLine constructor(
      * The keep-alive is ending (destroyed): its alert has no one left to clear it,
      * so take it down now. A no-op when none is up.
      */
-    @LegacyAlwaysOnLine
-    fun onServiceStopping(why: String) {
+    fun onServiceStopping(why: StopCause) {
         val wasAlerted = state.alerted
         state = RecorderDownAlertPolicy.State()
         if (wasAlerted) RecorderDownState.alerted = false
         if (!wasAlerted) return
         clear()
-        alwaysOnLog("recorder-down alert CLEARED reason=keep-alive stopping ($why)")
+        alwaysOnLog(SafeLine.of(K.RD_CLEARED_STOPPING, Arg.line(SafeLine.of(why.word))))
     }
 }

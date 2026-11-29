@@ -351,7 +351,7 @@ class DaemonKeepAliveService : Service() {
             val notice = ReadinessNoticeText.current(this, ready = false)
             val reason = LocalizedContext.of(this).getString(ReadinessNoticeText.downTextNow(this, notice))
             RecorderDownAlertRunner.Cause(
-                notice.name, reason,
+                notice, reason,
                 shizukuMode = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
             )
         },
@@ -1932,7 +1932,7 @@ class DaemonKeepAliveService : Service() {
         // Only our own handler is cleared: a newer instance may already have set its own.
         if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null
         // Nobody else clears the alert once this service is gone (review R1 follow-up).
-        runCatching { downAlert.onServiceStopping("service destroyed") }
+        runCatching { downAlert.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED) }
         AppPauseWatch.stop()
         unregisterAdbWatchers()
         serviceDestroyed = true
