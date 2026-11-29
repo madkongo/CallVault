@@ -51,14 +51,17 @@ class ModeSwitchTypedLinesTest {
     }
 
     @Test
-    fun `a typed bounded call says the same words as the String form`() {
+    fun `a typed bounded call says a hung and a busy line with the old words`() {
         BoundedCall.forgetForTest()
         val typed = mutableListOf<String>()
         val text = mutableListOf<String>()
         val release = java.util.concurrent.CountDownLatch(1)
-        BoundedCall.run<String>(BoundedName.SHUTDOWN_WD, 100, { typed += it.render() }) { release.await(); "late" }
+        BoundedCall.run<String>(BoundedName.SHUTDOWN_WD, 100, { typed += it.render() }) {
+            while (release.count > 0) { try { release.await(20, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { } }
+            "late"
+        }
         BoundedCall.run<String>(BoundedName.SHUTDOWN_WD, 100, { text += it.render() }) { "never runs" }
-        assertTrue(typed.toString(), "cv-shutdown-wd did not finish in 100 ms; gave up (the work may be hung)" in typed)
+        assertEquals(listOf("cv-shutdown-wd did not finish in 100 ms; gave up (the work may be hung)"), typed)
         assertEquals(listOf("cv-shutdown-wd: the previous call is still running; this one was not started"), text)
         release.countDown()
         BoundedCall.forgetForTest()
