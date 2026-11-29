@@ -164,6 +164,22 @@ class ShizukuVersionSpareTest {
     }
 
     @Test
+    fun `a call's spare stands while another thread's bring-up throws, and while one gets no lock`() {
+        callUp(true)
+        assertFalse(RecorderBackend.ensureRunning(app))
+        assertTrue(RecorderBackend.recordingDaemonSpared(app))
+
+        // An unrelated caller (the keep-alive rewarm) brings up on its own thread and throws, between the call's bring-up and its read.
+        callUp(false)
+        every { ShizukuBackend.start() } throws IllegalStateException("edge failed")
+        val other = Thread { runCatching { RecorderBackend.ensureRunning(app) } }
+        other.start(); other.join()
+
+        assertTrue("another caller's throw must not undo this call's spare (a second voice capture drops the user's side)",
+            RecorderBackend.recordingDaemonSpared(app))
+    }
+
+    @Test
     fun `a spared run followed by a bring-up that throws is not spared`() {
         callUp(true)
         assertFalse(RecorderBackend.ensureRunning(app))

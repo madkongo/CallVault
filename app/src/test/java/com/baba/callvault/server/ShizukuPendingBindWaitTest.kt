@@ -143,6 +143,7 @@ class ShizukuPendingBindWaitTest {
         try {
             val ready = BringUpDeadline.withStop({ true }) { RecorderBackend.ensureRunning(app, shizukuBindWaitMs = 300) }
             assertEquals(false, ready)
+            assertEquals("a STOP-ended lock wait has its own word, not the timeout's", "STOPPED_BY_CALL", RecorderBackend.lastShizukuBind?.code)
         } finally {
             release.countDown(); holder.join(); RecorderBackend.shizukuLockWaitMs = 40_000L
         }

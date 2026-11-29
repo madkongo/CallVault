@@ -267,6 +267,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     SB_DIED("Shizuku died; dropping the stale recorder binding"),
     SB_UNBIND_FAILED("unbindUserService failed: {}"),
     RB_LOCK_GAVE_UP("Gave up on {}: another recorder start was still running after {}ms"),
+    RB_LOCK_STOPPED_BY_CALL("Stopped waiting on {}: the call it was for ended after {}ms, while another recorder start still held the lock"),
     RB_LOCK_RETIRE("retiring the Shizuku recorder"),
     RB_LOCK_CHECK_APK("checking the Shizuku recorder's APK"),
     RB_LOCK_RETIRE_FOR_SWITCH("retiring the Shizuku recorder for a switch"),
