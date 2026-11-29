@@ -11,7 +11,6 @@ main/services/call/CallSessionManager.kt
 main/services/recording/AudioRecordingEngine.kt
 main/services/recording/DaemonKeepAliveService.kt
 main/services/recording/MicOpAutoHeal.kt
-main/services/recording/OrphanRecorderSession.kt
 main/services/recording/RecordingForegroundService.kt
 main/services/recording/VoipIdentityReader.kt
 main/services/recording/VoipIgnoredCallers.kt
