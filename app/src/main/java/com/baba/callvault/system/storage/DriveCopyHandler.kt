@@ -77,7 +77,8 @@ object DriveCopyHandler {
         }
         if (folder == null) return fail("the request carried no folder", SafeLine.of(DriveLines.LIST_WHY_NO_FOLDER))
         if (TEST_FORCE_LIST_FAILURE) return fail("TEST HOOK: forced list failure in the copier process", SafeLine.of(DriveLines.LIST_WHY_TEST_HOOK))
-        SafHelper.folderProblem(context, folder)?.let { return fail("folder not usable: $it", SafeLine.of(DriveLines.LIST_WHY_FOLDER_UNUSABLE, DriveLogArgs.folderProblem(it))) }
+        // Typed: the four sentences as words, a failure as Arg.failure; our own failure text never goes through a skeleton (R2 H1).
+        SafHelper.folderProblemLine(context, folder)?.let { return fail("folder not usable: ${it.render()}", SafeLine.of(DriveLines.LIST_WHY_FOLDER_UNUSABLE, Arg.line(it))) }
         return listFolderReply(context, folder) { log(SafeLine.of(DriveLines.HANDLER_LIST_OUTCOME_AFTER, Arg.line(it), Arg.ms(SystemClock.elapsedRealtime() - start))) }
     }
 

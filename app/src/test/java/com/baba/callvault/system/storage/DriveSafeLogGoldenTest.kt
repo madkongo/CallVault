@@ -164,7 +164,7 @@ class DriveSafeLogGoldenTest {
             "copier: LIST failed after 12ms: folder not usable: the folder is not writable",
             text(
                 DriveLines.HANDLER_LIST_FAILED_AFTER, Arg.ms(12),
-                Arg.line(SafeLine.of(DriveLines.LIST_WHY_FOLDER_UNUSABLE, DriveLogArgs.folderProblem("the folder is not writable"))),
+                Arg.line(SafeLine.of(DriveLines.LIST_WHY_FOLDER_UNUSABLE, Arg.line(SafeLine.of(DriveLines.FOLDER_PROBLEM_NOT_WRITABLE)))),
             ),
         )
         assertEquals(
