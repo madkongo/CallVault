@@ -1,17 +1,9 @@
 # G12-B2 guard 1 (BabApps #484): every Arg.skeleton( call in :app main. Columns: path, the call, reason (foreign:<source>; a site of our own text is typed, not listed). A ratchet: a batch deletes its rows; nothing is added.
 data/NewerDataWorkers.kt	Arg.skeleton(name)	foreign:worker-class-name
-integrations/adb/AdbSettingsWriter.kt	Arg.skeleton(answer)	foreign:recorder-setting-answer
 integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	foreign:shell-grant-output
 integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	foreign:shell-grant-output
-integrations/adb/AdbShell.kt	Arg.skeleton(why)	foreign:unlisted-call-block-reason
-integrations/adb/AdbWords.kt	Arg.skeleton(reason)	foreign:unlisted-revival-cause
-integrations/adb/AdbWords.kt	Arg.skeleton(segment)	foreign:unlisted-trail-sentence
-integrations/adb/AdbWords.kt	Arg.skeleton(segment.removePrefix(lead))	foreign:unlisted-trail-sentence
-integrations/adb/AdbWords.kt	Arg.skeleton(text)	foreign:unlisted-adb-text
-integrations/adb/AdbWords.kt	Arg.skeleton(text)	foreign:unlisted-adb-text
-integrations/adb/AdbWords.kt	Arg.skeleton(what)	foreign:unlisted-read-name
-services/recording/CallAppIdentity.kt	Arg.skeleton(source)	foreign:unlisted-audio-source
-services/recording/CallAppIdentity.kt	Arg.skeleton(why)	foreign:unlisted-identity-reason
+integrations/adb/AdbWords.kt	Arg.skeleton(segment.removePrefix(lead))	foreign:android-write-refusal-message
+integrations/adb/AdbWords.kt	Arg.skeleton(text)	foreign:shizuku-failure-message
 services/recording/RecorderHealthText.kt	Arg.skeleton(cap(text))	foreign:recorder-health-text
 services/recording/VoipEndProbe.kt	Arg.skeleton(kind)	foreign:player-kind-text
 services/recording/VoipStartEffects.kt	Arg.skeleton(read.summary)	foreign:identity-summary-text
@@ -21,8 +13,6 @@ utils/safelog/SafeWire.kt	Arg.skeleton(SafeSkeleton.stripControl(text))	foreign:
 integrations/adb/UsbDebuggingRestorer.kt	Arg.systemLine(raw, context.applicationInfo.uid, ourPids)	foreign:logcat
 server/LaunchOutputText.kt	Arg.skeleton(line.take(MAX_SKELETON))	foreign:launch-shell-output
 services/recording/KeptSwitchLines.kt	Arg.skeleton(value.take(MAX_TAIL))	foreign:exception-tail
-services/recording/ShizukuWifiApproval.kt	Arg.skeleton(raw.orEmpty().take(MAX_RAW))	foreign:recorder-wifi-answer
-services/recording/WifiJoinEvents.kt	Arg.skeleton(text.take(MAX_CHARS))	foreign:recorder-wifi-event
 system/battery/RecorderSaid.kt	Arg.skeleton(tail)	foreign:shell-output
 system/health/MicPrivacy.kt	Arg.skeleton(snippet)	foreign:shell-output
 data/DataReasonArg.kt	Arg.skeleton(reason)	foreign:exception-class-name

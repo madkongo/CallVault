@@ -148,7 +148,7 @@ internal object CallAppIdentity {
             "ECHO_REFERENCE" -> SafeLine.of(VoipLines.ID_SRC_ECHO_REFERENCE)
             "HOTWORD" -> SafeLine.of(VoipLines.ID_SRC_HOTWORD)
             else -> source.removePrefix("S").toIntOrNull()?.let { SafeLine.of(VoipLines.ID_SRC_OTHER, Arg.status(it)) }
-                ?: SafeLine.of(VoipLines.ID_SRC_SKELETON, Arg.skeleton(source))
+                ?: SafeLine.of(VoipLines.ID_UNLISTED, Arg.key(source), Arg.count(source.length))
         },
     )
 
@@ -181,7 +181,7 @@ internal object CallAppIdentity {
         "play" -> SafeLine.of(VoipLines.ID_WHY_PLAY)
         "mode" -> SafeLine.of(VoipLines.ID_WHY_MODE)
         "tel" -> SafeLine.of(VoipLines.ID_WHY_TEL)
-        else -> SafeLine.of(VoipLines.ID_SRC_SKELETON, Arg.skeleton(why))
+        else -> SafeLine.of(VoipLines.ID_UNLISTED, Arg.key(why), Arg.count(why.length))
     }
 
     private fun capText(c: CallCandidatesAnswer.Parsed, caps: List<Pair<App, CallCandidatesAnswer.Cap>>): String = when (c.capState) {

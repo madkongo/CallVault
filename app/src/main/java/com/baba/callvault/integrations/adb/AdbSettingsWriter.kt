@@ -16,6 +16,7 @@ import com.baba.callvault.BuildConfig
 import com.baba.callvault.server.DebuggingSettingWrite
 import io.github.muntashirakon.adb.AdbStream
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.system.battery.RecorderSaid
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
@@ -358,7 +359,7 @@ object AdbSettingsWriter {
                 recorder.setDebuggingSetting(key, value)
             }
             val answer = (outcome as? BoundedResult.Done)?.value
-            recorderSaid = if (answer != null) SafeLine.of(AdbLines.ASW_BOUNDED, Arg.skeleton(answer)) else SafeLine.of(
+            recorderSaid = if (answer != null) SafeLine.of(AdbLines.ASW_BOUNDED, Arg.line(RecorderSaid.line(answer, ""))) else SafeLine.of(
                 AdbLines.ASW_NO_ANSWER, Arg.cls(outcome::class),
                 (outcome as? BoundedResult.Threw)?.error?.let { Arg.line(SafeLine.of(AdbLines.ASW_NO_ANSWER_THREW, Arg.failure(it))) } ?: AdbWords.word(AdbLines.WORD_EMPTY),
             )

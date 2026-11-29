@@ -72,7 +72,7 @@ class ShizukuWifiApproval(
                 }
             val answer = KeptSwitchResult.decode(raw)
             if (answer == null) {
-                log(warn = true, SafeLine.of(KeepAliveLines.WA_FAILED_NO_ANSWER, Arg.skeleton(raw.orEmpty().take(MAX_RAW))))
+                log(warn = true, SafeLine.of(KeepAliveLines.WA_FAILED_NO_ANSWER, Arg.key(raw.orEmpty()), Arg.count(raw.orEmpty().length)))
                 return Result(decision, recorder = null)
             }
             if (answer.outcome.trusted) prefs.addApprovedAccessPointKey(answer.bssidKey, clock())
@@ -105,7 +105,6 @@ class ShizukuWifiApproval(
 
     companion object {
         private const val TAG = "CV:WifiApproveShizuku"
-        private const val MAX_RAW = 60
 
         /** Process-wide: each join builds its own instance, and two must not ask the recorder at once. */
         private val running = AtomicBoolean(false)

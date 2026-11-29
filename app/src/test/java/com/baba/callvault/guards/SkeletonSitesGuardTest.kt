@@ -16,7 +16,7 @@ class SkeletonSitesGuardTest {
 
     companion object {
         /** The rows of SkeletonSites.tsv today. Only ever lowered. */
-        const val CEILING = 27
+        const val CEILING = 17
 
         private val CALL = Regex("""\bArg\.(?:skeleton|systemLine)\s*\(""")
         private val REASON = Regex("""foreign:[a-z][a-z0-9-]*""")

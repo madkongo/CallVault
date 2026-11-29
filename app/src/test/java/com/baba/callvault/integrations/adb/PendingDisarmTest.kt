@@ -66,7 +66,7 @@ class PendingDisarmTest {
     private fun run(
         store: PendingDisarmStore, callUp: Boolean = false, optInOn: Boolean = false, listenerOpen: Boolean = true,
         screenOff: Boolean = true, since: Long? = null,
-        disarm: (() -> String?) -> Boolean = { true }, veto: () -> String? = { null },
+        disarm: (() -> CallBlock?) -> Boolean = { true }, veto: () -> CallBlock? = { null },
         afterClose: () -> Unit = { }, log: (SafeLine) -> Unit = { },
     ) = OfflineRecording.runPendingDisarm(store, callUp, optInOn, listenerOpen, screenOff, since, disarm, veto, afterClose, log)
 
@@ -121,9 +121,9 @@ class PendingDisarmTest {
     @Test
     fun `the veto is handed to the close so it is asked right before usb is sent`() {
         val store = PendingDisarmStore(app).also { it.set() }
-        var asked: (() -> String?)? = null
-        run(store, veto = { "a call started" }, disarm = { v -> asked = v; v() == null })
-        assertEquals("a call started", asked!!.invoke())
+        var asked: (() -> CallBlock?)? = null
+        run(store, veto = { CallBlock.CALL_UP }, disarm = { v -> asked = v; v() == null })
+        assertEquals(CallBlock.CALL_UP, asked!!.invoke())
         assertTrue("a vetoed close keeps the request", store.isPending)
         store.clear()
     }

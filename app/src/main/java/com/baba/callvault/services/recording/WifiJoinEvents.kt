@@ -16,7 +16,6 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.KeepAliveLines
-import com.baba.callvault.utils.safelog.templates.RecorderLines
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,8 +60,8 @@ object WifiJoinEvents {
     fun lineFor(event: WifiJoinEvent, nowMs: Long): SafeLine {
         val late = nowMs - event.atMs > LATE_MS
         val text = event.text.replace(NEWLINES, " ").take(MAX_PARSE_CHARS)
-        // The recorder's text is ours: parsed whole into its typed line (only an exception tail is cut); a text that fits no shape is a skeleton, never dropped.
-        val inner = Arg.line(KeptSwitchLines.parse(text) ?: SafeLine.of(RecorderLines.UNTRUSTED_TEXT, Arg.skeleton(text.take(MAX_CHARS))))
+        // The recorder's text is ours: parsed whole into its typed line (only an exception tail is cut); a text that fits no shape is told by its salted key and length, never dropped and never copied.
+        val inner = Arg.line(KeptSwitchLines.parse(text) ?: SafeLine.of(KeepAliveLines.WJE_UNLISTED, Arg.key(text), Arg.count(text.length)))
         if (!late) return SafeLine.of(KeepAliveLines.WJE_LINE, inner)
         val clock = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(event.atMs)).split(":").map { it.toIntOrNull() ?: 0 }
         return SafeLine.of(KeepAliveLines.WJE_LINE_LATE, inner, KeepAliveArgs.twoDigits(clock[0]), KeepAliveArgs.twoDigits(clock[1]), KeepAliveArgs.twoDigits(clock[2]))

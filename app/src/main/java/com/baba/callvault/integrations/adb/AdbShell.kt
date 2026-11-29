@@ -1445,7 +1445,7 @@ object AdbShell {
      * recording. Best-effort + bounded (adbd restarts on the request, so it can stall); if it can't run
      * now, the port simply closes on the next reboot. Call OFF the main thread.
      */
-    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = heavyAdbLock.withLockBlocking("closing the loopback listener") {
+    fun disarmLoopback(context: Context, mayProceed: () -> CallBlock? = { null }): Boolean = heavyAdbLock.withLockBlocking("closing the loopback listener") {
         // A listener another app armed (a Shizuku fork's TCP mode) is not ours to close: closing it restarts
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
@@ -1466,7 +1466,7 @@ object AdbShell {
         // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
         // while this waited for the connection must not lose its recorder (audit #15).
         mayProceed()?.let { why ->
-            val whyArg = Arg.skeleton(why)
+            val whyArg = Arg.line(SafeLine.of(why.word))
             SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NOT_CLOSING, whyArg))
             runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, whyArg)) }
             return@withLockBlocking false

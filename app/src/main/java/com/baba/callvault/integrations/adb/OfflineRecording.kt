@@ -129,7 +129,7 @@ object OfflineRecording {
     internal fun runPendingDisarm(
         store: PendingDisarmStore, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
         screenOff: Boolean, msSinceCallEnded: Long?,
-        disarm: (veto: () -> String?) -> Boolean, veto: () -> String?, afterClose: () -> Unit, log: (SafeLine) -> Unit,
+        disarm: (veto: () -> CallBlock?) -> Boolean, veto: () -> CallBlock?, afterClose: () -> Unit, log: (SafeLine) -> Unit,
     ): PendingDisarmPolicy.Action {
         // One at a time across the tick and the call-ended path: two closes would restart adbd twice.
         if (!pendingDisarmRunning.compareAndSet(false, true)) return PendingDisarmPolicy.Action.NONE
@@ -167,10 +167,10 @@ object OfflineRecording {
     private val transitionLock = java.util.concurrent.locks.ReentrantLock()
 
     /** Why the listener must not be closed right now: a recorded call, a call or ring, or a recording on the local fallback. */
-    private fun callBlockReason(context: Context): String? = when {
-        isRecordingLive() -> "a call is being recorded"
-        runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(false) -> "a call is up or ringing"
-        com.baba.callvault.services.recording.LocalFallbackLease.shared.active -> "a recording is running on the local ADB fallback"
+    private fun callBlockReason(context: Context): CallBlock? = when {
+        isRecordingLive() -> CallBlock.RECORDING_LIVE
+        runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(false) -> CallBlock.CALL_UP
+        com.baba.callvault.services.recording.LocalFallbackLease.shared.active -> CallBlock.LOCAL_FALLBACK
         else -> null
     }
 
