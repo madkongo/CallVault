@@ -19,8 +19,8 @@ import java.io.ByteArrayOutputStream
 /**
  * What the launching shell prints, read line by line (BabApps #484 SJ2 round 3, review R2-1). The launched process is OUR OWN recorder,
  * so its text is parsed, never skeletoned (FIXER-RULES, lesson 2026-11-29):
- * - `RecorderServer starting pid=N uid=N args=a,b` (RecorderServer.main's println): pid and uid typed; the arguments are an APK path, an
- *   authority and a nonce, so only their NUMBER is logged;
+ * - `RecorderServer starting pid=N uid=N args=a,b` (RecorderServer.main's println): pid and uid typed; the recorder prints only the NUMBER of its
+ *   arguments (an older one printed an APK path, an authority and a nonce, whose commas are counted);
  * - a stack trace: the exception line is its class from [ReportedFailureClasses] (the message is dropped), an `at` frame inside our package
  *   is our class and line, a frame outside it is counted, `... N more` is dropped;
  * - any other line is a skeleton of that ONE line, capped, numbered and counted.
@@ -100,7 +100,8 @@ internal class LaunchOutputReader {
         val pid = number(line.substring(STARTING_PID.length, uidAt)) ?: return null
         val uid = number(line.substring(uidAt + STARTING_UID.length, argsAt)) ?: return null
         val rest = line.substring(argsAt + STARTING_ARGS.length)
-        val args = if (rest.isEmpty()) 0 else rest.count { it == ',' } + 1
+        // Since F-end the recorder prints the NUMBER of its arguments (`args=3`); an older recorder still prints them joined by commas.
+        val args = rest.takeIf { it.length in 1..MAX_ARG_COUNT_DIGITS }?.toIntOrNull() ?: if (rest.isEmpty()) 0 else rest.count { it == ',' } + 1
         return SafeLine.of(SetupLines.LA_OUT_STARTING, Arg.pid(pid), Arg.uid(uid), Arg.count(args))
     }
 
@@ -183,6 +184,7 @@ internal class LaunchOutputReader {
         const val STARTING_PID = "RecorderServer starting pid="
         const val STARTING_UID = " uid="
         const val STARTING_ARGS = " args="
+        private const val MAX_ARG_COUNT_DIGITS = 2
         val MORE = Regex("""\.\.\. \d{1,6} (?:more|common frames omitted)""")
     }
 }

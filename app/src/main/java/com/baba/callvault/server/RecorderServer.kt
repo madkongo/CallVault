@@ -62,8 +62,8 @@ object RecorderServer {
 
         // Pre-detach logs: visible in the launching adb shell BEFORE the pipe closes; after detach
         // stdio is /dev/null. AppLogger.* still reaches logcat while WD is ON.
-        println("RecorderServer starting pid=$pid uid=$uid args=${args.joinToString(",")}")
-        AppLogger.i(TAG, "RecorderServer starting pid=$pid uid=$uid args=${args.joinToString(",")}")
+        println("RecorderServer starting pid=$pid uid=$uid args=${args.size}")
+        AppLogger.i(TAG, "RecorderServer starting pid=$pid uid=$uid args=${args.size}")
 
         if (args.isEmpty()) {
             AppLogger.e(TAG, "Expected at least 1 arg: <apkPath> [authority]")
