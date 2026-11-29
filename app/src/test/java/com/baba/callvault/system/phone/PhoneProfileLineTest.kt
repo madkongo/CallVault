@@ -111,8 +111,10 @@ class PhoneProfileLineTest {
 
     @Test
     fun aKnownAppIsNamedOnlyFromTheClosedTables() {
-        assertEquals("com.jemcik.jemrec", ArgText.pkg("com.jemcik.jemrec", "salt"))
-        assertTrue(ArgText.isValidOutput(ArgKind.PKG, "com.jemcik.jemrec"))
+        assertTrue(ArgText.pkg("com.jemcik.jemrec", "salt").startsWith("pkg:k:"))
+        assertEquals("com.jemcik.jemrec", ArgText.knownAppOrKey("com.jemcik.jemrec", "salt"))
+        assertTrue(ArgText.isValidOutput(ArgKind.KNOWNAPP, "com.jemcik.jemrec"))
+        assertFalse(ArgText.isValidOutput(ArgKind.PKG, "com.jemcik.jemrec"))
         assertTrue(ArgText.pkg("com.dana.private", "salt").startsWith("pkg:k:"))
         assertFalse(ArgText.isValidOutput(ArgKind.PKG, "com.dana.private"))
         assertEquals("<pkg>", ArgText.pkg("com.dana.private", ""))

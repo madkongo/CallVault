@@ -105,7 +105,7 @@ data class PhoneProfile(
         Arg.code(phoneCallsOn), Arg.code(appCallsOn), Arg.code(batteryExempt), Arg.code(backgroundRestricted),
         Arg.code(standbyBucket), Arg.code(hibernation), Arg.code(notificationsEnabled),
         Arg.count(blockedChannels.size), blockedKinds(), Arg.usbFunctions(usbDefault),
-        if (conflictingApps.isEmpty()) Arg.line(SafeLine.of(SystemLines.WORD_DASH)) else Arg.list(conflictingApps.map { Arg.pkg(it) }, ListSep.COMMA_TIGHT),
+        if (conflictingApps.isEmpty()) Arg.line(SafeLine.of(SystemLines.WORD_DASH)) else Arg.list(conflictingApps.map { Arg.knownAppOrKey(it) }, ListSep.COMMA_TIGHT),
     )
 
     /** The blocked channels that are ours, by closed word; `-` when none (a channel id this build does not know stays in the count only). */

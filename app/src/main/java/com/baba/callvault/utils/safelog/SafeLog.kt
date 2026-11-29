@@ -87,7 +87,7 @@ internal object TemplateText {
 /** The kinds of argument; the wire carries the name. */
 enum class ArgKind {
     COUNT, SEQ, MS, BYTES, SECONDS, PID, UID, PORT, ERRNO, STATUS, EPOCH, DEC, ID, FLAG, CODE, CLASS, FAIL, REC, HOST, SSID,
-    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST, DEVICE, ROM, DIGEST, APPVER,
+    KEY, PKG, MIME, LANG, SVC, USBFN, URI, PROC, THREAD, OURPROC, APK, REGION, SKEL, SYSLINE, LINE, LIST, DEVICE, ROM, DIGEST, APPVER, KNOWNAPP,
 }
 
 /** The separators a list may use: a fixed set, never caller text. */
@@ -179,6 +179,8 @@ class Arg private constructor(
         fun ssid(text: String?): Arg = Arg(ArgKind.SSID, ArgText.ssid(text))
         fun key(value: String): Arg = Arg(ArgKind.KEY, ArgText.key(value, LogSalt.current()))
         fun pkg(name: String): Arg = Arg(ArgKind.PKG, ArgText.pkg(name, LogSalt.current()))
+        /** The phone profile's conflicting app: its name from [com.baba.callvault.system.phone.KnownConflictingApps] (our fixed table), else the salted key [pkg] gives. Only PhoneProfile calls it. */
+        fun knownAppOrKey(name: String): Arg = Arg(ArgKind.KNOWNAPP, ArgText.knownAppOrKey(name, LogSalt.current()))
         fun mime(text: String): Arg = Arg(ArgKind.MIME, ArgText.mime(text))
         fun lang(text: String): Arg = Arg(ArgKind.LANG, ArgText.lang(text))
         fun svcState(text: String): Arg = Arg(ArgKind.SVC, ArgText.svcState(text))

@@ -88,14 +88,13 @@ internal object ArgText {
     val OUR_PACKAGES = setOf("com.baba.callvault", "com.baba.callvault.instrtest")
     private val ALWAYS_PACKAGES = setOf("android", "com.android.shell")
 
-    /** Our fixed tables: ours, the platform's, the calling apps the report names, and the apps [KnownConflictingApps] looks for. */
-    private fun isKnownPackage(name: String): Boolean =
-        name in OUR_PACKAGES || name in ALWAYS_PACKAGES || name in ReportPackages.KNOWN_CALLING_APPS || name in CONFLICTING_PACKAGES
-
     private val CONFLICTING_PACKAGES: Set<String> by lazy { KnownConflictingApps.entries.map { it.packageName }.toSet() }
 
+    /** The phone profile's app: its name when it is in [KnownConflictingApps] (our fixed table), else [pkg]'s own salted form. */
+    fun knownAppOrKey(name: String, salt: String): String = if (name in CONFLICTING_PACKAGES) name else pkg(name, salt)
+
     fun pkg(name: String, salt: String): String = when {
-        isKnownPackage(name) -> name
+        name in OUR_PACKAGES || name in ALWAYS_PACKAGES || name in ReportPackages.KNOWN_CALLING_APPS -> name
         salt.isBlank() -> "<pkg>"
         else -> "pkg:" + SaltedKey.render(name, salt)
     }
@@ -342,7 +341,8 @@ internal object ArgText {
         ArgKind.HOST -> text in HostClass.OUTPUTS
         ArgKind.SSID -> text == "[ssid]" || text == "(none)"
         ArgKind.KEY -> text == SaltedKey.NO_SALT || isSaltedKey(text)
-        ArgKind.PKG -> isKnownPackage(text) || text == "<pkg>" ||
+        ArgKind.KNOWNAPP -> text in CONFLICTING_PACKAGES || isValidOutput(ArgKind.PKG, text)
+        ArgKind.PKG -> text in OUR_PACKAGES || text in ALWAYS_PACKAGES || text in ReportPackages.KNOWN_CALLING_APPS || text == "<pkg>" ||
             (text.startsWith("pkg:") && isSaltedKey(text.removePrefix("pkg:")))
         ArgKind.MIME -> text in MIMES || otherOf("mime", text)
         ArgKind.LANG -> text in LANGS || otherOf("lang", text)
