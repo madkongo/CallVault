@@ -33,7 +33,7 @@ class StateQueueNeverDropsTest {
     fun `600 line posts plus one history write - the write lands, first`() {
         AlwaysOnWriter.holdForTest = true
         val sink = AlwaysOnWriter.Sink { _, line -> order += line }
-        repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, "line $it") }
+        repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, marker(it)) }
         AlwaysOnWriter.postState { order += "history write" }
         assertTrue(AlwaysOnWriter.flush())
         assertEquals(1, order.count { it == "history write" })

@@ -94,12 +94,12 @@ class CallStateDumpTest {
     @Test
     fun `the raw call-state text is logged as one short line so the next device run gives a verbatim fixture`() {
         assertEquals(
-            "mRingingCallState=0 mForegroundCallState=0 mBackgroundCallState=2",
-            CallHoldProbe.describeRaw(phone(0, 0, 2)),
+            "1 phone(s): fg=0 bg=2 ringing=0",
+            CallHoldProbe.describeRawLine(phone(0, 0, 2)).render(),
         )
-        assertEquals("unreadable", CallHoldProbe.describeRaw(null))
-        assertEquals("unreadable", CallHoldProbe.describeRaw("   "))
-        assertEquals(240, CallHoldProbe.describeRaw("x".repeat(1_000)).length)
+        assertEquals("unreadable", CallHoldProbe.describeRawLine(null).render())
+        assertEquals("unreadable", CallHoldProbe.describeRawLine("   ").render())
+        assertEquals("1000 chars, not in the format the parser reads", CallHoldProbe.describeRawLine("x".repeat(1_000)).render())
     }
 
     @Test

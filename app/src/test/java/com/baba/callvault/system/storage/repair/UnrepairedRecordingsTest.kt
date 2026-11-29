@@ -2,6 +2,7 @@ package com.baba.callvault.system.storage.repair
 
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.system.storage.StagingNote
+import com.baba.callvault.system.storage.TestWhy
 import com.baba.callvault.system.storage.WaitingNote
 import com.baba.callvault.system.storage.WaitingPolicy
 import com.baba.callvault.system.storage.WaitingRecordings
@@ -39,7 +40,7 @@ class UnrepairedRecordingsTest {
         kept(2, RepairState.UNVERIFIED, bytes = 700L * 1024 * 1024)
         assertTrue(WaitingRecordings.keptForUserBytes(app) > WaitingPolicy.CAP_BYTES)
         assertEquals(WaitingPolicy.Admission.OK, WaitingRecordings.admission(app))
-        val call = WaitingRecordings.create(app, null, "new.m4a", "audio/mp4a-latm", "folder missing", kind = "phone call")
+        val call = WaitingRecordings.create(app, null, "new.m4a", "audio/mp4a-latm", TestWhy.NO_FOLDER, kind = WaitingRecordings.Kind.PHONE_CALL)
         assertNotNull("the call is kept", call)
         call!!.descriptor?.close(); call.journalFd?.close()
     }

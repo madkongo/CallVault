@@ -56,9 +56,9 @@ class WriterRestartFlushTest {
     @Test
     fun `a task throwing an Error is caught and the thread goes on`() {
         val restartsBefore = AlwaysOnWriter.restartCount
-        AlwaysOnWriter.post(1L, { _, _ -> throw OutOfMemoryError("test") }, "bad")
-        AlwaysOnWriter.post(2L, sink, "after the bad one")
-        waitFor("the next line was written by the writer") { written.contains("after the bad one") }
+        AlwaysOnWriter.post(1L, { _, _ -> throw OutOfMemoryError("test") }, marker(1))
+        AlwaysOnWriter.post(2L, sink, marker(2))
+        waitFor("the next line was written by the writer") { written.contains("2") }
         assertEquals("no restart", restartsBefore, AlwaysOnWriter.restartCount)
     }
 
@@ -66,22 +66,22 @@ class WriterRestartFlushTest {
     fun `a killed writer thread is restarted by the next post, with a restart line first`() {
         val restartsBefore = AlwaysOnWriter.restartCount
         AlwaysOnWriter.killNextDrainForTest = true
-        AlwaysOnWriter.post(1L, sink, "queued at the death")
+        AlwaysOnWriter.post(1L, sink, marker(3))
         waitFor("a new writer thread started") { AlwaysOnWriter.restartCount > restartsBefore }
-        AlwaysOnWriter.post(2L, sink, "next post")
+        AlwaysOnWriter.post(2L, sink, marker(4))
         AlwaysOnWriter.flush()
         val restart = written.indexOfFirst { Regex("""^always-on writer restarted \(\d+ since start, cause WriterKilledForTest\)$""").matches(it) }
         assertTrue(written.toString(), restart >= 0)
-        assertTrue("the restart line comes first", restart < written.indexOf("queued at the death"))
-        assertTrue(written.contains("next post"))
+        assertTrue("the restart line comes first", restart < written.indexOf("3"))
+        assertTrue(written.contains("4"))
         // Round 2 (Kotlin LOW1): the death is in the always-on crash journal too.
-        UsbDebuggingEvents.record(app, "sets the writer's context")
+        UsbDebuggingEvents.record(app, marker(6))
         AlwaysOnWriter.flush()
         val before = AlwaysOnWriter.restartCount
         AlwaysOnWriter.killNextDrainForTest = true
         // A drain already under way may not see the flag; each post schedules the next one, which does.
         waitFor("replaced again") {
-            AlwaysOnWriter.post(3L, sink, "after a second death")
+            AlwaysOnWriter.post(3L, sink, marker(5))
             AlwaysOnWriter.restartCount > before
         }
         waitFor("the crash journal holds the writer's death") {
@@ -108,7 +108,7 @@ class WriterRestartFlushTest {
         }.apply { start() }
         held.await()
         AlwaysOnWriter.holdForTest = true
-        UsbDebuggingEvents.record(app, "queued behind a held lock")   // the main looper: posted
+        UsbDebuggingEvents.record(app, marker(54321))   // the main looper: posted
         val emptied = AlwaysOnWriter.flushSync(100)
         val returnedWhileHeld = holding.get()
         done.countDown()
@@ -116,16 +116,16 @@ class WriterRestartFlushTest {
         assertTrue("the flush did not wait past its deadline", returnedWhileHeld)
         assertTrue("the line is still queued, not lost", !emptied)
         AlwaysOnWriter.holdForTest = false
-        assertTrue(UsbDebuggingEvents.readForReport(app).orEmpty().contains("queued behind a held lock"))
+        assertTrue(UsbDebuggingEvents.readForReport(app).orEmpty().lines().any { it.endsWith(" 54321") })
     }
 
     @Test
     fun `lines posted on main just before a crash are in the file after the crash handler`() {
         AlwaysOnWriter.holdForTest = true   // the writer does not get to it: only the crash handler's flush can
-        AlwaysOnWriter.post(System.currentTimeMillis(), { at, line -> UsbDebuggingEvents.record(app, line, at) }, "call start line queued at the crash")
+        AlwaysOnWriter.post(System.currentTimeMillis(), { at, _ -> UsbDebuggingEvents.record(app, marker(70001), at) }, marker(70001))
         // The handler AppLogger.init installs, run as is; nothing is forwarded, so the test JVM lives on.
         AppLogger.handleUncaught(app, Thread.currentThread(), IllegalStateException("crash"), forward = null)
         val text = File(app.filesDir, "usb_debugging_events.txt").takeIf { it.exists() }?.readText().orEmpty()
-        assertTrue(text, text.contains("call start line queued at the crash"))
+        assertTrue(text, text.lines().any { it.endsWith(" 70001") })
     }
 }

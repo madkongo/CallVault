@@ -101,7 +101,7 @@ class WaitingNoteStoreTest {
     @Test
     fun `end at call end does no inline fsync`() {
         val f = waitingWithNote()
-        assertTrue(WaitingRecordings.end(context, f, "c.ogg", "audio/ogg", "phone call"))
+        assertTrue(WaitingRecordings.end(context, f, "c.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertNoInlineSyncButOneLater("end")
         assertKept(f, "repair", "publishing", "startedElapsed", "boot", "future", "voip")
     }
@@ -109,7 +109,7 @@ class WaitingNoteStoreTest {
     @Test
     fun `ready at call end does no inline fsync and keeps other components' keys`() {
         val f = waitingWithNote()
-        WaitingRecordings.ready(context, f, "audio/ogg", "phone call", WaitingNote.Extras(false, false, null))
+        WaitingRecordings.ready(context, f, "audio/ogg", WaitingRecordings.Kind.PHONE_CALL, WaitingNote.Extras(false, false, null))
         assertNoInlineSyncButOneLater("ready")
         assertKept(f, "repair", "publishing", "publishingUri", "startedElapsed", "boot", "future", "finished")
     }
@@ -117,7 +117,7 @@ class WaitingNoteStoreTest {
     @Test
     fun `finish from the mic heal does no inline fsync`() {
         val f = waitingWithNote()
-        assertTrue(WaitingRecordings.finish(context, f, "d.ogg", "audio/ogg", "phone call"))
+        assertTrue(WaitingRecordings.finish(context, f, "d.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertNoInlineSyncButOneLater("finish")
     }
 
@@ -141,10 +141,10 @@ class WaitingNoteStoreTest {
     @Test
     fun `adopt on the stop path is non-durable, adopt from a worker is durable`() {
         val a = stagedWithNote()
-        assertNotNull(WaitingRecordings.adopt(context, a, "s.ogg", "audio/ogg", "phone call", finished = false, durable = false))
+        assertNotNull(WaitingRecordings.adopt(context, a, "s.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL, finished = false, durable = false))
         assertEquals("stop path: no inline fsync", 0, inlineSyncs)
         val b = stagedWithNote()
-        val moved = WaitingRecordings.adopt(context, b, "w.ogg", "audio/ogg", "cut-off recording", finished = true, durable = true)
+        val moved = WaitingRecordings.adopt(context, b, "w.ogg", "audio/ogg", WaitingRecordings.Kind.CUT_OFF, finished = true, durable = true)
         assertNotNull(moved)
         assertTrue("the rescue's adopt is durable", inlineSyncs > 0)
         assertKept(moved!!, "repair", "publishing", "startedElapsed", "boot", "future")
@@ -164,7 +164,7 @@ class WaitingNoteStoreTest {
             deferred.forEach { it.second() }
             assertTrue(synced.any { it.name == staged.name + StagingNote.SUFFIX })
         }
-        val w = WaitingRecordings.create(context, null, "y.ogg", "audio/ogg", "test", "phone call")!!
+        val w = WaitingRecordings.create(context, null, "y.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!
         w.descriptor.close()
         assertEquals("WaitingRecordings.create: no inline fsync", 0, inlineSyncs)
         assertTrue(deferred.any { it.first >= NoteSync.START_DELAY_MS })

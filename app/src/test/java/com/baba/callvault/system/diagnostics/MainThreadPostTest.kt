@@ -71,16 +71,16 @@ class MainThreadPostTest {
         }.apply { start() }
         held.await()
 
-        CallEndLog.record(app, "main line from CallEndLog")
-        TransportTimeline.event(app, "main line from TransportTimeline")
-        UsbDebuggingEvents.record(app, "main line from UsbDebuggingEvents")
+        CallEndLog.record(app, marker(9101))
+        TransportTimeline.event(app, marker(9102))
+        UsbDebuggingEvents.record(app, marker(9103))
         val returnedWhileHeld = holding.get()
         mainDone.countDown()
         holder.join()
 
         assertTrue("no main-thread write waited on the always-on lock", returnedWhileHeld)
         val text = UsbDebuggingEvents.readForReport(app).orEmpty()
-        listOf("call: main line from CallEndLog", "event: main line from TransportTimeline", "main line from UsbDebuggingEvents")
+        listOf("call: 9101", "event: 9102", " 9103")
             .forEach { assertTrue("$it in $text", text.contains(it)) }
     }
 
@@ -88,13 +88,13 @@ class MainThreadPostTest {
     fun `a reader's flush never runs the trim - only cv-always-on does`() {
         file.writeText((1..3_000).joinToString("") { "2026-11-20 10:00:00.000 old line $it ${"x".repeat(80)}\n" })
         AlwaysOnWriter.holdForTest = true   // the trim is queued, and only a flush could reach it now
-        Thread { UsbDebuggingEvents.record(app, "over the cap") }.apply { start() }.join()
+        Thread { UsbDebuggingEvents.record(app, marker(9104)) }.apply { start() }.join()
         UsbDebuggingEvents.readForReport(app)
         AlwaysOnWriter.flushSync()
         assertTrue("no trim on the reader's or the crash flush's thread", AlwaysOnFile.lastTrimThreadForTest == null)
         assertTrue(file.length() > 256 * 1024)
         AlwaysOnWriter.holdForTest = false
-        UsbDebuggingEvents.record(app, "wakes the writer")
+        UsbDebuggingEvents.record(app, marker(9105))
         val deadline = System.nanoTime() + 10_000_000_000L
         while (file.length() > 256 * 1024 && System.nanoTime() < deadline) Thread.sleep(5)
         assertTrue(AlwaysOnFile.lastTrimThreadForTest.toString(), AlwaysOnFile.lastTrimThreadForTest == AlwaysOnWriter.THREAD_NAME)
@@ -105,7 +105,7 @@ class MainThreadPostTest {
         // Over the 256 KB cap, so the next append asks for a trim.
         val old = (1..3_000).joinToString("") { "2026-11-20 10:00:00.000 old line $it ${"x".repeat(80)}\n" }
         file.writeText(old)
-        val appender = Thread { UsbDebuggingEvents.record(app, "the newest line") }.apply { start() }
+        val appender = Thread { UsbDebuggingEvents.record(app, marker(9106)) }.apply { start() }
         appender.join()
         val deadline = System.nanoTime() + 10_000_000_000L
         while (file.length() > 256 * 1024 && System.nanoTime() < deadline) Thread.sleep(5)
@@ -114,7 +114,7 @@ class MainThreadPostTest {
         assertTrue(AlwaysOnFile.lastTrimThreadForTest.toString(), AlwaysOnFile.lastTrimThreadForTest == AlwaysOnWriter.THREAD_NAME)
         val lines = file.readLines().filter { it.isNotEmpty() }
         assertTrue("whole lines only", lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:@\d+)? """).containsMatchIn(it) })
-        assertTrue(lines.last().endsWith("the newest line"))
+        assertTrue(lines.last().endsWith(" 9106"))
         assertFalse(lines.any { it.contains("old line 1 ") })
     }
 }

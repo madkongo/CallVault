@@ -16,6 +16,10 @@ import com.baba.callvault.system.diagnostics.battery.BatteryUseCollector
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.Redaction
 import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
+import com.baba.callvault.utils.safelog.templates.DecisionLines
 import com.baba.callvault.utils.storeRawForTest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -57,9 +61,11 @@ class RedactionSinksTest {
     @Test
     fun everyAlwaysOnSinkDropsTheNewBypasses() {
         File(app.filesDir, "usb_debugging_events.txt").delete()
-        UsbDebuggingEvents.record(app, line)
-        TransportTimeline.event(app, line)
-        CallEndLog.record(app, line)
+        for (typed in listOf(rawSkeletonLine(line), rawSystemLine(line))) {
+            UsbDebuggingEvents.record(app, typed)
+            TransportTimeline.event(app, typed)
+            CallEndLog.record(app, typed)
+        }
         assertNoSecret("always-on file", UsbDebuggingEvents.readForReport(app))
         File(app.filesDir, "setup-journal.log").delete()
         SetupJournal.init(app)
@@ -77,9 +83,13 @@ class RedactionSinksTest {
     fun aRedactorFaultWithholdsTheLineInTheSink() {
         File(app.filesDir, "usb_debugging_events.txt").delete()
         Redaction.faultHook = { _, _ -> throw IllegalStateException() }
-        UsbDebuggingEvents.record(app, "size=12 Dana=0544557278")
+        // The leaky sample reaches the sink only as a skeleton, whose own cleaning fails closed first; a typed line then fails closed in the sink.
+        UsbDebuggingEvents.record(app, rawSkeletonLine("size=12 Dana=0544557278"))
+        UsbDebuggingEvents.record(app, rawSystemLine("size=12 Dana=0544557278"))
+        UsbDebuggingEvents.record(app, SafeLine.of(DecisionLines.VOIP_OUTCOME_MASTER_SWITCH_OFF, Arg.flag(false), Arg.bytes(12L)))
         val stored = UsbDebuggingEvents.readForReport(app).orEmpty()
-        assertTrue(stored, stored.contains("[line withheld: redactor error IllegalStateException] keys=size,<key>"))
+        assertTrue(stored, stored.contains("[line withheld: redactor error IllegalStateException] keys="))
+        assertTrue(stored, stored.contains("keys=recorded,size"))
         assertFalse(stored, stored.contains("0544557278"))
         assertFalse(stored, stored.contains("Dana"))
     }
@@ -103,9 +113,11 @@ class RedactionSinksTest {
     @Test
     fun aSafeNameSurvivesTheSink() {
         File(app.filesDir, "usb_debugging_events.txt").delete()
-        CallEndLog.record(app, "saved ${CallEndLog.safeName("20261110_101010.000+0200_in_Sara Cohen.ogg")}")
+        CallEndLog.record(app, SafeLine.of(CallEndLines.PROBE_START, Arg.code(ProbePathSample.carrier), Arg.recording("20261110_101010.000+0200_in_Sara Cohen.ogg")))
         val stored = UsbDebuggingEvents.readForReport(app).orEmpty()
-        assertTrue(stored, stored.contains("call: saved stamp=20261110101010000.ogg dir=in"))
+        assertTrue(stored, stored.contains("call: end-of-call duration probe start (carrier): stamp=20261110101010000.ogg dir=in"))
+        assertFalse(stored, stored.contains("Sara") || stored.contains("Cohen"))
+        assertEquals("stamp=20261110101010000.ogg dir=in", CallEndLog.safeName("20261110_101010.000+0200_in_Sara Cohen.ogg"))
         assertEquals(1, stored.lines().count { it.isNotBlank() })
     }
 

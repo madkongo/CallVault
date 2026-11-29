@@ -11,6 +11,7 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import com.baba.callvault.system.diagnostics.marker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -71,27 +72,27 @@ class DriveCopyJournalMergeTest {
         File(context.filesDir, "drive_copy_journal.txt").delete()
         File(context.filesDir, "drive_copy_journal_copier.txt").delete()
 
-        DriveCopyJournal.record(context, "from the app")
-        DriveCopyJournal.record(context, "from the copier", fromCopier = true)
+        DriveCopyJournal.record(context, marker(71001))
+        DriveCopyJournal.record(context, marker(71002), fromCopier = true)
 
         val appFile = File(context.filesDir, "drive_copy_journal.txt").readText()
         val copierFile = File(context.filesDir, "drive_copy_journal_copier.txt").readText()
-        assertTrue(appFile, appFile.contains("from the app") && !appFile.contains("from the copier"))
-        assertTrue(copierFile, copierFile.contains("[:drive] from the copier") && !copierFile.contains("from the app"))
+        assertTrue(appFile, appFile.contains(" 71001") && !appFile.contains("71002"))
+        assertTrue(copierFile, copierFile.contains("[:drive] 71002") && !copierFile.contains("71001"))
         val report = DriveCopyJournal.readForReport(context)!!
-        assertTrue(report, report.indexOf("from the app") in 0 until report.indexOf("from the copier"))
+        assertTrue(report, report.indexOf("71001") in 0 until report.indexOf("71002"))
     }
 
     @Test
     fun `a trim in the app can never drop a copier line`() {
         File(context.filesDir, "drive_copy_journal.txt").delete()
         File(context.filesDir, "drive_copy_journal_copier.txt").delete()
-        DriveCopyJournal.record(context, "copier survives", fromCopier = true)
+        DriveCopyJournal.record(context, marker(71003), fromCopier = true)
 
-        val big = "x".repeat(2_000)
-        repeat(DriveCopyJournal.MAX_BYTES_PER_FILE / 2_000 + 20) { DriveCopyJournal.record(context, big) }
+        // Every line is at least 24 bytes of stamp, so this many lines is over the cap by half again.
+        repeat(DriveCopyJournal.MAX_BYTES_PER_FILE / 16 + 20) { DriveCopyJournal.record(context, marker(71004)) }
 
         assertTrue(File(context.filesDir, "drive_copy_journal.txt").length() <= DriveCopyJournal.MAX_BYTES_PER_FILE)
-        assertTrue(DriveCopyJournal.readForReport(context)!!.contains("copier survives"))
+        assertTrue(DriveCopyJournal.readForReport(context)!!.contains("71003"))
     }
 }

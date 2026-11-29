@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupJournal
 import com.baba.callvault.utils.storeRawForTest
 import org.junit.Assert.assertEquals
@@ -47,22 +48,31 @@ class AlwaysOnLogPrivacyTest {
     }
 
     @Test
+    fun appLoggerRedactForReportRemovesEveryPrivateValue() {
+        val cleaned = AppLogger.redactForReport(line)
+        listOf(phone, lanIp, contact, uriFolder).forEach { assertFalse("kept '$it': $cleaned", cleaned.contains(it)) }
+    }
+
+    @Test
     fun usbDebuggingEventsKeepsNoPrivateValue() {
-        UsbDebuggingEvents.record(context, line)
+        UsbDebuggingEvents.record(context, rawSkeletonLine(line))
+        UsbDebuggingEvents.record(context, rawSystemLine(line))
         assertClean("UsbDebuggingEvents", UsbDebuggingEvents.readForReport(context))
     }
 
     @Test
     fun transportTimelineKeepsNoPrivateValue() {
         File(context.filesDir, "usb_debugging_events.txt").delete()
-        TransportTimeline.event(context, line)
+        TransportTimeline.event(context, rawSkeletonLine(line))
+        TransportTimeline.event(context, rawSystemLine(line))
         assertClean("TransportTimeline", UsbDebuggingEvents.readForReport(context))
     }
 
     @Test
     fun callEndLogKeepsNoPrivateValue() {
         File(context.filesDir, "usb_debugging_events.txt").delete()
-        CallEndLog.record(context, line)
+        CallEndLog.record(context, rawSkeletonLine(line))
+        CallEndLog.record(context, rawSystemLine(line))
         assertClean("CallEndLog", UsbDebuggingEvents.readForReport(context))
     }
 
