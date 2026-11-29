@@ -1682,6 +1682,10 @@ object AdbShell {
         recordOurEnable(context, prefs, borrowing)
         WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
         return true
+        // The approval left Wireless debugging on at every join, for USB-debugging users too (N2-114). With the recorder alive nothing
+        // needs it: the same release as after a launch decides, so the ownership rule, the "never turn it off" setting and adbd's last
+        // transport are all kept, and a switch that is not ours is left alone.
+        releaseWirelessDebugging(context, "network approved")
     }
 
     /** How [toggleWirelessDebuggingForJoin] ended. */
