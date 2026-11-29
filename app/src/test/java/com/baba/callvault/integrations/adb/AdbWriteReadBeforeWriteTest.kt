@@ -61,12 +61,12 @@ class AdbWriteReadBeforeWriteTest {
         every { recorder.diagnosticDump("setting_adb_enabled", any()) } answers { shellReads["adb_enabled"] }
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { shellReads["adb_wifi_enabled"] }
         every { recorder.setDebuggingSetting(any(), any()) } answers { recorderWrites += firstArg<String>() to secondArg<String>(); "ok" }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(context, false)
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
     }

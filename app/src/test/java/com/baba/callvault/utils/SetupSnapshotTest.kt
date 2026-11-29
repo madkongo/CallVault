@@ -93,7 +93,7 @@ class SetupSnapshotTest {
             "Mode change: SHIZUKU -> STANDALONE, triggered by permissions-screen",
             SafeLine.of(
                 SetupLines.RB_MODE_CHANGE, Arg.code(PrivilegedMode.SHIZUKU), Arg.code(PrivilegedMode.STANDALONE),
-                Arg.code(ModeChangeTrigger.of("PermissionsScreenKt.PermissionsContent\$startSwitch")),
+                Arg.code(ModeChangeTrigger.of("PermissionsScreenKt.PermissionsContent\$startSwitch")!!),
             ).render(),
         )
     }

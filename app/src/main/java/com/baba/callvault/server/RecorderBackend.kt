@@ -353,13 +353,6 @@ object RecorderBackend {
      * @return false when the service was left alone because it is recording.
      */
     fun retireShizukuService(
-        reason: String,
-        timeoutMs: Long = TEARDOWN_TIMEOUT_MS,
-        host: IRecorderService? = RecorderConnection.service,
-    ): Boolean = retireShizukuService(DropReasons.of(reason), timeoutMs, host)
-
-    /** [retireShizukuService] with a typed reason (BabApps #484 SJ2): the log says it through a closed template. */
-    fun retireShizukuService(
         reason: SafeLine,
         timeoutMs: Long = TEARDOWN_TIMEOUT_MS,
         host: IRecorderService? = RecorderConnection.service,
@@ -433,8 +426,8 @@ object RecorderBackend {
         val hostApkPath = runCatching { service.hostApkPath() }.getOrNull()
         if (hostApkPath == installedApkPath) return false
 
-        SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_RUNNING_FROM, ApkKindWord.orTooOld(hostApkPath)))
-        return retireShizukuService(SafeLine.of(SetupLines.DR_APK_REPLACED), timeoutMs, host = service)
+        SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_RUNNING_FROM, ApkKindWord.orTooOld(hostApkPath, installedApkPath)))
+        return retireShizukuService(DropReasons.apkReplaced(), timeoutMs, host = service)
     }
 
     /**
@@ -646,7 +639,7 @@ object RecorderBackend {
         if (!ended) {
             return Teardown.Aborted(ModeSwitchResult.OldRecorderMayBeRecording, SafeLine.of(SwitchLines.SW_REASON_DESTROY_STILL_GROWING))
         }
-        RecorderConnection.forceClear(SafeLine.of(SetupLines.DR_WEDGED_ENDED_BY_PID))
+        RecorderConnection.forceClear(DropReasons.wedgedEndedByPid())
         return Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, SafeLine.of(SwitchLines.SW_REASON_DESTROY_ENDED_BY_PID))
     }
 
@@ -712,8 +705,11 @@ object RecorderBackend {
         // showed Shizuku mode on 10-22 and standalone by 11-15, with nothing saying how it got there).
         SetupLog.i(
             SetupTag.SETUP_MODE,
-            if (restoreId == null) SafeLine.of(SetupLines.RB_MODE_CHANGE, Arg.code(from), Arg.code(to), Arg.code(ModeChangeTrigger.of(trigger)))
-            else SafeLine.of(SetupLines.RB_MODE_CHANGE_RESTORE, Arg.code(from), Arg.code(to), Arg.seq(restoreId.toInt())),
+            if (restoreId != null) SafeLine.of(SetupLines.RB_MODE_CHANGE_RESTORE, Arg.code(from), Arg.code(to), Arg.seq(restoreId))
+            else ModeChangeTrigger.of(trigger).let { known ->
+                if (known != null) SafeLine.of(SetupLines.RB_MODE_CHANGE, Arg.code(from), Arg.code(to), Arg.code(known))
+                else SafeLine.of(SetupLines.RB_MODE_CHANGE_UNLISTED, Arg.code(from), Arg.code(to), Arg.count(trigger.substringBefore('.').length))
+            },
         )
         ShizukuCounters.resetForModeChange()
         lastShizukuBind = null

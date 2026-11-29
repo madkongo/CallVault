@@ -1310,7 +1310,7 @@ class AudioRecordingEngine {
         }
         if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.BRINGUP_HOST_DIES_AT_START)) {
             // Run E4: the host goes away between the bring-up and the start.
-            RecorderConnection.forceClear("debug fault bringup_host_dies_at_start")
+            RecorderConnection.forceClear(com.baba.callvault.server.DropReasons.debugFaultHostDies())
         }
         // W3-G06 §2.4 (NH1): the host is verified right before the start. A host that died (or was replaced) since the bring-up gets
         // one more bring-up at once, then the start runs on the new host. Today the start threw DeadObject and went to the fallback.

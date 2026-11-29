@@ -27,12 +27,12 @@ class OtherRecordersReadTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
     }
 
     @After
-    fun tearDown() = RecorderConnection.forceClear("test teardown")
+    fun tearDown() = RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
     @Test
     fun `the read asks the recorder for the audio record state and names the other app`() {

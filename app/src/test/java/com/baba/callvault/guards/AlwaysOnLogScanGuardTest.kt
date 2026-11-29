@@ -30,7 +30,7 @@ class AlwaysOnLogScanGuardTest {
          * DriveCopyJournal, TransportTimeline or UsbDebuggingEvents); a declaration (`fun journal(`) carries no template.
          */
         const val ALWAYS_ON_SINKS =
-            """CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
+            """CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|DriveCopyJournal\.record|(?<![.\w])(?:journal|timeline)"""
         val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
 
         /** A class name, which names code, never a person: `t.javaClass.simpleName`, `Foo::class.simpleName`. */
@@ -86,7 +86,7 @@ class AlwaysOnLogScanGuardTest {
      * must leave the file. BabApps #484 sweeps them to 0.
      */
     object Scanner {
-        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
+        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
         private val contextArg = Regex("""^(?:context|ctx|app|appContext|applicationContext|this|it\.context|requireContext\(\)|context\.applicationContext|this@\w+)$""")
         private val namedArg = Regex("""^[A-Za-z_]\w*\s*=(?!=)""")
         private val badName = Regex("""^(?:e|it|t|file|rec|entry|error|ex|throwable)$""")
@@ -144,7 +144,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         private const val BASE_SINKS =
-            """\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
+            """\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
 
         val derived: Sinks by lazy { derive(GuardKit.mainSources()) }
 
@@ -286,7 +286,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         /** A call of one of the fixed sinks (all its arguments are scanned). */
-        private val BASE_NAME = Regex("""(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
+        private val BASE_NAME = Regex("""(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|alwaysOnFile\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
 
 
         /** Inside a forwarder (`journal`, `timeline`, or a derived one), its own parameters: every call to it is scanned. */

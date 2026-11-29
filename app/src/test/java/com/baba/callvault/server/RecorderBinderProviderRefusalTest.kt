@@ -47,7 +47,7 @@ class RecorderBinderProviderRefusalTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ProviderRefusals.shared.resetForTest()
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         daemon = mockk(relaxed = true)
@@ -59,7 +59,7 @@ class RecorderBinderProviderRefusalTest {
     @After
     fun tearDown() {
         ShadowBinder.reset()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ProviderRefusals.shared.resetForTest()
         unmockkAll()
     }

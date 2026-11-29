@@ -57,7 +57,7 @@ class WdRedactedReadWiringTest {
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { shellSaysWd }
         every { recorder.diagnosticDump("setting_adb_enabled", any()) } returns "1"
         every { recorder.setDebuggingSetting("adb_wifi_enabled", "1") } answers { shellSaysWd = "1"; "ok" }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onBinderReceived(recorder)
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val caps = Shadow.newInstanceOf(NetworkCapabilities::class.java)
@@ -68,7 +68,7 @@ class WdRedactedReadWiringTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         ShadowSystemProperties.override("init.svc.adbd", "")
     }
@@ -85,7 +85,7 @@ class WdRedactedReadWiringTest {
 
     @Test
     fun `the revival carries an unreadable switch as its own input, not as off`() {
-        RecorderConnection.forceClear("no recorder to ask")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbShell.reviveAdbdIfStopped(app, "test")
         val line = events().lines().firstOrNull { it.contains("cannot") || it.contains("leaving the switches alone") }.orEmpty()
         assertTrue(events(), line.contains("wd=false (unreadable)"))

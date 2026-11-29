@@ -84,7 +84,7 @@ class AutoBlockerStandDownTest {
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_wifi_enabled", 0).toString() }
         every { recorder.diagnosticDump("setting_adb_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_enabled", 0).toString() }
         every { recorder.setDebuggingSetting(any(), any()) } answers { recorderWrites += firstArg<String>() to secondArg<String>(); "ok" }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = Shadow.newInstanceOf(NetworkCapabilities::class.java)
         shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -99,7 +99,7 @@ class AutoBlockerStandDownTest {
         pumping = false
         clockPump.interrupt()
         AutoBlockerFault.set(context, null)
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ShadowSystemProperties.override("init.svc.adbd", "")
     }
 

@@ -137,6 +137,7 @@ class Arg private constructor(
     companion object {
         fun count(n: Int): Arg = Arg(ArgKind.COUNT, ArgText.capped(n.toLong(), ArgText.COUNT_MAX))
         fun seq(n: Int): Arg = Arg(ArgKind.SEQ, ArgText.capped(n.toLong(), ArgText.SEQ_MAX))
+        fun seq(n: Long): Arg = Arg(ArgKind.SEQ, ArgText.capped(n, ArgText.SEQ_MAX))
         fun ms(v: Long): Arg = Arg(ArgKind.MS, ArgText.capped(v, ArgText.MS_MAX))
         fun bytes(v: Long): Arg = Arg(ArgKind.BYTES, ArgText.capped(v, ArgText.BYTES_MAX))
         fun seconds(v: Long): Arg = Arg(ArgKind.SECONDS, ArgText.capped(v, ArgText.SECONDS_MAX))

@@ -44,7 +44,7 @@ class CallBringUpFastPathTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         StaleClearMemo.clear()
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         mockkObject(RecorderBackend)
@@ -53,7 +53,7 @@ class CallBringUpFastPathTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         StaleClearMemo.clear()
         unmockkAll()
     }

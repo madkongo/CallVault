@@ -42,14 +42,14 @@ class AutoBlockerTest {
     fun setUp() {
         context.getSharedPreferences(AutoBlockerStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
         AutoBlocker.forgetLogStateForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
     }
 
     @After
     fun tearDown() {
         AutoBlockerFault.set(context, null)
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     private fun installRampart() {
@@ -281,7 +281,7 @@ class AutoBlockerTest {
         assertEquals(1, AutoBlocker.lastShellRead(context)?.blockedAdbCmd)
         assertEquals(4, AutoBlocker.lastShellRead(context)?.bootCount)
         assertEquals(AutoBlockerVerdict.ARMED_WARN, AutoBlocker.verdict(context))
-        RecorderConnection.forceClear("the recorder died")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         assertEquals(AutoBlockerVerdict.CONFIRMED, AutoBlocker.verdict(context))
         assertTrue(AutoBlocker.isBlocking(context))
     }
@@ -291,7 +291,7 @@ class AutoBlockerTest {
         android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 4)
         aliveRecorder(blocked = "1", auto = "0")
         AutoBlocker.recordShellRead(context, force = true)
-        RecorderConnection.forceClear("the recorder died")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 5)
         // The key is absent here and the package present: the plain key rule answers, as if no shell read existed.
         assertEquals(AutoBlockerVerdict.NOT_BLOCKING, AutoBlocker.verdict(context))
@@ -303,7 +303,7 @@ class AutoBlockerTest {
         android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 4)
         aliveRecorder(blocked = "1", auto = "0")
         AutoBlocker.recordShellRead(context, force = true)
-        RecorderConnection.forceClear("the recorder died")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         assertTrue(AutoBlocker.isBlocking(context))
         AutoBlocker.applyKeyChange(context)
         assertFalse(AutoBlocker.isBlocking(context))

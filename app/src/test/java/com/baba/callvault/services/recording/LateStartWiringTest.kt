@@ -47,7 +47,7 @@ class LateStartWiringTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
         mockkObject(RecorderBackend)
         every { RecorderBackend.ensureRunning(any(), any(), any()) } returns false
@@ -60,7 +60,7 @@ class LateStartWiringTest {
     @After
     fun tearDown() {
         unmockkAll()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     private fun wait(line: CarrierRecorderWait.Line): CarrierRecorderWait {

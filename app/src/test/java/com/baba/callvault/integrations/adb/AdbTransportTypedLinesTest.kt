@@ -224,12 +224,12 @@ class AdbTransportTypedLinesTest {
         every { recorder.diagnosticDump(any(), any()) } returns "null"
         every { recorder.setDebuggingSetting(any(), any()) } returns "failed: Dana Cohen 0501234567 refused"
         android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1) // so the write is a real change, not "already off"
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onBinderReceived(recorder)
         try {
             AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.SHELL_FIRST)
         } finally {
-            RecorderConnection.forceClear("test teardown")
+            RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         }
         val log = events()
         assertTrue(log, log.contains("; the recorder said: "))

@@ -90,14 +90,14 @@ class SetupSj2TypedLinesTest {
     // ---- drop reasons ----
 
     @Test
-    fun `every known drop reason prints the old text`() {
-        val known = listOf(
-            "the held recorder binder is dead (M2)", "call bring-up: the held recorder binder is dead", "debug fault bringup_host_dies_at_start",
-            "the built-in daemon did not answer destroy() and was ended by pid", "it is running from an APK that was replaced",
-            "the user stopped recording", "the microphone stayed on after a call",
-        )
-        known.forEach { assertEquals(it, DropReasons.of(it).render()) }
-        assertEquals(known.toSet(), DropReasons.knownTexts())
+    fun `every drop reason prints the old text`() {
+        assertEquals("the held recorder binder is dead (M2)", DropReasons.heldDeadLaunch().render())
+        assertEquals("call bring-up: the held recorder binder is dead", DropReasons.heldDeadCall().render())
+        assertEquals("debug fault bringup_host_dies_at_start", DropReasons.debugFaultHostDies().render())
+        assertEquals("the built-in daemon did not answer destroy() and was ended by pid", DropReasons.wedgedEndedByPid().render())
+        assertEquals("it is running from an APK that was replaced", DropReasons.apkReplaced().render())
+        assertEquals("the user stopped recording", DropReasons.userStopped().render())
+        assertEquals("the microphone stayed on after a call", DropReasons.micStayedOn().render())
         assertEquals(
             "it belongs to STANDALONE, and we are switching to SHIZUKU",
             DropReasons.belongsTo(PrivilegedMode.STANDALONE, PrivilegedMode.SHIZUKU).render(),
@@ -106,17 +106,17 @@ class SetupSj2TypedLinesTest {
             "the switch to SHIZUKU did not come up; restoring the previous mode",
             DropReasons.switchDidNotComeUp(PrivilegedMode.SHIZUKU).render(),
         )
+        assertEquals(
+            "Dropping a live recorder binder on purpose: the user stopped recording",
+            render(SetupLines.RC_DROPPING, Arg.line(DropReasons.userStopped())),
+        )
     }
 
     @Test
-    fun `a drop reason that is not in the list never prints its text`() {
-        val line = DropReasons.of("Dana Cohen 0501234567").render()
-        assertEquals("a reason this list does not hold", line)
-        assertEquals("Dropping a live recorder binder on purpose: a reason this list does not hold", render(SetupLines.RC_DROPPING, Arg.line(DropReasons.of("x"))))
-        assertEquals(
-            "Dropping a live recorder binder on purpose: the user stopped recording",
-            render(SetupLines.RC_DROPPING, Arg.line(DropReasons.of("the user stopped recording"))),
-        )
+    fun `a long switch id is logged whole or as the big word, never wrapped`() {
+        assertEquals("7", Arg.seq(7L).render())
+        assertEquals("<big>", Arg.seq(5_000_000_000L).render())
+        assertEquals("<big>", Arg.seq(4_294_967_297L).render())
     }
 
     // ---- the binder provider ----
@@ -150,16 +150,20 @@ class SetupSj2TypedLinesTest {
         val installed = "/data/app/~~AbC123xyz==/com.baba.callvault-Qw9zXy==/base.apk"
         assertEquals(
             "A running recorder (apk=installed) handed over its binder at app start; reusing it, no ADB launch",
-            render(SetupLines.BP_HANDOVER_REUSED, ApkKindWord.of(installed)),
+            render(SetupLines.BP_HANDOVER_REUSED, ApkKindWord.of(installed, installed)),
         )
         assertEquals(
             "A running recorder handed over its binder at app start; not taking it: STALE_APK (its apk=pushed)",
-            render(SetupLines.BP_HANDOVER_REFUSED, Arg.code(DaemonReuse.Verdict.STALE_APK), ApkKindWord.of("/data/local/tmp/callvault.apk")),
+            render(SetupLines.BP_HANDOVER_REFUSED, Arg.code(DaemonReuse.Verdict.STALE_APK), ApkKindWord.of("/data/local/tmp/callvault.apk", installed)),
         )
-        assertEquals("other", ApkKindWord.of("/somewhere/else.apk").render())
-        assertEquals("unreadable", ApkKindWord.of(null).render())
-        assertEquals("a build too old to say", ApkKindWord.orTooOld(null).render())
-        assertFalse(ApkKindWord.of(installed).render().contains("/data/app"))
+        assertEquals("other", ApkKindWord.of("/somewhere/else.apk", installed).render())
+        assertEquals("unreadable", ApkKindWord.of(null, installed).render())
+        assertEquals("a build too old to say", ApkKindWord.orTooOld(null, installed).render())
+        assertFalse(ApkKindWord.of(installed, installed).render().contains("/data/app"))
+        // `installed` is this install's own APK, matched exactly: another app's, a sibling's or a look-alike under /data/app reads `other`.
+        assertEquals("other", ApkKindWord.of("/data/app/~~Zz==/com.other.callvault-Qq==/base.apk", installed).render())
+        assertEquals("other", ApkKindWord.of("/data/app/~~AbC123xyz==/com.baba.callvault-Qw9zXy==/base.apk.bak", installed).render())
+        assertEquals("other", ApkKindWord.of("/data/app/../data/local/tmp/x.apk", installed).render())
     }
 
     // ---- Shizuku ----
@@ -235,11 +239,11 @@ class SetupSj2TypedLinesTest {
     fun `the running-from line says the kind of APK or that the build is too old`() {
         assertEquals(
             "The recorder is running from pushed, not the installed APK",
-            render(SetupLines.RB_RUNNING_FROM, ApkKindWord.orTooOld("/data/local/tmp/callvault-debug.apk")),
+            render(SetupLines.RB_RUNNING_FROM, ApkKindWord.orTooOld("/data/local/tmp/callvault-debug.apk", "/data/app/x/base.apk")),
         )
         assertEquals(
             "The recorder is running from a build too old to say, not the installed APK",
-            render(SetupLines.RB_RUNNING_FROM, ApkKindWord.orTooOld(null)),
+            render(SetupLines.RB_RUNNING_FROM, ApkKindWord.orTooOld(null, "/data/app/x/base.apk")),
         )
     }
 
@@ -247,11 +251,15 @@ class SetupSj2TypedLinesTest {
     fun `the mode change line names both modes and the class that asked`() {
         assertEquals(
             "Mode change: SHIZUKU -> STANDALONE, triggered by privileged-mode-sub-section",
-            render(SetupLines.RB_MODE_CHANGE, Arg.code(PrivilegedMode.SHIZUKU), Arg.code(PrivilegedMode.STANDALONE), Arg.code(ModeChangeTrigger.of("PrivilegedModeSubSectionKt\$PrivilegedModeSubSection\$1.invoke"))),
+            render(SetupLines.RB_MODE_CHANGE, Arg.code(PrivilegedMode.SHIZUKU), Arg.code(PrivilegedMode.STANDALONE), Arg.code(ModeChangeTrigger.of("PrivilegedModeSubSectionKt\$PrivilegedModeSubSection\$1.invoke")!!)),
         )
         assertEquals(
             "Mode change: STANDALONE -> SHIZUKU, triggered by ModeSwitchRunner.restore(id=7)",
-            render(SetupLines.RB_MODE_CHANGE_RESTORE, Arg.code(PrivilegedMode.STANDALONE), Arg.code(PrivilegedMode.SHIZUKU), Arg.seq(7)),
+            render(SetupLines.RB_MODE_CHANGE_RESTORE, Arg.code(PrivilegedMode.STANDALONE), Arg.code(PrivilegedMode.SHIZUKU), Arg.seq(7L)),
+        )
+        assertEquals(
+            "Mode change: STANDALONE -> SHIZUKU, triggered by a class outside the list (name of 12 chars)",
+            render(SetupLines.RB_MODE_CHANGE_UNLISTED, Arg.code(PrivilegedMode.STANDALONE), Arg.code(PrivilegedMode.SHIZUKU), Arg.count(12)),
         )
     }
 
@@ -289,7 +297,7 @@ class SetupSj2TypedLinesTest {
     fun `the launch line keeps the marker the battery section counts and names the kind of APK`() {
         assertEquals(
             "Attempt 1: launching recorder daemon. apk=installed",
-            render(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(1), ApkKindWord.of("/data/app/~~AbC123xyz==/com.baba.callvault-Qw9zXy==/base.apk")),
+            render(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(1), ApkKindWord.of("/data/app/~~AbC123xyz==/com.baba.callvault-Qw9zXy==/base.apk", "/data/app/~~AbC123xyz==/com.baba.callvault-Qw9zXy==/base.apk")),
         )
     }
 
@@ -333,11 +341,11 @@ class SetupSj2TypedLinesTest {
 
     @Test
     fun `every SJ2 line reaches the journal once through the typed writer`() {
-        SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(1), ApkKindWord.of("/data/app/x/com.baba.callvault-y/base.apk")))
-        SetupLog.i(SetupTag.SETUP_MODE, SafeLine.of(SetupLines.RB_MODE_CHANGE, Arg.code(PrivilegedMode.SHIZUKU), Arg.code(PrivilegedMode.STANDALONE), Arg.code(ModeChangeTrigger.OTHER)))
+        SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(1), ApkKindWord.of("/data/app/x/com.baba.callvault-y/base.apk", "/data/app/x/com.baba.callvault-y/base.apk")))
+        SetupLog.i(SetupTag.SETUP_MODE, SafeLine.of(SetupLines.RB_MODE_CHANGE, Arg.code(PrivilegedMode.SHIZUKU), Arg.code(PrivilegedMode.STANDALONE), Arg.code(ModeChangeTrigger.UNKNOWN)))
         val lines = journal().lines().filter { it.contains("launching recorder daemon") || it.contains("Mode change:") }
         assertEquals(lines.toString(), 2, lines.size)
-        assertTrue(lines.toString(), lines.any { it.endsWith("CV:RecorderLauncher: Attempt 1: launching recorder daemon. apk=other") || it.endsWith("apk=installed") })
-        assertTrue(lines.toString(), lines.any { it.endsWith("CV:SetupMode: Mode change: SHIZUKU -> STANDALONE, triggered by other") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("CV:RecorderLauncher: Attempt 1: launching recorder daemon. apk=installed") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("CV:SetupMode: Mode change: SHIZUKU -> STANDALONE, triggered by unknown") })
     }
 }

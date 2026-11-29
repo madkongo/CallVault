@@ -70,7 +70,7 @@ class SwitchWriterStandDownTest {
         Settings.Global.putInt(cr, "adb_enabled", 0)
         AppPreferences(context).setPrivilegedMode(PrivilegedMode.STANDALONE)
         AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = Shadow.newInstanceOf(NetworkCapabilities::class.java)
         shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -87,7 +87,7 @@ class SwitchWriterStandDownTest {
         pumping = false
         clockPump.interrupt()
         AutoBlockerFault.set(context, null)
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ShadowSystemProperties.override("init.svc.adbd", "")
         shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(true)
         AdbShell.forgetRevivalStateForTest()

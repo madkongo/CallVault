@@ -184,7 +184,7 @@ class AutoBlockerNoticeTest {
         })
         assertEquals(AutoBlockerTold.NONE, AutoBlockerNotice.evaluate(context))
         assertNull(posted())
-        RecorderConnection.forceClear("test")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @Test fun `a post that could not be shown is not marked as told`() {
@@ -233,7 +233,7 @@ class AutoBlockerNoticeTest {
             assertFalse("nothing stands down on the warning", AutoBlocker.isBlocking(context))
         } finally {
             AutoBlockerFault.setShell(context, null, null, null)
-            com.baba.callvault.server.RecorderConnection.forceClear("test teardown")
+            com.baba.callvault.server.RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         }
     }
 }

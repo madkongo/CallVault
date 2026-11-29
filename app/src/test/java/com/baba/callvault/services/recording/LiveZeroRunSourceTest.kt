@@ -23,14 +23,14 @@ class LiveZeroRunSourceTest {
     @Before
     fun setUp() {
         LiveCaptureZeroRun.clear()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
     }
 
     @After
     fun tearDown() {
         LiveCaptureZeroRun.clear()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     private fun pcm(seconds: Int, amp: Int): ByteArray {

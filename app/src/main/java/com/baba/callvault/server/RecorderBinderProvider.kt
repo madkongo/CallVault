@@ -241,9 +241,9 @@ class RecorderBinderProvider : ContentProvider() {
             installedApkPath = ctx.applicationInfo.sourceDir,
         )
         if (verdict == DaemonReuse.Verdict.ACCEPT) {
-            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOVER_REUSED, ApkKindWord.of(hostApk)))
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOVER_REUSED, ApkKindWord.of(hostApk, ctx.applicationInfo.sourceDir)))
         } else {
-            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOVER_REFUSED, Arg.code(verdict), ApkKindWord.of(hostApk)))
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOVER_REFUSED, Arg.code(verdict), ApkKindWord.of(hostApk, ctx.applicationInfo.sourceDir)))
             // A refusal that does not pass with time withdraws the spare (see SpareMemory). Not ALREADY_HELD (we hold it) and
             // not STALE_APK: an old daemon finishes the call it is recording (owner decision), it is replaced after.
             if (SpareMemory.refusalWithdrawsSpare(verdict)) SpareMemory.shared.noteRejected()

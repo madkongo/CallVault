@@ -13,7 +13,7 @@ import com.baba.callvault.utils.safelog.LogKeyed
 /**
  * Who asked for a mode change, for the setup journal's "Mode change: A -> B, triggered by X" line (BabApps #484 SJ2): the CLASS of the first frame
  * outside the switch code, as a closed list of our own classes, like [BringUpCaller]. The line names the constant, never a frame. A class that is
- * not listed reads [OTHER] (a test, a new caller); ModeChangeTriggerCoverageTest holds the list to the callers in the code.
+ * not listed is `null` here and the line then says how long its name is, never the name; SetupSj2ClosedWordsCoverageTest holds the list to the callers in the code.
  */
 enum class ModeChangeTrigger(val cls: String, override val logKey: String) : LogKeyed {
     PRIVILEGED_MODE_SUB_SECTION("PrivilegedModeSubSection", "privileged-mode-sub-section"),
@@ -21,15 +21,14 @@ enum class ModeChangeTrigger(val cls: String, override val logKey: String) : Log
     MODE_SWITCH_DIALOG("ModeSwitchDialog", "mode-switch-dialog"),
 
     UNKNOWN("", "unknown"),
-    OTHER("", "other"),
     ;
 
     companion object {
         /** The trigger [com.baba.callvault.utils.SetupSnapshot.triggerOf] names (`Class.method`, or `unknown`): its class, a screen's file class folded into the screen. */
-        fun of(trigger: String): ModeChangeTrigger {
+        fun of(trigger: String): ModeChangeTrigger? {
             if (trigger == "unknown") return UNKNOWN
             val simple = trigger.substringBefore('.').substringBefore('$').removeSuffix("Kt")
-            return entries.firstOrNull { it.cls.isNotEmpty() && it.cls == simple } ?: OTHER
+            return entries.firstOrNull { it.cls.isNotEmpty() && it.cls == simple } 
         }
     }
 }

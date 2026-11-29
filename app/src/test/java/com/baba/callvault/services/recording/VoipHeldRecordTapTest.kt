@@ -88,7 +88,7 @@ class VoipHeldRecordTapTest {
     @After
     fun tearDown() {
         detector?.destroy()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onDaemonReady = savedReady
         shadowOf(am).setActivePlaybackConfigurationsFor(emptyList())
         shadowOf(am).setActiveRecordingConfigurations(emptyList(), false)

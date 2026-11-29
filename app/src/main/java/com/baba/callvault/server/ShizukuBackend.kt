@@ -184,7 +184,36 @@ object ShizukuBackend {
      * binder does not arrive by the time this returns; it lands in [RecorderConnection] when Shizuku
      * answers, exactly as the daemon's own delivery does.
      */
-    fun start(): Boolean = synchronized(bindLock) { startLocked() }
+    fun start(): Boolean {
+        val said = Said()
+        val started = synchronized(bindLock) { startLocked(said) }
+        said.flush()
+        return started
+    }
+
+    /**
+     * The lines a step says while it holds [bindLock] (BabApps #484 SJ2): built there, written after the lock is released, so no journal
+     * write or redaction runs under it. One exception stays inside the lock: [onDelivery]'s "started" line, which has to come before the
+     * journal is sealed by the connection that follows it.
+     */
+    private class Said {
+        private val lines = ArrayList<Triple<Char, SafeLine, Throwable?>>()
+        fun i(line: SafeLine) { lines += Triple('I', line, null) }
+        fun w(line: SafeLine) { lines += Triple('W', line, null) }
+        fun d(line: SafeLine) { lines += Triple('D', line, null) }
+        fun e(line: SafeLine, t: Throwable? = null) { lines += Triple('E', line, t) }
+        fun flush() {
+            for ((level, line, t) in lines) {
+                val tag = SetupTag.SHIZUKU_BACKEND
+                when (level) {
+                    'I' -> SetupLog.i(tag, line)
+                    'W' -> SetupLog.w(tag, line)
+                    'D' -> SetupLog.d(tag, line)
+                    else -> SetupLog.e(tag, line, t)
+                }
+            }
+        }
+    }
 
     /**
      * Guards [start]. Without it two callers — the app-start warmup and the first call, say — can both
@@ -195,24 +224,24 @@ object ShizukuBackend {
      */
     private val bindLock = Any()
 
-    private fun startLocked(): Boolean {
+    private fun startLocked(said: Said): Boolean {
         if (!isRunning()) {
-            SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_NOT_RUNNING))
+            said.i(SafeLine.of(SetupLines.SB_NOT_RUNNING))
             return false
         }
         if (!hasPermission()) {
-            SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_NO_PERMISSION))
+            said.i(SafeLine.of(SetupLines.SB_NO_PERMISSION))
             return false
         }
         connection?.let { current ->
             val alive = delivered?.let { runCatching { it.isBinderAlive }.getOrDefault(false) }
             if (!ShizukuBinding.isStale(alive, android.os.SystemClock.elapsedRealtime() - boundAtMs)) {
-                SetupLog.d(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_ALREADY_BOUND))
+                said.d(SafeLine.of(SetupLines.SB_ALREADY_BOUND))
                 return true
             }
             // The recorder this binding delivered is gone (or never came). Remove the record outright so
             // Shizuku starts a fresh process; an "unbind and keep" would hand back the same dead service.
-            SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(if (alive == false) SetupLines.SB_STALE_DIED else SetupLines.SB_STALE_NEVER_ANSWERED))
+            said.w(SafeLine.of(if (alive == false) SetupLines.SB_STALE_DIED else SetupLines.SB_STALE_NEVER_ANSWERED))
             onShizukuThread {
                 runCatching { Shizuku.unbindUserService(userServiceArgs, current, true) }
                     .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_STALE_FAILED, Arg.failure(it))) }
@@ -244,11 +273,13 @@ object ShizukuBackend {
             override fun onServiceDisconnected(name: ComponentName?) {
                 // The same rule as above: a stopped binding's service going away says nothing about
                 // the recorder the current binding delivered.
+                val said = Said()
                 synchronized(bindLock) {
                     if (connection !== this) return
-                    SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_DISCONNECTED))
+                    said.w(SafeLine.of(SetupLines.SB_DISCONNECTED))
                     RecorderConnection.onBinderDied()
                 }
+                said.flush()
             }
         }
 
@@ -264,7 +295,7 @@ object ShizukuBackend {
         val bound = onShizukuThreadAwaiting(BIND_CALL_WAIT_MS) {
             runCatching { Shizuku.bindUserService(userServiceArgs, conn) }.onFailure {
                 synchronized(bindLock) { if (connection === conn) connection = null }
-                SetupLog.e(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_BIND_FAILED, Arg.failure(it)), it)
+                said.e(SafeLine.of(SetupLines.SB_BIND_FAILED, Arg.failure(it)), it)
             }.isSuccess
         }
         if (bound == false) connection = null
@@ -293,9 +324,10 @@ object ShizukuBackend {
      */
     private fun onDelivery(conn: ServiceConnection, binder: IBinder?) {
         var refusedWith: DeliveryVerdict? = null
+        val said = Said()
         val accepted = synchronized(bindLock) {
             if (connection !== conn) {
-                SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_IGNORED_STOPPED))
+                said.i(SafeLine.of(SetupLines.SB_IGNORED_STOPPED))
                 return@synchronized false
             }
             val verdict = ModeSwitchRunner.shizukuDeliveryVerdict(savedModeIsShizuku())
@@ -306,7 +338,7 @@ object ShizukuBackend {
                 return@synchronized false
             }
             if (binder == null || !binder.pingBinder()) {
-                SetupLog.e(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_DEAD_BINDER))
+                said.e(SafeLine.of(SetupLines.SB_DEAD_BINDER))
                 return@synchronized false
             }
             SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_STARTED))
@@ -314,6 +346,7 @@ object ShizukuBackend {
             RecorderConnection.onBinderReceived(IRecorderService.Stub.asInterface(binder))
             true
         }
+        said.flush()
         refusedWith?.let { verdict ->
             val remove = verdict == DeliveryVerdict.REFUSE_REMOVE
             runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
@@ -333,14 +366,21 @@ object ShizukuBackend {
      * longer had the service and never bound again. Measured on the OP9 on 2026-09-14: Shizuku restarted, the
      * warning cleared, and the recorder never returned until the app process died.
      */
-    fun onShizukuDied(): Unit = synchronized(bindLock) {
+    fun onShizukuDied() {
+        var died = false
+        synchronized(bindLock) { died = dropStaleBinding() }
+        if (died) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_DIED))
+    }
+
+    /** Under [bindLock]: forgets the binding; true when there was one (its line is written after the lock). */
+    private fun dropStaleBinding(): Boolean {
         // Only a binding of ours is stale. With none, the recorder CallVault is talking to — in built-in mode, the
         // ADB daemon — has nothing to do with Shizuku and must not be dropped because Shizuku's server went away.
-        if (connection == null) return@synchronized
-        SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_DIED))
+        if (connection == null) return false
         connection = null
         delivered = null
         RecorderConnection.onBinderDied()
+        return true
     }
 
     /**

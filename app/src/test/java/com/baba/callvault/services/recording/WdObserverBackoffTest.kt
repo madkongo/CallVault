@@ -38,7 +38,7 @@ class WdObserverBackoffTest {
     @Before
     fun setUp() {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
-        RecorderConnection.forceClear("test setup") // no recorder: the shell read can say nothing
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R) // no recorder: the shell read can say nothing
         AdbSettingsFault.set(app, true) // the app's own read is redacted as on QPR3
         ConnectServiceBackoff.shared.reset()
     }

@@ -166,9 +166,7 @@ object RecorderConnection {
      * the wrong capture path. Detaching costs at most one extra daemon start — and whichever recorder
      * comes up next clears the other, because `killStaleRecorders` runs on every start.
      */
-    fun forceClear(reason: String) = forceClear(DropReasons.of(reason))
-
-    /** [forceClear] with a typed reason: the line says it through a closed template (BabApps #484 SJ2). */
+    /** [reason] is one of [DropReasons]: the line says it through a closed template (BabApps #484 SJ2). */
     fun forceClear(reason: SafeLine) {
         if (service == null) return
         SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_DROPPING, Arg.line(reason)))

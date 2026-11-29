@@ -16,7 +16,7 @@ class SaltedKeyLogGuardTest {
 
     object Scanner {
         private val sink = Regex(
-            """\b(?:AppLogger\.[vdiwe]|CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)\s*\(""",
+            """\b(?:AppLogger\.[vdiwe]|CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|DriveCopyJournal\.record)\s*\(""",
         )
         private val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
         private val riskyName = Regex("""(?i)hash|digest|fingerprint|sha\d*\b|salted|bssidKey|keyHex|\.take\(16\)""")

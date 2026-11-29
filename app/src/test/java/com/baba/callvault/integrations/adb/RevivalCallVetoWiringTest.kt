@@ -73,7 +73,7 @@ class RevivalCallVetoWiringTest {
         Settings.Global.putInt(cr, "adb_enabled", 0)
         AppPreferences(context).setPrivilegedMode(PrivilegedMode.STANDALONE)
         AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = Shadow.newInstanceOf(NetworkCapabilities::class.java)
         shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -89,7 +89,7 @@ class RevivalCallVetoWiringTest {
         clockPump.interrupt()
         while (LocalFallbackLease.shared.active) LocalFallbackLease.shared.exit()
         shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(TelephonyManager.CALL_STATE_IDLE)
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ShadowSystemProperties.override("init.svc.adbd", "")
         AdbShell.forgetRevivalStateForTest()
     }

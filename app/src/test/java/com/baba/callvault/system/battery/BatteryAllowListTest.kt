@@ -293,7 +293,7 @@ class BatteryAllowListTest {
             assertFalse("resume inside the window", BatteryAllowList.requestPass(context, now = 101_000L))
             assertTrue("recorder connect, same second", BatteryAllowList.requestPass(context, now = 101_000L, throttled = false))
         } finally {
-            com.baba.callvault.server.RecorderConnection.forceClear("test")
+            com.baba.callvault.server.RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         }
     }
 

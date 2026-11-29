@@ -43,7 +43,7 @@ class WdDecisionTimelineTest {
         com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         AdbSettingsFault.set(context, false)
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
         Settings.Global.putInt(cr, "adb_enabled", 0)

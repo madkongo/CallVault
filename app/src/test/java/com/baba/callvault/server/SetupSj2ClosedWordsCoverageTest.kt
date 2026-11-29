@@ -11,6 +11,7 @@ package com.baba.callvault.server
 import com.baba.callvault.guards.GuardKit
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,28 +22,54 @@ import org.junit.Test
  */
 class SetupSj2ClosedWordsCoverageTest {
 
-    private val literalArg = Regex("""\b(?:forceClear|retireShizukuService)\(\s*"([^"$]*)"""")
-    private val stringTemplateArg = Regex("""\b(?:forceClear|retireShizukuService)\(\s*"[^"]*\$""")
     private val decl = Regex("""(?m)^(?:(?:internal|private|public|data|open|abstract|sealed|enum)\s+)*(?:class|object)\s+(\w+)""")
+    private val call = Regex("""\b(?:forceClear|retireShizukuService)\s*\(""")
+
+    /** The first argument of every `forceClear(` / `retireShizukuService(` call in [src] (declarations excluded). */
+    fun reasonArgs(src: String): List<String> {
+        val cl = GuardKit.clean(src)
+        return call.findAll(cl.masked).mapNotNull { m ->
+            if (cl.code.substring(maxOf(0, m.range.first - 4), m.range.first).trim().endsWith("fun")) return@mapNotNull null
+            val open = m.range.last
+            val close = GuardKit.matching(cl.masked, open)
+            if (close < 0) return@mapNotNull null
+            val args = cl.code.substring(open + 1, close)
+            var depth = 0
+            val end = args.indices.firstOrNull { i -> when (args[i]) { '(', '[', '{' -> { depth++; false }; ')', ']', '}' -> { depth--; false }; ',' -> depth == 0; else -> false } } ?: args.length
+            args.substring(0, end).trim()
+        }.toList()
+    }
+
+    /** A reason is `DropReasons.<builder>(...)` (qualified or not), or - in RecorderBackend only - the typed `reason` it was handed. */
+    fun isClosed(arg: String, path: String): Boolean =
+        Regex("""^(?:com\.baba\.callvault\.server\.)?DropReasons\.\w+\([^"]*\)$""").matches(arg) ||
+            (path == "server/RecorderBackend.kt" && arg == "reason")
 
     @Test
-    fun `every literal drop reason in the code is in the list`() {
-        val found = GuardKit.mainSources().flatMap { (path, src) -> literalArg.findAll(GuardKit.clean(src).code).map { path to it.groupValues[1] }.toList() }
-        assertTrue("the scan found no caller, so it is broken: $found", found.size >= 4)
-        val unlisted = found.filter { it.second !in DropReasons.knownTexts() }
-        assertEquals("a reason passed as text that DropReasons does not list (it would print as unlisted)", emptyList<Pair<String, String>>(), unlisted)
+    fun `every drop reason in the code is a closed builder, never text or a computed value`() {
+        val found = GuardKit.mainSources().flatMap { (path, src) -> reasonArgs(src).map { path to it } }
+        assertTrue("the scan found no caller, so it is broken: $found", found.size >= 8)
+        val open = found.filter { !isClosed(it.second, it.first) }
+        assertEquals("a reason that is text or computed (use a DropReasons builder)", emptyList<Pair<String, String>>(), open)
     }
 
     @Test
-    fun `no drop reason is built from a template string`() {
-        val built = GuardKit.mainSources().filter { (_, src) -> stringTemplateArg.containsMatchIn(GuardKit.clean(src).code) }.map { it.first }
-        assertEquals("a reason built with an interpolation would read as unlisted; use DropReasons' typed builders", emptyList<String>(), built)
+    fun `the check trips on a literal, an interpolation and a computed reason`() {
+        for (bad in listOf("RecorderConnection.forceClear(\"it died\")", "RecorderConnection.forceClear(\"it \$x\")", "RecorderBackend.retireShizukuService(why(x))", "forceClear(DropReasons.x(\"free\"))")) {
+            val args = reasonArgs("fun f() { $bad }")
+            assertEquals(bad, 1, args.size)
+            assertTrue(bad, !isClosed(args.single(), "server/X.kt"))
+        }
+        val ok = reasonArgs("fun f() { RecorderConnection.forceClear(DropReasons.userStopped()); retireShizukuService(com.baba.callvault.server.DropReasons.micStayedOn(), host = h) }")
+        assertEquals(2, ok.size)
+        assertTrue(ok.all { isClosed(it, "server/X.kt") })
     }
 
     @Test
-    fun `every template of a known reason holds the text it lists`() {
-        val templates = SetupLines.entries.filter { it.name.startsWith("DR_") && '{' !in it.text && it != SetupLines.DR_UNLISTED }
-        assertEquals(templates.map { it.text }.toSet(), DropReasons.knownTexts())
+    fun `no drop reason template is a free word`() {
+        val drops = SetupLines.entries.filter { it.name.startsWith("DR_") }
+        assertEquals(9, drops.size)
+        assertTrue(drops.none { it.name.contains("UNLISTED") || it.name.contains("OTHER") })
     }
 
     @Test
@@ -53,7 +80,7 @@ class SetupSj2ClosedWordsCoverageTest {
         assertTrue("no asker was found, so the scan is broken", askers.size >= 3)
         for ((path, _) in askers) {
             val file = path.substringAfterLast('/').removeSuffix(".kt")
-            assertTrue("$path asks for a mode switch and ModeChangeTrigger does not know $file", ModeChangeTrigger.of("${file}Kt.f") != ModeChangeTrigger.OTHER)
+            assertTrue("$path asks for a mode switch and ModeChangeTrigger does not know $file", ModeChangeTrigger.of("${file}Kt.f") != null)
         }
     }
 
@@ -69,6 +96,6 @@ class SetupSj2ClosedWordsCoverageTest {
         assertEquals(ModeChangeTrigger.PRIVILEGED_MODE_SUB_SECTION, ModeChangeTrigger.of("PrivilegedModeSubSectionKt\$PrivilegedModeSubSection\$1\$2.invoke"))
         assertEquals(ModeChangeTrigger.MODE_SWITCH_DIALOG, ModeChangeTrigger.of("ModeSwitchDialogKt\$ModeSwitchHost\$1.invoke"))
         assertEquals(ModeChangeTrigger.UNKNOWN, ModeChangeTrigger.of("unknown"))
-        assertEquals(ModeChangeTrigger.OTHER, ModeChangeTrigger.of("SomeTest.method"))
+        assertNull(ModeChangeTrigger.of("SomeTest.method"))
     }
 }

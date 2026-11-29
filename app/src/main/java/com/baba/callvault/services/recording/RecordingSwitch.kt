@@ -58,7 +58,7 @@ object RecordingSwitch {
             return
         }
         when (BackendChoice.of(AppPreferences(context).getPrivilegedMode())) {
-            BackendChoice.SHIZUKU -> RecorderBackend.retireShizukuService("the user stopped recording")
+            BackendChoice.SHIZUKU -> RecorderBackend.retireShizukuService(com.baba.callvault.server.DropReasons.userStopped())
             BackendChoice.ADB ->
                 runCatching { RecorderConnection.service?.destroy() }
                     .onFailure { AppLogger.w(TAG, "Could not stop the daemon: ${it.message}") }

@@ -60,7 +60,7 @@ class SwitchEndKeepAliveMakeUpTest {
         ModeSwitchRunner.resetForTest()
         ModeSwitchRunner.execute = { r -> Thread(r, "test-switch").apply { start(); join(60_000) } }
         BoundedCall.forgetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
         mockkObject(ShizukuBackend, CallActivity, DaemonKeepAliveService.Companion, RecorderBackend, AdbShell, VoipCaptureController, KeepAliveRetry)
         every { ShizukuBackend.isRunning() } returns true
@@ -80,7 +80,7 @@ class SwitchEndKeepAliveMakeUpTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ModeSwitchRunner.resetForTest()
         unmockkAll()
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)

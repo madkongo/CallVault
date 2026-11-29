@@ -244,7 +244,7 @@ object MicOpAutoHeal {
                 AppLogger.w(TAG, "the Shizuku recorder went away before the heal; nothing to replace")
                 return false
             }
-            if (!RecorderBackend.retireShizukuService("the microphone stayed on after a call", host = service)) {
+            if (!RecorderBackend.retireShizukuService(com.baba.callvault.server.DropReasons.micStayedOn(), host = service)) {
                 record(context, "the Shizuku recorder is recording; leaving it")
                 return false
             }

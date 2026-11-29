@@ -18,12 +18,19 @@ import com.baba.callvault.utils.safelog.templates.SwitchLines
  * `apk=` carry). A path that names no CallVault APK is `other`; no path at all (a recorder too old to say) is `unreadable`.
  */
 internal object ApkKindWord {
-    fun of(path: String?): Arg = when {
+    fun of(path: String?, installedPath: String): Arg = when {
         path.isNullOrBlank() -> SwitchWords.word(SwitchLines.SW_L_UNREADABLE)
-        else -> SwitchWords.word(BringUpProcessLines.installKind(path) ?: SwitchLines.SW_PS_APK_OTHER)
+        else -> SwitchWords.word(kind(path, installedPath))
+    }
+
+    /** `installed` only for this install's own APK (its `sourceDir`, matched exactly); a path under a staging folder is `pushed`; anything else `other`. */
+    internal fun kind(path: String, installedPath: String): SwitchLines = when {
+        path == installedPath -> SwitchLines.SW_PS_APK_INSTALLED
+        path.startsWith("/data/local/tmp") || path.startsWith("/sdcard") || path.startsWith("/storage/") -> SwitchLines.SW_PS_APK_PUSHED
+        else -> SwitchLines.SW_PS_APK_OTHER
     }
 
     /** `RecorderBackend`'s "running from {}": the word, or the old "a build too old to say" when the host has no answer. */
-    fun orTooOld(path: String?): Arg =
-        if (path == null) Arg.line(SafeLine.of(SetupLines.RB_APK_TOO_OLD)) else of(path)
+    fun orTooOld(path: String?, installedPath: String): Arg =
+        if (path == null) Arg.line(SafeLine.of(SetupLines.RB_APK_TOO_OLD)) else of(path, installedPath)
 }

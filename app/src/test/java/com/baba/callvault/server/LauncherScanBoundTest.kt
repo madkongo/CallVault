@@ -89,12 +89,12 @@ class LauncherScanBoundTest {
     @Before
     fun setUp() {
         BoundedCall.forgetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
         BoundedCall.forgetForTest()
     }

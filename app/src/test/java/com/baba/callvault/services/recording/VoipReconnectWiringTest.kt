@@ -72,7 +72,7 @@ class VoipReconnectWiringTest {
     }
 
     @After fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         VoipStartRecovery.onRecorderReady = null
     }
 

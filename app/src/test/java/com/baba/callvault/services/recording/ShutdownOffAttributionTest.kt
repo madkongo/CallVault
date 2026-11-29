@@ -67,7 +67,7 @@ class ShutdownOffAttributionTest {
         recorder = mockk(relaxed = true)
         every { recorder.asBinder().isBinderAlive } returns true
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "0"
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onBinderReceived(recorder)
         com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbShell.userOffPending.clear()
@@ -80,7 +80,7 @@ class ShutdownOffAttributionTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         ShutdownWindow.close(app)
         AdbShell.userOffPending.clear()
@@ -225,7 +225,7 @@ class ShutdownOffAttributionTest {
 
     @Test
     fun `with no recorder the first look uses the app's own read and records the proof`() {
-        RecorderConnection.forceClear("no recorder after the boot")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false) // a build whose app read is truthful
         savedShutdown(before = 1)
         bootedAndWatching()
@@ -238,7 +238,7 @@ class ShutdownOffAttributionTest {
 
     @Test
     fun `on a redacting build with no recorder the first look is unknown, logged, and gives no proof`() {
-        RecorderConnection.forceClear("no recorder after the boot")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         savedShutdown(before = 1) // the debug fault is on: the app's read is redacted
         bootedAndWatching()
         val state = WirelessDebuggingReading.stateWithRetry(app, attempts = 1, pauseMs = 0)
@@ -250,7 +250,7 @@ class ShutdownOffAttributionTest {
 
     @Test
     fun `the real baseline of the keep-alive takes the first look`() {
-        RecorderConnection.forceClear("no recorder after the boot")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         savedShutdown(before = 1)
         Settings.Global.putInt(cr, "boot_count", 6) // the baseline itself registers the watch

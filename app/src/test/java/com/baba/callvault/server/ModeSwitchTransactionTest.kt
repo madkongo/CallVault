@@ -64,7 +64,7 @@ class ModeSwitchTransactionTest {
         // Each transaction on its own thread (as production, off the main looper), joined, so a test reads the end state.
         ModeSwitchRunner.execute = { r -> Thread(r, "test-switch").apply { start(); join(60_000) } }
         BoundedCall.forgetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         mockkObject(ShizukuBackend, CallActivity, DaemonKeepAliveService.Companion, RecorderBackend, AdbShell, VoipCaptureController, RecorderServerLauncher)
         every { ShizukuBackend.isRunning() } returns true
         every { ShizukuBackend.hasPermission() } returns true
@@ -90,7 +90,7 @@ class ModeSwitchTransactionTest {
     @After
     fun tearDown() {
         release.countDown()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderBackend.shizukuLockWaitMs = 40_000L
         ModeSwitchRunner.resetForTest()
         unmockkAll()
@@ -193,7 +193,7 @@ class ModeSwitchTransactionTest {
         RecorderBackend.shizukuLockWaitMs = 100L
         val holding = CountDownLatch(1)
         every { ShizukuBackend.stop(any()) } answers { holding.countDown(); release.await(5, TimeUnit.SECONDS); Unit }
-        val holder = Thread { RecorderBackend.retireShizukuService("test holds the lock", timeoutMs = 0, host = null) }.apply { start() }
+        val holder = Thread { RecorderBackend.retireShizukuService(com.baba.callvault.server.TestDropReason.R, timeoutMs = 0, host = null) }.apply { start() }
         assertTrue(holding.await(5, TimeUnit.SECONDS))
 
         ModeSwitchRunner.request(app, PrivilegedMode.STANDALONE)

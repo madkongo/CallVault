@@ -50,7 +50,7 @@ class ShutdownRecordTest {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         Settings.Global.putInt(cr, "boot_count", 5)
         Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
-        RecorderConnection.forceClear("no recorder at shutdown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         daemon = null
         WdDaemonRecords.override = WdDaemonRecords.Source { _, _, _ -> daemon }
     }
@@ -631,7 +631,7 @@ class ShutdownRecordTest {
     fun `the user's answer turn it back on works with no recorder up, the app writes the switch itself`() {
         WdLedger.of(app).setWish(UserWdWish.ASKING, "asked")
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
         val on = AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(app) }
         assertTrue(on)
@@ -737,7 +737,7 @@ class ShutdownRecordTest {
         newProcessBaseline(boot = 6)
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WdWaiting.BOUND_MS + 1_000L))
         ShutdownWdHook.retryWaiting(app, WdState.OFF)
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
         assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(app) })
         assertEquals(1, Settings.Global.getInt(cr, "adb_wifi_enabled"))

@@ -54,14 +54,14 @@ class ModeSwitchRulesTest {
         every { Shizuku.pingBinder() } returns true
         every { Shizuku.checkSelfPermission() } returns PackageManager.PERMISSION_GRANTED
         every { Shizuku.unbindUserService(any(), any(), any()) } returns Unit
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ShizukuBackend.attach(app)
     }
 
     @After
     fun tearDown() {
         ShizukuBackend.stop(remove = true)
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         ModeSwitchRunner.resetForTest()
         unmockkAll()
     }

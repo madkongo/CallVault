@@ -25,13 +25,13 @@ class RecorderConnectionDeathFlagTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.resetDeathFlagForTest()
     }
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.resetDeathFlagForTest()
     }
 

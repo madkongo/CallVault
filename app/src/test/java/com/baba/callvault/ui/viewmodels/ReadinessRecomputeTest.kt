@@ -33,11 +33,11 @@ class ReadinessRecomputeTest {
     ) { _, _, _ -> null } as IRecorderService
 
     @After
-    fun tearDown() = RecorderConnection.forceClear("test teardown")
+    fun tearDown() = RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
     @Test
     fun `a binder arriving recomputes the status without a resume, and the card follows it`() = runTest(UnconfinedTestDispatcher()) {
-        RecorderConnection.forceClear("test start")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         // What Home shows, recomputed the way HomeViewModel does it, from the connection alone here.
         fun status() = if (RecorderConnection.isConnected) HomeViewModel.HomeStatus.READY else HomeViewModel.HomeStatus.NEEDS_WIFI
         var shown = status()
@@ -47,14 +47,14 @@ class ReadinessRecomputeTest {
         RecorderConnection.onBinderReceived(fakeService)
         assertEquals(HomeViewModel.HomeStatus.READY, shown)
 
-        RecorderConnection.forceClear("recorder dropped")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         assertEquals(HomeViewModel.HomeStatus.NEEDS_WIFI, shown)
         job.cancel()
     }
 
     @Test
     fun `Wi-Fi coming or going recomputes too, and the current connection value does not`() = runTest(UnconfinedTestDispatcher()) {
-        RecorderConnection.forceClear("test start")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         val wifi = MutableSharedFlow<Unit>()
         var recomputes = 0
         val job = launch { ReadinessRecompute.triggers(RecorderConnection.connected, wifi).collect { recomputes++ } }

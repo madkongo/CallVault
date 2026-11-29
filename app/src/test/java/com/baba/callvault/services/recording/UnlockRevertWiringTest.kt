@@ -94,7 +94,7 @@ class UnlockRevertWiringTest {
             if (secondArg<String>() == "1") onWrites++
             wdDump = secondArg(); Settings.Global.putInt(cr, "adb_wifi_enabled", secondArg<String>().toInt()); "ok"
         }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onBinderReceived(recorder)
         AdbShell.userOffPending.clear()
         JoinToggleMarker(app).clear()
@@ -120,7 +120,7 @@ class UnlockRevertWiringTest {
         UnlockReapplyCount.forgetForTest(app)
         ShutdownWindow.close(app)
         AutoBlockerFault.set(app, null)
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         AdbShell.userOffPending.clear()
     }

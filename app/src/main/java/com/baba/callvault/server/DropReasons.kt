@@ -14,21 +14,18 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
 
 /**
- * Why a live recorder binder was dropped on purpose (BabApps #484 SJ2): a closed list of our own reasons, each a template. [of] maps the text
- * the callers in other files still pass (`RecorderConnection.forceClear(String)`, `RecorderBackend.retireShizukuService(String)`) to its template;
- * DropReasonsCoverageTest holds the list to every literal in the code, so a real caller cannot fall into [SetupLines.DR_UNLISTED].
+ * Why a live recorder binder was dropped on purpose (BabApps #484 SJ2): a closed list of our own reasons, each a template. Every caller of
+ * `RecorderConnection.forceClear` and `RecorderBackend.retireShizukuService` passes one of these; neither takes text. SetupSj2ClosedWordsCoverageTest
+ * holds every call site to this list, so a reason can neither be free text nor a computed value.
  */
 internal object DropReasons {
-
-    private val BY_TEXT: Map<String, SetupLines> = listOf(
-        SetupLines.DR_HELD_DEAD_LAUNCH, SetupLines.DR_HELD_DEAD_CALL, SetupLines.DR_DEBUG_FAULT_HOST_DIES, SetupLines.DR_WEDGED_ENDED_BY_PID,
-        SetupLines.DR_APK_REPLACED, SetupLines.DR_USER_STOPPED, SetupLines.DR_MIC_STAYED_ON,
-    ).associateBy { it.text }
-
-    /** The text of a reason that carries no value: the closed ones, and nothing else. */
-    fun knownTexts(): Set<String> = BY_TEXT.keys
-
-    fun of(text: String): SafeLine = BY_TEXT[text]?.let { SafeLine.of(it) } ?: SafeLine.of(SetupLines.DR_UNLISTED)
+    fun heldDeadLaunch(): SafeLine = SafeLine.of(SetupLines.DR_HELD_DEAD_LAUNCH)
+    fun heldDeadCall(): SafeLine = SafeLine.of(SetupLines.DR_HELD_DEAD_CALL)
+    fun debugFaultHostDies(): SafeLine = SafeLine.of(SetupLines.DR_DEBUG_FAULT_HOST_DIES)
+    fun wedgedEndedByPid(): SafeLine = SafeLine.of(SetupLines.DR_WEDGED_ENDED_BY_PID)
+    fun apkReplaced(): SafeLine = SafeLine.of(SetupLines.DR_APK_REPLACED)
+    fun userStopped(): SafeLine = SafeLine.of(SetupLines.DR_USER_STOPPED)
+    fun micStayedOn(): SafeLine = SafeLine.of(SetupLines.DR_MIC_STAYED_ON)
 
     /** The switch's teardown reason: the mode left and the mode entered. */
     fun belongsTo(from: PrivilegedMode, to: PrivilegedMode): SafeLine = SafeLine.of(SetupLines.DR_BELONGS_TO, Arg.code(from), Arg.code(to))

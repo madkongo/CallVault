@@ -29,12 +29,12 @@ class CallHoldProbeReadTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
     }
 
     @After
-    fun tearDown() = RecorderConnection.forceClear("test teardown")
+    fun tearDown() = RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
     private fun recorderSaying(text: String?) {
         val recorder = mockk<IRecorderService>(relaxed = true)

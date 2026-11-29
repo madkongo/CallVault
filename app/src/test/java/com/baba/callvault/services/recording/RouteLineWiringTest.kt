@@ -42,7 +42,7 @@ class RouteLineWiringTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
         AlwaysOnWriter.resetForTest()
         File(app.filesDir, "usb_debugging_events.txt").delete()
@@ -50,7 +50,7 @@ class RouteLineWiringTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AlwaysOnWriter.resetForTest()
     }
 

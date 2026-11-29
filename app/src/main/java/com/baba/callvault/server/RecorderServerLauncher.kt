@@ -209,7 +209,7 @@ object RecorderServerLauncher {
         val forcedDead = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_DEAD_REUSE) // run D2
         if (!forcedDead && runCatching { held.isBinderAlive }.getOrDefault(true)) return
         timeline(context, SafeLine.of(SwitchLines.SW_L_HELD_DEAD))
-        RecorderConnection.forceClear(SafeLine.of(SetupLines.DR_HELD_DEAD_LAUNCH))
+        RecorderConnection.forceClear(DropReasons.heldDeadLaunch())
     }
 
     private fun ensureServerRunningLocked(context: Context, launch: LaunchContext, timeoutMs: Long): Boolean {
@@ -473,7 +473,7 @@ object RecorderServerLauncher {
             SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_RECENT_BOOT, Arg.ms(RECENT_BOOT_GRACE_MS)))
         }
         val command = String.format(PRIMARY_CMD_FORMAT, apk)
-        SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(attempt), ApkKindWord.of(apk)))
+        SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(attempt), ApkKindWord.of(apk, apk)))
 
         // Background thread: send the command and hold the shell's stream open for the keep-alive
         // window so the daemon detaches. Owns the shell's whole lifetime; outlives this method if the

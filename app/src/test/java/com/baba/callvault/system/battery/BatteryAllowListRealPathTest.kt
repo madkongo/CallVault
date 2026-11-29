@@ -56,13 +56,13 @@ class BatteryAllowListRealPathTest {
         context.getSharedPreferences("cv_battery_allowlist", Context.MODE_PRIVATE).edit().clear().commit()
         File(context.filesDir, "usb_debugging_events.txt").delete()
         BatteryAllowList.forgetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         // Shizuku mode counts as set up without a pairing.
         AppPreferences(context).setPrivilegedMode(com.baba.callvault.data.PrivilegedMode.SHIZUKU)
     }
 
     @After
-    fun tearDown() = RecorderConnection.forceClear("test teardown")
+    fun tearDown() = RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
     @Test
     fun `Added is an accepted write and is applied once`() {

@@ -43,7 +43,7 @@ class LauncherReReadTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
         AppPreferences(app).setOfflineRecordingEnabled(true)
         mockkObject(AdbShell)
@@ -56,7 +56,7 @@ class LauncherReReadTest {
     @After
     fun tearDown() {
         unmockkAll()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AppPreferences(app).setOfflineRecordingEnabled(false)
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
