@@ -160,16 +160,16 @@ internal object ConnectPortFinder {
 
     /** Wireless debugging was switched (by anyone): adbd's port is new, so a failed search no longer holds. */
     fun onWirelessDebuggingChanged() {
-        gate.reset()
         gateResets.incrementAndGet()
+        gate.reset()
         lookGate.reset()
         resume.reset()
     }
 
-    /** A cut-short search's unasked ports, carried to the next attempt (BabApps item 143). */
     /** How many times the failure gate was reset by a change of the switch; for tests. */
     internal val gateResets = java.util.concurrent.atomic.AtomicInteger()
 
+    /** A cut-short search's unasked ports, carried to the next attempt (BabApps item 143). */
     private val resume = ConnectPortScanResume()
 
     private fun search(
