@@ -9,6 +9,9 @@
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -51,12 +54,13 @@ class StagingLeftoverSweep(private val env: Env) {
         /** A call is up (or the state cannot be read): stop before the next delete or rename. */
         fun callUp(): Boolean
         fun elapsedMs(): Long
-        fun record(line: String)
+        fun record(line: SafeLine)
     }
 
     data class Report(val rows: Int, val deleted: Int, val finished: Int, val kept: Int, val dropped: Int, val left: Int) {
-        val line: String get() =
-            "temp sweep: staging register rows=$rows deleted=$deleted finished=$finished kept=$kept dropped=$dropped left=$left"
+        val line: SafeLine get() = SafeLine.of(
+            RescueLines.TEMP_SWEEP_REGISTER_PASS, Arg.count(rows), Arg.count(deleted), Arg.count(finished), Arg.count(kept), Arg.count(dropped), Arg.count(left),
+        )
     }
 
     private enum class Action { DROP, KEEP, DELETED, FINISHED, STOP, HANDED_BACK }
@@ -87,7 +91,7 @@ class StagingLeftoverSweep(private val env: Env) {
     private fun keep(row: StagingRegister.Row, nowMs: Long) {
         if (nowMs - row.createdAt > STALE_MS) {
             env.keepRow(row, Long.MAX_VALUE)
-            env.record("temp sweep: a staging document unchanged for 30 days is no longer re-checked; kept (caller=${row.caller})")
+            env.record(SafeLine.of(RescueLines.SWEEP_KEPT_STALE, Arg.code(row.caller)))
         } else {
             env.keepRow(row, nowMs + StagingRegister.backoffMs(row.kept + 1))
         }
@@ -139,7 +143,7 @@ class StagingLeftoverSweep(private val env: Env) {
             if (row.caller == StagingRegister.Caller.REPAIR) { env.handBackRepair(row); return Action.HANDED_BACK }
             return finishLeftover(row, uri, doc.size)
         }
-        env.record("temp sweep: a staging document is kept, not proven (caller=${row.caller})")
+        env.record(SafeLine.of(RescueLines.SWEEP_KEPT_UNPROVEN, Arg.code(row.caller)))
         return Action.KEEP
     }
 
@@ -178,8 +182,10 @@ class StagingLeftoverSweep(private val env: Env) {
         val given = runCatchingSuspend { env.query(row, renamed)?.name }.getOrNull() ?: name
         env.finish(row, renamed, given, size)
         env.record(
-            "publish: finished a staging file left by a killed publish: ${com.baba.callvault.system.diagnostics.CallEndLog.safeName(given)}" +
-                if (row.caller == StagingRegister.Caller.MERGE) " (a merge, catalogued without its merge manifest)" else "",
+            SafeLine.of(
+                RescueLines.SWEEP_FINISHED_LEFT, Arg.recording(given),
+                Arg.line(SafeLine.of(if (row.caller == StagingRegister.Caller.MERGE) RescueLines.SWEEP_FINISHED_MERGE_NOTE else RescueLines.CUTOFF_NOTHING)),
+            ),
         )
         return Action.FINISHED
     }

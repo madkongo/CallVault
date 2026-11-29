@@ -6,15 +6,17 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
 import com.baba.callvault.media.journal.AacJournal
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.WaitingRecordings
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 
 /**
@@ -36,12 +38,12 @@ object UnfinishedRecordings {
         raws(dir).forEach { raw ->
             val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
             if (note == null) {
-                CallEndLog.record(context, "repair: an unfinished recording (${CallEndLog.safeName(raw.name)}) has no readable note; left in place, not deleted")
+                CallEndLog.record(context, SafeLine.of(RepairLines.RP_UNFINISHED_NO_NOTE, Arg.recording(raw.name)))
                 return@forEach
             }
             val moved = WaitingRecordings.adopt(
-                context, raw, note.fileName, note.mimeType, "unfinished recording", finished = false, live = false,
-                why = "its encoder never finished", durable = true, // the repair worker: no call waits on it
+                context, raw, note.fileName, note.mimeType, WaitingRecordings.Kind.UNFINISHED, finished = false, live = false,
+                why = SafeLine.of(RescueLines.WAITING_WHY_ENCODER), durable = true, // the repair worker: no call waits on it
             ) ?: return@forEach
             RepairState.update(moved, mapOf(RepairState.KEY to RepairState.PENDING))
         }

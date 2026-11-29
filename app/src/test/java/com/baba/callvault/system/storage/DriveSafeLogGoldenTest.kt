@@ -338,7 +338,7 @@ class DriveSafeLogGoldenTest {
         val extra = listOf("CopyProof", "MoveProof", "MoveProofReader", "GoneUpload", "DriveCopierListing", "DriveDiagnostics", "DriveLogArgs").map { "system/storage/$it.kt" }
         // DriveCopyHandler calls SafHelper.copyFileToFolder (S2's), a String that S2 makes typed. Until then it keeps its one header,
         // and nothing else in it is legacy. DriveCatchUpWorker's other call, CallGuard.shouldSkip, has a typed form since R1 round 1b.
-        val waitingForAnotherBatch = setOf("system/storage/DriveCopyHandler.kt")
+        val waitingForAnotherBatch = emptySet<String>() // S2 typed SafHelper.copyFileToFolder, so DriveCopyHandler lost its header
         val offenders = (s1 + extra).filter { path ->
             val text = File(GuardKit.moduleDir, "src/main/java/com/baba/callvault/$path").readText()
             if (path in waitingForAnotherBatch) text.lines().count { it.contains("LegacyAlwaysOnLine") } != 1 else text.contains("LegacyAlwaysOnLine")

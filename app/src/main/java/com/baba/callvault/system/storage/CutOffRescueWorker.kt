@@ -32,7 +32,10 @@ import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.data.health.CallLogEntry
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.TimeUnit
@@ -85,11 +88,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             .forEach { runCatching { it.delete() } }
         val staged = files.filter { SafHelper.isStagedRecording(it) }
         if (requestedPath != null && staged.none { sameFile(it, requestedPath) }) {
-            CallEndLog.record(
-                applicationContext,
-                "cut-off rescue: the file queued for an instant rescue (${CallEndLog.safeName(File(requestedPath).name)}) is no longer staged; " +
-                    "another run published it, or it is gone",
-            )
+            RescueLog.record(applicationContext, SafeLine.of(RescueLines.CUTOFF_INSTANT_NOT_STAGED, Arg.recording(File(requestedPath).name)))
         }
         if (staged.isEmpty()) {
             clearBusy(applicationContext)
@@ -100,9 +99,9 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         stagedLines.retain(staged.map { it.name }.toSet())
         staged.forEach { file ->
             if (stagedLines.shouldLog(file.name, file.length())) {
-                CallEndLog.record(
+                RescueLog.record(
                     applicationContext,
-                    CutOffRescuePolicy.stagedFileLine(CallEndLog.safeName(file.name), file.length(), sweepNow - file.lastModified(), StagingNote.fileFor(file).exists()),
+                    CutOffRescuePolicy.stagedFileLine(file.name, file.length(), sweepNow - file.lastModified(), StagingNote.fileFor(file).exists()),
                 )
             }
         }
@@ -127,7 +126,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             when {
                 !confirmedRun -> requeueQuiet(applicationContext, delayMs) // an ordinary run only ever queues the ordinary request
                 CutOffRescuePolicy.handOverToQuietWait(attempt) -> {
-                    CallEndLog.record(applicationContext, "cut-off rescue: a stopped recording still looks busy after ${attempt + 1} re-checks; the ordinary quiet-wait rescue takes over")
+                    RescueLog.record(applicationContext, SafeLine.of(RescueLines.CUTOFF_BUSY_HANDOVER, Arg.count(attempt + 1)))
                     requeueQuiet(applicationContext, delayMs)
                 }
                 else -> scheduleConfirmed(applicationContext, null, attempt + 1)
@@ -137,7 +136,6 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
     }
 
     /** A saved-in-full call whose call-log entry was not there yet (log lag): look again, bounded. */
-    @LegacyAlwaysOnLine
     private fun retryObserve(name: String): Result {
         val started = inputData.getLong(KEY_OBSERVE_STARTED, -1L).takeIf { it >= 0 }
         val cutAt = inputData.getLong(KEY_OBSERVE_CUT, 0L)
@@ -145,11 +143,11 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val call = runCatching { matchCall(applicationContext, started, cutAt, completeCall = true) }.getOrNull()
         if (call != null) {
             runCatching { SetupHealthStore(applicationContext).recordSavedInFull(call.startedAt, call.startedAt + call.durationSeconds * 1_000L) }
-            CallEndLog.record(applicationContext, "cut-off rescue: the call of ${CallEndLog.safeName(name)} showed in the call log on re-check $attempt; marked observed")
+            RescueLog.record(applicationContext, SafeLine.of(RescueLines.CUTOFF_OBSERVED, Arg.recording(name), Arg.count(attempt)))
         } else if (attempt < OBSERVE_MAX_ATTEMPTS) {
             scheduleObserve(applicationContext, name, started, cutAt, attempt + 1)
         } else {
-            CallEndLog.record(applicationContext, "cut-off rescue: no call-log entry for ${CallEndLog.safeName(name)} after $attempt re-checks; giving up")
+            RescueLog.record(applicationContext, SafeLine.of(RescueLines.CUTOFF_OBSERVE_GAVE_UP, Arg.recording(name), Arg.count(attempt)))
         }
         return Result.success()
     }
@@ -176,7 +174,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
      */
     private suspend fun rescue(file: File, callActive: Boolean, logDeferral: Boolean): RescueResult {
         if (!runLock.tryLock()) {
-            CallEndLog.record(applicationContext, "cut-off rescue: waiting for another rescue run to finish with ${CallEndLog.safeName(file.name)}")
+            RescueLog.record(applicationContext, SafeLine.of(RescueLines.CUTOFF_WAIT_OTHER_RUN, Arg.recording(file.name)))
             runLock.lock()
         }
         try {
@@ -212,20 +210,26 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 // Once per confirmed chain, and once more when "a call is up" first becomes the reason: every re-check
                 // logging it would push a live call's lines out of the log.
                 val firstCallReason = marked && callActive && !owned && !logDeferral && markCallDeferralLogged(applicationContext)
-                if (marked && (logDeferral || firstCallReason)) CallEndLog.record(
+                if (marked && (logDeferral || firstCallReason)) RescueLog.record(
                     applicationContext,
-                    "cut-off rescue: the stopped recording ${CallEndLog.safeName(file.name)} is deferred " + when {
-                        owned -> "because a live recording here owns it"
-                        callActive -> "because a call is up"
-                        else -> "until it has been quiet ${CutOffRescuePolicy.CONFIRMED_QUIET_MS / 1000} s (quiet ${ageMs / 1000} s so far)"
+                    when {
+                        owned -> SafeLine.of(RescueLines.CUTOFF_DEFERRED_OWNED, Arg.recording(file.name))
+                        callActive -> SafeLine.of(RescueLines.CUTOFF_DEFERRED_CALL, Arg.recording(file.name))
+                        else -> SafeLine.of(
+                            RescueLines.CUTOFF_DEFERRED_QUIET, Arg.recording(file.name),
+                            Arg.seconds(CutOffRescuePolicy.CONFIRMED_QUIET_MS / 1000), Arg.seconds(ageMs / 1000),
+                        )
                     },
                 )
             }
             RescueDecision.DISCARD_EMPTY -> {
                 AppLogger.i(TAG, "${file.name} is empty; removing it")
-                CallEndLog.record(
+                RescueLog.record(
                     applicationContext,
-                    "cut-off rescue: ${CallEndLog.safeName(file.name)} holds no audio (${file.length()} bytes, under ${CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES}); removed, not published",
+                    SafeLine.of(
+                        RescueLines.CUTOFF_NO_AUDIO, Arg.recording(file.name), Arg.bytes(file.length()),
+                        Arg.bytes(CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES.toLong()),
+                    ),
                 )
                 runCatching { file.delete(); noteFile.delete() }
             }
@@ -254,10 +258,13 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         // deleted. No notice now: the repair's own outcome says what happened (repaired, kept for a check, or could not be repaired).
         if (!com.baba.callvault.services.recording.PlayableFile.check(file)) {
             val kept = WaitingRecordings.adopt(
-                applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = false, live = false,
-                why = "it does not play (not finished)", durable = true,
+                applicationContext, file, fileName, note.mimeType, WaitingRecordings.Kind.CUT_OFF, finished = false, live = false,
+                why = SafeLine.of(RescueLines.WAITING_WHY_NOT_PLAYABLE), durable = true,
             )
-            CallEndLog.record(applicationContext, "cut-off rescue: ${CallEndLog.safeName(file.name)} does not play (not finished); ${if (kept != null) "moved into waiting storage for repair" else "kept in staging"}, not published")
+            RescueLog.record(
+                applicationContext,
+                SafeLine.of(if (kept != null) RescueLines.CUTOFF_NOT_PLAYABLE_MOVED else RescueLines.CUTOFF_NOT_PLAYABLE_KEPT, Arg.recording(file.name)),
+            )
             if (kept != null) com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(applicationContext, kept)
             return null
         }
@@ -267,7 +274,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             // of reach. Moved into waiting storage instead, it is saved into whichever folder is usable later, counted on
             // Home and in the alert. If the move fails it stays here for the next try, as before. The note, with its
             // saved-in-full mark, moves along (WaitingRecordings.adopt copies it).
-            if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = true, durable = true) != null) {
+            if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, WaitingRecordings.Kind.CUT_OFF, finished = true, durable = true) != null) {
                 AppLogger.w(TAG, "Could not save the cut-off recording ${file.name} as '$fileName'; moved into waiting storage")
                 return null
             }
@@ -320,7 +327,6 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          * [catalogued]: the caller wrote the library entry itself (G02-E's repair publish, with its own origin), so there is no
          * second upsert here (L1).
          */
-        @LegacyAlwaysOnLine
         internal suspend fun afterPublished(
             context: Context, fileName: String, uri: Uri, mimeType: String, bytes: Long, startedAt: Long?, cutAt: Long,
             completeCall: Boolean = false, ranOnSeconds: Int = 0, appCall: Boolean = false,
@@ -351,15 +357,16 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             runCatching {
                 val r = StaleTempSweep.run(SafHelper.stagingDirOrNull(context), mergeTempDir(context), System.currentTimeMillis())
                 if (r.anythingToSay) {
-                    CallEndLog.record(
+                    RescueLog.record(
                         context,
-                        "temp sweep: removed ${r.mergeStageDeleted} merge temp(s) from staging and ${r.mergeTempDeleted} merge download(s) " +
-                            "from cache (${r.bytesFreed} bytes); ${r.noteLessStagedCount} staged recording(s) with no note kept " +
-                            "(${r.noteLessStagedBytes} bytes)",
+                        SafeLine.of(
+                            RescueLines.TEMP_SWEEP_REMOVED, Arg.count(r.mergeStageDeleted), Arg.count(r.mergeTempDeleted), Arg.bytes(r.bytesFreed),
+                            Arg.count(r.noteLessStagedCount), Arg.bytes(r.noteLessStagedBytes),
+                        ),
                     )
                 }
             }.onFailure {
-                CallEndLog.record(context, "temp sweep FAILED ${CallEndLog.describe(it)}")
+                RescueLog.record(context, SafeLine.of(RescueLines.TEMP_SWEEP_FAILED, Arg.failure(it)))
                 AppLogger.w(TAG, "Temp sweep failed: ${it.message}")
             }
         }
@@ -373,16 +380,16 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             com.baba.callvault.utils.runCatchingSuspend {
                 val register = StagingRegister.of(context)
                 val rows = register.rowsOrNull() ?: run {
-                    CallEndLog.record(context, "temp sweep: the staging register cannot be read; kept for the next run")
+                    RescueLog.record(context, SafeLine.of(RescueLines.TEMP_SWEEP_REGISTER_UNREADABLE))
                     return@runCatchingSuspend
                 }
                 if (rows.isEmpty()) return@runCatchingSuspend
                 if (com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)) return@runCatchingSuspend
                 val report = StagingLeftoverSweep(LeftoverEnv(context, register))
                     .run(rows, System.currentTimeMillis(), stagingMinAgeMs(), StagedPublish.LIVE.toSet())
-                if (report.deleted + report.finished + report.kept + report.dropped > 0) CallEndLog.record(context, report.line)
+                if (report.deleted + report.finished + report.kept + report.dropped > 0) RescueLog.record(context, report.line)
             }.onFailure {
-                CallEndLog.record(context, "temp sweep: staging register pass FAILED (${it.javaClass.simpleName})")
+                RescueLog.record(context, SafeLine.of(RescueLines.TEMP_SWEEP_REGISTER_FAILED, Arg.cls(it)))
             }
         }
 
@@ -411,7 +418,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             override fun writeRunning(row: StagingRegister.Row) = tree(row).writeRunning(row.publishId)
             override fun createRunning(row: StagingRegister.Row) = tree(row).createRunning(row.publishId)
             override fun handBackRepair(row: StagingRegister.Row) {
-                record("temp sweep: a repaired copy left by a killed publish is handed back to the repair worker")
+                record(SafeLine.of(RescueLines.TEMP_SWEEP_REPAIR_HANDED_BACK))
                 com.baba.callvault.system.storage.repair.CutOffRepairWorker.kick(context)
             }
             override fun privateSize(path: String): Long? = try {
@@ -420,7 +427,6 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 null // gone: no other copy; any other error throws, and the row is kept
             }
             override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
-            @LegacyAlwaysOnLine
             override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
                 // The origin from the register's caller; the URI in our own register is the proof we wrote it (G16 §4.2).
                 RecordingCatalog.recordLocal(
@@ -449,8 +455,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }
             override fun callUp(): Boolean = com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)
             override fun elapsedMs(): Long = android.os.SystemClock.elapsedRealtime()
-            @LegacyAlwaysOnLine
-            override fun record(line: String) = CallEndLog.record(context, line)
+            override fun record(line: SafeLine) = RescueLog.record(context, line)
         }
 
         private fun mergeTempDir(context: Context): File? = File(context.cacheDir, "merge-temp").takeIf { it.isDirectory }
@@ -490,30 +495,29 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         private fun isMainProcess(context: Context): Boolean =
             runCatching { android.app.Application.getProcessName() == context.packageName }.getOrDefault(false)
 
-        internal fun standbyBucketName(bucket: Int): String = when (bucket) {
-            5 -> "EXEMPTED"
-            10 -> "ACTIVE"
-            20 -> "WORKING_SET"
-            30 -> "FREQUENT"
-            40 -> "RARE"
-            45 -> "RESTRICTED"
-            50 -> "NEVER"
-            else -> "unknown($bucket)"
+        internal fun standbyBucketName(bucket: Int): SafeLine = when (bucket) {
+            5 -> SafeLine.of(RescueLines.STANDBY_EXEMPTED)
+            10 -> SafeLine.of(RescueLines.STANDBY_ACTIVE)
+            20 -> SafeLine.of(RescueLines.STANDBY_WORKING_SET)
+            30 -> SafeLine.of(RescueLines.STANDBY_FREQUENT)
+            40 -> SafeLine.of(RescueLines.STANDBY_RARE)
+            45 -> SafeLine.of(RescueLines.STANDBY_RESTRICTED)
+            50 -> SafeLine.of(RescueLines.STANDBY_NEVER)
+            else -> SafeLine.of(RescueLines.STANDBY_UNKNOWN, Arg.count(bucket))
         }
 
         private fun logStandbyBucket(context: Context) {
             val bucket = runCatching {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@runCatching "n/a"
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@runCatching SafeLine.of(RescueLines.STANDBY_NA)
                 standbyBucketName(context.getSystemService(UsageStatsManager::class.java).appStandbyBucket)
-            }.getOrElse { "unreadable" }
-            CallEndLog.record(context, "cut-off rescue job started (standby bucket $bucket)")
+            }.getOrElse { SafeLine.of(RescueLines.STANDBY_UNREADABLE) }
+            RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_JOB_STARTED, Arg.line(bucket)))
         }
 
         /**
          * After a cut-off recording is in the library: the health card (the call it belongs to was cut off, not "not
          * recorded") and the notice. Shared with the waiting publisher, which saves a cut-off the same way (F3).
          */
-        @LegacyAlwaysOnLine
         fun recordSaved(
             context: Context, fileName: String, startedAt: Long?, cutAt: Long, completeCall: Boolean = false,
             ranOnSeconds: Int = 0, appCall: Boolean = false, crashed: Boolean = false, savedMillis: Long = 0L,
@@ -521,10 +525,13 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             val call = matchCall(context, startedAt, cutAt, completeCall)
             AppLogger.i(TAG, "The cut-off recording belongs to ${call?.let { "the call at ${it.startedAt}" } ?: "no call in the call log"}")
             if (call == null) {
-                CallEndLog.record(
+                RescueLog.record(
                     context,
-                    "cut-off rescue: ${CallEndLog.safeName(fileName)} matches no call in the call log" + (if (appCall) " (an app call never does)" else "") +
-                        if (completeCall) "; saved in full, so the status card gets no update for it yet" else "",
+                    SafeLine.of(
+                        RescueLines.CUTOFF_NO_CALL_MATCH, Arg.recording(fileName),
+                        Arg.line(SafeLine.of(if (appCall) RescueLines.CUTOFF_NO_CALL_APP_NOTE else RescueLines.CUTOFF_NOTHING)),
+                        Arg.line(SafeLine.of(if (completeCall) RescueLines.CUTOFF_NO_CALL_FULL_NOTE else RescueLines.CUTOFF_NOTHING)),
+                    ),
                 )
                 // The call log may lag the call's end: look again a few times (saved in full only; the cut-off path is as before).
                 // Not for an old file (a rescue long after its call): log lag is minutes, a re-check could not match it.
@@ -573,7 +580,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             if (!CutOffRescuePolicy.shouldBackOff(since, now)) return@runCatching DELAY_MS
             if (!s.getBoolean(KEY_BACKED_OFF, false)) {
                 s.edit().putBoolean(KEY_BACKED_OFF, true).apply()
-                CallEndLog.record(context, "cut-off rescue: files have waited for a call to end for over an hour; checking every ${CutOffRescuePolicy.BUSY_BACKOFF_DELAY_MS / 60_000} min until the next call ends")
+                RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_BUSY_BACKOFF, Arg.count((CutOffRescuePolicy.BUSY_BACKOFF_DELAY_MS / 60_000).toInt())))
             }
             CutOffRescuePolicy.BUSY_BACKOFF_DELAY_MS
         }.getOrDefault(DELAY_MS)
@@ -629,13 +636,12 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }.onFailure {
                 // Enqueue failures are mostly asynchronous (they never reach here); the stop path has already queued the
                 // quiet-wait run, so this synchronous fallback is only a second line of defence. Kept simple on purpose.
-                CallEndLog.record(context, "cut-off rescue: could not queue the instant rescue ${CallEndLog.describe(it)}; the ordinary quiet-wait rescue is queued instead")
+                RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_INSTANT_NOT_QUEUED, Arg.failure(it)))
                 AppLogger.w(TAG, "Could not schedule the instant rescue: ${it.message}")
                 requeueQuiet(context, DELAY_MS)
             }
         }
 
-        @LegacyAlwaysOnLine
         private fun scheduleObserve(context: Context, name: String, startedAt: Long?, cutAt: Long, attempt: Int) {
             runCatching {
                 val data = Data.Builder().putString(KEY_OBSERVE_NAME, name).putLong(KEY_OBSERVE_STARTED, startedAt ?: -1L)
@@ -643,7 +649,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 val request = OneTimeWorkRequestBuilder<CutOffRescueWorker>()
                     .setInitialDelay(OBSERVE_RETRY_MS, TimeUnit.MILLISECONDS).setInputData(data).build()
                 WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME_OBSERVE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-            }.onFailure { CallEndLog.record(context, "cut-off rescue: could not queue the call-log re-check for ${CallEndLog.safeName(name)} ${CallEndLog.describe(it)}") }
+            }.onFailure { RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_OBSERVE_NOT_QUEUED, Arg.recording(name), Arg.failure(it))) }
         }
 
         /** A saved-in-full file is matched on "started with the recording, ended before the cut"; a cut-off on "up at the cut". */
@@ -673,7 +679,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                     .setInputData(Data.Builder().putBoolean(KEY_CALL_END_CHECK, true).build())
                     .build()
                 WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME_CALL_END, ExistingWorkPolicy.REPLACE, request)
-            }.onFailure { CallEndLog.record(context, "cut-off rescue: could not queue the call-end check ${CallEndLog.describe(it)}") }
+            }.onFailure { RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_CALL_END_NOT_QUEUED, Arg.failure(it))) }
         }
 
         /** Looks for cut-off recordings shortly. Safe to call often: the latest request replaces earlier ones. */

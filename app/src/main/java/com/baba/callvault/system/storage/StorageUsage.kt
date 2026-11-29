@@ -22,7 +22,8 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /**
  * What the library uses on this phone (G16 §5.1, #376, T10). Read on IO when the storage section opens; no cache.
@@ -85,18 +86,17 @@ object StorageUsageText {
 object StorageUsageReader {
     private const val TAG = "CV:StorageUsage"
 
-    @LegacyAlwaysOnLine
     suspend fun read(
         context: Context,
         localUsage: suspend () -> LocalUsageRow = { RecordingDatabase.get(context).recordingDao().localUsage() },
         waitingBytes: () -> Long = { WaitingRecordings.totalBytes(context) },
         free: () -> StorageUsage.Free = { RecordingVolume.free(context) },
         movePending: suspend () -> Int? = { MovePending.readForDriveMode(context) },
-        log: (String) -> Unit = { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) },
+        log: (SafeLine) -> Unit = { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) },
     ): StorageUsage? {
         val row = runCatchingSuspend { localUsage() }.getOrElse {
             AppLogger.w(TAG, "The catalog could not be read for the usage line: ${it.javaClass.simpleName}")
-            log("storage usage: catalog unreadable")
+            log(SafeLine.of(RescueLines.STORAGE_USAGE_UNREADABLE))
             return null
         }
         return StorageUsage(

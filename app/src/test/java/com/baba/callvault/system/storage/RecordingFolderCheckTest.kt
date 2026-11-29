@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -50,24 +52,24 @@ class RecordingFolderCheckTest {
         AppPreferences(context).setRecordingFolderUri(folder)
         val reading = RecordingFolderCheck.measure(context)
         assertEquals(FolderReading.Kind.GRANT_MISSING, reading.kind)
-        assertTrue(reading.evidence, reading.evidence.contains("write access"))
+        assertTrue(reading.evidence.render(), reading.evidence.render().contains("write access"))
     }
 
     @Test
     fun `a stored confirmed loss is what readiness reads, for that folder only`() {
         AppPreferences(context).setRecordingFolderUri(folder)
         assertFalse(RecordingFolderCheck.isKnownUnusable(context, folder))
-        RecordingFolderCheck.checkNow(context, "test")
+        RecordingFolderCheck.checkNow(context, SafeLine.of(RescueLines.FOLDER_TRIGGER_APP_START))
         assertTrue(RecordingFolderCheck.isKnownUnusable(context, folder))
         assertFalse(RecordingFolderCheck.isKnownUnusable(context, "content://x/tree/other".toUri()))
     }
 
     @Test
     fun `the folder-gone and alert lines are never dropped by the rate limit`() {
-        repeat(20) { RecordingFolderCheck.recordAlwaysOn(context, "flap $it") }
-        RecordingFolderCheck.recordAlwaysOn(context, "GONE (confirmed now) marker-line", important = true)
+        repeat(20) { RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(RescueLines.FOLDER_VERDICT_USABLE)) }
+        RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(RescueLines.FOLDER_VERDICT_GONE_NOW), important = true)
         val text = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
-        assertTrue(text.contains("marker-line"))
-        assertFalse(text.contains("flap 19"))
+        assertTrue(text.contains("GONE (confirmed now)"))
+        assertTrue("the flapping lines were limited", Regex("folder: usable").findAll(text).count() < 20)
     }
 }

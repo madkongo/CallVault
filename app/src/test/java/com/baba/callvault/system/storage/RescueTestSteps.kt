@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import android.net.Uri
 
 /** The rescue tests' after-save steps: only the route (the Drive hand-off) is observed; health can go to the real one. */
@@ -23,5 +24,5 @@ class RescueTestSteps(
     override fun recordHealth(saved: SavedCallSteps.Saved) { health?.recordHealth(saved) }
     override fun route(uri: Uri, name: String, mimeType: String) = onRoute(name, uri, mimeType)
     override fun ask(name: String) {}
-    override fun record(line: String) { lines += line }
+    override fun record(line: SafeLine) { lines += line.render() }
 }

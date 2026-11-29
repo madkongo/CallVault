@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -22,6 +20,9 @@ import com.baba.callvault.system.storage.DocState
 import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.WaitingPublisher
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import java.io.File
 import com.baba.callvault.integrations.adb.BoundedName
 
@@ -96,7 +97,7 @@ object RepairFolder {
     ): RepairPublish.Result {
         val target = folder ?: return RepairPublish.Result.Retry("no_folder")
         val deadline = CaptureClock.elapsedMs() + budgetMs
-        val log = { line: com.baba.callvault.utils.safelog.SafeLine -> CallEndLog.record(context, "repair: folder step $line") }
+        val log = { line: SafeLine -> CallEndLog.record(context, SafeLine.of(RepairLines.RP_FOLDER_STEP, Arg.line(line))) }
         fun <T : Any> bounded(name: BoundedName, capMs: Long, work: () -> T?): T? {
             val what = name.key.removePrefix("cv-repair-")
             val cap = minOf(capMs, deadline - CaptureClock.elapsedMs())

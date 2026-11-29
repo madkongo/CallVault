@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,7 +50,7 @@ class HiddenLeftoverByRegisterTest {
         override fun keepRow(row: StagingRegister.Row, nextJudgeAt: Long) { keptAt[row.publishId] = nextJudgeAt }
         override fun callUp() = call
         override fun elapsedMs() = clock
-        override fun record(line: String) { lines += line }
+        override fun record(line: SafeLine) { lines += line.render() }
     }
 
     private var ids = 0
@@ -300,7 +301,7 @@ class HiddenLeftoverByRegisterTest {
         val r = sweep()
         assertEquals(1, r.kept)
         assertTrue(saf.docs.containsKey(row.uri!!))
-        assertTrue(r.line.startsWith("temp sweep: staging register rows=1"))
+        assertTrue(r.line.render().startsWith("temp sweep: staging register rows=1"))
     }
 }
 

@@ -81,6 +81,8 @@ import com.baba.callvault.server.RecorderServerLauncher
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /**
  * Persistent foreground service that keeps CallVault's privileged recorder daemon WARM — our
@@ -236,7 +238,7 @@ class DaemonKeepAliveService : Service() {
             // between calls turns Home red and raises the alert before the next call, not after it.
             // Rides this existing tick (no timer of its own) and skips while a call is up (review 2026-11-20).
             com.baba.callvault.system.storage.RecordingFolderCheck.checkIfStale(
-                this@DaemonKeepAliveService, "keep-alive tick", com.baba.callvault.system.storage.FolderWatchPlan.KEEP_ALIVE_GOOD_MAX_AGE_MS,
+                this@DaemonKeepAliveService, SafeLine.of(RescueLines.FOLDER_TRIGGER_KEEP_ALIVE), com.baba.callvault.system.storage.FolderWatchPlan.KEEP_ALIVE_GOOD_MAX_AGE_MS,
             )
             // R5: once a day, whether the phone's own settings can stop calls being recorded (one combined notice).
             // Rides this existing tick; cheap between checks, and logs its own failures without throwing.

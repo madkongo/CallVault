@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -30,6 +28,9 @@ import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /**
  * Daily sweep that permanently deletes recordings older than the configured retention period. Reads the
@@ -52,8 +53,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 
     /** G16 §5.3 (#344): this run's gap lines, always on. Observation only: it never stops, skips or shortens a pass. */
     private val gap by lazy {
-        WorkerGapLog(
-            "retention", { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, it) },
+        WorkerGapLog.typed(
+            "retention", { RescueLog.usb(applicationContext, it) },
             WorkerGapLog.PrefsFreezeStore(applicationContext),
         )
     }
@@ -269,9 +270,13 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             "Retention sweep complete (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap)."
         )
         // Always-on: a user who set an age period or a size cap needs to be able to show it ran (review C126).
-        com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
+        RescueLog.usb(
             applicationContext,
-            "retention: sweep ran (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap, kept for Drive=$keptUnproven)",
+            if (deletedByCap == null) {
+                SafeLine.of(RescueLines.RETENTION_SWEEP_RAN_CAP_UNKNOWN, Arg.count(deletedLocal), Arg.count(deletedDrive), Arg.count(keptUnproven))
+            } else {
+                SafeLine.of(RescueLines.RETENTION_SWEEP_RAN, Arg.count(deletedLocal), Arg.count(deletedDrive), Arg.count(deletedByCap), Arg.count(keptUnproven))
+            },
         )
         return Result.success()
     }
@@ -286,10 +291,15 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val outcome = com.baba.callvault.utils.runCatchingSuspend {
             setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forCleanUp(applicationContext))
         }
-        com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
+        RescueLog.usb(
             applicationContext,
-            "retention: freeze seen in the last 30 days; foreground " +
-                if (outcome.isSuccess) "on" else "refused (${outcome.exceptionOrNull()?.let { com.baba.callvault.system.diagnostics.CallEndLog.describe(it) }})",
+            SafeLine.of(
+                RescueLines.RETENTION_FREEZE,
+                Arg.line(
+                    outcome.exceptionOrNull()?.let { SafeLine.of(RescueLines.RETENTION_FOREGROUND_REFUSED, Arg.failure(it)) }
+                        ?: SafeLine.of(RescueLines.RETENTION_FOREGROUND_ON),
+                ),
+            ),
         )
     }
 

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RepairPendingEntry
@@ -74,7 +75,7 @@ class OriginalRepairRunnerTest {
         override fun newId() = "id${++ids}"
         override fun freeBytes() = free
         override fun workDir() = dir
-        override fun record(line: String) { lines += line }
+        override fun record(line: SafeLine) { lines += line.render() }
         override fun notice(kind: CutOffRepairRunner.Notice) { notices += kind }
         override suspend fun pending() = queue.values.sortedBy { it.foundAt }
         override suspend fun savePending(entry: RepairPendingEntry): Boolean { queue[entry.originalName] = entry; return true }

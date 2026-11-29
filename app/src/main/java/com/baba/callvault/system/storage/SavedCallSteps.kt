@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -17,7 +15,9 @@ import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.transcription.TranscriptionScheduler
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -68,20 +68,38 @@ object SavedCallSteps {
         fun routeSidecar(name: String)
         fun transcribe(name: String)
         fun waveform(name: String, uri: Uri)
-        @LegacyAlwaysOnLine
         suspend fun storeLength(name: String, uri: Uri)
         fun recordHealth(saved: Saved)
         fun route(uri: Uri, name: String, mimeType: String)
         fun ask(name: String)
-        @LegacyAlwaysOnLine
-        fun record(line: String)
+        fun record(line: SafeLine)
     }
 
     /** Each step's result: `ok`, `-` (not for this kind), or `FAILED(<exception class>)`. */
     data class StepsReport(val results: Map<String, String>) {
-        fun line(saved: Saved, heldIgnored: Boolean): String =
-            "saved-steps: ${CallEndLog.safeName(saved.name)} kind=${saved.kind} held=${saved.held && !heldIgnored} " +
-                STEP_ORDER.joinToString(" ") { "$it=${results[it] ?: "-"}" }
+        /** The exception class of each step that failed; outside the constructor, so two reports are equal when their results are. */
+        var failedWith: Map<String, kotlin.reflect.KClass<*>> = emptyMap()
+            private set
+
+        internal fun withFailures(failures: Map<String, kotlin.reflect.KClass<*>>): StepsReport = apply { failedWith = failures.toMap() }
+
+        fun line(saved: Saved, heldIgnored: Boolean): SafeLine = SafeLine.of(
+            RescueLines.SAVED_STEPS_LINE, Arg.recording(saved.name), Arg.code(saved.kind), Arg.flag(saved.held && !heldIgnored),
+            *STEP_ORDER.map { stepArg(it) }.toTypedArray(),
+        )
+
+        /** One step's result as a word: `ok`, `-` (also a step with no result), or `FAILED(<class>)` with the exception's class only. */
+        private fun stepArg(step: String): Arg {
+            val failed = failedWith[step]
+            val result = results[step]
+            return Arg.line(
+                when {
+                    failed != null -> SafeLine.of(RescueLines.SAVED_STEP_FAILED, Arg.cls(failed))
+                    result == "ok" -> SafeLine.of(RescueLines.SAVED_STEP_OK)
+                    else -> SafeLine.of(RescueLines.SAVED_STEP_SKIPPED)
+                },
+            )
+        }
     }
 
     internal val STEP_ORDER = listOf("sidecar", "transcribe", "waveform", "length", "health", "route")
@@ -92,10 +110,11 @@ object SavedCallSteps {
     suspend fun afterSaved(saved: Saved, env: Steps): StepsReport {
         // Held needs extras, and only a FINISHED waiting call has them (WaitingPublisher). Anything else is logged and run as not held.
         val heldIgnored = saved.held && saved.kind != Kind.FINISHED
-        if (heldIgnored) env.record("saved-steps: held ignored for kind=${saved.kind}")
+        if (heldIgnored) env.record(SafeLine.of(RescueLines.SAVED_STEPS_HELD_IGNORED, Arg.code(saved.kind)))
         val held = saved.held && !heldIgnored
         val cut = saved.kind != Kind.FINISHED
         val results = LinkedHashMap<String, String>()
+        val failedWith = LinkedHashMap<String, kotlin.reflect.KClass<*>>()
         suspend fun step(name: String, wanted: Boolean, block: suspend () -> Unit) {
             if (!wanted) { results[name] = "-"; return }
             results[name] = try {
@@ -104,6 +123,7 @@ object SavedCallSteps {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // round 2, L3: an Error (OOM) is not a step's failure; it propagates
+                failedWith[name] = e::class
                 "FAILED(${e.javaClass.simpleName})"
             }
         }
@@ -122,12 +142,13 @@ object SavedCallSteps {
                     throw e
                 } catch (e: Exception) {
                     results["ask"] = "FAILED(${e.javaClass.simpleName})"
+                    failedWith["ask"] = e::class
                 }
             }
-            val report = StepsReport(results)
+            val report = StepsReport(results).withFailures(failedWith)
             com.baba.callvault.utils.runCatchingSuspend { env.record(report.line(saved, heldIgnored)) }
         }
-        return StepsReport(results)
+        return StepsReport(results).withFailures(failedWith)
     }
 
     /** The real steps. */
@@ -139,7 +160,6 @@ object SavedCallSteps {
 
         override fun waveform(name: String, uri: Uri) = WaveformDrawWorker.enqueue(context, name, uri)
 
-        @LegacyAlwaysOnLine
         override suspend fun storeLength(name: String, uri: Uri) = RescuedDuration.store(context, name, uri)
 
         override fun recordHealth(saved: Saved) {
@@ -153,7 +173,6 @@ object SavedCallSteps {
 
         override fun ask(name: String) = AfterCallDecision.ask(context, name)
 
-        @LegacyAlwaysOnLine
-        override fun record(line: String) = CallEndLog.record(context, line)
+        override fun record(line: SafeLine) = CallEndLog.record(context, line)
     }
 }

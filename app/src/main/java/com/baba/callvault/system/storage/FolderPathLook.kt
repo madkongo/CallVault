@@ -9,6 +9,9 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
 
 /** What a direct look at the folder's path on the phone's own storage said. */
@@ -46,10 +49,13 @@ object FolderPathLook {
     private const val PRIMARY_PREFIX = "primary:"
 
     /** Folders the system keeps at the root of the phone's storage; any one seen shows the look works. */
-    private val STANDARD_FOLDERS = listOf("Download", "DCIM", "Pictures", "Music", "Documents", "Movies", "Alarms", "Ringtones", "Notifications")
+    private val STANDARD_FOLDERS = StandardFolder.entries
 
     /** The result, with what was seen, for the `folder:` log line. */
-    data class Result(val look: PathLook, val evidence: String)
+    data class Result(val look: PathLook, val evidence: SafeLine)
+
+    /** The folders the system keeps at the root of the phone's storage: fixed names of Android's, so they are logged as they are. */
+    private enum class StandardFolder { Download, DCIM, Pictures, Music, Documents, Movies, Alarms, Ringtones, Notifications }
 
     /**
      * The folder's path below the primary storage root, from the tree's document id ("primary:Music/Calls"), or null
@@ -67,12 +73,16 @@ object FolderPathLook {
 
     /** Looks at [relative] below [root]. Blocking (file system), cheap: a few `stat` calls. Never throws. */
     fun look(root: File, relative: String): Result = runCatching {
-        if (!root.isDirectory) return@runCatching Result(PathLook.CANNOT_TELL, "storage root not visible")
+        if (!root.isDirectory) return@runCatching Result(PathLook.CANNOT_TELL, SafeLine.of(RescueLines.FOLDER_PATH_ROOT_NOT_VISIBLE))
         val target = File(root, relative)
-        if (target.isDirectory) return@runCatching Result(PathLook.EXISTS, "path exists")
-        val seen = STANDARD_FOLDERS.filter { it != relative && File(root, it).isDirectory }
-        if (seen.isEmpty()) return@runCatching Result(PathLook.CANNOT_TELL, "path not seen, but no standard folder seen either")
-        val what = if (target.exists()) "a file, not a folder, is at the path" else "path not there"
-        Result(PathLook.ABSENT, "$what; ${seen.take(2).joinToString("+")} seen beside it")
-    }.getOrElse { Result(PathLook.CANNOT_TELL, "path look threw ${it.javaClass.simpleName}") }
+        if (target.isDirectory) return@runCatching Result(PathLook.EXISTS, SafeLine.of(RescueLines.FOLDER_PATH_EXISTS))
+        val seen = STANDARD_FOLDERS.filter { it.name != relative && File(root, it.name).isDirectory }.take(2)
+        if (seen.isEmpty()) return@runCatching Result(PathLook.CANNOT_TELL, SafeLine.of(RescueLines.FOLDER_PATH_NO_STANDARD_SEEN))
+        val isFile = target.exists()
+        val template = when {
+            seen.size == 1 -> if (isFile) RescueLines.FOLDER_PATH_IS_FILE_1 else RescueLines.FOLDER_PATH_NOT_THERE_1
+            else -> if (isFile) RescueLines.FOLDER_PATH_IS_FILE_2 else RescueLines.FOLDER_PATH_NOT_THERE_2
+        }
+        Result(PathLook.ABSENT, SafeLine.of(template, *seen.map { Arg.code(it) }.toTypedArray()))
+    }.getOrElse { Result(PathLook.CANNOT_TELL, SafeLine.of(RescueLines.FOLDER_PATH_THREW, Arg.cls(it))) }
 }

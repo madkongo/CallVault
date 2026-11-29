@@ -9,7 +9,10 @@
 package com.baba.callvault.system.storage
 
 import android.net.Uri
-import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.storage.repair.RepairLogArgs
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,7 +58,7 @@ object WaitingPublisher {
         fun enqueueRepair(file: File): String? = null
 
         /** One always-on line. */
-        fun record(line: String)
+        fun record(line: SafeLine)
 
         /** The staging directory, for T1 row 8's orphaned staging note; null when there is none (tests). */
         val stagingDir: File? get() = null
@@ -114,7 +117,7 @@ object WaitingPublisher {
         // No provider query while a call is up (review 2026-11-20): look again once it is over.
         val callActive = env.callActive()
         if (callActive && !ignoreCallState) return Result(0, retryLater = true)
-        if (callActive) env.record("the call state has looked busy through several retries; saving finished waiting calls anyway")
+        if (callActive) env.record(SafeLine.of(RescueLines.WP_CALL_BUSY))
         val problem = env.folderProblem()
         if (problem != null) return Result(0, retryLater = false)
         var saved = 0
@@ -141,7 +144,7 @@ object WaitingPublisher {
         val waitingNote = WaitingNote.read(file)
         // A size that cannot be read is unknown (row 11): never "empty", never "audio"; look again later.
         val bytes: Long? = runCatching { java.nio.file.Files.size(file.toPath()) }
-            .onFailure { env.record("waiting recording ${CallEndLog.safeName(file.name)}: its size could not be read (${it.javaClass.simpleName}); looked at again later") }
+            .onFailure { env.record(SafeLine.of(RescueLines.WP_SIZE_UNREADABLE, Arg.recording(file.name), Arg.cls(it))) }
             .getOrNull()
         val noNote = waitingNote == null
         val decision = WaitingPolicy.publishDecision(
@@ -160,7 +163,10 @@ object WaitingPublisher {
             WaitingPolicy.Publish.DISCARD_EMPTY -> {
                 StagingNote.deleteWithNote(file)
                 env.record(
-                    "waiting recording ${CallEndLog.safeName(file.name)} holds no audio; removed" + if (noNote) " (it had no readable note)" else "",
+                    SafeLine.of(
+                        RescueLines.WP_NO_AUDIO, Arg.recording(file.name),
+                        Arg.line(SafeLine.of(if (noNote) RescueLines.WP_NO_NOTE_NOTE else RescueLines.CUTOFF_NOTHING)),
+                    ),
                 )
                 Outcome.DONE
             }
@@ -169,12 +175,14 @@ object WaitingPublisher {
                 val recovered = WaitingRecovery.recover(file, decision, others, env.stagingDir, notelessWaiting(env), env.zone)
                 if (recovered == null) {
                     if (recoverFailLogged.add(file.absolutePath)) {
-                        env.record("waiting recording ${CallEndLog.safeName(file.name)} has no note and could not write a recovered note; left in place, not deleted, tried again next run")
+                        env.record(SafeLine.of(RescueLines.WP_RECOVER_FAILED, Arg.recording(file.name)))
                     }
                     return Outcome.RETRY
                 }
                 env.record(
-                    "waiting: recovered a recording with no note: ${CallEndLog.safeName(recovered.name)} fmt=${recovered.format} from=${recovered.source.tag}",
+                    SafeLine.of(
+                        RescueLines.WP_RECOVERED, Arg.recording(recovered.name), Arg.line(SafeLine.of(formatWord(recovered.format))), Arg.code(recovered.source),
+                    ),
                 )
                 Outcome.RETRY // the next pass decides it by rows 4-5, like any waiting call
             }
@@ -186,10 +194,10 @@ object WaitingPublisher {
                     // file is LEFT here, never published as it is and never deleted. A raw awaiting the user (failed, unverified,
                     // partial) stays until the user acts on the Home card.
                     val state = com.baba.callvault.utils.runCatchingSuspend { env.enqueueRepair(file) }
-                        .onFailure { env.record("queueing ${CallEndLog.safeName(file.name)} for repair failed: ${CallEndLog.describe(it)}; kept here") }
+                        .onFailure { env.record(SafeLine.of(RescueLines.WP_REPAIR_QUEUE_FAILED, Arg.recording(file.name), Arg.failure(it))) }
                         .getOrNull()
                     if (unplayableLogged.add(file.absolutePath)) {
-                        env.record("waiting recording ${CallEndLog.safeName(file.name)} does not play (it was not finished); kept here, not saved to the folder; repair state ${state ?: "not queued"}")
+                        env.record(SafeLine.of(RescueLines.WP_NOT_PLAYABLE, Arg.recording(file.name), RepairLogArgs.state(state)))
                     }
                     return Outcome.DONE
                 }
@@ -204,11 +212,18 @@ object WaitingPublisher {
 
     private const val WAITING_STARTED_FROM = "started_from"
 
+    /** [WaitingRecovery.format]'s three answers as words. */
+    private fun formatWord(format: String): RescueLines = when (format) {
+        "ogg" -> RescueLines.WP_FORMAT_OGG
+        "mp4" -> RescueLines.WP_FORMAT_MP4
+        else -> RescueLines.WP_FORMAT_UNKNOWN
+    }
+
     private suspend fun save(env: Env, file: File, waiting: WaitingNote, bytes: Long): Outcome = withContext(NonCancellable) {
         val note = waiting.note
         val published = runCatching { env.publish(file, note.fileName, note.mimeType) }.getOrNull()
         if (published == null) {
-            env.record("could not save the waiting call ${CallEndLog.safeName(note.fileName)} into the folder; kept for the next try")
+            env.record(SafeLine.of(RescueLines.WP_SAVE_FAILED, Arg.recording(note.fileName)))
             return@withContext Outcome.RETRY
         }
         val (uri, name) = published
@@ -216,15 +231,17 @@ object WaitingPublisher {
         // No call identity (a cut-off: the app was killed mid-call, or the rescue handed it over): saved like the rescue
         // saves one, with no details file and no keep-or-delete question (second review 2026-11-20, S5).
         val held = if (waiting.extras == null) false else runCatching { env.beforeCatalog(name, uri, note.mimeType, waiting) }
-            .onFailure { env.record("details file or keep-or-delete hold for ${CallEndLog.safeName(name)} failed: ${CallEndLog.describe(it)}") }
+            .onFailure { env.record(SafeLine.of(RescueLines.WP_HOLD_FAILED, Arg.recording(name), Arg.failure(it))) }
             .getOrDefault(false)
         val failure = runCatching { env.catalog(name, uri, bytes, note.startedAtMillis) }.getOrElse { it }
         val cutAt = file.lastModified()
         val removed = StagingNote.deleteWithNote(file)
         env.record(
-            "waiting call saved into the folder: ${CallEndLog.safeName(name)} size=$bytes bytes" +
-                (failure?.let { "; library entry FAILED: ${CallEndLog.describe(it)}" } ?: "") +
-                (if (removed) "" else "; its private copy could not be removed"),
+            SafeLine.of(
+                RescueLines.WP_SAVED, Arg.recording(name), Arg.bytes(bytes),
+                Arg.line(failure?.let { SafeLine.of(RescueLines.WP_LIBRARY_FAILED, Arg.failure(it)) } ?: SafeLine.of(RescueLines.CUTOFF_NOTHING)),
+                Arg.line(SafeLine.of(if (removed) RescueLines.CUTOFF_NOTHING else RescueLines.WP_COPY_NOT_REMOVED)),
+            ),
         )
         // N2-028 / #193 (G16 §2.1): a cut-off (no call identity) gets the same after-save step as the rescue gives one: details
         // file, transcription, waveform, length, health record and notice, and the Drive copy last; never the question.
@@ -241,7 +258,7 @@ object WaitingPublisher {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            env.record("after-save steps for ${CallEndLog.safeName(name)} failed: ${e.javaClass.simpleName}")
+            env.record(SafeLine.of(RescueLines.WP_AFTER_SAVE_FAILED, Arg.recording(name), Arg.cls(e)))
         }
         Outcome.SAVED
     }

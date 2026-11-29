@@ -47,7 +47,7 @@ class FolderPathLookTest {
     fun `a folder that is not there, beside folders that are seen, is absent`() {
         val result = FolderPathLook.look(rootWith("Download", "DCIM"), "Recordings")
         assertEquals(PathLook.ABSENT, result.look)
-        assertTrue(result.evidence, result.evidence.contains("Download"))
+        assertTrue(result.evidence.render(), result.evidence.render().contains("Download"))
     }
 
     @Test
@@ -71,7 +71,7 @@ class FolderPathLookTest {
     fun `when no standard folder is seen either, the look cannot be trusted`() {
         val result = FolderPathLook.look(rootWith(), "Recordings")
         assertEquals(PathLook.CANNOT_TELL, result.look)
-        assertTrue(result.evidence, result.evidence.isNotBlank())
+        assertTrue(result.evidence.render(), result.evidence.render().isNotBlank())
     }
 
     @Test

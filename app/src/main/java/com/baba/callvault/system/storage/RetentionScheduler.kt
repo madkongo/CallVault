@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -19,6 +17,9 @@ import androidx.work.WorkManager
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -61,7 +62,7 @@ object RetentionScheduler {
             workManager.cancelUniqueWork(WORK_NAME)
             state.edit().remove(KEY_SIGNATURE).apply()
             AppLogger.i(TAG, "Retention sweep cancelled (no age period and no size cap).")
-            UsbDebuggingEvents.record(context, "retention: sweep cancelled (no age period and no size cap)")
+            RescueLog.usb(context, SafeLine.of(RescueLines.RETENTION_CANCELLED))
             return
         }
 
@@ -90,10 +91,14 @@ object RetentionScheduler {
         AppLogger.i(TAG, "Retention sweep ${decision.policy.name} at $hour:$minute local (localDays=${prefs.getRetentionLocalDays()} driveDays=${prefs.getRetentionDriveDays()}).")
         // Only a change is worth a line in the always-on log: KEEP happens on every app start.
         if (decision.policy != ExistingPeriodicWorkPolicy.KEEP) {
-            UsbDebuggingEvents.record(
+            RescueLog.usb(
                 context,
-                "retention: sweep re-scheduled (${if (forceReanchor) "time or zone changed" else "settings changed"}) signature=$newSignature, first run in " +
-                    "${nextDailyDelayMillis(hour, minute) / 60_000} min",
+                SafeLine.of(
+                    RescueLines.RETENTION_RESCHEDULED,
+                    Arg.line(SafeLine.of(if (forceReanchor) RescueLines.RETENTION_WHY_ZONE else RescueLines.RETENTION_WHY_SETTINGS)),
+                    Arg.count(hour), Arg.count(minute), Arg.count(prefs.getRetentionLocalDays()), Arg.count(prefs.getRetentionDriveDays()), Arg.bytes(capBytes),
+                    Arg.count((nextDailyDelayMillis(hour, minute) / 60_000).toInt()),
+                ),
             )
         }
     }
@@ -109,15 +114,17 @@ object RetentionScheduler {
     }
 
     /** Reads the stored request and puts it back on the chosen time when it drifted; the journal line says what was done. */
-    internal fun reanchorNow(context: Context, hour: Int, minute: Int): String? = runCatching {
+    internal fun reanchorNow(context: Context, hour: Int, minute: Int): SafeLine? = runCatching {
         val workManager = WorkManager.getInstance(context)
         val infos = workManager.getWorkInfosForUniqueWork(WORK_NAME).get(READ_BACK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         val info = infos.singleOrNull() ?: return@runCatching null
-        PeriodicReanchor.reanchorIfDrifted(workManager, info, WORK_NAME, nextDailyDelayMillis(hour, minute)) { delay ->
+        PeriodicReanchor.reanchor(workManager, info, WORK_NAME, nextDailyDelayMillis(hour, minute)) { delay ->
             PeriodicWorkRequestBuilder<RetentionSweepWorker>(PERIOD_HOURS, TimeUnit.HOURS).setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
+        }?.let { moved ->
+            SafeLine.of(RescueLines.RETENTION_REANCHORED, Arg.count(moved.driftMin.toInt()), Arg.count(moved.nextInMin.toInt()))
         }?.also { line ->
-            AppLogger.i(TAG, line)
-            UsbDebuggingEvents.record(context, "retention: $line")
+            AppLogger.i(TAG, line.render())
+            RescueLog.usb(context, line)
         }
     }.onFailure { AppLogger.w(TAG, "Could not check the retention sweep's schedule: ${it.javaClass.simpleName}") }.getOrNull()
 

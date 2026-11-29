@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -21,7 +19,9 @@ import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.UnstarRisk.Kind
 import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -76,8 +76,7 @@ object UnstarGuard {
         suspend fun addStar(displayName: String)
         suspend fun removeStar(displayName: String)
         /** Always-on event line. MUST NOT carry a name, contact, number or exception message. */
-        @LegacyAlwaysOnLine
-        fun record(line: String)
+        fun record(line: SafeLine)
         /** Debug-only detail (may carry the exception message). */
         fun debug(message: String)
     }
@@ -100,7 +99,7 @@ object UnstarGuard {
                     removeLogged(subject.displayName)
                     return null
                 }
-                env.record("unstar: asked (verdict=${verdict.kind})")
+                env.record(SafeLine.of(RescueLines.UNSTAR_ASKED, Arg.code(verdict.kind)))
                 val hour = env.cleanupHour()
                 val minute = env.cleanupMinute()
                 return Ask(subject.displayName, subject.label, verdict, hour, minute, RetentionScheduler.nextRunMillis(env.now(), hour, minute))
@@ -111,7 +110,7 @@ object UnstarGuard {
 
         /** The user chose "Unstar" in the dialog. Logged after the removal, and as a failure when it fails. */
         suspend fun confirmUnstar(ask: Ask) {
-            if (removeLogged(ask.displayName)) env.record("unstar: unstarred despite warning (verdict=${ask.verdict.kind})")
+            if (removeLogged(ask.displayName)) env.record(SafeLine.of(RescueLines.UNSTAR_UNSTARRED, Arg.code(ask.verdict.kind)))
         }
 
         /** Removes the star; a failure is logged (class only) and leaves the star in place. Returns whether it worked. */
@@ -121,13 +120,13 @@ object UnstarGuard {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            env.record("unstar: failed (${e.javaClass.simpleName})")
+            env.record(SafeLine.of(RescueLines.UNSTAR_FAILED, Arg.cls(e)))
             env.debug("Unstar failed for '$displayName': ${e.message}")
             false
         }
 
         /** The user chose "Keep starred" (or dismissed the dialog). */
-        fun keepStarred(ask: Ask) = env.record("unstar: kept starred (verdict=${ask.verdict.kind})")
+        fun keepStarred(ask: Ask) = env.record(SafeLine.of(RescueLines.UNSTAR_KEPT, Arg.code(ask.verdict.kind)))
 
         /** Never throws except for cancellation: a failed read is UNKNOWN, so the user is asked. */
         private suspend fun verdictFor(subject: Subject): UnstarRisk.Verdict = try {
@@ -135,7 +134,7 @@ object UnstarGuard {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            env.record("unstar: check unknown (${e.javaClass.simpleName})")
+            env.record(SafeLine.of(RescueLines.UNSTAR_CHECK_UNKNOWN, Arg.cls(e)))
             env.debug("Unstar check failed for '${subject.displayName}': ${e.message}")
             UnstarRisk.Verdict.UNKNOWN
         }
@@ -144,7 +143,7 @@ object UnstarGuard {
             val rules = env.rules()
             if (rules.isOff) return UnstarRisk.Verdict.SAFE
             val catalogue = env.catalogue()
-            if (catalogue == null) env.record("unstar: check unknown (catalog unreadable)")
+            if (catalogue == null) env.record(SafeLine.of(RescueLines.UNSTAR_CATALOG_UNREADABLE))
             val sweepAt = RetentionScheduler.nextRunMillis(env.now(), env.cleanupHour(), env.cleanupMinute())
             val rowDates = listOf(subject.lastModified) +
                 listOfNotNull(catalogue?.firstOrNull { it.displayName == subject.displayName }?.lastModified)
@@ -183,8 +182,7 @@ object UnstarGuard {
         override fun cleanupMinute() = prefs.getRetentionTimeMinute()
         override suspend fun addStar(displayName: String) = FavouriteRepository.add(context, displayName)
         override suspend fun removeStar(displayName: String) = FavouriteRepository.remove(context, displayName)
-        @LegacyAlwaysOnLine
-        override fun record(line: String) = UsbDebuggingEvents.record(context, line)
+        override fun record(line: SafeLine) = UsbDebuggingEvents.record(context, line)
         override fun debug(message: String) = AppLogger.w(TAG, message)
     }
 

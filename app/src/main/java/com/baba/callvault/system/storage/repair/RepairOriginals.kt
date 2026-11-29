@@ -6,10 +6,9 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.system.storage.RescueLog
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
@@ -25,7 +24,9 @@ import com.baba.callvault.data.userdata.UserSidecar
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RepairLines
 import java.io.File
 
 /**
@@ -65,19 +66,17 @@ object RepairOriginals {
 
     fun workDir(context: Context): File = File(File(context.filesDir, ClockChangeLog.DIR), OriginalRepairRunner.DIR)
 
-    @LegacyAlwaysOnLine
-    private suspend inline fun locked(context: Context, name: String, what: String, block: () -> Boolean): Boolean {
+    private suspend inline fun locked(context: Context, name: String, what: SafeLine, block: () -> Boolean): Boolean {
         val key = lockFile(context, name)
         if (!RepairLocks.tryLock(key)) {
-            CallEndLog.record(context, "repair: ${CallEndLog.safeName(name)} busy (a repair holds it); \"$what\" not done, try again shortly")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_TAP_BUSY, Arg.recording(name), Arg.line(what)))
             return false
         }
         return try { block() } finally { RepairLocks.unlock(key) }
     }
 
     /** "Try again" on a failed repair: the attempts start over and it is pending again. */
-    @LegacyAlwaysOnLine
-    suspend fun tryAgain(context: Context, name: String): Boolean = locked(context, name, "try again") {
+    suspend fun tryAgain(context: Context, name: String): Boolean = locked(context, name, SafeLine.of(RepairLines.RP_TAP_TRY_AGAIN)) {
         val e = dao(context).findPending(name) ?: return@locked false
         if (!e.state.startsWith(RepairPendingEntry.FAILED_PREFIX) || e.state == RepairPendingEntry.FAILED_PREFIX + OriginalRepairRunner.REKEY) return@locked false
         val ok = runCatchingSuspend { dao(context).upsertPending(e.copy(state = RepairPendingEntry.PENDING, attempts = 0, stops = 0, callCancels = 0, repairId = null)) }.isSuccess
@@ -86,18 +85,16 @@ object RepairOriginals {
     }
 
     /** "OK" on a repair whose data could not be moved: the row leaves the card, and the original is never queued again. */
-    @LegacyAlwaysOnLine
-    suspend fun keptBothSeen(context: Context, name: String): Boolean = locked(context, name, "ok") {
+    suspend fun keptBothSeen(context: Context, name: String): Boolean = locked(context, name, SafeLine.of(RepairLines.RP_TAP_OK)) {
         val e = dao(context).findPending(name) ?: return@locked false
         if (e.state != RepairPendingEntry.FAILED_PREFIX + OriginalRepairRunner.REKEY) return@locked false
         runCatchingSuspend { dao(context).upsertPending(e.copy(state = RepairPendingEntry.KEPT_BOTH)) }.isSuccess
     }
 
     /** "Sounds right" (D17, D5): the user listened to the repaired copy. Deletes nothing; the card then offers the original's delete. */
-    @LegacyAlwaysOnLine
-    suspend fun soundsRight(context: Context, name: String): Boolean = locked(context, name, "sounds right") {
+    suspend fun soundsRight(context: Context, name: String): Boolean = locked(context, name, SafeLine.of(RepairLines.RP_TAP_SOUNDS_RIGHT)) {
         val ok = runCatchingSuspend { dao(context).confirm(name) }.getOrDefault(0) > 0
-        if (ok) CallEndLog.record(context, "repair: ${CallEndLog.safeName(name)} the user confirmed the repaired copy; the original stays until deleted")
+        if (ok) RescueLog.record(context, SafeLine.of(RepairLines.RP_USER_CONFIRMED_ORIGINAL, Arg.recording(name)))
         ok
     }
 
@@ -107,18 +104,22 @@ object RepairOriginals {
      * cannot be read, because G01's last-copy cascade would take it (the move put everything under the repaired name). A copy that
      * survives stays on the card.
      */
-    @LegacyAlwaysOnLine
-    suspend fun deleteOriginal(context: Context, name: String): Boolean = locked(context, name, "delete the original") {
-        val safe = CallEndLog.safeName(name)
+    suspend fun deleteOriginal(context: Context, name: String): Boolean = locked(context, name, SafeLine.of(RepairLines.RP_TAP_DELETE_ORIGINAL)) {
         val dao = dao(context)
         val sup = runCatchingSuspend { dao.findSuperseded(name) }.getOrNull() ?: return@locked false
         if (runCatchingSuspend { dao.findPending(name) }.getOrNull()?.state == RepairPendingEntry.PENDING) {
-            CallEndLog.record(context, "repair: $safe the repair is still finishing; the original was not deleted, try again shortly")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_STILL_FINISHING, Arg.recording(name)))
             return@locked false
         }
         val rows = userDataRows(context, name)
         if (rows == null || rows > 0) {
-            CallEndLog.record(context, "repair: $safe the original's name ${if (rows == null) "could not be checked for" else "still holds"} user data; not deleted, nothing changed")
+            RescueLog.record(
+                context,
+                SafeLine.of(
+                    RepairLines.RP_ORIG_DATA_CHECK, Arg.recording(name),
+                    RepairLog.word(if (rows == null) RepairLines.RP_COULD_NOT_CHECK_FOR else RepairLines.RP_STILL_HOLDS),
+                ),
+            )
             return@locked false
         }
         val row = runCatchingSuspend { RecordingDatabase.get(context).recordingDao().findByName(name) }.getOrElse { return@locked false }
@@ -143,10 +144,12 @@ object RepairOriginals {
         runCatchingSuspend {
             if (settled && rowLeft == null) dao.deleteSuperseded(name) else dao.upsertSuperseded(if (settled) next.copy(confirmed = true) else next)
         }
-        CallEndLog.record(
+        RescueLog.record(
             context,
-            "repair: $safe the user deleted the unplayable original: ${targets.size - (if (keepLocal) 1 else 0) - (if (keepDrive) 1 else 0)} " +
-                "of ${targets.size} copies gone, ${stale.size} no longer tracked at their stored identity; the repaired recording keeps its data",
+            SafeLine.of(
+                RepairLines.RP_USER_DELETED_ORIGINAL, Arg.recording(name), Arg.count(targets.size - (if (keepLocal) 1 else 0) - (if (keepDrive) 1 else 0)),
+                Arg.count(targets.size), Arg.count(stale.size),
+            ),
         )
         settled
     }
@@ -198,7 +201,6 @@ object RepairOriginals {
      * that is not on this device; the copy into private storage is bounded and runs after the space check, in the worker.
      */
     suspend fun enqueueFromPlayer(context: Context, name: String, uri: String, now: Long = System.currentTimeMillis()): Boolean {
-        val safe = CallEndLog.safeName(name)
         val db = RecordingDatabase.get(context)
         val row = runCatchingSuspend { db.recordingDao().findByName(name) }.getOrNull() ?: return false
         val size = when (uri) {
@@ -206,7 +208,7 @@ object RepairOriginals {
             row.driveUri -> row.driveSizeBytes
             else -> null
         } ?: run {
-            CallEndLog.record(context, "repair: $safe the tapped copy is not the catalogued one (or has no known size); not queued")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_TAP_NOT_CATALOGUED, Arg.recording(name)))
             return false
         }
         val merged = runCatchingSuspend { db.mergePartDao().allMergedNames().toSet() + setOfNotNull(db.mergePartDao().mergedNameContaining(name)?.let { name }) }.getOrNull() ?: return false
@@ -222,7 +224,7 @@ object RepairOriginals {
             else -> existing.state == RepairPendingEntry.PENDING
         }
         if (ok) {
-            CallEndLog.record(context, "repair: $safe queued for repair at the user's tap in the player")
+            RescueLog.record(context, SafeLine.of(RepairLines.RP_TAP_QUEUED, Arg.recording(name)))
             CutOffRepairWorker.kick(context)
         }
         return ok
@@ -233,7 +235,6 @@ object RepairOriginals {
      * under the name lock every writer of that `.json` takes. True when every folder was done. A file from a newer schema, or torn,
      * is never written over (logged, and counted as done: the Room mark still hides the original).
      */
-    @LegacyAlwaysOnLine
     suspend fun markSidecar(context: Context, original: String, repaired: String, io: SidecarFolderIo = UserSidecar.ioFactory(context)): Boolean =
         UserSidecar.withNameLock(original) {
             val prefs = AppPreferences(context)
@@ -249,7 +250,7 @@ object RepairOriginals {
                 if (existing != null && (UserBlockFormat.read(existing) as? UserRead.Present)?.block?.supersededBy == repaired) continue
                 val text = UserBlockFormat.withSupersededBy(existing, repaired, System.currentTimeMillis(), UserOrigin.id(context))
                 if (text == null) {
-                    CallEndLog.record(context, "repair: the original's sidecar is from a newer version or cannot be parsed; it is left as it is")
+                    RescueLog.record(context, SafeLine.of(RepairLines.RP_SIDECAR_NEWER))
                     continue
                 }
                 if (io.put(folder, jsonName, if (at >= 0) listing.uris[at] else null, text) == null) ok = false

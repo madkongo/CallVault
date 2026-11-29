@@ -5,8 +5,6 @@
  *  The full license text is available in the LICENSE file at the root of this project.
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -24,6 +22,9 @@ import com.baba.callvault.data.userdata.UserBlockFormat
 import com.baba.callvault.data.userdata.UserRead
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 import com.baba.callvault.utils.runCatchingSuspend
 
 /**
@@ -152,7 +153,7 @@ class DurableKeep internal constructor(
             val tdb = if (TranscriptDatabase.exists(context)) TranscriptDatabase.get(context) else null
             val starred = runCatchingSuspend { FavouriteRepository.snapshot(context).toSet() }.getOrElse {
                 AppLogger.w(TAG, "Could not read the starred recordings: ${it.javaClass.simpleName}")
-                UsbDebuggingEvents.record(context, "keep: the star list could not be read; nothing is deleted this run")
+                UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_STAR_LIST_UNREADABLE))
                 return null
             }
             val ledger = runCatchingSuspend {
@@ -162,7 +163,7 @@ class DurableKeep internal constructor(
                 val checkedHere = if (folder == null) emptySet() else tdb?.folderStateDao()?.checkedNames(folder.toString()).orEmpty().toSet()
                 (dao?.intentNames().orEmpty().toSet()) to (dao?.reconcilePendingNames().orEmpty().toSet() - checkedHere)
             }.getOrElse {
-                UsbDebuggingEvents.record(context, "keep: the sidecar ledger could not be read; nothing is deleted this run")
+                UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_LEDGER_UNREADABLE))
                 return null
             }
             val parked = parkedStarredSizes(context, starred)
@@ -171,7 +172,7 @@ class DurableKeep internal constructor(
 
             val io = ioFactory(context)
             val listing = io.list(folder) ?: run {
-                UsbDebuggingEvents.record(context, "keep: a storage folder's sidecars could not be listed (or the provider is still loading it); nothing is deleted in it this run")
+                UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_LISTING_UNREADABLE))
                 return null
             }
             val cacheDao = RecordingDatabase.get(context).sidecarCacheDao()
@@ -234,7 +235,7 @@ class DurableKeep internal constructor(
                 if (fresh.isNotEmpty()) cacheDao.upsertAll(fresh)
             }.onFailure { AppLogger.w(TAG, "Could not save the sidecar cache: ${it.javaClass.simpleName}") }
             if (unread.isNotEmpty() || orphanUnread) {
-                UsbDebuggingEvents.record(context, "keep: ${unread.size} sidecar(s) not read this run; their calls are kept until they are")
+                UsbDebuggingEvents.record(context, SafeLine.of(RescueLines.KEEP_UNREAD, Arg.count(unread.size)))
             }
             return DurableKeep(starred, ledger.first, facts, parked, unread, ledger.second, blanket = orphanUnread)
         }

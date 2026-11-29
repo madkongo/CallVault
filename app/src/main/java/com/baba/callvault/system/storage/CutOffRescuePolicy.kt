@@ -9,6 +9,9 @@
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.data.health.CallLogEntry
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RescueLines
 
 /** What to do with one staged recording a finished call did not publish. */
 enum class RescueDecision {
@@ -135,8 +138,8 @@ object CutOffRescuePolicy {
      * What one staged recording holds, for the always-on log (BabApps item 104: ten rec_stage_* files sat unexplained for
      * days, so each sweep now says what each holds: size, age and whether a recovery note sits beside it).
      */
-    fun stagedFileLine(name: String, bytes: Long, ageMs: Long, hasNote: Boolean): String =
-        "staging file $name: $bytes bytes, ${ageMs.coerceAtLeast(0L) / 1000}s old, note=$hasNote"
+    fun stagedFileLine(name: String, bytes: Long, ageMs: Long, hasNote: Boolean): SafeLine =
+        SafeLine.of(RescueLines.CUTOFF_STAGED_FILE, Arg.recording(name), Arg.bytes(bytes), Arg.seconds(ageMs.coerceAtLeast(0L) / 1000), Arg.flag(hasNote))
 
     /**
      * Lets that line through once per file and size: a sweep repeats every couple of minutes while a file waits, and

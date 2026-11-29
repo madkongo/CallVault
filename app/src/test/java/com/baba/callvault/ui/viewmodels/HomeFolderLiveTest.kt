@@ -8,6 +8,8 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -72,7 +74,7 @@ class HomeFolderLiveTest {
         assertEquals(HomeViewModel.HomeStatus.READY, shown)
 
         // The re-check (or keep-alive, periodic job, call end): no grant held here, so the loss is confirmed at once.
-        RecordingFolderCheck.checkNow(context, "re-check")
+        RecordingFolderCheck.checkNow(context, SafeLine.of(RescueLines.FOLDER_TRIGGER_RECHECK))
         assertEquals(HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE, shown)
 
         // The folder is usable again (stored as a usable check stores it): Home turns green at once.
@@ -91,7 +93,7 @@ class HomeFolderLiveTest {
             ReadinessRecompute.triggers(flowOf(false), emptyFlow(), RecordingFolderCheck.changes).collect { recomputes++ }
         }
         assertEquals(0, recomputes)
-        RecordingFolderCheck.checkNow(context, "test")
+        RecordingFolderCheck.checkNow(context, SafeLine.of(RescueLines.FOLDER_TRIGGER_APP_START))
         // At least this store; a re-check another test left on the shared check thread may add one more.
         assertTrue("a stored result should recompute the status", recomputes >= 1)
         job.cancel()

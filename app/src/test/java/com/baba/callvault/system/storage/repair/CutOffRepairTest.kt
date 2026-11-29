@@ -152,7 +152,7 @@ class CutOffRepairTest {
         assertEquals(Reason.DECODE, o.reason)
         assertNull(o.output)
         // Always-on counts (decision 2026-11-27): the line says how many buffers were good, of how many frames.
-        assertTrue(o.line("x", "id", 0, 1), o.line("x", "id", 0, 1).contains("decode good=1499/1500 out=48000/2"))
+        assertTrue(o.line("x", "id", 0, 1).render(), o.line("x", "id", 0, 1).render().contains("decode good=1499/1500 out=48000/2"))
     }
 
     @Test

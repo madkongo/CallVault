@@ -67,17 +67,12 @@ class CallPathRound1bGoldenTest {
 
     private fun clearGuard() = context.getSharedPreferences("folder_call_guard", Context.MODE_PRIVATE).edit().clear().commit()
 
-    @OptIn(LegacyAlwaysOnLine::class)
     @Test
-    fun `the typed guard writes the same wait line as the String guard`() {
+    fun `the typed guard writes the wait line the String guard wrote`() {
+        // The String guard is gone (S2); its text, written out as it was, is the golden.
         assertTrue(CallGuard.shouldSkip(context, SafeLine.of(CallLines.GUARD_TRIGGER_CATALOG_SEED)))
         val typed = folderLines().single().substringAfter("folder: ")
-        clearGuard()
-        shared.delete()
-        assertTrue(CallGuard.shouldSkip(context, "catalog seed"))
-        val legacy = folderLines().single().substringAfter("folder: ")
         assertEquals("checks wait for the call to end (catalog seed; audio mode 3, phone call false)", typed)
-        assertEquals(legacy, typed)
     }
 
     @Test

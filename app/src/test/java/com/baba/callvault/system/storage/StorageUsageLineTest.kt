@@ -146,7 +146,7 @@ class StorageUsageLineTest {
         val lines = mutableListOf<String>()
         val usage = StorageUsageReader.read(
             context, localUsage = { error("database is locked") }, waitingBytes = { 0L }, free = { StorageUsage.Free.Unknown },
-            movePending = { null }, log = { lines += it },
+            movePending = { null }, log = { lines += it.render() },
         )
         assertNull(usage)
         assertEquals(listOf("storage usage: catalog unreadable"), lines)
