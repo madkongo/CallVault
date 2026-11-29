@@ -57,7 +57,14 @@ internal object ReportedFailureClasses {
         ChannelFieldsMissing::class,
     )
 
-    /** The class name as the recorder sends it (after the last dot, `$` kept) to its class. */
+    /**
+     * The class name as the recorder sends it (after the last dot, `$` kept) to its class.
+     *
+     * Simple-name collision (BabApps #484 F-end): the recorder sends only the simple name, so two LISTED classes with one simple name
+     * could not be told apart here. None share one today, and the `check` below fails at class load if a listed class ever does; the
+     * disambiguation is then to list only one of them on this wire path. A stored marker carries the FULL name and is keyed by it
+     * ([storedArg], [byFullName]), so a foreign class that merely shares a listed simple name is never taken for it.
+     */
     val table: Map<String, KClass<*>> = classes.associateBy { it.java.name.substringAfterLast('.') }.also {
         check(it.size == classes.size) { "two failure classes share one reported name" }
     }
