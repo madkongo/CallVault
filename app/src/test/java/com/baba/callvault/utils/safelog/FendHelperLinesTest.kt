@@ -21,9 +21,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** BabApps #484 F-end, stage B: the typed forms of the helper seams the call path will move to (call-state read, dead-channel tally, mic diagnostics). */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class FendHelperLinesTest {
 
     private fun phone(ringing: Int, fg: Int, bg: Int) = "  mRingingCallState=$ringing\n  mForegroundCallState=$fg\n  mBackgroundCallState=$bg\n"
@@ -85,7 +87,7 @@ class FendHelperLinesTest {
         val rows = (1..35).joinToString("\n") { "shell  ${9000 + it}  1 10:00:00 app_process / com.baba.callvault.server.RecorderServer /a" }
         val out = MicOpDiagnostics.shellProcessesLine("USER PID PPID STIME ARGS\n$rows").render()
         assertTrue(out, out.endsWith("... 5 more"))
-        assertEquals(30, Regex("pid=").findAll(out).count())
+        assertEquals(30, Regex(" pid=").findAll(out).count())
         assertFalse(out, "/a" in out)
     }
 

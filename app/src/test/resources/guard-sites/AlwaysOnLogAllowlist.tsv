@@ -1,9 +1,5 @@
 # G12-B r3: always-on sink arguments the allowlist cannot prove hold no person, one per site (file TAB expression).
 # Ratchet: a fixed site leaves this file; nothing is ever added. BabApps #484 sweeps it to 0.
-data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${it.javaClass.simpleName} (files=${files.size}, chars=${files.sumOf { (_, c) -> c.length }})"
-integrations/adb/TransportTimeline.kt	deathLine( label = label, adbd = AdbShell.adbdDescribedForReport(), usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"), usbState = AdbShell.systemPropertyForReport("sys.usb.state"), )
-server/RecorderBinderProvider.kt	it
-server/RecorderBinderProvider.kt	it
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)
@@ -25,15 +21,9 @@ services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
 system/diagnostics/CallEndLog.kt	"call: $safe"
-system/diagnostics/MicOpDiagnostics.kt	format(label, mode, appops, ps)
-system/storage/InCallSpaceWatch.kt	line
-system/storage/SafPublish.kt	s
-ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 services/call/CallSessionManager.kt	LateRuleSkip.waitingLine(skip)
 services/call/CallSessionManager.kt	answerLine
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	fallbackLine
 services/call/CallSessionManager.kt	it
-system/health/MicPrivacy.kt	line
-system/phone/PhoneProfileReport.kt	it
