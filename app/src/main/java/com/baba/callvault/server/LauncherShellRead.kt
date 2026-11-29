@@ -11,8 +11,11 @@ package com.baba.callvault.server
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.ShellOutputRead
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.InputStream
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The launcher's short shell reads (the daemon scan and the kill), with a cap that really fires (G06-A, BabApps #436,
@@ -30,18 +33,17 @@ internal object LauncherShellRead {
 
     const val CAP_MS = 1_500L
 
-    @LegacyAlwaysOnLine
     fun <R : AutoCloseable> read(
-        name: String,
+        name: BoundedName,
         open: () -> R,
         input: (R) -> InputStream,
         stopWhen: (String) -> Boolean = { false },
         park: Boolean = false,
-        log: (String) -> Unit,
+        log: (SafeLine) -> Unit,
         capMs: Long = CAP_MS,
     ): String? {
         val sink = StringBuffer()
-        val result = BoundedCall.runWithResource(name, capMs, log, open) { resource ->
+        val result = BoundedCall.runWithResource(name, capMs, log, open = open) { resource ->
             // Debug fault bringup_park_scan (release builds never set it): a read that never answers.
             if (park) Thread.sleep(Long.MAX_VALUE)
             ShellOutputRead.readInto(input(resource), sink, stopWhen)
@@ -49,15 +51,15 @@ internal object LauncherShellRead {
         return when (result) {
             is BoundedResult.Done, BoundedResult.NoValue -> sink.toString()
             BoundedResult.TimedOut -> {
-                log("$name: gave up after $capMs ms; read ${sink.length} chars, result unknown")
+                log(SafeLine.of(SwitchLines.SW_LSR_GAVE_UP, Arg.line(SafeLine.of(name.word)), Arg.ms(capMs), Arg.count(sink.length)))
                 sink.toString()
             }
             BoundedResult.Busy -> {
-                log("$name: an earlier read is still parked; not run, result unknown")
+                log(SafeLine.of(SwitchLines.SW_LSR_PARKED, Arg.line(SafeLine.of(name.word))))
                 null
             }
             is BoundedResult.Threw -> {
-                log("$name ended early: ${result.error.javaClass.simpleName} (read ${sink.length} chars)")
+                log(SafeLine.of(SwitchLines.SW_LSR_ENDED_EARLY, Arg.line(SafeLine.of(name.word)), Arg.cls(result.error), Arg.count(sink.length)))
                 if (sink.isEmpty()) null else sink.toString()
             }
         }

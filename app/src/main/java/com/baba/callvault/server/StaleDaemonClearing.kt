@@ -7,6 +7,10 @@
  */
 
 package com.baba.callvault.server
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
+import com.baba.callvault.utils.safelog.ListSep
 
 /**
  * The launcher's "clear stale daemons before launching" step, with everything it touches behind [Env] so the decision
@@ -14,7 +18,7 @@ package com.baba.callvault.server
  */
 object StaleDaemonClearing {
 
-    data class Staging(val path: String?, val growing: Boolean, val detail: String)
+    data class Staging(val path: String?, val growing: Boolean, val detail: SafeLine)
 
     interface Env {
         fun staging(): Staging
@@ -25,8 +29,8 @@ object StaleDaemonClearing {
         /** What the daemon scan printed, or null when the shell failed. */
         fun probeOutput(): String?
         fun kill()
-        fun log(line: String)
-        fun warn(line: String)
+        fun log(line: SafeLine)
+        fun warn(line: SafeLine)
 
         /** False once a spare has been withdrawn (see [SpareMemory]). */
         fun spareAllowed(inCall: Boolean?): Boolean
@@ -43,27 +47,37 @@ object StaleDaemonClearing {
         // A call is up, but the daemon's file is an EARLIER call's: sparing it would put this call into that file.
         val orphanEnded = staging.growing && callUp == true && env.orphanCallEnded()
         val inCall = if (orphanEnded) false else callUp
-        if (orphanEnded) env.warn("The growing session belongs to a call that is over; a different call is up now")
-        if (staging.growing && callUp == null) env.log("call state unreadable; treating a growing session as a call in progress")
+        if (orphanEnded) env.warn(SafeLine.of(RecorderLines.RS_SDC_ORPHAN_ENDED))
+        if (staging.growing && callUp == null) env.log(SafeLine.of(RecorderLines.RS_SDC_CALL_UNREADABLE))
         val probe = if (staging.growing) StaleDaemonPolicy.parseProbe(env.probeOutput()) else StaleDaemonPolicy.Probe.Unknown
-        val facts = "inCall=${callUp ?: "unknown"} orphanCallEnded=$orphanEnded staging=${staging.path ?: "none"} (${staging.detail}) hosts=$probe"
+        val facts = SafeLine.of(
+            RecorderLines.RS_SDC_FACTS,
+            if (callUp == null) Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN)) else Arg.flag(callUp),
+            Arg.flag(orphanEnded),
+            staging.path?.let { Arg.recording(it.substringAfterLast('/')) } ?: Arg.line(SafeLine.of(RecorderLines.RS_SDC_NONE)),
+            Arg.line(staging.detail),
+            when (probe) {
+                is StaleDaemonPolicy.Probe.Hosts -> Arg.line(SafeLine.of(RecorderLines.RS_SDC_HOSTS, Arg.list(probe.pids.map { Arg.pid(it) }, ListSep.COMMA)))
+                StaleDaemonPolicy.Probe.Unknown -> Arg.line(SafeLine.of(RecorderLines.RS_SDC_UNKNOWN))
+            },
+        )
         val action = StaleDaemonPolicy.decide(staging.growing, probe, inCall)
         if (action == StaleDaemonPolicy.Action.SPARE && !env.spareAllowed(inCall)) {
-            env.warn("Not sparing the recording daemon any more (its hand-over was refused or never came); killing it, its file may be unfinalised; $facts")
+            env.warn(SafeLine.of(RecorderLines.RS_SDC_NOT_SPARING, Arg.line(facts)))
             env.kill()
             return true
         }
         return when (action) {
             StaleDaemonPolicy.Action.SPARE -> {
                 env.noteSpared()
-                env.log("A session is being recorded by a running daemon: not killing it, not launching another; $facts")
+                env.log(SafeLine.of(RecorderLines.RS_SDC_SPARED, Arg.line(facts)))
                 false
             }
             StaleDaemonPolicy.Action.KILL_THEN_LAUNCH -> {
                 if (staging.growing && inCall == false) {
-                    env.warn("killing a recording orphan; file will be unfinalised; rescue expected; $facts")
+                    env.warn(SafeLine.of(RecorderLines.RS_SDC_KILL_ORPHAN, Arg.line(facts)))
                 } else {
-                    env.log("killing any stale daemon before the launch; $facts")
+                    env.log(SafeLine.of(RecorderLines.RS_SDC_KILL_STALE, Arg.line(facts)))
                 }
                 env.kill()
                 true

@@ -79,7 +79,7 @@ class CallBringUpFastPathTest {
         assertEquals(CallBringUp.Outcome.FAST, CallBringUp.ensure(app) { false }.outcome)
         mockkObject(AdbShell)
         every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
-        val launch = LaunchContext("a run after the check")
+        val launch = LaunchContext(BringUpCaller.OTHER)
         val m = RecorderServerLauncher::class.java.getDeclaredMethod(
             "ensureServerRunningLocked", android.content.Context::class.java, LaunchContext::class.java, Long::class.javaPrimitiveType,
         ).apply { isAccessible = true }

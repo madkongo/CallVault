@@ -83,7 +83,7 @@ class RecorderBringUpGuardsTest {
         val method = RecorderServerLauncher::class.java.getDeclaredMethod(
             "launchWithAttempts", android.content.Context::class.java, LaunchContext::class.java, String::class.java, Long::class.javaPrimitiveType,
         ).apply { isAccessible = true }
-        val ok = method.invoke(RecorderServerLauncher, app, LaunchContext("test"), "/data/app/base.apk", 1_000L) as Boolean
+        val ok = method.invoke(RecorderServerLauncher, app, LaunchContext(BringUpCaller.OTHER), "/data/app/base.apk", 1_000L) as Boolean
 
         assertTrue(ok)
         verify(exactly = 0) { AdbShell.openShell(any(), any()) }

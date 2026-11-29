@@ -57,7 +57,7 @@ class BringUpDeadlineTest {
         }.apply { isDaemon = true; start() }
         try {
             assertTrue(held.await(5, TimeUnit.SECONDS))
-            val launch = LaunchContext("test call")
+            val launch = LaunchContext(BringUpCaller.OTHER)
             val result = AtomicReference<Boolean?>(null)
             val caller = Thread {
                 result.set(BringUpDeadline.withStop({ true }) { RecorderServerLauncher.ensureServerRunning(app, launch, 1_000) })

@@ -104,7 +104,7 @@ class LauncherScanBoundTest {
         val parked = ParkedInput("123 app_process\n")
         val shell = FakeShell(parked)
         val began = System.nanoTime()
-        val out = LauncherShellRead.read("cv-test-scan", open = { shell }, input = { it.input }, log = {}, capMs = 400)
+        val out = LauncherShellRead.read(com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_SCAN, open = { shell }, input = { it.input }, log = {}, capMs = 400)
         val tookMs = (System.nanoTime() - began) / 1_000_000
         assertTrue("took $tookMs ms", tookMs < 2_000)
         assertEquals("123 app_process\n", out)
@@ -116,7 +116,7 @@ class LauncherScanBoundTest {
     fun `a read that shows the end marker returns at once without waiting for end of stream`() {
         val parked = ParkedInput("${StaleDaemonPolicy.END_MARKER}\n")
         val out = LauncherShellRead.read(
-            "cv-test-scan", open = { FakeShell(parked) }, input = { it.input },
+            com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_SCAN, open = { FakeShell(parked) }, input = { it.input },
             stopWhen = { it.contains(StaleDaemonPolicy.END_MARKER) }, log = {}, capMs = 5_000,
         )
         assertEquals(StaleDaemonPolicy.Probe.Hosts(emptyList()), StaleDaemonPolicy.parseProbe(out))
@@ -131,9 +131,9 @@ class LauncherScanBoundTest {
             // The first read's worker parks; its caller gives up but the worker keeps the slot until the stream ends.
             val slowOpen = CountDownLatch(1)
             pool.submit {
-                LauncherShellRead.read("cv-test-busy", open = { awaitIgnoringInterrupts(slowOpen); FakeShell(parked) }, input = { it.input }, log = {}, capMs = 200)
+                LauncherShellRead.read(com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_KILL, open = { awaitIgnoringInterrupts(slowOpen); FakeShell(parked) }, input = { it.input }, log = {}, capMs = 200)
             }.get(5, TimeUnit.SECONDS)
-            val out = LauncherShellRead.read("cv-test-busy", open = { FakeShell(ParkedInput()) }, input = { it.input }, log = { lines += it }, capMs = 200)
+            val out = LauncherShellRead.read(com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_KILL, open = { FakeShell(ParkedInput()) }, input = { it.input }, log = { lines += it.render() }, capMs = 200)
             assertNull(out)
             assertTrue(lines.toString(), lines.any { it.contains("unknown") })
             slowOpen.countDown()
@@ -163,7 +163,7 @@ class LauncherScanBoundTest {
             }
         }
         val method = RecorderServerLauncher::class.java.declaredMethods.first { it.name == "launchWithAttempts" }.apply { isAccessible = true }
-        val args: Array<Any> = if (method.parameterCount == 4) arrayOf(app, LaunchContext("test"), "/data/app/base.apk", 1_000L) else arrayOf(app, "/data/app/base.apk", 1_000L)
+        val args: Array<Any> = if (method.parameterCount == 4) arrayOf(app, LaunchContext(BringUpCaller.OTHER), "/data/app/base.apk", 1_000L) else arrayOf(app, "/data/app/base.apk", 1_000L)
 
         val pool = Executors.newSingleThreadExecutor()
         try {
@@ -228,7 +228,7 @@ class LauncherScanBoundTest {
     @Test
     fun `a parked scan with a growing session during a call spares the daemon and launches nothing`() {
         val (opened, scan) = parkedScanLaunch(inCall = true)
-        val launch = LaunchContext("test")
+        val launch = LaunchContext(BringUpCaller.OTHER)
         val (ok, tookMs) = runLaunch(launch)
         assertTrue("no binder came back from the spared daemon", !ok)
         assertTrue("the run says it spared a daemon", launch.sparedDaemon)
@@ -240,7 +240,7 @@ class LauncherScanBoundTest {
     @Test
     fun `a parked scan with a growing session but no call kills, then launches`() {
         val (opened, _) = parkedScanLaunch(inCall = false)
-        val launch = LaunchContext("test")
+        val launch = LaunchContext(BringUpCaller.OTHER)
         val (ok, _) = runLaunch(launch)
         assertTrue(ok)
         assertTrue(!launch.sparedDaemon)

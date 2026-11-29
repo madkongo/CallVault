@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.templates.RecorderLines
+import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.server.StaleDaemonClearing.Env
 import com.baba.callvault.server.StaleDaemonClearing.Staging
 import org.junit.Assert.assertEquals
@@ -26,18 +28,18 @@ class StaleDaemonClearingTest {
     ) : Env {
         var spared = 0
         val warnings = mutableListOf<String>()
-        override fun warn(line: String) { warnings += line }
+        override fun warn(line: SafeLine) { warnings += line.render() }
         override fun spareAllowed(inCall: Boolean?) = spareOk
         override fun noteSpared() { spared++ }
         override fun orphanCallEnded() = orphanEnded
         var kills = 0
         var probes = 0
         val lines = mutableListOf<String>()
-        override fun staging() = Staging("/s/x.ogg", growing, "detail")
+        override fun staging() = Staging("/s/x.ogg", growing, SafeLine.of(RecorderLines.RS_SDC_DETAIL_MISSING))
         override fun inCall() = inCallValue
         override fun probeOutput(): String? { probes++; return probe }
         override fun kill() { kills++ }
-        override fun log(line: String) { lines += line }
+        override fun log(line: SafeLine) { lines += line.render() }
     }
 
     @Test

@@ -62,7 +62,7 @@ class LauncherDeadReuseTest {
         unmockkAll()
     }
 
-    private val launch = LaunchContext("test")
+    private val launch = LaunchContext(BringUpCaller.OTHER)
 
     private fun runLocked(): Boolean {
         val m = RecorderServerLauncher::class.java.getDeclaredMethod(

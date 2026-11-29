@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.boot
 
@@ -24,7 +23,6 @@ import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * On boot, if the user has set up ADB, start a foreground service that re-enables Wireless
@@ -64,12 +62,12 @@ class BootReceiver : BroadcastReceiver() {
         )
     }
 
-    @LegacyAlwaysOnLine
     private fun startOrLog(context: Context, what: String, failed: SetupLines, start: () -> Unit) {
         val outcome = ForegroundStartGuard.attempt(start)
         if (outcome is ForegroundStartGuard.Outcome.Refused) {
             SetupLog.w(SetupTag.BOOT_RECEIVER, SafeLine.of(failed, Arg.failure(outcome.cause)))
-            runCatching { UsbDebuggingEvents.record(context, ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)) }
+            val refused: SafeLine = ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)
+            runCatching { UsbDebuggingEvents.record(context, refused) }
         }
     }
 

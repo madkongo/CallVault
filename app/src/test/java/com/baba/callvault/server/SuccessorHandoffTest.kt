@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.SafeLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -119,7 +120,7 @@ class SuccessorHandoffTest {
     @Test
     fun a_successor_arriving_while_the_old_recorder_records_is_refused_and_nothing_is_killed() {
         val order = mutableListOf<String>()
-        val v = SuccessorArrival.handle(nonce, { true }, { "recording" }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
+        val v = SuccessorArrival.handle(nonce, { true }, { SuccessorArrival.RefuseWhy.RECORDING_RUNNING }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
         assertEquals(SuccessorArrival.Verdict.REFUSED_BUSY, v)
         assertEquals(listOf("refuse"), order)
     }
@@ -183,18 +184,19 @@ class SuccessorHandoffTest {
         SuccessorArrival.handle(nonce, { true }, { during = SuccessorArrival.swapping; null }, {}, {}, {})
         assertEquals(true, during)
         assertFalse(SuccessorArrival.swapping)
-        SuccessorArrival.handle(nonce, { true }, { "busy" }, {}, {}, {})
+        SuccessorArrival.handle(nonce, { true }, { SuccessorArrival.RefuseWhy.RECORDING_RUNNING }, {}, {}, {})
         assertFalse("also cleared on a refusal", SuccessorArrival.swapping)
     }
 
     @Test
     fun the_busy_check_runs_immediately_before_the_kill_and_names_why_it_refused() {
         val order = mutableListOf<String>()
-        var reason: String? = null
-        val v = SuccessorArrival.handle(nonce, { order += "consume"; true }, { order += "busy?"; "a call signal is active" }, { order += "kill" }, { order += "arm" }, { reason = it })
+        var reason: SuccessorArrival.RefuseWhy? = null
+        val v = SuccessorArrival.handle(nonce, { order += "consume"; true }, { order += "busy?"; SuccessorArrival.RefuseWhy.CALL_SIGNAL_ACTIVE }, { order += "kill" }, { order += "arm" }, { reason = it })
         assertEquals(SuccessorArrival.Verdict.REFUSED_BUSY, v)
         assertEquals(listOf("consume", "busy?"), order)
-        assertEquals("a call signal is active", reason)
+        assertEquals(SuccessorArrival.RefuseWhy.CALL_SIGNAL_ACTIVE, reason)
+        assertEquals("a call signal is active (ring, audio mode, telecom or an app call)", SafeLine.of(reason!!.word).render())
     }
 
     @Test

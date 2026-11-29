@@ -16,7 +16,7 @@ package com.baba.callvault.server
  *
  * @property caller who asked for this run ([RecorderCaller]), for the always-on log (BabApps #95).
  */
-class LaunchContext(val caller: String) {
+class LaunchContext(val caller: BringUpCaller) {
 
     /** True once this run really tried to launch the daemon (not when it found it up). */
     @Volatile

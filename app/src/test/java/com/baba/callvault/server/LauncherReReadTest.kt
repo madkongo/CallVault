@@ -66,7 +66,7 @@ class LauncherReReadTest {
         val m = RecorderServerLauncher::class.java.getDeclaredMethod(
             "launchWithAttempts", Context::class.java, LaunchContext::class.java, String::class.java, Long::class.javaPrimitiveType,
         ).apply { isAccessible = true }
-        return m.invoke(RecorderServerLauncher, app, LaunchContext("test"), "/nowhere.apk", 10L) as Boolean
+        return m.invoke(RecorderServerLauncher, app, LaunchContext(BringUpCaller.OTHER), "/nowhere.apk", 10L) as Boolean
     }
 
     private fun timeline() = UsbDebuggingEvents.readForReport(app).orEmpty()

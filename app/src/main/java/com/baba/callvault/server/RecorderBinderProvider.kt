@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -24,6 +23,8 @@ import com.baba.callvault.services.recording.WifiJoinWatch
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.services.recording.handoff.TrackAProbe
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
 
 /**
  * CallVault Plan 5 — PRODUCTION exported [ContentProvider] that RECEIVES the privileged recorder
@@ -53,7 +54,7 @@ class RecorderBinderProvider : ContentProvider() {
         AppLogger.i(TAG, "RecorderBinderProvider onCreate (pid=${Process.myPid()} uid=${Process.myUid()})")
         RecorderConnection.onSuccessorGone = {
             context?.let {
-                com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: the successor recorder died soon after it was armed (its delivery reply was probably lost, or it crashed); the normal relaunch follows")
+                com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_DIED_SOON))
             }
         }
         return true
@@ -184,22 +185,23 @@ class RecorderBinderProvider : ContentProvider() {
             nonce = extras.getString(EXTRA_RESPAWN_NONCE),
             consume = RespawnHandshake.shared::consume,
             busyReason = {
-                if (context?.let { com.baba.callvault.services.recording.CallActivity.isActive(it) } == true) "a call signal is active (ring, audio mode, telecom or an app call)"
+                if (context?.let { com.baba.callvault.services.recording.CallActivity.isActive(it) } == true) SuccessorArrival.RefuseWhy.CALL_SIGNAL_ACTIVE
                 else runCatching { RecorderConnection.service?.diagnosticDump(RecorderBusy.DUMP_KEY, null) }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?.let { if (it == RecorderBusy.RECORDING_TEXT) SuccessorArrival.RefuseWhy.RECORDING_RUNNING else SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON }
             },
             killOthers = { service.killStaleRecorders() },
             arm = { RecorderConnection.onBinderReceived(service) },
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
-                AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused ($why); telling it to exit")
-                context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: successor recorder refused and told to exit: $why") }
+                AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused (${why.word.text}); telling it to exit")
+                context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))) }
                 runCatching { service.destroy() }
             },
         )
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)
-            context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: the successor recorder arrived; other recorders were ended before it was armed") }
+            context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_ARRIVED)) }
         }
         AppLogger.i(
             TAG,
