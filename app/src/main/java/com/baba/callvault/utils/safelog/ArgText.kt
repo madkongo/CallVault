@@ -260,7 +260,12 @@ internal object ArgText {
         Regex("Binder:\\d{1,7}_[0-9A-F]{1,4}"), Regex("pool-\\d{1,4}-thread-\\d{1,4}"),
     )
 
-    fun threadName(name: String): String = if (isThreadName(name)) name else "<thread>"
+    fun threadName(name: String): String = when {
+        isThreadName(name) -> name
+        // A bounded call's worker is named `<our name>:<slot>` (BoundedCall); the slot holds ids and is never said, the stem still is (security r1 L2).
+        name.contains(':') && ThreadNames.isOurs(name.substringBefore(':')) -> name.substringBefore(':')
+        else -> "<thread>"
+    }
 
     /** The closed thread-name list (security L2): fixed shapes, plus our own `cv-` names from [ThreadNames]. */
     private fun isThreadName(t: String): Boolean = THREAD_SHAPES.any { it.matches(t) } || ThreadNames.isOurs(t)
