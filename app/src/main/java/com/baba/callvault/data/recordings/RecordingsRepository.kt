@@ -135,25 +135,23 @@ object RecordingsRepository {
         val driveSizeBytes: Long? = null
     )
 
-    /** Friendly day format used for the Date facet keys (e.g. "Jun 11, 2026"). */
-    private val DAY_KEY_FORMAT = SimpleDateFormat("MMM d, yyyy", Locale.US)
+    /** Friendly day format used for the Date facet keys (e.g. "Jun 11, 2026"). Thread-safe, unlike the SimpleDateFormat it replaces (G11 §3.1). */
+    private val DAY_KEY_FORMAT = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
     /**
      * Derives a stable day key for a recording, used by the Home "Date" filter facet. Prefers the
-     * date encoded in [RecordingItem.displayDate] (whose shape is "yyyy-MM-dd HH:mm"); when that is
-     * absent or unparsable, falls back to formatting [RecordingItem.lastModified]. The same key is
-     * used both to build the option list and to match the active filter, so they always agree.
+     * date encoded in [RecordingItem.displayDate] (whose shape is "yyyy-MM-dd HH:mm"), read with no zone involved; when that is
+     * absent or unparsable, falls back to formatting [RecordingItem.lastModified] in the phone's CURRENT zone (read per call, so a
+     * file's day follows the zone after the user travels: a deliberate difference from the old class-load zone). The same key is
+     * used both to build the option list and to match the active filter, so they always agree. Safe on any thread.
      */
     fun dayKey(item: RecordingItem): String {
         // displayDate is "yyyy-MM-dd HH:mm" — turn the date part into the friendly day label.
         val raw = item.displayDate?.substringBefore(' ')?.takeIf { it.length == 10 }
         if (raw != null) {
-            runCatching {
-                val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(raw)
-                if (parsed != null) return DAY_KEY_FORMAT.format(parsed)
-            }
+            runCatching { return DAY_KEY_FORMAT.format(java.time.LocalDate.parse(raw)) }
         }
-        return DAY_KEY_FORMAT.format(Date(item.lastModified))
+        return DAY_KEY_FORMAT.format(java.time.Instant.ofEpochMilli(item.lastModified).atZone(java.time.ZoneId.systemDefault()))
     }
 
     /**

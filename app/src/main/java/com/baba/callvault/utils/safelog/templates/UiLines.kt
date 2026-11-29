@@ -26,6 +26,8 @@ enum class UiLines(override val text: String) : LogTemplate {
     HOME_MIC_TOGGLE_READ_FAILED("home: the microphone toggle read failed ({})"),
     HOME_QUIET_RELOAD_SKIPPED("home: the catalog changed with no UI visible; the list reloads on the next resume (logged once per hidden spell)"),
     HOME_SETUP_SWEEP_FAILED("home: the setup-health sweep failed ({}); claiming nothing"),
+    NUMBER_SEARCH_REGION_UNKNOWN("number search: region unknown; trunk prefix assumed 0"),
+    HOME_APP_FILTER_CLEARED("home app filter cleared: no recordings"),
     ;
     override val area get() = "UI"
 }

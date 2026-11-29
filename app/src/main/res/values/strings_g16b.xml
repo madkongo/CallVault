@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- G16-B (rf/g16b) strings, in a group-owned file. -->
 <resources>
-    <!-- G11-B reads it through CatalogSeed.seeding ("Finding your recordings…" while the catalog is seeded); unused until then. -->
+    <!-- G11-B reads it through CatalogSeed.seeding ("Finding your recordings…" while the catalog is seeded): the empty card of an empty library that is still being seeded. -->
     <string name="home_finding_recordings">Finding your recordings…</string>
 </resources>

@@ -22,6 +22,9 @@ enum class RecordingsEmptyState {
     /** The library holds no recordings at all. */
     LIBRARY_EMPTY,
 
+    /** No recordings yet, but the catalog is still being seeded (G16-B): "Finding your recordings…", never "no recordings yet". */
+    FINDING,
+
     /** Something is typed in the search line and nothing matches it. */
     NO_SEARCH_MATCH,
 
@@ -34,13 +37,20 @@ enum class RecordingsEmptyState {
          * @param listedRecordings what the list shows after them.
          * @param searchTyped whether the search line holds something.
          * @param filtersActive whether any chip filter is on.
+         * @param seeding whether the catalog is still being seeded; an empty library then says it is looking.
          *
          * A typed search wins over active filters: it is what the user just did, and clearing it is
          * the first thing to offer.
          */
-        fun of(totalRecordings: Int, listedRecordings: Int, searchTyped: Boolean, filtersActive: Boolean): RecordingsEmptyState = when {
+        fun of(
+            totalRecordings: Int,
+            listedRecordings: Int,
+            searchTyped: Boolean,
+            filtersActive: Boolean,
+            seeding: Boolean = false,
+        ): RecordingsEmptyState = when {
             listedRecordings > 0 -> NONE
-            totalRecordings == 0 -> LIBRARY_EMPTY
+            totalRecordings == 0 -> if (seeding) FINDING else LIBRARY_EMPTY
             searchTyped -> NO_SEARCH_MATCH
             filtersActive -> NO_FILTER_MATCH
             else -> LIBRARY_EMPTY

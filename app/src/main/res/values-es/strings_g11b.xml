@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-B (rf/g11-b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g11-b), needs a native-speaker check -->
+    <string name="home_filter_app_chip">App: %1$s</string>
+    <string name="home_filter_app_other">Otras apps</string>
+</resources>

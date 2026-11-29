@@ -51,7 +51,7 @@ import com.baba.callvault.R
 import com.baba.callvault.data.calls.CallHistory
 import com.baba.callvault.data.calls.CallKind
 import com.baba.callvault.data.calls.PhoneCall
-import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.data.recordings.CallOrigin
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.ui.common.CvCard
 import java.text.SimpleDateFormat
@@ -138,10 +138,11 @@ internal fun CallFilterChips(selected: CallHistory.Filter, onSelect: (CallHistor
 
 /** How a recorded call was recorded, for the start of its subtitle: "Phone call", or the app's name. */
 @Composable
-internal fun originLabelOf(item: RecordingItem): String = when {
-    item.voipApp != null -> item.voipApp
-    RecordingsRepository.isCarrierCall(item.displayName) -> stringResource(R.string.home_call_origin_phone)
-    else -> stringResource(R.string.voip_missed_label)
+internal fun originLabelOf(item: RecordingItem): String = when (val origin = CallOrigin.of(item)) {
+    is CallOrigin.App -> origin.label
+    CallOrigin.Phone -> stringResource(R.string.home_call_origin_phone)
+    CallOrigin.UnnamedApp -> stringResource(R.string.voip_missed_label)
+    CallOrigin.Imported -> stringResource(R.string.home_row_imported)
 }
 
 /** A call in the log that CallVault did not record: answered but not recorded, missed, or declined. */

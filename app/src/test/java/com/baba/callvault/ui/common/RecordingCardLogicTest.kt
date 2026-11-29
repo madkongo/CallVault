@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.common
 
+import com.baba.callvault.data.recordings.CallOrigin
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource
 import com.baba.callvault.ui.common.RecordingCardLogic.AppTone
@@ -37,10 +38,15 @@ class RecordingCardLogicTest {
     }
 
     @Test fun appLabelPrefersTheAppThenPhoneThenFallback() {
-        assertEquals("Telegram", RecordingCardLogic.appLabel("Telegram", true, "Phone", "x"))
-        assertEquals("Phone", RecordingCardLogic.appLabel(null, true, "Phone", "x"))
-        assertEquals("x", RecordingCardLogic.appLabel(null, false, "Phone", "x"))
-        assertNull(RecordingCardLogic.appLabel(null, false, "Phone", null))
+        assertEquals("Telegram", RecordingCardLogic.appLabel(CallOrigin.App("Telegram"), "Phone", "x"))
+        assertEquals("Phone", RecordingCardLogic.appLabel(CallOrigin.Phone, "Phone", "x"))
+        assertEquals("x", RecordingCardLogic.appLabel(CallOrigin.UnnamedApp, "Phone", "x"))
+        assertNull(RecordingCardLogic.appLabel(CallOrigin.UnnamedApp, "Phone", null))
+    }
+
+    @Test fun anImportHasNoAppLabelOfItsOwnUnlessTheListSuppliesOne() {
+        assertEquals("Imported", RecordingCardLogic.appLabel(CallOrigin.Imported, "Phone", "Imported"))
+        assertNull(RecordingCardLogic.appLabel(CallOrigin.Imported, "Phone", null))
     }
 
     @Test fun directionLabelAbsentWhenUnknown() {
