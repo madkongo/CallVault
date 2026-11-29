@@ -161,6 +161,9 @@ class ArgFactoriesTest {
         assertEquals("IllegalStateException", Arg.cls(IllegalStateException("Dana Cohen")).render())
         assertEquals("<class>", Arg.cls(object : RuntimeException("Dana") {}).render())
         assertEquals("String", Arg.cls(String::class).render())
+        // A closed enum of API-31 class NAMES: no class is loaded, the line prints the simple name, the wire the full name.
+        assertEquals("ForegroundServiceStartNotAllowedException", Arg.cls(NamedFailureClass.FOREGROUND_SERVICE_START_NOT_ALLOWED).render())
+        assertEquals(null, NamedFailureClass.byFullName("com.vendor.Dana Cohen.ForegroundServiceStartNotAllowedException"))
     }
 
     @Test

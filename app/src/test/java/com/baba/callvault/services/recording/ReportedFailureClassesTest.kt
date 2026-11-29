@@ -53,7 +53,7 @@ class ReportedFailureClassesTest {
         assertEquals("BackgroundServiceStartNotAllowedException", stored("android.app.BackgroundServiceStartNotAllowedException"))
         assertEquals("ServiceStartNotAllowedException", stored("android.app.ServiceStartNotAllowedException"))
         assertEquals("IllegalStateException", stored("java.lang.IllegalStateException"))
-        assertEquals("MediaCodec\$CodecException", stored("android.media.MediaCodec\$CodecException"))
+        assertEquals("CodecException", stored("android.media.MediaCodec\$CodecException"))
         // The same simple name from another package is not the listed class.
         assertEquals("unrecognised", stored("com.vendor.secret.IllegalStateException"))
         assertEquals("unrecognised", stored("com.vendor.ForegroundServiceStartNotAllowedException"))

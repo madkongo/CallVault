@@ -16,6 +16,7 @@ Arg.Companion.process(java.lang.String,java.lang.String)	ArgFactoriesTest
 Arg.Companion.ourProcess(java.lang.String)	ArgFactoriesTest
 Arg.Companion.apkPath(java.lang.String)	ArgFactoriesTest
 Arg.Companion.skeleton(java.lang.String)	ArgFactoriesTest
+Arg.Companion.cls(com.baba.callvault.utils.safelog.NamedFailureClass)	ArgFactoriesTest
 Arg.Companion.systemLine(java.lang.String,int,java.util.Set)	ArgFactoriesTest
 Arg.Companion.fromWire(com.baba.callvault.utils.safelog.ArgKind,java.lang.String,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
 Vocabulary.Companion.fromAsset(byte[])	VocabularyTest
