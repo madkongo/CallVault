@@ -10,7 +10,6 @@ package com.baba.callvault.data.health
 
 import android.content.Context
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 
@@ -38,10 +37,6 @@ class DeadChannelTally(context: Context) {
         if (same < 2) return null
         return SafeLine.of(CallLines.DEAD_CHANNEL_REPEATS, Arg.count(deadChannel), Arg.count(same), Arg.count(all.size))
     }
-
-    /** [noteLine] as text, for the caller that has not moved yet. */
-    @LegacyAlwaysOnLine
-    fun note(deadChannel: Int?): String? = noteLine(deadChannel)?.render()
 
     private companion object {
         const val FILE = "cv_dead_channel"

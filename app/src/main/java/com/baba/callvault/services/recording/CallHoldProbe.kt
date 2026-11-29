@@ -14,7 +14,6 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
@@ -55,11 +54,6 @@ object CallHoldProbe {
 
     /** [describeRawLine] preceded by what it was read for: the line the guard writes while a channel is zero. */
     fun zeroRunReadLine(text: String?): SafeLine = SafeLine.of(CallLines.CALL_HOLD_ZERO_RUN_READ, Arg.line(describeRawLine(text)))
-
-    /** The raw call-state text as one short line for the always-on log, so a report holds the real format; "unreadable" for none. */
-    @LegacyAlwaysOnLine
-    fun describeRaw(text: String?): String =
-        text?.replace(Regex("\\s+"), " ")?.trim()?.take(RAW_SNIPPET_CHARS)?.ifEmpty { null } ?: "unreadable"
 
     /**
      * Held when any phone's foreground slot is HOLDING, or its background slot is HOLDING with no ACTIVE foreground (the OP9's held

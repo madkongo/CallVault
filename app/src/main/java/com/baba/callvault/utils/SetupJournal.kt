@@ -9,7 +9,6 @@
 package com.baba.callvault.utils
 
 import android.content.Context
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
 import java.text.SimpleDateFormat
@@ -122,9 +121,6 @@ object SetupJournal {
      */
     /** Whether a setup screen showing should reopen a sealed journal: only while no recorder is connected. */
     fun mayReopen(recorderConnected: Boolean): Boolean = !recorderConnected
-
-    @LegacyAlwaysOnLine
-    fun reopenForNewSetup(reason: String) = reopen(reason)
 
     /** [reopenForNewSetup] with a typed reason: the setup screens' own wording, never caller text. */
     fun reopenForNewSetup(reason: SafeLine) = reopen(reason.render())

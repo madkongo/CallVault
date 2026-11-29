@@ -10,7 +10,6 @@ package com.baba.callvault.system.diagnostics
 
 import android.os.Looper
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WriterLines
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -134,21 +133,6 @@ object AlwaysOnWriter {
                 restartPending = true
             }
         }
-    }
-
-    /** The one decision point: on the main thread the line is posted with [atMs]; off main it is written at once. */
-    @LegacyAlwaysOnLine
-    fun submit(atMs: Long, sink: Sink, line: String, lane: Lane = defaultLane) {
-        if (isMainThread()) enqueue(atMs, sink, line, null, lane) else sink.write(atMs, line)
-    }
-
-    /**
-     * Queues [line] in [lane] for `cv-always-on`, with the caller's event time. Never blocks on a file; a full lane drops the line
-     * and counts it in that lane, whose marker the writer puts into the same file.
-     */
-    @LegacyAlwaysOnLine
-    fun post(atMs: Long, sink: Sink, line: String, lane: Lane = defaultLane) {
-        enqueue(atMs, sink, line, null, lane)
     }
 
     /** [submit] for a [SafeLine] (BabApps #484, F0b). */

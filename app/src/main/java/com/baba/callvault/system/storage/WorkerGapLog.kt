@@ -12,7 +12,6 @@ import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.DriveLines
 
@@ -33,24 +32,13 @@ import com.baba.callvault.utils.safelog.templates.DriveLines
  */
 class WorkerGapLog private constructor(
     private val worker: String,
-    private val sink: (String) -> Unit,
-    /** BabApps #484 (S1): when set, the lines go to it as [SafeLine]s and [sink] is never called. The String sink goes at the retention batch (S2). */
-    private val typedSink: ((SafeLine) -> Unit)?,
+    /** Where the lines go, as [SafeLine]s. */
+    private val typedSink: (SafeLine) -> Unit,
     private val freeze: FreezeStore,
     private val elapsed: () -> Long,
     private val uptime: () -> Long,
     private val wall: () -> Long,
 ) {
-
-    @LegacyAlwaysOnLine
-    constructor(
-        worker: String,
-        sink: (String) -> Unit,
-        freeze: FreezeStore,
-        elapsed: () -> Long = SystemClock::elapsedRealtime,
-        uptime: () -> Long = SystemClock::uptimeMillis,
-        wall: () -> Long = System::currentTimeMillis,
-    ) : this(worker, sink, null, freeze, elapsed, uptime, wall)
 
     /** Where `freeze_seen_<worker>` is kept. */
     interface FreezeStore {
@@ -89,9 +77,7 @@ class WorkerGapLog private constructor(
         if (logged < MAX_LINES) {
             logged++
             runCatching {
-                val typed = typedSink
-                if (typed != null) typed(gapLine(phase, gapMs, awakeMs, inCallMs, cls))
-                else sink("bg gap: worker=$worker phase=$phase gap_ms=$gapMs awake_ms=$awakeMs in_call_ms=$inCallMs class=$cls approx=yes")
+                typedSink(gapLine(phase, gapMs, awakeMs, inCallMs, cls))
             }
         }
         // A measured freeze: awake (not a phone asleep), long, and not spent waiting on a provider call.
@@ -156,10 +142,7 @@ class WorkerGapLog private constructor(
     fun finish() {
         if (gaps > logged) {
             runCatching {
-                val typed = typedSink
-                if (typed != null) {
-                    typed(SafeLine.of(DriveLines.GAP_SUMMARY, workerWord(), Arg.count(gaps), Arg.count(logged), Arg.count(gaps - logged), Arg.ms(longest)))
-                } else sink("bg gap: worker=$worker summary gaps=$gaps logged=$logged held_back=${gaps - logged} longest_ms=$longest")
+                typedSink(SafeLine.of(DriveLines.GAP_SUMMARY, workerWord(), Arg.count(gaps), Arg.count(logged), Arg.count(gaps - logged), Arg.ms(longest)))
             }
         }
     }
@@ -172,7 +155,7 @@ class WorkerGapLog private constructor(
     }
 
     companion object {
-        /** A gap log whose lines are [SafeLine]s (BabApps #484): the form the sweep uses; the String form stays for the retention worker until its batch. */
+        /** A gap log whose lines are [SafeLine]s (BabApps #484): the only form. */
         fun typed(
             worker: String,
             sink: (SafeLine) -> Unit,
@@ -180,7 +163,7 @@ class WorkerGapLog private constructor(
             elapsed: () -> Long = SystemClock::elapsedRealtime,
             uptime: () -> Long = SystemClock::uptimeMillis,
             wall: () -> Long = System::currentTimeMillis,
-        ): WorkerGapLog = WorkerGapLog(worker, {}, sink, freeze, elapsed, uptime, wall)
+        ): WorkerGapLog = WorkerGapLog(worker, sink, freeze, elapsed, uptime, wall)
 
         const val GAP_MS = 60_000L
         const val FREEZE_GAP_MS = 120_000L

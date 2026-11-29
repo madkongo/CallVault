@@ -13,7 +13,6 @@ import android.app.KeyguardManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
 import android.os.PowerManager
@@ -67,21 +66,6 @@ object TransportTimeline {
         UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.TIMELINE_SNAPSHOT, Arg.line(why), Arg.line(render(facts))))
     }
 
-    /** [snapshot] with the reason as text: only the words the keep-alive uses are kept, any other reads `<other>`. */
-    @LegacyAlwaysOnLine
-    fun snapshot(context: Context, recorderAlive: Boolean, why: String) = snapshot(
-        context, recorderAlive,
-        SafeLine.of(
-            when (why) {
-                "tick" -> AdbLines.SNAPSHOT_WHY_TICK
-                "screen" -> AdbLines.SNAPSHOT_WHY_SCREEN
-                "death" -> AdbLines.SNAPSHOT_WHY_DEATH
-                "relaunch" -> AdbLines.SNAPSHOT_WHY_RELAUNCH
-                else -> AdbLines.WORD_OTHER
-            },
-        ),
-    )
-
     /**
      * What the phone says about the transport at the moment the recorder died (GH #89): `init.svc.adbd`,
      * `sys.usb.config` and `sys.usb.state`, each "(unreadable)" when an app cannot read it (the readers say so themselves).
@@ -101,19 +85,8 @@ object TransportTimeline {
         event(context, died)
     }
 
-    /** [recorderDied] with the label as text: the one other label the keep-alive uses, anything else reads `recorder died`. */
-    @LegacyAlwaysOnLine
-    fun recorderDied(context: Context, label: String) = recorderDied(
-        context,
-        SafeLine.of(if (label == "recorder down (first seen by the keep-alive tick)") AdbLines.DEATH_LABEL_FIRST_SEEN else AdbLines.DEATH_LABEL_DIED),
-    )
-
     /** [event] for a [SafeLine]: `event: <line>`, the same bytes as the String form. */
     fun event(context: Context, line: SafeLine) = UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.EVENT, Arg.line(line)))
-
-    /** A one-off event: a death, a relaunch and its outcome, a decision not to try. */
-    @LegacyAlwaysOnLine
-    fun event(context: Context, text: String) = UsbDebuggingEvents.record(context, "event: $text")
 
     /**
      * What decides whether a new line is written. The screen is left out (review R51): each lock or unlock used to add

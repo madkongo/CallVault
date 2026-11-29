@@ -20,7 +20,6 @@ import android.os.SystemClock
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallEndLines
 
@@ -129,38 +128,6 @@ object CallEndLog {
     fun singleLine(line: String): String = line.replace(LINE_BREAKS, " ")
 
     private val LINE_BREAKS = Regex("[\\r\\n]+")
-
-    /**
-     * Writes [line] to the always-on file and to the ordinary log, as one line. Never throws. On the main thread the file write
-     * is posted to `cv-always-on` with this moment's time ([AlwaysOnWriter], G12-A1), so a call's start never waits on a file.
-     */
-    @LegacyAlwaysOnLine
-    fun record(context: Context, line: String) {
-        write(context, line, System.currentTimeMillis())
-    }
-
-    /**
-     * A call decision or outcome (G12-A1, design §2.1-§2.3): written like [record] to the shared file AND to the decisions file
-     * ([CallDecisionJournal]), which the report prints first. One decision line and one outcome line per call.
-     */
-    @LegacyAlwaysOnLine
-    fun decision(context: Context, line: String) {
-        // One event time for both files. The decisions file is written here, with this function's own parameter, so the
-        // always-on scan reads every caller's argument (round 2 L4).
-        val at = System.currentTimeMillis()
-        write(context, line, at)
-        runCatching { CallDecisionJournal.record(context, line, at) }
-    }
-
-    @LegacyAlwaysOnLine
-    private fun write(context: Context, line: String, at: Long) {
-        runCatching {
-            // The sink cleans the line once; AppLogger redacts its own copy.
-            val safe = singleLine(line)
-            UsbDebuggingEvents.record(context, "call: $safe", at)
-            AppLogger.i(TAG, safe)
-        }
-    }
 
     /**
      * Writes [line] to the always-on file and to the ordinary log, as one line (BabApps #484, F0b). Never throws. On the main

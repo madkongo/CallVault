@@ -14,7 +14,6 @@ import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.BringUpProcessLines
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
@@ -53,19 +52,6 @@ object MicOpDiagnostics {
             }
         }.apply { isDaemon = true; name = "cv-mic-diag"; priority = Thread.MIN_PRIORITY }.start()
     }
-
-    /** [snapshotAsync] with the label as text, for the handoff receiver's callback until it moves: only its known labels are kept, any other reads `<other>`. */
-    @LegacyAlwaysOnLine
-    fun snapshotAsync(context: Context, label: String) = snapshotAsync(
-        context,
-        when {
-            label == "capture open" -> SafeLine.of(MicHealLines.MICDIAG_LABEL_CAPTURE_OPEN)
-            label == "track invalidated" -> SafeLine.of(MicHealLines.MICDIAG_LABEL_INVALIDATED)
-            label == "2 s after the invalidated track's stop" -> SafeLine.of(MicHealLines.MICDIAG_LABEL_INVALIDATED_PLUS_2S)
-            label.startsWith(STOPPED_LABEL_PREFIX) -> SafeLine.of(MicHealLines.MICDIAG_LABEL_INVALIDATED_STOPPED, Arg.flag(label.contains("accepted=true")))
-            else -> SafeLine.of(AdbLines.WORD_OTHER)
-        },
-    )
 
     private val WHITESPACE = Regex("\\s+")
     private const val STOPPED_LABEL_PREFIX = "invalidated track stopped (accepted="
