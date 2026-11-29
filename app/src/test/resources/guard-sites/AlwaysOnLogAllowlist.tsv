@@ -42,7 +42,6 @@ services/recording/DaemonKeepAliveService.kt	"recovery impossible: $known (no op
 services/recording/DaemonKeepAliveService.kt	"recovery impossible: $known"
 services/recording/DaemonKeepAliveService.kt	"relaunch (force=$force offline=$offline) → $outcome in ${SystemClock.elapsedRealtime() - startedAt} ms"
 services/recording/DaemonKeepAliveService.kt	"retry backoff: trying again after $noServiceStreak no-connect-service failures in a row"
-services/recording/DaemonKeepAliveService.kt	(intent?.getIntExtra(EXTRA_RETRY_ATTEMPT, 0) ?: 0) + 1
 services/recording/DaemonKeepAliveService.kt	applicationContext
 services/recording/DaemonKeepAliveService.kt	if (lastNoticeWasAllowPrompt) "notice shown: tap Allow if Android asks about wireless debugging on this network (Wi-Fi is up, the recorder is down, no connect service found)" else "notice cleared: the \"tap Allow\" notice is gone (now $notice)"
 services/recording/DaemonKeepAliveService.kt	intent.action?.substringAfterLast('.') ?: "screen"
@@ -55,40 +54,13 @@ services/recording/DaemonKeepAliveService.kt	line
 services/recording/DaemonKeepAliveService.kt	line
 services/recording/DaemonKeepAliveService.kt	line
 services/recording/DaemonKeepAliveService.kt	look
-services/recording/KeepAliveBackupAlarm.kt	"backup alarm: $name failed: ${result.error.javaClass.simpleName}"
-services/recording/KeepAliveBackupAlarm.kt	"backup alarm: $name is still running from an earlier delivery; skipped"
-services/recording/KeepAliveBackupAlarm.kt	"backup alarm: $name took longer than ${CAP_MS / 1000} s; gave up waiting, the next checks go on"
-services/recording/KeepAliveBackupAlarm.kt	"backup alarm: debug fault backup_scale=${set.ms(DebugFaults.Fault.BACKUP_SCALE).coerceIn(1L, MAX_SCALE)} active (debug build only): every delay is divided"
-services/recording/KeepAliveBackupAlarm.kt	"backup alarm: keep-alive down, start refused (exempt=${exempt ?: "unknown"}, step=${next.step}, next in ${stepMs(next.step) / MIN} min)"
-services/recording/KeepAliveBackupAlarm.kt	"backup alarm: keep-alive was down, started (exempt=${exempt ?: "unknown"}${if (setupDone == null) " setup=unknown" else ""})"
-services/recording/KeepAliveBackupAlarm.kt	it
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: NOT shown ($reason) trigger=${trigger.key} exempt=$exemptText$unknowns"
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: not needed, started meanwhile ($at)"
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: not posted, recording is stopped ($at)"
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: not posted, setup is not finished ($at)"
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: not posted, the refused-call notice 4733 is up and says it ($at)"
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: posted trigger=${trigger.key} exempt=$exemptText$unknowns"
-services/recording/KeepAliveDownNotice.kt	"keepalive-down notice: taken down again, 4733 appeared while posting and says it (trigger=${trigger.key})"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry $attempt allowed: the foreground start was accepted (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"})"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry $attempt deferred: a mode switch is running"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry $attempt not needed (running=${DaemonKeepAliveService.isRunning} userStopped=$stopped)"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry $attempt of $MAX_ATTEMPTS queued in ${delay / 60_000} min ($why)"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry $attempt of $MAX_ATTEMPTS$lateNote"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry $attempt refused (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"}): a background job has no foreground-start exemption without the battery exemption (known limit)"
-services/recording/KeepAliveRetry.kt	"keep-alive: start retry ${inputData.getInt(KEY_ATTEMPT, 1)} was stopped before it finished (cancelled, or its constraints no longer met)"
-services/recording/KeepAliveRetry.kt	attempt
-services/recording/KeepAliveRetry.kt	attempt + 1
-services/recording/KeepAliveStartLog.kt	"$left (written late: the process that refused it died first)"
-services/recording/KeepAliveStartLog.kt	text
 services/recording/MicOpAutoHeal.kt	"after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" + (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + ", registered capture(s) in the recorder: ${captures?.describe() ?: "unknown"}" + ", app handoff proxy held=$proxyHeld → $decision"
 services/recording/MicOpAutoHeal.kt	"microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])"
 services/recording/MicOpAutoHeal.kt	"no microphone op is running but a capture is still held with nothing recording: releasing it in place; one that cannot be released is left and checked again, and the recorder is never restarted for it (canRelaunch=$canRelaunch [$inputs])"
 services/recording/MicOpAutoHeal.kt	"problem state: ${MicHealProblem.encode(state).ifEmpty { "none" }} shown=${MicHealProblem.shown(state)}"
 services/recording/MicOpAutoHeal.kt	"respawn: asking the recorder for a successor (nonce $nonce, apk ${context.applicationInfo.sourceDir})"
-services/recording/MicOpAutoHeal.kt	SETTLE_MS
 services/recording/MicOpAutoHeal.kt	if (strayOnly) "captures released (${result.clearedBy})" else "the microphone indicator is clear (${result.clearedBy})"
 services/recording/MicOpAutoHeal.kt	if (strayOnly) "the captures could not be released: ${result.message}" else "the microphone indicator could not be cleared: ${result.message}"
-services/recording/MicOpAutoHeal.kt	if (trigger == MicOpHealPolicy.Trigger.SCREEN_ON) 1_000L else RECHECK_SETTLE_MS
 services/recording/MicOpAutoHeal.kt	what
 services/recording/MicOpHealRunner.kt	"after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}; captures still held: $strays"
 services/recording/MicOpHealRunner.kt	"app side: $it"
@@ -112,8 +84,6 @@ services/recording/OrphanRecorderSession.kt	env
 services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
-services/recording/ShizukuDownDiagnosis.kt	line
-services/recording/ShizukuWifiApproval.kt	line
 services/recording/VoipCallDetector.kt	admitted
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.capturePath( "VoIP (daemon startVoipRecording)", runCatching { prefs.getPrivilegedMode().name }.getOrDefault("?"), "voip", codec.cliKey, )
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogEnd(name, size, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
@@ -124,16 +94,6 @@ services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
-services/recording/WdChangeHandler.kt	"${l.text}; evidence ${WdEvidence.describe(evidence)}"
-services/recording/WdChangeHandler.kt	"Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown"
-services/recording/WdChangeHandler.kt	"Wireless debugging switched on by $actor; the user's wish is ${ledger.wish}"
-services/recording/WdOffSettler.kt	l.text
-services/recording/WdOffSettler.kt	l.text
-services/recording/WdOffSettler.kt	l.text
-services/recording/WdOffSettler.kt	line
-services/recording/WifiJoinApprovalWorker.kt	line
-services/recording/WifiJoinEvents.kt	line
-services/recording/WifiJoinWatch.kt	line
 system/battery/BatteryAllowList.kt	"battery allow-list: applied by the recorder (${decision.reason}); recorder said: ${result.said()}; reads exempt=${after ?: "?"}"
 system/battery/BatteryAllowList.kt	"battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})"
 system/battery/BatteryAllowList.kt	"battery allow-list: existing install (updated since it was installed): unknown, treated as the user's; exempt=${exempt ?: "?"}"

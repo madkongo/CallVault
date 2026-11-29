@@ -113,6 +113,26 @@ class KeepAliveAppStartGateTest {
     }
 
     @Test
+    fun `a late line names the Android 12 refusal class a dead process stored`() {
+        val prefs = context.getSharedPreferences("cv_keepalive_start_log", Context.MODE_PRIVATE)
+        prefs.edit().putString("pending_line", "x").putString("pending_class", "android.app.ForegroundServiceStartNotAllowedException")
+            .putString("pending_exempt", "false").putInt("pending_pid", -42).commit()
+        DaemonKeepAliveService.startAtAppStart(context)
+        val line = events()
+        assertTrue(line, line.contains("keep-alive start refused: ForegroundServiceStartNotAllowedException batteryExempt=false (written late"))
+    }
+
+    @Test
+    fun `a late line does not print a foreign class that shares a listed simple name`() {
+        val prefs = context.getSharedPreferences("cv_keepalive_start_log", Context.MODE_PRIVATE)
+        prefs.edit().putString("pending_line", "x").putString("pending_class", "com.vendor.secret.IllegalStateException")
+            .putString("pending_exempt", "false").putInt("pending_pid", -42).commit()
+        DaemonKeepAliveService.startAtAppStart(context)
+        val line = events()
+        assertTrue(line, line.contains("keep-alive start refused: unrecognised batteryExempt=false (written late"))
+    }
+
+    @Test
     fun `a written refusal line leaves no marker behind`() {
         KeepAliveStartLog.refused(context, IllegalStateException("x"), false)
         events()

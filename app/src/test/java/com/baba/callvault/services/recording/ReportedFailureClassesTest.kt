@@ -46,6 +46,20 @@ class ReportedFailureClassesTest {
         assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen: 2))", RouteRead.arg("path=scrcpy (direct failed: two words: x)").render())
     }
 
+    @Test
+    fun `a stored full name resolves by its full name, so the Android 12 refusals and only the real classes are named`() {
+        fun stored(n: String?) = KeepAliveArgs.storedClass(n).render()
+        assertEquals("ForegroundServiceStartNotAllowedException", stored("android.app.ForegroundServiceStartNotAllowedException"))
+        assertEquals("BackgroundServiceStartNotAllowedException", stored("android.app.BackgroundServiceStartNotAllowedException"))
+        assertEquals("ServiceStartNotAllowedException", stored("android.app.ServiceStartNotAllowedException"))
+        assertEquals("IllegalStateException", stored("java.lang.IllegalStateException"))
+        assertEquals("CodecException", stored("android.media.MediaCodec\$CodecException"))
+        // The same simple name from another package is not the listed class.
+        assertEquals("unrecognised", stored("com.vendor.secret.IllegalStateException"))
+        assertEquals("unrecognised", stored("com.vendor.ForegroundServiceStartNotAllowedException"))
+        assertEquals("unrecognised", stored(null))
+    }
+
     private fun main(path: String) = File(GuardKit.mainRoot, path).readText()
 
     /** Every class a recorder-side file throws by name, and every exception class declared in the recorder's package. */

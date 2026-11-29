@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -24,7 +23,9 @@ import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.storage.repair.CaptureClock
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.atomic.AtomicBoolean
 import com.baba.callvault.integrations.adb.BoundedName
 
@@ -70,9 +71,15 @@ internal object KeepAliveBackupAlarm {
     private const val KEY_ARMED_AT = "armed_at_elapsed"
     private const val KEY_ALIVE_LINE_AT = "alive_line_at_wall"
     private const val KEY_ARM_FAILED = "arm_failed_class"
+    private const val KEY_ARM_FAILED_NAME = "arm_failed_name"
 
     /** The class name of the last failed `AlarmManager.set`, while no arm has succeeded since; null otherwise or unreadable. */
-    fun armFailure(context: Context): String? = runCatching { prefs(context).getString(KEY_ARM_FAILED, null) }.getOrNull()
+    fun armFailure(context: Context): Arg? {
+        val p = runCatching { prefs(context) }.getOrNull() ?: return null
+        runCatching { p.getString(KEY_ARM_FAILED, null) }.getOrNull() ?: return null
+        // The class is stored by name and looked up in the closed table, never loaded; a name outside it reads `unrecognised`.
+        return KeepAliveArgs.storedClass(runCatching { p.getString(KEY_ARM_FAILED_NAME, null) }.getOrNull())
+    }
 
     data class State(val nextAtElapsed: Long, val step: Int, val bootCount: Int, val exemptKey: String, val armedAtElapsed: Long)
 
@@ -132,7 +139,22 @@ internal object KeepAliveBackupAlarm {
     private fun logScaleOnce(context: Context) {
         val set = faultsNow()
         if (!set.has(DebugFaults.Fault.BACKUP_SCALE) || !scaleLogged.compareAndSet(false, true)) return
-        log(context, "backup alarm: debug fault backup_scale=${set.ms(DebugFaults.Fault.BACKUP_SCALE).coerceIn(1L, MAX_SCALE)} active (debug build only): every delay is divided")
+        log(context, SafeLine.of(KeepAliveLines.BA_SCALE, KeepAliveArgs.count(set.ms(DebugFaults.Fault.BACKUP_SCALE).coerceIn(1L, MAX_SCALE))))
+    }
+
+    /** Why an arm is asked for: a closed set (BabApps #484 R3), only said on an arm-failure line. */
+    enum class ArmWhy(private val word: KeepAliveLines) {
+        APP_START(KeepAliveLines.AW_APP_START),
+        TICK(KeepAliveLines.AW_TICK),
+        RETRY_GIVE_UP(KeepAliveLines.AW_RETRY_GIVE_UP),
+        START_FOREGROUND_FAILED(KeepAliveLines.AW_START_FOREGROUND_FAILED),
+        MODE_SWITCH_RUNNING(KeepAliveLines.AW_MODE_SWITCH),
+        STARTED_FROM_ALARM(KeepAliveLines.AW_STARTED_FROM_ALARM),
+        START_REFUSED(KeepAliveLines.AW_START_REFUSED),
+        KEEP_ALIVE_ALIVE(KeepAliveLines.AW_KEEP_ALIVE_ALIVE),
+        ;
+
+        internal fun arg(): Arg = Arg.line(SafeLine.of(word))
     }
 
     private const val NEVER = Long.MIN_VALUE
@@ -152,8 +174,7 @@ internal object KeepAliveBackupAlarm {
     }
 
     /** Arms keeping any pending back-off, unless recording is STOPPED. [why] goes on a failure line only. */
-    @LegacyAlwaysOnLine
-    fun armAsync(context: Context, why: String) {
+    fun armAsync(context: Context, why: ArmWhy) {
         val app = context.applicationContext ?: context
         KeepAliveStartLog.worker { arm(app, why) }
     }
@@ -175,8 +196,7 @@ internal object KeepAliveBackupAlarm {
 
     // ---- the work (worker thread) ----
 
-    @LegacyAlwaysOnLine
-    internal fun arm(context: Context, why: String, afterAcceptedStart: Boolean = false) {
+    internal fun arm(context: Context, why: ArmWhy, afterAcceptedStart: Boolean = false) {
         if (recordingStopped(context)) return
         val now = SystemClock.elapsedRealtime()
         val boot = CaptureClock.bootCount(context)
@@ -191,12 +211,12 @@ internal object KeepAliveBackupAlarm {
     internal fun rearmHealthy(context: Context) {
         if (!DaemonKeepAliveService.isRunning || recordingStopped(context)) return
         val now = SystemClock.elapsedRealtime()
-        apply(context, planHealthy(now, CaptureClock.bootCount(context), exemptKey(context)), "keep-alive alive")
+        apply(context, planHealthy(now, CaptureClock.bootCount(context), exemptKey(context)), ArmWhy.KEEP_ALIVE_ALIVE)
     }
 
     internal fun cancel(context: Context) {
         runCatching { alarmManager(context).cancel(pendingIntent(context)) }
-            .onFailure { log(context, "backup alarm: could not cancel (${it.javaClass.simpleName})") }
+            .onFailure { log(context, SafeLine.of(KeepAliveLines.BA_CANCEL_FAILED, Arg.cls(it))) }
         runCatching { prefs(context).edit().clear().commit() }
         lastArmedAt = NEVER
     }
@@ -215,7 +235,7 @@ internal object KeepAliveBackupAlarm {
             return
         }
         if (recordingStopped(context)) {
-            log(context, "backup alarm: keep-alive down, recording is stopped by the user; not starting it and not re-armed")
+            log(context, SafeLine.of(KeepAliveLines.BA_DOWN_STOPPED))
             runCatching { prefs(context).edit().clear().commit() }
             lastArmedAt = NEVER
             return
@@ -223,27 +243,31 @@ internal object KeepAliveBackupAlarm {
         val prefs = runCatching { AppPreferences(context) }.getOrNull()
         val setupDone = runCatching { KeepAlivePolicy.shouldStartAtAppStart(prefs!!.getPrivilegedMode(), prefs.isPrivilegedTransportSetUp()) }.getOrNull()
         if (setupDone == false) {
-            log(context, "backup alarm: keep-alive down, setup is not finished; not starting it and not re-armed (the next start arms it)")
+            log(context, SafeLine.of(KeepAliveLines.BA_DOWN_SETUP))
             return
         }
         if (com.baba.callvault.server.ModeSwitchRunner.isSwitchRunning()) {
             // Not a refusal (r2): the switch starts the keep-alive at its end. Same step, nothing posted.
-            log(context, "backup alarm: keep-alive down while a mode switch runs; the switch starts it, re-armed at the same step")
-            arm(context, "a mode switch is running")
+            log(context, SafeLine.of(KeepAliveLines.BA_DOWN_SWITCH))
+            arm(context, ArmWhy.MODE_SWITCH_RUNNING)
             return
         }
         val exempt = KeepAliveAppStartGate.exemptNow(context)
         if (DaemonKeepAliveService.startOnce(context, retryAttempt = 0)) {
-            log(context, "backup alarm: keep-alive was down, started (exempt=${exempt ?: "unknown"}${if (setupDone == null) " setup=unknown" else ""})")
+            log(
+                context,
+                if (setupDone == null) SafeLine.of(KeepAliveLines.BA_STARTED_SETUP_UNKNOWN, KeepAliveArgs.tri(exempt))
+                else SafeLine.of(KeepAliveLines.BA_STARTED, KeepAliveArgs.tri(exempt)),
+            )
             // Accepted is not yet up: the back-off resets only once onStartCommand reached the foreground (onStartedAsync).
             // Until then the step is kept, so a service that fails in onStartCommand still backs off.
-            arm(context, "started from the backup alarm", afterAcceptedStart = true)
+            arm(context, ArmWhy.STARTED_FROM_ALARM, afterAcceptedStart = true)
             return
         }
         KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_ALARM)
         val next = planRefused(read(context).getOrNull(), now, CaptureClock.bootCount(context), exemptKey(context))
-        apply(context, next, "start refused")
-        log(context, "backup alarm: keep-alive down, start refused (exempt=${exempt ?: "unknown"}, step=${next.step}, next in ${stepMs(next.step) / MIN} min)")
+        apply(context, next, ArmWhy.START_REFUSED)
+        log(context, SafeLine.of(KeepAliveLines.BA_START_REFUSED, KeepAliveArgs.tri(exempt), Arg.count(next.step), KeepAliveArgs.count(stepMs(next.step) / MIN)))
     }
 
     private fun aliveLineOncePerDay(context: Context) {
@@ -251,7 +275,7 @@ internal object KeepAliveBackupAlarm {
         val last = runCatching { prefs(context).getLong(KEY_ALIVE_LINE_AT, 0L) }.getOrDefault(0L)
         if (last in 1..wall && wall - last < DAY_MS) return
         runCatching { prefs(context).edit().putLong(KEY_ALIVE_LINE_AT, wall).commit() }
-        log(context, "backup alarm: keep-alive alive")
+        log(context, SafeLine.of(KeepAliveLines.BA_ALIVE))
     }
 
     private val armFailureLogged = AtomicBoolean(false)
@@ -259,8 +283,7 @@ internal object KeepAliveBackupAlarm {
     private val notToldRunning = AtomicBoolean(false)
 
     /** Sets the alarm, then stores the plan; a failure is an always-on line (once per process) and never a crash. */
-    @LegacyAlwaysOnLine
-    private fun apply(context: Context, state: State, why: String, afterAcceptedStart: Boolean = false) {
+    private fun apply(context: Context, state: State, why: ArmWhy, afterAcceptedStart: Boolean = false) {
         logScaleOnce(context)
         lastArmedAt = state.armedAtElapsed
         val set = runCatching {
@@ -268,9 +291,11 @@ internal object KeepAliveBackupAlarm {
         }
         if (set.isFailure) {
             val cls = set.exceptionOrNull()!!.javaClass.simpleName
-            runCatching { prefs(context).edit().putString(KEY_ARM_FAILED, cls).commit() }
+            runCatching {
+                prefs(context).edit().putString(KEY_ARM_FAILED, cls).putString(KEY_ARM_FAILED_NAME, set.exceptionOrNull()!!.javaClass.name).commit()
+            }
             if (armFailureLogged.compareAndSet(false, true)) {
-                log(context, "backup alarm: could not arm ($why): $cls; the next tick or process start tries again")
+                log(context, SafeLine.of(KeepAliveLines.BA_ARM_FAILED, why.arg(), Arg.cls(set.exceptionOrNull()!!)))
             }
             // Told, never silent (r2 L3, Q25): Home has no keep-alive health card with a cause slot, so the down notice carries
             // it, and its line names the unarmed alarm at every later post. Posted ONLY when the keep-alive is down and no start
@@ -278,10 +303,10 @@ internal object KeepAliveBackupAlarm {
             // next tick (which re-arms) checks again.
             when {
                 afterAcceptedStart -> if (notToldAccepted.compareAndSet(false, true)) {
-                    log(context, "backup alarm: not armed, not told now: a start was just accepted; the next tick re-arms and checks again")
+                    log(context, SafeLine.of(KeepAliveLines.BA_NOT_TOLD_ACCEPTED))
                 }
                 DaemonKeepAliveService.isRunning -> if (notToldRunning.compareAndSet(false, true)) {
-                    log(context, "backup alarm: not armed, not told now: the keep-alive is running; the next tick re-arms and checks again")
+                    log(context, SafeLine.of(KeepAliveLines.BA_NOT_TOLD_RUNNING))
                 }
                 else -> KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_NOT_ARMED)
             }
@@ -290,7 +315,7 @@ internal object KeepAliveBackupAlarm {
         val stored = runCatching {
             prefs(context).edit()
                 .putLong(KEY_NEXT_AT, state.nextAtElapsed).putInt(KEY_STEP, state.step).putInt(KEY_BOOT, state.bootCount)
-                .putString(KEY_EXEMPT, state.exemptKey).putLong(KEY_ARMED_AT, state.armedAtElapsed).remove(KEY_ARM_FAILED).commit()
+                .putString(KEY_EXEMPT, state.exemptKey).putLong(KEY_ARMED_AT, state.armedAtElapsed).remove(KEY_ARM_FAILED).remove(KEY_ARM_FAILED_NAME).commit()
         }.getOrDefault(false)
         if (!stored) AppLogger.w(TAG, "Backup alarm armed but its state was not stored; the next arm starts at 20 min")
     }
@@ -321,9 +346,8 @@ internal object KeepAliveBackupAlarm {
 
     fun forgetForTest() { lastArmedAt = NEVER; tickQueued.set(false); armFailureLogged.set(false); notToldAccepted.set(false); notToldRunning.set(false); forgetScaleForTest() }
 
-    @LegacyAlwaysOnLine
-    private fun log(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun log(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
     }
 }
@@ -357,16 +381,16 @@ internal object BackupChecks {
 
     val checks: List<BackupCheck> = emptyList()
 
-    @LegacyAlwaysOnLine
-    fun runAll(context: Context, checks: List<BackupCheck>, log: (String) -> Unit) {
+    fun runAll(context: Context, checks: List<BackupCheck>, log: (SafeLine) -> Unit) {
         checks.forEachIndexed { index, check ->
             // BoundedCall's own lines carry exception messages: debug log only; the always-on lines below carry class names.
-            val name = "backup check ${index + 1} (${check.javaClass.simpleName})"
+            val number = Arg.seq(index + 1)
+            val checkClass = Arg.cls(check.javaClass.kotlin)
             when (val result = BoundedCall.run(BoundedName.BACKUP_CHECK, CAP_MS, { AppLogger.d("CV:KeepAliveBackup", it.render()) }, slot = index.toString()) { check.run(context) }) {
                 is BoundedResult.Done, BoundedResult.NoValue -> Unit
-                BoundedResult.TimedOut -> log("backup alarm: $name took longer than ${CAP_MS / 1000} s; gave up waiting, the next checks go on")
-                BoundedResult.Busy -> log("backup alarm: $name is still running from an earlier delivery; skipped")
-                is BoundedResult.Threw -> log("backup alarm: $name failed: ${result.error.javaClass.simpleName}")
+                BoundedResult.TimedOut -> log(SafeLine.of(KeepAliveLines.BA_CHECK_TIMED_OUT, number, checkClass, Arg.count((CAP_MS / 1000).toInt())))
+                BoundedResult.Busy -> log(SafeLine.of(KeepAliveLines.BA_CHECK_BUSY, number, checkClass))
+                is BoundedResult.Threw -> log(SafeLine.of(KeepAliveLines.BA_CHECK_FAILED, number, checkClass, Arg.cls(result.error)))
             }
         }
     }

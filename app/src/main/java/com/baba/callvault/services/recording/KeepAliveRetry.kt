@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -21,7 +19,9 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -50,6 +50,27 @@ object KeepAliveRetry {
     const val MAX_ATTEMPTS = 5
     const val RETRY_DELAY_MS = 3 * 60_000L
 
+    /** Why a retry is queued: a closed set (BabApps #484 R3), each word one template, so the always-on line takes no free text. */
+    enum class Why(internal val word: KeepAliveLines) {
+        START_REFUSED(KeepAliveLines.RW_START_REFUSED),
+        START_REFUSED_AT_APP_START(KeepAliveLines.RW_START_REFUSED_APP_START),
+        START_REFUSED_AGAIN(KeepAliveLines.RW_START_REFUSED_AGAIN),
+        MODE_SWITCH_RUNNING(KeepAliveLines.RW_MODE_SWITCH),
+        START_FOREGROUND_FAILED(KeepAliveLines.RW_START_FOREGROUND_FAILED),
+        ;
+
+        internal fun arg(): Arg = Arg.line(SafeLine.of(word))
+    }
+
+    /** Why a queued retry is dropped. */
+    enum class CancelWhy(internal val word: KeepAliveLines) {
+        STOPPED_ON_PURPOSE(KeepAliveLines.CW_STOPPED_ON_PURPOSE),
+        KEEP_ALIVE_RUNNING(KeepAliveLines.CW_RUNNING),
+        ;
+
+        internal fun arg(): Arg = Arg.line(SafeLine.of(word))
+    }
+
     fun delayForAttempt(attempt: Int): Long? = if (attempt in 1..MAX_ATTEMPTS) RETRY_DELAY_MS else null
 
     fun needsRetry(running: Boolean, userStopped: Boolean): Boolean = !running && !userStopped
@@ -62,15 +83,14 @@ object KeepAliveRetry {
     fun workPolicy(fromAppStart: Boolean): ExistingWorkPolicy = if (fromAppStart) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
 
     /** Queues retry number [attempt] (1-based); replaces one already queued, except from app start ([fromAppStart]: keeps it). */
-    @LegacyAlwaysOnLine
-    fun schedule(context: Context, attempt: Int, why: String, fromAppStart: Boolean = false) {
+    fun schedule(context: Context, attempt: Int, why: Why, fromAppStart: Boolean = false) {
         val delay = delayForAttempt(attempt)
         if (delay == null) {
-            log(context, "keep-alive: gave up starting after $MAX_ATTEMPTS retries ($why); not retrying any more")
+            log(context, SafeLine.of(KeepAliveLines.KR_GAVE_UP, Arg.count(MAX_ATTEMPTS), why.arg()))
             // The give-up is told, never silent (G07 §2.1): 4741 with Restart now, unless the keep-alive came up meanwhile.
             val app = context.applicationContext ?: context
             KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.GAVE_UP) }
-            KeepAliveBackupAlarm.armAsync(app, "retry give-up") // #362: the chain ends, the backup alarm keeps looking
+            KeepAliveBackupAlarm.armAsync(app, KeepAliveBackupAlarm.ArmWhy.RETRY_GIVE_UP) // #362: the chain ends, the backup alarm keeps looking
             return
         }
         runCatching {
@@ -80,8 +100,8 @@ object KeepAliveRetry {
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, workPolicy(fromAppStart), request)
             markPending(context, true)
-            log(context, "keep-alive: start retry $attempt of $MAX_ATTEMPTS queued in ${delay / 60_000} min ($why)")
-        }.onFailure { log(context, "keep-alive: could not queue the start retry ($why): ${it.javaClass.simpleName}") }
+            log(context, SafeLine.of(KeepAliveLines.KR_QUEUED, Arg.seq(attempt), Arg.count(MAX_ATTEMPTS), KeepAliveArgs.count(delay / 60_000), why.arg()))
+        }.onFailure { log(context, SafeLine.of(KeepAliveLines.KR_QUEUE_FAILED, why.arg(), Arg.cls(it))) }
     }
 
     private const val PENDING_PREFS = "cv_keep_alive_retry"
@@ -97,21 +117,19 @@ object KeepAliveRetry {
 
     /** The service is up: drops the queued retry only when one was queued, so a normal start costs no WorkManager write. */
     fun cancelIfPending(context: Context) {
-        if (isPending(context)) cancel(context, "the keep-alive is running")
+        if (isPending(context)) cancel(context, CancelWhy.KEEP_ALIVE_RUNNING)
     }
 
     /** Drops a queued retry (the keep-alive was stopped on purpose). Says so only when one was queued: a normal stop adds no line. */
-    @LegacyAlwaysOnLine
-    fun cancel(context: Context, why: String = "the keep-alive was stopped on purpose") {
-        if (isPending(context)) log(context, "keep-alive: queued start retry cancelled ($why)")
+    fun cancel(context: Context, why: CancelWhy = CancelWhy.STOPPED_ON_PURPOSE) {
+        if (isPending(context)) log(context, SafeLine.of(KeepAliveLines.KR_CANCELLED, why.arg()))
         markPending(context, false)
         runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
             .onFailure { AppLogger.w(TAG, "Could not cancel the start retry: ${it.message}") }
     }
 
-    @LegacyAlwaysOnLine
-    private fun log(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun log(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) } // always-on: reaches reports with debug logging off
     }
 
@@ -119,7 +137,7 @@ object KeepAliveRetry {
     class KeepAliveRetryWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         /** The job was stopped before it finished (our own cancel, constraints, standby): never silent. */
         override fun onStopped() {
-            log(applicationContext, "keep-alive: start retry ${inputData.getInt(KEY_ATTEMPT, 1)} was stopped before it finished (cancelled, or its constraints no longer met)")
+            log(applicationContext, SafeLine.of(KeepAliveLines.KR_STOPPED, Arg.seq(inputData.getInt(KEY_ATTEMPT, 1))))
         }
 
         override fun doWork(): Result {
@@ -129,35 +147,43 @@ object KeepAliveRetry {
             val attempt = inputData.getInt(KEY_ATTEMPT, 1)
             val stopped = runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
             if (!needsRetry(running = DaemonKeepAliveService.isRunning, userStopped = stopped)) {
-                log(app, "keep-alive: start retry $attempt not needed (running=${DaemonKeepAliveService.isRunning} userStopped=$stopped)")
+                log(app, SafeLine.of(KeepAliveLines.KR_NOT_NEEDED, Arg.seq(attempt), Arg.flag(DaemonKeepAliveService.isRunning), Arg.flag(stopped)))
                 return Result.success()
             }
             // The delay this retry was really queued with (BabApps #423); a request queued before it was stored has the constant.
             val plannedMs = inputData.getLong(KEY_DELAY_MS, RETRY_DELAY_MS)
             val lateByMs = System.currentTimeMillis() - inputData.getLong(KEY_QUEUED_AT, 0L) - plannedMs
-            val lateNote = if (inputData.getLong(KEY_QUEUED_AT, 0L) > 0L && lateByMs > LATE_AFTER_MS) {
-                // WorkManager held it (app standby, Doze, process kill): say when it finally ran.
-                "; start retry $attempt ran ${(lateByMs + plannedMs) / 60_000} min after it was queued (planned ${plannedMs / 60_000} min): the system deferred it"
-            } else ""
-            log(app, "keep-alive: start retry $attempt of $MAX_ATTEMPTS$lateNote")
+            val isLate = inputData.getLong(KEY_QUEUED_AT, 0L) > 0L && lateByMs > LATE_AFTER_MS
+            // WorkManager held it (app standby, Doze, process kill): say when it finally ran.
+            log(
+                app,
+                if (isLate) {
+                    SafeLine.of(
+                        KeepAliveLines.KR_ATTEMPT_LATE, Arg.seq(attempt), Arg.count(MAX_ATTEMPTS), Arg.seq(attempt),
+                        KeepAliveArgs.count((lateByMs + plannedMs) / 60_000), KeepAliveArgs.count(plannedMs / 60_000),
+                    )
+                } else {
+                    SafeLine.of(KeepAliveLines.KR_ATTEMPT, Arg.seq(attempt), Arg.count(MAX_ATTEMPTS))
+                },
+            )
             if (com.baba.callvault.server.ModeSwitchRunner.isSwitchRunning()) {
                 // Not a refusal (r2): the switch starts the keep-alive at its end. The same attempt again, nothing counted or posted.
-                log(app, "keep-alive: start retry $attempt deferred: a mode switch is running")
-                schedule(app, attempt, "a mode switch is running")
+                log(app, SafeLine.of(KeepAliveLines.KR_DEFERRED, Arg.seq(attempt)))
+                schedule(app, attempt, Why.MODE_SWITCH_RUNNING)
                 return Result.success()
             }
             val accepted = DaemonKeepAliveService.startOnce(app, attempt)
             if (accepted) {
-                log(app, "keep-alive: start retry $attempt allowed: the foreground start was accepted (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"})")
+                log(app, SafeLine.of(KeepAliveLines.KR_ALLOWED, Arg.seq(attempt), KeepAliveArgs.tri(KeepAliveAppStartGate.exemptNow(app))))
             } else {
                 // A WorkManager job holds no foreground-start exemption (no exact-alarm permission is declared either), so
                 // without the battery allow-list this refusal is the platform's rule, not a fault (BabApps #421).
-                log(app, "keep-alive: start retry $attempt refused (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"}): a background job has no foreground-start exemption without the battery exemption (known limit)")
+                log(app, SafeLine.of(KeepAliveLines.KR_REFUSED, Arg.seq(attempt), KeepAliveArgs.tri(KeepAliveAppStartGate.exemptNow(app))))
                 // Remembered when nothing at all could have let it through, so app start stops re-queueing chains (N2-124).
                 KeepAliveGiveUp.noteRefusedRetry(app)
                 // Told at once (G07 §2.1): this worker runs 3 min after the first refusal, there is no settle left to wait for.
                 KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.RETRY)
-                schedule(app, attempt + 1, "start refused again")
+                schedule(app, attempt + 1, Why.START_REFUSED_AGAIN)
             }
             return Result.success()
         }

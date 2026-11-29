@@ -6,13 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 
 /**
  * The always-on lines about the keep-alive's foreground start (BabApps #421): a skip at app start and a refusal go to the
@@ -31,12 +32,20 @@ internal object KeepAliveStartLog {
      * The structured line: what was refused (the exception's class name only, never its message: Android's refusal text can
      * name a component, and an always-on line carries no `e.message`, design G07 §0) and the real exemption state.
      */
-    internal fun line(cause: Throwable, batteryExempt: Boolean?): String =
-        "keep-alive start refused: ${cause.javaClass.simpleName} batteryExempt=${batteryExempt ?: "unknown"}"
+    internal fun line(cause: Throwable, batteryExempt: Boolean?): SafeLine =
+        SafeLine.of(KeepAliveLines.START_REFUSED, Arg.cls(cause), KeepAliveArgs.tri(batteryExempt))
+
+    /** The marker's second and third fields: the class (looked up in the closed failure table) and the exemption word, so a late line is typed too. */
+    private fun lateLine(p: android.content.SharedPreferences): SafeLine {
+        val exempt = when (p.getString(KEY_PENDING_EXEMPT, null)) { "true" -> true; "false" -> false; else -> null }
+        val name = p.getString(KEY_PENDING_CLASS, null)
+            ?: return SafeLine.of(KeepAliveLines.START_REFUSED_LATE_NO_CLASS, KeepAliveArgs.tri(exempt))
+        return SafeLine.of(KeepAliveLines.START_REFUSED_LATE, KeepAliveArgs.storedClass(name), KeepAliveArgs.tri(exempt))
+    }
 
     fun refused(context: Context, cause: Throwable, batteryExempt: Boolean?, now: Long = System.currentTimeMillis()) {
-        val text = line(cause, batteryExempt)
-        AppLogger.w("CV:KeepAliveStart", text)
+        val line: SafeLine = line(cause, batteryExempt)
+        AppLogger.w("CV:KeepAliveStart", line.render())
         val quiet = synchronized(lastAt) {
             val last = lastAt["refused"]
             if (last != null && now - last < QUIET_MS) true else { lastAt["refused"] = now; false }
@@ -44,11 +53,14 @@ internal object KeepAliveStartLog {
         if (quiet) return
         // The line must survive a process that dies before the writer runs (a process woken for a broadcast often does):
         // a marker first (apply(): in memory at once, on disk without blocking this thread), cleared once the line is written.
-        runCatching { prefs(context).edit().putString(KEY_PENDING, text).putInt(KEY_PID, ownPid).apply() }
+        runCatching {
+            prefs(context).edit().putString(KEY_PENDING, line.render()).putString(KEY_PENDING_CLASS, cause.javaClass.name)
+                .putString(KEY_PENDING_EXEMPT, batteryExempt?.toString() ?: "unknown").putInt(KEY_PID, ownPid).apply()
+        }
         runCatching {
             writer.execute {
-                runCatching { TransportTimeline.event(context, text) }
-                runCatching { prefs(context).edit().remove(KEY_PENDING).commit() }
+                runCatching { TransportTimeline.event(context, line) }
+                runCatching { prefs(context).edit().remove(KEY_PENDING).remove(KEY_PENDING_CLASS).remove(KEY_PENDING_EXEMPT).commit() }
             }
         }
     }
@@ -62,11 +74,12 @@ internal object KeepAliveStartLog {
             writer.execute {
                 runCatching {
                     val p = prefs(context)
-                    val left = p.getString(KEY_PENDING, null) ?: return@runCatching
+                    p.getString(KEY_PENDING, null) ?: return@runCatching
                     // This process's own marker is the refusal writer's to clear, not a dead process's leftover.
                     if (p.getInt(KEY_PID, -1) == ownPid) return@runCatching
-                    TransportTimeline.event(context, "$left (written late: the process that refused it died first)")
-                    p.edit().remove(KEY_PENDING).commit()
+                    val late: SafeLine = lateLine(p)
+                    TransportTimeline.event(context, late)
+                    p.edit().remove(KEY_PENDING).remove(KEY_PENDING_CLASS).remove(KEY_PENDING_EXEMPT).commit()
                 }
             }
         }
@@ -74,6 +87,8 @@ internal object KeepAliveStartLog {
 
     private const val PREFS = "cv_keepalive_start_log"
     private const val KEY_PENDING = "pending_line"
+    private const val KEY_PENDING_CLASS = "pending_class"
+    private const val KEY_PENDING_EXEMPT = "pending_exempt"
     private const val KEY_PID = "pending_pid"
 
     /** Replaceable so a test can play "another process". */

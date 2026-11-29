@@ -8,39 +8,45 @@
 
 package com.baba.callvault.integrations.adb
 
-/** One always-on decision line: the decision point [site], the [key] whose change makes it new, and the [text] (BabApps #419). */
-data class WdDecisionLine(val site: String, val key: String, val text: String)
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
+
+/** One always-on decision line: the decision point [site], the [key] whose change makes it new, and the typed [text] (BabApps #419, #484). */
+data class WdDecisionLine(val site: String, val key: String, val text: SafeLine)
 
 /** The keep-alive observer's verdicts on why Wireless debugging went off, as the always-on lines they produce. No network names. */
 object WdOffVerdictLines {
     const val SITE_VERDICT = "wd-off-verdict"
     const val SITE_SETTLED = "wd-off-settled"
 
-    fun offVerdict(verdict: WirelessDebuggingOffCause, msSinceLastOn: Long?, previouslySeenOn: Boolean?, wifi: WifiState, wifiLostRecently: Boolean) =
-        WdDecisionLine(
-            SITE_VERDICT, verdict.name,
-            "Wireless debugging off, verdict=$verdict (ms since last on=$msSinceLastOn, previous value on=$previouslySeenOn, " +
-                "wifi=$wifi, wifi lost recently=$wifiLostRecently)",
-        )
+    private fun orNull(arg: Arg?): Arg = arg ?: WdWords.word(WdLines.WORD_NULL)
+
+    fun offVerdict(
+        verdict: WirelessDebuggingOffCause, msSinceLastOn: Long?, previouslySeenOn: Boolean?, wifi: WifiState, wifiLostRecently: Boolean,
+        evidence: WdEvidence,
+    ) = WdDecisionLine(
+        SITE_VERDICT, verdict.name,
+        SafeLine.of(
+            WdLines.OV_OFF_VERDICT, Arg.code(verdict), orNull(msSinceLastOn?.let { Arg.ms(it) }), orNull(previouslySeenOn?.let { Arg.flag(it) }),
+            Arg.code(wifi), Arg.flag(wifiLostRecently), Arg.line(WdWords.evidence(evidence)),
+        ),
+    )
 
     fun settledUser(enforced: Boolean, windowMs: Long) = WdDecisionLine(
         SITE_SETTLED, "USER|$enforced",
-        "Wireless debugging switched off by hand (no Wi-Fi link change within $windowMs ms of it, or the screen was on); " +
-            if (enforced) "the override setting is on, so CallVault may switch it back on" else "CallVault will leave it off",
+        SafeLine.of(if (enforced) WdLines.OV_SETTLED_USER_ENFORCED else WdLines.OV_SETTLED_USER_LEAVE, Arg.ms(windowMs)),
     )
 
-    fun settledAndroid(settled: WirelessDebuggingSettledVerdict, linkChange: String?) = WdDecisionLine(
+    fun settledAndroid(settled: WirelessDebuggingSettledVerdict, linkChange: LinkChangeEvidence?) = WdDecisionLine(
         SITE_SETTLED, settled.name,
         if (settled == WirelessDebuggingSettledVerdict.ANDROID_SHUTDOWN) {
-            "Wireless debugging went off and the phone began shutting down ($settled); Android's doing, not the user's, so the restore rules may switch it back on"
+            SafeLine.of(WdLines.OV_SETTLED_SHUTDOWN, Arg.code(settled))
         } else {
-            "Wireless debugging went off and Wi-Fi changed around it ($settled; link change: ${linkChange ?: "none"}); Android's doing, not the user's, so the restore rules may switch it back on"
+            SafeLine.of(WdLines.OV_SETTLED_ANDROID, Arg.code(settled), linkChange?.let { WdWords.linkChange(it) } ?: WdWords.word(WdLines.WORD_NONE))
         },
     )
 
     /** An off nothing explains and nothing proves was the user's (BabApps #434): not held off, not switched on; the user is asked. */
-    fun settledUnknown() = WdDecisionLine(
-        SITE_SETTLED, "UNKNOWN",
-        "Wireless debugging went off and nothing proves who did it (no evidence of the user, of Android or of another tool); CallVault writes nothing and asks the user",
-    )
+    fun settledUnknown() = WdDecisionLine(SITE_SETTLED, "UNKNOWN", SafeLine.of(WdLines.OV_SETTLED_UNKNOWN))
 }

@@ -77,7 +77,7 @@ class KeepAliveRetryLateNoteTest {
 
     @Test
     fun `schedule stores the delay it queued in the work input`() {
-        KeepAliveRetry.schedule(context, 1, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
         val info = WorkManager.getInstance(context).getWorkInfosForUniqueWork("keep-alive-retry").get().single()
         // The input is not exposed on WorkInfo; the queued spec is read back from the database through the test driver.
         val spec = androidx.work.impl.WorkManagerImpl.getInstance(context).workDatabase.workSpecDao().getWorkSpec(info.id.toString())

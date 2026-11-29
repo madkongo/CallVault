@@ -1,5 +1,4 @@
 # G12-B2 F0b (BabApps #484, design W3-G12B2 §4.4): AppLogger calls under a setup tag that stay debug-only. Columns: path, level, the first 100 characters of what is logged, reason. A ratchet: SJ1 and SJ2 empty their rows (SJ1 has: three reasoned rows are left, each naming the batch that owns the String seam).
-integrations/adb/AdbShell.kt	i	text	reason: the String form of AdbShell.decision, kept for the observer lines R3's WdOffVerdictLines still build as text; R3 moves them to the typed form and F-end deletes this form
 server/PrivilegedGrants.kt	i	"grantAppOp($packageName, $opName) -> $allowed"	not moved yet (SJ2)
 server/PrivilegedGrants.kt	i	"grantRole($roleName, $packageName) -> $holds"	not moved yet (SJ2)
 server/PrivilegedGrants.kt	w	"'${command.joinToString(" ")}' did not finish in ${timeoutMs} ms; killed it, answer not used"	not moved yet (SJ2)

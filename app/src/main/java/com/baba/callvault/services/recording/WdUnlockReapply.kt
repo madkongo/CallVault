@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -25,6 +24,9 @@ import com.baba.callvault.integrations.adb.Probe
 import com.baba.callvault.integrations.adb.RecorderReach
 import com.baba.callvault.integrations.adb.UnlockReapplyCount
 import com.baba.callvault.integrations.adb.UnlockReapplyEvidence
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
+import com.baba.callvault.utils.safelog.Arg
 
 /**
  * BabApps #463: puts Wireless debugging back after the phone's unlock revert ([UnlockReapplyPolicy]). Runs on the watch thread (a posted
@@ -43,13 +45,13 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
      * the normal settle, which makes it ASKING and asks; this only says so in the always-on log.
      */
     fun afterReapplyUnknownOff() {
-        TransportTimeline.event(applicationContext, "unlock revert: Wireless debugging went off again, and nothing explains it, after our one re-apply of this boot; not put back, the user is asked to confirm")
+        TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_ASK_UNEXPLAINED))
     }
 
     /** Why the question is asked: fixed words (also the ledger's reason), logged by name so the always-on line holds no free text. */
-    private enum class AskWhy(val text: String) {
-        REVERTED_AGAIN("the phone reverted Wireless debugging again after our one re-apply of this boot"),
-        NO_POSITIVE_EVIDENCE("no positive evidence that the user did not switch it off"),
+    private enum class AskWhy(val why: WdLines) {
+        REVERTED_AGAIN(WdLines.WHY_REVERTED_AGAIN),
+        NO_POSITIVE_EVIDENCE(WdLines.WHY_NO_POSITIVE_EVIDENCE),
     }
 
     /** Why the settle's second look drops the question. */
@@ -82,7 +84,7 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
             else -> null
         }
         if (reason != null) {
-            TransportTimeline.event(applicationContext, "unlock revert: not asking the user after the settle: ${reason.name}")
+            TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_NOT_ASKING_AFTER_SETTLE, Arg.code(reason)))
             return@Runnable
         }
         askUser(why)
@@ -90,19 +92,19 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
 
     private fun askAfterTheSettle(why: AskWhy) {
         pendingAsk = why
-        TransportTimeline.event(applicationContext, "unlock revert: ${why.name}; asking the user in $settleSeconds s if nothing explains it by then")
+        TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_ASKING_IN, Arg.code(why), Arg.seconds(settleSeconds)))
         wdWatch.removeCallbacks(askAfterSettle)
         if (!wdWatch.postDelayed(askAfterSettle, UnlockReapplyPolicy.SETTLE_MS)) {
-            TransportTimeline.event(applicationContext, "unlock revert: the watch thread is stopped; not asking")
+            TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_WATCH_STOPPED_NOT_ASKING))
         }
     }
 
     /** No positive evidence, or the cap: the user decides. ASKING (from NONE or WANTS_ON) and the notice with its one tap "Turn on". */
     private fun askUser(why: AskWhy) {
         val ledger = WdLedger.of(applicationContext)
-        val asked = ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, why.text) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, why.text)
+        val asked = ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, SafeLine.of(why.why)) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, SafeLine.of(why.why))
         val wish: UserWdWish = ledger.wish
-        TransportTimeline.event(applicationContext, "unlock revert: ${why.name}; not put back${if (asked) ", asking the user (one tap turns it back on)" else " (the wish is $wish, left as it is)"}")
+        TransportTimeline.event(applicationContext, if (asked) SafeLine.of(WdLines.UR_NOT_PUT_BACK_ASKING, Arg.code(why)) else SafeLine.of(WdLines.UR_NOT_PUT_BACK_LEFT, Arg.code(why), Arg.code(wish)))
         if (asked) WdAsking.askOnce(applicationContext, ledger, nobodyKnows = true)
     }
 
@@ -119,22 +121,22 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
         val decided = UnlockReapplyEvidence.decide(userSurface) { UnlockReapplyEvidence.usageLook(applicationContext, offAtWall) }
         val verdict: UnlockReapplyEvidence.Verdict = decided.first
         val usage: UnlockReapplyEvidence.Usage? = decided.second
-        TransportTimeline.event(applicationContext, "unlock revert: evidence: ${verdict.name}${if (usage != null) " (${usage.name})" else ""}")
+        TransportTimeline.event(applicationContext, if (usage != null) SafeLine.of(WdLines.UR_EVIDENCE_USAGE, Arg.code(verdict), Arg.code(usage)) else SafeLine.of(WdLines.UR_EVIDENCE, Arg.code(verdict)))
         if (!verdict.reapply) {
             askAfterTheSettle(AskWhy.NO_POSITIVE_EVIDENCE)
             return
         }
-        TransportTimeline.event(applicationContext, "unlock revert: putting Wireless debugging back in $settleSeconds s if nothing stands against it (re-apply ${done + 1} of $maxReapplies)")
+        TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_PUTTING_BACK_IN, Arg.seconds(settleSeconds), Arg.count(done + 1), Arg.count(maxReapplies)))
         wdWatch.removeCallbacks(this)
         if (!wdWatch.postDelayed(this, UnlockReapplyPolicy.SETTLE_MS)) {
-            TransportTimeline.event(applicationContext, "unlock revert: the watch thread is stopped; not putting it back")
+            TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_WATCH_STOPPED_NOT_PUTTING))
         }
     }
 
     override fun run() {
         if (wdWatch.stopped) return
         if (hasReapplied) {
-            TransportTimeline.event(applicationContext, "unlock revert: not putting Wireless debugging back: the one re-apply of this boot was already made")
+            TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_ALREADY_MADE))
             return
         }
         val ledger = WdLedger.of(applicationContext)
@@ -151,7 +153,7 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
         )
         val block: UnlockReapplyPolicy.Block? = UnlockReapplyPolicy.blockOf(inputs)
         if (block != null) {
-            TransportTimeline.event(applicationContext, "unlock revert: not putting Wireless debugging back: ${block.name}")
+            TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_BLOCKED, Arg.code(block)))
             return
         }
         // Counted before the write, on disk for this boot: a crash or a recreated keep-alive never gets a second one.
@@ -161,13 +163,13 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
         val wdNow: com.baba.callvault.integrations.adb.WdState = WirelessDebuggingReading.state(applicationContext)
         TransportTimeline.event(
             applicationContext,
-            "unlock revert: re-apply $n of $maxReapplies: write ok=$ok; Wireless debugging now reads $wdNow",
+            SafeLine.of(WdLines.UR_REAPPLY, Arg.count(n), Arg.count(maxReapplies), Arg.flag(ok), Arg.code(wdNow)),
         )
         // Bounded ping (round 2, L5), never the unbounded one on the watch thread.
         if (!ok) return
         val ping: RecorderReach.Ping = RecorderReach.ping()
         if (ping.alive) return
-        TransportTimeline.event(applicationContext, "unlock revert: recorder ping: ${ping.name}")
+        TransportTimeline.event(applicationContext, SafeLine.of(WdLines.UR_PING, Arg.code(ping)))
         postToMain { maybeRewarm(force = true) }
     }
 }

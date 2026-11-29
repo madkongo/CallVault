@@ -128,12 +128,15 @@ class WifiJoinWatchTest {
 
     @Test
     fun `a line delivered late carries the time the recorder saw it`() {
-        val late = WifiJoinEvent(now - 120_000L, false, "Wi-Fi network available (net 101)")
+        val late = WifiJoinEvent(now - 120_000L, false, "Wi-Fi network available (net 101); checking its access point in 4 s")
 
-        val line = WifiJoinEvents.lineFor(late, now)
+        val line = WifiJoinEvents.lineFor(late, now).render()
 
-        assertTrue(line, line.startsWith("Wi-Fi approval (Shizuku): Wi-Fi network available (net 101) (in the recorder at "))
-        assertEquals("Wi-Fi approval (Shizuku): x", WifiJoinEvents.lineFor(WifiJoinEvent(now - 1_000L, false, "x"), now))
+        assertTrue(line, line.startsWith("Wi-Fi approval (Shizuku): Wi-Fi network available (net 101); checking its access point in 4 s (in the recorder at "))
+        assertEquals(
+            "Wi-Fi approval (Shizuku): stopped watching Wi-Fi joins in the recorder",
+            WifiJoinEvents.lineFor(WifiJoinEvent(now - 1_000L, false, "stopped watching Wi-Fi joins in the recorder"), now).render(),
+        )
     }
 
     @Test
@@ -170,8 +173,9 @@ class WifiJoinWatchTest {
     @Test
     fun `lines from the recorder are capped and kept on one line each`() {
         val long = WifiJoinEvent(now, false, "a\nb\r\nc" + "x".repeat(2_000))
-        val line = WifiJoinEvents.lineFor(long, now)
-        assertTrue(line.startsWith("Wi-Fi approval (Shizuku): a b c"))
+        // A text that is none of the recorder's shapes is a skeleton, so its words are no longer passed through (BabApps #484 R3).
+        val line = WifiJoinEvents.lineFor(long, now).render()
+        assertTrue(line.startsWith("Wi-Fi approval (Shizuku): "))
         assertTrue(line.length <= WifiJoinEvents.PREFIX.length + WifiJoinEvents.MAX_CHARS)
         assertTrue('\n' !in line)
 
@@ -182,5 +186,42 @@ class WifiJoinWatchTest {
 
         WifiJoinEvents.record(context, arrayOf(WifiJoinEvent(now, false, "x", trustedKey = "bad key\n").encode()), now)
         assertTrue("bad key\n" !in prefs.getApprovedAccessPointKeys(now))
+    }
+
+    /** The five notes whose tail is the recorder's exception text, each as the recorder writes it (template literals around the tail). */
+    private fun tailNotes(tail: String) = listOf(
+        "could not watch Wi-Fi joins in the recorder: " to tail,
+        "skipped: could not confirm with the app that approving is still wanted (asking threw " to "$tail); nothing approved",
+        "failed: the check threw " to tail,
+        "could not unregister the Wi-Fi watch: " to tail,
+    )
+
+    @Test
+    fun `our own sentence stays typed when the exception tail is long, and only the tail is cut`() {
+        val tail = "DanaCohenSecret " + "w".repeat(600)
+        tailNotes(tail).forEach { (lead, rest) ->
+            val line = WifiJoinEvents.lineFor(WifiJoinEvent(now, false, lead + rest), now).render()
+            assertTrue(line, line.startsWith("Wi-Fi approval (Shizuku): $lead"))
+            assertTrue(line, "DanaCohenSecret" !in line)
+            assertTrue(line, line.length < 1_000)
+        }
+    }
+
+    @Test
+    fun `a tail note whose closing words sit past 512 characters still parses`() {
+        val tail = "e".repeat(500)
+        val text = "skipped: could not confirm with the app that approving is still wanted (asking threw $tail); nothing approved"
+        val line = WifiJoinEvents.lineFor(WifiJoinEvent(now, false, text), now).render()
+        assertTrue(line, line.startsWith("Wi-Fi approval (Shizuku): skipped: could not confirm with the app that approving is still wanted (asking threw "))
+        assertTrue(line, line.endsWith("); nothing approved"))
+    }
+
+    @Test
+    fun `the tail-less notes and a tail with a newline parse as typed lines`() {
+        val stopped = WifiJoinEvents.lineFor(WifiJoinEvent(now, false, "skipped: the app says approving is no longer wanted (setting off, or not Shizuku mode); nothing approved, and the recorder stopped watching"), now).render()
+        assertTrue(stopped, stopped.endsWith("nothing approved, and the recorder stopped watching"))
+        val nl = WifiJoinEvents.lineFor(WifiJoinEvent(now, false, "could not watch Wi-Fi joins in the recorder: a\nb\r\nc"), now).render()
+        assertTrue(nl, nl.startsWith("Wi-Fi approval (Shizuku): could not watch Wi-Fi joins in the recorder: "))
+        assertTrue(nl, '\n' !in nl)
     }
 }

@@ -182,7 +182,7 @@ class KeepAliveBackupAlarmTest {
 
     @Test
     fun `the alarm is a non-wakeup elapsed-time inexact alarm to the not-exported receiver`() {
-        KeepAliveBackupAlarm.armAsync(context, "test")
+        KeepAliveBackupAlarm.armAsync(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
         drain()
         val alarm = ours().single()
         assertEquals("ELAPSED_REALTIME, not _WAKEUP", AlarmManager.ELAPSED_REALTIME, alarm.type)
@@ -203,8 +203,8 @@ class KeepAliveBackupAlarmTest {
 
     @Test
     fun `an arm that throws is one line and never a crash`() {
-        KeepAliveBackupAlarm.arm(NoAlarms(context), "test")
-        assertTrue(drain().contains("backup alarm: could not arm (test): NullPointerException"))
+        KeepAliveBackupAlarm.arm(NoAlarms(context), KeepAliveBackupAlarm.ArmWhy.APP_START)
+        assertTrue(drain().contains("backup alarm: could not arm (app start): NullPointerException"))
     }
 
     // ---- where it is armed (M6) ----
@@ -226,7 +226,7 @@ class KeepAliveBackupAlarmTest {
 
     @Test
     fun `the retry give-up arms the alarm`() {
-        KeepAliveRetry.schedule(context, KeepAliveRetry.MAX_ATTEMPTS + 1, "start refused again")
+        KeepAliveRetry.schedule(context, KeepAliveRetry.MAX_ATTEMPTS + 1, KeepAliveRetry.Why.START_REFUSED_AGAIN)
         drain()
         assertEquals(1, ours().size)
     }
@@ -269,7 +269,7 @@ class KeepAliveBackupAlarmTest {
 
     @Test
     fun `delivery with recording stopped does nothing and is not re-armed`() {
-        KeepAliveBackupAlarm.arm(context, "test")
+        KeepAliveBackupAlarm.arm(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
         am.cancel(KeepAliveBackupAlarm.pendingIntent(context)) // the alarm fired: it is no longer scheduled
         AppPreferences(context).setRecordingState(RecordingState.STOPPED)
         KeepAliveBackupAlarm.onDelivered(context)
@@ -297,7 +297,7 @@ class KeepAliveBackupAlarmTest {
         t = drain()
         assertTrue(t, t.contains("step=2, next in 180 min"))
         // A process start (the cold start this delivery caused) keeps the pending 3 h time.
-        KeepAliveBackupAlarm.arm(context, "app start")
+        KeepAliveBackupAlarm.arm(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
         assertEquals(SystemClock.elapsedRealtime() + 180 * min, ours().single().triggerAtTime)
         assertEquals(2, stored()!!.step)
     }
@@ -307,7 +307,7 @@ class KeepAliveBackupAlarmTest {
         KeepAliveBackupAlarm.onDelivered(Refusing(context))
         drain()
         shadowOf(context.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(context.packageName, true)
-        KeepAliveBackupAlarm.arm(context, "app start")
+        KeepAliveBackupAlarm.arm(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
         assertEquals(0, stored()!!.step)
         assertEquals(SystemClock.elapsedRealtime() + 20 * min, ours().single().triggerAtTime)
     }
@@ -373,7 +373,7 @@ class KeepAliveBackupAlarmTest {
                 BackupCheck { Thread.sleep(10_000) },
                 BackupCheck { ran.set(true) },
             ),
-        ) { synchronized(lines) { lines += it } }
+        ) { synchronized(lines) { lines += it.render() } }
         val tookMs = (System.nanoTime() - started) / 1_000_000
         assertTrue(lines.toString(), lines.any { it.contains("backup check 1") && it.contains("failed: IllegalStateException") })
         assertTrue(lines.toString(), lines.any { it.contains("backup check 2") && it.contains("took longer than 2 s") })

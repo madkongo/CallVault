@@ -79,6 +79,17 @@ internal object WdWords {
     fun evidence(e: WdEvidence): SafeLine =
         SafeLine.of(WdLines.WD_EVIDENCE, Arg.code(e.networkChange), Arg.code(e.thirdParty), Arg.code(e.userSurface))
 
+    /** A real Wi-Fi change before an off: its kind from the closed set the keep-alive notes (else `unrecognised`) and how long before. */
+    fun linkChange(e: LinkChangeEvidence): Arg {
+        val kind = when (e.kind) {
+            "onLost" -> WdLines.LINK_KIND_LOST
+            "onAvailable" -> WdLines.LINK_KIND_AVAILABLE
+            "access point or network identity changed" -> WdLines.LINK_KIND_IDENTITY
+            else -> WdLines.WORD_UNRECOGNISED
+        }
+        return Arg.line(SafeLine.of(WdLines.LINK_CHANGE, word(kind), Arg.ms(e.msBeforeOff)))
+    }
+
     private const val OFF_SETTLED_PREFIX = "off settled: "
 
     /**

@@ -112,7 +112,7 @@ class KeepAliveRetryOutcomeLogTest {
 
     @Test
     fun `the service reaching the foreground logs that the queued retry was cancelled`() {
-        KeepAliveRetry.schedule(context, 1, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
         val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java))
         try {
             controller.create().startCommand(0, 1)
@@ -126,7 +126,7 @@ class KeepAliveRetryOutcomeLogTest {
     fun `stopping the keep-alive on purpose logs the cancel only when a retry was queued`() {
         KeepAliveRetry.cancel(context)
         assertEquals(false, timeline().contains("queued start retry cancelled"))
-        KeepAliveRetry.schedule(context, 1, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
         KeepAliveRetry.cancel(context)
         assertTrue(timeline(), timeline().contains("queued start retry cancelled"))
     }

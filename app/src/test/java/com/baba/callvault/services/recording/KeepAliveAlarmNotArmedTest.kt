@@ -107,7 +107,7 @@ class KeepAliveAlarmNotArmedTest {
 
     @Test
     fun `an alarm that cannot be armed while the keep-alive is down posts 4741 naming it`() {
-        KeepAliveBackupAlarm.arm(NoAlarms(context), "app start")
+        KeepAliveBackupAlarm.arm(NoAlarms(context), KeepAliveBackupAlarm.ArmWhy.APP_START)
         val t = drain()
         assertTrue(down() != null)
         assertTrue(t, t.contains("backupAlarm=not-armed(NullPointerException)"))
@@ -115,9 +115,9 @@ class KeepAliveAlarmNotArmedTest {
 
     @Test
     fun `a later successful arm clears the not-armed mark`() {
-        KeepAliveBackupAlarm.arm(NoAlarms(context), "app start")
+        KeepAliveBackupAlarm.arm(NoAlarms(context), KeepAliveBackupAlarm.ArmWhy.APP_START)
         drain()
-        KeepAliveBackupAlarm.arm(context, "app start")
+        KeepAliveBackupAlarm.arm(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
         nm.cancelAll()
         KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.RETRY)
         assertFalse(drain().substringAfterLast("trigger=retry").contains("not-armed"))
@@ -138,7 +138,7 @@ class KeepAliveAlarmNotArmedTest {
     fun `an unarmed alarm while the keep-alive runs is only logged`() {
         val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java)).create()
         try {
-            KeepAliveBackupAlarm.arm(NoAlarms(context), "tick")
+            KeepAliveBackupAlarm.arm(NoAlarms(context), KeepAliveBackupAlarm.ArmWhy.TICK)
             val t = drain()
             assertNull(down())
             assertTrue(t, t.contains("backup alarm: not armed, not told now: the keep-alive is running"))

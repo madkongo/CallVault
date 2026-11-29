@@ -6,14 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -115,7 +116,7 @@ object AppPauseWatch {
             .apply()
         val seconds = pausedMs / 1000
         AppLogger.w(TAG, "The phone paused CallVault for ${seconds}s; calls now record through the recorder process")
-        TransportTimeline.event(context, "app paused by the phone for ${seconds}s")
+        TransportTimeline.event(context, SafeLine.of(KeepAliveLines.APP_PAUSED, Arg.seconds(seconds)))
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

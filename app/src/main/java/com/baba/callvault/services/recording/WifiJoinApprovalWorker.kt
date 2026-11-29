@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -19,6 +17,9 @@ import androidx.work.WorkerParameters
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -41,8 +42,8 @@ class WifiJoinApprovalWorker(context: Context, params: WorkerParameters) : Worke
             sleep = Thread::sleep,
         )
         if (!back) {
-            val line = "Wi-Fi approval (Shizuku): the recorder was not back within ${RECORDER_WAIT_MS / 1000} s of the join"
-            AppLogger.w(TAG, line)
+            val line = SafeLine.of(KeepAliveLines.WJA_NOT_BACK, Arg.seconds(RECORDER_WAIT_MS / 1000))
+            AppLogger.w(TAG, line.render())
             runCatching { TransportTimeline.event(app, line) }
                 .onFailure { AppLogger.w(TAG, "Could not write the transport timeline: ${it.message}") }
         }
