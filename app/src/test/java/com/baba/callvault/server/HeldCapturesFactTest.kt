@@ -34,4 +34,11 @@ class HeldCapturesFactTest {
         assertNull(HeldCapturesFact.decode("refused"))
         assertNull(HeldCapturesFact.decode("registry=x;handoff=true;audit=1"))
     }
+
+    @Test
+    fun the_typed_fragment_reads_the_same_words_as_describe() {
+        for (fact in listOf(HeldCapturesFact(0, false, 0), HeldCapturesFact(2, true, 3), HeldCapturesFact(1, false, 9))) {
+            assertEquals(fact.describe(), fact.line().render())
+        }
+    }
 }

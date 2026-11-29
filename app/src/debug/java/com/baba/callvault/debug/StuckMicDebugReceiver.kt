@@ -50,7 +50,7 @@ class StuckMicDebugReceiver : BroadcastReceiver() {
                             .getOrElse { "failed: ${it.message}" }
                         CallEndLog.record(app, "mic heal debug: leak capture (${if (key == DebugLeakDump.KEY_STOPPED) "op stopped, record kept" else "op running"}) → $answer")
                     }
-                    ACTION_HEAL -> MicOpAutoHeal.scheduleAfterCall(app, "the debug broadcast")
+                    ACTION_HEAL -> MicOpAutoHeal.scheduleAfterCall(app, com.baba.callvault.services.recording.CheckAfter.DEBUG_BROADCAST)
                     ACTION_RESPAWN, ACTION_RESPAWN_ARM_FIRST -> {
                         // The arm-first variant arms the successor BEFORE the old recorder is killed: for measuring, on a
                         // WhatsApp call, whether the far side survives an overlap. Production always kills first.

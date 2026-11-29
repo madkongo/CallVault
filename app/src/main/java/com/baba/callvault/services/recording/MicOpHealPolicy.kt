@@ -8,6 +8,11 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.services.recording.MicOpHealPolicy.FailureKind
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines as M
+
 /**
  * When [MicOpAutoHeal] may replace the recorder daemon to clear a stuck microphone indicator.
  *
@@ -87,32 +92,8 @@ object MicOpHealPolicy {
         else -> Step.GIVE_UP
     }
 
-    /** Why the heal stopped without clearing the indicator; each has its own message ([userMessage]). */
+    /** Why the heal stopped without clearing the indicator; each has its own sentence ([HealWhy]). */
     enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER, OWN_CAPTURE_RUNNING, STRAYS_REMAIN }
-
-    /** The sentence for the user (and the always-on log) naming the cause. [detail] is a pid list or a reason. */
-    fun userMessage(kind: FailureKind, detail: String): String = when (kind) {
-        FailureKind.OTHER_SHELL_PROCESS ->
-            "The microphone indicator is on because another process on this phone (not CallVault's recorder: $detail) holds the microphone. Stopping that process clears it."
-        FailureKind.SUCCESSOR_DID_NOT_START ->
-            "The microphone indicator is still on: CallVault's recorder tried to restart itself to clear it, but the new recorder did not start ($detail). The current recorder keeps running and the check repeats."
-        FailureKind.SHIZUKU_NOT_RUNNING ->
-            "The microphone indicator is still on: CallVault would restart its Shizuku recorder to clear it, but Shizuku is not running ($detail). Start Shizuku and the check repeats."
-        FailureKind.STILL_HELD_AFTER_REPLACE ->
-            "The microphone indicator is still on after CallVault's recorder was restarted ($detail), so something else is holding the microphone."
-        FailureKind.OWN_CAPTURE_RUNNING ->
-            "The microphone indicator is still on: the CallVault own call capture is still running after the call ($detail). The check repeats."
-        FailureKind.OLD_RECORDER ->
-            "The microphone indicator is still on and CallVault's recorder is from an older build that cannot restart itself ($detail). The app replaces it the next time it restarts the recorder."
-        FailureKind.RESPAWN_BACKING_OFF ->
-            "The microphone indicator is still on; CallVault's recorder already tried to restart itself recently and waits before trying again ($detail)."
-        FailureKind.STRAYS_REMAIN ->
-            "CallVault could not release a leftover microphone capture ($detail). Nothing was restarted, because no microphone indicator is on; the check repeats."
-        FailureKind.RECORDER_BUSY ->
-            "The microphone indicator is still on, but CallVault's recorder is busy ($detail), so it was left alone. The check repeats."
-        FailureKind.MIC_OP_UNREADABLE ->
-            "CallVault could not read whether the microphone indicator is still held ($detail), so it stopped trying."
-    }
 
     /**
      * Whether a failed heal is looked at again when Wi-Fi joins, Wireless debugging goes on or the screen comes on. Not
@@ -130,12 +111,12 @@ object MicOpHealPolicy {
 
     /** The pending check, and nothing else: set when a heal failed for a reason waiting can change ([staysPending]), taken by the next trigger. */
     class Pending {
-        @Volatile private var what: String? = null
+        @Volatile private var what: CheckAfter? = null
 
         /** When a leftover-capture check last failed; null for any other pending check. See [STRAY_RERUN_FLOOR_MS]. */
         @Volatile private var strayAtMs: Long? = null
 
-        fun set(what: String, strayAtMs: Long? = null) { this.what = what; this.strayAtMs = strayAtMs }
+        fun set(what: CheckAfter, strayAtMs: Long? = null) { this.what = what; this.strayAtMs = strayAtMs }
 
         fun clear() { what = null; strayAtMs = null }
 
@@ -143,7 +124,7 @@ object MicOpHealPolicy {
 
         /** Takes the pending check for a re-run, or null when none is waiting. Taking it clears it; the re-run sets it again if still refused. */
         @Synchronized
-        fun take(nowMs: Long = Long.MAX_VALUE): String? {
+        fun take(nowMs: Long = Long.MAX_VALUE): CheckAfter? {
             val waiting = what ?: return null
             // A leftover capture that could not be released is looked at again from a trigger at most every 15 min (a call end
             // always re-runs it, not through here), so a screen that keeps coming on does not retry it each time.
@@ -184,4 +165,26 @@ object MicOpHealPolicy {
      * clear the microphone after some calls.
      */
     fun canRelaunchShizuku(shizukuReady: Boolean): Boolean = shizukuReady
+}
+
+/**
+ * Why a heal stopped: the [kind] and its one typed [detail]. The sentence for each kind is a template (the old `userMessage` strings,
+ * each with its `$detail` as the one `{}`), so a new kind does not compile until it has one.
+ */
+class HealWhy(val kind: FailureKind, val detail: Arg) {
+    fun line(): SafeLine = SafeLine.of(
+        when (kind) {
+            FailureKind.OTHER_SHELL_PROCESS -> M.FM_OTHER_SHELL
+            FailureKind.SUCCESSOR_DID_NOT_START -> M.FM_SUCCESSOR
+            FailureKind.SHIZUKU_NOT_RUNNING -> M.FM_SHIZUKU
+            FailureKind.STILL_HELD_AFTER_REPLACE -> M.FM_STILL_HELD
+            FailureKind.MIC_OP_UNREADABLE -> M.FM_UNREADABLE
+            FailureKind.RECORDER_BUSY -> M.FM_BUSY
+            FailureKind.RESPAWN_BACKING_OFF -> M.FM_BACKING_OFF
+            FailureKind.OLD_RECORDER -> M.FM_OLD_RECORDER
+            FailureKind.OWN_CAPTURE_RUNNING -> M.FM_OWN_CAPTURE
+            FailureKind.STRAYS_REMAIN -> M.FM_STRAYS
+        },
+        detail,
+    )
 }

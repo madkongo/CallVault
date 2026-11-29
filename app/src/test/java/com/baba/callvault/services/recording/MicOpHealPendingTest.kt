@@ -15,9 +15,9 @@ class MicOpHealPendingTest {
         val p = MicOpHealPolicy.Pending()
         assertFalse(p.isPending)
         assertNull(p.take())
-        p.set("the carrier recording")
+        p.set(CheckAfter.CARRIER_RECORDING)
         assertTrue(p.isPending)
-        assertEquals("the carrier recording", p.take())
+        assertEquals(CheckAfter.CARRIER_RECORDING, p.take())
         // Taken: a second trigger finds nothing, so Wi-Fi flapping does not pile up re-runs.
         assertFalse(p.isPending)
         assertNull(p.take())
@@ -26,7 +26,7 @@ class MicOpHealPendingTest {
     @Test
     fun a_rerun_that_fails_again_goes_back_to_pending() {
         val p = MicOpHealPolicy.Pending()
-        p.set("the VoIP recording")
+        p.set(CheckAfter.VOIP_RECORDING)
         val what = p.take()!!
         val kind = MicOpHealPolicy.FailureKind.SUCCESSOR_DID_NOT_START
         if (MicOpHealPolicy.staysPending(kind)) p.set(what)

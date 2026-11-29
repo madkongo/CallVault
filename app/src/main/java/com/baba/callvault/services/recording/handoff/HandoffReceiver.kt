@@ -12,6 +12,9 @@ package com.baba.callvault.services.recording.handoff
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines as M
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -316,29 +319,54 @@ object HandoffReceiver {
             decision = HandoffLeftover.decide(holds, isLive, isStopping, pending != null, callActive)
         }
         if (decision == HandoffLeftover.Decision.NOTHING_HELD) return LeftoverResult(null, false)
+        val sessionArg = Arg.seq(seenSession)
         if (decision != HandoffLeftover.Decision.RELEASE && decision != HandoffLeftover.Decision.STOP_STALE_LIVE) {
-            return LeftoverResult("app holds a handoff capture of session $seenSession but it was left alone: $decision", false)
+            return LeftoverResult(
+                "app holds a handoff capture of session $seenSession but it was left alone: $decision", false,
+                noteLine = SafeLine.of(M.AS_LEFT_ALONE, sessionArg, Arg.code(decision)),
+            )
         }
         runCatching { betweenDecisionAndAct?.invoke() }
         val age = if (heldSinceMs > 0) "${(nowMs - heldSinceMs) / 1000} s" else "an unknown time"
+        val ageArg = if (heldSinceMs > 0) Arg.line(SafeLine.of(M.AS_AGE, Arg.seconds((nowMs - heldSinceMs) / 1000))) else Arg.line(SafeLine.of(M.AS_AGE_LONG))
         fun unchanged() = synchronized(stateLock) { sessionId == seenSession && held === seenBinder }
-        if (!unchanged()) return LeftoverResult("app handoff capture of session $seenSession changed before it was released (a new session began); left alone", false)
+        if (!unchanged()) {
+            return LeftoverResult(
+                "app handoff capture of session $seenSession changed before it was released (a new session began); left alone", false,
+                noteLine = SafeLine.of(M.AS_CHANGED_BEFORE_RELEASE_NEW, sessionArg),
+            )
+        }
 
         if (decision == HandoffLeftover.Decision.RELEASE) {
             synchronized(stateLock) {
-                if (sessionId != seenSession || held !== seenBinder) return LeftoverResult("app handoff capture of session $seenSession changed before it was released; left alone", false)
+                if (sessionId != seenSession || held !== seenBinder) {
+                    return LeftoverResult(
+                        "app handoff capture of session $seenSession changed before it was released; left alone", false,
+                        noteLine = SafeLine.of(M.AS_CHANGED_BEFORE_RELEASE, sessionArg),
+                    )
+                }
                 releaseRefs()
                 isLive = false
             }
-            return LeftoverResult("app held a handoff capture of session $seenSession for $age after it ended; released", false)
+            return LeftoverResult(
+                "app held a handoff capture of session $seenSession for $age after it ended; released", false,
+                noteLine = SafeLine.of(M.AS_RELEASED, sessionArg, ageArg),
+            )
         }
         // STOP_STALE_LIVE: no call signal and no recording notice, yet the session calls itself live: its drain is nobody's.
         // Its own stop() ends it (bounded by the join and grace below), then the capture is checked to really be gone.
         val finalised = stopIfSession(seenSession, stopJoinMs, stopGraceMs)
-            ?: return LeftoverResult("app handoff capture of session $seenSession changed before it was stopped (a new session began); left alone", false)
+            ?: return LeftoverResult(
+                "app handoff capture of session $seenSession changed before it was stopped (a new session began); left alone", false,
+                noteLine = SafeLine.of(M.AS_CHANGED_BEFORE_STOP, sessionArg),
+            )
         val gone = held == null && !isLive
         return if (finalised && gone) {
-            LeftoverResult("app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false, stoppedStaleLive = true, file = seenFile)
+            LeftoverResult(
+                "app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false,
+                stoppedStaleLive = true, file = seenFile,
+                noteLine = SafeLine.of(M.AS_STOPPED, sessionArg, ageArg),
+            )
         } else {
             LeftoverResult(
                 "app handoff capture of session $seenSession is still running after its stop() " +
@@ -346,6 +374,7 @@ object HandoffReceiver {
                 true,
                 stoppedStaleLive = true,
                 file = seenFile,
+                noteLine = SafeLine.of(M.AS_STILL_RUNNING, sessionArg, Arg.flag(!finalised), Arg.flag(held != null), Arg.flag(isLive)),
             )
         }
     }
@@ -357,6 +386,8 @@ object HandoffReceiver {
         val stoppedStaleLive: Boolean = false,
         /** The stopped session's own staging file (only with [stoppedStaleLive]); null when the session had none. */
         val file: java.io.File? = null,
+        /** [note] as a typed line, built where the String is (BabApps #484 R3B): the heal logs this one; [note] stays for its other readers. */
+        val noteLine: SafeLine? = null,
     )
 
     /** The staging file of session [sessionFileOwner], or null; read and written under [stateLock]. */

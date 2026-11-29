@@ -12,6 +12,9 @@ import com.baba.callvault.server.ReleasedCapture
 import com.baba.callvault.server.StrayReleaseReport
 import com.baba.callvault.services.recording.MicOpHealPolicy.FailureKind
 import com.baba.callvault.services.recording.MicOpHealPolicy.Step
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines as M
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,7 +31,7 @@ class MicOpHealRunnerTest {
         var cleared = false
         var callActiveAfterCalls: Int? = null // call becomes active once this many step calls happened
         var release: StrayReleaseReport? = report(after = emptyList())
-        var respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.ARRIVED, "after 1200 ms")
+        var respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.ARRIVED, MicHealText.arrived(1200, 1100, "started from pid=1", true))
         var shizukuOk = true
         var opsReadable = true
 
@@ -37,10 +40,10 @@ class MicOpHealRunnerTest {
         override fun releaseInPlace(): StrayReleaseReport? { calls += "release"; if ("release" in clearedBy) { cleared = true; strays = 0 }; return release }
         override fun respawn(): RespawnOutcome { calls += "respawn"; if ("respawn" in clearedBy && respawnOutcome.kind == RespawnOutcome.Kind.ARRIVED) cleared = true; return respawnOutcome }
         override fun shizukuReplace(): Boolean { calls += "shizuku"; if ("shizuku" in clearedBy) cleared = true; return shizukuOk }
-        var appSide: String? = "app held a handoff capture of session 3 for 95 s after it ended; released"
+        var appSide: SafeLine? = SafeLine.of(M.AS_RELEASED, Arg.seq(3), Arg.line(SafeLine.of(M.AS_AGE, Arg.seconds(95))))
         var appCaptureStillRunning = false
         override fun releaseAppSide(): AppSideOutcome { calls += "appside"; return AppSideOutcome(appSide, appCaptureStillRunning) }
-        override fun log(line: String) { lines += line }
+        override fun log(line: SafeLine) { lines += line.render() }
         /** Captures still registered; a release that clears the op empties it. */
         var strays = 0
         override fun strayHeld(): Int = strays
@@ -52,6 +55,9 @@ class MicOpHealRunnerTest {
             listOf(RecordingConfigFact(2000, 100, 7, 1)), after,
         )
     }
+
+    /** The sentence the heal gave for its failure, as the log writes it. */
+    private val HealResult.text: String get() = message!!.line().render()
 
     private fun steps(p: Ports) = p.calls.filter { it != "callActive" && it != "appside" }
 
@@ -81,26 +87,26 @@ class MicOpHealRunnerTest {
         val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
         assertEquals(HealResult.Outcome.FAILED, r.outcome)
         assertEquals(FailureKind.OTHER_SHELL_PROCESS, r.failure)
-        assertTrue(r.message!!, r.message!!.contains("5555"))
+        assertTrue(r.text, r.text.contains("5555"))
         assertFalse(r.replacedProcess)
         assertEquals(listOf("release"), steps(p))
     }
 
     @Test
     fun a_successor_that_never_arrives_is_a_specific_failure_and_the_old_daemon_stays() {
-        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within 10000 ms") }
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, MicHealText.noSuccessor(10_000, "started from pid=1")) }
         val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
         assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)
-        assertTrue(r.message!!.contains("no successor within 10000 ms"))
+        assertTrue(r.text.contains("no successor within 10000 ms"))
         assertFalse(r.replacedProcess)
     }
 
     @Test
     fun a_refused_respawn_is_the_same_failure_with_its_reason() {
-        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.REFUSED, "apk differs") }
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.REFUSED, MicHealText.answer("refused: the nonce is not valid")) }
         val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
         assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)
-        assertTrue(r.message!!.contains("apk differs"))
+        assertTrue(r.text.contains("the nonce is not valid"))
     }
 
     @Test
@@ -114,7 +120,7 @@ class MicOpHealRunnerTest {
 
     @Test
     fun a_recorder_from_another_apk_goes_to_the_normal_replacement_not_the_respawn_failure() {
-        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.STALE_APK, "runs from /old.apk") }
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.STALE_APK, MicHealText.answer("refused: stale apk: this recorder runs from /old.apk but the app is /new.apk")) }
         val r = MicOpHealRunner(p).run(false, true)
         assertEquals(FailureKind.OLD_RECORDER, r.failure)
         assertFalse("not a failed attempt: no backoff", r.respawnAttempted)
@@ -164,7 +170,7 @@ class MicOpHealRunnerTest {
     @Test
     fun an_attempt_is_reported_whatever_its_outcome_but_an_unsupported_call_is_not_one() {
         for (kind in listOf(RespawnOutcome.Kind.ARRIVED, RespawnOutcome.Kind.TIMED_OUT, RespawnOutcome.Kind.REFUSED)) {
-            val p = Ports().apply { respawnOutcome = RespawnOutcome(kind, "x") }
+            val p = Ports().apply { respawnOutcome = RespawnOutcome(kind, MicHealText.answer("started from pid=1")) }
             assertTrue(kind.name, MicOpHealRunner(p).run(false, true).respawnAttempted)
         }
         val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED) }
@@ -176,18 +182,18 @@ class MicOpHealRunnerTest {
         val p = Ports().apply { clearedBy += "respawn" }
         val r = MicOpHealRunner(p).run(false, true)
         assertEquals(listOf("appside", "release", "appside", "respawn"), p.calls.filter { it != "callActive" })
-        assertTrue(r.appSideReleased!!.contains("released"))
+        assertTrue(r.appSideReleased!!.render().contains("released"))
         assertTrue(p.lines.any { it.contains("app side") && it.contains("session 3") })
     }
 
     @Test
     fun an_own_capture_that_will_not_stop_ends_the_heal_before_step_a_with_its_own_failure() {
-        val p = Ports().apply { appSide = "app handoff capture of session 3 is still running after its stop()"; appCaptureStillRunning = true }
+        val p = Ports().apply { appSide = SafeLine.of(M.AS_STILL_RUNNING, Arg.seq(3), Arg.flag(true), Arg.flag(true), Arg.flag(true)); appCaptureStillRunning = true }
         val r = MicOpHealRunner(p).run(false, true)
         assertEquals(HealResult.Outcome.FAILED, r.outcome)
         assertEquals(FailureKind.OWN_CAPTURE_RUNNING, r.failure)
-        assertFalse(r.message!!.contains("another process"))
-        assertTrue(r.message!!, r.message!!.contains("own call capture is still running"))
+        assertFalse(r.text.contains("another process"))
+        assertTrue(r.text, r.text.contains("own call capture is still running"))
         assertEquals(listOf("appside"), p.calls.filter { it != "callActive" })
         assertTrue(MicOpHealPolicy.staysPending(FailureKind.OWN_CAPTURE_RUNNING))
     }
@@ -267,7 +273,7 @@ class MicOpHealRunnerTest {
 
     @Test
     fun an_empty_op_list_is_not_clear_while_a_capture_is_still_registered() {
-        val p = Ports().apply { cleared = true; strays = 1; respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.REFUSED, "no") }
+        val p = Ports().apply { cleared = true; strays = 1; respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.REFUSED, MicHealText.answer("refused: the nonce is not valid")) }
         val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = false)
         assertEquals(HealResult.Outcome.FAILED, r.outcome)
         assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)

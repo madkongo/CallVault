@@ -108,7 +108,7 @@ class MicOpHealPolicyTest {
     @Test
     fun a_pending_stray_check_is_not_taken_again_within_fifteen_minutes() {
         val p = MicOpHealPolicy.Pending()
-        p.set("call", strayAtMs = 100 * minute)
+        p.set(CheckAfter.CARRIER_RECORDING, strayAtMs = 100 * minute)
         assertEquals(null, p.take(nowMs = 100 * minute + 14 * minute))
         assertEquals(true, p.isPending)
     }
@@ -116,15 +116,15 @@ class MicOpHealPolicyTest {
     @Test
     fun a_pending_stray_check_is_taken_after_fifteen_minutes() {
         val p = MicOpHealPolicy.Pending()
-        p.set("call", strayAtMs = 100 * minute)
-        assertEquals("call", p.take(nowMs = 100 * minute + 15 * minute))
+        p.set(CheckAfter.CARRIER_RECORDING, strayAtMs = 100 * minute)
+        assertEquals(CheckAfter.CARRIER_RECORDING, p.take(nowMs = 100 * minute + 15 * minute))
         assertEquals(false, p.isPending)
     }
 
     @Test
     fun any_other_pending_check_is_taken_at_once() {
         val p = MicOpHealPolicy.Pending()
-        p.set("call")
-        assertEquals("call", p.take(nowMs = 0))
+        p.set(CheckAfter.CARRIER_RECORDING)
+        assertEquals(CheckAfter.CARRIER_RECORDING, p.take(nowMs = 0))
     }
 }

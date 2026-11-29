@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -18,6 +16,9 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
+import com.baba.callvault.services.recording.RecorderHealthText.empty
+import com.baba.callvault.services.recording.RecorderHealthText.line
+import com.baba.callvault.services.recording.RecorderHealthText.word
 import com.baba.callvault.server.RespawnHandshake
 import com.baba.callvault.server.StrayReleaseReport
 import com.baba.callvault.server.SuccessorArrival
@@ -29,7 +30,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.diagnostics.MicOpReport
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MicHealLines as M
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -84,7 +87,7 @@ object MicOpAutoHeal {
     private fun persistBackoff(context: Context) {
         val text = respawnBackoff.export(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
         runCatching { context.getSharedPreferences(BACKOFF_PREFS, Context.MODE_PRIVATE).edit().putString(BACKOFF_KEY, text).commit() }
-            .onFailure { record(context, "could not save the respawn wait: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
+            .onFailure { record(context, SafeLine.of(M.CK_WAIT_NOT_SAVED, Arg.failure(it))) }
     }
 
     /** This object is process-wide state; a test starts from a clean one. */
@@ -117,11 +120,9 @@ object MicOpAutoHeal {
     }
 
     /** Looks for a stuck indicator shortly after [what] ended, on a background thread. */
-    @LegacyAlwaysOnLine
-    fun scheduleAfterCall(context: Context, what: String) = schedule(context.applicationContext, what, SETTLE_MS)
+    fun scheduleAfterCall(context: Context, what: CheckAfter) = schedule(context.applicationContext, what, SETTLE_MS)
 
-    @LegacyAlwaysOnLine
-    private fun schedule(app: Context, what: String, delayMs: Long) {
+    private fun schedule(app: Context, what: CheckAfter, delayMs: Long) {
         if (!scheduled.compareAndSet(false, true)) {
             AppLogger.d(TAG, "a check is already scheduled; not adding one for $what")
             return
@@ -132,20 +133,19 @@ object MicOpAutoHeal {
                 checkAndHeal(app, what)
             } catch (t: Throwable) {
                 // The always-on log, not logcat only: a check that threw is exactly what a report must show.
-                record(app, "check after $what failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(t)}")
+                record(app, SafeLine.of(M.CK_CHECK_FAILED, what.arg(), Arg.failure(t)))
             } finally {
                 scheduled.set(false)
             }
         }.apply { isDaemon = true; name = "cv-micop-heal" }.start()
     }
 
-    @LegacyAlwaysOnLine
-    internal fun checkAndHeal(context: Context, what: String) {
+    internal fun checkAndHeal(context: Context, what: CheckAfter) {
         val prefs = AppPreferences(context)
         val shizuku = prefs.getPrivilegedMode().needsShizuku
         val held = recorderMicOps()
         if (held == null) {
-            record(context, "after $what: could not read the microphone app-op; leaving it")
+            record(context, SafeLine.of(M.CK_UNREADABLE, what.arg()))
             return
         }
 
@@ -160,13 +160,7 @@ object MicOpAutoHeal {
             strayCapturesHeld = captures?.strayCount ?: 0,
             appProxyHeld = proxyHeld,
         )
-        record(
-            context,
-            "after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" +
-                (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") +
-                ", registered capture(s) in the recorder: ${captures?.describe() ?: "unknown"}" +
-                ", app handoff proxy held=$proxyHeld → $decision",
-        )
+        record(context, checkResult(what, shizuku, held, captures, proxyHeld, decision))
         if (decision == Decision.NOTHING_HELD) settle(context, null)
         if (decision != Decision.HEAL && decision != Decision.RELEASE_STRAY) {
             pending.clear()
@@ -175,12 +169,8 @@ object MicOpAutoHeal {
 
         // Only Shizuku mode needs a way back (its replace path); the standalone recorder respawns itself with no ADB.
         val canRelaunch = shizuku && MicOpHealPolicy.canRelaunchShizuku(RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY)
-        val inputs = if (shizuku) "shizukuReady=$canRelaunch" else "standalone: no way back needed"
-        if (decision == Decision.RELEASE_STRAY) {
-            record(context, "no microphone op is running but a capture is still held with nothing recording: releasing it in place; one that cannot be released is left and checked again, and the recorder is never restarted for it (canRelaunch=$canRelaunch [$inputs])")
-        } else {
-            record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
-        }
+        val inputs = if (shizuku) line(M.CK_INPUTS_SHIZUKU, Arg.flag(canRelaunch)) else word(M.CK_INPUTS_STANDALONE)
+        record(context, SafeLine.of(if (decision == Decision.RELEASE_STRAY) M.CK_RELEASE_STRAY else M.CK_HEAL, Arg.flag(canRelaunch), inputs))
 
         restoreBackoff(context)
         val strayOnly = decision == Decision.RELEASE_STRAY
@@ -197,18 +187,20 @@ object MicOpAutoHeal {
                 pending.clear()
                 settle(context, null)
                 // With no op running there was no indicator to clear: say what was done, not more.
-                record(context, if (strayOnly) "captures released (${result.clearedBy})" else "the microphone indicator is clear (${result.clearedBy})")
+                val clearedBy = result.clearedBy?.let { Arg.code(it) } ?: empty()
+                record(context, SafeLine.of(if (strayOnly) M.CK_STRAYS_RELEASED else M.CK_INDICATOR_CLEAR, clearedBy))
             }
             HealResult.Outcome.CALL_STARTED -> {
                 pending.clear()
-                record(context, "a call started during the heal; stopped. The check runs again after that call")
+                record(context, SafeLine.of(M.CK_CALL_STARTED))
             }
             HealResult.Outcome.FAILED -> {
                 settle(context, result.failure)
-                record(context, if (strayOnly) "the captures could not be released: ${result.message}" else "the microphone indicator could not be cleared: ${result.message}")
+                val why = result.message?.let { Arg.line(it.line()) } ?: empty()
+                record(context, SafeLine.of(if (strayOnly) M.CK_STRAYS_FAILED else M.CK_INDICATOR_FAILED, why))
                 if (result.failure != null && MicOpHealPolicy.staysPending(result.failure)) {
                     pending.set(what, if (result.failure == MicOpHealPolicy.FailureKind.STRAYS_REMAIN) SystemClock.elapsedRealtime() else null)
-                    record(context, "keeping the check pending: it runs again when Wi-Fi joins, Wireless debugging goes on, or the screen comes on")
+                    record(context, SafeLine.of(M.CK_PENDING))
                 } else {
                     pending.clear()
                 }
@@ -217,8 +209,23 @@ object MicOpAutoHeal {
     }
 
     /** The always-on log (it reaches a report with debug logging off): one line per branch, prefixed. */
-    @LegacyAlwaysOnLine
-    private fun record(context: Context, line: String) = CallEndLog.record(context, "mic heal: $line")
+    private fun record(context: Context, line: SafeLine) = CallEndLog.record(context, SafeLine.of(M.MH_LINE, Arg.line(line)))
+
+    /** The line of one check: what the recorder's microphone ops, its own books and the app's proxy said, and what was decided. */
+    private fun checkResult(
+        what: CheckAfter,
+        shizuku: Boolean,
+        held: List<MicOpReport.HeldOp>,
+        captures: HeldCapturesFact?,
+        proxyHeld: Boolean,
+        decision: Decision,
+    ): SafeLine {
+        val mode = if (shizuku) word(M.CK_SHIZUKU_MARK) else empty()
+        val since = if (held.isEmpty()) empty() else line(M.CK_SINCE, MicHealText.sinceList(held.map { it.startedAt }))
+        val rest = arrayOf(Arg.flag(proxyHeld), Arg.code(decision))
+        return if (captures == null) SafeLine.of(M.CK_RESULT_NOT_SAID, what.arg(), mode, Arg.count(held.size), since, *rest)
+        else SafeLine.of(M.CK_RESULT, what.arg(), mode, Arg.count(held.size), since, Arg.line(captures.line()), *rest)
+    }
 
     /** The heal's steps over the live recorder binder and the app's own state. */
     private class RealPorts(private val context: Context, private val shizuku: Boolean) : MicOpHealPorts {
@@ -231,7 +238,7 @@ object MicOpAutoHeal {
         override fun releaseInPlace(): StrayReleaseReport? {
             val service = RecorderConnection.service ?: return null
             val line = runCatching { service.releaseStrayCaptures() }.getOrElse {
-                record(context, "releaseStrayCaptures failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}")
+                record(context, SafeLine.of(M.PT_RELEASE_FAILED, Arg.failure(it)))
                 return null
             }
             return StrayReleaseReport.decode(line)
@@ -245,11 +252,11 @@ object MicOpAutoHeal {
                 return false
             }
             if (!RecorderBackend.retireShizukuService(com.baba.callvault.server.DropReasons.micStayedOn(), host = service)) {
-                record(context, "the Shizuku recorder is recording; leaving it")
+                record(context, SafeLine.of(M.PT_SHIZUKU_RECORDING))
                 return false
             }
             if (!RecorderBackend.ensureRunning(context)) {
-                record(context, "the Shizuku recorder did not come back; the next start will try again")
+                record(context, SafeLine.of(M.PT_SHIZUKU_NOT_BACK))
                 return false
             }
             return true
@@ -261,13 +268,12 @@ object MicOpAutoHeal {
             if (out.stoppedStaleLive) {
                 val late = com.baba.callvault.services.recording.handoff.HandoffReceiver.takeLateEncoder()
                 runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late) }
-                    .onFailure { record(context, "own capture stopped; the hand-over of its file failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
+                    .onFailure { record(context, SafeLine.of(M.PT_HANDOVER_FAILED, Arg.failure(it))) }
             }
-            return AppSideOutcome(out.note, out.captureStillRunning)
+            return AppSideOutcome(out.noteLine, out.captureStillRunning)
         }
 
-        @LegacyAlwaysOnLine
-        override fun log(line: String) = record(context, line)
+        override fun log(line: SafeLine) = record(context, line)
     }
 
     /** How long the old recorder gets to be replaced by its successor before the heal reports it did not start. */
@@ -285,28 +291,28 @@ object MicOpAutoHeal {
      * [SUCCESSOR_WAIT_MS] the old recorder keeps running, untouched.
      */
     internal fun respawnRecorder(context: Context): RespawnOutcome {
-        val old = RecorderConnection.service ?: return RespawnOutcome(RespawnOutcome.Kind.REFUSED, "no recorder is connected")
+        val old = RecorderConnection.service ?: return RespawnOutcome(RespawnOutcome.Kind.REFUSED, word(M.RW_NO_RECORDER))
         val oldBinder = old.asBinder()
         val nonce = newNonce()
         RespawnHandshake.shared.expect(nonce)
         val sentAt = SystemClock.elapsedRealtime()
-        record(context, "respawn: asking the recorder for a successor (nonce $nonce, apk ${context.applicationInfo.sourceDir})")
+        record(context, SafeLine.of(M.RS_ASKING, Arg.key(nonce), Arg.apkPath(context.applicationInfo.sourceDir)))
         val answer = runCatching { old.respawnSuccessor(context.applicationInfo.sourceDir, nonce) }.getOrElse {
             RespawnHandshake.shared.cancel()
-            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, "the call failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}")
+            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, line(M.RW_CALL_FAILED, Arg.failure(it)))
         }
         if (answer == null) {
             RespawnHandshake.shared.cancel()
-            return RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED, "this recorder is from an older build")
+            return RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED, word(M.RW_OLDER_BUILD))
         }
         if (SuccessorSpawn.isStaleApkRefusal(answer)) {
             // Not a respawn that failed: a recorder left by an older build, which the update/start path replaces as before.
             RespawnHandshake.shared.cancel()
-            return RespawnOutcome(RespawnOutcome.Kind.STALE_APK, answer)
+            return RespawnOutcome(RespawnOutcome.Kind.STALE_APK, MicHealText.answer(answer))
         }
         if (!answer.startsWith("started")) {
             RespawnHandshake.shared.cancel()
-            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, answer)
+            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, MicHealText.answer(answer))
         }
         val arrivedMs = SuccessorWait.await(
             timeoutMs = SUCCESSOR_WAIT_MS,
@@ -324,19 +330,19 @@ object MicOpAutoHeal {
                 cancel = { RespawnHandshake.shared.cancel() },
                 killLateSuccessor = { old.killStaleRecorders() },
                 awaitSwap = { SuccessorWait.await(SWAP_WAIT_MS, POLL_MS, SystemClock::elapsedRealtime, { Thread.sleep(it) }) { !SuccessorArrival.swapping } },
-                log = { record(context, "respawn timeout: $it") },
+                log = { record(context, SafeLine.of(M.RS_TIMEOUT, Arg.line(it))) },
             )
             val now = RecorderConnection.service?.asBinder()
             if (now == null || now === oldBinder || !runCatching { now.isBinderAlive }.getOrDefault(false)) {
-                return RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within ${SUCCESSOR_WAIT_MS} ms; the old recorder ($answer) keeps running")
+                return RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, MicHealText.noSuccessor(SUCCESSOR_WAIT_MS, answer))
             }
             // The swap finished while we were giving up: the successor is the recorder now.
-            record(context, "respawn: the successor armed just after the wait ended; taking it")
+            record(context, SafeLine.of(M.RS_LATE_ARM))
         }
         Thread.sleep(SUCCESSOR_SETTLE_MS)
         return RespawnOutcome(
             RespawnOutcome.Kind.ARRIVED,
-            "after ${SystemClock.elapsedRealtime() - sentAt} ms (arrival wait $arrivedMs ms); old recorder ($answer) binder alive=${runCatching { oldBinder.isBinderAlive }.getOrDefault(false)}",
+            MicHealText.arrived(SystemClock.elapsedRealtime() - sentAt, arrivedMs, answer, runCatching { oldBinder.isBinderAlive }.getOrDefault(false)),
         )
     }
 
@@ -356,12 +362,12 @@ object MicOpAutoHeal {
             prefs.setMicHealProblem(MicHealProblem.encode(state).ifEmpty { null })
             if (MicHealProblem.notifies(state)) SilentFailureNotifier.warnMicHeldByOther(context)
             else SilentFailureNotifier.clearMicHeldByOther(context)
-            record(context, "problem state: ${MicHealProblem.encode(state).ifEmpty { "none" }} shown=${MicHealProblem.shown(state)}")
-        }.onFailure { record(context, "could not save the problem state: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
+            record(context, SafeLine.of(M.CK_PROBLEM_STATE, MicHealText.problemState(state), MicHealProblem.shown(state)?.let { Arg.code(it) } ?: word(M.CK_PROBLEM_NONE)))
+        }.onFailure { record(context, SafeLine.of(M.CK_PROBLEM_NOT_SAVED, Arg.failure(it))) }
     }
 
     /** "Check again" on Home: runs the check now, in the background. */
-    fun checkAgain(context: Context) = schedule(context.applicationContext, "a manual check", 0L)
+    fun checkAgain(context: Context) = schedule(context.applicationContext, CheckAfter.MANUAL, 0L)
 
     /**
      * The running microphone ops of the uid the recorder runs as, read through it, or null when they could not be
@@ -393,10 +399,8 @@ object MicOpAutoHeal {
         override fun now() = System.currentTimeMillis()
         override fun scheduleRescueNow(file: java.io.File) = orphan.scheduleRescueNow(file)
         override fun scheduleRescue() = orphan.scheduleRescue()
-        @LegacyAlwaysOnLine
         override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
             com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, com.baba.callvault.system.storage.WaitingRecordings.Kind.PHONE_CALL)
-        @LegacyAlwaysOnLine
-        override fun record(line: String) = record(context, line)
+        override fun recordLine(line: SafeLine) = record(context, line)
     }
 }

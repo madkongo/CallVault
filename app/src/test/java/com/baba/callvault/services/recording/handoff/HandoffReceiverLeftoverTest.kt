@@ -91,4 +91,40 @@ class HandoffReceiverLeftoverTest {
         val out = HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000)
         assertTrue(out.stoppedStaleLive)
     }
+    /** BabApps #484 R3B: the heal logs the typed line, so on every path it must read exactly what the text note says. */
+    private fun assertTypedNoteEqualsText(out: HandoffReceiver.LeftoverResult) {
+        assertEquals(out.note, out.noteLine!!.render())
+    }
+
+    @Test
+    fun the_typed_note_reads_the_same_bytes_as_the_text_note_on_every_path() {
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
+        assertTypedNoteEqualsText(HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000))
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 0, live = false)
+        assertTypedNoteEqualsText(HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000))
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
+        assertTypedNoteEqualsText(HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000))
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
+        assertTypedNoteEqualsText(HandoffReceiver.releaseLeftover(callActive = true))
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
+        assertTypedNoteEqualsText(HandoffReceiver.releaseLeftover(callActive = false, betweenDecisionAndAct = {
+            HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 2_000, live = true)
+        }))
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
+        val stuck = Thread { try { Thread.sleep(60_000) } catch (_: InterruptedException) {} }.apply { isDaemon = true; start() }
+        HandoffReceiver.setEncodeThreadForTest(stuck)
+        try {
+            assertTypedNoteEqualsText(HandoffReceiver.releaseLeftover(callActive = false, stopJoinMs = 50, stopGraceMs = 50))
+        } finally {
+            stuck.interrupt()
+            HandoffReceiver.setEncodeThreadForTest(null)
+        }
+    }
+
+    @Test
+    fun nothing_held_has_no_note_and_no_typed_note() {
+        val out = HandoffReceiver.releaseLeftover(callActive = false)
+        assertNull(out.note)
+        assertNull(out.noteLine)
+    }
 }

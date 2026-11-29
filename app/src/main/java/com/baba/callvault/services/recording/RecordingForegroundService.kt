@@ -1672,7 +1672,7 @@ class RecordingForegroundService : Service() {
         }
         // A capture AudioFlinger invalidated mid-call can leave the microphone indicator on with nothing recording;
         // a few seconds from now this looks, and replaces the daemon if it is safe to. See [MicOpAutoHeal].
-        MicOpAutoHeal.scheduleAfterCall(applicationContext, "the carrier recording")
+        MicOpAutoHeal.scheduleAfterCall(applicationContext, CheckAfter.CARRIER_RECORDING)
         currentState = RecordingServiceState.Standby(null)
         AppLogger.i(TAG, "The recording session has been stopped and resources have been released.")
         val endService = {
