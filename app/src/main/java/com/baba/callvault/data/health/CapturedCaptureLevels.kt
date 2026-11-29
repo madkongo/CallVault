@@ -9,31 +9,23 @@
 package com.baba.callvault.data.health
 
 import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.server.SessionKeyedHolder
 
 /**
- * What the carrier capture measured, waiting for the call-end code (review N28).
+ * What the carrier capture measured, waiting for the call-end code (review N28), keyed by the capture session (BabApps N2-050).
  *
  * The handoff encoder (app process) publishes it itself; for the direct capture the app reads it out of the
- * recorder's diagnostics after the stop and publishes it here. Single-call scope like `CapturedSpeakerTurns`:
- * cleared when a capture starts, consumed on read, so one call's levels can never judge the next call.
+ * recorder's diagnostics after the stop and publishes it here. Each call takes only its own entry, so one call's levels can
+ * never judge the next call.
  */
 object CapturedCaptureLevels {
 
-    @Volatile
-    private var pending: CaptureLevels? = null
+    private val holder = SessionKeyedHolder<CaptureLevels>()
 
-    fun clear() {
-        pending = null
-    }
+    fun clear(session: Long) = holder.clear(session)
 
-    fun publish(levels: CaptureLevels) {
-        pending = levels
-    }
+    fun publish(session: Long, levels: CaptureLevels) = holder.publish(session, levels)
 
-    /** The levels of the capture that just ended, once. */
-    fun take(): CaptureLevels? {
-        val levels = pending
-        pending = null
-        return levels
-    }
+    /** The levels of [session]'s capture, once. */
+    fun take(session: Long): CaptureLevels? = holder.take(session)
 }

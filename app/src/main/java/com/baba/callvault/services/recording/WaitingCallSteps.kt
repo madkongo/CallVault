@@ -53,8 +53,11 @@ object WaitingCallSteps {
      *
      * @param outgoingForTurns what the normal path passes to [SpeakerTurnsRepository.collectAfterCall]: true only for an
      *   outgoing carrier call recorded from the call source.
+     * @param turns the call's own speaker turns, taken at the stop or from its own capture session (N2-050).
+     * @param marks the call's own marks, taken when the call stopped (N2-007); this never reads the live buffer, which a
+     *   back-to-back call has already started filling.
      */
-    suspend fun atCallEnd(context: Context, file: File, name: String, path: ProbePath, outgoingForTurns: Boolean): Boolean {
+    suspend fun atCallEnd(context: Context, file: File, name: String, path: ProbePath, outgoingForTurns: Boolean, marks: List<Long>, turns: String): Boolean {
         val minSeconds = AppPreferences(context).getMinDurationSeconds()
         if (minSeconds > 0) {
             // The two callers name the path carrier or VoIP; the closed enum prints exactly those words.
@@ -69,9 +72,9 @@ object WaitingCallSteps {
             }
         }
         // Keyed to the final name, as on the normal paths: these exist only now, and are found by name when it is saved.
-        runCatching { FlagRepository.save(context, name, PendingFlags.drain()) }
+        runCatching { FlagRepository.save(context, name, marks) }
             .onFailure { AppLogger.w(TAG, "Could not keep the marks of '$name': ${it.message}") }
-        runCatching { SpeakerTurnsRepository.collectAfterCall(context, name, outgoing = outgoingForTurns) }
+        runCatching { SpeakerTurnsRepository.collectAfterCall(context, name, turns, outgoing = outgoingForTurns) }
             .onFailure { AppLogger.w(TAG, "Could not collect the speaker turns of '$name': ${it.message}") }
         return true
     }

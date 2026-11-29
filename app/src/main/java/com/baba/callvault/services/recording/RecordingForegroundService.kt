@@ -39,6 +39,7 @@ import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.services.recording.verdict.NearChannel
 import com.baba.callvault.services.recording.verdict.VerdictNotice
 import com.baba.callvault.data.health.CapturedCaptureLevels
+import com.baba.callvault.server.DaemonSessionOwnership
 import com.baba.callvault.data.health.DeadChannelTally
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealthStore
@@ -136,6 +137,9 @@ class RecordingForegroundService : Service() {
 
         /** How long the call log is waited for, at most, to tell whether an outgoing call connected (BabApps #432). */
         private const val CALL_LOG_CONNECTION_BOUND_MS = 2_000L
+
+        /** How long a start waits for the last call's capture to stop (W1-G02 4c: the call-start deadline's default). */
+        private const val CAPTURE_STOPPED_WAIT_MS = 3_000L
         private const val CALL_LOG_RETRY_MS = 400L
 
         /** The most the after-call step waits for the end-of-call mic read (it was started at stop). */
@@ -324,6 +328,9 @@ class RecordingForegroundService : Service() {
      * descriptor and publishes), so a destroyed service must not cut it short. Each job is bounded (about 60 s) and ends by itself.
      */
     private val lateFinishScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The process's one finish worker (#279): each call's release and after-call steps, off the main thread, one call at a time. */
+    private val callFinishQueue = CallFinishQueue.shared
 
     /** The "capture never started" notice has been shown for this session, so the end-of-call check does not repeat it. */
     @Volatile
@@ -948,7 +955,8 @@ class RecordingForegroundService : Service() {
         stopRequested = true
         serials.onStop()
         serviceScope.cancel()
-        stopRecordingSessionAndService()
+        // Inline: the process may be taken right after this callback, so the recorder is stopped here and not on the worker.
+        stopRecordingSessionAndService(inline = true)
         // After the stop path: the watch's thread goes and is never made again (G16 §5.2).
         spaceWatch?.shutdown()
         SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
@@ -961,15 +969,25 @@ class RecordingForegroundService : Service() {
      * Creates a new [AudioRecordingEngine], starts the I/O pipeline, updates the visible notification,
      * and handles fatal [PipelineInitializationException].
      */
+    private fun awaitLastCaptureStopped() {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val wait = callFinishQueue.awaitCaptureStopped(CAPTURE_STOPPED_WAIT_MS)
+        if (wait == CallFinishQueue.Wait.NOTHING_PENDING) return
+        CallEndLog.record(
+            applicationContext,
+            SafeLine.of(CallLines.FGS_START_WAITED_FOR_STOP, Arg.ms(android.os.SystemClock.elapsedRealtime() - t0), Arg.flag(wait == CallFinishQueue.Wait.WAITED)),
+        )
+    }
+
     private fun startNewRecordingSession(metadata: RecordingMetadata, budget: com.baba.callvault.server.CallStartBudget) {
         if (hasSession) {
             AppLogger.w(TAG, "startNewRecordingSession() called while already active – ignoring")
             return
         }
 
+        awaitLastCaptureStopped()
         // A capture starts: nothing an earlier one measured may judge this call (review N28), and a late encoder of the
         // last call must not keep driving this call's hold and Microphone-access probes (BabApps #432, N2-066).
-        CapturedCaptureLevels.clear()
         com.baba.callvault.server.LiveCaptureZeroRun.begin()
         // Whether the answer wait started this capture on an ACTIVE read: the call had connected when it began. Snapshotted
         // here, never asked of the live setting at the end of the call (N2-100).
@@ -1345,8 +1363,8 @@ class RecordingForegroundService : Service() {
         }
         // Turns measured by the discarded capture must not label the new file. The clock and the
         // user's marks are left alone: marks keep their place on the call's timeline.
-        CapturedSpeakerTurns.clear()
-        CapturedCaptureLevels.clear()
+        CapturedSpeakerTurns.clear(old.captureSessionId)
+        CapturedCaptureLevels.clear(old.captureSessionId)
         captureRestartedMidCall = true // whatever replaces it starts a new clock
         val startedAt = old.currentStartedAt
         var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX)
@@ -1406,7 +1424,7 @@ class RecordingForegroundService : Service() {
      * we safely shuts down the pipeline and saves the file, clears the current session,
      * removes the foreground notification, and stops the service.
      */
-    private fun stopRecordingSessionAndService() {
+    private fun stopRecordingSessionAndService(inline: Boolean = false) {
         // A Wi-Fi-call switch is closing one capture and opening another; it finishes the stop itself.
         val deferred = synchronized(switchLock) {
             if (switchInProgress) stopDuringSwitch = true
@@ -1429,6 +1447,11 @@ class RecordingForegroundService : Service() {
         recordingClock.reset()
         val activeSession = (currentState as? RecordingServiceState.Active)?.engine
         if (activeSession == null) {
+            if (lateFinishesPending.get() > 0) {
+                // A call is still being finished off the main thread (#279): its own end stops the service, never this one.
+                AppLogger.i(TAG, "No active session, but a call is still being saved; the service stays up until it is done")
+                return
+            }
             AppLogger.d(TAG, "No active session, exiting standby state, removing foreground notification and stopping service.")
             stopForeground(STOP_FOREGROUND_REMOVE)
             // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
@@ -1437,6 +1460,10 @@ class RecordingForegroundService : Service() {
             return
         }
         AppLogger.i(TAG, "Stopping active recording session, remove foreground notification and stopping service...")
+        // The call's marks, taken at the stop and carried with the call (N2-007): a call that starts while this one is still saving
+        // begins its own buffer and can neither take these nor lose them. Only when this stop ends a carrier session: the buffer is
+        // shared with the app-call path, and a stray stop with no session must not empty a recording app call's marks.
+        val marks = PendingFlags.drain()
 
         // Capture metadata before releasing resources, in case we need to query call logs for the final file name if phone number is empty.
         val originalMetadata = activeSession.initializationMetadata
@@ -1446,39 +1473,73 @@ class RecordingForegroundService : Service() {
         val startedAt = activeSession.currentStartedAt
         val appCallMix = activeSession.isAppCallMix
 
+        // What the call's end reads from this service's live per-call fields, taken NOW on the calling thread and without I/O: the
+        // release below runs on the finish worker (#279), and a call that starts meanwhile resets every one of these fields.
+        val switchedToMixAtStop = switchedToMix
+        val restartedMidCallAtStop = captureRestartedMidCall
+        val answeredAtStop = startedAtAnswerThisCall
+        noteCallRoute() // the end of the call, before anything late can change it; the snapshot below is what judges the call
+        val routeAtStop = callRoute
+        val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
+        val selfManagedAtStop = selfManagedStart
+        val daemonLossAtStop = daemonLossNotified
+        val callWallMsAtStop = captureStartedWallMs
+        val neverStartedAtStop = captureNeverStartedNotified
+        val captureStartedAtStop = captureStartedAt
+        // Measured here, at the stop, so the time the job waits in the queue never counts as captured time.
+        val capturedAtStop = android.os.SystemClock.elapsedRealtime() - captureStartedAt
+        startedAtAnswerThisCall = false
+        selfManagedStart = false
+        currentState = RecordingServiceState.Standby(null)
+        // A start that arrives while the worker is still stopping this capture waits for it instead of failing as "busy".
+        DaemonSessionOwnership.beginRelease(activeSession)
+        // Held until this call's finish has ended; the service leaves the foreground only when it is the last one (checklist 4).
+        lateFinishesPending.incrementAndGet()
+        val finishCall: (CallFinishQueue.Job?) -> Unit = finishCall@{ job ->
+        val serviceHeldByThisCall = java.util.concurrent.atomic.AtomicBoolean(true)
+        val leaveService = {
+            if (serviceHeldByThisCall.compareAndSet(true, false)) {
+                lateFinishesPending.decrementAndGet()
+                val end = { endServiceIfIdle() }
+                if (inline) end() else android.os.Handler(android.os.Looper.getMainLooper()).post { end() }
+            }
+        }
+        try {
         // Release all resources held by the recording session, stopping the ADB transport and finalizing the recording file.
-        activeSession.release()
+        try {
+            activeSession.release()
+        } finally {
+            job?.markCaptureStopped() // phase A is over: the recorder is free for the next capture
+        }
         val farHeard = activeSession.farPartyHeard
         // What the carrier capture measured (review N28): published by the handoff encoder, or read from the
         // direct capture's diagnostics by release(). Null on the app-call capture, which has its own check, and
         // on a path that measures nothing; both read as "not measured".
-        val levels = CapturedCaptureLevels.take().takeUnless { appCallMix }
-        if (appCallMix || switchedToMix) {
+        val levels = CapturedCaptureLevels.take(activeSession.captureSessionId).takeUnless { appCallMix }
+        if (appCallMix || switchedToMixAtStop) {
             AppLogger.i(WifiCallRoute.TAG, "end appCallMix=$appCallMix farHeard=$farHeard bytes=${activeSession.lastCapturedByteCount}")
         }
         // Whether the call connected comes from the call itself: the start it was recorded from, or (outgoing, recorded from the
         // dial) the call-log row read after the call. Never the live setting (BabApps #432, N2-049, N2-100).
         // A capture restarted mid-call (Wi-Fi switch) is judged on its own clock, so the dial's answer offset does not apply: unknown.
-        val connectionAtStart = if (captureRestartedMidCall && !appCallMix) {
+        val connectionAtStart = if (restartedMidCallAtStop && !appCallMix) {
             Connection.Unknown
         } else {
             CallConnection.fromStart(
                 isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
-                startedAtAnswer = startedAtAnswerThisCall,
+                startedAtAnswer = answeredAtStop,
             )
         }
         val connected = connectionAtStart is Connection.Yes
         // The one per-call snapshot, built at release time, before anything late runs: a call that starts during "Saving..." resets
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
-        noteCallRoute() // the end of the call, before anything late can change it; the snapshot below is what judges the call
-        val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
-        val mix = MixResult(appCallMix, farHeard, levels, connected, route = callRoute,
+        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, speakerTurns = CapturedSpeakerTurns.take(activeSession.captureSessionId), captureSessionId = activeSession.captureSessionId, route = routeAtStop,
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
-            uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
-            daemonLoss = daemonLossNotified || activeSession.recorderLostAtRelease, callAtMs = captureStartedWallMs.takeIf { it > 0L },
-            neverStarted = captureNeverStartedNotified,
-            capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt,
+            uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
+            daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
+            neverStarted = neverStartedAtStop,
+            capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
             readFaultMs = activeSession.lastReadFaultMs,
@@ -1487,7 +1548,7 @@ class RecordingForegroundService : Service() {
             droppedTailMs = activeSession.droppedTailMs,
             offsetSource = when {
                 connectionAtStart == null -> "call-log-pending"
-                startedAtAnswerThisCall -> "answer-wait"
+                answeredAtStop -> "answer-wait"
                 else -> "start"
             })
         val connectionNeedsCallLog = connectionAtStart == null
@@ -1495,9 +1556,7 @@ class RecordingForegroundService : Service() {
         val endMicRead: EndMicRead? = if (mix.endMicReadWantedAtStop(activeSession.isFinishingLate)) {
             EndMicRead.start({ block -> lateFinishScope.launch(block = block) }, { MicPrivacy.readNow(applicationContext, "call end") }, android.os.SystemClock::elapsedRealtime)
         } else null
-        val startedAtMsForLog = captureStartedWallMs.takeIf { it > 0L }
-        startedAtAnswerThisCall = false
-        selfManagedStart = false
+        val startedAtMsForLog = callWallMsAtStop.takeIf { it > 0L }
 
         // The steps below read what release() produced. When the handoff encoder was still writing at the call's end
         // (review C110), release() returned without closing or publishing; the file is finished in the background and these
@@ -1559,7 +1618,7 @@ class RecordingForegroundService : Service() {
                 ?: activeSession.waitingRecording?.let { FinishedFile.Waiting(it) }
             if (activeSession.waitingEmpty) {
                 AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
-                notifyEmptyCapture(mix.lost(daemonLossNotified))
+                notifyEmptyCapture(mix.lost(daemonLossAtStop))
                 recordHealth(0L, "the waiting recording", mix, mix.callAtMs)
             } else if (finished == null) {
                 reportNoFile(activeSession, mix)
@@ -1672,39 +1731,62 @@ class RecordingForegroundService : Service() {
         // A capture AudioFlinger invalidated mid-call can leave the microphone indicator on with nothing recording;
         // a few seconds from now this looks, and replaces the daemon if it is safe to. See [MicOpAutoHeal].
         MicOpAutoHeal.scheduleAfterCall(applicationContext, CheckAfter.CARRIER_RECORDING)
-        currentState = RecordingServiceState.Standby(null)
         AppLogger.i(TAG, "The recording session has been stopped and resources have been released.")
-        val endService = {
-            // A new call may have started while a late finish was running: its recording owns the service now.
-            if (ServiceForegroundPolicy.mayLeaveForeground(currentState is RecordingServiceState.Standby, lateFinishesPending.get())) {
-                AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
-                SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
-                stopSelf() // Stop the service since the session is over
-            }
-        }
         if (activeSession.isFinishingLate || connectionNeedsCallLog || endMicRead != null) {
             // Review C110: the handoff encoder was still writing at the call's end. The service stays in the foreground,
             // quietly, until the file is finished and the after-call steps have run, then stops itself. The job runs in [lateFinishScope],
             // which onDestroy does not cancel, and is counted in [lateFinishesPending] so an overlapping call cannot stop the service.
+            // It does not run on the finish worker: the wait can take a minute, and the next call's stop must not queue behind it.
             AppLogger.i(TAG, "The handoff encoder is still finishing this call's file, or the call log is yet to be read; the service stays up until it is done")
-            runCatching { startForegroundWithType(notificationHelper.getSavingNotification()) }
-                .onFailure { AppLogger.w(TAG, "Could not post the saving notice: ${it.message}") }
-            lateFinishesPending.incrementAndGet()
+            val postSaving = {
+                if (currentState is RecordingServiceState.Standby) {
+                    runCatching { startForegroundWithType(notificationHelper.getSavingNotification()) }
+                        .onFailure { AppLogger.w(TAG, "Could not post the saving notice: ${it.message}") }
+                }
+            }
+            if (inline) postSaving() else android.os.Handler(android.os.Looper.getMainLooper()).post { postSaving() }
             lateFinishScope.launch {
                 LateFinishSteps.run(
                     complete = { activeSession.completeLateFinish() },
                     afterRelease = afterRelease,
-                    endService = {
-                        lateFinishesPending.decrementAndGet()
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { endService() }
-                    },
+                    endService = { leaveService() },
                 )
             }
         } else {
-            afterRelease()
-            endService()
+            // The after-call steps (rename, publish, catalogue, verdict) can take seconds of file or SAF I/O. They run on their own
+            // scope, after this call's phase A, so the next call's release never queues behind them (#279). Inline (onDestroy)
+            // keeps them synchronous, as the process may be taken right after.
+            val finishRest = { afterRelease(); leaveService() }
+            if (inline) finishRest() else lateFinishScope.launch {
+                try {
+                    finishRest()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    leaveService()
+                    throw e
+                } catch (e: Throwable) {
+                    AppLogger.e(TAG, "Finishing the call failed: ${e.message}", e)
+                    leaveService()
+                }
+            }
+        }
+        } catch (e: Throwable) {
+            // The finish worker must survive one call's failure, and the service must not be held for ever by it.
+            AppLogger.e(TAG, "Finishing the call failed: ${e.message}", e)
+            leaveService()
+        }
+        }
+        if (inline) finishCall(null) else callFinishQueue.enqueue(lateFinishScope) { job -> finishCall(job) }
+    }
+
+    /** The end of a call's finish: the service leaves the foreground only when nothing is recording and no other call is still saving. */
+    private fun endServiceIfIdle() {
+        // A new call may have started while a finish was running: its recording owns the service now.
+        if (ServiceForegroundPolicy.mayLeaveForeground(currentState is RecordingServiceState.Standby, lateFinishesPending.get())) {
+            AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
+            SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
+            stopSelf() // Stop the service since the session is over
         }
     }
 
@@ -1939,7 +2021,7 @@ class RecordingForegroundService : Service() {
                 // Marks are keyed to the FINAL name, for the same reason the sidecar is: an anonymous
                 // number gets renamed from the call log after the call, and rows written mid-call would
                 // point at a recording that no longer exists.
-                FlagRepository.save(applicationContext, name, PendingFlags.drain())
+                FlagRepository.save(applicationContext, name, mix.marks)
                 // Collect the speaker turns BEFORE the details file and before transcription is queued,
                 // never after. A transcript labels its segments from these turns, so they have to be on
                 // disk by the time whisper starts; and the details file now carries them too (issue #50),
@@ -1951,7 +2033,7 @@ class RecordingForegroundService : Service() {
                 // Not "outgoing" for the app-call capture: its channel layout is fixed, and feeding it to
                 // the learned carrier mapping would teach that mapping the wrong thing.
                 SpeakerTurnsRepository.collectAfterCall(
-                    applicationContext, name, outgoing = direction == RecordingDirection.OUTGOING && !mix.appCallMix
+                    applicationContext, name, mix.turnsNow(), outgoing = direction == RecordingDirection.OUTGOING && !mix.appCallMix
                 )
                 // The BCR-compatible details file, when the user asked for one. Driven off the FINAL
                 // name, after any call-log rename: a sidecar written against the pre-rename name would
@@ -2228,6 +2310,8 @@ class RecordingForegroundService : Service() {
             val kept = WaitingCallSteps.atCallEnd(
                 applicationContext, file, name, ProbePath.carrier,
                 outgoingForTurns = direction == RecordingDirection.OUTGOING && !mix.appCallMix,
+                marks = mix.marks,
+                turns = mix.turnsNow(),
             )
             if (!kept) return@launch
             val judged = mix.judged(sizeBytes, daemonLossNotified)
@@ -2423,7 +2507,16 @@ internal data class MixResult(
     /** Which channel is the user's own side, when known (BabApps #432); null for a carrier call until the app has learned it. */
     val nearChannel: Int? = null,
     val nearSource: String = "unknown",
+    /** The marks the user placed during this call, taken at the stop and carried with it (N2-007). */
+    val marks: List<Long> = emptyList(),
+    /** The speaker turns this call's capture measured, taken at the stop (N2-050); a late encoder's are taken by [turnsNow]. */
+    val speakerTurns: String = "",
+    /** The capture session the turns of a late finish are published under. */
+    val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
 ) {
+    /** The turns taken at the stop, or, when a late encoder finished after it, that call's own entry (never another call's). */
+    fun turnsNow(): String = speakerTurns.ifBlank { CapturedSpeakerTurns.take(captureSessionId) }
+
     /**
      * Everything the one verdict reads, as one immutable snapshot (BabApps #432). The sampler's times are elapsed-realtime ms; the
      * verdict's are ms from the start of the capture, so they are shifted here by [uptimeAtStartMs]. A start that is not known

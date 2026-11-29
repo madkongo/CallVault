@@ -164,10 +164,10 @@ class InCallSpaceWatchTest {
         val start = G16dSource.body(rfs, "private fun startNewRecordingSession(")
         assertTrue(start.contains("spaceWatch?.start(serial)"))
         assertTrue("started after the free-space check is asked", start.indexOf("spaceWatch?.start(serial)") > start.indexOf("FreeSpaceMonitor.checkAsync("))
-        assertTrue(G16dSource.body(rfs, "private fun stopRecordingSessionAndService()").contains("spaceWatch?.stop()"))
+        assertTrue(G16dSource.body(rfs, "private fun stopRecordingSessionAndService(").contains("spaceWatch?.stop()"))
         val destroy = G16dSource.body(rfs, "override fun onDestroy()")
         assertTrue(destroy.contains("spaceWatch?.shutdown()"))
-        assertTrue("shut down after the stop path ran", destroy.indexOf("spaceWatch?.shutdown()") > destroy.indexOf("stopRecordingSessionAndService()"))
+        assertTrue("shut down after the stop path ran", destroy.indexOf("spaceWatch?.shutdown()") > destroy.indexOf("stopRecordingSessionAndService(inline = true)"))
     }
 
     @Test

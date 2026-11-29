@@ -174,7 +174,7 @@ class OneVerdictGuardTest {
 
     @Test
     fun `the learned near channel is read where the evidence is gathered, never while the call is being stopped on main`() {
-        val stop = service.substringAfter("private fun stopRecordingSessionAndService()").substringBefore("    private fun ")
+        val stop = service.substringAfter("private fun stopRecordingSessionAndService(").substringBefore("    private fun ")
         assertFalse(stop.contains("learnedNearChannel()") || stop.contains("NearChannel.resolve("))
         assertTrue(service.substringAfter("private suspend fun gatherCallEvidence(").contains("NearChannel.resolve("))
     }
@@ -188,7 +188,8 @@ class OneVerdictGuardTest {
 
     @Test
     fun `a restarted carrier capture after a Wi-Fi switch is not judged on the dial clock`() {
-        assertTrue(service.contains("captureRestartedMidCall && !appCallMix"))
+        assertTrue(service.contains("restartedMidCallAtStop && !appCallMix"))
+        assertTrue("the stop-time copy of the live field", service.contains("val restartedMidCallAtStop = captureRestartedMidCall"))
     }
 
     // ---- round 6 ----
@@ -204,7 +205,7 @@ class OneVerdictGuardTest {
 
     @Test
     fun `the carrier read is started at stop and joined after the late-finish wait`() {
-        val stop = service.substringAfter("private fun stopRecordingSessionAndService()").substringBefore("    private fun ")
+        val stop = service.substringAfter("private fun stopRecordingSessionAndService(").substringBefore("    private fun ")
         assertTrue(stop.contains("EndMicRead.start("))
         assertTrue(service.contains("read.await(END_MIC_JOIN_MS)") && service.contains("EndMicRead.describe("))
     }
