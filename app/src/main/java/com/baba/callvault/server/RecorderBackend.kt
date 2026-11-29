@@ -827,6 +827,20 @@ object RecorderBackend {
     /** The mode, re-read at the act (W3-G05 §14.4): a bring-up that waited on the lock while a switch left Shizuku binds nothing. */
     private fun stillShizuku(context: Context): Boolean = savedMode(context)?.needsShizuku == true
 
+    /**
+     * The clock and the sleep of the Shizuku bring-up's wait for a binder: seams, so a test moves a fake clock instead of waiting (a
+     * Robolectric clock does not follow `Thread.sleep`). Production reads the elapsed-realtime clock, the same one [ShizukuBackend] stamps
+     * a binding with.
+     */
+    @Volatile internal var shizukuClock: () -> Long = { SystemClock.elapsedRealtime() }
+    @Volatile internal var shizukuSleep: (Long) -> Unit = { Thread.sleep(it) }
+
+    /** Puts the Shizuku wait's clock and sleep back to the real ones (tests). */
+    internal fun resetShizukuWaitSeams() {
+        shizukuClock = { SystemClock.elapsedRealtime() }
+        shizukuSleep = { Thread.sleep(it) }
+    }
+
     private fun ensureShizukuRunningLocked(context: Context, bindWaitMs: Long): ShizukuBind {
         if (!stillShizuku(context)) return ShizukuBind.ModeChanged
         val installedApk = context.applicationInfo.sourceDir
@@ -843,19 +857,33 @@ object RecorderBackend {
             return ShizukuBind.NotReady(status)
         }
 
-        if (!ShizukuBackend.start()) return ShizukuBind.StartFailed
+        var started = ShizukuBackend.start()
+        if (started !is ShizukuStart.Bound) return ShizukuBind.StartFailed
 
         // The bind is asynchronous: Shizuku starts the process, then calls back. Poll the holder the
         // callback fills, exactly as the ADB path polls for its pushed binder.
-        val deadline = SystemClock.elapsedRealtime() + bindWaitMs
+        // N2-016 (W3-G05 §5.3): a binding that was asked for earlier and has delivered nothing is waited for until ITS OWN answer window
+        // ends (it may be longer than this caller's own wait), then bound fresh ONCE; a fresh bind keeps the caller's own wait.
+        var deadline = started.ownWindowEndsAtMs ?: (shizukuClock() + bindWaitMs)
+        var rebound = false
         var retirements = 0
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (true) {
+            if (shizukuClock() >= deadline) {
+                if (rebound || (started as? ShizukuStart.Bound)?.ownWindowEndsAtMs == null) break
+                rebound = true
+                SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_REBOUND))
+                started = ShizukuBackend.start()
+                if (started !is ShizukuStart.Bound) return ShizukuBind.StartFailed
+                deadline = shizukuClock() + bindWaitMs
+                continue
+            }
             // Asked BEFORE killStaleRecorders, which is the whole point: a stale host told to clear the
             // others kills the fresh one. Bounded, so a phone that keeps handing back a stale host ends
             // in an honest "no recorder" rather than in a loop.
             if (RecorderConnection.isConnected && retireIfStale(installedApk)) {
                 if (++retirements > MAX_STALE_RETIREMENTS) return ShizukuBind.StaleRetiredOut
-                if (!ShizukuBackend.start()) return ShizukuBind.StartFailed
+                started = ShizukuBackend.start()
+                if (started !is ShizukuStart.Bound) return ShizukuBind.StartFailed
                 continue
             }
             if (RecorderConnection.isConnected) {
@@ -867,7 +895,7 @@ object RecorderBackend {
                     ?.let { runCatching { timeline(context, SafeLine.of(SwitchLines.SW_BU_SHIZUKU_START, Arg.line(it))) } }
                 return if (stillShizuku(context)) ShizukuBind.ReadyBound else ShizukuBind.ModeChanged
             }
-            Thread.sleep(POLL_MS)
+            shizukuSleep(POLL_MS)
         }
         SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_BIND_TIMEOUT, Arg.ms(bindWaitMs)))
         return ShizukuBind.BindTimedOut

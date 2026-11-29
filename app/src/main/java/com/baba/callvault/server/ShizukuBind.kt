@@ -29,6 +29,26 @@ sealed class ShizukuBind(val code: String) {
 }
 
 /**
+ * What [ShizukuBackend.start] did (W3-G05 §5.3, N2-016). [Refused] is the old `false`: Shizuku is not running or the permission is
+ * not held, nothing was bound. [Bound] says whether this call made the bind ([fresh]) or found one already in place, and for a
+ * binding that has delivered nothing yet, when it was asked for ([pendingSinceMs], elapsed-realtime clock), so the caller can wait
+ * out THAT binding's own answer window instead of its own.
+ */
+sealed class ShizukuStart {
+    object Refused : ShizukuStart()
+    data class Bound(val fresh: Boolean, val pendingSinceMs: Long? = null) : ShizukuStart() {
+        /**
+         * When a binding that has delivered nothing yet goes stale ([ShizukuBinding.isStale] is strictly after the answer window), on
+         * the elapsed-realtime clock; null for a fresh bind or one that delivered.
+         */
+        val ownWindowEndsAtMs: Long? get() = if (fresh) null else pendingSinceMs?.let { it + ShizukuBinding.ANSWER_TIMEOUT_MS + 1 }
+    }
+
+    /** The old Boolean: true when a binding is in place. */
+    val ok: Boolean get() = this is Bound
+}
+
+/**
  * The Shizuku counters that start again on every mode change (W3-G05 §3.4), called by the switch right after the mode write and by
  * the restore after it writes the source mode back. G07-B resets [ShizukuRecorderHealth] and the keep-alive's Shizuku streak here;
  * G06-D adds `ShizukuNoBinderStreak.reset()`.

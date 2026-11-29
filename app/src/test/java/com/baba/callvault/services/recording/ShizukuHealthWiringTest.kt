@@ -24,6 +24,7 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.server.ShizukuRecorderHealth
+import com.baba.callvault.server.ShizukuStart
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.server.ShizukuStatusCache
 import com.baba.callvault.testing.IsolatedWorkManagerRule
@@ -88,7 +89,7 @@ class ShizukuHealthWiringTest {
         every { ShizukuBackend.isRunning() } returns true
         every { ShizukuBackend.hasPermission() } returns true
         every { ShizukuBackend.isInstalled(any()) } returns true
-        every { ShizukuBackend.start() } returns false
+        every { ShizukuBackend.start() } returns ShizukuStart.Refused
 
         assertFalse(RecorderBackend.ensureRunning(context))
 

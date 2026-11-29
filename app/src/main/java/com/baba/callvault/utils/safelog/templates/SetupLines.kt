@@ -308,6 +308,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     RB_ALREADY_CONNECTED("Recorder already connected; reusing existing binder"),
     RB_SHIZUKU_NOT_READY("Shizuku cannot serve a recorder right now: {}"),
     RB_SHIZUKU_BIND_TIMEOUT("Shizuku did not hand back a recorder binder within {}ms"),
+    RB_SHIZUKU_REBOUND("The earlier Shizuku bind gave no recorder within its own answer window; binding again once"),
     LA_LOCK_HELD("Not launching: the heavy ADB lock is held by {} and this caller stopped waiting"),
     LA_LOCK_HELD_SOMEONE("someone"),
     LA_ALREADY_CONNECTED("Recorder daemon already connected; reusing existing binder"),

@@ -180,11 +180,11 @@ object ShizukuBackend {
     /**
      * Asks Shizuku to start the recorder, if it can.
      *
-     * Returns false — without side effects — when Shizuku is absent, stopped, or unpermitted. The
+     * Returns [ShizukuStart.Refused] — without side effects — when Shizuku is absent, stopped, or unpermitted. The
      * binder does not arrive by the time this returns; it lands in [RecorderConnection] when Shizuku
      * answers, exactly as the daemon's own delivery does.
      */
-    fun start(): Boolean {
+    fun start(): ShizukuStart {
         val said = Said()
         val started = synchronized(bindLock) { startLocked(said) }
         said.flush()
@@ -224,20 +224,21 @@ object ShizukuBackend {
      */
     private val bindLock = Any()
 
-    private fun startLocked(said: Said): Boolean {
+    private fun startLocked(said: Said): ShizukuStart {
         if (!isRunning()) {
             said.i(SafeLine.of(SetupLines.SB_NOT_RUNNING))
-            return false
+            return ShizukuStart.Refused
         }
         if (!hasPermission()) {
             said.i(SafeLine.of(SetupLines.SB_NO_PERMISSION))
-            return false
+            return ShizukuStart.Refused
         }
         connection?.let { current ->
             val alive = delivered?.let { runCatching { it.isBinderAlive }.getOrDefault(false) }
             if (!ShizukuBinding.isStale(alive, android.os.SystemClock.elapsedRealtime() - boundAtMs)) {
                 said.d(SafeLine.of(SetupLines.SB_ALREADY_BOUND))
-                return true
+                // A binding that has delivered nothing yet says when it began, so the caller waits out ITS answer window (N2-016).
+                return ShizukuStart.Bound(fresh = false, pendingSinceMs = boundAtMs.takeIf { delivered == null })
             }
             // The recorder this binding delivered is gone (or never came). Remove the record outright so
             // Shizuku starts a fresh process; an "unbind and keep" would hand back the same dead service.
@@ -299,7 +300,7 @@ object ShizukuBackend {
             }.isSuccess
         }
         if (bound == false) connection = null
-        return bound != false
+        return if (bound != false) ShizukuStart.Bound(fresh = true) else ShizukuStart.Refused
     }
 
     /**

@@ -111,7 +111,7 @@ class RecorderShizukuRoundTripTest {
         shell("pkill -f com.baba.callvault.server.RecorderServer")
         Thread.sleep(500)
 
-        assertTrue("Shizuku refused to start the recorder service", ShizukuBackend.start())
+        assertTrue("Shizuku refused to start the recorder service", ShizukuBackend.start().ok)
 
         val binder = awaitBinder()
         assertNotNull("Shizuku never handed back a recorder binder", binder)
@@ -164,7 +164,7 @@ class RecorderShizukuRoundTripTest {
         val original = prefs.getPrivilegedMode()
         try {
             prefs.setPrivilegedMode(PrivilegedMode.SHIZUKU)
-            assertTrue("Shizuku refused to start the recorder service", ShizukuBackend.start())
+            assertTrue("Shizuku refused to start the recorder service", ShizukuBackend.start().ok)
             assertNotNull("Shizuku never handed back a recorder binder", awaitBinder())
             assertTrue("The user service is not running, so this proves nothing", userServiceAlive())
 
