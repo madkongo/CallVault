@@ -236,13 +236,16 @@ internal class StaleRecorderScan(
         return SafeLine.of(
             RecorderLines.RS_SRS_DESC, Arg.pid(pid),
             f?.getOrNull(1)?.toIntOrNull()?.let { Arg.pid(it) } ?: question,
-            f?.getOrNull(START_FIELD)?.toLongOrNull()?.let { Arg.seconds(it) } ?: question,
+            f?.getOrNull(START_FIELD)?.toLongOrNull()?.let { Arg.seconds(it / CLOCK_TICKS_PER_SECOND) } ?: question,
             Arg.process(argv, null),
         )
     }
 
     companion object {
         const val DUMP_KEY = "stale_clear_last"
+
+        /** `/proc/<pid>/stat` counts in clock ticks (USER_HZ, 100 on Android); the line says seconds so a long uptime stays under the number cap. */
+        private const val CLOCK_TICKS_PER_SECOND = 100L
         const val SCAN_CAP_MS = 1_500L
 
         /** The start time's index in [statFields] (field 22 of `/proc/<pid>/stat`, clock ticks since boot). */

@@ -39,7 +39,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_SRS_CLEARING("Clearing {} other recorder process(es): [{}] (I am {}, parent {})"),
     RS_SRS_KILL_FAILED("Could not kill {}: {}"),
     RS_SRS_CHANGED("Not killing {} process(es) whose pid changed or unreadable since the scan: [{}]"),
-    RS_SRS_DESC("pid={} ppid={} start={} argv={}"),
+    RS_SRS_DESC("pid={} ppid={} start={}s since boot argv={}"),
     RS_SDC_ORPHAN_ENDED("The growing session belongs to a call that is over; a different call is up now"),
     RS_SDC_CALL_UNREADABLE("call state unreadable; treating a growing session as a call in progress"),
     RS_SDC_FACTS("inCall={} orphanCallEnded={} staging={} ({}) hosts={}"),
