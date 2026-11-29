@@ -149,7 +149,7 @@ internal class NearCapture<T : Any>(
 
     private fun noteEnded() {
         if (endNote.isNotEmpty()) return
-        val line = SafeLine.of(RecorderLines.RS_NC_QUIET_ENDED, Arg.seconds(mode.leftAtMs / 1000))
+        val line = SafeLine.of(RecorderLines.RS_NC_QUIET_ENDED, Arg.ms(mode.leftAtMs))
         endNote = line.render()
         log(line)
     }
@@ -160,8 +160,8 @@ internal class NearCapture<T : Any>(
         val wasMuted = mute.muted
         val wasReadable = mute.readable
         val muted = mute.sample(nowMs)
-        if (muted && !wasMuted && mute.spells > spellsBefore) log(SafeLine.of(RecorderLines.RS_NC_MUTED, Arg.seconds(nowMs / 1000)))
-        if (!muted && wasMuted) log(SafeLine.of(RecorderLines.RS_NC_UNMUTED, Arg.seconds(nowMs / 1000), Arg.count(mute.spells), Arg.ms(mute.totalMutedMs), Arg.count(quiet.avoided)))
+        if (muted && !wasMuted && mute.spells > spellsBefore) log(SafeLine.of(RecorderLines.RS_NC_MUTED, Arg.ms(nowMs)))
+        if (!muted && wasMuted) log(SafeLine.of(RecorderLines.RS_NC_UNMUTED, Arg.ms(nowMs), Arg.count(mute.spells), Arg.ms(mute.totalMutedMs), Arg.count(quiet.avoided)))
         if (wasReadable && !mute.readable) warn(SafeLine.of(RecorderLines.RS_NC_UNREADABLE))
         return muted
     }

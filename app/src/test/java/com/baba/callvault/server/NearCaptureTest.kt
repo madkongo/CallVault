@@ -185,6 +185,21 @@ class NearCaptureTest {
         assertEquals(1, second.count { it.kind == NearCapture.Kind.RETOOK })
     }
 
+    @Test
+    fun `the mute lines say milliseconds since capture start, not uptime, and keep every digit`() {
+        val rec = start()
+        muteWatch.sample(0)
+        muteState = true
+        chunk(rec, 1_234_567L)
+        muteState = false
+        chunk(rec, 1_234_600L, allZero = false)
+        val said = lines.filter { it.contains("mic muted") || it.contains("mic unmuted") }
+        assertEquals(lines.toString(), 2, said.size)
+        assertTrue(said.toString(), said[0].contains("at 1234567ms since capture start"))
+        assertTrue(said.toString(), said[1].contains("since capture start"))
+        assertTrue(lines.toString(), lines.none { it.contains("uptime") })
+    }
+
     // Audit #3 (stale mute): a mute that was already on when the capture began and never changed is not the user's;
     // when the call app's own capture is live (not silenced) we are the one that is dead, so the mic is re-taken.
 
