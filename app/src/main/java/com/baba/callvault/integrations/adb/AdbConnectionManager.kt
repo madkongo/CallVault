@@ -8,12 +8,15 @@
 
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import android.os.Build
 import android.util.Base64
 import android.util.Log
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
 import io.github.muntashirakon.adb.AdbStream
 import org.bouncycastle.asn1.x509.X509Name
@@ -109,7 +112,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
     override fun openStream(destination: String): AdbStream {
         // What we send is remembered, so a command line in the system log that is not ours is evidence of another tool (BabApps #434).
         OwnAdbTraffic.noteCommand(destination)
-        return openBounded(destination) { super.openStream(destination) }
+        return openBounded(destination, null) { super.openStream(destination) }
     }
 
     override fun connect(host: String, port: Int): Boolean {
@@ -123,7 +126,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
     }
 
     override fun openStream(service: Int, vararg args: String): AdbStream =
-        openBounded("service $service") { super.openStream(service, *args) }
+        openBounded("service $service", service) { super.openStream(service, *args) }
 
     /**
      * Runs a library stream open under [openBudgetMs], interrupting the caller if adbd never answers.
@@ -139,7 +142,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
      * and every queued caller proceeds. The connection that swallowed an OPEN is not trusted again — it is
      * dropped before the failure is reported, so the next caller builds a fresh one.
      */
-    private fun openBounded(what: String, open: () -> AdbStream): AdbStream {
+    private fun openBounded(what: String, serviceId: Int?, open: () -> AdbStream): AdbStream {
         val caller = Thread.currentThread()
         val state = AtomicInteger(OPEN_RUNNING)
         val budget = openBudgetMs
@@ -151,7 +154,11 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
         val watchdog = openWatchdog.scheduleWithFixedDelay({
             if (caller.state != Thread.State.BLOCKED) waitedMs += tickMs
             if (waitedMs >= budget && state.compareAndSet(OPEN_RUNNING, OPEN_TIMED_OUT)) {
-                AppLogger.w(TAG, "adbd did not answer an open of '$what' within ${budget}ms — interrupting ${caller.name} to release the connection lock")
+                SetupLog.w(
+                    SetupTag.ADB_CONNECTION_MGR,
+                    if (serviceId == null) SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.of(what)), Arg.ms(budget), Arg.threadName(caller))
+                    else SafeLine.of(SetupLines.OPEN_UNANSWERED_SERVICE, Arg.count(serviceId), Arg.ms(budget), Arg.threadName(caller)),
+                )
                 caller.interrupt()
             }
         }, tickMs, tickMs, TimeUnit.MILLISECONDS)
@@ -178,7 +185,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
     private fun dropUnansweredConnection() {
         val dropper = Thread {
             runCatching { disconnect() }
-                .onFailure { AppLogger.d(TAG, "Dropping the unanswered connection failed: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.d(SetupTag.ADB_CONNECTION_MGR, SafeLine.of(SetupLines.DROP_UNANSWERED_FAILED, Arg.failure(it))) }
         }.apply { isDaemon = true; name = "cv-adb-drop-unanswered" }
         dropper.start()
         runCatching { dropper.join(DROP_UNANSWERED_BUDGET_MS) }

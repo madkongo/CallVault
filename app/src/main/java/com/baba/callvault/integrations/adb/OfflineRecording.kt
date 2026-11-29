@@ -10,13 +10,17 @@
 
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlin.concurrent.withLock
 
@@ -33,6 +37,7 @@ import kotlin.concurrent.withLock
 object OfflineRecording {
 
     private const val TAG = "CV:OfflineRecording"
+    private val LOG = SetupTag.OFFLINE_RECORDING
 
     /**
      * Turns offline recording ON: persists the opt-in and arms the loopback listener (needs Wi-Fi +
@@ -54,7 +59,7 @@ object OfflineRecording {
         // the recorder launcher re-arms through AdbShell directly and is never refused.
         if (!OfflineToggleGuard.mayRestartAdbd(isRecordingLive())) {
             TransportTimeline.event(context, "off-Wi-Fi recording not switched on: a call is being recorded (arming restarts adbd)")
-            AppLogger.i(TAG, "Not arming off-Wi-Fi recording: a call is being recorded")
+            SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_NOT_ARMING_RECORDING))
             return LoopbackArm.BUSY_RECORDING
         }
         // It cannot work without USB debugging: the listener lives inside adbd, and Android stops adbd off
@@ -64,7 +69,7 @@ object OfflineRecording {
         // state used to read as off here, and off-Wi-Fi recording could never be switched on at all --
         // the user pressed the button and was told to enable something that was already enabled.
         if (AdbShell.usbDebuggingState(context).isOff) {
-            AppLogger.i(TAG, "Not arming off-Wi-Fi recording: USB debugging is off")
+            SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_NOT_ARMING_USB_OFF))
             return LoopbackArm.NEEDS_USB_DEBUGGING
         }
         // Set BEFORE arming (arming borrows Wireless debugging only while it is on), and put back when the
@@ -81,9 +86,9 @@ object OfflineRecording {
         )
         if (result == LoopbackArm.ARMED) {
             runCatching { RecorderBackend.ensureRunning(context) }
-                .onFailure { AppLogger.w(TAG, "re-warm after enable failed: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_REWARM_FAILED, Arg.failure(it))) }
         } else {
-            AppLogger.i(TAG, "Could not arm loopback: $result")
+            SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_COULD_NOT_ARM, Arg.code(result)))
         }
         return result
     }
@@ -105,12 +110,12 @@ object OfflineRecording {
             disarm = {
                 // Under the lease, like arming: disarming needs the connection alive to send `usb:`.
                 runCatching { AdbShell.asAdbUser(context, "disabling offline recording") { AdbShell.disarmLoopback(context) } }
-                    .onFailure { AppLogger.w(TAG, "disarmLoopback on disable failed: ${FailureText.describe(it)}") }
+                    .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_DISARM_FAILED, Arg.failure(it))) }
             },
             skipped = {
                 // Closing the listener restarts adbd and would end the call being recorded (C35).
                 TransportTimeline.event(context, "off-Wi-Fi listener left open: a call is being recorded (closed by CallVault when the call ends, or on reboot); listener open=$listenerOpen")
-                AppLogger.i(TAG, "Not closing the off-Wi-Fi listener: a call is being recorded (listener open=$listenerOpen)")
+                SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_NOT_CLOSING, Arg.flag(listenerOpen)))
             },
             clearOptIn = { AppPreferences(context).setOfflineRecordingEnabled(false) },
         )
@@ -213,7 +218,7 @@ object OfflineRecording {
                         log("no Wi-Fi after closing the off-Wi-Fi listener: the recorder stays down until Wi-Fi is back (the user switched off-Wi-Fi recording off)")
                     } else {
                         runCatching { RecorderBackend.ensureRunning(context) }
-                            .onFailure { AppLogger.w(TAG, "recorder relaunch after closing the listener failed: ${FailureText.describe(it)}") }
+                            .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_RELAUNCH_FAILED, Arg.failure(it))) }
                     }
                 },
                 log = log,
@@ -259,14 +264,14 @@ object OfflineRecording {
         if (AdbShell.ownLoopbackListenerOpenOrUnknown(context) == false) {
             store.clear()
             val line = "pending close of the off-Wi-Fi listener dropped: the listener is already closed (Shizuku mode)"
-            AppLogger.i(TAG, line)
+            SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_PENDING_DROPPED))
             runCatching { TransportTimeline.event(context, line) }
             return true
         }
         if (heldLineWritten.compareAndSet(false, true)) {
             val why = if (mode == null) "the mode is unreadable, treated as Shizuku" else "Shizuku mode"
             val line = "pending close of the off-Wi-Fi listener held: $why (closing restarts adbd, which stops Shizuku)"
-            AppLogger.i(TAG, line)
+            SetupLog.i(LOG, SafeLine.of(if (mode == null) SetupLines.OFFLINE_PENDING_HELD_UNREADABLE else SetupLines.OFFLINE_PENDING_HELD))
             runCatching { TransportTimeline.event(context, line) }
         }
         return true
@@ -288,7 +293,7 @@ object OfflineRecording {
             arm()
         } catch (e: Exception) {
             setOptIn(OfflineToggleGuard.optInAfterEnable(wasOn, LoopbackArm.NO_ADB_SERVICE))
-            AppLogger.w(TAG, "Arming off-Wi-Fi recording threw; opt-in put back: ${FailureText.describe(e)}")
+            SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_ARM_THREW, Arg.failure(e)))
             throw e
         }
         setOptIn(OfflineToggleGuard.optInAfterEnable(wasOn, result))

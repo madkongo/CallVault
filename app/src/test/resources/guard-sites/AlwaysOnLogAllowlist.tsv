@@ -65,7 +65,6 @@ server/StaleRecorderScan.kt	"Not clearing ${found.launchers.size} launcher proce
 server/StaleRecorderScan.kt	"Skipped ${found.unreadable} /proc entr(ies) that could not be read (ended mid-scan or refused)"
 server/echo/SafeFarAligner.kt	String.format(java.util.Locale.ROOT, "VoIP echo: far voice found in the mic %.1f ms late (%s); far side delayed to match", aligner.appliedDelayMs, aligner.lastEstimate)
 server/SuccessorHandoff.kt	busy
-services/boot/AdbConnectionService.kt	line
 services/boot/BootReceiver.kt	ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)
 services/call/CallSessionManager.kt	"M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " + "sent once more (${if (sent) "taken" else "refused"})"
 services/call/CallSessionManager.kt	"call end check queued in ${CutOffRescueWorker.CALL_END_CHECK_DELAY_MS / 1_000} s (a recording may be orphaned)"

@@ -8,7 +8,6 @@
 
 package com.baba.callvault.system.updates
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -19,7 +18,11 @@ import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderServerLauncher
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 
 /**
  * Fires after THIS app was replaced by an update. When the updater initiated that install (the
@@ -43,7 +46,9 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val preferences = AppPreferences(context)
         val pendingTag = preferences.getPendingUpdateTag()
-        AppLogger.i(TAG, "Package replaced; now ${BuildConfig.VERSION_NAME} (pending update tag: $pendingTag)")
+        // The tag text is not printed (it is a release name from the network); whether it names THIS version is the fact that matters.
+        val namesThisVersion = pendingTag != null && pendingTag.removePrefix("v") == BuildConfig.VERSION_NAME.removePrefix("v")
+        SetupLog.i(LOG, SafeLine.of(SetupLines.UPDATE_PACKAGE_REPLACED, Arg.appVersion(), Arg.flag(pendingTag != null), Arg.flag(namesThisVersion)))
 
         if (pendingTag != null) {
             UpdateNotifications.showUpdateSuccess(context, BuildConfig.VERSION_NAME)
@@ -80,7 +85,18 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         val mode = AppPreferences(context).getPrivilegedMode()
         val grantSurvived = !mode.needsShizuku && AdbShell.hasWriteSecureSettings(context)
         val plan = PostUpdateRecovery.plan(mode, grantSurvived, AppPreferences(context).isVoipRecordingEnabled())
-        AppLogger.i(TAG, "App replaced (mode=$mode, grant survived=$grantSurvived): $plan")
+        SetupLog.i(
+            LOG,
+            SafeLine.of(
+                SetupLines.UPDATE_APP_REPLACED, Arg.code(mode), Arg.flag(grantSurvived),
+                Arg.line(
+                    SafeLine.of(
+                        SetupLines.UPDATE_PLAN, Arg.flag(plan.healGrant), Arg.flag(plan.ensureRecorder), Arg.flag(plan.restartShizukuService),
+                        Arg.flag(plan.restartKeepAlive),
+                    ),
+                ),
+            ),
+        )
 
         // FIRST, and on this thread: the keep-alive is a foreground service, and from Android 12 an app
         // in the background may only start one inside a short exemption window — which MY_PACKAGE_REPLACED
@@ -88,7 +104,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         // took ~6 s when measured) would fall outside that window and be refused.
         if (plan.restartKeepAlive) {
             runCatching { DaemonKeepAliveService.start(context) }
-                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the replace: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.UPDATE_KEEP_ALIVE_FAILED, Arg.failure(it))) }
         }
 
         Thread {
@@ -108,7 +124,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
                 // that the app start or the keep-alive brought up a moment earlier (OP9, 2026-11-03). A stale
                 // host that is not connected yet is caught by ensureRunning's own check when it arrives.
                 runCatching { RecorderBackend.retireIfStale(context.applicationInfo.sourceDir) }
-                    .onFailure { AppLogger.w(TAG, "Could not retire the stale Shizuku service: ${FailureText.describe(it)}") }
+                    .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.UPDATE_RETIRE_FAILED, Arg.failure(it))) }
             }
             val healed = if (plan.healGrant) {
                 runCatching { AdbShell.tryHealWriteSecureSettings(context) }.getOrDefault(false)
@@ -117,13 +133,13 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
             }
             if (plan.ensureRecorder) {
                 runCatching { RecorderBackend.ensureRunning(context) }
-                    .onFailure { AppLogger.w(TAG, "Post-replace recorder restart failed: ${FailureText.describe(it)}") }
+                    .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.UPDATE_RESTART_FAILED, Arg.failure(it))) }
             }
-            AppLogger.i(TAG, "Post-replace recovery done (grant regranted=$healed)")
+            SetupLog.i(LOG, SafeLine.of(SetupLines.UPDATE_RECOVERY_DONE, Arg.flag(healed)))
         }.apply { isDaemon = true; name = "cv-post-update-recover" }.start()
     }
 
     companion object {
-        private const val TAG = "CV:UpdateReplacedRecv"
+        private val LOG = SetupTag.UPDATE_REPLACED_RECV
     }
 }

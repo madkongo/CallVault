@@ -249,7 +249,7 @@ class ArgFactoriesTest {
             Arg.epochMs(1_764_316_800_000L), Arg.epochMs(3), Arg.dec(2.5, 2), Arg.dec(Double.NaN, 1), Arg.dec(1e9, 1),
             Arg.id(5), Arg.flag(false), Arg.recording("20261128_120000.000+0200_voip-DanaBank.ogg"), Arg.recording("Dr.Cohen"),
             Arg.host("192.168.1.5 Dana"), Arg.host("10.1.2.3"), Arg.ssid("Dana"), Arg.key("x"), Arg.pkg("com.bank.app"),
-            Arg.mime("audio/x-dana"), Arg.lang("he"), Arg.svcState("running"), Arg.usbFunctions("mtp,adb"), Arg.uri("file:///x"),
+            Arg.mime("audio/x-dana"), Arg.lang("he"), Arg.svcState("running"), Arg.usbFunctions("mtp,adb"), Arg.uri("file:///x"), Arg.deviceModel(), Arg.appVersion(), Arg.romBuild(), Arg.romDisplay(), Arg.digest(ByteArray(32) { it.toByte() }),
             Arg.process("adbd", null), Arg.threadName(Thread("cv-x")), Arg.ourProcess("com.baba.callvault"), Arg.apkPath("/x"),
         )
         for (a in leaves) assertTrue("${a.kind}: '${a.render()}' is not in its grammar", ArgText.isValidOutput(a.kind, a.render()))

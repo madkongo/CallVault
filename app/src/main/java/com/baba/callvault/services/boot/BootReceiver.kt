@@ -10,7 +10,6 @@
 
 package com.baba.callvault.services.boot
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,7 +19,11 @@ import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.services.call.CallMonitorService
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.services.recording.DaemonKeepAliveService
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
@@ -36,7 +39,7 @@ class BootReceiver : BroadcastReceiver() {
         val uptime = uptimeMs()
         if (!isGenuineBoot(action, uptime)) {
             // Only logged for the action we register for; any other action never reaches here from the manifest.
-            if (action == ACTION_QUICKBOOT_POWERON) AppLogger.i(TAG, "ignored boot broadcast $action, uptime=${uptime / 1000}s")
+            if (action == ACTION_QUICKBOOT_POWERON) SetupLog.i(SetupTag.BOOT_RECEIVER, SafeLine.of(SetupLines.BOOT_RECV_IGNORED, Arg.seconds(uptime / 1000)))
             return
         }
         // #463: the first unlock of this boot (BOOT_COMPLETED is delivered after it), confirmed with UserManager. Memory only, no disk here.
@@ -45,16 +48,16 @@ class BootReceiver : BroadcastReceiver() {
         // on boot — no call monitor, no recorder bind — on the one path where a reboot has just
         // stopped Shizuku too.
         if (!AppPreferences(context).isPrivilegedTransportSetUp()) return
-        AppLogger.i(TAG, "Boot completed; starting ADB connection service + post-boot call monitor")
+        SetupLog.i(SetupTag.BOOT_RECEIVER, SafeLine.of(SetupLines.BOOT_RECV_COMPLETED))
         // Each start on its own: the system may refuse one (a background-start limit), and one refusal must neither
         // crash the receiver nor cost the other two (C57). Refusals go to the always-on log.
-        startOrLog(context, "boot connection service") { AdbConnectionService.start(context) }
+        startOrLog(context, "boot connection service", SetupLines.BOOT_RECV_START_FAILED_SERVICE) { AdbConnectionService.start(context) }
         // Hold a live telephony listener for a bounded window so the first call(s) after a reboot are
         // detected in real time, instead of via the post-boot-delayed PHONE_STATE broadcast.
-        startOrLog(context, "post-boot call monitor") { CallMonitorService.start(context) }
+        startOrLog(context, "post-boot call monitor", SetupLines.BOOT_RECV_START_FAILED_MONITOR) { CallMonitorService.start(context) }
         // Persistent anchor: keep the recorder daemon warm from boot onward so calls record instantly
         // (and off-Wi-Fi over binder) without a per-call cold-start. Boot grants the FGS-start exemption.
-        startOrLog(context, "keep-alive") { DaemonKeepAliveService.startAfterBoot(context) }
+        startOrLog(context, "keep-alive", SetupLines.BOOT_RECV_START_FAILED_KEEP_ALIVE) { DaemonKeepAliveService.startAfterBoot(context) }
         // R5: say once if the phone's own settings can stop calls being recorded. Logs its own outcome; never throws.
         com.baba.callvault.system.health.RecordingRiskNotice.evaluate(
             context, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.BOOT,
@@ -62,16 +65,15 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     @LegacyAlwaysOnLine
-    private fun startOrLog(context: Context, what: String, start: () -> Unit) {
+    private fun startOrLog(context: Context, what: String, failed: SetupLines, start: () -> Unit) {
         val outcome = ForegroundStartGuard.attempt(start)
         if (outcome is ForegroundStartGuard.Outcome.Refused) {
-            AppLogger.w(TAG, "Boot: could not start the $what: ${FailureText.describe(outcome.cause)}")
+            SetupLog.w(SetupTag.BOOT_RECEIVER, SafeLine.of(failed, Arg.failure(outcome.cause)))
             runCatching { UsbDebuggingEvents.record(context, ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)) }
         }
     }
 
     companion object {
-        private const val TAG = "CV:BootReceiver"
         private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
 
         /** A vendor "quick boot" broadcast is believed only this soon after the phone started (C57). */

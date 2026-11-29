@@ -28,6 +28,11 @@ import androidx.core.net.toUri
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.R
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import java.io.File
 
 /**
@@ -186,21 +191,25 @@ fun Context.wirelessDebuggingRowPendingIntent(requestCode: Int): android.app.Pen
  * Each candidate is tried until one launches.
  */
 fun Context.openWirelessDebugging() {
+    // Each candidate with the closed word the journal names it by (BabApps #484 SJ1: no component or action text from the intent).
     val candidates = listOf(
-        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AdbWirelessSettingsActivity"),
-        developerOptionsHighlightingWirelessDebugging(),
-        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-        Intent(Settings.ACTION_SETTINGS),
+        SetupLines.OPEN_WD_DIRECT to Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AdbWirelessSettingsActivity"),
+        SetupLines.OPEN_WD_DEV_HIGHLIGHT to developerOptionsHighlightingWirelessDebugging(),
+        SetupLines.OPEN_WD_DEV_OPTIONS to Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+        SetupLines.OPEN_WD_SETTINGS to Intent(Settings.ACTION_SETTINGS),
     )
-    for ((index, intent) in candidates.withIndex()) {
+    for ((index, candidate) in candidates.withIndex()) {
+        val (screenWord, intent) = candidate
         val result = runCatching { launchSmartIntent(intent) }
         // Always-on journal line (tag is on the setup journal list): which system screen the user was sent to.
         // BabApps item 92: on an Android 17 beta the direct screen may not exist, and the log never said.
-        com.baba.callvault.utils.AppLogger.i(
-            "CV:SetupScreen",
-            "Open Wireless debugging: candidate ${index + 1} of ${candidates.size} " +
-                "(${intent.component?.shortClassName ?: intent.action}) " +
-                if (result.isSuccess) "launched" else "failed (${result.exceptionOrNull()?.javaClass?.simpleName})"
+        val placed = listOf(Arg.count(index + 1), Arg.count(candidates.size), Arg.line(SafeLine.of(screenWord)))
+        SetupLog.i(
+            SetupTag.SETUP_SCREEN,
+            result.fold(
+                onSuccess = { SafeLine.of(SetupLines.OPEN_WD_LAUNCHED, *placed.toTypedArray()) },
+                onFailure = { SafeLine.of(SetupLines.OPEN_WD_FAILED, *placed.toTypedArray(), Arg.cls(it)) },
+            ),
         )
         if (result.isSuccess) return
     }

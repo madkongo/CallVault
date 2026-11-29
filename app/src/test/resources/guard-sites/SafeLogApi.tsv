@@ -31,3 +31,4 @@ FailureText.Facts.<init>(java.lang.String,boolean,java.lang.String,java.lang.Str
 RecordingName.safeName(java.lang.String)	HelpersGoldenTest
 RecordingName.isOutput(java.lang.String)	HelpersGoldenTest
 HostClass.of(java.lang.String)	HelpersGoldenTest
+Arg.Companion.digest(byte[])	DiagnosisArgsTest

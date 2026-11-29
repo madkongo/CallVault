@@ -45,6 +45,8 @@ import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.shareLogFiles
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.SetupSnapshot
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CoroutineScope
@@ -180,7 +182,7 @@ private fun SetupReportLink() {
                         scope.launch {
                             preparing = true
                             try {
-                                AppLogger.i("CV:SetupReport", "Send a report tapped on a setup screen")
+                                SetupLog.i(SetupTag.SETUP_REPORT, SafeLine.of(SetupLines.SETUP_REPORT_TAPPED))
                                 val (report, systemReport) = DebugReportBuilder.build(context)
                                 if (report != null) {
                                     context.shareLogFiles(listOfNotNull(report, systemReport))

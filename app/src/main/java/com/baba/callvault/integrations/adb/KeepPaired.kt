@@ -17,6 +17,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.SetupLines
 
 /** What the user answered to "Stay paired for good?". */
 enum class KeepPairedAnswer {
@@ -222,7 +223,7 @@ object KeepPaired {
         override fun read(): Long? = try {
             Settings.Global.getLong(context.contentResolver, SETTING, ANDROID_DEFAULT_MS)
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Cannot read $SETTING: ${e.javaClass.simpleName}: ${e.message}")
+            AppLogger.w(TAG, SafeLine.of(SetupLines.KEEP_PAIRED_CANNOT_READ, Arg.failure(e)).render())
             null
         }
 

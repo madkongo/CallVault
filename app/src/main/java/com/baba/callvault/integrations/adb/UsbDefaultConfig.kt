@@ -6,16 +6,17 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 
 /**
  * The device's **Default USB Configuration** (Developer options → "Default USB Configuration") — i.e.
@@ -87,7 +88,7 @@ enum class UsbNotice {
 
 object UsbDefaultConfig {
 
-    private const val TAG = "CV:UsbDefault"
+    private val TAG = SetupTag.USB_DEFAULT
 
     /** The only mode in which recording reliably survives a mid-call screen lock. */
     val RECOMMENDED = UsbDefaultMode.CHARGING
@@ -111,7 +112,7 @@ object UsbDefaultConfig {
      * connection, so it never causes WD/adbd churn. Caches the value on success. Call OFF the main thread.
      */
     fun readViaShell(context: Context): UsbDefaultMode? =
-        parseAndCache(context, runShell(context, READ_CMD, ensure = true)) ?: readFromSystemPropertyIfBlank(context)
+        parseAndCache(context, runShell(context, UsbCmd.Read, ensure = true)) ?: readFromSystemPropertyIfBlank(context)
 
     /**
      * Like [readViaShell] but reads ONLY if an ADB connection is already up — never forces one, so it
@@ -119,7 +120,7 @@ object UsbDefaultConfig {
      * connection (e.g. right after a daemon launch). Returns null when nothing was read. OFF main thread.
      */
     fun readIfConnected(context: Context): UsbDefaultMode? =
-        parseAndCache(context, runShell(context, READ_CMD, ensure = false)) ?: readFromSystemPropertyIfBlank(context)
+        parseAndCache(context, runShell(context, UsbCmd.Read, ensure = false)) ?: readFromSystemPropertyIfBlank(context)
 
     /**
      * Falls back to the `sys.usb.config` system property, for ROMs whose `dumpsys usb` does not print
@@ -167,7 +168,7 @@ object UsbDefaultConfig {
         val mode = parseProperty(raw)
         if (mode == UsbDefaultMode.UNKNOWN) return null
         AppPreferences(context).setUsbDefaultMode(mode.name)
-        AppLogger.i(TAG, "Default USB Configuration from $USB_CONFIG_PROP='$raw': $mode")
+        SetupLog.i(TAG, SafeLine.of(SetupLines.USB_FROM_PROPERTY, Arg.usbFunctions(raw), Arg.code(mode)))
         return mode
     }
 
@@ -206,7 +207,7 @@ object UsbDefaultConfig {
         val fromDump = parseDump(out)
         if (fromDump == UsbDefaultMode.CHARGING && !out.contains("screen_unlocked_functions")) {
             AppPreferences(context).setUsbDefaultMode(fromDump.name)
-            AppLogger.i(TAG, "dumpsys usb shows the USB state with no screen_unlocked_functions: none set, $fromDump")
+            SetupLog.i(TAG, SafeLine.of(SetupLines.USB_DUMP_NONE_SET, Arg.code(fromDump)))
             return fromDump
         }
         val line = out.lineSequence().firstOrNull { it.contains("screen_unlocked_functions") }
@@ -217,12 +218,12 @@ object UsbDefaultConfig {
             // tethering the same command printed `screen_unlocked_functions=RNDIS`. So absence is weak
             // evidence of the SAFE case, not of an unreadable device — worth logging either way, because
             // a silent null here is indistinguishable from a shell that failed.
-            AppLogger.i(TAG, "dumpsys usb printed no screen_unlocked_functions line (often means none is set)")
+            SetupLog.i(TAG, SafeLine.of(SetupLines.USB_DUMP_NO_LINE))
             return null
         }
         val mode = parse(line)
         if (mode != UsbDefaultMode.UNKNOWN) AppPreferences(context).setUsbDefaultMode(mode.name)
-        AppLogger.i(TAG, "Default USB Configuration read: $mode (raw: '${line.trim()}')")
+        SetupLog.i(TAG, SafeLine.of(SetupLines.USB_READ, Arg.code(mode), Arg.usbFunctions(line.substringAfter("screen_unlocked_functions=", "").trim().lowercase())))
         return mode
     }
 
@@ -304,7 +305,7 @@ object UsbDefaultConfig {
         // write below would still record an intent the device never received — and a wrong cache here
         // is what the picker shows back to the user. See [isShellUsable] for why nothing runs.
         if (!isShellUsable(privilegedMode(context))) {
-            AppLogger.i(TAG, "Shizuku mode: not setting the Default USB Configuration — no embedded ADB")
+            SetupLog.i(TAG, SafeLine.of(SetupLines.USB_SHIZUKU_NOT_SETTING))
             return UsbSetResult.UNAVAILABLE
         }
         // NEVER during a recording. Applying this renegotiates the USB gadget, which restarts adbd and
@@ -313,7 +314,7 @@ object UsbDefaultConfig {
         // that costs a few seconds of reconnect; during one it ends the recording, and this setting
         // exists to PREVENT recordings being lost.
         if (isRecordingLive()) {
-            AppLogger.w(TAG, "Not setting the Default USB Configuration: a recording is live and this restarts adbd")
+            SetupLog.w(TAG, SafeLine.of(SetupLines.USB_RECORDING_LIVE))
             return UsbSetResult.BUSY_RECORDING
         }
         // `svc` applies the change ON-DEVICE even when its (empty) response stream closes early, so the
@@ -323,10 +324,10 @@ object UsbDefaultConfig {
         // also kills any Shizuku server — which is not ours and which nothing restarts. The picker gives
         // no warning of its own, so the user is told afterwards which app it stopped.
         AdbdChurnNotice.around(context, "changing the Default USB Configuration") {
-            runShell(context, "svc usb setScreenUnlockedFunctions ${mode.svcArg}".trimEnd(), ensure = true)
+            runShell(context, UsbCmd.SetFunctions(mode), ensure = true)
         }
         AppPreferences(context).setUsbDefaultMode(mode.name)
-        AppLogger.i(TAG, "Set Default USB Configuration to $mode")
+        SetupLog.i(TAG, SafeLine.of(SetupLines.USB_SET, Arg.code(mode)))
         return UsbSetResult.APPLIED
     }
 
@@ -395,12 +396,12 @@ object UsbDefaultConfig {
      * flaky ("Stream closed"), so retry once with a fresh connection — mirroring the daemon launcher.
      * Returns null if both attempts fail. Call OFF the main thread.
      */
-    private fun runShell(context: Context, cmd: String, ensure: Boolean): String? = when {
+    private fun runShell(context: Context, cmd: UsbCmd, ensure: Boolean): String? = when {
         // No embedded ADB in Shizuku mode, so the command cannot succeed — and reaching for it is not
         // free. See [isShellUsable]: the wizard's reliability step ran this probe on entry and that was
         // enough to switch Wireless debugging on for a user who had never paired anything.
         !isShellUsable(privilegedMode(context)) -> {
-            AppLogger.i(TAG, "Shizuku mode: skipping '$cmd' — no embedded ADB, and WD must stay untouched")
+            SetupLog.i(TAG, SafeLine.of(SetupLines.USB_SHIZUKU_SKIPPING, Arg.line(cmd.line)))
             null
         }
         // Held for the whole retry loop, not per attempt: this probe is what was measured leaving
@@ -431,7 +432,7 @@ object UsbDefaultConfig {
 
     private fun privilegedMode(context: Context): PrivilegedMode = AppPreferences(context).getPrivilegedMode()
 
-    private fun runShellInner(context: Context, cmd: String, ensure: Boolean): String? {
+    private fun runShellInner(context: Context, cmd: UsbCmd, ensure: Boolean): String? {
         val attempts = if (ensure) 2 else 1
         repeat(attempts) { attempt ->
             val connected = when {
@@ -441,14 +442,24 @@ object UsbDefaultConfig {
             }
             if (!connected) return@repeat
             val out = runCatching {
-                AdbShell.openShell(context, cmd).use { s -> s.openInputStream().use { String(it.readBytes()) } }
-            }.onFailure { AppLogger.d(TAG, "USB shell cmd attempt ${attempt + 1} failed ('$cmd'): ${FailureText.describe(it)}") }
+                AdbShell.openShell(context, cmd.text).use { s -> s.openInputStream().use { String(it.readBytes()) } }
+            }.onFailure { SetupLog.d(TAG, SafeLine.of(SetupLines.USB_SHELL_ATTEMPT_FAILED, Arg.count(attempt + 1), Arg.line(cmd.line), Arg.failure(it))) }
                 .getOrNull()
             if (out != null) return out
         }
-        if (ensure) AppLogger.w(TAG, "USB shell cmd failed after retry ('$cmd')")
+        if (ensure) SetupLog.w(TAG, SafeLine.of(SetupLines.USB_SHELL_FAILED_AFTER_RETRY, Arg.line(cmd.line)))
         return null
     }
 
     private const val READ_CMD = "dumpsys usb"
+
+    /** The two commands this file runs: the text sent to the shell, and the typed line the log shows for it. */
+    private sealed class UsbCmd(val text: String, val line: SafeLine) {
+        object Read : UsbCmd(READ_CMD, SafeLine.of(SetupLines.USB_CMD_READ))
+
+        class SetFunctions(mode: UsbDefaultMode) : UsbCmd(
+            "svc usb setScreenUnlockedFunctions ${mode.svcArg}".trimEnd(),
+            if (mode.svcArg.isEmpty()) SafeLine.of(SetupLines.USB_CMD_SET_NONE) else SafeLine.of(SetupLines.USB_CMD_SET, Arg.usbFunctions(mode.svcArg)),
+        )
+    }
 }

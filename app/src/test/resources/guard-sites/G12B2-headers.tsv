@@ -15,7 +15,6 @@ main/integrations/adb/RecorderWdEvidence.kt
 main/integrations/adb/ShizukuRestarter.kt
 main/integrations/adb/ShutdownWdHook.kt
 main/integrations/adb/UnlockReapplyEvidence.kt
-main/integrations/adb/UsbDefaultConfig.kt
 main/integrations/adb/WdAsking.kt
 main/integrations/adb/WdDaemonRecords.kt
 main/integrations/adb/WdDaemonReplay.kt
@@ -35,7 +34,6 @@ main/server/ShizukuBackend.kt
 main/server/StaleRecorderScan.kt
 main/server/VoipCallCandidatesReads.kt
 main/server/VoipCaptureSession.kt
-main/services/boot/AdbConnectionService.kt
 main/services/boot/BootReceiver.kt
 main/services/call/CallSessionManager.kt
 main/services/call/PhoneStateReceiver.kt

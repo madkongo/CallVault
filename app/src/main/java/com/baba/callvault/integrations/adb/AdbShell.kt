@@ -12,6 +12,7 @@ package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.utils.safelog.FailureText
 import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
@@ -135,16 +136,26 @@ object AdbShell {
     private val connectLock = BoundedEntryLock(CONNECT_ENTRY_WAIT_MS) { com.baba.callvault.server.BringUpDeadline.current()() }
 
     /** General L3 (G06-B2): the call's STOP ended the wait for the connect lock; not a busy lock. */
-    private fun logConnectStopped(what: String) {
-        AppLogger.i(TAG, "$what: the call's start ended while waiting for the ADB connect lock; not connecting")
+    private fun logConnectStopped(what: ConnectEntry) {
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CONNECT_STOPPED, what.arg()))
     }
 
-    private fun logConnectBusy(what: String, holder: String?) {
-        AppLogger.w(
-            TAG,
-            "$what: another connect still holds the ADB connect lock after ${CONNECT_ENTRY_WAIT_MS}ms " +
-                "(held by ${holder ?: "a thread that has just left"}) — giving up on this attempt instead of waiting forever",
+    private fun logConnectBusy(what: ConnectEntry, holder: String?) {
+        SetupLog.w(
+            SetupTag.ADB_SHELL,
+            if (holder == null) SafeLine.of(SetupLines.CONNECT_BUSY_GONE, what.arg(), Arg.ms(CONNECT_ENTRY_WAIT_MS))
+            else SafeLine.of(SetupLines.CONNECT_BUSY, what.arg(), Arg.ms(CONNECT_ENTRY_WAIT_MS), Arg.threadName(holder)),
         )
+    }
+
+    /** Who is entering the connect lock, as the two lines above name it: a closed set, never a caller's text. */
+    private enum class ConnectEntry(private val word: SetupLines) {
+        ENSURE_CONNECTED(SetupLines.CONNECT_WHAT_ENSURE),
+        WD_CONNECT(SetupLines.CONNECT_WHAT_WD),
+        FORCE_RECONNECT(SetupLines.CONNECT_WHAT_FORCE),
+        ;
+
+        fun arg(): Arg = Arg.line(SafeLine.of(word))
     }
 
     /**
@@ -165,7 +176,7 @@ object AdbShell {
      * @return true if already connected or newly connected successfully; false on failure.
      */
     fun ensureConnected(context: Context): Boolean =
-        connectLock.withLockOrElse(onBusy = { logConnectBusy("ensureConnected", it); false }, onStopped = { logConnectStopped("ensureConnected"); false }) {
+        connectLock.withLockOrElse(onBusy = { logConnectBusy(ConnectEntry.ENSURE_CONNECTED, it); false }, onStopped = { logConnectStopped(ConnectEntry.ENSURE_CONNECTED); false }) {
             ensureConnectedLocked(context)
         }
 
@@ -208,14 +219,14 @@ object AdbShell {
                     // restarts it. A stopped reading alone is normal mid-restart (a USB change); only one that
                     // persists ends the wait, and the revival decision comes next (GH89-4, C65, M1).
                     if (!ok && adbdPersistentlyStopped()) {
-                        AppLogger.i(TAG, "Loopback armed but adbd has read stopped for over ${StoppedAdbdWaits.GIVE_UP_AFTER_MS}ms: not waiting the rest of ${LOOPBACK_SELFHEAL_MS}ms for a listener that cannot return; the revival decision comes next")
+                        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_GAVE_UP, Arg.ms(StoppedAdbdWaits.GIVE_UP_AFTER_MS), Arg.ms(LOOPBACK_SELFHEAL_MS)))
                         gaveUp = true
                         break
                     }
                 }
                 val waited = SystemClock.elapsedRealtime() - startedAt
-                if (ok) AppLogger.i(TAG, "Loopback self-healed after ${waited}ms (adbd restart) — no WD needed")
-                else if (!gaveUp) AppLogger.i(TAG, "Loopback did not come back within ${waited}ms")
+                if (ok) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_SELF_HEALED, Arg.ms(waited)))
+                else if (!gaveUp) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_NOT_BACK, Arg.ms(waited)))
             }
             // Last, a tcp listener the ROM itself opened (persist.adb.tcp.port, listen_addrs, 5555), leaving out
             // the ports connectLoopback was just refused on. Free when there is none: see [connectAlreadyOpenPort].
@@ -282,8 +293,8 @@ object AdbShell {
             probe = { AdbWireProbe.probe(LOOPBACK_HOST, it, OPEN_PORT_CONNECT_TIMEOUT_MS, OPEN_PORT_READ_TIMEOUT_MS) },
             connect = { port ->
                 connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_OPEN, Arg.port(port))) { mgr.connect(LOOPBACK_HOST, port) }.also { ok ->
-                    if (ok) AppLogger.i(TAG, "Connected over adbd's already-open tcp port :$port (no Wi-Fi or Wireless debugging needed)")
-                    else AppLogger.i(TAG, "adbd answers on tcp :$port but the connect did not complete (key refused, or adbd restarting)")
+                    if (ok) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.OPEN_PORT_CONNECTED, Arg.port(port)))
+                    else SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.OPEN_PORT_NOT_COMPLETED, Arg.port(port)))
                 }
             },
         )
@@ -291,12 +302,12 @@ object AdbShell {
             OpenAdbPortScan.Outcome.CONNECTED -> openPortGate.recordHit()
             OpenAdbPortScan.Outcome.ALREADY_CONNECTED -> Unit
             OpenAdbPortScan.Outcome.BUDGET_SPENT ->
-                AppLogger.i(TAG, "Already-open adb tcp probe ran out of its ${OPEN_PORT_PROBE_BUDGET_MS}ms budget ($ports)")
+                SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.OPEN_PORT_BUDGET, Arg.ms(OPEN_PORT_PROBE_BUDGET_MS), Arg.list(ports.map { Arg.port(it) }, ListSep.COMMA)))
             // Not cached: an adb answer with a failed connect is usually adbd mid-restart; the next connect asks again.
             OpenAdbPortScan.Outcome.ADB_ANSWERED_NOT_CONNECTED -> Unit
             OpenAdbPortScan.Outcome.NOTHING_ANSWERED -> {
                 openPortGate.recordMiss(candidates, SystemClock.elapsedRealtime())
-                AppLogger.d(TAG, "No already-open adb tcp port answered ($ports); not asking again for 10 min or until adbd's tcp ports change")
+                SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.OPEN_PORT_NONE, Arg.list(ports.map { Arg.port(it) }, ListSep.COMMA)))
             }
         }
         return outcome == OpenAdbPortScan.Outcome.CONNECTED || outcome == OpenAdbPortScan.Outcome.ALREADY_CONNECTED
@@ -668,7 +679,7 @@ object AdbShell {
                 cycleReadBack = cycle.readBackLine
                 cycleEnabledOk = cycle.enabledOk
                 if (!cycleEnabledOk) {
-                    AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on after $reason; adbd stays stopped")
+                    SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CYCLE_NOT_BACK_ON_AFTER, cause))
                 }
             }
         }
@@ -789,7 +800,7 @@ object AdbShell {
         // Cleared only when the switch reads on AND the user is the one who switched that on: another tool's or an unknown on never moves the wish (BabApps #434).
         if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), WirelessDebuggingReading.state(context) == WdState.ON && WdLedger.of(context).onOwner == WdActor.USER)) {
             AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
-            AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.STALE_USER_OFF_CLEARED))
         }
         val off = cycleOffWrite(context)
         if (!off.proceed) return WdCycle(false, off.line, TraceText.readBack(null), false)
@@ -801,7 +812,7 @@ object AdbShell {
         val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = AdbSettingsWriter.LiftWhy.ON_HALF_PUTS_BACK_OUR_OWN_OFF) {
             asOwnCycle { enableWirelessDebugging(context) }
         }
-        if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")
+        if (!enabledOk) SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CYCLE_NOT_BACK_ON))
         // enableWirelessDebugging records the switch as ours; it was not necessarily.
         AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
         return WdCycle(true, off.line, readBack, enabledOk)
@@ -839,7 +850,7 @@ object AdbShell {
                 CycleOff(false, SafeLine.of(AdbLines.CY_ALREADY_OFF, AdbWords.trail(result.trail)))
             }
             WriteOutcome.FAILED -> {
-                AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${result.trail}")
+                SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CYCLE_OFF_FAILED, AdbWords.trail(result.trail)))
                 CycleOff(true, SafeLine.of(AdbLines.CY_WRITE_FAILED, AdbWords.trail(result.trail)))
             }
         }
@@ -918,8 +929,8 @@ object AdbShell {
 
     internal fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(
-            onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY },
-            onStopped = { logConnectStopped("Wireless-debugging connect"); BaseConnect.CONNECT_LOCK_BUSY },
+            onBusy = { logConnectBusy(ConnectEntry.WD_CONNECT, it); BaseConnect.CONNECT_LOCK_BUSY },
+            onStopped = { logConnectStopped(ConnectEntry.WD_CONNECT); BaseConnect.CONNECT_LOCK_BUSY },
         ) {
             connectViaWirelessDebuggingLocked(context)
         }.also { noteBaseConnect(context, it) }
@@ -958,7 +969,7 @@ object AdbShell {
                 )
                 return BaseConnect.NEEDS_WIRELESS_DEBUGGING
             }
-            AppLogger.i(TAG, "Re-enabled Wireless debugging; waiting for adbd to advertise…")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WD_REENABLED))
             Thread.sleep(WD_START_WAIT_MS)
             // Read our own write back. AOSP's AdbDebuggingManager puts adb_wifi_enabled back to 0 when it
             // will not run Wireless debugging — no Wi-Fi, or a network the user has not trusted, where it
@@ -968,7 +979,7 @@ object AdbShell {
             // Through the shell where the app's read is redacted: a hidden 0 after our own ON is not Android putting it back off.
             val readBack = WirelessDebuggingReading.stateWithRetry(context, attempts = 2, pauseMs = 500)
             if (readBack == WdState.OFF) {
-                AppLogger.w(TAG, "Android switched Wireless debugging back off after we turned it on (untrusted network or no Wi-Fi)")
+                SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WD_SWITCHED_BACK_OFF))
                 noteWirelessDebuggingRefused()
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
@@ -1060,7 +1071,7 @@ object AdbShell {
                     totalBudgetMs = connectBudgetMs,
                     now = { SystemClock.elapsedRealtime() },
                     connect = { h, budget ->
-                        AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
+                        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WD_TRYING_HOST, Arg.host(h), Arg.port(found.port), Arg.ms(budget)))
                         connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_WD_HOST, Arg.host(h), Arg.port(found.port)), budgetMs = budget) { mgr.connect(h, found.port) }
                     },
                     // The cause is the one connectBounded just recorded for the attempt a "did not complete" line is about.
@@ -1102,9 +1113,9 @@ object AdbShell {
      * @return true if a live connection is up after the reconnect attempt.
      */
     fun forceReconnect(context: Context): Boolean =
-        connectLock.withLockOrElse(onBusy = { logConnectBusy("forceReconnect", it); false }, onStopped = { logConnectStopped("forceReconnect"); false }) {
+        connectLock.withLockOrElse(onBusy = { logConnectBusy(ConnectEntry.FORCE_RECONNECT, it); false }, onStopped = { logConnectStopped(ConnectEntry.FORCE_RECONNECT); false }) {
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
-                .onFailure { AppLogger.d(TAG, "forceReconnect disconnect ignored: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.FORCE_DISCONNECT_IGNORED, Arg.failure(it))) }
             ensureConnected(context)
         }
 
@@ -1132,12 +1143,12 @@ object AdbShell {
         // back within seconds; this bound is for whatever else might still hold it.
         val worker = Thread {
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
-                .onFailure { AppLogger.d(TAG, "dropConnection ignored: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DROP_IGNORED, Arg.failure(it))) }
         }.apply { isDaemon = true; name = "cv-adb-drop" }
         worker.start()
         runCatching { worker.join(DROP_BUDGET_MS) }
         if (worker.isAlive) {
-            AppLogger.w(TAG, "Dropping the ADB connection is still blocked after ${DROP_BUDGET_MS}ms; leaving it to finish on its own")
+            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DROP_STILL_BLOCKED, Arg.ms(DROP_BUDGET_MS)))
         }
     }
 
@@ -1169,12 +1180,12 @@ object AdbShell {
         while (System.currentTimeMillis() < deadline) {
             probes++
             if (probeShellOnce(context)) {
-                if (probes > 1) AppLogger.i(TAG, "Loopback shell became ready after $probes probes")
+                if (probes > 1) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_SHELL_READY, Arg.count(probes)))
                 return true
             }
             Thread.sleep(SHELL_PROBE_INTERVAL_MS)
         }
-        AppLogger.w(TAG, "Loopback shell not ready within ${timeoutMs}ms ($probes probes) — adbd still restarting?")
+        SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_SHELL_NOT_READY, Arg.ms(timeoutMs), Arg.count(probes)))
         return false
     }
 
@@ -1251,8 +1262,10 @@ object AdbShell {
         // than re-arming ours: re-arming restarts adbd and stops that app, and its watchdog moves adbd back.
         for (port in LoopbackPorts.candidates(ourPort, adbdTcpPort())) {
             if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port))) { mgr.connect("127.0.0.1", port) }) {
-                val whose = if (port == ourPort) "" else ", armed by another app, used as it is"
-                AppLogger.i(TAG, "Connected over loopback tcpip :$port (works off-WiFi$whose)")
+                SetupLog.i(
+                    SetupTag.ADB_SHELL,
+                    SafeLine.of(if (port == ourPort) SetupLines.LOOPBACK_CONNECTED else SetupLines.LOOPBACK_CONNECTED_OTHER_APP, Arg.port(port)),
+                )
                 return true
             }
         }
@@ -1289,13 +1302,13 @@ object AdbShell {
         val thrown = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         val worker = Thread {
             runCatching { ok.set(connect()) }
-                .onFailure { thrown.set(it); AppLogger.d(TAG, "$what unavailable (unarmed/refused): ${FailureText.describe(it)}"); onFailure(it) }
+                .onFailure { thrown.set(it); SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CONNECT_UNAVAILABLE, Arg.line(what), Arg.failure(it))); onFailure(it) }
         }.apply { isDaemon = true; name = "cv-adb-connect" }
         worker.start()
         runCatching { worker.join(budgetMs) }
         if (worker.isAlive) {
             lastConnectFailure = SafeLine.of(AdbLines.CN_NO_REPLY, Arg.ms(budgetMs))
-            AppLogger.w(TAG, "$what did not complete the ADB handshake within ${budgetMs}ms (adbd restarting?) — abandoning this attempt")
+            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CONNECT_NO_HANDSHAKE, Arg.line(what), Arg.ms(budgetMs)))
             if (connectTraceGate.admit("connect-timeout:$what")) runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.CN_TIMEOUT_EVENT, Arg.line(what), Arg.line(lastConnectFailure))) }
             worker.interrupt() // the handshake waits interruptibly; out of it, the thread frees libadb's lock
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
@@ -1351,7 +1364,7 @@ object AdbShell {
 
     private fun armLoopbackLocked(context: Context): LoopbackArm = heavyAdbLock.withLockBlocking("arming the loopback listener") {
         if (connectLoopback(context)) {
-            AppLogger.i(TAG, "Loopback already armed & reachable — nothing to do")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_ALREADY_ARMED))
             return@withLockBlocking LoopbackArm.ARMED
         }
         // Need a base connection to arm through — bootstrap via Wireless Debugging directly (NOT
@@ -1359,7 +1372,7 @@ object AdbShell {
         // one deliberate, transient WD use in offline mode; applyWdPolicy turns WD back off once armed.
         val base = connectViaWirelessDebuggingWithReason(context)
         if (base != BaseConnect.CONNECTED) {
-            AppLogger.i(TAG, "Cannot arm loopback — no base connection ($base)")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CANNOT_ARM, Arg.code(base)))
             return@withLockBlocking when (base) {
                 BaseConnect.NEEDS_WIRELESS_DEBUGGING -> LoopbackArm.NEEDS_WIRELESS_DEBUGGING
                 BaseConnect.NO_WIFI -> LoopbackArm.NO_WIFI
@@ -1385,7 +1398,7 @@ object AdbShell {
 
         val port = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
-        AppLogger.i(TAG, "Arming loopback tcpip on :$port (adbd will restart)…")
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARMING_TCPIP, Arg.port(port)))
         // The restart below kills any Shizuku server on the phone (measured on the OP9: adbd 7921 → 15968,
         // Shizuku gone and never restarted). It still goes ahead — a missed call cannot be recovered and a
         // Shizuku server can be started again — but the user is told which of their apps it cost. The
@@ -1399,7 +1412,7 @@ object AdbShell {
             armFireThread(mgr, port)
 
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
-            runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-arm disconnect ignored: ${FailureText.describe(it)}") }
+            runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_ARM_DISCONNECT_IGNORED, Arg.failure(it))) }
             Thread.sleep(POST_DISCONNECT_WAIT_MS)
         }
 
@@ -1419,7 +1432,7 @@ object AdbShell {
             connect = { connectLoopback(context) },
         )
         val waitedMs = SystemClock.elapsedRealtime() - startedAt
-        AppLogger.i(TAG, "Loopback arm result on :$port = $armed (listener took ${waitedMs}ms)")
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_RESULT, Arg.port(port), Arg.flag(armed), Arg.ms(waitedMs)))
         if (armed) LoopbackArm.ARMED else LoopbackArm.PORT_DID_NOT_COME_UP
     }
 
@@ -1431,11 +1444,11 @@ object AdbShell {
     private fun armFireThread(mgr: AdbConnectionManager, port: Int) {
         val t = Thread {
             runCatching { mgr.openStream("tcpip:$port").close() }
-                .onFailure { AppLogger.d(TAG, "arm open/close ended: ${FailureText.describe(it)} (adbd restarting — expected)") }
+                .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_OPEN_ENDED, Arg.failure(it))) }
         }.apply { isDaemon = true; name = "cv-arm-tcpip" }
         t.start()
         t.join(ARM_FIRE_CAP_MS)
-        if (t.isAlive) AppLogger.d(TAG, "arm open did not return within ${ARM_FIRE_CAP_MS}ms; proceeding (request already sent)")
+        if (t.isAlive) SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_OPEN_TIMEOUT, Arg.ms(ARM_FIRE_CAP_MS)))
     }
 
     /**
@@ -1449,39 +1462,40 @@ object AdbShell {
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
         if (LoopbackPorts.isListening(adbdTcpPort()) && !isOwnLoopbackArmed(context)) {
-            AppLogger.i(TAG, "disarmLoopback: adbd's tcp listener was armed by another app; leaving it")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_OTHER_APP))
             return@withLockBlocking true
         }
         // Nothing is listening: `usb:` would restart adbd for no reason, and that stops a running Shizuku (C35).
         if (!LoopbackPorts.isListening(adbdTcpPort())) {
-            AppLogger.i(TAG, "disarmLoopback: adbd has no tcp listener; nothing to close, adbd left alone")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NO_LISTENER))
             return@withLockBlocking true
         }
         val mgr = AdbConnectionManager.getInstance(context)
         if (!mgr.isConnected && !ensureConnected(context)) {
-            AppLogger.i(TAG, "disarmLoopback: no connection to send usb: (port closes on next reboot)")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NO_CONNECTION))
             return@withLockBlocking false
         }
         // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
         // while this waited for the connection must not lose its recorder (audit #15).
         mayProceed()?.let { why ->
-            AppLogger.i(TAG, "disarmLoopback: not closing the listener: $why")
-            runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, Arg.skeleton(why))) }
+            val whyArg = Arg.skeleton(why)
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NOT_CLOSING, whyArg))
+            runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, whyArg)) }
             return@withLockBlocking false
         }
-        AppLogger.i(TAG, "Disarming loopback tcpip (reverting adbd to usb mode)…")
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARMING))
         // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
         // same way. Turning off-Wi-Fi recording OFF has no warning dialog, so this one is always told after.
         AdbdChurnNotice.around(context, "closing the off-Wi-Fi listener") {
             markOwnAdbdRestart()
             val t = Thread {
                 runCatching { mgr.openStream("usb:").close() }
-                    .onFailure { AppLogger.d(TAG, "usb: revert ended: ${FailureText.describe(it)} (adbd restarting — expected)") }
+                    .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.USB_REVERT_ENDED, Arg.failure(it))) }
             }.apply { isDaemon = true; name = "cv-disarm-tcpip" }
             t.start()
             t.join(ARM_FIRE_CAP_MS)
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
-            runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-disarm disconnect ignored: ${FailureText.describe(it)}") }
+            runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_DISARM_DISCONNECT_IGNORED, Arg.failure(it))) }
         }
         true
     }
@@ -1553,7 +1567,7 @@ object AdbShell {
             WirelessDebuggingEnable.WRITE -> Unit
         }
         if (borrowing) {
-            AppLogger.i(TAG, "Borrowing Wireless debugging to re-arm the off-Wi-Fi listener; it goes back off straight after")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.BORROWING_WD))
         }
         markOwnWirelessDebuggingWrite(1)
         // Approved through the recorder, Android switches it on without asking about the network. Otherwise
@@ -1592,7 +1606,7 @@ object AdbShell {
         if (AutoBlocker.isBlocking(context)) return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking; nothing written")
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
         if (!result.written && !result.alreadySet) {
-            AppLogger.w(TAG, "Could not switch Wireless debugging on: ${result.outcome} (${result.trail})")
+            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WD_ON_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
             if (result.outcome == WriteOutcome.BLOCKED) askUserAfterBlockedEnable(context)
         }
         return result
@@ -1603,7 +1617,7 @@ object AdbShell {
         when (WirelessDebuggingReading.state(context)) {
             WdState.OFF -> AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.SWITCH_ON)
             WdState.UNKNOWN, WdState.NO_INFO -> AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CHECK)
-            WdState.ON -> AppLogger.i(TAG, "Wireless debugging reads on through the shell; not asking the user to switch it on")
+            WdState.ON -> SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WD_READS_ON_SHELL))
         }
     }
 
@@ -1663,7 +1677,7 @@ object AdbShell {
         val borrowing = mayBorrowWirelessDebugging(context)
         val gate = enableGate(context, prefs, borrowing)
         if (gate != WirelessDebuggingEnable.WRITE) {
-            AppLogger.d(TAG, "New Wi-Fi: not approving it ($gate)")
+            SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WIFI_NOT_APPROVING, Arg.code(gate)))
             decision(context, "wifi-approve", "skip:$gate", SafeLine.of(AdbLines.EG_WIFI_SKIP, Arg.code(gate)))
             return false
         }
@@ -1858,7 +1872,7 @@ object AdbShell {
         markOwnWirelessDebuggingWritePending(1)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1", WritePlan.RESTORE_OWN_OFF)
         if (result.written) confirmOwnWirelessDebuggingWrite(1) else unmarkOwnWirelessDebuggingWrite(1)
-        if (!result.written && !result.alreadySet) AppLogger.w(TAG, "Join toggle: the app's own write of adb_wifi_enabled=1 did not work: ${result.outcome} (${result.trail})")
+        if (!result.written && !result.alreadySet) SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.JOIN_WRITE_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
         return result
     }
 
@@ -2063,10 +2077,14 @@ object AdbShell {
         ) return false
         val alwaysAllow = NetworkApprovalPolicy.alwaysAllow(prefs.isWdDisableWhenIdle())
         val answer = runCatching { recorder?.approveWirelessDebuggingNetwork(alwaysAllow) }
-            .onFailure { AppLogger.w(TAG, "Recorder could not approve the Wi-Fi: ${FailureChain.describe(it)}") }
+            .onFailure { SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.RECORDER_APPROVE_FAILED, Arg.failure(it))) }
             .getOrNull()
         val approved = NetworkApprovalPolicy.approved(answer)
-        AppLogger.i(TAG, "Approving this Wi-Fi for Wireless debugging (alwaysAllow=$alwaysAllow): $answer")
+        SetupLog.i(
+            SetupTag.ADB_SHELL,
+            if (answer == null) SafeLine.of(SetupLines.APPROVING_WIFI_NO_ANSWER, Arg.flag(alwaysAllow))
+            else SafeLine.of(SetupLines.APPROVING_WIFI, Arg.flag(alwaysAllow), AdbWords.named<com.baba.callvault.server.NetworkApproval>(answer)),
+        )
         return approved
     }
 
@@ -2246,7 +2264,7 @@ object AdbShell {
         }
         if (!result.written) {
             if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite(0)
-            AppLogger.w(TAG, "Failed to disable Wireless debugging: ${result.outcome} (${result.trail})")
+            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISABLE_WD_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
             decision(context, "disable", "FAILED|${result.outcome}", SafeLine.of(AdbLines.EG_DIS_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
             return false
         }
@@ -2289,7 +2307,7 @@ object AdbShell {
             return block()
         } finally {
             val last = WirelessDebuggingLease.release()
-            AppLogger.d(TAG, "ADB user done: $reason (last=$last)")
+            SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ADB_USER_DONE, AdbWords.cause(reason), Arg.flag(last)))
             if (last) releaseWirelessDebugging(context, reason)
         }
     }
@@ -2376,12 +2394,12 @@ object AdbShell {
                 val s = openShell(context, "pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS")
                 streamRef.set(s)
                 s.use { ShellOutputRead.readInto(it.openInputStream(), sink) }
-            }.onFailure { AppLogger.w(TAG, "Self-grant of WRITE_SECURE_SETTINGS failed: ${FailureText.describe(it)}") }
+            }.onFailure { SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_FAILED, Arg.failure(it))) }
         }.apply { isDaemon = true; name = "cv-grant-read" }
         t.start()
         t.join(GRANT_READ_CAP_MS)
         if (t.isAlive) {
-            AppLogger.w(TAG, "Self-grant of WRITE_SECURE_SETTINGS: no end of output after ${GRANT_READ_CAP_MS}ms; going on with what arrived")
+            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_NO_END, Arg.ms(GRANT_READ_CAP_MS)))
             runCatching { streamRef.get()?.close() }
             t.interrupt()
         }
@@ -2404,11 +2422,11 @@ object AdbShell {
         runCatching { AppPreferences(context).setShellGrantState(state.name) }
         when (state) {
             ShellGrantGate.ShellGrantState.ALLOWED ->
-                AppLogger.i(TAG, "Self-granted WRITE_SECURE_SETTINGS via ADB shell")
+                SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANTED))
             ShellGrantGate.ShellGrantState.BLOCKED ->
-                AppLogger.w(TAG, "This phone refuses grants from the shell (${oemGate(context)}) — the user must switch its Developer-options restriction off: ${output.trim().take(200)}")
+                SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_BLOCKED, Arg.code(oemGate(context)), Arg.skeleton(output.trim().take(200))))
             ShellGrantGate.ShellGrantState.UNKNOWN ->
-                AppLogger.w(TAG, "Self-grant of WRITE_SECURE_SETTINGS did not land and said nothing: ${output.trim().take(200)}")
+                SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_SAID_NOTHING, Arg.skeleton(output.trim().take(200))))
         }
     }
 
@@ -2450,16 +2468,16 @@ object AdbShell {
         // Heal only over an already-live transport — never toggle WD here (adbd restart risks the daemon).
         val transportUp = WirelessDebuggingReading.state(context) == WdState.ON || (offline && isLoopbackArmed(context))
         if (!transportUp) {
-            AppLogger.i(TAG, "WRITE_SECURE_SETTINGS missing but no non-churning transport up; leaving for user WD toggle")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.HEAL_NO_TRANSPORT))
             return false
         }
-        AppLogger.i(TAG, "WRITE_SECURE_SETTINGS missing; healing over live transport (WD/loopback already up)")
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.HEAL_OVER_LIVE))
         ensureConnected(context)   // connects without a WD write and self-grants via grantSecureSettingsIfNeeded
         val healed = hasWriteSecureSettings(context)
         if (healed) {
-            AppLogger.i(TAG, "WRITE_SECURE_SETTINGS re-granted via live transport (no adbd churn)")
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.HEAL_OK))
         } else {
-            AppLogger.w(TAG, "WRITE_SECURE_SETTINGS heal did NOT land (ADB connect/grant failed); recording still works while the daemon is warm")
+            SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.HEAL_FAILED))
         }
         return healed
     }

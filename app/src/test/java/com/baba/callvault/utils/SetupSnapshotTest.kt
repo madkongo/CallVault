@@ -8,6 +8,11 @@
 
 package com.baba.callvault.utils
 
+import com.baba.callvault.data.PrivilegedMode
+import com.baba.callvault.integrations.adb.WifiState
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,44 +22,49 @@ import org.junit.Test
 class SetupSnapshotTest {
 
     private fun facts(screen: String = "Permissions") = SetupSnapshot.Facts(
-        screen = screen, mode = "STANDALONE", wirelessDebuggingRaw = "-1", wifi = "CONNECTED",
-        romDisplay = "DP11.261030.003", romId = "DP11.261030.003", android = "Android 17 (API 37)",
-        shizukuInstalled = "true", shizukuRunning = "false", shizukuPermission = "false", recorderConnected = "false",
+        screen = SetupSnapshot.screenWord(screen), mode = Arg.code(PrivilegedMode.STANDALONE), wirelessDebuggingRaw = Arg.status(-1),
+        wifi = Arg.code(WifiState.CONNECTED), romDisplay = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), romId = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), android = Arg.count(37),
+        shizukuInstalled = Arg.flag(true), shizukuRunning = Arg.flag(false), shizukuPermission = Arg.flag(false), recorderConnected = Arg.flag(false),
     )
 
     @Test
     fun the_line_carries_every_fact_the_reviewer_asked_for() {
-        val line = SetupSnapshot.format(facts())
+        val line = SetupSnapshot.format(facts()).render()
         listOf(
             "Setup screen shown: Permissions", "mode=STANDALONE", "adb_wifi_enabled=-1", "wifi=CONNECTED",
-            "rom=DP11.261030.003 (DP11.261030.003)", "Android 17 (API 37)",
+            "rom=? (?) Android API 37",
             "shizuku: installed=true running=false permission=false", "recorder connected=false",
         ).forEach { assertTrue("missing '$it' in: $line", line.contains(it)) }
     }
 
     @Test
-    fun the_rom_build_survives_the_log_redactor_that_would_read_it_as_a_phone_number() {
-        // Seen on the emulator: the unprotected build id came out as [PHONE_REDACTED].
-        val rawId = "DP11.261030.003"
-        assertTrue(LogRedaction.redact("rom=$rawId", "salt").contains("PHONE_REDACTED"))
-        val safe = SetupSnapshot.safeBuild(rawId)
+    fun the_typed_line_keeps_the_old_text_except_for_the_android_release_the_report_header_prints() {
+        // BabApps #484 SJ1 r1b: the old line had `rom=<display> (<id>) Android <release> (API <n>)`; the ROM is back (Arg.romDisplay / Arg.romBuild),
+        // the release is `Android API <n>` (the report header prints the release).
+        assertEquals(
+            "Setup screen shown: Permissions | mode=STANDALONE | adb_wifi_enabled=-1 (-1 = key absent) | wifi=CONNECTED | rom=? (?) Android API 37 | " +
+                "shizuku: installed=true running=false permission=false | recorder connected=false",
+            SetupSnapshot.format(facts()).render(),
+        )
+    }
+
+    @Test
+    fun a_fact_that_could_not_be_read_prints_a_question_mark_and_hides_nothing_else() {
         val line = SetupSnapshot.format(
             SetupSnapshot.Facts(
-                "Permissions", "STANDALONE", "-1", "CONNECTED", safe, safe, "Android 17 (API 37)",
-                "true", "false", "false", "false",
-            )
-        )
-        val redacted = LogRedaction.redact(line, "salt")
-        assertTrue(redacted, redacted.contains("rom=DP11:261030:003 (DP11:261030:003)"))
-        // The same through the G12-B0 redactor that AppLogger now writes with.
-        val cleaned = Redaction.clean(line, Redaction.Target.EXPORT, "salt")
-        assertTrue(cleaned, cleaned.contains("rom=DP11:261030:003 (DP11:261030:003)"))
+                screen = SetupSnapshot.screenWord("Wizard"), mode = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), wirelessDebuggingRaw = Arg.status(0),
+                wifi = Arg.code(WifiState.NOT_CONNECTED), romDisplay = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), romId = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), android = Arg.count(34),
+                shizukuInstalled = Arg.flag(false), shizukuRunning = Arg.flag(false), shizukuPermission = Arg.flag(false), recorderConnected = Arg.flag(true),
+            ),
+        ).render()
+        assertTrue(line, line.startsWith("Setup screen shown: Wizard | mode=? | adb_wifi_enabled=0"))
+        assertTrue(line, line.contains("wifi=NOT_CONNECTED") && line.endsWith("recorder connected=true"))
     }
 
     @Test
     fun each_setup_screen_is_named() {
         listOf("Disclaimer", "Permissions", "Wizard").forEach {
-            assertTrue(SetupSnapshot.format(facts(it)).startsWith("Setup screen shown: $it |"))
+            assertTrue(SetupSnapshot.format(facts(it)).render().startsWith("Setup screen shown: $it |"))
         }
     }
 
