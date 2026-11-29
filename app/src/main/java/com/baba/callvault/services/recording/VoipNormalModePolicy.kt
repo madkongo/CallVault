@@ -298,7 +298,7 @@ object VoipNormalModePolicy {
 
     /**
      * [describe] as a typed line. The players' usage/content type and the recordings' source come from the host's dump (framework
-     * constants), so they are skeletons; the packages are [Arg.pkg] (a known calling app by name, any other one as a salted key).
+     * constants), so they are read through the closed tables of [RecorderTextNames] (`UNRECOGNISED` for a name not in them); the packages are [Arg.pkg] (a known calling app by name, any other one as a salted key).
      */
     fun ownersLine(owners: Owners, playerPackages: Set<String>, recorderPackages: Set<String>): SafeLine {
         val matched = (playerPackages intersect recorderPackages intersect NORMAL_MODE_CALL_APPS)
@@ -306,9 +306,9 @@ object VoipNormalModePolicy {
         val allow = if (matched.isEmpty()) SafeLine.of(VoipLines.OWNERS_NO_MATCH) else SafeLine.of(VoipLines.OWNERS_MATCH, pkgs(matched))
         return SafeLine.of(
             VoipLines.OWNERS_LINE,
-            Arg.list(owners.players.map { Arg.skeleton("${it.usage.removePrefix("USAGE_")}/${it.contentType.removePrefix("CONTENT_TYPE_")}") }, ListSep.COMMA_TIGHT),
+            Arg.list(owners.players.map { Arg.line(SafeLine.of(VoipLines.RT_OWN_PLAYER, Arg.code(RecorderTextNames.usage(it.usage)), Arg.code(RecorderTextNames.content(it.contentType)))) }, ListSep.COMMA_TIGHT),
             pkgs(playerPackages),
-            Arg.list(owners.recorders.map { Arg.skeleton(it.source) }, ListSep.COMMA_TIGHT),
+            Arg.list(owners.recorders.map { Arg.code(RecorderTextNames.source(it.source)) }, ListSep.COMMA_TIGHT),
             pkgs(recorderPackages),
             Arg.line(allow),
         )

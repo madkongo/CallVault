@@ -64,15 +64,11 @@ object RouteRead {
         line == UNSUPPORTED -> CallWords.word(CallLines.ROUTE_SCRCPY_UNSUPPORTED)
         line.startsWith(FAILED_HEAD) -> {
             val cls = line.removePrefix(FAILED_HEAD).substringBefore(':').substringBefore(')').trim()
-            val known = ReportedFailureClasses.resolve(cls)
-            Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, if (known != null) Arg.cls(known) else unknownClass()))
+            Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, ReportedFailureClasses.arg(cls)))
         }
         else -> CallWords.word(CallLines.ROUTE_UNRECOGNISED)
     }
 
-    /** A class the table lacks: no name, a count of how many were seen, so a new reported class is noticed. */
-    private fun unknownClass(): Arg =
-        Arg.line(SafeLine.of(CallLines.ROUTE_UNKNOWN_CLASS, Arg.count(ReportedFailureClasses.noteUnknown())))
 
     private fun one(line: String): String = when {
         line == DIRECT -> "direct"

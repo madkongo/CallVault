@@ -98,6 +98,9 @@ enum class ListSep(val text: String) {
     COMMA_TIGHT(","),
     SEMICOLON_TIGHT(";"),
     MIDDOT(" · "),
+
+    /** One item per line: a recorder answer that spans lines (the capture health), logged as it was written. */
+    NEWLINE("\n"),
 }
 
 /**

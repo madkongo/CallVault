@@ -53,6 +53,7 @@ import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 import com.baba.callvault.utils.safelog.templates.VoipLines
 import kotlinx.coroutines.isActive
 import com.baba.callvault.system.storage.SafHelper
@@ -201,6 +202,9 @@ object VoipRecordingCoordinator {
     /** True while an orphan check for a start runs off the main thread; a repeat start signal waits for it. */
     @Volatile private var orphanCheckInFlight = false
 
+    /** The typed start failure the recorder sent with this call's capture health (a trusted recorder only); null otherwise. */
+    @Volatile private var startFailureLine: SafeLine? = null
+
     /** Counts call ends, so a start continued after an orphan check knows whether its call already ended. */
     @Volatile private var callEnds = 0
 
@@ -295,7 +299,6 @@ object VoipRecordingCoordinator {
      *   list, as it does for phone calls, and the per-app exclusion (N2-008); the identity job never discards it.
      * @param start the worker's decision; null only for a start that has no identity read (UNKNOWN: recorded, unnamed).
      */
-    @Synchronized
     internal fun onCallStarted(
         context: Context,
         manual: Boolean = false,
@@ -303,6 +306,25 @@ object VoipRecordingCoordinator {
         orphanSettled: Boolean = false,
         callDetectedAt: Long? = null,
         start: StartRequest? = null,
+    ): StartResult {
+        // The recorder start's own words are only collected under the start lock; they are parsed and logged after it (review M2).
+        val recorderWords = ArrayList<String>(2)
+        try {
+            return onCallStartedLocked(context, manual, viaNormalMode, orphanSettled, callDetectedAt, start, recorderWords)
+        } finally {
+            recorderWords.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, RecorderStartText.journal(it))) }
+        }
+    }
+
+    @Synchronized
+    private fun onCallStartedLocked(
+        context: Context,
+        manual: Boolean,
+        viaNormalMode: Boolean,
+        orphanSettled: Boolean,
+        callDetectedAt: Long?,
+        start: StartRequest?,
+        recorderWords: MutableList<String>,
     ): StartResult {
         if (recording) return StartResult.NOT_STARTED
         if (orphanCheckInFlight) return StartResult.NOT_STARTED
@@ -435,8 +457,8 @@ object VoipRecordingCoordinator {
         val started = runCatching {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
-                // The recorder start's own words (journal off, the API level read): foreign text, so a skeleton.
-                CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, Arg.skeleton(it)))
+                // The recorder start's own words (journal off, the API level read): kept as they are and typed after the lock.
+                recorderWords.add(it)
             }
         }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)
 
@@ -1327,10 +1349,13 @@ object VoipRecordingCoordinator {
         // when the normal way failed (vivo's constructor crash, the rebuild, a shell Application) goes to the
         // always-on log for every app call, recorded, failed or discarded. Nothing when every record was built
         // normally, or from an older recorder.
-        val diagnostics = runCatching { recorder?.let { com.baba.callvault.server.RecorderDiagnostics.read(it, context.applicationInfo?.sourceDir)?.plain } }
+        val diagnosticsRead = runCatching { recorder?.let { com.baba.callvault.server.RecorderDiagnostics.read(it, context.applicationInfo?.sourceDir) } }
             .onFailure { AppLogger.w(TAG, "Could not read the app-call capture health: ${it.message}") }
             .getOrNull()
-        CaptureRecoveryLog.split(diagnostics).second?.let { CallEndLog.record(context, SafeLine.of(VoipLines.CO_CAPTURE_RECOVERY, Arg.skeleton(it))) }
+        val diagnostics = diagnosticsRead?.plain
+        // The typed start failure of a trusted recorder (its SafeWire field), kept for the "capture did not start" line below.
+        startFailureLine = diagnosticsRead?.lines?.firstOrNull { it.template == RecorderLines.VOIP_START_FAILED }
+        CaptureRecoveryLog.split(diagnostics).second?.let { CallEndLog.record(context, SafeLine.of(VoipLines.CO_CAPTURE_RECOVERY, RecorderRecoveryText.summary(it))) }
         // #278 (G12-A1 round 2 L1): the app call's route, from the recorder's own answer (an app-call capture writes no path line
         // today, so this reads "not reported"; no answer reads "unknown").
         CallEndLog.record(context, SafeLine.of(VoipLines.CO_ROUTE, RouteRead.arg(diagnostics)))
@@ -1475,7 +1500,7 @@ object VoipRecordingCoordinator {
                 AppLogger.i(TAG, "App-call capture health: $it")
                 // A normal-mode call is new and unproven: its capture health, with the first-second peaks of
                 // both sides, also goes to the always-on file.
-                if (c.wasNormalMode) CallEndLog.record(context, SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, Arg.skeleton(it)))
+                if (c.wasNormalMode) CallEndLog.record(context, SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, RecorderHealthText.health(it)))
             }
         val wasNormalMode = c.wasNormalMode
         val answerWaitedOnNormalMode = c.answerWaitedOnNormalMode
@@ -1484,7 +1509,7 @@ object VoipRecordingCoordinator {
         // also tells the user, in the specific words below.
         val micContention = MicYield.evidenceIn(captureHealth)
         if (micContention != null) {
-            CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_CONTENTION, Arg.skeleton(micContention)))
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_CONTENTION, RecorderHealthText.micContention(micContention) ?: RecorderHealthText.skeleton(micContention)))
             if (MicYield.wasYielded(micContention)) {
                 runCatching {
                     RecordingNotificationHelper(context)
@@ -1495,9 +1520,9 @@ object VoipRecordingCoordinator {
 
         // Audit #3: the stale-mute verdicts and the mid-call mute note ride on the capture health, which only reaches the
         // debug-gated log; copied to the always-on one so a field report shows them.
-        MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_MUTE, Arg.skeleton(it))) }
+        MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_MUTE, RecorderHealthText.mute(it) ?: RecorderHealthText.skeleton(it))) }
         // Quiet runs Android said were pauses, not silencing: the re-takes that were not made (always-on, like the mute ones).
-        QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, Arg.skeleton(it))) }
+        QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
 
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
@@ -1619,8 +1644,8 @@ object VoipRecordingCoordinator {
             kotlin.run {
                 val line: SafeLine = SafeLine.of(
                     VoipLines.CO_CAPTURE_DID_NOT_START,
-                    // The recorder's reason is its own failure text (class, errno, our frame): foreign text, so a skeleton.
-                    reason?.let { Arg.skeleton(it) } ?: Arg.line(SafeLine.of(VoipLines.CO_NO_REASON_FROM_RECORDER)),
+                    // The recorder's reason: the typed line of a trusted recorder, else its failure text parsed (class, errno, our frame).
+                    startFailureLine?.let { Arg.line(it) } ?: reason?.let { RecorderFailureText.parse(it) } ?: Arg.line(SafeLine.of(VoipLines.CO_NO_REASON_FROM_RECORDER)),
                 )
                 CallEndLog.record(context, line)
             }
