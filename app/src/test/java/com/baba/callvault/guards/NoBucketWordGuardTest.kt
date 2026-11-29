@@ -11,15 +11,17 @@ import org.junit.Test
  * it. Two shapes are banned:
  * - a LogTemplate whose whole text is a bare catch-all (other, unknown, unspecified, unlisted, another reason, "a reason this
  *   list does not hold", ...) with no `{}` for a typed identifier (a class, a count or a salted key) beside it;
- * - an enum constant named OTHER or UNLISTED in `:app` main, in an enum that can be passed to `Arg.code` (which prints the
- *   constant's name): its name is used in a main file that calls `Arg.code(`.
- * Each site is a row in guard-sites/BucketWords.tsv (`kind TAB where TAB reason`); the ceiling only goes down.
+ * - an enum constant named OTHER or UNLISTED anywhere in `:app` main. Every one is listed, with no narrowing to enums that
+ *   "reach Arg.code": that is a text test, and an inferred type (`Arg.code(token.kind)`) never names the enum, so a narrowing
+ *   would let a new catch-all through. A catch-all constant that never reaches a log is a row with that reason.
+ * Each site is a row in guard-sites/BucketWords.tsv (`kind TAB where TAB reason`); the row count equals the ceiling, which
+ * only goes down.
  */
 class NoBucketWordGuardTest {
 
     companion object {
         /** The rows of BucketWords.tsv today. Only ever lowered. */
-        const val CEILING = 40
+        const val CEILING = 42
 
         private val CATCH_ALL = """other|unknown|unspecified|unlisted|unclassified|not listed|something else|another reason|a reason this list does not hold|a reason not listed"""
         private val BARE = Regex("""^(?:the |an? )?(?:$CATCH_ALL)(?: (?:reason|cause|case|thing|value|source|kind|state|one))?$""", RegexOption.IGNORE_CASE)
@@ -61,20 +63,11 @@ class NoBucketWordGuardTest {
             return sb.toString() to 1
         }
 
-        /** An enum can reach `Arg.code(` when its name is used in a file that calls it: a text test, so a coincidence over-reports, never under-reports. */
-        fun isPassedToArgCode(enumName: String, filesWithArgCode: List<String>): Boolean {
-            val word = Regex("""\b${Regex.escape(enumName)}\b""")
-            return filesWithArgCode.any { word.containsMatchIn(it) }
-        }
-
         fun found(): List<Pair<String, String>> {
             val templates = TemplateRegistry.all.filter { isBareBucket(it.text) }
                 .map { "template\t${it.wireId}" to "template ${it.wireId}: \"${it.text}\"" }
-            val sources = GuardKit.mainSources()
-            val logged = sources.filter { "Arg.code(" in it.second }.map { it.second }
-            val constants = sources.flatMap { (p, s) ->
-                bucketConstants(s).filter { (c, _) -> isPassedToArgCode(c.substringBefore('.'), logged) }
-                    .map { (c, line) -> "enum\t$p\t$c" to "$p:$line: enum constant $c" }
+            val constants = GuardKit.mainSources().flatMap { (p, s) ->
+                bucketConstants(s).map { (c, line) -> "enum\t$p\t$c" to "$p:$line: enum constant $c" }
             }
             return templates + constants
         }
@@ -101,14 +94,11 @@ class NoBucketWordGuardTest {
     }
 
     @Test
-    fun onlyAnEnumThatReachesArgCodeCounts() {
-        assertTrue(isPassedToArgCode("Why", listOf("val a = Arg.code(Why.A)")))
-        assertFalse(isPassedToArgCode("Why", listOf("val a = Arg.code(Other.A)", "class WhyNot")))
-    }
-
-    @Test
     fun anEnumConstantNamedOtherOrUnlistedTrips() {
         val sample = "enum class Why { A, OTHER }\nenum class W2(val x: Int) {\n  UNLISTED(1),\n  B(2);\n  fun f() = OTHER\n}\nenum class Ok { A, B }\n// enum class C { OTHER }\n"
         assertEquals(listOf("Why.OTHER", "W2.UNLISTED"), bucketConstants(sample).map { it.first })
+        // no narrowing: an enum no file names next to Arg.code( is still listed
+        val sites = bucketConstants("enum class Quiet { A, OTHER }").map { "enum\tq.kt\t${it.first}" to "q.kt" }
+        assertTrue(SiteRows.problems("B", emptyList(), 0, sites, { true }, "x").any { it.startsWith("NEW site") })
     }
 }

@@ -30,3 +30,4 @@ services/recording/VoipStartEffects.kt	Arg.skeleton(read.summary)	pre-existing: 
 system/storage/DriveDiagnostics.kt	Arg.skeleton(d)	pre-existing: unbatched, the batch that owns this area decides
 system/storage/DriveLogArgs.kt	Arg.skeleton(text)	pre-existing: unbatched, the batch that owns this area decides
 utils/safelog/SafeWire.kt	Arg.skeleton(SafeSkeleton.stripControl(text))	foreign:recorder-wire
+integrations/adb/UsbDebuggingRestorer.kt	Arg.systemLine(raw, context.applicationInfo.uid, ourPids)	foreign:logcat

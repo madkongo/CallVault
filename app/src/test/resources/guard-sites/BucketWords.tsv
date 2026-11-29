@@ -39,3 +39,5 @@ enum	system/storage/FreeSpacePolicy.kt	EmptyCause.OTHER	pre-existing: unbatched 
 enum	transcription/AfterCallSimGate.kt	Verdict.OTHER	pre-existing: owner D1 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	transcription/AfterCallSimGate.kt	Reason.OTHER	pre-existing: owner D1 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	transcription/cloud/FormatRefusal.kt	Reading.OTHER	pre-existing: owner D1 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
+enum	data/calls/PhoneCall.kt	CallKind.OTHER	pre-existing: unbatched (a catch-all case; listed since the guard stopped narrowing to enums that name Arg.code; the owner batch names the cases or shows it never reaches a log)
+enum	system/phone/BatteryAdvice.kt	Maker.OTHER	pre-existing: unbatched (a catch-all case; listed since the guard stopped narrowing to enums that name Arg.code; the owner batch names the cases or shows it never reaches a log)
