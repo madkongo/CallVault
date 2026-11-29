@@ -26,3 +26,12 @@ old_file() { # old_file <name> <days-old>
   sh "head -c 40000 /dev/urandom > '$REC/$1' && touch -d \"\$(date -d @\$(( \$(date +%s) - $2 * 86400 )) '+%Y-%m-%d %H:%M:%S')\" '$REC/$1'"
 }
 journal() { sh run-as "$PKG" cat files/drive_copy_journal.txt 2>/dev/null | tail -${1:-40}; }
+# The retention line goes to UsbDebuggingEvents (files/usb_debugging_events.txt), never to the Drive copy journal (BabApps #484 S2 r2, M2).
+events() { sh run-as "$PKG" cat files/usb_debugging_events.txt 2>/dev/null | tail -${1:-400}; }
+# Reads the events on stdin. Succeeds only when a sweep line is PRESENT and none of them deleted a local copy: an absent line fails.
+retention_swept_without_deleting() {
+  local t; t=$(cat)
+  printf '%s\n' "$t" | grep -qE 'retention: sweep ran \(' || return 1
+  ! printf '%s\n' "$t" | grep -qE 'retention: sweep ran \(deletedLocal=[1-9]'
+}
+retention_check() { events | retention_swept_without_deleting; }
