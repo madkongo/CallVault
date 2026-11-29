@@ -145,6 +145,17 @@ class D2SafeLogGoldenTest {
     }
 
     @Test
+    fun theRuleChangeTimeSurvivesTheWriter() {
+        val profile = com.baba.callvault.system.phone.PhoneProfile.UNKNOWN.copy(hibernation = com.baba.callvault.system.phone.Tri.YES)
+        com.baba.callvault.system.phone.PhoneProfileReport.changeLines(profile.hash(), emptySet(), profile, 1_760_000_000_000L)
+            .forEach { UsbDebuggingEvents.record(context, it) }
+        AlwaysOnWriter.drainForTest()
+        val written = UsbDebuggingEvents.readForReport(context).orEmpty()
+        assertTrue(written, written.contains("rules: Q54 on changedAt=1760000000000"))
+        assertFalse(written, written.contains("REDACTED") || written.contains("PHONE"))
+    }
+
+    @Test
     fun theLongNumbersOfTheD2LinesSurviveTheWriter() {
         CallEndLog.record(context, SafeLine.of(SessionLines.ORPHAN_CHECK_RUNNING, Arg.ms(1_234_567)))
         CallEndLog.record(context, SafeLine.of(SessionLines.START_UNHANDLED_RESENT, Arg.ms(3_000), word(SessionLines.WORD_REFUSED)))
