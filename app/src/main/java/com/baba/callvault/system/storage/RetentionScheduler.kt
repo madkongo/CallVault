@@ -80,7 +80,9 @@ object RetentionScheduler {
         // schedule is KEEP (WorkManager leaves a live request alone and enqueues when none holds the name); a changed
         // one, or a time/zone broadcast ([forceReanchor]), is CANCEL_AND_REENQUEUE so the new HH:mm takes effect at once.
         // Never UPDATE: it keeps the old schedule and ignores the new initial delay (measured 2026-08-04).
-        val newSignature = signature(hour, minute, prefs.getRetentionLocalDays(), prefs.getRetentionDriveDays(), capBytes, TimeZone.getDefault().id)
+        val localDays = prefs.getRetentionLocalDays()
+        val driveDays = prefs.getRetentionDriveDays()
+        val newSignature = signature(hour, minute, localDays, driveDays, capBytes, TimeZone.getDefault().id)
         val oldSignature = state.getString(KEY_SIGNATURE, null)
         val decision = decide(oldSignature, newSignature, forceReanchor)
         workManager.enqueueUniquePeriodicWork(WORK_NAME, decision.policy, request)
@@ -88,7 +90,7 @@ object RetentionScheduler {
         // N2-144: left alone, each day's run starts later than the last (WorkManager dates a period from the end of the
         // previous run). An unchanged schedule is checked and put back on the chosen time, as the sync sweep's is.
         if (decision.policy == ExistingPeriodicWorkPolicy.KEEP) reanchorInBackground(context, hour, minute)
-        AppLogger.i(TAG, "Retention sweep ${decision.policy.name} at $hour:$minute local (localDays=${prefs.getRetentionLocalDays()} driveDays=${prefs.getRetentionDriveDays()}).")
+        AppLogger.i(TAG, "Retention sweep ${decision.policy.name} at $hour:$minute local (localDays=$localDays driveDays=$driveDays).")
         // Only a change is worth a line in the always-on log: KEEP happens on every app start.
         if (decision.policy != ExistingPeriodicWorkPolicy.KEEP) {
             RescueLog.usb(
@@ -96,7 +98,7 @@ object RetentionScheduler {
                 SafeLine.of(
                     RescueLines.RETENTION_RESCHEDULED,
                     Arg.line(SafeLine.of(if (forceReanchor) RescueLines.RETENTION_WHY_ZONE else RescueLines.RETENTION_WHY_SETTINGS)),
-                    Arg.count(hour), Arg.count(minute), Arg.count(prefs.getRetentionLocalDays()), Arg.count(prefs.getRetentionDriveDays()), Arg.bytes(capBytes),
+                    Arg.count(hour), Arg.count(minute), Arg.count(localDays), Arg.count(driveDays), Arg.bytes(capBytes),
                     Arg.count((nextDailyDelayMillis(hour, minute) / 60_000).toInt()),
                 ),
             )
