@@ -393,6 +393,7 @@ internal object KnownLogKeys {
         "reason",
         "reasons",
         "received",
+        "recently",
         "recorded",
         "recorder",
         "recorderConnected",
