@@ -62,4 +62,23 @@ class LabelMapCacheTest {
         lookup("whatsapp", throwing = true)
         assertEquals(3, builds)
     }
+
+    @Test fun `a build that throws is not cached as empty: it logs the class and retries after the backoff (G11-B r1 #3)`() {
+        val failures = mutableListOf<Throwable>()
+        var attempts = 0
+        fun ask(label: String) = cache.packageFor(
+            label, "en", onRebuild = {}, packagesChanged = { false },
+            build = { attempts++; if (attempts == 1) throw SecurityException() else installed.toMap() },
+            onBuildFailed = { failures += it },
+        )
+
+        assertNull(ask("whatsapp"))
+        assertNull(ask("whatsapp"))
+        assertEquals(1, attempts)
+        assertEquals(listOf(SecurityException::class.java), failures.map { it.javaClass })
+
+        now += LabelMapCache.THROW_BACKOFF_MS
+        assertEquals("com.whatsapp", ask("whatsapp"))
+        assertEquals(2, attempts)
+    }
 }

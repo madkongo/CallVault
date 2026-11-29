@@ -15,6 +15,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Icons for the app a VoIP recording came from, loaded from the **installed app itself**.
@@ -32,21 +36,20 @@ object VoipAppIcons {
     private const val TAG = "CV:VoipIcons"
     private const val ICON_PX = 96
 
-    private val iconCache = HashMap<String, ImageBitmap>()
+    private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
     private val labels = LabelMapCache(SystemClock::elapsedRealtime)
     private var packageSequence = 0
 
-    /** An icon already decoded for [label], or null; no I/O, so a composition may call it to avoid a flicker. */
-    @Synchronized
+    /** An icon already decoded for [label], or null; no I/O and no lock, so a composition on the main thread may call it to avoid a flicker. */
     fun peek(label: String): ImageBitmap? = iconCache[label.lowercase()]
 
     /**
      * The installed app's icon for [label] (e.g. "WhatsApp"), or null if it can't be resolved.
      *
      * Off the main thread only (N2-119): the first call walks the installed packages, and a decode reads the app's icon. The label map
-     * is rebuilt only when a package changed or the app's language did, never because time passed.
+     * is rebuilt only when a package changed or the app's language did, never because time passed. Only that map work holds a lock
+     * ([LabelMapCache]'s own); the icon decode runs outside it, and [peek] never waits for either.
      */
-    @Synchronized
     fun iconFor(context: Context, label: String): ImageBitmap? {
         val key = label.lowercase()
         val pkg = resolvePackage(context, key) ?: return null
@@ -71,10 +74,12 @@ object VoipAppIcons {
             locale = locale,
             onRebuild = iconCache::clear,
             packagesChanged = {
+                // Runs inside the map cache's lock, so the sequence is read and moved by one thread at a time.
                 val changed = pm.getChangedPackages(packageSequence)
                 if (changed != null) packageSequence = changed.sequenceNumber
                 changed != null
             },
+            onBuildFailed = { AppLogger.w(TAG, SafeLine.of(UiLines.VOIP_ICON_LABELS_FAILED, Arg.failure(it)).render()) },
             build = {
                 @Suppress("DEPRECATION")
                 pm.getInstalledApplications(0).associateBy(
@@ -86,7 +91,6 @@ object VoipAppIcons {
     }
 
     /** Drops the caches, e.g. after an app is installed or removed. */
-    @Synchronized
     fun invalidate() {
         iconCache.clear()
         labels.invalidate()
@@ -109,6 +113,7 @@ internal class LabelMapCache(private val nowMs: () -> Long) {
     private var map: Map<String, String>? = null
     private var builtLocale: String? = null
     private var lastThrowAtMs: Long? = null
+    private var lastBuildFailAtMs: Long? = null
 
     /** How many times the map was built; tests count it. */
     var rebuilds: Int = 0
@@ -117,14 +122,17 @@ internal class LabelMapCache(private val nowMs: () -> Long) {
     /**
      * @param onRebuild told just before a rebuild, so a cache keyed by the old labels is dropped with the map.
      * @param packagesChanged whether any package changed since the last build; may throw.
-     * @param build the label to package map of the installed apps.
+     * @param build the label to package map of the installed apps; a throw leaves no map (unknown, never "no apps"), is passed to
+     *   [onBuildFailed], and is tried again at most once per [THROW_BACKOFF_MS].
      */
+    @Synchronized
     fun packageFor(
         label: String,
         locale: String,
         onRebuild: () -> Unit,
         packagesChanged: () -> Boolean,
         build: () -> Map<String, String>,
+        onBuildFailed: (RuntimeException) -> Unit = {},
     ): String? {
         // The probe always runs, so its baseline (the package sequence) is taken at the first build too.
         val probed = try {
@@ -134,18 +142,29 @@ internal class LabelMapCache(private val nowMs: () -> Long) {
             val last = lastThrowAtMs
             (last == null || now - last >= THROW_BACKOFF_MS).also { if (it) lastThrowAtMs = now }
         }
+        val failedAt = lastBuildFailAtMs
+        val backingOff = map == null && failedAt != null && nowMs() - failedAt < THROW_BACKOFF_MS
         val changed = probed || map == null || builtLocale != locale
-        if (changed) {
+        if (changed && !backingOff) {
             onRebuild()
-            map = try { build() } catch (e: RuntimeException) { emptyMap() }
-            builtLocale = locale
+            try {
+                map = build()
+                builtLocale = locale
+                lastBuildFailAtMs = null
+            } catch (e: RuntimeException) {
+                map = null
+                lastBuildFailAtMs = nowMs()
+                onBuildFailed(e)
+            }
             rebuilds++
         }
         return map?.get(label)
     }
 
+    @Synchronized
     fun invalidate() {
         map = null
+        lastBuildFailAtMs = null
     }
 
     companion object {

@@ -28,6 +28,8 @@ enum class UiLines(override val text: String) : LogTemplate {
     HOME_SETUP_SWEEP_FAILED("home: the setup-health sweep failed ({}); claiming nothing"),
     NUMBER_SEARCH_REGION_UNKNOWN("number search: region unknown; trunk prefix assumed 0"),
     HOME_APP_FILTER_CLEARED("home app filter cleared: no recordings"),
+    HOME_LISTING_BUILD_FAILED("home: the list could not be built ({}); keeping the last list"),
+    VOIP_ICON_LABELS_FAILED("app icons: the installed apps could not be listed ({}); badges show the plain glyph, retrying later"),
     ;
     override val area get() = "UI"
 }

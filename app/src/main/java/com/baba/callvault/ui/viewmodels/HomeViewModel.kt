@@ -408,16 +408,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * [HomeListing.LOADING] until the first build, so the first, most expensive build never shows "no recordings yet". A newer
      * input cancels the build in flight ([mapLatest]), which stops within one chunk of rows.
      */
+    @Volatile private var lastListing: HomeListing = HomeListing.LOADING
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val listing: StateFlow<HomeListing> = combine(_uiState, com.baba.callvault.data.recordings.CatalogSeed.seeding) { state, seeding ->
         ListingInputs.of(state, seeding, com.baba.callvault.utils.NumberDataWarmup.cachedRegion())
     }
         .distinctUntilChanged()
-        .mapLatest { inputs -> withContext(Dispatchers.Default) { buildListing(inputs) } }
+        .mapLatest { inputs ->
+            HomeListing.buildKeeping(lastListing, note = { line -> CallEndLog.record(appContext, line) }) {
+                withContext(Dispatchers.Default) { buildListing(inputs) }
+            }.also { lastListing = it }
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, HomeListing.LOADING)
 
     /** Off the main thread. The number library is touched only when the line holds a number, so a name search never builds it. */
     private suspend fun buildListing(inputs: ListingInputs): HomeListing {
+        ListingFaultProbe.check(inputs)
         val util = if (com.baba.callvault.data.search.NumberSearch.isNumberQuery(inputs.contactQuery.trim())) {
             com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.utils.PhoneNumberManager.getInstance(appContext).phoneUtil }.getOrNull()
         } else null

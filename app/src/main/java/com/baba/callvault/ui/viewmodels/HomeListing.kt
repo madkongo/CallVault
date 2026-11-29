@@ -22,10 +22,12 @@ import com.baba.callvault.ui.viewmodels.HomeViewModel.RecordingSort
 import com.baba.callvault.ui.viewmodels.HomeViewModel.SourceFilter
 import com.baba.callvault.utils.HomeRegion
 import com.baba.callvault.utils.PhoneNumberManager
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.UiLines
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -92,6 +94,7 @@ class RecordingKeys private constructor(val rows: List<Row>) {
 
     companion object {
         suspend fun build(recordings: List<RecordingItem>, onChunk: () -> Unit = {}): RecordingKeys {
+            ListingThreadProbe.note()
             val rows = ArrayList<Row>(recordings.size)
             recordings.forEachIndexed { i, item ->
                 checkpoint(i, onChunk)
@@ -113,6 +116,24 @@ class RecordingKeysCache {
         val keys = RecordingKeys.build(recordings)
         published = Entry(recordings, keys)
         return keys
+    }
+}
+
+/** Test probe (G11-B r1 #5): whether a listing build or the day keys ever ran on the main thread. A volatile flag, no cost. */
+internal object ListingThreadProbe {
+    @Volatile var sawMainThread = false
+
+    fun note() {
+        if (android.os.Looper.getMainLooper()?.thread === Thread.currentThread()) sawMainThread = true
+    }
+}
+
+/** Test probe (G11-B r2): makes the listing build throw for chosen inputs, to prove the view model keeps the previous listing. Null in production. */
+internal object ListingFaultProbe {
+    @Volatile var failWhen: ((ListingInputs) -> Boolean)? = null
+
+    fun check(inputs: ListingInputs) {
+        if (failWhen?.invoke(inputs) == true) throw IllegalStateException("listing fault probe")
     }
 }
 
@@ -172,6 +193,20 @@ data class HomeListing(
          *   prefix), once per process, with no number in it.
          * @param onChunk test hook: called every [CHECK_EVERY_ROWS] rows.
          */
+        /**
+         * [build], with a safety net (G11-B r1 #4): a throw inside it (ranking, dates, search) logs the failure's class and keeps
+         * [previous], so one bad row cannot end the listing's collector and freeze Home for the session. Cancellation passes through.
+         */
+        suspend fun buildKeeping(previous: HomeListing, note: (SafeLine) -> Unit, build: suspend () -> HomeListing): HomeListing =
+            try {
+                build()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                note(SafeLine.of(UiLines.HOME_LISTING_BUILD_FAILED, Arg.failure(e)))
+                previous
+            }
+
         suspend fun build(
             inputs: ListingInputs,
             keys: RecordingKeys,
@@ -179,6 +214,7 @@ data class HomeListing(
             note: (SafeLine) -> Unit = {},
             onChunk: () -> Unit = {},
         ): HomeListing {
+            ListingThreadProbe.note()
             val typed = inputs.contactQuery.trim()
             val variants = NumberSearch.variants(typed, search)
             if (variants.assumedTrunkZero && assumedTrunkLogged.compareAndSet(false, true)) {
@@ -335,9 +371,9 @@ data class HomeListing(
         }
 
         /**
-         * The "All calls" rows: the call log lined up with the recordings, narrowed by the chip, the app filter and the search line (name,
-         * number in either form, or cached name). With an app filter, an app, unnamed-app or import origin shows only recorded entries of it,
-         * Phone shows phone calls recorded or not, and "All" is unchanged (G11 §3.4).
+         * The "All calls" rows: the call log lined up with the recordings, narrowed by the chip and the search line (name,
+         * number in either form, or cached name). The app filter does NOT apply here (G11-B r1 #1): its chip is drawn only above the
+         * recordings list, so a filter that narrowed this view would hide rows with nothing on screen to clear it.
          */
         private suspend fun callHistory(
             inputs: ListingInputs,
@@ -354,16 +390,10 @@ data class HomeListing(
             val out = ArrayList<CallHistory.Entry>()
             CallHistory.filter(all, inputs.callFilter).forEachIndexed { i, entry ->
                 checkpoint(i, onChunk)
-                if (inputs.appFilter != null && !entryHasOrigin(entry, inputs.appFilter)) return@forEachIndexed
                 if (q.isNotEmpty() && !entryMatchesText(entry, q, variants)) return@forEachIndexed
                 out += entry
             }
             return out
-        }
-
-        private fun entryHasOrigin(entry: CallHistory.Entry, key: String): Boolean = when (entry) {
-            is CallHistory.Entry.NotRecorded -> key == CallOrigin.Phone.key
-            is CallHistory.Entry.Recorded<*> -> (entry.recording as? RecordingItem)?.let { CallOrigin.of(it).key == key } ?: false
         }
 
         private fun entryMatchesText(entry: CallHistory.Entry, q: String, variants: NumberSearch.Variants): Boolean {

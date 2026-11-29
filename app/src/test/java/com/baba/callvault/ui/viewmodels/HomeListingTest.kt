@@ -201,7 +201,7 @@ class HomeListingTest {
         assertFalse(state.copy(appFilter = null).hasActiveFilters)
     }
 
-    @Test fun `in all calls an app origin shows recorded entries of it and Phone shows phone calls recorded or not`() {
+    @Test fun `all calls ignores the app filter, since no app chip is drawn there to clear it (G11-B r1 #1)`() {
         val calls = listOf(
             PhoneCall(1_000_000L, 30, CallKind.INCOMING, number = "+972501234567"),
             PhoneCall(5_000_000L, 0, CallKind.MISSED, number = "+972529999999"),
@@ -210,11 +210,9 @@ class HomeListingTest {
             HomeViewModel.HomeUiState(recordings = library, hasLoaded = true, phoneCalls = calls, callsView = true, appFilter = filter),
         ).callHistory!!
 
-        assertEquals(2, entries("phone").size)
-        assertEquals(1, entries("app:whatsapp").size)
-        assertTrue(entries("app:whatsapp").single() is com.baba.callvault.data.calls.CallHistory.Entry.Recorded<*>)
-        assertEquals(1, entries("imported").size)
-        assertEquals(calls.size + library.size - 1, entries(null).size)
+        val everything = entries(null)
+        assertEquals(calls.size + library.size - 1, everything.size)
+        listOf("phone", "app:whatsapp", "imported", "app:signal").forEach { assertEquals(everything, entries(it)) }
     }
 
     private fun item(
