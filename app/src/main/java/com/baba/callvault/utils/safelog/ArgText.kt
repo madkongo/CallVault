@@ -165,11 +165,44 @@ internal object ArgText {
         if (name !in BUILD_FIELDS) null else Class.forName("android.os." + "Build").getField(name).get(null) as? String
     }.getOrNull()
 
-    /** A `Build` field: dots to colons, anything outside `[A-Za-z0-9 :_+-]` to `?`, 40 characters at most, `?` for null or empty. */
+    /**
+     * A `Build` field: dots to colons, anything outside `[A-Za-z0-9 :_+-]` to `?`, 40 characters at most, `?` for null or empty. The report
+     * redactor reads 7 or more digits as a phone number, also across `-`, `_`, space and `.`; so a separator between two digits becomes `:`
+     * (no number rule joins across it) and a run of 7+ digits is cut into groups of 4 joined by `:` (`20230815` is `2023:0815`).
+     */
     fun buildText(raw: String?): String {
-        val t = raw.orEmpty().trim().replace('.', ':').map { if (it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in " :_+-") it else '?' }
-            .joinToString("").take(BUILD_MAX)
-        return t.ifEmpty { "?" }
+        val kept = raw.orEmpty().trim().replace('.', ':').map { if (it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in " :_+-") it else '?' }
+        val out = StringBuilder()
+        for ((i, c) in kept.withIndex()) {
+            val digitBefore = i > 0 && kept[i - 1] in '0'..'9'
+            val digitAfter = i + 1 < kept.size && kept[i + 1] in '0'..'9'
+            when {
+                c in " _-+" && digitBefore && digitAfter -> out.append(':')
+                else -> out.append(c)
+            }
+        }
+        return groupLongRuns(out.toString()).take(BUILD_MAX).ifEmpty { "?" }
+    }
+
+    private const val DIGIT_RUN_LIMIT = 7
+    private const val DIGIT_GROUP = 4
+
+    /** Every run of [DIGIT_RUN_LIMIT] or more digits, cut into groups of [DIGIT_GROUP] joined by `:`. */
+    private fun groupLongRuns(text: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            if (text[i] !in '0'..'9') {
+                out.append(text[i++])
+                continue
+            }
+            var j = i
+            while (j < text.length && text[j] in '0'..'9') j++
+            val run = text.substring(i, j)
+            out.append(if (run.length >= DIGIT_RUN_LIMIT) run.chunked(DIGIT_GROUP).joinToString(":") else run)
+            i = j
+        }
+        return out.toString()
     }
 
     /**
