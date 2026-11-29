@@ -237,6 +237,7 @@ enum class RescueLines(override val text: String) : LogTemplate {
     PUB_TOKEN_NOT_WRITTEN("publish: the token could not be written ({})"),
     PUB_PROVIDER_REPORTS("publish: provider reports {} after rename"),
     PUB_NO_TYPE("no type"),
+    FOLDER_VOLUME_UNKNOWN("unknown"),
     ;
     override val area get() = "RESCUE"
 }

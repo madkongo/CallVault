@@ -327,6 +327,7 @@ object RecordingFolderCheck {
                 Environment.MEDIA_BAD_REMOVAL -> RescueLines.FOLDER_VOLUME_BAD_REMOVAL
                 Environment.MEDIA_UNMOUNTABLE -> RescueLines.FOLDER_VOLUME_UNMOUNTABLE
                 Environment.MEDIA_EJECTING -> RescueLines.FOLDER_VOLUME_EJECTING
+                Environment.MEDIA_UNKNOWN -> RescueLines.FOLDER_VOLUME_UNKNOWN
                 "absent" -> RescueLines.FOLDER_VOLUME_ABSENT
                 else -> RescueLines.FOLDER_VOLUME_OTHER_STATE
             },
