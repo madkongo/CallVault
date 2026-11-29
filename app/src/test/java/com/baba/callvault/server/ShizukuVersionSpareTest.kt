@@ -164,6 +164,19 @@ class ShizukuVersionSpareTest {
     }
 
     @Test
+    fun `a spared run followed by a bring-up that throws is not spared`() {
+        callUp(true)
+        assertFalse(RecorderBackend.ensureRunning(app))
+        assertTrue(RecorderBackend.recordingDaemonSpared(app))
+
+        callUp(false)
+        every { ShizukuBackend.start() } throws IllegalStateException("edge failed")
+        runCatching { RecorderBackend.ensureRunning(app) }
+
+        assertFalse("a stale spare must not stand an unrelated call down", RecorderBackend.recordingDaemonSpared(app))
+    }
+
+    @Test
     fun `an absent version record reads as changed`() {
         callUp(true)
         assertEquals(0, AppPreferences(app).getShizukuHostVersion())

@@ -846,10 +846,20 @@ object RecorderBackend {
         isInstalled = ShizukuBackend.isInstalled(context),
     )
 
-    private fun ensureShizukuRunning(context: Context, bindWaitMs: Long): ShizukuBind =
-        underShizukuLock(SetupLines.RB_LOCK_START, otherwise = ShizukuBind.LockTimedOut, stop = BringUpDeadline.current()) {
-            ensureShizukuRunningLocked(context, bindWaitMs)
-        }.also { lastShizukuBind = it; ShizukuRecorderHealth.onBindOutcome(it) }
+    private fun ensureShizukuRunning(context: Context, bindWaitMs: Long): ShizukuBind {
+        val bind = try {
+            underShizukuLock(SetupLines.RB_LOCK_START, otherwise = ShizukuBind.LockTimedOut, stop = BringUpDeadline.current()) {
+                ensureShizukuRunningLocked(context, bindWaitMs)
+            }
+        } catch (t: Throwable) {
+            // A bring-up that threw has no outcome; the earlier one (a spare) must not stand for it (r1).
+            lastShizukuBind = null
+            throw t
+        }
+        lastShizukuBind = bind
+        ShizukuRecorderHealth.onBindOutcome(bind)
+        return bind
+    }
 
     /** The mode, re-read at the act (W3-G05 §14.4): a bring-up that waited on the lock while a switch left Shizuku binds nothing. */
     private fun stillShizuku(context: Context): Boolean = savedMode(context)?.needsShizuku == true
