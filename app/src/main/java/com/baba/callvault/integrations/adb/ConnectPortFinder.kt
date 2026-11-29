@@ -61,7 +61,7 @@ internal object ConnectPortFinder {
     }
 
     /** [host] is what mDNS resolved the service to; null for the sources that only ever look at loopback. */
-    data class Found(val port: Int, val source: Source, val host: String? = null)
+    data class Found(val port: Int, val source: Source, val host: String? = null, val hostOnly: Boolean = false)
 
     private val gate = ConnectPortScanGate()
 
@@ -138,14 +138,15 @@ internal object ConnectPortFinder {
             if (lookGate.shouldLogSkip()) SetupLog.i(TAG, SafeLine.of(SetupLines.CP_LOOK_NOT_AGAIN, Arg.count((ConnectBeforeEnable.MDNS_MISS_RETRY_MS / 60_000).toInt())))
             return@runCatching null
         }
-        val endpoint = AdbMdns.discoverEndpoint(context, MdnsService.CONNECT, mdnsTimeoutMs)
+        // The look dials through ConnectBeforeEnable.tryHosts, so it may use a service reachable only at its own address (Q10, N2-034).
+        val endpoint = AdbMdns.discoverEndpoint(context, MdnsService.CONNECT, mdnsTimeoutMs, acceptAddressOnly = true)
         if (endpoint == null) {
             lookGate.recordFailure(session, now)
             lastOutcome = SafeLine.of(AdbLines.CP_LOOK_NONE, Arg.ms(mdnsTimeoutMs), Arg.code(adbd))
             return@runCatching null
         }
         lookGate.reset()
-        found(endpoint.second, Source.MDNS, null).copy(host = endpoint.first)
+        found(endpoint.port, Source.MDNS, null).copy(host = endpoint.host, hostOnly = !endpoint.onLoopback)
     }.onFailure {
         SetupLog.w(TAG, SafeLine.of(SetupLines.CP_LOOK_FAILED, Arg.failure(it)))
     }.getOrNull()

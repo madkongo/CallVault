@@ -50,6 +50,8 @@ enum class SetupLines(override val text: String) : LogTemplate {
     MDNS_DROPPED("Dropped a service at {}:{} — {}"),
     MDNS_DROPPED_NO_ADDRESS("Dropped a service at no address:{} — {}"),
     MDNS_ACCEPTED("Accepted a service at {}:{}"),
+    MDNS_ACCEPTED_ADDRESS_ONLY("Accepted a service at {}:{}: nothing answers on loopback for that port, so it is dialled at this address"),
+    MDNS_LATE_START_STOPPED("Discovery for _adb-tls-{}._tcp started after it was already stopped: stopped it now"),
     MDNS_ENUMERATE_FAILED("Could not enumerate this device's addresses: {}"),
     MDNS_START_FAILED_LABELLED("[{}] Discovery could not start for _adb-tls-{}._tcp (error {})"),
     MDNS_START_FAILED("Discovery could not start for _adb-tls-{}._tcp (error {})"),

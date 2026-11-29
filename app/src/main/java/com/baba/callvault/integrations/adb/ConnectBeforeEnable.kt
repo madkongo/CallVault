@@ -36,8 +36,12 @@ internal object ConnectBeforeEnable {
         adbd != AdbdState.STOPPED && wifi != WifiState.NOT_CONNECTED
 
     /** Loopback first; the address mDNS resolved only as a fallback, and only when it differs. */
-    fun hostsToTry(mdnsHost: String?): List<String> =
-        listOfNotNull(LOOPBACK, mdnsHost?.takeIf { it.isNotBlank() && it != LOOPBACK })
+    fun hostsToTry(mdnsHost: String?, hostOnly: Boolean = false): List<String> {
+        val resolved = mdnsHost?.takeIf { it.isNotBlank() && it != LOOPBACK }
+        // Nothing listens on loopback for this port (Q10): dialling it again would only spend the budget.
+        if (hostOnly && resolved != null) return listOf(resolved)
+        return listOfNotNull(LOOPBACK, resolved)
+    }
 
     /**
      * One connect budget for the whole look, shared by every host (M3): two 8 s handshakes in a row would hold
@@ -59,12 +63,14 @@ internal object ConnectBeforeEnable {
         totalBudgetMs: Long,
         now: () -> Long,
         connect: (host: String, budgetMs: Long) -> Boolean,
+        /** Nothing listens on loopback for [port]: only [mdnsHost] is dialled (Q10, N2-034). */
+        hostOnly: Boolean = false,
         /** The cause to put after a "did not complete" line (the one the caller just recorded), or null for the line alone. */
         cause: (() -> SafeLine)? = null,
         log: (SafeLine) -> Unit,
     ): String? {
         val startedAt = now()
-        for (host in hostsToTry(mdnsHost)) {
+        for (host in hostsToTry(mdnsHost, hostOnly)) {
             val left = totalBudgetMs - (now() - startedAt)
             if (left <= 0) {
                 log(SafeLine.of(AdbLines.CBE_BUDGET, Arg.ms(totalBudgetMs), Arg.port(port)))

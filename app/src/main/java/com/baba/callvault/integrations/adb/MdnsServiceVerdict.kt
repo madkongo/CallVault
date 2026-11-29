@@ -40,6 +40,12 @@ enum class MdnsServiceVerdict {
     companion object {
 
         /**
+         * The one drop that may still be used (Q10, N2-034): the service is at one of this phone's own addresses and only the loopback
+         * probe failed, so dialling its resolved address is a real way to it. Every other drop (no address, someone else's address) stays dropped.
+         */
+        fun usableByAddressOnly(verdict: MdnsServiceVerdict): Boolean = verdict == NOTHING_LISTENING_ON_LOOPBACK
+
+        /**
          * The gates, in order, with the reason the service was dropped.
          *
          * The probes are lambdas so a service rejected early never pays for the ones after it —

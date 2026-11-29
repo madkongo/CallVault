@@ -1057,6 +1057,7 @@ object AdbShell {
                 host = ConnectBeforeEnable.tryHosts(
                     mdnsHost = found.host,
                     port = found.port,
+                    hostOnly = found.hostOnly,
                     totalBudgetMs = connectBudgetMs,
                     now = { SystemClock.elapsedRealtime() },
                     connect = { h, budget ->
