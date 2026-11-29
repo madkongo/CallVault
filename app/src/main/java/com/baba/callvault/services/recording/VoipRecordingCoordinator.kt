@@ -893,7 +893,10 @@ object VoipRecordingCoordinator {
                 AppLogger.i(TAG, "Caller name found ${at / 1000} s into the call")
                 if (manual) return@ioLaunch
                 val check = VoipIgnoredCallers.checkOffMain(context, found)
-                check.safeLines.forEach { CallEndLog.record(context, it) }
+                for (checked in check.safeLines) {
+                    val line: SafeLine = checked
+                    CallEndLog.record(context, line)
+                }
                 if (check.ignored) {
                     onCallerIgnored(context, call, if (i == 0 && firstIsStart) VoipOutcome.Reason.IGNORED_AT_START else VoipOutcome.Reason.IGNORED_LATE, callPackage)
                 }

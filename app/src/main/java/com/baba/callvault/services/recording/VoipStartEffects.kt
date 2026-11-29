@@ -218,7 +218,10 @@ internal class VoipStartEffects(
         val pkg = read.identity.label?.pkg
         val caller = pkg?.let { host.callerFor(it) }
         val ignore = VoipIgnoredCallers.checkOffMain(context, caller)
-        ignore.safeLines.forEach { CallEndLog.record(context, it) }
+        for (checked in ignore.safeLines) {
+            val line: SafeLine = checked
+            CallEndLog.record(context, line)
+        }
         if (ignore.ignored) {
             kotlin.run {
                 val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.CALLER_IGNORED, null, null, app = pkg)
