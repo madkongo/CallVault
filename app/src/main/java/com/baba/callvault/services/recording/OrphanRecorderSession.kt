@@ -6,6 +6,7 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -316,6 +317,20 @@ object OrphanRecorderSession {
         AppCallTrigger.START -> settleAsync(context, "app call start")
         AppCallTrigger.ENDED -> settleAsync(context, "app call ended")
     }
+
+    /**
+     * The settle triggers the callers outside this file use, as a closed set (BabApps #484 R3): each forwards to the String the String
+     * form takes, so the log bytes are the same. The String forms stay for the engine's own call-start triggers and the tests.
+     */
+    enum class SettleTrigger(internal val text: String) {
+        APP_START("app start"),
+        PHONE_CALL_ENDED(TRIGGER_PHONE_CALL_ENDED),
+        CALL_END_CHECK(TRIGGER_CALL_END_CHECK),
+        RESCUE_CHECK("rescue check"),
+    }
+
+    /** [settle] for a closed trigger. */
+    fun settle(context: Context, trigger: SettleTrigger): Outcome = settle(context, trigger.text)
 
     /** [noteNoCallIfFree] then [resolve]; blocking, for a background thread after a call ended. */
     @LegacyAlwaysOnLine

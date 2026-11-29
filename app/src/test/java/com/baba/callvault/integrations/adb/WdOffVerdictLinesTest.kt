@@ -74,4 +74,15 @@ class WdOffVerdictLinesTest {
         assertTrue(t, t.contains("switched off by hand"))
         assertFalse(t, t.contains("verdict=OURS"))
     }
+
+    @Test
+    fun `a verdict line reaches the setup journal as well as the timeline`() {
+        com.baba.callvault.utils.SetupJournal.forgetForTest()
+        com.baba.callvault.utils.SetupJournal.init(context)
+        AdbShell.forgetDecisionLogForTest()
+        val l = WdOffVerdictLines.offVerdict(WirelessDebuggingOffCause.USER, 5L, false, WifiState.CONNECTED, false, WdEvidence.ABSENT)
+        AdbShell.decision(context, l.site, l.key, l.text)
+        val journal = com.baba.callvault.utils.SetupJournal.readForReport().orEmpty()
+        assertTrue(journal, journal.contains("verdict=USER"))
+    }
 }
