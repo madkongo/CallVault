@@ -41,14 +41,18 @@ internal object EpisodeDetailText {
     private const val MAX_PIECES = 6
     private const val MAX_ITEMS = 8
     private const val PIECE_SEP = "; "
+    private const val MAX_LIST = 160
+    private const val HEAD = "episodes at "
+    private const val UNREADABLE = "unreadable: "
+    private const val UNSUPPORTED = "unsupported: "
 
-    private val HEAD = Regex("""episodes at (.{1,160})""")
+    /** What follows [prefix] when [p] starts with it and the rest is a list of at most [MAX_LIST] characters; else null. */
+    private fun after(p: String, prefix: String): String? = p.removePrefix(prefix).takeIf { p.startsWith(prefix) && it.isNotEmpty() && it.length <= MAX_LIST }
+
     private val OFFSET = Regex("""\+(\d{1,9})s""")
     private val MORE = Regex("""\+(\d{1,6}) more""")
     private val ANSWERED = Regex("""answered at \+(\d{1,9})s \(dropped (\d{1,6})\)""")
-    private val UNREADABLE = Regex("""unreadable: (.{1,160})""")
     private val UNREADABLE_ITEM = Regex("""([A-Za-z -]{1,40})@\+(\d{1,9})s""")
-    private val UNSUPPORTED = Regex("""unsupported: (.{1,160})""")
     private val SAMPLER = Regex("""sampler=(not started|ok|failed)""")
 
     private val SIGNALS = setOf("audio mode", "voice-communication playback", "call signals", "foreign voice-communication recorder", "Telecom in-call flag")
@@ -62,10 +66,10 @@ internal object EpisodeDetailText {
     }
 
     private fun piece(p: String): Arg {
-        HEAD.matchEntire(p)?.let { m -> return line(O.OS_ED_HEAD, episodes(m.groupValues[1])) }
+        after(p, HEAD)?.let { return line(O.OS_ED_HEAD, episodes(it)) }
         ANSWERED.matchEntire(p)?.let { m -> return line(O.OS_ED_ANSWERED, Arg.seconds(m.groupValues[1].toLong()), Arg.count(m.groupValues[2].toInt())) }
-        UNREADABLE.matchEntire(p)?.let { m -> return line(O.OS_ED_UNREADABLE, unreadable(m.groupValues[1])) }
-        UNSUPPORTED.matchEntire(p)?.let { m -> return line(O.OS_ED_UNSUPPORTED, unsupported(m.groupValues[1])) }
+        after(p, UNREADABLE)?.let { return line(O.OS_ED_UNREADABLE, unreadable(it)) }
+        after(p, UNSUPPORTED)?.let { return line(O.OS_ED_UNSUPPORTED, unsupported(it)) }
         SAMPLER.matchEntire(p)?.let { m ->
             val state = when (m.groupValues[1]) {
                 "ok" -> O.OS_ED_SAMPLER_OK
