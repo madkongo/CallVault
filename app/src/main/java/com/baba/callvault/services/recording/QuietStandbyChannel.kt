@@ -9,6 +9,8 @@
 package com.baba.callvault.services.recording
 
 import android.app.NotificationManager
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Which channel the standby of a rule-skipped call posts on (#375; G03 design note §3.4).
@@ -19,7 +21,7 @@ import android.app.NotificationManager
  */
 object QuietStandbyChannel {
 
-    data class Choice(val channelId: String, val line: String?)
+    data class Choice(val channelId: String, val line: SafeLine?)
 
     /** r2 LOW: the fallback line once per standby (keyed by the call's metadata), not on every rebuild of the notice. */
     class LineOnce {
@@ -35,9 +37,9 @@ object QuietStandbyChannel {
     /** @param quietImportance the quiet channel's importance, or null when it does not exist or cannot be read. */
     fun choose(quietImportance: Int?): Choice = when {
         quietImportance == null ->
-            Choice(RecordingNotificationHelper.CHANNEL_ID_SERVICE, "quiet standby: channel missing; posted on the recording channel")
+            Choice(RecordingNotificationHelper.CHANNEL_ID_SERVICE, SafeLine.of(CallLines.QUIET_STANDBY_MISSING))
         quietImportance == NotificationManager.IMPORTANCE_NONE ->
-            Choice(RecordingNotificationHelper.CHANNEL_ID_SERVICE, "quiet standby: channel blocked by the user; posted on the recording channel")
+            Choice(RecordingNotificationHelper.CHANNEL_ID_SERVICE, SafeLine.of(CallLines.QUIET_STANDBY_BLOCKED))
         else -> Choice(RecordingNotificationHelper.CHANNEL_ID_QUIET, null)
     }
 }

@@ -10,6 +10,9 @@ package com.baba.callvault.system.storage
 
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.server.StereoBitRate
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * The rules for the phone's own free space during calls (review R2). Pure: no Android here.
@@ -75,10 +78,11 @@ object FreeSpacePolicy {
     fun mayHaveBeenCutShort(freeBytes: Long): Boolean = freeBytes in 0 until CUT_SHORT_BYTES
 
     /** The always-on log line at call start. No names, no numbers. */
-    fun callStartLine(free: Long, threshold: Long): String =
-        if (free < 0L) "free space at call start: unknown"
-        else "free space at call start: ${free / MB} MB (warn below ${threshold / MB} MB)" +
-            (if (free < threshold) " LOW" else "")
+    fun callStartLine(free: Long, threshold: Long): SafeLine = when {
+        free < 0L -> SafeLine.of(CallLines.FS_CALL_START_UNKNOWN)
+        free < threshold -> SafeLine.of(CallLines.FS_CALL_START_LOW, Arg.count((free / MB).toInt()), Arg.count((threshold / MB).toInt()))
+        else -> SafeLine.of(CallLines.FS_CALL_START, Arg.count((free / MB).toInt()), Arg.count((threshold / MB).toInt()))
+    }
 
     /**
      * The capture never started (the muxer or codec refused): when almost nothing is left on the measured volume the

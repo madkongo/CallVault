@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording.aftercall
 
 import android.app.KeyguardManager
@@ -25,6 +23,9 @@ import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.ui.screens.AfterCallOverlay
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -264,7 +265,7 @@ object AfterCallDecision {
         AfterCallWork.cancelDelete(context, name)
         AfterCallWork.cancelUnansweredCheck(context, name)
         AfterCallNotifier.cancel(context, held.notificationId)
-        CallEndLog.record(context, "after-call question withdrawn: deleted in the app")
+        CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_WITHDRAWN_DELETED))
     }
 
     /**
@@ -277,7 +278,7 @@ object AfterCallDecision {
         val inCatalog = catalogPresence(context, entry.displayName)
         val pending = RecordingDeleter.isPending(context, entry.displayName)
         if (inCatalog == null || pending == null) {
-            CallEndLog.record(context, "after-call withdraw: state unknown; question kept")
+            CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_WITHDRAW_UNKNOWN))
             return false
         }
         if (inCatalog || pending) return false
@@ -312,8 +313,7 @@ object AfterCallDecision {
         if (candidates.isNotEmpty()) lastWithdrawCheck = com.baba.callvault.ProcessScope.scope.launch {
             candidates.forEach { entry ->
                 val withdrawn = runCatchingSuspend { withdrawIfDeletedByUser(context, entry) }.getOrElse { e ->
-                    val failureClass = e.javaClass.simpleName
-                    CallEndLog.record(context, "after-call withdraw: state unknown; question kept ($failureClass)")
+                    CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_WITHDRAW_UNKNOWN_CLASS, Arg.cls(e)))
                     false
                 }
                 if (!withdrawn) restore(context, entry, now)

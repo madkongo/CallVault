@@ -8,11 +8,15 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.CallWords
 import com.baba.callvault.system.storage.LiveStagingFiles
 import com.baba.callvault.system.storage.OrphanStop
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.WaitingRecordings
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.LogTemplate
 import java.io.File
 
 /**
@@ -39,14 +43,20 @@ object OwnCaptureHandOver {
         /** The file is in waiting storage: finish it there. */
         fun finishWaiting(file: File, name: String, mimeType: String): Boolean
         fun record(line: String)
+
+        /**
+         * The typed form (BabApps #484, R1): what the hand-over writes. It renders into [record] until the batch that owns the
+         * phone side (R3, MicOpAutoHeal) takes the typed line directly; a fake in a test still reads the same text.
+         */
+        fun recordLine(line: SafeLine) = record(line.render())
     }
 
     fun handOver(env: Env, file: File?, lateEncoder: Thread?, waitMs: Long = ENCODER_WAIT_MS): Result {
         if (file == null) {
-            env.record("mic heal: own capture stopped; no session file is known for it, so nothing was marked")
+            env.recordLine(SafeLine.of(CallLines.OWN_NO_FILE))
             return Result.NO_FILE
         }
-        val name = CallEndLog.safeName(file.name)
+        val name = Arg.recording(file.name)
         // The encoder still writes the file: it is registered as live (the rescue leaves it alone) until the encoder ends, for
         // at most the bound, as the engine's late finish does. After the bound it is released anyway: pinned live forever it
         // would never be rescued.
@@ -55,7 +65,7 @@ object OwnCaptureHandOver {
             try {
                 runCatching { lateEncoder.join(waitMs) }
                 if (lateEncoder.isAlive) {
-                    env.record("mic heal: own capture stopped; its encoder is still writing $name after ${waitMs / 1000} s; handed over regardless, the rescue waits until the file is quiet")
+                    env.recordLine(SafeLine.of(CallLines.OWN_ENCODER_STILL_WRITING, name, Arg.seconds(waitMs / 1000)))
                 }
             } finally {
                 LiveStagingFiles.release(file)
@@ -63,38 +73,38 @@ object OwnCaptureHandOver {
         }
         val note = StagingNote.fileFor(file).takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
         if (note == null) {
-            env.record("mic heal: own capture stopped; $name has no readable note, so it was left alone (it is not marked, and no rescue is queued for it)")
+            env.recordLine(SafeLine.of(CallLines.OWN_NO_NOTE, name))
             return Result.MARK_FAILED
         }
         if (WaitingRecordings.isWaitingRecording(file)) {
             if (file.length() <= 0L) {
-                env.record("mic heal: own capture stopped; the waiting recording $name holds no audio; left alone")
+                env.recordLine(SafeLine.of(CallLines.OWN_WAITING_EMPTY, name))
                 return Result.MARK_FAILED
             }
             val kept = env.finishWaiting(file, note.fileName, note.mimeType)
-            env.record("mic heal: own capture stopped; its file $name is in waiting storage and was finished there (kept=$kept); it is saved when a folder is usable")
+            env.recordLine(SafeLine.of(CallLines.OWN_WAITING_FINISHED, name, Arg.flag(kept)))
             return Result.WAITING_KEPT
         }
         // Saved in full unless the same guards as the orphan settle say it may span two calls: a later call in the call log, or an
         // unreadable log. A handoff session is always a phone call (an app call takes another path).
         var callEnded = true
-        var why = ""
+        var why: LogTemplate? = null
         val other = env.callLoggedAfter(note.startedAtMillis + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS)
         if (other != false) {
             callEnded = false
-            why = if (other == true) "a later call is in the call log (the file may span two calls)" else "the call log could not be read"
+            why = if (other == true) CallLines.OWN_WHY_LATER_CALL else CallLines.OWN_WHY_LOG_UNREAD
         }
         val ranOn = OrphanSessionPolicy.ranOnSeconds(env.now(), env.callEndedAt(), note.startedAtMillis) ?: 0
         val marked = StagingNote.markOrphanStop(file, if (callEnded) OrphanStop.CALL_ENDED else OrphanStop.STOPPED, ranOn, appCall = false, durable = false)
         if (!marked) {
-            env.record("mic heal: own capture stopped; could not mark $name as stopped; it was left alone")
+            env.recordLine(SafeLine.of(CallLines.OWN_MARK_FAILED, name))
             return Result.MARK_FAILED
         }
         env.scheduleRescueNow(file)
         env.scheduleRescue()
-        env.record(
-            if (callEnded) "mic heal: own capture stopped; its file was handed to the rescue as saved in full (ran on $ranOn s after its call)"
-            else "mic heal: own capture stopped; its file was handed to the rescue as stopped, not saved in full: $why",
+        env.recordLine(
+            if (callEnded) SafeLine.of(CallLines.OWN_HANDED_FULL, Arg.seconds(ranOn.toLong()))
+            else SafeLine.of(CallLines.OWN_HANDED_NOT_FULL, CallWords.word(why ?: CallLines.OWN_WHY_LOG_UNREAD)),
         )
         return if (callEnded) Result.SAVED_IN_FULL else Result.STOPPED_NOT_FULL
     }

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -39,6 +37,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
 
@@ -129,7 +128,7 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
 internal class CatalogSeedRun(
     private val context: Context,
     private val plan: suspend () -> SeedPlan,
-    private val inCall: () -> Boolean = { CallGuard.shouldSkip(context, "catalog seed") },
+    private val inCall: () -> Boolean = { CallGuard.shouldSkip(context, SafeLine.of(CallLines.GUARD_TRIGGER_CATALOG_SEED)) },
     private val isStopped: () -> Boolean = { false },
     private val openCopier: () -> DriveCopier = { DriveCopyClient(context, honorStop = false) },
     /** Tests only: the sidecar check for the newly inserted names; null is the real one (copier listings + G01's reconcile). */

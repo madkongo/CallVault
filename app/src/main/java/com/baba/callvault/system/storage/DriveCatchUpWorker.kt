@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -35,6 +33,7 @@ import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.util.concurrent.TimeUnit
 
@@ -274,7 +273,7 @@ object DriveCatchUp {
                 MoveProof.Candidate(r.displayName, local, baseline.first, baseline.second, driveUri, driveSize, r.driveSeenEqualAt?.takeIf { r.displayName !in set })
             }
             val proof = MoveProof(
-                context, copier, now = { now }, inCall = { CallGuard.shouldSkip(context, "Drive move proofs") },
+                context, copier, now = { now }, inCall = { CallGuard.shouldSkip(context, SafeLine.of(CallLines.GUARD_TRIGGER_DRIVE_PROOFS)) },
                 stopped = isStopped, journal = ::journal,
                 network = networkForTest ?: { com.baba.callvault.data.recordings.DrivePresencePass.Network.read(context) }, device = device,
             ).run(proofCandidates, onFirstProof)

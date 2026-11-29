@@ -12,7 +12,11 @@ import android.content.Context
 import android.media.AudioManager
 import android.telephony.TelephonyManager
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Whether a folder check should wait for a call to end (no provider query mid-call), with a cap (third review
@@ -41,10 +45,25 @@ object CallGuard {
         }
     }
 
-    /** True: skip this check now. Persists the streak, so an app restart does not reset the cap. Never throws. */
+    /**
+     * True: skip this check now. Persists the streak, so an app restart does not reset the cap. Never throws. [trigger] is a
+     * word of ours (a [CallLines] guard-trigger template as a [SafeLine]), so the always-on line holds nothing else.
+     */
+    @Synchronized
+    fun shouldSkip(context: Context, trigger: SafeLine): Boolean = skip(context) { mode, carrierCall ->
+        RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(CallLines.GUARD_WAIT, Arg.line(trigger), modeArg(mode), Arg.flag(carrierCall)))
+    }
+
+    /** The String form, kept for the batch that owns its callers (S2, RecordingFolderCheck and WaitingRecordingsWorker) to delete. */
     @Synchronized
     @LegacyAlwaysOnLine
-    fun shouldSkip(context: Context, trigger: String): Boolean = runCatching {
+    fun shouldSkip(context: Context, trigger: String): Boolean = skip(context) { mode, carrierCall ->
+        RecordingFolderCheck.recordAlwaysOn(context, "checks wait for the call to end ($trigger; audio mode $mode, phone call $carrierCall)")
+    }
+
+    private fun modeArg(mode: Int?): Arg = if (mode == null) CallWords.word(CallLines.WORD_NULL) else Arg.count(mode)
+
+    private inline fun skip(context: Context, announceWait: (mode: Int?, carrierCall: Boolean) -> Unit): Boolean = runCatching {
         val mode = runCatching { context.getSystemService(AudioManager::class.java)?.mode }.getOrNull()
         @Suppress("DEPRECATION")
         val carrier = runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()
@@ -61,7 +80,7 @@ object CallGuard {
             }
             d.skip -> {
                 if (skips == 0) {
-                    RecordingFolderCheck.recordAlwaysOn(context, "checks wait for the call to end ($trigger; audio mode $mode, phone call $carrierCall)")
+                    announceWait(mode, carrierCall)
                 }
                 prefs.edit().putLong(KEY_STREAK, d.streakStart).putInt(KEY_SKIPS, skips + 1).apply()
             }
@@ -69,8 +88,7 @@ object CallGuard {
                 if (!prefs.getBoolean("overridden", false)) {
                     RecordingFolderCheck.recordAlwaysOn(
                         context,
-                        "the audio mode has said 'in a call' for over ${STUCK_AFTER_MS / 60_000} min with no phone call " +
-                            "($skips checks skipped); checking anyway",
+                        SafeLine.of(CallLines.GUARD_OVERRIDDEN, Arg.count((STUCK_AFTER_MS / 60_000).toInt()), Arg.count(skips)),
                         important = true,
                     )
                 }

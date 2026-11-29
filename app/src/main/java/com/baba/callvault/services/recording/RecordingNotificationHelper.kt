@@ -7,8 +7,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.app.Notification
@@ -33,6 +31,7 @@ import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
 
 /** One button on the ongoing recording notification. */
 private data class NotificationAction(val icon: Int, val text: String, val intentAction: String)
@@ -166,12 +165,16 @@ class RecordingNotificationHelper(base: Context) {
      * The channel for a quiet standby (#375): the quiet one unless the user blocked it or it is missing, then the
      * recording channel, so the Record action survives (brief correction B5). The fallback is logged.
      */
+    private fun recordQuietChoice(line: SafeLine) {
+        com.baba.callvault.system.diagnostics.CallEndLog.record(context, line)
+    }
+
     private fun quietStandbyChannel(key: Any?): String {
         val importance = runCatching {
             context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL_ID_QUIET)?.importance
         }.getOrNull()
         val choice = QuietStandbyChannel.choose(importance)
-        choice.line?.takeIf { quietLineOnce.shouldLog(key) }?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) }
+        choice.line?.takeIf { quietLineOnce.shouldLog(key) }?.let(::recordQuietChoice)
         return choice.channelId
     }
 

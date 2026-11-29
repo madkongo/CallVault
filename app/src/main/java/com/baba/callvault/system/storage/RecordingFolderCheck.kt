@@ -20,7 +20,10 @@ import android.provider.DocumentsContract
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -336,6 +339,19 @@ object RecordingFolderCheck {
             val dropped = if (important) 0 else synchronized(alwaysOnLimit) { alwaysOnLimit.take(SystemClock.elapsedRealtime()) } ?: return
             val note = if (dropped > 0) " ($dropped earlier folder lines dropped by the rate limit)" else ""
             UsbDebuggingEvents.record(context, "folder: " + AppLogger.redactForReport(line.replace(Regex("[\\r\\n]+"), " ")) + note)
+        }
+    }
+
+    /**
+     * [recordAlwaysOn] for a typed line (BabApps #484, R1): the same rate limit and the same `folder: ` prefix; a line built from
+     * a [SafeLine] holds nothing but ours, so there is nothing to redact. The String form above stays for its owning batch.
+     */
+    fun recordAlwaysOn(context: Context, line: SafeLine, important: Boolean = false) {
+        runCatching {
+            val dropped = if (important) 0 else synchronized(alwaysOnLimit) { alwaysOnLimit.take(SystemClock.elapsedRealtime()) } ?: return
+            val typed: SafeLine = if (dropped > 0) SafeLine.of(CallLines.FOLDER_LINE_DROPPED, Arg.line(line), Arg.count(dropped))
+            else SafeLine.of(CallLines.FOLDER_LINE, Arg.line(line))
+            UsbDebuggingEvents.record(context, typed)
         }
     }
 

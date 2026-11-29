@@ -26,7 +26,7 @@ class CarrierRecorderWaitTest {
     private val budget = serials.onAcceptedStart(now)
     private var line: (Long) -> Line = { Line.OFFHOOK }
     private var up: (Long) -> Boolean = { false }
-    private var gate: () -> String? = { null }
+    private var gate: () -> CarrierRecorderWait.GateBlock? = { null }
     private var announced = false
     private var connected = false
     private val attemptsAt = mutableListOf<Long>()
@@ -133,7 +133,7 @@ class CarrierRecorderWaitTest {
     fun `no late start while the gate is shut (app-call recording, app call, no managed call)`() {
         up = { true }
         var shut = true
-        gate = { if (shut) "an app call is being recorded" else null }
+        gate = { if (shut) CarrierRecorderWait.GateBlock.APP_CALL_RECORDED else null }
         line = { t -> if (t >= 100_000L + 200_000L) Line.IDLE else Line.OFFHOOK }
         val o = wait().awaitRecorder()
         assertTrue("never started late while shut", o is Outcome.Ended)
@@ -178,7 +178,7 @@ class CarrierRecorderWaitTest {
         up = { true }
         connected = true
         var gateReads = 0
-        gate = { gateReads++; "an app call is being recorded" }
+        gate = { gateReads++; CarrierRecorderWait.GateBlock.APP_CALL_RECORDED }
         line = { t -> if (t >= 100_000L + 10_000L) Line.IDLE else Line.OFFHOOK }
         wait().awaitRecorder()
         assertTrue("$gateReads gate reads in about 11 s", gateReads <= 14)

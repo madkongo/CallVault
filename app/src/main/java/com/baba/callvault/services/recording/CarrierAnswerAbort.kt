@@ -6,12 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Sweep H3: "a phone call was answered, end the app-call recording" used to be a fire-and-forget `startService` to the keep-alive.
@@ -74,21 +76,21 @@ object CarrierAnswerAbort {
                 }
             }
         }.getOrElse { Via.FAILED }
-        val detector = when {
-            detectorAbort == null -> "no detector registered"
-            detectorHeldNone -> "the detector held no app call"
-            else -> null
+        val detector: Arg = when {
+            detectorAbort == null -> CallWords.word(CallLines.ABORT_NO_DETECTOR)
+            detectorHeldNone -> CallWords.word(CallLines.ABORT_HELD_NONE)
+            else -> CallWords.word(CallLines.WORD_NULL)
         }
-        CallEndLog.record(context, "H3: phone call answered during an app-call recording; " + line(via, detector))
+        CallEndLog.record(context, SafeLine.of(CallLines.ABORT_H3, Arg.line(line(via, detector))))
         return via
     }
 
     /** Worded from what happened, never "ended" when nothing was (review L3). */
-    private fun line(via: Via, detector: String?): String = when (via) {
-        Via.DETECTOR -> "the app call was ended in process by its detector"
-        Via.COORDINATOR -> "$detector; the app-call recording's stop was begun through its coordinator"
-        Via.NOTHING_RECORDING -> "$detector, and nothing records an app call any more; nothing to end"
-        Via.POSTED -> "the detector's stop was posted to its thread (not on the main thread); not confirmed before the phone call's start"
-        Via.FAILED -> "ending the app call FAILED, the phone call's start may find the recorder busy"
+    private fun line(via: Via, detector: Arg): SafeLine = when (via) {
+        Via.DETECTOR -> SafeLine.of(CallLines.ABORT_DETECTOR)
+        Via.COORDINATOR -> SafeLine.of(CallLines.ABORT_COORDINATOR, detector)
+        Via.NOTHING_RECORDING -> SafeLine.of(CallLines.ABORT_NOTHING, detector)
+        Via.POSTED -> SafeLine.of(CallLines.ABORT_POSTED)
+        Via.FAILED -> SafeLine.of(CallLines.ABORT_FAILED)
     }
 }

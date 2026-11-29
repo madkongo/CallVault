@@ -8,6 +8,11 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+
 /**
  * The capture route the recorder itself reports (G12-A1, design §2.3, #278), read from its `captureDiagnostics()` answer at
  * release. The always-on "capture path:" line names the path the app ASKED for; this says what the recorder ACTUALLY took,
@@ -39,6 +44,35 @@ object RouteRead {
         val read = one(first)
         return if (paths.size > 1) "$read (+${paths.size - 1} more)" else read
     }
+
+    /**
+     * [of] as a typed argument (BabApps #484, R1), the same words. The one value that is the recorder's own text is the failed
+     * direct start's class name: it arrives as a name only (the Throwable lives in the recorder's process), so it is looked up in the
+     * closed table [ReportedFailureClasses] and printed through [Arg.cls]; a name the table lacks reads `unrecognised`, with a count
+     * of how many were seen. No String goes into a line and no class is loaded by name.
+     */
+    fun arg(diagnostics: String?): Arg {
+        if (diagnostics == null) return CallWords.word(CallLines.ROUTE_NO_ANSWER)
+        val paths = diagnostics.lineSequence().map { it.trim() }.filter { it.startsWith(PREFIX) }.toList()
+        val first = paths.firstOrNull() ?: return CallWords.word(CallLines.ROUTE_NOT_REPORTED)
+        val read = oneArg(first)
+        return if (paths.size > 1) Arg.line(SafeLine.of(CallLines.ROUTE_MORE, read, Arg.count(paths.size - 1))) else read
+    }
+
+    private fun oneArg(line: String): Arg = when {
+        line == DIRECT -> CallWords.word(CallLines.ROUTE_DIRECT)
+        line == UNSUPPORTED -> CallWords.word(CallLines.ROUTE_SCRCPY_UNSUPPORTED)
+        line.startsWith(FAILED_HEAD) -> {
+            val cls = line.removePrefix(FAILED_HEAD).substringBefore(':').substringBefore(')').trim()
+            val known = ReportedFailureClasses.resolve(cls)
+            Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, if (known != null) Arg.cls(known) else unknownClass()))
+        }
+        else -> CallWords.word(CallLines.ROUTE_UNRECOGNISED)
+    }
+
+    /** A class the table lacks: no name, a count of how many were seen, so a new reported class is noticed. */
+    private fun unknownClass(): Arg =
+        Arg.line(SafeLine.of(CallLines.ROUTE_UNKNOWN_CLASS, Arg.count(ReportedFailureClasses.noteUnknown())))
 
     private fun one(line: String): String = when {
         line == DIRECT -> "direct"

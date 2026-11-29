@@ -9,7 +9,12 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.CallStartBudget
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.LogTemplate
 
 /**
  * W3-G06 §2.8 (#253): after every capture path and the local fallback failed, a phone call that is still up waits for the recorder
@@ -29,21 +34,30 @@ import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
  *
  * Runs on the start's IO thread. Times come from [clock] and waits go through [sleep] (no wall clock in tests).
  */
-class CarrierRecorderWait @LegacyAlwaysOnLine constructor(
+class CarrierRecorderWait(
     private val budget: CallStartBudget,
     private val line: () -> Line,
     private val newCallAnnounced: () -> Boolean,
     private val bringUp: (CallStartBudget) -> Boolean,
     private val connected: () -> Boolean,
     private val nudged: () -> Boolean,
-    private val gate: () -> String?,
+    private val gate: () -> GateBlock?,
     private val clock: () -> Long,
     private val sleep: (Long) -> Unit,
-    private val log: (String) -> Unit,
+    private val log: (SafeLine) -> Unit,
     private val onWaiting: (Boolean) -> Unit = {},
 ) {
 
-    enum class Line { OFFHOOK, RINGING, IDLE, UNREAD }
+    enum class Line(override val logKey: String) : LogKeyed {
+        OFFHOOK("offhook"), RINGING("ringing"), IDLE("idle"), UNREAD("unread")
+    }
+
+    /** Why the late-start gate is shut (the wait's own closed list; each prints as the words it printed as a String). */
+    enum class GateBlock(internal val word: LogTemplate) {
+        APP_CALL_RECORDED(CallLines.WAIT_GATE_APP_CALL_RECORDED),
+        LOOKS_LIKE_APP_CALL(CallLines.WAIT_GATE_LOOKS_LIKE_APP_CALL),
+        TELECOM_NO_CALL(CallLines.WAIT_GATE_TELECOM_NO_CALL),
+    }
 
     sealed class Outcome {
         /** Not entered: today's outcome (the error notice). */
@@ -82,7 +96,7 @@ class CarrierRecorderWait @LegacyAlwaysOnLine constructor(
         // on the gate is re-read every turn while the recorder stays connected, so the late start goes ahead on the turn it opens.
         var gateWatch = false
         var gateReadAt = Long.MIN_VALUE / 2
-        log("carrier wait: entered (every path failed; the call is off-hook)")
+        log(SafeLine.of(CallLines.WAIT_ENTERED))
         while (true) {
             val now = clock()
             budget.endReason()?.let { return Outcome.Ended(it, now - start, attempts) }
@@ -110,12 +124,12 @@ class CarrierRecorderWait @LegacyAlwaysOnLine constructor(
             if (gateWatch) {
                 if (!isConnected) {
                     gateWatch = false
-                    log("carrier wait: the recorder went away while the late start was held; back to the retry schedule")
+                    log(SafeLine.of(CallLines.WAIT_RECORDER_WENT_AWAY))
                 } else if (now - gateReadAt >= GATE_REREAD_MS) {
                     // R2-L2: once a second, not every turn: the gate reads Telecom, the audio mode and the settings.
                     gateReadAt = now
                     if (lateStartBlock() == null) {
-                        log("carrier wait: the late-start gate opened")
+                        log(SafeLine.of(CallLines.WAIT_GATE_OPENED))
                         return Outcome.Recovered(now - start, attempts, now - budget.startedAtMs)
                     }
                 }
@@ -125,10 +139,10 @@ class CarrierRecorderWait @LegacyAlwaysOnLine constructor(
                 val up = guarded(false) { bringUp(budget.renewed(now)) }
                 val after = clock()
                 nextAttemptAt = after + retryDelayMs(attempts)
-                log("carrier wait: attempt $attempts: recorder ${if (up) "up" else "not up"}")
+                log(SafeLine.of(CallLines.WAIT_ATTEMPT, Arg.count(attempts), CallWords.word(if (up) CallLines.WAIT_UP else CallLines.WAIT_NOT_UP)))
                 if (up) {
                     val block = lateStartBlock() ?: return Outcome.Recovered(after - start, attempts, after - budget.startedAtMs)
-                    log("carrier wait: recorder up but no late start yet: $block; the gate is re-read every second")
+                    log(SafeLine.of(CallLines.WAIT_UP_NO_LATE_START, block))
                     gateWatch = true
                     gateReadAt = after
                 }
@@ -138,12 +152,19 @@ class CarrierRecorderWait @LegacyAlwaysOnLine constructor(
     }
 
     /** Null when a late start may go ahead now; otherwise why not (read right before the start). */
-    private fun lateStartBlock(): String? {
-        budget.endReason()?.let { return it }
-        if (newCallAnnounced()) return "a new call was announced"
+    private fun lateStartBlock(): Arg? {
+        budget.endReasonCode()?.let { return CallWords.word(endWord(it)) }
+        if (newCallAnnounced()) return CallWords.word(CallLines.WAIT_BLOCK_NEW_CALL)
         val now = guarded(Line.UNREAD) { line() }
-        if (now != Line.OFFHOOK) return "the call state reads ${now.name.lowercase()}"
-        return guarded<String?>("the late-start gate could not be read") { gate() }
+        if (now != Line.OFFHOOK) return Arg.line(SafeLine.of(CallLines.WAIT_BLOCK_STATE_READS, Arg.code(now)))
+        return guarded<Arg?>(CallWords.word(CallLines.WAIT_GATE_UNREADABLE)) { gate()?.let { CallWords.word(it.word) } }
+    }
+
+    private fun endWord(r: CallStartBudget.EndReasonCode): LogTemplate = when (r) {
+        CallStartBudget.EndReasonCode.STOP -> CallLines.WAIT_END_STOP
+        CallStartBudget.EndReasonCode.NEW_CALL -> CallLines.WAIT_BLOCK_NEW_CALL
+        CallStartBudget.EndReasonCode.NEWER_START -> CallLines.WAIT_END_NEWER_START
+        CallStartBudget.EndReasonCode.SWITCHED_OFF -> CallLines.WAIT_END_SWITCHED_OFF
     }
 
     /**
