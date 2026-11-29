@@ -15,7 +15,9 @@ package com.baba.callvault.server
  *  - [kind]: START (the recorder began watching: any earlier stretch is a coverage break), HEARTBEAT (still watching), CHANGE (the value changed),
  *    BREAK (reads failed for a while; unknown, never a change);
  *  - [value]: Wireless debugging as last read successfully (1, 0). A "could not read" is never written as a value: a value outside 0..1 is read as a break;
- *  - [focus]: `shade`, `asleep`, `locked`, `na`, or `pkg:<8 hex of a hash>` (the app compares it with the hashes of the packages that answer the developer-settings intent);
+ *  - [focus]: `shade`, `asleep`, `locked`, `na`, or what the package in front was, decided by the recorder in process (BabApps #484 A2): `pkg:devsettings` (it answers
+ *    the developer-settings intent), `pkg:other`, or `pkg:unknown` (the query failed: never a "no"). An older record holds `pkg:<8 hex of a hash>`, which the app still
+ *    compares with the hashes of the packages that answer the intent;
  *  - [adbmgr]: `net` when AdbDebuggingManager's own "Network disconnected" line was logged near the change, `none`, or `na`;
  *  - [ours]: the recorder wrote this value itself a moment ago; [appAlive]: the app's process was running; [shutdown]: `sys.shutdown.requested` was set;
  *  - [mode]: how the watch hears changes: `observer` or `poll`.
@@ -43,6 +45,11 @@ data class WdWatchRecord(
 
     companion object {
         const val VERSION = "v1"
+
+        /** The focus tokens the recorder decides itself (§3.2): the package in front answers the developer-settings intent, does not, or could not be told. */
+        const val FOCUS_DEVSETTINGS = "pkg:devsettings"
+        const val FOCUS_OTHER = "pkg:other"
+        const val FOCUS_UNKNOWN = "pkg:unknown"
         private fun flag(b: Boolean) = if (b) "1" else "0"
 
         /** `pkg:<8 hex of SHA-256 of the package>`: the focus without a package name. */

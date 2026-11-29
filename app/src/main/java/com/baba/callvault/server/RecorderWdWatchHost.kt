@@ -88,7 +88,7 @@ internal object RecorderWdWatchHost {
         override fun lookAround(atEpochMs: Long): Pair<String, String> {
             val fields = WdEvidenceProbe.collect(atEpochMs, BuildConfig.APPLICATION_ID).split(';').drop(1)
                 .mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
-            val focus = fields["focus"]?.let { if (it.startsWith("pkg:")) WdWatchRecord.focusPackage(it.removePrefix("pkg:")) else it } ?: "na"
+            val focus = fields["focus"]?.let { if (it.startsWith("pkg:")) WdFocusToken.of(it.removePrefix("pkg:"), DevSettingsQuery.packages()) else it } ?: "na"
             return focus to (fields["adbmgr"] ?: "na")
         }
 
