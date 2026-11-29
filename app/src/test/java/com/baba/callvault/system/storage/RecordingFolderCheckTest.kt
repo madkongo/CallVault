@@ -9,6 +9,7 @@
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Context
 import androidx.core.net.toUri
@@ -66,10 +67,12 @@ class RecordingFolderCheckTest {
 
     @Test
     fun `the folder-gone and alert lines are never dropped by the rate limit`() {
-        repeat(20) { RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(RescueLines.FOLDER_VERDICT_USABLE)) }
+        // Each flap line carries its own number (the old "flap N"), so the test says WHICH line the limiter dropped.
+        repeat(20) { RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, Arg.count(it))) }
         RecordingFolderCheck.recordAlwaysOn(context, SafeLine.of(RescueLines.FOLDER_VERDICT_GONE_NOW), important = true)
         val text = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
         assertTrue(text.contains("GONE (confirmed now)"))
-        assertTrue("the flapping lines were limited", Regex("folder: usable").findAll(text).count() < 20)
+        assertFalse("flap 19 was dropped by the limiter", Regex("folder: 19( |$)", RegexOption.MULTILINE).containsMatchIn(text))
+        assertTrue("flap 0 got through", Regex("folder: 0( |$)", RegexOption.MULTILINE).containsMatchIn(text))
     }
 }
