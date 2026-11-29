@@ -42,7 +42,18 @@ internal object BringUpProcessLines {
         val pid = parts[1].toIntOrNull()
         val ppid = parts[2].toIntOrNull()
         if (pid == null || ppid == null) return SafeLine.of(SwitchLines.SW_PS_RAW, Arg.process(line, null))
-        return SafeLine.of(SwitchLines.SW_PS_ROW, user(parts[0]), Arg.pid(pid), Arg.pid(ppid), stime(parts[3]), Arg.process(parts[4], parts[0]))
+        val kind = installKind(parts[4]) ?: return SafeLine.of(SwitchLines.SW_PS_ROW, user(parts[0]), Arg.pid(pid), Arg.pid(ppid), stime(parts[3]), Arg.process(parts[4], parts[0]))
+        return SafeLine.of(SwitchLines.SW_PS_ROW_APK, user(parts[0]), Arg.pid(pid), Arg.pid(ppid), stime(parts[3]), Arg.process(parts[4], parts[0]), SwitchWords.word(kind))
+    }
+
+    /** Where the recorder's APK came from, as a closed word (never the path): null when the arguments name no CallVault APK. */
+    internal fun installKind(args: String): SwitchLines? {
+        if (!args.contains("callvault") || !args.contains(".apk")) return null
+        return when {
+            args.contains("/data/app/") -> SwitchLines.SW_PS_APK_INSTALLED
+            args.contains("/data/local/tmp") || args.contains("/sdcard") || args.contains("/storage/") -> SwitchLines.SW_PS_APK_PUSHED
+            else -> SwitchLines.SW_PS_APK_OTHER
+        }
     }
 
     private fun user(name: String): Arg = SwitchWords.word(
