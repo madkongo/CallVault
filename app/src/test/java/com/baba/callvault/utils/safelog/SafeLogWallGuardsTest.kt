@@ -179,7 +179,7 @@ class SafeLogWallGuardsTest {
 
     object Bypass {
         /** Source-scanning guards whose SAMPLES name `SafeLine` in a string (the scanner's own rules). They are still refused a literal of the package name. */
-        private val LITERAL_EXEMPT = setOf("test/guards/AlwaysOnLogScanGuardTest.kt", "test/guards/LegacyAlwaysOnOptInTest.kt")
+        private val LITERAL_EXEMPT = setOf("test/guards/AlwaysOnLogScanGuardTest.kt", "test/guards/LegacyAlwaysOnOptInTest.kt", "test/guards/LongNumberSinkGuardTest.kt", "test/guards/SkeletonSitesGuardTest.kt")
         private val SUPPRESS = Regex("""@(?:file:)?Suppress\s*\([^)]*INVISIBLE_(?:MEMBER|REFERENCE)""")
         private val PACKAGE_ONLY = Regex("""utils\.safelog""")
         private val PACKAGE_LITERAL = Regex("""utils\.safelog|SafeLine""")
