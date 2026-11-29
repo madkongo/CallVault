@@ -1,0 +1,3 @@
+data/A.kt 3 # old
+data/B.kt 1 # old
+data/C.kt 1 # added

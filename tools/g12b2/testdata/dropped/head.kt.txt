@@ -1,0 +1,24 @@
+package com.baba.callvault.x
+
+object Moved {
+    fun kept(n: Int) {
+        AppLogger.i(TAG, "unchanged $n")
+    }
+
+    fun keepsAll(n: Int, reason: String) {
+        SetupLog.i(Tag.X, SafeLine.of(Lines.RETRY, Arg.count(n), Arg.code(reason)))
+    }
+
+    fun dropsOne(n: Int, state: String, who: String) {
+        SetupLog.w(Tag.X, SafeLine.of(Lines.GAVE_UP, Arg.count(n)))
+    }
+
+    fun deleted() {
+        val x = 1
+    }
+
+    fun twoInOne(a: Int, b: Int) {
+        SetupLog.i(Tag.X, SafeLine.of(Lines.FIRST, Arg.count(a)))
+        SetupLog.i(Tag.X, SafeLine.of(Lines.SECOND))
+    }
+}

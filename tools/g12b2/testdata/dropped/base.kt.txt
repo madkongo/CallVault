@@ -1,0 +1,24 @@
+package com.baba.callvault.x
+
+object Moved {
+    fun kept(n: Int) {
+        AppLogger.i(TAG, "unchanged $n")
+    }
+
+    fun keepsAll(n: Int, reason: String) {
+        AppLogger.i(TAG, "retry $n because $reason")
+    }
+
+    fun dropsOne(n: Int, state: String, who: String) {
+        AppLogger.w(TAG, "gave up after $n tries in ${state.lowercase()} for ${who}")
+    }
+
+    fun deleted(count: Int) {
+        AppLogger.d(TAG, "went away $count")
+    }
+
+    fun twoInOne(a: Int, b: Int) {
+        AppLogger.i(TAG, "first $a")
+        AppLogger.i(TAG, "second $b")
+    }
+}

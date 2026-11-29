@@ -1,0 +1,18 @@
+class FooTest {
+    companion object {
+        const val SITE_CEILING = 12
+        const val OTHER_CEILING = 3
+    }
+
+    @Test
+    fun a() {
+        assertEquals(2, x)
+        assertTrue("kept", y)
+    }
+
+    @Test
+    fun trips() {
+        val sample = "bad"
+        assertTrue(scan(sample).isNotEmpty())
+    }
+}

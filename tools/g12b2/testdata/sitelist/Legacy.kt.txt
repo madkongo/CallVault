@@ -1,0 +1,21 @@
+package com.baba.callvault.x
+
+object Legacy {
+    fun a(context: Context, n: Int, e: Exception) {
+        AppLogger.i(TAG, "started $n times, because ${e.javaClass.simpleName}")
+        SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.X, Arg.count(n)))
+        // AppLogger.e(TAG, "a comment is not a call $n")
+        CallEndLog.record(context, "ended after ${n} ms")
+        journal(context,
+            "split over lines $n")
+        val s = "AppLogger.d(TAG, \"inside a string $n\")"
+    }
+
+    private fun journal(context: Context, text: String) {
+        DriveCopyJournal.record(context, text)
+    }
+
+    fun b() {
+        AppLogger.d(TAG, "no interpolation at all")
+    }
+}

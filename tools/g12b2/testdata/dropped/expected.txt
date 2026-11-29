@@ -1,0 +1,3 @@
+Moved.kt:13 DROPPED state, who
+Moved.kt:17 NO-REPLACEMENT count
+Moved.kt:22 DROPPED b
