@@ -339,7 +339,6 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     AUDIO_IMPORT_PROBE_FAILED("audio import: the decode probe failed ({})"),
     AUDIO_IMPORT_REFUSED("audio import: refused ({})"),
     EXPORT_WRITE_FAILED("Could not write the export: {} (files={}, chars={})"),
-    // The reasons of the data guard (DataReasonArg): this package's own fixed words, so none is a skeleton.
     DR_NOW("now"),
     DR_AT_START("at start"),
     DR_FROM_FILES_PRESENT("from the files present"),
