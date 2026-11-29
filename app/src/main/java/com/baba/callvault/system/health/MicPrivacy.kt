@@ -221,7 +221,7 @@ object MicPrivacy {
             State.UNKNOWN -> SafeLine.of(SystemLines.MIC_TOGGLE_UNREADABLE, why, shellSaid(text))
         }
         runCatching { TransportTimeline.event(context, line) }
-            .onFailure { AppLogger.w(TAG, "Could not write the toggle line: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, SafeLine.of(SystemLines.MIC_TOGGLE_LINE_WRITE_FAILED, Arg.failure(it)).render()) }
     }
 
     /** The system's privacy settings, where "Microphone access" lives; Settings itself when this phone has no such page. */
@@ -229,7 +229,7 @@ object MicPrivacy {
         val privacy = Intent(Settings.ACTION_PRIVACY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(privacy) }.onFailure {
             runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { e -> AppLogger.w(TAG, "Could not open settings: ${e.message}") }
+                .onFailure { e -> AppLogger.w(TAG, SafeLine.of(SystemLines.MIC_SETTINGS_OPEN_FAILED, Arg.failure(e)).render()) }
         }
     }
 

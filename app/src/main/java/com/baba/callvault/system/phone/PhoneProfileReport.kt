@@ -86,7 +86,7 @@ object PhoneProfileReport {
                     .apply()
             }
         }.onFailure {
-            com.baba.callvault.utils.AppLogger.w("CV:PhoneProfile", "Phone profile check failed: ${it.javaClass.simpleName}: ${it.message}")
+            AppLogger.w("CV:PhoneProfile", SafeLine.of(SystemLines.PROFILE_CHECK_FAILED_LOG, Arg.failure(it)).render())
             runCatching { UsbDebuggingEvents.record(context, SafeLine.of(SystemLines.PROFILE_CHECK_FAILED, Arg.cls(it))) }
         }
     }

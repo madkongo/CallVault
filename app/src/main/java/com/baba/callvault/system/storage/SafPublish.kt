@@ -262,7 +262,7 @@ object SafPublish {
                 onCreated = onCreated, onRenamed = onRenamed,
             ),
         )
-    }.onFailure { AppLogger.e(TAG, "Publishing into the folder failed; the private copy is kept: ${it.javaClass.simpleName}") }.getOrNull()
+    }.onFailure { AppLogger.e(TAG, SafeLine.of(RescueLines.PUBLISH_FOLDER_FAILED, Arg.failure(it)).render()) }.getOrNull()
 
     /** The token in [noteOwner]'s note, if a publish of it was started before (a resume). */
     fun tokenOf(noteOwner: File): PublishToken? =

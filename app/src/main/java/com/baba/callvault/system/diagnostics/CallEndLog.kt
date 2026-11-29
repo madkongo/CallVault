@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.system.diagnostics
 
@@ -153,6 +152,7 @@ object CallEndLog {
         runCatching { CallDecisionJournal.record(context, line, at) }
     }
 
+    @LegacyAlwaysOnLine
     private fun write(context: Context, line: String, at: Long) {
         runCatching {
             // The sink cleans the line once; AppLogger redacts its own copy.

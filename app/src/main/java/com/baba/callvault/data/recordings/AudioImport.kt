@@ -6,10 +6,12 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -161,10 +163,7 @@ object AudioImport {
         val storedAs = when (
             val plan = planFor(meta.displayName, meta.mimeType, meta.sizeBytes, hasFolder = folder != null)
         ) {
-            is Plan.Refuse -> return@withContext refuse(
-                plan.reason,
-                "'${meta.displayName}' (${meta.mimeType}, ${meta.sizeBytes} bytes)",
-            )
+            is Plan.Refuse -> return@withContext refuse(plan.reason)
             is Plan.Accept -> plan.storedAs
         }
         // Smart-cast cannot survive the `when` above, and the plan has already established it.
@@ -189,7 +188,7 @@ object AudioImport {
             // The stamp carries milliseconds, so this is a name collision that should not be
             // reachable — but taking the existing document is still the right answer if it ever is.
             is SafHelper.CopyResult.AlreadyPresent -> copied.uri
-            is SafHelper.CopyResult.Failed -> return@withContext refuse(Reason.COPY_FAILED, copied.reason)
+            is SafHelper.CopyResult.Failed -> return@withContext refuse(Reason.COPY_FAILED)
         }
 
         if (!decodes(context, copyUri)) {
@@ -200,7 +199,7 @@ object AudioImport {
                 DocumentFile.fromSingleUri(context, copyUri),
                 "the import '$displayName' this device cannot decode",
             )
-            return@withContext refuse(Reason.UNDECODABLE, "'$displayName' could not be decoded on this device")
+            return@withContext refuse(Reason.UNDECODABLE)
         }
 
         val sizeBytes = SafHelper.fileSize(context, copyUri).coerceAtLeast(0L)
@@ -220,7 +219,11 @@ object AudioImport {
         val durationSeconds = durationMs.takeIf { it > 0L }?.let { (it + 500) / 1000 }
         if (durationSeconds != null) RecordingCatalog.setDuration(context, displayName, durationSeconds)
 
-        AppLogger.i(TAG, "Imported '$displayName' ($sizeBytes bytes, ${durationSeconds ?: "unknown"}s)")
+        AppLogger.i(
+            TAG,
+            (if (durationSeconds != null) SafeLine.of(LibraryLines.AUDIO_IMPORTED, Arg.recording(displayName), Arg.bytes(sizeBytes), Arg.seconds(durationSeconds))
+            else SafeLine.of(LibraryLines.AUDIO_IMPORTED_LENGTH_UNKNOWN, Arg.recording(displayName), Arg.bytes(sizeBytes))).render(),
+        )
         Outcome.Imported(displayName, durationMs)
     }
 
@@ -235,12 +238,12 @@ object AudioImport {
     private fun decodes(context: Context, uri: Uri): Boolean = runCatching {
         AudioDecoder.decodeRange(context, uri, fromMs = 0L, toMs = PROBE_MS).audio.isNotEmpty()
     }.getOrElse { e ->
-        AppLogger.w(TAG, "Decode probe of $uri failed: ${e.javaClass.simpleName}: ${e.message}")
+        AppLogger.w(TAG, SafeLine.of(LibraryLines.AUDIO_IMPORT_PROBE_FAILED, Arg.failure(e)).render())
         false
     }
 
-    private fun refuse(reason: Reason, detail: String): Outcome {
-        AppLogger.w(TAG, "Import refused ($reason): $detail")
+    private fun refuse(reason: Reason): Outcome {
+        AppLogger.w(TAG, SafeLine.of(LibraryLines.AUDIO_IMPORT_REFUSED, Arg.code(reason)).render())
         return Outcome.Refused(reason)
     }
 

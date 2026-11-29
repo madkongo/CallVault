@@ -8,6 +8,8 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.utils.safelog.templates.UiLines
+import com.baba.callvault.utils.safelog.Arg
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
@@ -790,7 +792,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             if (missing) {
                 // Through the rescan, not a plain forget: the file may only have been renamed in a file manager, and the
                 // rescan re-links a renamed call with its transcript and notes before it forgets anything (C100).
-                AppLogger.i("CV:HomeViewModel", "Recording gone (deleted or renamed outside the app); reconciling the folder: $uri")
+                AppLogger.i("CV:HomeViewModel", SafeLine.of(UiLines.HOME_RECORDING_GONE).render())
                 DeviceFolderRescan.run(appContext)
                 refresh()
             }
@@ -1014,7 +1016,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val changed = withContext(Dispatchers.IO) {
                 val before = MicPrivacy.isBlocked()
                 runCatching { MicPrivacy.refreshIfStale(appContext, "Home shown", MIC_TOGGLE_MAX_AGE_MS) }
-                    .onFailure { AppLogger.w(TAG, "Microphone toggle read failed: ${it.message}") }
+                    .onFailure { AppLogger.w(TAG, SafeLine.of(UiLines.HOME_MIC_TOGGLE_READ_FAILED, Arg.failure(it)).render()) }
                 before != MicPrivacy.isBlocked()
             }
             if (changed) _uiState.update { it.copy(status = computeStatus()) }
@@ -1026,7 +1028,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun reloadListQuietly() {
         if (!quietReloadGate.mayReloadQuietly()) {
-            if (quietReloadGate.shouldLogSkip()) AppLogger.d(TAG, "Catalog changed with no UI visible; the list reloads on the next resume (logged once per hidden spell)")
+            if (quietReloadGate.shouldLogSkip()) AppLogger.d(TAG, SafeLine.of(UiLines.HOME_QUIET_RELOAD_SKIPPED).render())
             return
         }
         if (listJob?.isActive == true) {
@@ -1517,7 +1519,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         result.gaps.maxByOrNull { it.startedAt }?.let { store.recordGap(it.startedAt, it.label) }
         SetupHealthDeriver.derive(store.read(), SetupFingerprint.of(preferences))
     }.getOrElse { e ->
-        AppLogger.w(TAG, "Setup-health sweep failed (${e.message}); claiming nothing")
+        AppLogger.w(TAG, SafeLine.of(UiLines.HOME_SETUP_SWEEP_FAILED, Arg.failure(e)).render())
         SetupHealth.Unverified
     }
 
