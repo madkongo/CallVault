@@ -484,11 +484,13 @@ object RecorderServerLauncher {
                     val deadline = System.currentTimeMillis() + DRAIN_BUDGET_MS
                     shell.openInputStream().use { input ->
                         val buf = ByteArray(256)
+                        val reader = LaunchOutputReader()
                         while (System.currentTimeMillis() < deadline) {
                             val read = input.read(buf)
                             if (read < 0) break
-                            if (read > 0) SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_OUTPUT, Arg.skeleton(String(buf, 0, read))))
+                            if (read > 0) reader.feed(buf, read).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                         }
+                        reader.finish().forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                     }
                 }
             }.onFailure { SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_DRAIN_ENDED, Arg.seq(attempt), Arg.failure(it))) }

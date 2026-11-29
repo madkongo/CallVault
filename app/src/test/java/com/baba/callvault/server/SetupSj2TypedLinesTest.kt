@@ -316,8 +316,8 @@ class SetupSj2TypedLinesTest {
     @Test
     fun `shell output of the launch is a skeleton, never the raw text`() {
         val raw = "app_process: /data/app/~~SecretDir==/com.baba.callvault-Zz==/base.apk 0501234567"
-        val line = render(SetupLines.LA_LAUNCH_OUTPUT, Arg.skeleton(raw))
-        assertTrue(line, line.startsWith("[launch] "))
+        val line = render(SetupLines.LA_LAUNCH_OUTPUT, Arg.seq(1), Arg.skeleton(raw))
+        assertTrue(line, line.startsWith("[launch] other line 1: "))
         assertFalse(line, line.contains("SecretDir") || line.contains("0501234567"))
     }
 
