@@ -13,23 +13,32 @@ import java.io.File
  */
 class SetupJournalCoverageTest {
 
-    /** A step and the template names of which at least one must sit inside a SetupLog call (alternatives, not all of them). */
+    /**
+     * A step: the SJ1 file that writes it and the template names that file must ALL write inside a `SetupLog` call (round 2: each outcome of a
+     * step is required, not one of a list, and the file is named, so a template written only elsewhere does not cover it).
+     */
+    class Step(val file: String, val templates: List<String>)
+
     object Steps {
-        val STEPS: Map<String, List<String>> = linkedMapOf(
-            "the mDNS search starts" to listOf("MDNS_DISCOVER_CALLED", "MDNS_DISCOVERING"),
-            "the mDNS search ends with a service" to listOf("MDNS_ACCEPTED", "MDNS_DROPPED", "MDNS_DROPPED_NO_ADDRESS"),
-            "the mDNS search ends with nothing" to listOf("MDNS_NOTHING_ACCEPTED", "MDNS_NOTHING_ACCEPTED_REPEATS"),
-            "the pairing starts" to listOf("PAIR_ACTION_START", "PAIR_DISCOVERY_STARTED"),
-            "the pairing code is entered" to listOf("PAIR_CODE_SUBMITTED"),
-            "the pairing succeeds" to listOf("PAIR_SUCCEEDED"),
-            "the pairing fails" to listOf("PAIR_FAILED", "PAIR_FAILED_WRONG_CODE"),
-            "a connect attempt is made" to listOf("WD_TRYING_HOST", "OPEN_PORT_CONNECTED", "LOOPBACK_CONNECTED"),
-            "a connect attempt ends without a handshake" to listOf("CONNECT_NO_HANDSHAKE", "CONNECT_UNAVAILABLE"),
-            "the connect port search is told" to listOf("CP_SEARCHING", "CP_SEARCHING_RESUMING", "CP_SEARCHING_FROM_LAST_GOOD", "CP_NO_PORT", "CP_CONNECT_PORT"),
-            "a grant succeeds" to listOf("GRANTED", "HEAL_OK"),
-            "a grant is refused or does not land" to listOf("GRANT_BLOCKED", "GRANT_SAID_NOTHING", "GRANT_FAILED", "HEAL_FAILED"),
-            "the Wireless debugging screen is opened" to listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED"),
-            "the post-boot start is told" to listOf("BOOT_SVC_CONNECTED", "BOOT_RECV_COMPLETED"),
+        val STEPS: Map<String, Step> = linkedMapOf(
+            "the mDNS search starts" to Step("integrations/adb/AdbMdns.kt", listOf("MDNS_DISCOVER_CALLED", "MDNS_DISCOVERING")),
+            "the mDNS search ends with a service" to Step("integrations/adb/AdbMdns.kt", listOf("MDNS_ACCEPTED", "MDNS_DROPPED", "MDNS_DROPPED_NO_ADDRESS")),
+            "the mDNS search ends with nothing" to Step("integrations/adb/AdbMdns.kt", listOf("MDNS_NOTHING_ACCEPTED", "MDNS_NOTHING_ACCEPTED_REPEATS")),
+            "the pairing starts" to Step("integrations/adb/AdbPairingService.kt", listOf("PAIR_ACTION_START", "PAIR_DISCOVERY_STARTED")),
+            "the pairing code is entered" to Step("integrations/adb/AdbPairingService.kt", listOf("PAIR_CODE_SUBMITTED")),
+            "the pairing succeeds" to Step("integrations/adb/AdbPairingService.kt", listOf("PAIR_SUCCEEDED")),
+            "the pairing fails" to Step("integrations/adb/AdbPairingService.kt", listOf("PAIR_FAILED", "PAIR_FAILED_WRONG_CODE")),
+            "a connect attempt is made" to Step("integrations/adb/AdbShell.kt", listOf("WD_TRYING_HOST", "OPEN_PORT_CONNECTED", "LOOPBACK_CONNECTED")),
+            "a connect attempt ends without a handshake" to Step("integrations/adb/AdbShell.kt", listOf("CONNECT_NO_HANDSHAKE", "CONNECT_UNAVAILABLE")),
+            "the connect port search is told" to Step(
+                "integrations/adb/ConnectPortFinder.kt",
+                listOf("CP_SEARCHING", "CP_SEARCHING_RESUMING", "CP_SEARCHING_FROM_LAST_GOOD", "CP_NO_PORT", "CP_CONNECT_PORT"),
+            ),
+            "a grant succeeds" to Step("integrations/adb/AdbShell.kt", listOf("GRANTED", "HEAL_OK")),
+            "a grant is refused or does not land" to Step("integrations/adb/AdbShell.kt", listOf("GRANT_BLOCKED", "GRANT_SAID_NOTHING", "GRANT_FAILED", "HEAL_FAILED")),
+            "the Wireless debugging screen is opened" to Step("integrations/adb/SystemIntentHelpers.kt", listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED")),
+            "the boot service connects" to Step("services/boot/AdbConnectionService.kt", listOf("BOOT_SVC_CONNECTED")),
+            "the boot broadcast completes" to Step("services/boot/BootReceiver.kt", listOf("BOOT_RECV_COMPLETED")),
         )
 
         /** The trace and decision lines of AdbShell are written through SetupLog with the typed line they were given. */
@@ -58,16 +67,20 @@ class SetupJournalCoverageTest {
         return out
     }
 
-    /** The steps of [steps] that no call in [calls] covers. */
-    fun uncovered(steps: Map<String, List<String>>, calls: List<String>): List<String> =
-        steps.filter { (_, names) -> names.none { name -> calls.any { call -> Regex("""\b$name\b""").containsMatchIn(call) } } }.keys.toList()
+    /** The (step: template) pairs that no `SetupLog` call of the step's own file names; [callsOf] gives a file's calls. */
+    fun uncovered(steps: Map<String, Step>, callsOf: (String) -> List<String>): List<String> =
+        steps.flatMap { (name, step) ->
+            val calls = callsOf(step.file)
+            step.templates.filter { t -> calls.none { Regex("""\b$t\b""").containsMatchIn(it) } }.map { "$name: $it" }
+        }
 
-    private fun allCalls(): List<String> = GuardKit.mainSources().flatMap { (_, s) -> setupLogCalls(s) }
+    private fun callsOf(file: String): List<String> =
+        setupLogCalls(GuardKit.mainSources().firstOrNull { it.first == file }?.second ?: error("step file $file is not a main source"))
 
     @Test
     fun everyFirstRunStepIsWrittenThroughSetupLog() {
-        val missing = uncovered(Steps.STEPS, allCalls())
-        assertEquals("first-run steps no SetupLog call writes (BabApps #484 SJ1 coverage): $missing", emptyList<String>(), missing)
+        val missing = uncovered(Steps.STEPS, ::callsOf)
+        assertEquals("first-run step templates their own file never writes through SetupLog (BabApps #484 SJ1 coverage): $missing", emptyList<String>(), missing)
     }
 
     @Test
@@ -104,9 +117,13 @@ class SetupJournalCoverageTest {
         val src = "fun f() { SetupLog.i(SetupTag.ADB_PAIRING, typed(SetupLines.PAIR_SUCCEEDED, Arg.port(p))) }\nfun g() { AppLogger.i(TAG, \"x\") }"
         val calls = setupLogCalls(src)
         assertEquals(1, calls.size)
-        assertEquals(emptyList<String>(), uncovered(mapOf("ok" to listOf("PAIR_SUCCEEDED")), calls))
-        assertEquals(listOf("gone"), uncovered(mapOf("ok" to listOf("PAIR_SUCCEEDED"), "gone" to listOf("PAIR_FAILED")), calls))
+        val here = { _: String -> calls }
+        assertEquals(emptyList<String>(), uncovered(mapOf("ok" to Step("f.kt", listOf("PAIR_SUCCEEDED"))), here))
+        // Every template of a step is required, and a template written in ANOTHER file does not cover it.
+        assertEquals(listOf("two: PAIR_FAILED"), uncovered(mapOf("two" to Step("f.kt", listOf("PAIR_SUCCEEDED", "PAIR_FAILED"))), here))
+        assertEquals(listOf("other: PAIR_SUCCEEDED"), uncovered(mapOf("other" to Step("g.kt", listOf("PAIR_SUCCEEDED"))) ) { if (it == "f.kt") calls else emptyList() })
         // A name inside a comment or a string never counts.
-        assertEquals(listOf("ok"), uncovered(mapOf("ok" to listOf("PAIR_SUCCEEDED")), setupLogCalls("fun f() { SetupLog.i(T, x) /* PAIR_SUCCEEDED */ }")))
+        val commented = setupLogCalls("fun f() { SetupLog.i(T, x) /* PAIR_SUCCEEDED */ }")
+        assertEquals(listOf("ok: PAIR_SUCCEEDED"), uncovered(mapOf("ok" to Step("f.kt", listOf("PAIR_SUCCEEDED")))) { commented })
     }
 }
