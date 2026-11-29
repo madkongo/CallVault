@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -26,6 +25,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * One switch, from the gate to the answer (W3-G05 §2, §14.1, §14.2, §15.2, §15.4). Runs on the runner's job, holding the switch lock;
@@ -44,7 +47,7 @@ internal class SwitchTransaction(
             ModeSwitchRunner.underSwitchLock { run() }
         } catch (t: Throwable) {
             // A throw can come after the keep-alive stop: bring it back, then say the recorder did not start (§9 A item 11).
-            SwitchLog.line(app, "mode switch id=$id: ended by ${t.javaClass.simpleName}")
+            SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_ENDED_BY, Arg.seq(id.toInt()), Arg.cls(t)))
             runCatching { DaemonKeepAliveService.start(app, fromSwitch = true) }
             SwitchState.Finished(id, target, SwitchOutcome(ModeSwitchResult.RecorderDidNotStart))
         }
@@ -66,7 +69,7 @@ internal class SwitchTransaction(
         val sourceServing = host != null && runCatching { host.asBinder().isBinderAlive }.getOrDefault(false)
         val gate = ModeSwitchGate.check(app, host)
         if (!gate.passes) {
-            SwitchLog.line(app, "mode switch $from→$target id=$id: refused (${gate.name})")
+            SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_REFUSED, Arg.code(from), Arg.code(target), Arg.seq(id.toInt()), Arg.code(gate)))
             return finished(if (gate == GateResult.REFUSED_CALL) ModeSwitchResult.RefusedCall else ModeSwitchResult.RefusedUnknown)
         }
         ModeSwitchRunner.enterPhase(app, id, SwitchPhase.GATE, target, ModeSwitchRunner.GATE_BOUND_MS)
@@ -78,32 +81,35 @@ internal class SwitchTransaction(
     private fun preflight(): SwitchState? {
         if (!target.needsShizuku) {
             if (pairingAnswered || runCatching { AppPreferences(app).isAdbPaired() }.getOrDefault(false)) return null
-            SwitchLog.line(app, "mode switch id=$id: built-in is not paired; asking before anything is torn down")
+            SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_NOT_PAIRED, Arg.seq(id.toInt())))
             return SwitchState.AskingNotPaired(id, target)
         }
         val status = runCatching { RecorderBackend.shizukuStatus(app) }.getOrNull()
-            ?: return finished(ModeSwitchResult.RefusedUnknown).also { SwitchLog.line(app, "mode switch id=$id: Shizuku status unreadable; nothing changed") }
+            ?: return finished(ModeSwitchResult.RefusedUnknown).also { SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_SHIZUKU_UNREADABLE, Arg.seq(id.toInt()))) }
         val result = when (status) {
             ShizukuStatus.READY -> return null
             ShizukuStatus.NOT_INSTALLED -> ModeSwitchResult.ShizukuNotInstalled
             ShizukuStatus.NOT_RUNNING -> ModeSwitchResult.ShizukuNotRunning
             ShizukuStatus.NO_PERMISSION -> ModeSwitchResult.ShizukuNotPermitted.also { ShizukuBackend.requestPermission() }
         }
-        SwitchLog.line(app, "mode switch id=$id: Shizuku is ${status.name}; nothing changed")
+        SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_SHIZUKU_STATUS, Arg.seq(id.toInt()), Arg.code(status)))
         return finished(result)
     }
 
     private fun finishedFrom(run: SwitchRun, from: PrivilegedMode, sourceServing: Boolean): SwitchState {
         val teardown = run.teardown
         if (teardown is Teardown.Aborted) {
-            SwitchLog.line(app, "mode switch $from→$target id=$id: aborted at teardown (${teardown.reason})")
+            SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_ABORTED, Arg.code(from), Arg.code(target), Arg.seq(id.toInt()), Arg.line(teardown.reason)))
             return finished(teardown.result)
         }
         val listener = (teardown as Teardown.Done).listenerLeftOpen
         val up = run.connected && !run.voipTimedOut
         SwitchLog.line(
             app,
-            "mode switch $from→$target id=$id: ${if (up) "up" else "not up"} (source serving=$sourceServing, cause=${run.cause?.code ?: "-"})",
+            SafeLine.of(
+                SwitchLines.SW_TX_RESULT, Arg.code(from), Arg.code(target), Arg.seq(id.toInt()),
+                SwitchWords.word(if (up) SwitchLines.SW_UP else SwitchLines.SW_NOT_UP), Arg.flag(sourceServing), SwitchWords.causeOrNone(run.cause),
+            ),
         )
         if (up) return finished(ModeSwitchResult.of(target, true, run.voipArmed, ShizukuStatus.READY), listener = listener)
         if (from != target && sourceServing && rollbackAllowed) return restore(from, run.cause ?: noAnswer())
@@ -124,7 +130,7 @@ internal class SwitchTransaction(
         val kept = RecorderBackend.tearDownTargetForRestore(app, target)
         if (kept != null) {
             runCatching { DaemonKeepAliveService.start(app, fromSwitch = true) }
-            SwitchLog.line(app, "mode switch id=$id: the late $target recorder was kept (${kept.name})")
+            SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_LATE_KEPT, Arg.seq(id.toInt()), Arg.code(target), Arg.code(kept)))
             return finished(kept)
         }
         RecorderBackend.writeModeForRestore(app, target, source, id)
@@ -135,7 +141,7 @@ internal class SwitchTransaction(
         ModeSwitchRunner.enterPhase(app, id, SwitchPhase.RESTORE_BRING_UP, source, ModeSwitchRunner.VOIP_BOUND_MS)
         SwitchBringUp.armVoip(app, sourceUp)
         if (sourceUp) runCatching { com.baba.callvault.system.health.SilentFailureNotifier.clearRecorderUnavailable(app) }
-        SwitchLog.line(app, "mode switch id=$id: restored $source, up=$sourceUp")
+        SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_RESTORED, Arg.seq(id.toInt()), Arg.code(source), Arg.flag(sourceUp)))
         return SwitchState.AskingAfterFailure(id, target, source, cause, sourceUp)
     }
 
@@ -154,7 +160,7 @@ internal data class SwitchRun(
 /** How the switch's teardown ended (§14.1). Today's `switchTo` returned Unit and ignored the retire's answer. */
 internal sealed class Teardown {
     data class Done(val listenerLeftOpen: Boolean = false) : Teardown()
-    data class Aborted(val result: ModeSwitchResult, val reason: String) : Teardown()
+    data class Aborted(val result: ModeSwitchResult, val reason: SafeLine) : Teardown()
 }
 
 /** The switch's bring-up and VoIP step, each with its own bound (§14.2, §15.2, §15.4). */
@@ -231,7 +237,7 @@ internal object SwitchBringUp {
     fun armVoip(app: Context, connected: Boolean): VoipArm {
         if (!connected) return VoipArm(armed = false, timedOut = false)
         if (!runCatching { AppPreferences(app).isVoipRecordingEnabled() }.getOrDefault(false)) return VoipArm(armed = true, timedOut = false)
-        val arm = { BoundedCall.run("cv-switch-voip-arm", ModeSwitchRunner.VOIP_CAP_MS) { VoipCaptureController.sync(app) } }
+        val arm = { BoundedCall.run(BoundedName.SWITCH_VOIP_ARM, ModeSwitchRunner.VOIP_CAP_MS) { VoipCaptureController.sync(app) } }
         var r = arm()
         if (r is BoundedResult.Busy) {
             // Busy = an EARLIER arm still holds the slot; this recorder was never asked, so it is not "did not answer". Once more.

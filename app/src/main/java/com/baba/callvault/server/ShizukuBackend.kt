@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
@@ -20,6 +19,9 @@ import android.os.IBinder
 import com.baba.callvault.utils.AppLogger
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SwitchLines
 
 /**
  * Starts the recorder through a Shizuku server instead of our own embedded ADB.
@@ -317,7 +319,7 @@ object ShizukuBackend {
             val remove = verdict == DeliveryVerdict.REFUSE_REMOVE
             runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
                 .onFailure { AppLogger.w(TAG, "unbindUserService (refused delivery) failed: ${FailureText.describe(it)}") }
-            appContext?.let { SwitchLog.line(it, "shizuku delivery refused (${verdict.name}): ${ModeSwitchRunner.describeForDelivery()}") }
+            appContext?.let { SwitchLog.line(it, SafeLine.of(SwitchLines.SW_SHIZUKU_DELIVERY_REFUSED, Arg.code(verdict), Arg.line(ModeSwitchRunner.describeForDeliveryLine()))) }
         }
         if (!accepted || binder == null) return
         // Same death handling the daemon path gets: the holder must clear itself, or callers
