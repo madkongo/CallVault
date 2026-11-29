@@ -49,6 +49,9 @@ import androidx.compose.material3.Surface
 import com.baba.callvault.integrations.adb.AdbPairingService
 import com.baba.callvault.system.openWirelessDebugging
 import com.baba.callvault.data.merge.MergeCandidates
+import com.baba.callvault.data.merge.MergeFailure
+import com.baba.callvault.data.settings.FreezeTapRequests
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ContactsChanges
 import com.baba.callvault.data.recordings.DeleteScope
@@ -1947,7 +1950,9 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         mergeFor = null
-                        Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
+                        // G09-A F2: a merge held by the pause opens the card's dialog; the toast is for when nobody could show it.
+                        val shownAsDialog = problem == MergeFailure.FROZEN && FreezeTapRequests.offer(FrozenConsumer.MERGE)
+                        if (!shownAsDialog) Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }

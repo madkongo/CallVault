@@ -55,6 +55,8 @@ import com.baba.callvault.ui.screens.SettingsGroup
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.summary.CallSummary
+import com.baba.callvault.data.settings.FreezeTapRequests
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.summary.SummaryBlocker
 
 /** What the summary area of the playback screen is showing. */
@@ -139,6 +141,11 @@ fun SummaryCard(
                 // No summariser yet: the one blocker the person can clear from here, so offer the way
                 // there, straight to the summary group where it is downloaded.
                 val openGroup = LocalOpenSettingsGroup.current
+                if (state.reason == SummaryBlocker.FROZEN) {
+                    TextButton(onClick = { FreezeTapRequests.offer(FrozenConsumer.SUMMARY) }) {
+                        Text(stringResource(R.string.g09_review_button))
+                    }
+                }
                 if (state.reason == SummaryBlocker.MODEL_MISSING && openGroup != null) {
                     TextButton(onClick = { openGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) }) {
                         Text(stringResource(R.string.summary_card_blocked_model_action))
@@ -518,6 +525,7 @@ private fun Explanation(text: String) {
 
 /** Why it cannot be summarised, in words the user can act on. */
 private fun reasonTextOf(reason: SummaryBlocker): Int = when (reason) {
+    SummaryBlocker.FROZEN -> R.string.g09_frozen_toast
     SummaryBlocker.NO_TRANSCRIPT -> R.string.summary_card_blocked_no_transcript
     SummaryBlocker.TRANSCRIPT_UNFINISHED -> R.string.summary_card_blocked_unfinished
     SummaryBlocker.TRANSCRIPT_EMPTY -> R.string.summary_card_blocked_empty

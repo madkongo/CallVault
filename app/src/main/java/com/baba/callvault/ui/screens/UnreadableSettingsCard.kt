@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
+import com.baba.callvault.data.settings.FreezeTapRequests
 import com.baba.callvault.data.settings.FreezeWindowJudge
 import com.baba.callvault.data.settings.SettingsCardActions
 import com.baba.callvault.ui.common.CvCard
@@ -52,7 +53,7 @@ internal fun UnreadableSettingsCard(
     val failed by model.writeFailed.collectAsStateWithLifecycle()
     val freeze = state.freeze
     LaunchedEffect(freeze, recordings) {
-        if (freeze is SettingsCardActions.Freeze.Unreviewed) model.judge(recordings, freeze.sinceMs, freeze.untilMs)
+        if (freeze is SettingsCardActions.Freeze.Unreviewed) model.judge(freeze.sinceMs, freeze.untilMs)
     }
     if (state.isEmpty) return
     var confirmingKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -84,6 +85,44 @@ internal fun UnreadableSettingsCard(
             dismissButton = { TextButton(onClick = { confirmingKey = null }) { Text(stringResource(R.string.g09_unreadable_keep)) } },
         )
     }
+}
+
+/**
+ * The card's current freeze row as a dialog, opened by a tap on Share, Transcribe, Summarise or Join while the distribution is paused
+ * (G09-A F2, design 3.5). It shows the same rows and the same buttons as the card; it closes itself when the answer lifts the pause.
+ * Nothing is started by the tap, and nothing is decided here that the card would not decide.
+ */
+@Composable
+internal fun FreezeDialogHost(
+    recordings: List<RecordingItem>,
+    onDelete: (RecordingItem) -> Unit,
+    model: UnreadableSettingsViewModel = viewModel(),
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val state by model.state.collectAsStateWithLifecycle()
+    val judgement by model.judgement.collectAsStateWithLifecycle()
+    val failed by model.writeFailed.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        FreezeTapRequests.requests.collect {
+            model.refresh()
+            open = true
+        }
+    }
+    val freeze = state.freeze
+    LaunchedEffect(freeze, recordings) {
+        if (freeze is SettingsCardActions.Freeze.Unreviewed) model.judge(freeze.sinceMs, freeze.untilMs)
+    }
+    if (!open || freeze == null) return
+    AlertDialog(
+        onDismissRequest = { open = false },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FreezeRows(freeze, judgement, recordings, onDelete, model)
+                if (failed) Text(stringResource(R.string.g09_card_write_failed), style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.general_close)) } },
+    )
 }
 
 @Composable
@@ -134,7 +173,7 @@ private fun WindowRows(
         TextButton(onClick = { reviewing = true }) { Text(stringResource(R.string.g09_review_button)) }
         TextButton(onClick = model::keepAll) { Text(stringResource(R.string.g09_freeze_keep_all)) }
     }
-    if (reviewing) ReviewDialog(judgement, onDeleteTap = { deletingName = it }, onDone = { reviewing = false; model.keepAll() }, onClose = { reviewing = false })
+    if (reviewing) ReviewDialog(judgement, deletable = recordings.mapTo(HashSet()) { it.displayName }, onDeleteTap = { deletingName = it }, onDone = { reviewing = false; model.keepAll() }, onClose = { reviewing = false })
     recordings.firstOrNull { it.displayName == deletingName }?.let { item ->
         AlertDialog(
             onDismissRequest = { deletingName = null },
@@ -149,6 +188,7 @@ private fun WindowRows(
 @Composable
 private fun ReviewDialog(
     judgement: FreezeWindowJudge.Judgement,
+    deletable: Set<String>,
     onDeleteTap: (String) -> Unit,
     onDone: () -> Unit,
     onClose: () -> Unit,
@@ -159,8 +199,8 @@ private fun ReviewDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(judgement.wouldSkip, key = { "s:" + it.name }) { call -> ReviewRow(call.name, R.string.g09_review_tag_skip, onDeleteTap) }
-                    items(judgement.cantTell, key = { "u:" + it.name }) { call -> ReviewRow(call.name, R.string.g09_review_tag_unsure, onDeleteTap) }
+                    items(judgement.wouldSkip, key = { "s:" + it.name }) { call -> ReviewRow(call.name, R.string.g09_review_tag_skip, call.name in deletable, onDeleteTap) }
+                    items(judgement.cantTell, key = { "u:" + it.name }) { call -> ReviewRow(call.name, R.string.g09_review_tag_unsure, call.name in deletable, onDeleteTap) }
                 }
                 Text(stringResource(R.string.g09_review_done_note), style = MaterialTheme.typography.bodySmall)
             }
@@ -171,13 +211,13 @@ private fun ReviewDialog(
 }
 
 @Composable
-private fun ReviewRow(name: String, tag: Int, onDeleteTap: (String) -> Unit) {
+private fun ReviewRow(name: String, tag: Int, canDelete: Boolean, onDeleteTap: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(tag), style = MaterialTheme.typography.bodySmall)
         }
-        TextButton(onClick = { onDeleteTap(name) }) { Text(stringResource(R.string.g09_review_delete)) }
+        if (canDelete) TextButton(onClick = { onDeleteTap(name) }) { Text(stringResource(R.string.g09_review_delete)) }
     }
 }
 

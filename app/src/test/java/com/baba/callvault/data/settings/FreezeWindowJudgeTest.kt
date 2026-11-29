@@ -29,7 +29,8 @@ class FreezeWindowJudgeTest {
     private val noApp = AppFilter(emptySet(), false)
 
     private fun filters(incoming: ContactFilter = none, outgoing: ContactFilter = none, app: AppFilter = noApp) = Filters(incoming, outgoing, app)
-    private fun call(number: String? = "+100", incoming: Boolean? = true, voip: String? = null) = Call("c", 5L, number, incoming, voip)
+    private fun call(number: String? = "+100", incoming: Boolean? = true, voip: String? = null, pkg: String? = null) =
+        Call("c", 5L, number, incoming, voip, pkg)
     private fun verdict(c: Call, f: Filters, known: (String) -> Boolean = { false }) = FreezeWindowJudge.verdict(c, f, same, known)
 
     @Test
@@ -70,7 +71,26 @@ class FreezeWindowJudgeTest {
     fun `an app call is recorded only when no app list and no contact switch could apply`() {
         assertEquals(Verdict.WOULD_RECORD, verdict(call(voip = "WhatsApp"), filters()))
         assertEquals(Verdict.CANT_TELL, verdict(call(voip = "WhatsApp"), filters(app = AppFilter(setOf("a.b"), false))))
-        assertEquals(Verdict.CANT_TELL, verdict(call(voip = "WhatsApp"), filters(app = AppFilter(emptySet(), true))))
+        val activeContacts = ContactFilter(IgnoreContactsMode.SELECTED, setOf("+1"))
+        assertEquals(Verdict.CANT_TELL, verdict(call(voip = "WhatsApp"), filters(incoming = activeContacts, app = AppFilter(emptySet(), true))))
+    }
+
+    @Test
+    fun `an app call is matched by its package, not by the label in its name`() {
+        val f = filters(app = AppFilter(setOf("com.whatsapp"), false))
+        assertEquals(Verdict.WOULD_SKIP, verdict(call(voip = "WhatsApp", pkg = "com.whatsapp"), f))
+        assertEquals(Verdict.WOULD_RECORD, verdict(call(voip = "Signal", pkg = "org.thoughtcrime.securesms"), f))
+        // The label did not resolve to an installed package: with an app list that could name it, nothing is guessed.
+        assertEquals(Verdict.CANT_TELL, verdict(call(voip = "Gone app", pkg = null), f))
+    }
+
+    @Test
+    fun `an app call with the contact switch on is judged by the package first and by the contact filters only when one is active`() {
+        val off = filters(app = AppFilter(emptySet(), true))
+        assertEquals(Verdict.WOULD_RECORD, verdict(call(voip = "WhatsApp", pkg = "com.whatsapp"), off))
+        val on = filters(incoming = ContactFilter(IgnoreContactsMode.ALL, emptySet()), app = AppFilter(setOf("com.whatsapp"), true))
+        assertEquals(Verdict.WOULD_SKIP, verdict(call(voip = "WhatsApp", pkg = "com.whatsapp"), on))
+        assertEquals(Verdict.CANT_TELL, verdict(call(voip = "Signal", pkg = "org.signal"), on))
     }
 
     @Test

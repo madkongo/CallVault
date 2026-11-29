@@ -69,6 +69,10 @@ object VoipAppIcons {
         return icon
     }
 
+    /** The installed package an app call's [label] resolves to, or null (the app is gone). The label is matched without regard to case. */
+    @Synchronized
+    fun packageFor(context: Context, label: String): String? = packageForLabel(context, label.lowercase())
+
     /**
      * Builds (once) a map of installed application labels to package names. The list is only walked on
      * the first miss; an app installed later is picked up after [invalidate] or a process restart,

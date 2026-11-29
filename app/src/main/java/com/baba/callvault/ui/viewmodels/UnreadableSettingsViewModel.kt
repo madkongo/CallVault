@@ -12,7 +12,6 @@ import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.settings.FreezeLift
 import com.baba.callvault.data.settings.FreezeWindowEnv
 import com.baba.callvault.data.settings.FreezeWindowJudge
@@ -55,14 +54,14 @@ class UnreadableSettingsViewModel(application: Application) : AndroidViewModel(a
         }
     }
 
-    /** Sorts the calls the window covers (start in [since]..[until], call-log imports excluded) with the filters as stored now. */
-    fun judge(items: List<RecordingItem>, since: Long, until: Long?) {
+    /** Sorts the calls the window covers (start in [since]..[until]; catalog plus waiting files) with the filters as stored now. */
+    fun judge(since: Long, until: Long?) {
         viewModelScope.launch(Dispatchers.Default) {
             val context = getApplication<Application>()
             _judgement.value = runCatchingSuspend {
                 val filters = FreezeWindowJudge.filtersOf(AppPreferences(context).rawValues()) ?: return@runCatchingSuspend null
-                val calls = items.asSequence().filter { !it.isImported }.map(FreezeWindowEnv::callOf)
-                    .filter { c -> c.startedAtMs?.let { FreezeWindowJudge.inWindow(it, since, until) } ?: false }.toList()
+                val calls = (FreezeWindowEnv.calls(context) ?: return@runCatchingSuspend null)
+                    .filter { c -> c.startedAtMs?.let { FreezeWindowJudge.inWindow(it, since, until) } ?: false }
                 FreezeWindowJudge.judge(calls, filters, FreezeWindowEnv.matcher(context), FreezeWindowEnv.isKnownContact(context))
             }.getOrNull()
         }

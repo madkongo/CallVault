@@ -28,6 +28,8 @@ object FreezeWindowJudge {
         val number: String?,
         val incoming: Boolean?,
         val voipApp: String?,
+        /** The installed package the app's label in the name resolves to; null when it does not (an uninstalled app). */
+        val voipPackage: String? = null,
     )
 
     data class Judgement(val wouldRecord: Int, val wouldSkip: List<Call>, val cantTell: List<Call>) {
@@ -67,7 +69,7 @@ object FreezeWindowJudge {
     }
 
     fun verdict(call: Call, filters: Filters, matcher: ContactIgnoreRule.Matcher, isKnownContact: (String) -> Boolean): Verdict {
-        if (call.voipApp != null) return appVerdict(filters)
+        if (call.voipApp != null) return appVerdict(call, filters)
         val incoming = call.incoming
         val bothOff = filters.incoming.mode == IgnoreContactsMode.NONE && filters.outgoing.mode == IgnoreContactsMode.NONE
         if (bothOff) return Verdict.WOULD_RECORD
@@ -94,7 +96,19 @@ object FreezeWindowJudge {
         return if (decision.ignore) Verdict.WOULD_SKIP else Verdict.WOULD_RECORD
     }
 
-    /** An app call carries the app's label, not its package, so a non-empty app list or the contact switch cannot be applied. */
-    private fun appVerdict(filters: Filters): Verdict =
-        if (filters.app.excludedPackages.isEmpty() && !filters.app.applyContactFilters) Verdict.WOULD_RECORD else Verdict.CANT_TELL
+    /**
+     * An app call carries the app's label in its name; the caller resolves it to the installed package ([Call.voipPackage]) and the
+     * app list is matched by that. An app that cannot be told (the label no longer resolves) cannot be judged against a list that
+     * might name it. The contact filters reach an app call only through the switch, and only when one of them is active; the call
+     * carries a name, not a number, so that case is never guessed.
+     */
+    private fun appVerdict(call: Call, filters: Filters): Verdict {
+        val excluded = filters.app.excludedPackages
+        if (excluded.isNotEmpty()) {
+            val pkg = call.voipPackage ?: return Verdict.CANT_TELL
+            if (pkg in excluded) return Verdict.WOULD_SKIP
+        }
+        val contactFilterActive = filters.incoming.mode != IgnoreContactsMode.NONE || filters.outgoing.mode != IgnoreContactsMode.NONE
+        return if (filters.app.applyContactFilters && contactFilterActive) Verdict.CANT_TELL else Verdict.WOULD_RECORD
+    }
 }

@@ -29,9 +29,13 @@ object FreezeGate {
         return true
     }
 
-    /** A tap on Transcribe, Summarise or Join: the same gate, and the user is told why nothing started (the card on Home has the answer). */
+    /**
+     * A tap on Share, Transcribe, Summarise or Join: the same gate, and the card's current row opens as a dialog (design 3.5). Only
+     * when no dialog host is listening is the user told by a toast that nothing started.
+     */
     fun heldForTap(context: Context, consumer: FrozenConsumer): Boolean {
         if (!holds(context, consumer)) return false
+        if (FreezeTapRequests.offer(consumer)) return true
         val app = context.applicationContext
         Handler(Looper.getMainLooper()).post { Toast.makeText(app, R.string.g09_frozen_toast, Toast.LENGTH_LONG).show() }
         return true

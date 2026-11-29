@@ -40,6 +40,7 @@ import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.ui.common.SetupScreenWithReportLink
 import com.baba.callvault.ui.screens.DisclaimerScreen
+import com.baba.callvault.ui.screens.FreezeDialogHost
 import com.baba.callvault.ui.screens.HomeScreen
 import com.baba.callvault.ui.screens.PermissionsScreen
 import com.baba.callvault.ui.screens.SettingsScreen
@@ -318,6 +319,10 @@ fun AppNavigationScreen(
                 // The http OK notice asked for the custom server's question: Settings opens at its group (general r1 M1).
                 val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
                 LaunchedEffect(httpOkWanted) { if (httpOkWanted) openSettingsGroup(SettingsGroup.TRANSCRIPTION_AND_SUMMARIES) }
+
+                // A tap on Share, Transcribe, Summarise or Join while the backups are paused opens the Home card's question here (G09-A F2).
+                val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+                FreezeDialogHost(recordings = homeState.recordings, onDelete = homeViewModel::deleteRecording)
 
                 CompositionLocalProvider(LocalOpenSettingsGroup provides openSettingsGroup) {
                 SettingsSidebar(

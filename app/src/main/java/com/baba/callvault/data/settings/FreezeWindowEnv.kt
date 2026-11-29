@@ -8,14 +8,20 @@
 package com.baba.callvault.data.settings
 
 import android.content.Context
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.baba.callvault.ui.common.VoipAppIcons
+import com.baba.callvault.system.storage.WaitingRecordings
+import com.baba.callvault.system.storage.WaitingNote
+import com.baba.callvault.data.recordings.SupersededOriginals
+import com.baba.callvault.data.recordings.RecordingCatalog
 import android.net.Uri
 import android.provider.ContactsContract
-import com.baba.callvault.data.recordings.RecordingDirection
-import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.services.call.ContactIgnoreRule
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.HomeRegion
 import com.baba.callvault.utils.NumberMatch
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.utils.PhoneNumberManager.Companion.normalisePhoneNumber
 
@@ -38,16 +44,18 @@ object FreezeWindowEnv {
         cursor.use { it.moveToFirst() }
     }
 
-    /** A list row as the judge sees it: the start falls back to the file's own time, as the design says. */
-    fun callOf(item: RecordingItem): FreezeWindowJudge.Call = FreezeWindowJudge.Call(
-        name = item.displayName,
-        startedAtMs = item.startedAtMillis ?: item.lastModified.takeIf { it > 0L },
-        number = item.number,
-        incoming = when (item.direction) {
-            RecordingDirection.INCOMING -> true
-            RecordingDirection.OUTGOING -> false
-            else -> null
-        },
-        voipApp = item.voipApp,
-    )
+    /**
+     * The calls the window can hold: the catalog (a superseded original is parked data, not a call) plus the waiting files by the
+     * final name their note holds. Null when the catalog cannot be read: the card then keeps asking instead of judging by a guess.
+     */
+    suspend fun calls(context: Context): List<FreezeWindowJudge.Call>? = withContext(Dispatchers.IO) {
+        val entries = RecordingCatalog.allOrNull(context)?.let { SupersededOriginals.withoutOrNull(context, it) { e -> e.displayName } }
+            ?: return@withContext null
+        val waiting = runCatchingSuspend { WaitingRecordings.files(context) }.getOrDefault(emptyList()).mapNotNull { file ->
+            WaitingNote.read(file)?.note?.let { FreezeWindowCalls.Source(it.fileName, file.lastModified(), it.startedAtMillis) }
+        }
+        FreezeWindowCalls.callsOf(entries.map { FreezeWindowCalls.Source(it.displayName, it.lastModified) }, waiting) { label ->
+            VoipAppIcons.packageFor(context, label)
+        }
+    }
 }
