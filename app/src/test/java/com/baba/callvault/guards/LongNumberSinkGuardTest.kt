@@ -29,7 +29,7 @@ class LongNumberSinkGuardTest {
 
     companion object {
         /** The rows of LongNumberSink.tsv today. Only ever lowered. */
-        const val CEILING = 1491
+        const val CEILING = 1114
 
         const val PHONE = "[PHONE_REDACTED]"
         const val NUMBER = "12345678"
@@ -40,10 +40,12 @@ class LongNumberSinkGuardTest {
             "count", "seq", "pid", "uid", "port", "errno", "status", "dec", "id", "flag", "code", "cls", "failure", "recording", "host",
             "ssid", "key", "pkg", "mime", "lang", "svcState", "deviceModel", "romBuild", "romDisplay", "digest", "appVersion",
             "usbFunctions", "uri", "process", "threadName", "region", "ourProcess", "apkPath", "skeleton", "systemLine",
+            // A nested typed line or list: its own positions are checked as their own templates, so the slot holds no bare number.
+            "line", "list",
         )
         private val OF_CALL = Regex("""SafeLine\.of\s*\(""")
         private val FACTORY = Regex("""^Arg\.(\w+)\s*\(""")
-        private val TEMPLATE_REF = Regex("""^(?:[\w.]+\.)?(\w+Lines)\.(\w+)$""")
+        private val TEMPLATE_REF = Regex("""(?:[\w.]+\.)?(\w+Lines)\.(\w+)""")
 
         /** True when [arg] (the source of one `SafeLine.of` argument) is a factory call that cannot produce a long number. */
         fun isNotNumeric(arg: String): Boolean = FACTORY.find(arg.trim())?.groupValues?.get(1) in NOT_NUMERIC
@@ -57,9 +59,12 @@ class LongNumberSinkGuardTest {
                     val open = m.range.last
                     val close = GuardKit.matching(cl.masked, open).takeIf { it >= 0 } ?: continue
                     val args = topLevelArgs(cl, open, close)
-                    val ref = TEMPLATE_REF.matchEntire(args.firstOrNull()?.trim().orEmpty()) ?: continue
-                    val set = out.getOrPut("${ref.groupValues[1]}.${ref.groupValues[2]}") { mutableSetOf() }
-                    args.drop(1).forEachIndexed { i, a -> if (!isNotNumeric(a)) set += i }
+                    // The template argument may be `if (c) AreaLines.A else AreaLines.B`: every template it names takes the arguments.
+                    val refs = TEMPLATE_REF.findAll(args.firstOrNull()?.trim().orEmpty()).toList().ifEmpty { continue }
+                    for (ref in refs) {
+                        val set = out.getOrPut("${ref.groupValues[1]}.${ref.groupValues[2]}") { mutableSetOf() }
+                        args.drop(1).forEachIndexed { i, a -> if (!isNotNumeric(a)) set += i }
+                    }
                 }
             }
             return out
@@ -106,10 +111,12 @@ class LongNumberSinkGuardTest {
 
     @Test
     fun onlyAFactoryThatCannotBeLongIsNotNumeric() {
-        listOf("Arg.count(n)", " Arg.code(x)", "Arg.cls(e)", "Arg.key(k)").forEach { assertTrue(it, isNotNumeric(it)) }
+        listOf("Arg.count(n)", " Arg.code(x)", "Arg.cls(e)", "Arg.key(k)", "Arg.line(l)", "Arg.list(items, sep)").forEach { assertTrue(it, isNotNumeric(it)) }
         listOf("Arg.ms(t)", "Arg.bytes(b)", "Arg.seconds(s)", "Arg.epochMs(e)", "helper(x)", "arg").forEach { assertFalse(it, isNotNumeric(it)) }
         val src = "fun f() { SafeLine.of(AdbLines.A, Arg.count(1), Arg.ms(2), x) ; SafeLine.of(AdbLines.A, Arg.code(c), Arg.ms(2)) }"
         assertEquals(mapOf("AdbLines.A" to setOf(1, 2)), riskyPositions(listOf("s.kt" to src)))
+        val cond = "fun f() { SafeLine.of(if (a) AdbLines.A else AdbLines.B, Arg.recording(n), Arg.ms(2)) }"
+        assertEquals(mapOf("AdbLines.A" to setOf(1), "AdbLines.B" to setOf(1)), riskyPositions(listOf("s.kt" to cond)))
     }
 
     @Test
