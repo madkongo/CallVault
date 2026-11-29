@@ -182,7 +182,7 @@ class KeepAliveDownNoticeTest {
 
     @Test
     fun `the give-up posts 4741`() {
-        KeepAliveRetry.schedule(context, KeepAliveRetry.MAX_ATTEMPTS + 1, "start refused again")
+        KeepAliveRetry.schedule(context, KeepAliveRetry.MAX_ATTEMPTS + 1, KeepAliveRetry.Why.START_REFUSED_AGAIN)
         val t = drain()
         assertTrue(downShown())
         assertTrue(t, t.contains("keepalive-down notice: posted trigger=gave-up"))

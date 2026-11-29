@@ -44,7 +44,7 @@ class KeepAliveStartLogClassOnlyTest {
 
     @Test
     fun `the structured line names the class and drops the message`() {
-        val line = KeepAliveStartLog.line(IllegalStateException("Not allowed to start service Intent { cmp=com.example.secret/.Svc }"), false)
+        val line = KeepAliveStartLog.line(IllegalStateException("Not allowed to start service Intent { cmp=com.example.secret/.Svc }"), false).render()
         assertTrue(line, line.contains("IllegalStateException"))
         assertFalse(line, line.contains("com.example.secret"))
         assertFalse(line, line.contains("Not allowed"))

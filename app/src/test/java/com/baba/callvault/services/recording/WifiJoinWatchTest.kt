@@ -128,12 +128,15 @@ class WifiJoinWatchTest {
 
     @Test
     fun `a line delivered late carries the time the recorder saw it`() {
-        val late = WifiJoinEvent(now - 120_000L, false, "Wi-Fi network available (net 101)")
+        val late = WifiJoinEvent(now - 120_000L, false, "Wi-Fi network available (net 101); checking its access point in 4 s")
 
-        val line = WifiJoinEvents.lineFor(late, now)
+        val line = WifiJoinEvents.lineFor(late, now).render()
 
-        assertTrue(line, line.startsWith("Wi-Fi approval (Shizuku): Wi-Fi network available (net 101) (in the recorder at "))
-        assertEquals("Wi-Fi approval (Shizuku): x", WifiJoinEvents.lineFor(WifiJoinEvent(now - 1_000L, false, "x"), now))
+        assertTrue(line, line.startsWith("Wi-Fi approval (Shizuku): Wi-Fi network available (net 101); checking its access point in 4 s (in the recorder at "))
+        assertEquals(
+            "Wi-Fi approval (Shizuku): stopped watching Wi-Fi joins in the recorder",
+            WifiJoinEvents.lineFor(WifiJoinEvent(now - 1_000L, false, "stopped watching Wi-Fi joins in the recorder"), now).render(),
+        )
     }
 
     @Test
@@ -170,8 +173,9 @@ class WifiJoinWatchTest {
     @Test
     fun `lines from the recorder are capped and kept on one line each`() {
         val long = WifiJoinEvent(now, false, "a\nb\r\nc" + "x".repeat(2_000))
-        val line = WifiJoinEvents.lineFor(long, now)
-        assertTrue(line.startsWith("Wi-Fi approval (Shizuku): a b c"))
+        // A text that is none of the recorder's shapes is a skeleton, so its words are no longer passed through (BabApps #484 R3).
+        val line = WifiJoinEvents.lineFor(long, now).render()
+        assertTrue(line.startsWith("Wi-Fi approval (Shizuku): "))
         assertTrue(line.length <= WifiJoinEvents.PREFIX.length + WifiJoinEvents.MAX_CHARS)
         assertTrue('\n' !in line)
 

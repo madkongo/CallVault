@@ -93,7 +93,7 @@ class KeepAliveStartDuringSwitchTest {
     fun `a backup-alarm delivery during a switch keeps its back-off step and starts nothing`() {
         // Set up, so the delivery really reaches its start (a phone that is not set up returns before it).
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
-        KeepAliveBackupAlarm.arm(app, "test")
+        KeepAliveBackupAlarm.arm(app, KeepAliveBackupAlarm.ArmWhy.APP_START)
         val before = KeepAliveBackupAlarm.read(app).getOrNull()?.step
         ModeSwitchRunner.underSwitchLock {
             ModeSwitchRunner.enterPhase(app, 3, SwitchPhase.TEARDOWN, PrivilegedMode.STANDALONE, ModeSwitchRunner.TEARDOWN_BOUND_MS)

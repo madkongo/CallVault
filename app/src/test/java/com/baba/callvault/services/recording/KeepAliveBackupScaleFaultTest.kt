@@ -114,7 +114,7 @@ class KeepAliveBackupScaleFaultTest {
         assertEquals(20_000L, KeepAliveBackupAlarm.stepMs(0))
         assertEquals(60_000L, KeepAliveBackupAlarm.stepMs(1))
         assertEquals(15_000L, KeepAliveBackupAlarm.rearmAfterMs())
-        KeepAliveBackupAlarm.arm(context, "test")
+        KeepAliveBackupAlarm.arm(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
         assertEquals(SystemClock.elapsedRealtime() + 20_000L, ours().single().triggerAtTime)
         assertTrue(drain().contains("backup alarm: debug fault backup_scale=60 active"))
     }

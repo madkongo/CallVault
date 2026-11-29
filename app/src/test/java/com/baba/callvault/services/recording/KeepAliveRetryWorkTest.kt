@@ -46,27 +46,27 @@ class KeepAliveRetryWorkTest {
 
     @Test
     fun `a refusal queues one retry`() {
-        KeepAliveRetry.schedule(context, 1, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
         assertEquals(listOf(WorkInfo.State.ENQUEUED), states())
     }
 
     @Test
     fun `a later retry replaces the queued one`() {
-        KeepAliveRetry.schedule(context, 1, "test")
-        KeepAliveRetry.schedule(context, 2, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
+        KeepAliveRetry.schedule(context, 2, KeepAliveRetry.Why.START_REFUSED)
         assertEquals(1, states().count { it == WorkInfo.State.ENQUEUED })
     }
 
     @Test
     fun `stopping the keep-alive on purpose cancels a queued retry`() {
-        KeepAliveRetry.schedule(context, 1, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
         KeepAliveRetry.cancel(context)
         assertEquals(listOf(WorkInfo.State.CANCELLED), states())
     }
 
     @Test
     fun `no retry is queued past the limit`() {
-        KeepAliveRetry.schedule(context, KeepAliveRetry.MAX_ATTEMPTS + 1, "test")
+        KeepAliveRetry.schedule(context, KeepAliveRetry.MAX_ATTEMPTS + 1, KeepAliveRetry.Why.START_REFUSED)
         assertEquals(emptyList<WorkInfo.State>(), states())
     }
 }

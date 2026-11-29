@@ -48,7 +48,7 @@ class KeepAliveRetryCancelledByStartTest {
 
     @Test
     fun `the service reaching the foreground cancels the queued retry`() {
-        KeepAliveRetry.schedule(context, 1, "test")
+        KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
         assertEquals(listOf(WorkInfo.State.ENQUEUED), states())
         val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java))
         try {
@@ -63,7 +63,7 @@ class KeepAliveRetryCancelledByStartTest {
     fun `a start that finds the service already running cancels the queued retry`() {
         val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java)).create()
         try {
-            KeepAliveRetry.schedule(context, 1, "test")
+            KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
             DaemonKeepAliveService.start(context)
             assertEquals(listOf(WorkInfo.State.CANCELLED), states())
         } finally {
