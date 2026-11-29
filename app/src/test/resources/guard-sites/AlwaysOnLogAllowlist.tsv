@@ -12,34 +12,6 @@ services/recording/AudioRecordingEngine.kt	"carrier wait: not entered (${outcome
 services/recording/AudioRecordingEngine.kt	"fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" + "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged"
 services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	it
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: Wi-Fi is up but there is still no connect service ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle " + "(wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} wifi=${WifiState.of(applicationContext)} " + "no-service streak=${ConnectServiceBackoff.shared.streak()}; connect: ${ConnectPortFinder.lastOutcome})"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: the recorder is up ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle (connect: ${ConnectPortFinder.lastOutcome})"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging: ${decision.reason}; connect port so far: ${ConnectPortFinder.lastOutcome}"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}"
-services/recording/DaemonKeepAliveService.kt	"Wi-Fi join toggle ($why): $it"
-services/recording/DaemonKeepAliveService.kt	"backing off: Wireless debugging published no connect service ${verdict.streak} times in a row; trying again at the next slot, or at once when Wi-Fi or the Wireless debugging switch changes"
-services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label}) revival decision: $revival"
-services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label})"
-services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label}): a Wireless debugging refusal stands on this network; not switching it on"
-services/recording/DaemonKeepAliveService.kt	"keep-alive relaunch: no step boundary for ${LAUNCH_BUDGET_MS / 1000} s " + "(last: ${com.baba.callvault.server.LaunchProgress.lastStep}); dropping the connection"
-services/recording/DaemonKeepAliveService.kt	"keep-alive start skipped: a mode switch is running ($starter)"
-services/recording/DaemonKeepAliveService.kt	"recovery impossible: $known (no open adb tcp port answers, or ${openPortFailures.count} launches through it failed)"
-services/recording/DaemonKeepAliveService.kt	"recovery impossible: $known"
-services/recording/DaemonKeepAliveService.kt	"relaunch (force=$force offline=$offline) → $outcome in ${SystemClock.elapsedRealtime() - startedAt} ms"
-services/recording/DaemonKeepAliveService.kt	"retry backoff: trying again after $noServiceStreak no-connect-service failures in a row"
-services/recording/DaemonKeepAliveService.kt	applicationContext
-services/recording/DaemonKeepAliveService.kt	if (lastNoticeWasAllowPrompt) "notice shown: tap Allow if Android asks about wireless debugging on this network (Wi-Fi is up, the recorder is down, no connect service found)" else "notice cleared: the \"tap Allow\" notice is gone (now $notice)"
-services/recording/DaemonKeepAliveService.kt	intent.action?.substringAfterLast('.') ?: "screen"
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	line
-services/recording/DaemonKeepAliveService.kt	look
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
 services/recording/VoipCallDetector.kt	admitted

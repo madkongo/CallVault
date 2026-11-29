@@ -3,13 +3,10 @@ debug/debug/A17WriteBlockDebugReceiver.kt
 debug/debug/AutoBlockerDebugReceiver.kt
 debug/debug/StuckMicDebugReceiver.kt
 debug/debug/UserDataDebugReceiver.kt
-main/CallVaultApplication.kt
 main/data/AppPreferences.kt
 main/data/recordings/AudioImport.kt
 main/integrations/adb/AdbShell.kt
-main/services/call/CallSessionManager.kt
 main/services/recording/AudioRecordingEngine.kt
-main/services/recording/DaemonKeepAliveService.kt
 main/services/recording/RecordingForegroundService.kt
 main/services/recording/VoipIdentityReader.kt
 main/services/recording/VoipIgnoredCallers.kt
