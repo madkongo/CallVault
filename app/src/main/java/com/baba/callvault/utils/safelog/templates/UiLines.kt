@@ -1,0 +1,27 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.utils.safelog.templates
+
+enum class UiLines(override val text: String) : LogTemplate {
+    OVERLAY_NO_DISPATCHER("after-call overlay: no back dispatcher"),
+    OVERLAY_BACK_REFUSED("after-call overlay: back callback refused ({}); key path only"),
+    OVERLAY_BACK_UNREGISTER_FAILED("after-call overlay: back callback unregister failed ({})"),
+    TOGGLE_TIMED_OUT("off-wifi toggle: transition timed out; result unknown"),
+    TOGGLE_THREW("off-wifi toggle: transition threw ({})"),
+    TOGGLE_LATE("off-wifi toggle: a timed-out transition finished late ({}); result ignored"),
+    TOGGLE_LATE_THREW("threw {}"),
+    TOGGLE_LATE_RESULT("armed={} closed={}"),
+    TOGGLE_LATE_UNREAD("unread"),
+    NUMBERDATA_RECHECK_FAILED("number data: a cold ignore re-check failed ({}); the call stays recorded"),
+    NUMBERDATA_WARM("number data warm: touched={} listed={} cpu={}ms wall={}ms heap~{}KB try={} region={}"),
+    NUMBERDATA_GAVE_UP("number data warm failed {} times ({}); app-call ignore checks stay unsure and record; {} re-checks dropped"),
+    WORD_NULL("null"),
+    ;
+    override val area get() = "UI"
+}

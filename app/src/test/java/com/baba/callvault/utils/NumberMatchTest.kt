@@ -75,7 +75,7 @@ class NumberMatchTest {
         val cold = NumberDataGuard.withoutLoading { NumberMatch.match(util, "050-000 0000", "+972500000000", sim("IL")) }
         assertEquals(UNSURE, cold.result)
         assertTrue(cold.cold)
-        assertEquals("number match: number data not loaded yet; unsure", cold.note)
+        assertEquals("number match: number data not loaded yet; unsure", cold.note?.render())
         assertEquals(before, opens.size) // nothing was read on the calling thread
         assertTrue(NumberDataGuard.drainCold().isNotEmpty()) // the region is queued for the IO warm-up
         // Not poisoned: the same library loads normally where loading is allowed.
@@ -113,13 +113,13 @@ class NumberMatchTest {
         val answer = NumberMatch.match(broken, "050-000 0000", "+972500000000", sim("IL"))
         assertEquals(UNSURE, answer.result)
         assertNotNull(answer.note)
-        assertTrue(answer.note!!, answer.note!!.startsWith("number match: library unavailable ("))
+        assertTrue(answer.note!!.render(), answer.note!!.render().startsWith("number match: library unavailable ("))
     }
 
     @Test fun `no library at all is UNSURE`() {
         val answer = NumberMatch.match(null, "0500000000", "+972500000000", sim("IL"))
         assertEquals(UNSURE, answer.result)
-        assertEquals("number match: library unavailable (not loaded)", answer.note)
+        assertEquals("number match: library unavailable (not loaded)", answer.note?.render())
     }
 
     @Test fun `a blank listed entry never matches`() = assertEquals(DIFFERENT, m("", "+972500000000", sim("IL")))

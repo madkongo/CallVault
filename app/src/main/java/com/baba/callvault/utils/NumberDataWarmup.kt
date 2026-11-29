@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.utils
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -195,8 +196,7 @@ object NumberDataWarmup {
     /** r3 L2: a re-check that throws is its own failure, never the warm-up's. */
     private fun runRecheck(app: Context, recheck: () -> Unit) {
         runCatching(recheck).onFailure {
-            val failureClass = it.javaClass.simpleName
-            CallEndLog.record(app, "number data: a cold ignore re-check failed ($failureClass); the call stays recorded")
+            CallEndLog.record(app, SafeLine.of(UiLines.NUMBERDATA_RECHECK_FAILED, Arg.cls(it)))
         }
     }
 
@@ -229,8 +229,12 @@ object NumberDataWarmup {
             val heapKb = (rt.totalMemory() - rt.freeMemory() - heap0) / 1024
             CallEndLog.record(
                 app,
-                "number data warm: touched=$touched listed=${listed.size} cpu=${SystemClock.currentThreadTimeMillis() - cpu0}ms " +
-                    "wall=${SystemClock.elapsedRealtime() - wall0}ms heap~${heapKb}KB try=${once.triesUsed} region=${home.label}",
+                SafeLine.of(
+                    UiLines.NUMBERDATA_WARM,
+                    Arg.count(touched), Arg.count(listed.size),
+                    Arg.ms(SystemClock.currentThreadTimeMillis() - cpu0), Arg.ms(SystemClock.elapsedRealtime() - wall0),
+                    Arg.count(heapKb.toInt()), Arg.count(once.triesUsed), Arg.region(home.label),
+                ),
             )
             once.succeeded()
         } catch (t: Throwable) {
@@ -248,11 +252,7 @@ object NumberDataWarmup {
         val delay = once.failed()
         if (delay == null) {
             val dropped = once.droppedOnGiveUp()
-            CallEndLog.record(
-                app,
-                "number data warm failed $MAX_TRIES times ($failureClass); app-call ignore checks stay unsure " +
-                    "and record; $dropped re-checks dropped",
-            )
+            CallEndLog.record(app, SafeLine.of(UiLines.NUMBERDATA_GAVE_UP, Arg.count(MAX_TRIES), Arg.cls(t), Arg.count(dropped)))
         } else {
             AppLogger.w(TAG, "Number data warm failed ($failureClass); retrying in ${delay / 1000} s")
             mainHandler.postDelayed({ request(app) }, delay)

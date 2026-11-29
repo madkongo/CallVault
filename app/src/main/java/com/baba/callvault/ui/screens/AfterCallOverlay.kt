@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -56,7 +57,6 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -401,7 +401,7 @@ internal object AfterCallOverlay {
      * refusing dispatcher leaves the key path, which is logged. Ungated on purpose and free of API 33 types: the callback
      * itself lives in [BackRegistration], which only Android 13+ reaches (NewerApiListenersStayInGatedClassesTest).
      */
-    private class BackHook @LegacyAlwaysOnLine constructor(private val onBack: () -> Unit, private val log: (String) -> Unit) {
+    private class BackHook(private val onBack: () -> Unit, private val log: (SafeLine) -> Unit) {
         /** A [BackRegistration] while registered, else null. Typed Any so Android 11-12 never resolve the class. */
         private var registration: Any? = null
 
@@ -410,12 +410,12 @@ internal object AfterCallOverlay {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return // no dispatcher API below 13: the key path is Back
             val dispatcher = runCatching { backDispatcherOf(view) }.getOrNull()
             if (dispatcher == null) {
-                log("after-call overlay: no back dispatcher")
+                log(SafeLine.of(UiLines.OVERLAY_NO_DISPATCHER))
                 return
             }
             runCatching { BackRegistration(dispatcher, onBack) }
                 .onSuccess { registration = it }
-                .onFailure { log("after-call overlay: back callback refused (${it.javaClass.simpleName}); key path only") }
+                .onFailure { log(SafeLine.of(UiLines.OVERLAY_BACK_REFUSED, Arg.cls(it))) }
         }
 
         fun unregister() {
@@ -423,7 +423,7 @@ internal object AfterCallOverlay {
             registration = null
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
             runCatching { (held as BackRegistration).unregister() }
-                .onFailure { log("after-call overlay: back callback unregister failed (${it.javaClass.simpleName})") }
+                .onFailure { log(SafeLine.of(UiLines.OVERLAY_BACK_UNREGISTER_FAILED, Arg.cls(it))) }
         }
     }
 

@@ -24,7 +24,6 @@ import com.baba.callvault.data.transcripts.TranscriptRepository
 import com.baba.callvault.onboarding.OnboardingStatus
 import com.baba.callvault.transcription.TranscriptionEstimate
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -240,7 +239,6 @@ class ShareImportViewModel(application: Application) : AndroidViewModel(applicat
     private var importedKind: ImportedRecording.Kind = ImportedRecording.Kind.KEEP
 
     /** The language has been picked; move on to the estimate. */
-    @LegacyAlwaysOnLine
     fun languageChosen(displayName: String, label: String, language: String?) {
         val context = getApplication<Application>()
         val prefs = AppPreferences(context)
@@ -266,7 +264,6 @@ class ShareImportViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /** The estimate is accepted; queue the run. */
-    @LegacyAlwaysOnLine
     fun confirmed(displayName: String, language: String?, dontAskAgain: Boolean) {
         val context = getApplication<Application>()
         if (dontAskAgain) AppPreferences(context).setTranscriptionConfirmBeforeRun(false)
