@@ -28,7 +28,6 @@ internal object KeepAliveArgs {
      * closed [ReportedFailureClasses] table, never loaded by name. A name outside the table prints `unrecognised`.
      */
     fun storedClass(fullName: String?): Arg {
-        val cls = fullName?.let { ReportedFailureClasses.resolve(it.substringAfterLast('.')) }
-        return if (cls != null) Arg.cls(cls) else Arg.line(SafeLine.of(KeepAliveLines.WORD_UNRECOGNISED))
+        return fullName?.let { ReportedFailureClasses.storedArg(it) } ?: Arg.line(SafeLine.of(KeepAliveLines.WORD_UNRECOGNISED))
     }
 }

@@ -160,6 +160,9 @@ class Arg private constructor(
         fun cls(t: Throwable): Arg = ofClass(t.javaClass)
         fun cls(k: KClass<*>): Arg = ofClass(k.java)
 
+        /** A class of newer Android known by its exact name (see [NamedFailureClass]): prints the simple name, wire carries the full name. */
+        fun cls(n: NamedFailureClass): Arg = Arg(ArgKind.CLASS, n.simpleName, wire = n.fullName)
+
         private fun ofClass(c: Class<*>): Arg {
             val simple = ArgText.simpleClass(c.simpleName)
             return Arg(ArgKind.CLASS, simple, wire = if (simple == ArgText.CLASS_OTHER) ArgText.CLASS_OTHER else c.name)

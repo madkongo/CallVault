@@ -69,6 +69,7 @@ internal object KeptSwitchLines {
 
     private val BY_OUTCOME = SHAPES.associateBy { it.outcome }
 
+    /** A tail longer than this is cut (not refused): the sentence around it is ours and stays typed. */
     private const val MAX_TAIL = 400
     private const val MAX_DIGITS = 9
     private const val MASK_OCTETS = 6
@@ -115,7 +116,7 @@ internal object KeptSwitchLines {
         K.SEC, K.WINDOW -> digits(value)?.let { Arg.seconds(it.toLong()) }
         K.PID -> digits(value)?.let { Arg.pid(it) }
         K.NET -> digits(value)?.let { Arg.count(it) }
-        K.TAIL -> if (value.isNotEmpty() && value.length <= MAX_TAIL) Arg.skeleton(value) else null
+        K.TAIL -> if (value.isNotEmpty()) Arg.skeleton(value.take(MAX_TAIL)) else null
     }
 
     private fun digits(value: String): Int? = value.takeIf { it.length in 1..MAX_DIGITS && it.all(Char::isDigit) }?.toIntOrNull()

@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.ChannelFieldsMissing
 import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.NamedFailureClass
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import java.util.concurrent.atomic.AtomicInteger
@@ -59,6 +60,17 @@ internal object ReportedFailureClasses {
     /** The class name as the recorder sends it (after the last dot, `$` kept) to its class. */
     val table: Map<String, KClass<*>> = classes.associateBy { it.java.name.substringAfterLast('.') }.also {
         check(it.size == classes.size) { "two failure classes share one reported name" }
+    }
+
+    private val byFullName: Map<String, KClass<*>> = classes.associateBy { it.java.name }
+
+    /**
+     * A failure class stored by its FULL name (a refusal marker a dead process left): matched on the full name, so a foreign class that
+     * shares a listed simple name is not mistaken for it, and the Android 12+ refusals are named without loading them. Null when unlisted.
+     */
+    fun storedArg(fullName: String): Arg? {
+        byFullName[fullName]?.let { return Arg.cls(it) }
+        return NamedFailureClass.byFullName(fullName)?.let { Arg.cls(it) }
     }
 
     private val unknownSeen = AtomicInteger()

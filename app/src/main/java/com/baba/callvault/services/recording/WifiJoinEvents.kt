@@ -39,6 +39,9 @@ object WifiJoinEvents {
     const val MAX_LINES = 64
     const val MAX_CHARS = 512
 
+    /** The parser reads the whole sentence up to this bound (its own words can sit after a long tail); only the tail is cut. */
+    private const val MAX_PARSE_CHARS = 8_192
+
     fun record(context: Context, encoded: Array<String>?, nowMs: Long = System.currentTimeMillis()) {
         val events = encoded.orEmpty().take(MAX_LINES).mapNotNull { WifiJoinEvent.decode(it) }
         if (events.isEmpty()) return
@@ -57,9 +60,9 @@ object WifiJoinEvents {
 
     fun lineFor(event: WifiJoinEvent, nowMs: Long): SafeLine {
         val late = nowMs - event.atMs > LATE_MS
-        val text = event.text.replace(NEWLINES, " ").take(MAX_CHARS)
-        // The recorder's text is ours: parsed into its typed line; a text that fits no shape is a skeleton, never dropped.
-        val inner = Arg.line(KeptSwitchLines.parse(text) ?: SafeLine.of(RecorderLines.UNTRUSTED_TEXT, Arg.skeleton(text)))
+        val text = event.text.replace(NEWLINES, " ").take(MAX_PARSE_CHARS)
+        // The recorder's text is ours: parsed whole into its typed line (only an exception tail is cut); a text that fits no shape is a skeleton, never dropped.
+        val inner = Arg.line(KeptSwitchLines.parse(text) ?: SafeLine.of(RecorderLines.UNTRUSTED_TEXT, Arg.skeleton(text.take(MAX_CHARS))))
         if (!late) return SafeLine.of(KeepAliveLines.WJE_LINE, inner)
         val clock = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(event.atMs)).split(":").map { it.toIntOrNull() ?: 0 }
         return SafeLine.of(KeepAliveLines.WJE_LINE_LATE, inner, KeepAliveArgs.twoDigits(clock[0]), KeepAliveArgs.twoDigits(clock[1]), KeepAliveArgs.twoDigits(clock[2]))
