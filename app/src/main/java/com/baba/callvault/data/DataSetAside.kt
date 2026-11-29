@@ -163,7 +163,7 @@ object DataSetAside {
             tellIfDamaged(app, fileName, owners.single().base)
         }
         if (!AsideFiles.retireJournal(dir, fileName, nowMs)) return held(app, fileName, "unreadable journal kept")
-        line(app, SafeLine.of(LibraryLines.SCHEMA_SET_ASIDE_FINISHED, fileCode(fileName), Arg.skeleton("from the files present")))
+        line(app, SafeLine.of(LibraryLines.SCHEMA_SET_ASIDE_FINISHED, fileCode(fileName), DataReasonArg.word(LibraryLines.DR_FROM_FILES_PRESENT)))
         return Resolve.Clear()
     }
 
@@ -194,18 +194,18 @@ object DataSetAside {
     }
 
     private fun held(app: Context, fileName: String, why: String): Resolve.Held {
-        line(app, SafeLine.of(LibraryLines.SCHEMA_HELD, fileCode(fileName), Arg.skeleton(why)))
+        line(app, SafeLine.of(LibraryLines.SCHEMA_HELD, fileCode(fileName), DataReasonArg.of(why)))
         return Resolve.Held(why)
     }
 
     private fun refused(app: Context, fileName: String, reason: String): Outcome.Failed {
-        line(app, SafeLine.of(LibraryLines.SCHEMA_SET_ASIDE_REFUSED, fileCode(fileName), Arg.skeleton(reason)))
+        line(app, SafeLine.of(LibraryLines.SCHEMA_SET_ASIDE_REFUSED, fileCode(fileName), DataReasonArg.of(reason)))
         return Outcome.Failed(reason)
     }
 
     /** The database as a fixed code, never its path. */
     internal fun fileCode(fileName: String): Arg =
-        SchemaGuard.Db.entries.firstOrNull { it.fileName == fileName }?.let { Arg.code(it) } ?: Arg.skeleton("another database")
+        SchemaGuard.Db.entries.firstOrNull { it.fileName == fileName }?.let { Arg.code(it) } ?: DataReasonArg.word(LibraryLines.DR_ANOTHER_DATABASE)
 
     internal fun line(app: Context, line: SafeLine) {
         runCatching { CallEndLog.record(app, line) }

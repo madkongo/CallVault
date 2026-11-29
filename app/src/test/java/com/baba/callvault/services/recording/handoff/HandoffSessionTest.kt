@@ -56,9 +56,9 @@ class HandoffSessionTest {
         HandoffReceiver.begin(target)
         val old = HandoffReceiver.currentSession
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, onCaptureEnded = { told += it.render() })
 
-        HandoffReceiver.captureEndedForGood("old drain", HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1, session = old)
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.STOPPED, HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1, session = old)
 
         assertTrue(told.toString(), told.isEmpty())
         assertTrue("the new call keeps its target", HandoffReceiver.hasPendingTarget)
@@ -67,8 +67,8 @@ class HandoffSessionTest {
     @Test
     fun `the current session's own end still reports`() {
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, onCaptureEnded = { told += it })
-        HandoffReceiver.captureEndedForGood("now", HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1, session = HandoffReceiver.currentSession)
+        HandoffReceiver.begin(target, onCaptureEnded = { told += it.render() })
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.UNKNOWN, HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1, session = HandoffReceiver.currentSession)
         assertEquals(1, told.size)
     }
 

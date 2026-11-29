@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.debug
 
@@ -18,6 +17,9 @@ import com.baba.callvault.integrations.adb.AdbSettingsWriter
 import com.baba.callvault.integrations.adb.PrefsAppWriteLatch
 import com.baba.callvault.integrations.adb.ShutdownWdHook
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * DEBUG BUILDS ONLY (this file is in the debug source set; a release build has neither the class nor the manifest entry).
@@ -43,18 +45,23 @@ class A17WriteBlockDebugReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val line = when (intent.action) {
-                    ACTION_BLOCK_ON -> { AdbSettingsFault.set(app, true); "app-side adb_* writes now throw the MANAGE_DEBUGGING refusal" }
-                    ACTION_BLOCK_OFF -> { AdbSettingsFault.set(app, false); "app-side adb_* writes are normal again" }
+                    ACTION_BLOCK_ON -> { AdbSettingsFault.set(app, true); SafeLine.of(MiscLines.DBG_A17_BLOCK_ON) }
+                    ACTION_BLOCK_OFF -> { AdbSettingsFault.set(app, false); SafeLine.of(MiscLines.DBG_A17_BLOCK_OFF) }
                     ACTION_FORGET -> {
                         com.baba.callvault.integrations.adb.AdbWriteBlockStoreForDebug.forget(app)
-                        "forgot the per-build memory and the told-once flag"
+                        SafeLine.of(MiscLines.DBG_A17_FORGET)
                     }
-                    ACTION_SHUTDOWN -> "shutdown hook ran: ${ShutdownWdHook.run(app)}"
-                    ACTION_STATE -> "fault injected=${AdbSettingsFault.isInjected(app)}, this build: ${AdbSettingsWriter.appWriteState(app)}, " +
-                        "latch=${PrefsAppWriteLatch(app).state()}, cannotRestoreLater=${AdbSettingsWriter.cannotRestoreLater(app)}"
-                    else -> "unknown action ${intent.action}"
+                    ACTION_SHUTDOWN -> SafeLine.of(MiscLines.DBG_A17_SHUTDOWN, Arg.code(ShutdownWdHook.run(app)))
+                    ACTION_STATE -> SafeLine.of(
+                        MiscLines.DBG_A17_STATE,
+                        Arg.flag(AdbSettingsFault.isInjected(app)),
+                        Arg.code(AdbSettingsWriter.appWriteState(app)),
+                        Arg.code(PrefsAppWriteLatch(app).state()),
+                        Arg.flag(AdbSettingsWriter.cannotRestoreLater(app)),
+                    )
+                    else -> SafeLine.of(MiscLines.DBG_UNKNOWN_ACTION)
                 }
-                TransportTimeline.event(app, "a17 debug: $line")
+                TransportTimeline.event(app, SafeLine.of(MiscLines.DBG_A17, Arg.line(line)))
             } finally {
                 result.finish()
             }

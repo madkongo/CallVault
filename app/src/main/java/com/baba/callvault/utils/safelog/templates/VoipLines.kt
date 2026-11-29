@@ -158,7 +158,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     ID_SRC_ECHO_REFERENCE("ECHO_REFERENCE"),
     ID_SRC_HOTWORD("HOTWORD"),
     ID_SRC_OTHER("S{}"),
-    ID_SRC_SKELETON("{}"),
+    ID_UNLISTED("<unlisted key={} length={}>"),
     ID_WHY("({})"),
     ID_WHY_CAP("cap"),
     ID_WHY_PLAY("play"),

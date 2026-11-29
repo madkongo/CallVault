@@ -7,10 +7,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.data
 
+import com.baba.callvault.utils.safelog.templates.WdLines
+import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.edit
@@ -618,7 +621,7 @@ class AppPreferences(context: Context) {
              */
             fun fromKey(key: String?): IgnoreContactsMode =
                 entries.firstOrNull { it.key == key } ?: run {
-                    AppLogger.w("CV:AppPreferences", "Unknown ignore-contacts mode '$key'; reading it as NONE")
+                    AppLogger.w("CV:AppPreferences", SafeLine.of(LibraryLines.PREFS_UNKNOWN_IGNORE_MODE, Arg.key(key.orEmpty())).render())
                     NONE
                 }
         }
@@ -643,7 +646,7 @@ class AppPreferences(context: Context) {
              */
             fun fromKey(key: String?): ThemeMode =
                 entries.firstOrNull { it.key == key } ?: run {
-                    AppLogger.w("CV:AppPreferences", "Unknown theme mode '$key'; reading it as SYSTEM")
+                    AppLogger.w("CV:AppPreferences", SafeLine.of(LibraryLines.PREFS_UNKNOWN_THEME_MODE, Arg.key(key.orEmpty())).render())
                     SYSTEM
                 }
         }
@@ -1815,11 +1818,11 @@ class AppPreferences(context: Context) {
     /** True: the user wants it off. False: nobody is holding it off any more (a wish to have it on is left as it is). */
     fun setWirelessDebuggingTurnedOffByUser(byUser: Boolean) {
         val l = ledger()
-        if (byUser) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, "user off")
+        if (byUser) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, SafeLine.of(WdLines.WHY_USER_OFF))
         else {
             // Each is one atomic step: a wish to have it on, set meanwhile, is never overwritten.
-            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, com.baba.callvault.integrations.adb.UserWdWish.NONE, "cleared")
-            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.ASKING, com.baba.callvault.integrations.adb.UserWdWish.NONE, "cleared")
+            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, com.baba.callvault.integrations.adb.UserWdWish.NONE, SafeLine.of(WdLines.WHY_CLEARED))
+            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.ASKING, com.baba.callvault.integrations.adb.UserWdWish.NONE, SafeLine.of(WdLines.WHY_CLEARED))
         }
     }
 
@@ -2099,7 +2102,7 @@ class AppPreferences(context: Context) {
             val root = JSONObject(json)
             root.optJSONObject("settings") ?: root
         }.getOrElse {
-            AppLogger.w(EXPORT_TAG, "Could not parse settings import: ${it.message}")
+            AppLogger.w(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_UNREADABLE, Arg.failure(it)).render())
             return -1
         }
         val editor = prefs.edit()
@@ -2113,14 +2116,14 @@ class AppPreferences(context: Context) {
             val stored = prefs.all[key]
             val storedType = stored?.let(::importTypeOf)
             if (storedType != null && storedType != type) {
-                AppLogger.w(EXPORT_TAG, "Skipped $key: the file says $type but this phone stores $storedType")
+                AppLogger.w(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_TYPE_MISMATCH, Arg.key(key), Arg.key(type), Arg.key(storedType)).render())
                 continue
             }
             val allowed = ALLOWED_IMPORT_STRINGS[key]
             if (allowed != null) {
                 val value = if (type == "string") entry.optString("value", "") else null
                 if (value == null || value !in allowed) {
-                    AppLogger.w(EXPORT_TAG, "Skipped $key: '${entry.opt("value")}' is not a value this build knows")
+                    AppLogger.w(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_VALUE_UNKNOWN, Arg.key(key)).render())
                     continue
                 }
             }
@@ -2141,7 +2144,7 @@ class AppPreferences(context: Context) {
             if (ok) applied++
         }
         editor.apply()
-        AppLogger.i(EXPORT_TAG, "Imported $applied setting(s).")
+        AppLogger.i(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_DONE, Arg.count(applied)).render())
         return applied
     }
 

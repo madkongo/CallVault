@@ -38,24 +38,24 @@ class AlwaysOnWriterTest {
     @Test
     fun `main-thread lines keep their order and the caller's time`() {
         AlwaysOnWriter.isMainThread = { true }
-        (1..50).forEach { AlwaysOnWriter.submit(1_000L + it, sink, "line $it") }
+        (1..50).forEach { AlwaysOnWriter.submit(1_000L + it, sink, marker(it)) }
         AlwaysOnWriter.flush()
-        assertEquals((1..50).map { "line $it" }, written.map { it.line })
+        assertEquals((1..50).map { "$it" }, written.map { it.line })
         assertEquals((1..50).map { 1_000L + it }, written.map { it.atMs })
     }
 
     @Test
     fun `600 posts drop 88 - one marker after the kept lines, at the first drop's time`() {
         AlwaysOnWriter.holdForTest = true
-        repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, "flood $it") }
+        repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, marker(it)) }
         AlwaysOnWriter.flush()
         val lines = written.map { it.line }
-        assertEquals(AlwaysOnWriter.LINE_QUEUE_MAX, lines.count { it.startsWith("flood ") })
+        assertEquals(AlwaysOnWriter.LINE_QUEUE_MAX, lines.count { it.matches(Regex("""\d+""")) })
         val markers = written.filter { it.line.contains("dropped") }
         assertEquals(listOf("(always-on writer: 88 lines dropped, queue full)"), markers.map { it.line })
-        assertEquals("right after the last line queued before the drop", "flood 511", lines[lines.indexOf(markers.single().line) - 1])
+        assertEquals("right after the last line queued before the drop", "511", lines[lines.indexOf(markers.single().line) - 1])
         assertEquals("stamped with the first dropped line's time", 512L, markers.single().atMs)
-        assertEquals("the oldest are kept, the newest dropped", "flood 0", lines[0])
+        assertEquals("the oldest are kept, the newest dropped", "0", lines[0])
     }
 
     @Test
@@ -65,24 +65,24 @@ class AlwaysOnWriterTest {
         val b = AlwaysOnWriter.lane("b.txt", 3)
         val inA = Collections.synchronizedList(mutableListOf<Pair<Long, String>>())
         val inB = Collections.synchronizedList(mutableListOf<Pair<Long, String>>())
-        (1..5).forEach { AlwaysOnWriter.post(it.toLong(), { at, l -> inA += at to l }, "a$it", a) }
-        (1..4).forEach { AlwaysOnWriter.post(10L + it, { at, l -> inB += at to l }, "b$it", b) }
+        (1..5).forEach { AlwaysOnWriter.post(it.toLong(), { at, l -> inA += at to l }, marker(100 + it), a) }
+        (1..4).forEach { AlwaysOnWriter.post(10L + it, { at, l -> inB += at to l }, marker(200 + it), b) }
         AlwaysOnWriter.flush()
-        assertEquals(listOf(1L to "a1", 2L to "a2", 3L to "(always-on writer: 3 lines dropped, queue full)"), inA.toList())
-        assertEquals(listOf(11L to "b1", 12L to "b2", 13L to "b3", 14L to "(always-on writer: 1 lines dropped, queue full)"), inB.toList())
+        assertEquals(listOf(1L to "101", 2L to "102", 3L to "(always-on writer: 3 lines dropped, queue full)"), inA.toList())
+        assertEquals(listOf(11L to "201", 12L to "202", 13L to "203", 14L to "(always-on writer: 1 lines dropped, queue full)"), inB.toList())
     }
 
     @Test
     fun `an off-main line is written at once, on the caller's thread`() {
         AlwaysOnWriter.isMainThread = { false }
-        AlwaysOnWriter.submit(7L, sink, "now")
-        assertEquals(listOf(Written(7L, "now", Thread.currentThread().name)), written.toList())
+        AlwaysOnWriter.submit(7L, sink, marker(55))
+        assertEquals(listOf(Written(7L, "55", Thread.currentThread().name)), written.toList())
     }
 
     @Test
     fun `a posted line is written on cv-always-on`() {
         AlwaysOnWriter.isMainThread = { true }
-        AlwaysOnWriter.submit(1L, sink, "posted")
+        AlwaysOnWriter.submit(1L, sink, marker(1))
         val deadline = System.nanoTime() + 10_000_000_000L
         while (written.isEmpty() && System.nanoTime() < deadline) Thread.sleep(5)
         assertEquals(AlwaysOnWriter.THREAD_NAME, written.single().thread)
@@ -91,7 +91,7 @@ class AlwaysOnWriterTest {
     @Test
     fun `the header names the restarts, both queues and the oldest state write`() {
         AlwaysOnWriter.holdForTest = true
-        AlwaysOnWriter.post(1L, sink, "x")
+        AlwaysOnWriter.post(1L, sink, marker(1))
         AlwaysOnWriter.postState { }
         val header = AlwaysOnWriter.headerLine()
         assertTrue(header, header.startsWith("Always-on writer: restarts="))

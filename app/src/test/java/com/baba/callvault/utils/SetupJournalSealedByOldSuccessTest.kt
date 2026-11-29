@@ -10,6 +10,8 @@ package com.baba.callvault.utils
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,7 +55,7 @@ class SetupJournalSealedByOldSuccessTest {
         assertFalse(SetupJournal.readForReport()!!.contains("before any screen"))
 
         // The screens are showing with no recorder connected: the same call the setup screen wrapper makes.
-        if (SetupJournal.mayReopen(recorderConnected = false)) SetupJournal.reopenForNewSetup("the Permissions screen is showing")
+        if (SetupJournal.mayReopen(recorderConnected = false)) SetupJournal.reopenForNewSetup(SafeLine.of(SetupLines.REOPEN_PERMISSIONS))
         SetupJournal.storeRawForTest("CV:AdbPairing", line("pairing attempt after reopen"))
 
         val report = SetupJournal.readForReport()!!
@@ -65,7 +67,7 @@ class SetupJournalSealedByOldSuccessTest {
     @Test
     fun a_connected_recorder_does_not_reopen_the_journal() {
         SetupJournal.markSetupSucceeded()
-        if (SetupJournal.mayReopen(recorderConnected = true)) SetupJournal.reopenForNewSetup("never")
+        if (SetupJournal.mayReopen(recorderConnected = true)) SetupJournal.reopenForNewSetup(SafeLine.of(SetupLines.REOPEN_OTHER))
         SetupJournal.storeRawForTest("CV:AdbPairing", line("after a healthy connection"))
         assertFalse(SetupJournal.readForReport()!!.contains("after a healthy connection"))
     }
@@ -73,7 +75,7 @@ class SetupJournalSealedByOldSuccessTest {
     @Test
     fun a_reopened_journal_stays_reopened_across_a_restart_and_a_later_success_seals_it_again() {
         SetupJournal.markSetupSucceeded()
-        SetupJournal.reopenForNewSetup("the Wizard screen is showing")
+        SetupJournal.reopenForNewSetup(SafeLine.of(SetupLines.REOPEN_WIZARD))
         SetupJournal.init(app) // the process restarted
         SetupJournal.storeRawForTest("CV:AdbPairing", line("written after restart"))
         assertTrue(SetupJournal.readForReport()!!.contains("written after restart"))
@@ -87,7 +89,7 @@ class SetupJournalSealedByOldSuccessTest {
     fun a_reopen_rewrites_the_file_through_a_temp_file_and_leaves_none_behind() {
         repeat(600) { SetupJournal.storeRawForTest("CV:AdbPairing", line("padding line number $it with some more text to grow the file ".repeat(2))) }
         SetupJournal.markSetupSucceeded()
-        SetupJournal.reopenForNewSetup("the Wizard screen is showing")
+        SetupJournal.reopenForNewSetup(SafeLine.of(SetupLines.REOPEN_WIZARD))
         assertTrue(File(app.filesDir, "setup-journal.log").length() < SetupJournal.REOPEN_KEEP_BYTES + 512)
         assertFalse(app.filesDir.listFiles().orEmpty().any { it.name.startsWith("setup-journal") && it.name.endsWith(".tmp") })
     }
@@ -99,7 +101,7 @@ class SetupJournalSealedByOldSuccessTest {
             val tasks = (0 until 4).map { t ->
                 pool.submit { repeat(200) { i -> SetupJournal.storeRawForTest("CV:AdbPairing", line("t$t line $i")) } }
             }
-            repeat(20) { SetupJournal.markSetupSucceeded(); SetupJournal.reopenForNewSetup("again $it") }
+            repeat(20) { SetupJournal.markSetupSucceeded(); SetupJournal.reopenForNewSetup(SafeLine.of(SetupLines.REOPEN_OTHER)) }
             tasks.forEach { it.get() }
         } finally { pool.shutdown() }
         val text = SetupJournal.readForReport()!!

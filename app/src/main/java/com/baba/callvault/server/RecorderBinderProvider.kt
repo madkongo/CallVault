@@ -55,8 +55,8 @@ class RecorderBinderProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_ON_CREATE, Arg.pid(Process.myPid()), Arg.uid(Process.myUid())))
         RecorderConnection.onSuccessorGone = {
-            context?.let {
-                com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_DIED_SOON))
+            context?.let { ctx ->
+                com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, SafeLine.of(SwitchLines.SW_MH_DIED_SOON))
             }
         }
         return true
@@ -197,7 +197,7 @@ class RecorderBinderProvider : ContentProvider() {
             refuse = { why ->
                 SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
                 val refused: SafeLine = SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))
-                context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, refused) }
+                context?.let { ctx -> com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, refused) }
                 runCatching { service.destroy() }
             },
         )
@@ -205,7 +205,7 @@ class RecorderBinderProvider : ContentProvider() {
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)
             val arrived: SafeLine = SafeLine.of(SwitchLines.SW_MH_ARRIVED)
-            context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, arrived) }
+            context?.let { ctx -> com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, arrived) }
         }
         SetupLog.i(
             SetupTag.RECORDER_CONN,

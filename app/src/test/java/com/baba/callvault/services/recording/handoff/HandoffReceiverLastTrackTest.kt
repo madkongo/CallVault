@@ -55,7 +55,7 @@ class HandoffReceiverLastTrackTest {
     @Test
     fun the_release_says_what_it_did_in_the_always_on_timeline() {
         val said = mutableListOf<String>()
-        HandoffReceiver.setOnEventForTest { said += it }
+        HandoffReceiver.setOnEventForTest { said += it.render() }
         HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
         HandoffReceiver.releaseLeftoverTrack(HandoffReceiver.takeLeftoverTrack(HandoffReceiver.currentSession))
         assertTrue(said.toString(), said.any { it.startsWith("last invalidated track:") })

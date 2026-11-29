@@ -13,6 +13,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.diagnostics.battery.BatteryUseCollector
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DecisionLines
+import com.baba.callvault.utils.safelog.templates.WriterLines
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,6 +43,10 @@ class DecisionJournalTest {
     private val decisions get() = File(app.filesDir, "call_decisions.txt")
     private val shared get() = File(app.filesDir, "usb_debugging_events.txt")
 
+    /** A decision line and a plain record line, both typed (the sinks take no text). */
+    private val offer = SafeLine.of(DecisionLines.VOIP_DECISION_OFFER)
+    private val other = SafeLine.of(WriterLines.VOCABULARY_INSTALL_REFUSED)
+
     @Before
     fun setUp() {
         AlwaysOnWriter.resetForTest()
@@ -56,29 +64,29 @@ class DecisionJournalTest {
 
     @Test
     fun `a decision reaches both files, a record only the shared one`() {
-        CallEndLog.decision(app, "phone call decision: OFFER (auto-record off for this direction; recorded only if Record is tapped)")
-        CallEndLog.record(app, "capture route: asked=x actual=direct")
+        CallEndLog.decision(app, offer)
+        CallEndLog.record(app, other)
         val journal = CallDecisionJournal.readForReport(app).orEmpty()
         val events = UsbDebuggingEvents.readForReport(app).orEmpty()
-        assertTrue(journal, journal.contains(" phone call decision: OFFER (auto-record off"))
+        assertTrue(journal, journal.contains(" app call decision: OFFER (auto-start off"))
         assertFalse("no shared-file prefix in the decisions file", journal.contains("call: "))
-        assertFalse("only decisions in the decisions file", journal.contains("capture route"))
-        assertTrue(events, events.contains("call: phone call decision: OFFER"))
-        assertTrue(events, events.contains("call: capture route"))
+        assertFalse("only decisions in the decisions file", journal.contains("framework vocabulary install refused"))
+        assertTrue(events, events.contains("call: app call decision: OFFER"))
+        assertTrue(events, events.contains("call: framework vocabulary install refused"))
     }
 
     @Test
     fun `both files carry the same event time`() {
-        CallEndLog.decision(app, "phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer)")
+        CallEndLog.decision(app, SafeLine.of(DecisionLines.VOIP_OUTCOME_MASTER_SWITCH_OFF, Arg.flag(false), Arg.bytes(0L)))
         val journalStamp = CallDecisionJournal.readForReport(app).orEmpty().take(23)
-        val eventStamp = UsbDebuggingEvents.readForReport(app).orEmpty().lines().first { it.contains("unanswered") }.take(23)
+        val eventStamp = UsbDebuggingEvents.readForReport(app).orEmpty().lines().first { it.contains("NOT STARTED") }.take(23)
         assertEquals(journalStamp, eventStamp)
     }
 
     @Test
     fun `the 256 KB trim runs on cv-always-on and keeps whole lines`() {
         decisions.writeText((1..3_000).joinToString("") { "2026-11-20 10:00:00.000 phone call decision: old $it ${"y".repeat(80)}\n" })
-        val appender = Thread { CallEndLog.decision(app, "phone call decision: the newest") }.apply { start() }
+        val appender = Thread { CallEndLog.decision(app, offer) }.apply { start() }
         appender.join()
         val deadline = System.nanoTime() + 10_000_000_000L
         while (decisions.length() > 256 * 1024 && System.nanoTime() < deadline) Thread.sleep(5)
@@ -86,8 +94,8 @@ class DecisionJournalTest {
         assertTrue("trimmed under the cap: ${decisions.length()}", decisions.length() <= 256 * 1024)
         assertEquals(AlwaysOnWriter.THREAD_NAME, AlwaysOnFile.lastTrimThreadForTest)
         val lines = decisions.readLines().filter { it.isNotEmpty() }
-        assertTrue(lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:@\d+)? phone call decision: """).containsMatchIn(it) })
-        assertTrue(lines.last().endsWith("phone call decision: the newest"))
+        assertTrue(lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:@\d+)? (?:phone|app) call decision: """).containsMatchIn(it) })
+        assertTrue(lines.last().endsWith("app call decision: OFFER (auto-start off; recorded only if Record is tapped)"))
     }
 
     @Test
@@ -95,7 +103,7 @@ class DecisionJournalTest {
         decisions.mkdirs()   // a directory where the file should be: every append fails
         try {
             val before = AlwaysOnWriter.taskFailureCount
-            Thread { CallEndLog.decision(app, "phone call decision: cannot be appended") }.apply { start() }.join()
+            Thread { CallEndLog.decision(app, offer) }.apply { start() }.join()
             assertEquals(before + 1, AlwaysOnWriter.taskFailureCount)
         } finally {
             decisions.delete()
@@ -151,8 +159,8 @@ class DecisionJournalTest {
 
     @Test
     fun `a written line carries its epoch on disk and reads back in the usual form`() {
-        Thread { CallEndLog.decision(app, "phone call decision: epoch form") }.apply { start() }.join()
-        assertTrue(decisions.readText(), Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}@\d{13} phone call decision: epoch form""").containsMatchIn(decisions.readText()))
-        assertTrue(Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} phone call decision: epoch form""").containsMatchIn(CallDecisionJournal.readForReport(app).orEmpty()))
+        Thread { CallEndLog.decision(app, offer) }.apply { start() }.join()
+        assertTrue(decisions.readText(), Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}@\d{13} app call decision: OFFER \(auto-start off""").containsMatchIn(decisions.readText()))
+        assertTrue(Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} app call decision: OFFER \(auto-start off""").containsMatchIn(CallDecisionJournal.readForReport(app).orEmpty()))
     }
 }

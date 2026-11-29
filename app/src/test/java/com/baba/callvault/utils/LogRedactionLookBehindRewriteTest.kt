@@ -47,6 +47,7 @@ class LogRedactionLookBehindRewriteTest {
             "procPpid=4242424", "startedAt=1700000000000", "startedAt=17000000000000", "At=1700000000000", "_At=1700000000000",
             "size: 1234567", "size= +1234567", "size=+1234567", "tail0=1234567", "gap0=1234567 ", "uptime=1234567.5",
             "uptime=1234567 8", "ms=1234567", "1234567 ms", "ppid=12345678ms", "\nsize=1234567", "éuptime=12345678",
+            "pid 1234567", "(pid 1234567)", "pid 0541234567", "pid  1234567", "pid\t1234567", "rapid 1234567", "_pid 1234567",
         ).forEach { line -> assertEquals(line, OLD_PHONE_REGEX.replace(line, PLACEHOLDER), LogRedaction.redact(line, SALT)) }
     }
 
@@ -88,6 +89,8 @@ class LogRedactionLookBehindRewriteTest {
                 "(?<!(?:$OLD_MEASUREMENT_KEYS)[=:]\\s?)" +
                 "(?<!(?:$OLD_WHOLE_NUMBER_KEYS)[=:]\\s?$OLD_WHOLE_NUMBER_VALUE)" +
                 "(?<!$OLD_EPOCH_MS_KEY[=:]\\s?$OLD_EPOCH_MS_VALUE)" +
+                // F-end (BabApps #484), a deliberate addition to the reference, not part of the rewrite: a whole number after the word pid and ONE space.
+                "(?<!(?:(?<![A-Za-z0-9])|(?<=_))(?i:pid) $OLD_WHOLE_NUMBER_VALUE)" +
                 // The digit groups follow G12-B0's widened separators ([-.\\s/_]{0,3}, the (0) trunk): this test pins the
                 // look-behind REWRITE, so only the look-behinds above are the old text.
                 "(?:\\+?\\d{1,3}[-.\\s/_]{0,3}(?:\\(0\\)[-.\\s/_]{0,3})?)?" +

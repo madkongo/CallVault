@@ -25,7 +25,6 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
 import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.Executor
 
 /**

@@ -14,7 +14,6 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.utils.DurablePrefs
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
@@ -120,20 +119,12 @@ class WdLedger internal constructor(
 
     fun setWish(wish: UserWdWish, why: SafeLine) = update { s -> withWish(s, wish, why) }
 
-    /** [setWish] with the reason as text, for callers that have not moved yet: a sentence of the closed table, else `<other>`. */
-    @LegacyAlwaysOnLine
-    fun setWish(wish: UserWdWish, why: String) = setWish(wish, WdWords.why(why))
-
     /** [setWish] only if the wish is [expected] right now: one atomic step, so two threads cannot overwrite each other's answer. True when it moved. */
     fun setWishIf(expected: UserWdWish, wish: UserWdWish, why: SafeLine): Boolean {
         var moved = false
         update { s -> if (s.wish != expected) s else withWish(s, wish, why).also { moved = it != s } }
         return moved
     }
-
-    /** [setWishIf] with the reason as text, for callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun setWishIf(expected: UserWdWish, wish: UserWdWish, why: String): Boolean = setWishIf(expected, wish, WdWords.why(why))
 
     private fun withWish(s: State, wish: UserWdWish, why: SafeLine): State {
         if (wish == s.wish) return s
@@ -190,10 +181,6 @@ class WdLedger internal constructor(
         }
         return ended
     }
-
-    /** [endAskingBackToBefore] with the reason as text, for callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun endAskingBackToBefore(why: String): Boolean = endAskingBackToBefore(WdWords.why(why))
 
     /** A change of the switch: its value, who made it and why. An ON is owned by who made it; an OFF has no owner. Never moves the wish. */
     fun recordChange(value: Int, by: WdActor, evidence: String) = update { s ->

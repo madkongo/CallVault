@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -24,7 +23,6 @@ import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
 import com.baba.callvault.utils.SetupLog
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.ListSep
 import io.github.muntashirakon.adb.AdbPairingRequiredException
@@ -1447,7 +1445,7 @@ object AdbShell {
      * recording. Best-effort + bounded (adbd restarts on the request, so it can stall); if it can't run
      * now, the port simply closes on the next reboot. Call OFF the main thread.
      */
-    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = heavyAdbLock.withLockBlocking("closing the loopback listener") {
+    fun disarmLoopback(context: Context, mayProceed: () -> CallBlock? = { null }): Boolean = heavyAdbLock.withLockBlocking("closing the loopback listener") {
         // A listener another app armed (a Shizuku fork's TCP mode) is not ours to close: closing it restarts
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
@@ -1468,7 +1466,7 @@ object AdbShell {
         // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
         // while this waited for the connection must not lose its recorder (audit #15).
         mayProceed()?.let { why ->
-            val whyArg = Arg.skeleton(why)
+            val whyArg = Arg.line(SafeLine.of(why.word))
             SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NOT_CLOSING, whyArg))
             runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, whyArg)) }
             return@withLockBlocking false
@@ -1955,11 +1953,6 @@ object AdbShell {
      * Never while the revival lock is held elsewhere (it tries again at the next call). Returns a line for the journal, or null.
      * The app's own write goes first inside the lock; the recorder and the shell, if needed, run outside it.
      */
-    @LegacyAlwaysOnLine
-    fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): String? =
-        recoverInterruptedJoinToggleLine(context, adbMode, onAndroidRefused)?.render()
-
-    /** [recoverInterruptedJoinToggle] with the line typed: the one producer, so the text and the typed line cannot drift. */
     fun recoverInterruptedJoinToggleLine(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): SafeLine? = runCatching {
         val marker = JoinToggleMarker(context)
         if (!marker.isPending()) return@runCatching null

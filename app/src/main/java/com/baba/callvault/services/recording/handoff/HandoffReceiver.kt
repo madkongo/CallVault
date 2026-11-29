@@ -15,6 +15,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.MicHealLines as M
+import com.baba.callvault.utils.safelog.templates.MiscLines as L
 import java.io.FileDescriptor
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -78,7 +79,7 @@ object HandoffReceiver {
     @Volatile private var requestRearm: (() -> Boolean)? = null
 
     /** Where the always-on line about an early end goes (the transport timeline); Context-less like the rest of this object. */
-    @Volatile private var onEvent: ((String) -> Unit)? = null
+    @Volatile private var onEvent: ((SafeLine) -> Unit)? = null
 
     /** Whether the phone call is still up (null when it cannot be told); supplied by the engine, Context-less like the rest. */
     @Volatile private var callUp: (() -> Boolean?)? = null
@@ -90,34 +91,34 @@ object HandoffReceiver {
      * and the call-ended event is given a bounded moment (review C33): a track that drops at hang-up and a recorder that
      * refuses the re-arm look exactly like an early end otherwise. Returns true when it was reported as an early end.
      */
-    internal fun endForGoodUnlessCallOver(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long = sessionId): Boolean {
+    internal fun endForGoodUnlessCallOver(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long = sessionId): Boolean {
         val verdict = HandoffCallEnd.settle(
             callUp = callUp,
             stopRequested = { isStoppingFor(session) || session != sessionId || (stopFlag?.getInt(0) ?: 0) != 0 },
             waitMs = callEndWaitMsForTest,
         )
-        AppLogger.i(T, "capture ended ($exitLabel, ${outcome.label}): call-end check says $verdict")
+        AppLogger.i(T, "capture ended (${exit.label}, ${outcome.label}): call-end check says $verdict")
         if (verdict == HandoffCallEnd.Verdict.CALL_ENDED) {
-            runCatching { onEvent?.invoke("handoff capture ended at the end of the call (not an early end): exit=$exitLabel check=$verdict") }
+            runCatching { onEvent?.invoke(SafeLine.of(L.HO_END_OF_CALL, Arg.code(exit), Arg.code(verdict))) }
             return false
         }
-        captureEndedForGood(exitLabel, outcome, rearms, session)
+        captureEndedForGood(exit, outcome, rearms, session)
         return true
     }
 
     /** Takes an always-on microphone snapshot with this label (BabApps #95); the engine supplies it. Runs off-thread. */
-    @Volatile private var onSnapshot: ((String) -> Unit)? = null
+    @Volatile private var onSnapshot: ((SafeLine) -> Unit)? = null
 
     /**
      * Told once, at once, when the capture ends for good while the call may still be up (budget spent or rebuild failed),
      * with the always-on line. The engine uses it to stop saying "recording" (review C33). Context-less like the rest.
      */
-    @Volatile private var onCaptureEnded: ((String) -> Unit)? = null
+    @Volatile private var onCaptureEnded: ((SafeLine) -> Unit)? = null
 
     /** Whether a target is waiting for a delivery; false once a capture has ended for good. For tests and the log. */
     internal val hasPendingTarget: Boolean get() = pending != null
 
-    private fun snapshot(label: String) { runCatching { onSnapshot?.invoke(label) } }
+    private fun snapshot(label: SafeLine) { runCatching { onSnapshot?.invoke(label) } }
 
     /** When the current capture began, for the completeness check in [stop]. */
     @Volatile private var captureStartedAtMs: Long = 0L
@@ -239,7 +240,7 @@ object HandoffReceiver {
      * Describes the audio route for the always-on timeline at each invalidation. Set by the Application (this object
      * has no Context); null in unit tests.
      */
-    @Volatile var routeDescriber: (() -> String)? = null
+    @Volatile var routeDescriber: (() -> SafeLine)? = null
 
     /** How long to wait for the daemon's re-armed delivery before giving up on the recording. */
     private const val REARM_WAIT_MS = 4000L
@@ -262,9 +263,9 @@ object HandoffReceiver {
     fun begin(
         target: Target,
         requestRearm: (() -> Boolean)? = null,
-        onEvent: ((String) -> Unit)? = null,
-        onSnapshot: ((String) -> Unit)? = null,
-        onCaptureEnded: ((String) -> Unit)? = null,
+        onEvent: ((SafeLine) -> Unit)? = null,
+        onSnapshot: ((SafeLine) -> Unit)? = null,
+        onCaptureEnded: ((SafeLine) -> Unit)? = null,
         callUp: (() -> Boolean?)? = null,
         stagingFile: java.io.File? = null,
     ) {
@@ -511,7 +512,7 @@ object HandoffReceiver {
             synchronized(stateLock) { releaseRefs() }
             return false
         }
-        snapshot("capture open")
+        snapshot(SafeLine.of(M.MICDIAG_LABEL_CAPTURE_OPEN))
         return true
     }
 
@@ -823,7 +824,7 @@ object HandoffReceiver {
             AppLogger.e(T, "handoff encoder would not open; the call records through the recorder instead: ${why?.message}", why)
             runCatching { input.close() }
             runCatching { pipe[1].close() }
-            runCatching { onEvent?.invoke("resilient recording: the encoder would not open (${why?.javaClass?.simpleName}); the call records through the recorder instead") }
+            runCatching { onEvent?.invoke(SafeLine.of(L.HO_ENCODER_NO_OPEN, why?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(M.MICDIAG_PS_NONE)))) }
             return false
         }
         val flag = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()) // [0]=stop, [1]=abandon the final flush
@@ -977,7 +978,7 @@ object HandoffReceiver {
                 }
                 if (!relayDone) {
                     AppLogger.e(T, "the channel conversion did not finish; the recording ends here")
-                    endCaptureAndRelease(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
@@ -986,7 +987,7 @@ object HandoffReceiver {
                 // Abnormal. Say so in the app's own log — the native side's identical message goes only to
                 // logcat, whose ring rotates long before a user exports a report.
                 AppLogger.e(T, "handoff drain ended EARLY after ${geometry.sampleRate}Hz capture: ${exit.label}")
-                if (exit == AudioHandoffNative.DrainExit.INVALIDATED) snapshot("track invalidated")
+                if (exit == AudioHandoffNative.DrainExit.INVALIDATED) snapshot(SafeLine.of(M.MICDIAG_LABEL_INVALIDATED))
                 // Where the call audio was routed when the platform took the capture away (a Bluetooth watch or a speaker
                 // switch is the suspected trigger). Always-on, so it reaches a report with debug logging off (BabApps item 104).
                 reportInvalidationRoute(s.elapsedMs)
@@ -1008,7 +1009,7 @@ object HandoffReceiver {
                     // seconds with nothing amiss on screen.
                     // Stop, close and collect the last invalidated track, before the pipe is closed and the encoder
                     // finishes; left to the end of the call it was torn down late and unsafely (BabApps item 104).
-                    endCaptureAndRelease(exit.label, outcome, rearms, session)
+                    endCaptureAndRelease(exit, outcome, rearms, session)
                     return
                 }
                 // A stop that landed while we were between drains: not a failure, just the end.
@@ -1045,7 +1046,7 @@ object HandoffReceiver {
                 }
                 if (next == null) {
                     AppLogger.e(T, "capture rebuild failed — the recording ends here")
-                    endCaptureAndRelease(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
@@ -1068,10 +1069,10 @@ object HandoffReceiver {
                     val accepted = HeldRecordControl.stop(oldHeld)
                     AppLogger.i(T, "invalidated track stop() before rebuild: accepted=$accepted (finishes the mic app-op)")
                     // The op's state right after the stop and again 2 s later: does the stop finish it, or does it linger?
-                    snapshot("invalidated track stopped (accepted=$accepted)")
+                    snapshot(SafeLine.of(M.MICDIAG_LABEL_INVALIDATED_STOPPED, Arg.flag(accepted)))
                     Thread {
                         runCatching { Thread.sleep(2_000) }
-                        snapshot("2 s after the invalidated track's stop")
+                        snapshot(SafeLine.of(M.MICDIAG_LABEL_INVALIDATED_PLUS_2S))
                     }.apply { isDaemon = true; name = "cv-mic-diag-later"; priority = Thread.MIN_PRIORITY }.start()
                 }
                 runCatching { oldCblk?.close() }
@@ -1083,7 +1084,7 @@ object HandoffReceiver {
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
                     segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels, geometry.sampleRate, firstGeometry.sampleRate)
                     if (segment == null) {
-                        endCaptureAndRelease(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                        endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                         return
                     }
                     AppLogger.w(T, "capture rebuilt as ${geometry.channels} ch / ${geometry.sampleRate} Hz, not $targetChannels ch / ${firstGeometry.sampleRate} Hz: converting it so the recording keeps its shape and speed")
@@ -1107,20 +1108,20 @@ object HandoffReceiver {
      * listener is the engine's and may throw: that must not cost the rest of the teardown. The pipe is closed by the
      * caller, which owns its fd.
      */
-    internal fun captureEndedForGood(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long = sessionId) {
+    internal fun captureEndedForGood(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long = sessionId) {
         if (session != sessionId) {
             // A drain of an earlier recording: this receiver now serves another call and none of it is this drain's to end.
-            AppLogger.i(T, "capture of an earlier recording ended ($exitLabel); the current recording is not affected")
+            AppLogger.i(T, "capture of an earlier recording ended (${exit.label}); the current recording is not affected")
             return
         }
         if (isStopping) {
             // The call is being ended by the user or the hang-up; the track going away with it is the normal end.
-            AppLogger.i(T, "capture ended while stopping ($exitLabel): a normal end, not reported as an early end")
+            AppLogger.i(T, "capture ended while stopping (${exit.label}): a normal end, not reported as an early end")
             return
         }
         isLive = false
         pending = null
-        val line = endHeldTrackNow(exitLabel, outcome, rearms)
+        val line = endHeldTrackNow(exit, outcome, rearms)
         runCatching { onCaptureEnded?.invoke(line) }
             .onFailure { AppLogger.w(T, "the engine's capture-ended listener failed: ${it.message}") }
     }
@@ -1133,7 +1134,7 @@ object HandoffReceiver {
      * afterwards). Stopping an already-invalidated track may be refused; `accepted=` records which. The references are
      * left for [releaseRefs] at the end of the call, which stops again harmlessly. Also writes the always-on line.
      */
-    private fun endHeldTrackNow(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int): String {
+    private fun endHeldTrackNow(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int): SafeLine {
         val binder = held ?: endingTrack
         val accepted = binder?.let { HeldRecordControl.stop(it) }
         if (binder != null) {
@@ -1141,8 +1142,8 @@ object HandoffReceiver {
         }
         val startedAt = captureStartedAtMs
         val elapsedMs = if (startedAt > 0L) System.currentTimeMillis() - startedAt else 0L
-        val line = HandoffEarlyEnd.timelineLine(exitLabel, outcome, rearms, MAX_REARMS, elapsedMs, accepted)
-        AppLogger.e(T, line)
+        val line = HandoffEarlyEnd.timelineSafeLine(exit, outcome, rearms, MAX_REARMS, elapsedMs, accepted)
+        AppLogger.e(T, line.render())
         runCatching { onEvent?.invoke(line) }
         return line
     }
@@ -1179,8 +1180,8 @@ object HandoffReceiver {
             collect = { forceReleaseCaptureInput(java.lang.ref.WeakReference(it)) },
         )
         // The collection runs on its own thread and logs whether the proxy really went; this line only says what was done here.
-        val line = "last invalidated track: $outcome (finishes the mic app-op)"
-        AppLogger.i(T, line)
+        val line = outcome.safeLine()
+        AppLogger.i(T, line.render())
         runCatching { onEvent?.invoke(line) }
     }
 
@@ -1188,23 +1189,23 @@ object HandoffReceiver {
      * The terminal end of a drain while the call may still be up: take the leftover refs first, report the early end
      * (which may wait for the call-end verdict), and release the leftover whatever the verdict was.
      */
-    private fun endCaptureAndRelease(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long) {
+    private fun endCaptureAndRelease(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long) {
         val left = takeLeftoverTrack(session)
         endingTrack = left?.track
         try {
-            endForGoodUnlessCallOver(exitLabel, outcome, rearms, session)
+            endForGoodUnlessCallOver(exit, outcome, rearms, session)
         } finally {
             endingTrack = null
             releaseLeftoverTrack(left)
         }
     }
 
-    internal fun setOnEventForTest(listener: ((String) -> Unit)?) { onEvent = listener }
+    internal fun setOnEventForTest(listener: ((SafeLine) -> Unit)?) { onEvent = listener }
 
     private fun reportInvalidationRoute(segmentMs: Long) {
-        val route = routeDescriber?.let { runCatching(it).getOrElse { e -> "route unreadable: ${e.message}" } } ?: "route not available"
-        val line = "capture invalidated after ${segmentMs}ms; $route"
-        AppLogger.w(T, line)
+        val route = routeDescriber?.let { runCatching(it).getOrElse { SafeLine.of(L.HO_ROUTE_UNREADABLE) } } ?: SafeLine.of(L.HO_ROUTE_NOT_AVAILABLE)
+        val line = SafeLine.of(L.HO_INVALIDATED, Arg.ms(segmentMs), Arg.line(route))
+        AppLogger.w(T, line.render())
         runCatching { onEvent?.invoke(line) }
     }
 
@@ -1250,16 +1251,16 @@ object HandoffReceiver {
         return try {
             val asked = runCatching { ask() }
             if (asked.isFailure) {
-                val why = asked.exceptionOrNull()?.javaClass?.simpleName
+                val why = asked.exceptionOrNull()
                 AppLogger.e(T, "rebuild request threw: ${asked.exceptionOrNull()?.message}")
-                runCatching { onEvent?.invoke("resilient recording: the replacement capture request failed ($why); the recording ends at the rebuild") }
+                runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_FAILED, why?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(M.MICDIAG_PS_NONE)))) }
                 return null
             }
             // False now also means the app REJECTED the re-armed delivery: the recorder reads G06-B's accepted flag, so a
             // rejection is never reported as accepted (sweep M5). Either way: the existing failure path, said always-on.
             if (asked.getOrNull() != true) {
                 AppLogger.e(T, "the daemon refused to re-arm the capture, or the app rejected the replacement")
-                runCatching { onEvent?.invoke("resilient recording: the replacement capture was refused (not accepted); the recording ends at the rebuild") }
+                runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_REFUSED)) }
                 return null
             }
             // Usually already parked by the time we get here, so this returns at once. The timeout
@@ -1267,7 +1268,7 @@ object HandoffReceiver {
             rearmed.takeWithin(REARM_WAIT_MS)
                 ?: run {
                     AppLogger.e(T, "no re-armed capture arrived within ${REARM_WAIT_MS}ms")
-                    runCatching { onEvent?.invoke("resilient recording: no replacement capture arrived within ${REARM_WAIT_MS} ms; the recording ends at the rebuild") }
+                    runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_LATE, Arg.ms(REARM_WAIT_MS.toLong()))) }
                     null
                 }
         } finally {

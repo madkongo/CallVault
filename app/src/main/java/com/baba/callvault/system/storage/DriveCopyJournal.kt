@@ -9,7 +9,6 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.AppLogger
 import java.io.File
@@ -39,17 +38,6 @@ object DriveCopyJournal {
 
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private val lock = Any()
-
-    /**
-     * Adds one line. A line written by the `:drive` process itself ([fromCopier]) is tagged `[:drive]` and goes to
-     * that process's own file, which only that process appends to and trims. The app does the same with its file.
-     * One writing process per file: the old shared file lost a copier line appended while the app rewrote it to trim
-     * (review C145). [readForReport] merges the two by their timestamps.
-     *
-     * A failure to write is itself reported to logcat: the journal is the one place a failure must not vanish.
-     */
-    @LegacyAlwaysOnLine
-    fun record(context: Context, rawLine: String, fromCopier: Boolean = false) = write(context, rawLine, fromCopier)
 
     private fun write(context: Context, rawLine: String, fromCopier: Boolean) = synchronized(lock) {
         // Redacted like every other line that can leave the phone: a recording's name carries a contact or a number.

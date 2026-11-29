@@ -91,6 +91,11 @@ class LaunchOutputTextTest {
     }
 
     @Test
+    fun `the starting line that prints only the argument count is typed with that count`() {
+        assertEquals(listOf("[launch] the recorder started: pid=7 uid=2000 launch arguments: 3"), read("RecorderServer starting pid=7 uid=2000 args=3\n"))
+    }
+
+    @Test
     fun `a look-alike starting line with a bad pid is not typed`() {
         val lines = read("RecorderServer starting pid=abc uid=2000 args=/data/x\n")
         assertTrue(lines[0], lines[0].startsWith("[launch] other line 1: "))

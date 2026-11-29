@@ -102,7 +102,7 @@ internal object CorruptionSetAside {
                 true
             }
             is DataSetAside.Outcome.Failed -> {
-                DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_CORRUPT_REFUSED, Arg.code(which), Arg.skeleton(outcome.reason)))
+                DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_CORRUPT_REFUSED, Arg.code(which), DataReasonArg.of(outcome.reason)))
                 false
             }
         }

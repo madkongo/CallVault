@@ -331,10 +331,6 @@ object ShutdownWdHook {
         askBecauseUnexplainedOff(app, why)
     }
 
-    /** [askForGapOff] with the reason as text: only the words the keep-alive uses are kept, any other reads `<other>`. */
-    @com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
-    internal fun askForGapOff(app: Context, why: String) = askForGapOff(app, WdWords.why(why))
-
     /** An off nothing explains: the user is asked and nothing is written. Only a wish that is "none" or "wants it on" moves; what the user already said stays. */
     private fun askBecauseUnexplainedOff(app: Context, why: SafeLine) {
         val ledger = WdLedger.of(app)

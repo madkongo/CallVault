@@ -7,7 +7,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -88,7 +87,6 @@ import com.baba.callvault.data.transcripts.CapturedSpeakerTurns
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallEndLines
@@ -1163,10 +1161,11 @@ class RecordingForegroundService : Service() {
             readHold = {
                 // The raw call-state text, once and again whenever it changes: the next device run then holds the real format.
                 CallHoldProbe.isHeld { raw ->
-                    val line = CallHoldProbe.describeRaw(raw)
-                    if (line != lastCallStateLine) {
-                        lastCallStateLine = line
-                        CallEndLog.record(applicationContext, "call state read during a long zero run: $line")
+                    val line = CallHoldProbe.zeroRunReadLine(raw)
+                    val rendered = line.render()
+                    if (rendered != lastCallStateLine) {
+                        lastCallStateLine = rendered
+                        CallEndLog.record(applicationContext, line)
                     }
                 }
             },
@@ -2144,7 +2143,6 @@ class RecordingForegroundService : Service() {
         is FinishedFile.Waiting -> if (WaitingRecordings.rename(file, newName)) this else null
     }
 
-    @LegacyAlwaysOnLine
     private fun routeFinished(
         target: FinishedFile,
         mimeType: String,
@@ -2170,7 +2168,6 @@ class RecordingForegroundService : Service() {
         }
     }
 
-    @LegacyAlwaysOnLine
     private fun routeNormally(target: FinishedFile, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         when (target) {
             is FinishedFile.Document -> routeFinalRecording(target.uri, mimeType, knownByteCount, direction, mix)
@@ -2224,7 +2221,6 @@ class RecordingForegroundService : Service() {
      * keep-or-delete question, the library entry, transcription and the Drive copy when it is saved into a folder
      * ([com.baba.callvault.system.storage.WaitingRecordingsWorker]).
      */
-    @LegacyAlwaysOnLine
     private fun routeWaitingRecording(file: java.io.File, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         val name = WaitingNote.read(file)?.note?.fileName ?: file.name
         val sizeBytes = knownByteCount ?: file.length()
@@ -2277,7 +2273,7 @@ class RecordingForegroundService : Service() {
 
     /** Blocking prefs I/O and one log line; only ever called from an IO coroutine. Never throws. */
     private fun noteDeadChannel(dead: Int?) {
-        runCatching { DeadChannelTally(applicationContext).note(dead) }.getOrNull()?.let { CallEndLog.record(applicationContext, it) }
+        runCatching { DeadChannelTally(applicationContext).noteLine(dead) }.getOrNull()?.let { CallEndLog.record(applicationContext, it) }
     }
 
     /**

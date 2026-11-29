@@ -9,7 +9,6 @@
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
 import java.io.RandomAccessFile
@@ -47,15 +46,6 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
 
     /** Tests: the lock a write holds for its append (MainThreadPostTest holds it to show a main-thread write never waits). */
     internal val lockForTest: java.util.concurrent.locks.ReentrantLock get() = lock
-
-    /** Writes [line] at [atMs]: posted when called on the main thread, written at once otherwise. Never throws. */
-    @LegacyAlwaysOnLine
-    fun record(context: Context, line: String, atMs: Long) {
-        // The latest application context (one volatile write): the writer thread's crash note goes to this app's files.
-        AlwaysOnWriter.crashContext = context.applicationContext ?: context
-        val text = if (oneLine) CallEndLog.singleLine(line) else line
-        runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, l) }, text, lane) }
-    }
 
     /**
      * [record] for a [SafeLine] (BabApps #484, F0b): posted unbuilt from the main thread and built on `cv-always-on`. A line is one

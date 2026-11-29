@@ -37,24 +37,24 @@ class DeadChannelTallyTest {
     @Test
     fun `the first dead channel is only counted, the same channel again says it repeats`() {
         val tally = DeadChannelTally(context)
-        assertNull(tally.note(deadChannel = 0))
-        val line = tally.note(deadChannel = 0)!!
+        assertNull(tally.noteLine(deadChannel = 0))
+        val line = tally.noteLine(deadChannel = 0)!!.render()
         assertTrue(line, "channel 0" in line && "2 of the last 2" in line)
     }
 
     @Test
     fun `a healthy call in between is counted, and a different channel is not the same side`() {
         val tally = DeadChannelTally(context)
-        tally.note(0); tally.note(null)
-        val line = tally.note(0)!!
+        tally.noteLine(0); tally.noteLine(null)
+        val line = tally.noteLine(0)!!.render()
         assertTrue(line, "2 of the last 3" in line)
-        assertNull(DeadChannelTally(context).note(1))
+        assertNull(DeadChannelTally(context).noteLine(1))
     }
 
     @Test
     fun `it keeps only the last ten calls, across a restart of the process`() {
-        repeat(25) { DeadChannelTally(context).note(null) }
-        assertNull(DeadChannelTally(context).note(0))
+        repeat(25) { DeadChannelTally(context).noteLine(null) }
+        assertNull(DeadChannelTally(context).noteLine(0))
         assertEquals(10, DeadChannelTally(context).historySize())
     }
 }

@@ -40,7 +40,7 @@ class ExportFailureLineTest {
     @Test
     fun aFailedWriteLogsTheClassAndTheSizeOnly() {
         val lines = mutableListOf<String>()
-        TranscriptExportFile.log = { lines += it }
+        TranscriptExportFile.log = { lines += it.render() }
         // The export folder is a FILE: every write under it fails with a FileNotFoundException naming the path.
         File(app.cacheDir, "exports").apply { deleteRecursively(); writeText("x") }
         val result = TranscriptExportFile.writeAll(app, listOf("Call with Sara Cohen.txt" to "hello", "Call with Sara Cohen - summary.txt" to "hi"))

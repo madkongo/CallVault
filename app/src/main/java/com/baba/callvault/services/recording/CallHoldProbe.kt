@@ -13,6 +13,10 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 
 /**
  * Whether the call is on hold, asked of the recorder's shell (`call_state`, the telephony registry's precise call states of both
@@ -37,9 +41,19 @@ object CallHoldProbe {
 
     private const val RAW_SNIPPET_CHARS = 240
 
-    /** The raw call-state text as one short line for the always-on log, so a report holds the real format; "unreadable" for none. */
-    fun describeRaw(text: String?): String =
-        text?.replace(Regex("\\s+"), " ")?.trim()?.take(RAW_SNIPPET_CHARS)?.ifEmpty { null } ?: "unreadable"
+    /**
+     * What the recorder's call-state answer holds, as a typed line for the always-on log: each phone's foreground, background and
+     * ringing state, "unreadable" for none, or the length of an answer the parser cannot read. Our recorder's text is parsed, never skeletoned.
+     */
+    fun describeRawLine(text: String?): SafeLine {
+        if (text.isNullOrBlank()) return SafeLine.of(CallLines.CALL_HOLD_RAW_UNREADABLE)
+        val phones = CallStateDump.parse(text) ?: return SafeLine.of(CallLines.CALL_HOLD_RAW_UNPARSED, Arg.count(text.length))
+        val rows = phones.map { Arg.line(SafeLine.of(CallLines.CALL_HOLD_RAW_PHONE, Arg.status(it.fg), Arg.status(it.bg), Arg.status(it.ringing))) }
+        return SafeLine.of(CallLines.CALL_HOLD_RAW_PHONES, Arg.count(phones.size), Arg.list(rows, ListSep.BAR))
+    }
+
+    /** [describeRawLine] preceded by what it was read for: the line the guard writes while a channel is zero. */
+    fun zeroRunReadLine(text: String?): SafeLine = SafeLine.of(CallLines.CALL_HOLD_ZERO_RUN_READ, Arg.line(describeRawLine(text)))
 
     /**
      * Held when any phone's foreground slot is HOLDING, or its background slot is HOLDING with no ACTIVE foreground (the OP9's held

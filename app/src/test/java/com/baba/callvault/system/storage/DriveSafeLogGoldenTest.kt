@@ -248,7 +248,6 @@ class DriveSafeLogGoldenTest {
     @Test
     fun theTypedGapLogWritesTheTextTheStringOneDid() {
         val typed = ArrayList<String>()
-        val legacy = ArrayList<String>()
         var e = 1_000_000L
         var u = 500_000L
         val store = object : WorkerGapLog.FreezeStore {
@@ -256,17 +255,26 @@ class DriveSafeLogGoldenTest {
             override fun mark(worker: String, at: Long) = Unit
         }
         val a = WorkerGapLog.typed("sync", { typed += it.render() }, store, elapsed = { e }, uptime = { u }, wall = { 1L })
-        val b = WorkerGapLog("sync", { legacy += it }, store, elapsed = { e }, uptime = { u }, wall = { 1L })
         for (phase in listOf("copy", "proof", "copy")) {
-            a.tick(phase); b.tick(phase)
+            a.tick(phase)
             e += 100_000L; u += 90_000L
-            a.tick(phase); b.tick(phase)
+            a.tick(phase)
             e += 200_000L; u += 10_000L
-            a.tick(phase); b.tick(phase)
+            a.tick(phase)
         }
-        a.finish(); b.finish()
+        a.finish()
         assertTrue(typed.isNotEmpty())
-        assertEquals(legacy, typed)
+        assertEquals(
+            listOf(
+                "bg gap: worker=sync phase=copy gap_ms=100000 awake_ms=90000 in_call_ms=0 class=awake approx=yes",
+                "bg gap: worker=sync phase=copy gap_ms=200000 awake_ms=10000 in_call_ms=0 class=asleep approx=yes",
+                "bg gap: worker=sync phase=proof gap_ms=100000 awake_ms=90000 in_call_ms=0 class=awake approx=yes",
+                "bg gap: worker=sync phase=proof gap_ms=200000 awake_ms=10000 in_call_ms=0 class=asleep approx=yes",
+                "bg gap: worker=sync phase=copy gap_ms=100000 awake_ms=90000 in_call_ms=0 class=awake approx=yes",
+                "bg gap: worker=sync summary gaps=6 logged=5 held_back=1 longest_ms=200000",
+            ),
+            typed,
+        )
         assertTrue(typed.first(), typed.first().startsWith("bg gap: worker=sync phase=copy gap_ms=100000 awake_ms=90000 in_call_ms=0 class=awake approx=yes"))
     }
 

@@ -78,7 +78,10 @@ object PhoneProfileReport {
             val profile = PhoneProfileReader.read(context)
             val oldActive = prefs.getStringSet(KEY_ACTIVE, emptySet()).orEmpty()
             val lines = changeLines(prefs.getString(KEY_HASH, null), oldActive, profile)
-            lines.forEach { UsbDebuggingEvents.record(context, it) }
+            for (index in lines.indices) {
+                val line: SafeLine = lines[index]
+                UsbDebuggingEvents.record(context, line)
+            }
             if (lines.isNotEmpty()) {
                 prefs.edit()
                     .putString(KEY_HASH, profile.hash())
@@ -86,7 +89,7 @@ object PhoneProfileReport {
                     .apply()
             }
         }.onFailure {
-            com.baba.callvault.utils.AppLogger.w("CV:PhoneProfile", "Phone profile check failed: ${it.javaClass.simpleName}: ${it.message}")
+            AppLogger.w("CV:PhoneProfile", SafeLine.of(SystemLines.PROFILE_CHECK_FAILED_LOG, Arg.failure(it)).render())
             runCatching { UsbDebuggingEvents.record(context, SafeLine.of(SystemLines.PROFILE_CHECK_FAILED, Arg.cls(it))) }
         }
     }

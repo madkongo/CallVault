@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.debug
 
@@ -19,6 +18,9 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.userdata.UserSidecarBackfill
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.system.storage.RetentionSweepWorker
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * DEBUG BUILDS ONLY. Hooks for the BabApps #431 device runs (tools/device-checks/g01-*.sh); a release build has neither the class nor the
@@ -40,21 +42,21 @@ class UserDataDebugReceiver : BroadcastReceiver() {
                 val line = when (intent.action) {
                     ACTION_RETENTION -> {
                         WorkManager.getInstance(app).enqueue(OneTimeWorkRequestBuilder<RetentionSweepWorker>().build())
-                        "retention sweep queued"
+                        SafeLine.of(MiscLines.DBG_UD_RETENTION)
                     }
                     ACTION_CLEAR_FINGERPRINTS -> {
                         val dao = RecordingDatabase.get(app).recordingDao()
                         val rows = kotlinx.coroutines.runBlocking { dao.getAll() }
                         kotlinx.coroutines.runBlocking { rows.filter { it.fingerprint != null }.forEach { dao.upsert(it.copy(fingerprint = null)) } }
-                        "cleared the fingerprint of ${rows.count { it.fingerprint != null }} row(s)"
+                        SafeLine.of(MiscLines.DBG_UD_CLEARED, Arg.count(rows.count { it.fingerprint != null }))
                     }
                     ACTION_BACKFILL -> {
                         val report = kotlinx.coroutines.runBlocking { UserSidecarBackfill.runBatches(app) }
-                        "backfill wrote ${report.written}, failed ${report.failed}"
+                        SafeLine.of(MiscLines.DBG_UD_BACKFILL, Arg.count(report.written), Arg.count(report.failed))
                     }
-                    else -> "unknown action ${intent.action}"
+                    else -> SafeLine.of(MiscLines.DBG_UNKNOWN_ACTION)
                 }
-                TransportTimeline.event(app, "user data debug: $line")
+                TransportTimeline.event(app, SafeLine.of(MiscLines.DBG_UD, Arg.line(line)))
             } finally {
                 result.finish()
             }

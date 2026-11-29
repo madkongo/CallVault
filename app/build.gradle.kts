@@ -487,15 +487,6 @@ kotlin {
     }
 }
 
-// G12-B2 (BabApps #484, design W3-G12B2 §7.1): the String forms of the always-on sinks carry @LegacyAlwaysOnLine (an error unless
-// opted in). Main files opt in with a header that a batch deletes; test sources, which still call those forms, opt in here. F-end
-// deletes the marker, the String forms and this block.
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    if (name.contains("UnitTest") || name.contains("AndroidTest")) {
-        compilerOptions.optIn.add("com.baba.callvault.utils.safelog.LegacyAlwaysOnLine")
-    }
-}
-
 /**
  * Where Room writes its schema JSON.
  *

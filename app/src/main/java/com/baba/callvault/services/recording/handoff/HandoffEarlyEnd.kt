@@ -8,6 +8,10 @@
 
 package com.baba.callvault.services.recording.handoff
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
+
 /**
  * What [HandoffReceiver] does when the capture drain ends while the call is still up.
  *
@@ -93,4 +97,20 @@ object HandoffEarlyEnd {
                 false -> "refused"
                 null -> "none held"
             }
+
+    /** [timelineLine] as a typed line: the exit and the outcome are closed codes, the rest are numbers. */
+    fun timelineSafeLine(exit: AudioHandoffNative.DrainExit, outcome: Outcome, rearms: Int, maxRearms: Int, elapsedMs: Long, stopAccepted: Boolean?): SafeLine =
+        SafeLine.of(
+            MiscLines.HO_ENDED_EARLY,
+            Arg.code(exit), Arg.code(outcome), Arg.count(rearms), Arg.count(maxRearms), Arg.dec(elapsedMs / 1000.0, 1),
+            Arg.line(
+                SafeLine.of(
+                    when (stopAccepted) {
+                        true -> MiscLines.HO_STOP_ACCEPTED
+                        false -> MiscLines.HO_STOP_REFUSED
+                        null -> MiscLines.HO_STOP_NONE
+                    },
+                ),
+            ),
+        )
 }

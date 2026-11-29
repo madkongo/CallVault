@@ -61,7 +61,7 @@ class CarrierRecorderWait(
 
     sealed class Outcome {
         /** Not entered: today's outcome (the error notice). */
-        data class NotEntered(val reason: String) : Outcome()
+        data class NotEntered(val reason: String, val why: Arg = CallWords.word(CallLines.WORD_EMPTY)) : Outcome()
 
         /**
          * The recorder came up while the call was up and the gate was open: start late now. [sinceStartMs] counts from the
@@ -70,13 +70,17 @@ class CarrierRecorderWait(
         data class Recovered(val waitedMs: Long, val attempts: Int, val sinceStartMs: Long) : Outcome()
 
         /** The wait ended with nothing recorded (Q25: today's notice, with [reason]). */
-        data class Ended(val reason: String, val waitedMs: Long, val attempts: Int) : Outcome()
+        data class Ended(val reason: String, val waitedMs: Long, val attempts: Int, val why: Arg = CallWords.word(CallLines.WORD_EMPTY)) : Outcome()
     }
 
     fun awaitRecorder(): Outcome {
-        budget.endReason()?.let { return Outcome.NotEntered("the start already ended ($it)") }
+        budget.endReason()?.let {
+            val code = budget.endReasonCode()
+            val why = if (code == null) CallWords.word(CallLines.WORD_EMPTY) else Arg.line(SafeLine.of(CallLines.WAIT_NOT_ENTERED_ENDED, CallWords.word(endWord(code))))
+            return Outcome.NotEntered("the start already ended ($it)", why)
+        }
         val first = guarded(Line.UNREAD) { line() }
-        if (first != Line.OFFHOOK) return Outcome.NotEntered("the call state reads ${first.name.lowercase()}, not off-hook")
+        if (first != Line.OFFHOOK) return Outcome.NotEntered("the call state reads ${first.name.lowercase()}, not off-hook", Arg.line(SafeLine.of(CallLines.WAIT_NOT_ENTERED_STATE, Arg.code(first))))
         onWaiting(true)
         try {
             return loop()
@@ -99,19 +103,19 @@ class CarrierRecorderWait(
         log(SafeLine.of(CallLines.WAIT_ENTERED))
         while (true) {
             val now = clock()
-            budget.endReason()?.let { return Outcome.Ended(it, now - start, attempts) }
-            if (newCallAnnounced()) return Outcome.Ended("a new call was announced", now - start, attempts)
+            budget.endReason()?.let { return Outcome.Ended(it, now - start, attempts, budget.endReasonCode()?.let { c -> CallWords.word(endWord(c)) } ?: CallWords.word(CallLines.WORD_EMPTY)) }
+            if (newCallAnnounced()) return Outcome.Ended("a new call was announced", now - start, attempts, CallWords.word(CallLines.WAIT_BLOCK_NEW_CALL))
             when (guarded(Line.UNREAD) { line() }) {
                 Line.IDLE -> {
                     unreadSince = -1L
                     if (idleSince < 0) idleSince = now
-                    else if (now - idleSince >= IDLE_DEBOUNCE_MS) return Outcome.Ended("the call is over", now - start, attempts)
+                    else if (now - idleSince >= IDLE_DEBOUNCE_MS) return Outcome.Ended("the call is over", now - start, attempts, CallWords.word(CallLines.WAIT_END_CALL_OVER))
                 }
                 Line.UNREAD -> {
                     idleSince = -1L
                     if (unreadSince < 0) unreadSince = now
                     val unreadDeadline = unreadSince + UNREAD_CAP_MS
-                    if (now >= unreadDeadline) return Outcome.Ended("the call state was unreadable for 10 min", now - start, attempts)
+                    if (now >= unreadDeadline) return Outcome.Ended("the call state was unreadable for 10 min", now - start, attempts, CallWords.word(CallLines.WAIT_END_UNREADABLE))
                 }
                 Line.OFFHOOK, Line.RINGING -> {
                     idleSince = -1L

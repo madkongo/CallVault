@@ -73,9 +73,9 @@ class HandoffCallEndTest {
     fun `the receiver does not report an early end when the call is over`() {
         HandoffReceiver.callEndWaitMsForTest = 10
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, callUp = { false }, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, callUp = { false }, onCaptureEnded = { told += it.render() })
 
-        val early = HandoffReceiver.endForGoodUnlessCallOver("stalled", HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1)
+        val early = HandoffReceiver.endForGoodUnlessCallOver(AudioHandoffNative.DrainExit.STALLED, HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1)
 
         assertEquals(false, early)
         assertTrue(told.toString(), told.isEmpty())
@@ -85,9 +85,9 @@ class HandoffCallEndTest {
     fun `the receiver reports an early end when the call is still up`() {
         HandoffReceiver.callEndWaitMsForTest = 10
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, callUp = { true }, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, callUp = { true }, onCaptureEnded = { told += it.render() })
 
-        val early = HandoffReceiver.endForGoodUnlessCallOver("stalled", HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1)
+        val early = HandoffReceiver.endForGoodUnlessCallOver(AudioHandoffNative.DrainExit.STALLED, HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1)
 
         assertEquals(true, early)
         assertEquals(1, told.size)
@@ -97,9 +97,9 @@ class HandoffCallEndTest {
     fun `an uncertain call state still reports the early end`() {
         HandoffReceiver.callEndWaitMsForTest = 10
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, callUp = null, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, callUp = null, onCaptureEnded = { told += it.render() })
 
-        assertEquals(true, HandoffReceiver.endForGoodUnlessCallOver("stalled", HandoffEarlyEnd.Outcome.BUDGET_SPENT, 3))
+        assertEquals(true, HandoffReceiver.endForGoodUnlessCallOver(AudioHandoffNative.DrainExit.STALLED, HandoffEarlyEnd.Outcome.BUDGET_SPENT, 3))
         assertEquals(1, told.size)
     }
 }

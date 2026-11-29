@@ -15,6 +15,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.MiscLines
+import com.baba.callvault.services.recording.handoff.AudioHandoffNative
+import com.baba.callvault.services.recording.handoff.HandoffCallEnd
 
 /**
  * Review C33, engine half: a resilient recording that ends early mid-call stops being reported as recording, and the
@@ -33,22 +38,23 @@ class HandoffEngineEndedTest {
     fun `an early end clears the recording flag and tells the service once with the line`() {
         val engine = liveEngine()
         val told = mutableListOf<String>()
-        engine.onHandoffCaptureEnded = { told += it }
+        val stalledLine = SafeLine.of(MiscLines.HO_END_OF_CALL, Arg.code(AudioHandoffNative.DrainExit.STALLED), Arg.code(HandoffCallEnd.Verdict.CALL_UP))
+        engine.onHandoffCaptureEnded = { told += it.render() }
 
-        engine.handoffCaptureEnded("handoff capture ended early: exit=stalled")
-        engine.handoffCaptureEnded("a second word must not tell twice")
+        engine.handoffCaptureEnded(stalledLine)
+        engine.handoffCaptureEnded(SafeLine.of(MiscLines.WORD_OTHER))
 
         assertFalse(engine.handoffRecording)
-        assertEquals(listOf("handoff capture ended early: exit=stalled"), told)
+        assertEquals(listOf(stalledLine.render()), told)
     }
 
     @Test
     fun `an end after the engine stopped caring is not reported`() {
         val engine = AudioRecordingEngine().apply { setCaptureModesForTest(daemon = false, handoff = true) }
         val told = mutableListOf<String>()
-        engine.onHandoffCaptureEnded = { told += it }
+        engine.onHandoffCaptureEnded = { told += it.render() }
 
-        engine.handoffCaptureEnded("late")
+        engine.handoffCaptureEnded(SafeLine.of(MiscLines.WORD_OTHER))
 
         assertTrue(told.isEmpty())
     }
@@ -58,7 +64,7 @@ class HandoffEngineEndedTest {
         val engine = liveEngine()
         engine.onHandoffCaptureEnded = { throw IllegalStateException("service gone") }
 
-        engine.handoffCaptureEnded("x")
+        engine.handoffCaptureEnded(SafeLine.of(MiscLines.WORD_OTHER))
 
         assertFalse(engine.handoffRecording)
     }
@@ -67,7 +73,7 @@ class HandoffEngineEndedTest {
     fun `an end reported while the release is still waiting for the encoder is a hang-up, not an early end`() {
         val engine = liveEngine()
         val told = mutableListOf<String>()
-        engine.onHandoffCaptureEnded = { told += it }
+        engine.onHandoffCaptureEnded = { told += it.render() }
         val latch = java.util.concurrent.CountDownLatch(1)
         val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
         com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
@@ -78,7 +84,7 @@ class HandoffEngineEndedTest {
         val deadline = System.currentTimeMillis() + 3_000
         while (com.baba.callvault.services.recording.handoff.HandoffReceiver.isStopping.not() && System.currentTimeMillis() < deadline) Thread.sleep(5)
 
-        engine.handoffCaptureEnded("invalidated at hang-up")
+        engine.handoffCaptureEnded(SafeLine.of(MiscLines.WORD_OTHER))
 
         latch.countDown()
         releaser.join()

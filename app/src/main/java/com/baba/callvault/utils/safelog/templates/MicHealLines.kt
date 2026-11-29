@@ -128,6 +128,20 @@ enum class MicHealLines(override val text: String) : LogTemplate {
     AS_CHANGED_BEFORE_STOP("app handoff capture of session {} changed before it was stopped (a new session began); left alone"),
     AS_STOPPED("app handoff capture of session {} was still running {} with no call signal; stopped by its own stop()"),
     AS_STILL_RUNNING("app handoff capture of session {} is still running after its stop() (encoder did not finish={}, still held={}, live={}); the encoder did not finish or the capture was not released"),
+    MICDIAG_LIST("{}"),
+    MICDIAG_LINE("mic diag [{}]: audioMode={} shellMicOps={} shellProcesses={}"),
+    MICDIAG_LABEL_CAPTURE_OPEN("capture open"),
+    MICDIAG_LABEL_INVALIDATED("track invalidated"),
+    MICDIAG_LABEL_INVALIDATED_STOPPED("invalidated track stopped (accepted={})"),
+    MICDIAG_LABEL_INVALIDATED_PLUS_2S("2 s after the invalidated track's stop"),
+    MICDIAG_MODE_UNKNOWN("?"),
+    MICDIAG_OPS_UNREADABLE("unreadable"),
+    MICDIAG_OPS_NONE("none running"),
+    MICDIAG_OP_RUNNING("{} running since {} ms"),
+    MICDIAG_OP_RUNNING_UNREAD("{} running since an unread time"),
+    MICDIAG_PS_UNREADABLE("unreadable"),
+    MICDIAG_PS_NONE("none"),
+    MICDIAG_PS_MORE("... {} more"),
     ;
     override val area get() = "MIC_HEAL"
 }

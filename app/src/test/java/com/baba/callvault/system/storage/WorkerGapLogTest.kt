@@ -33,7 +33,7 @@ class WorkerGapLogTest {
         override fun seenAt(worker: String) = marks[worker]
         override fun mark(worker: String, at: Long) { marks[worker] = at }
     }
-    private val gap = WorkerGapLog("retention", { lines += it }, store, elapsed = { e }, uptime = { u }, wall = { w })
+    private val gap = WorkerGapLog.typed("retention", { lines += it.render() }, store, elapsed = { e }, uptime = { u }, wall = { w })
 
     /** Advances the clocks by [gapMs], of which [awakeMs] awake, with [providerMs] of it inside one provider call. */
     private fun pass(gapMs: Long, awakeMs: Long, providerMs: Long = 0L) {
@@ -170,7 +170,7 @@ class WorkerGapLogTest {
 
     @Test
     fun `a throwing sink or store never escapes a tick`() {
-        val bad = WorkerGapLog(
+        val bad = WorkerGapLog.typed(
             "sync", { error("disk full") },
             object : WorkerGapLog.FreezeStore {
                 override fun seenAt(worker: String): Long? = error("prefs")

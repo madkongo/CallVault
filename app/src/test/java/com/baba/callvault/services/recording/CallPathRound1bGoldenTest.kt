@@ -18,7 +18,6 @@ import com.baba.callvault.system.diagnostics.AlwaysOnWriter
 import com.baba.callvault.system.diagnostics.CallWords
 import com.baba.callvault.system.storage.CallGuard
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.LogSalt
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines

@@ -139,7 +139,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
 
         // Where the call audio was routed each time the handoff capture was invalidated (BabApps item 104).
         com.baba.callvault.services.recording.handoff.HandoffReceiver.routeDescriber = {
-            com.baba.callvault.services.recording.handoff.AudioRouteSnapshot.describe(applicationContext)
+            com.baba.callvault.services.recording.handoff.AudioRouteSnapshot.describeLine(applicationContext)
         }
 
         // Hide Recordings is a property of the folder, and the folder can change under us: a settings

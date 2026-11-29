@@ -251,7 +251,8 @@ object SafPublish {
         val owner = publishId ?: resume?.publishId ?: java.util.UUID.randomUUID().toString()
         // Round 3 (M1): a FRESH id per attempt keys the register row and the slots; the owner stays the token's and repair's key.
         val id = java.util.UUID.randomUUID().toString()
-        val line = { s: SafeLine -> CallEndLog.record(context, s) }
+        fun record(s: SafeLine) = CallEndLog.record(context, s)
+        val line: (SafeLine) -> Unit = ::record
         val faults = DebugFaults.current()
         val saf = safForTest ?: TreeSaf(context, folderUri, src, caller, id, shouldStop, deadlineElapsedMs, crashMidCopy, line)
         StagedPublish(saf, reg(context, durable), line) { faults.has(DebugFaults.Fault.G16_CRASH_AFTER_RENAME) }.publish(
@@ -262,7 +263,7 @@ object SafPublish {
                 onCreated = onCreated, onRenamed = onRenamed,
             ),
         )
-    }.onFailure { AppLogger.e(TAG, "Publishing into the folder failed; the private copy is kept: ${it.javaClass.simpleName}") }.getOrNull()
+    }.onFailure { AppLogger.e(TAG, SafeLine.of(RescueLines.PUBLISH_FOLDER_FAILED, Arg.failure(it)).render()) }.getOrNull()
 
     /** The token in [noteOwner]'s note, if a publish of it was started before (a resume). */
     fun tokenOf(noteOwner: File): PublishToken? =

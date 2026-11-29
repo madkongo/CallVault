@@ -33,7 +33,7 @@ class HandoffPrepareTest {
     fun `an encoder that will not open is never live, starts no drain, and the timeline says why`() {
         DebugFaults.readForTest = { "enc_open_throw" }
         val lines = mutableListOf<String>()
-        HandoffReceiver.begin(target, onEvent = { lines += it })
+        HandoffReceiver.begin(target, onEvent = { lines += it.render() })
 
         val started = HandoffReceiver.startCaptureForTest(target, geometry)
 

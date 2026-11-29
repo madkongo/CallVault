@@ -21,6 +21,11 @@ internal object AdbWords {
 
     fun word(t: AdbLines): Arg = Arg.line(SafeLine.of(t))
 
+    /** Our own text that is on no closed list: never printed, only its salted key (to tell two apart) and its length. */
+    fun unlisted(text: String): Arg = Arg.line(SafeLine.of(AdbLines.WORD_UNLISTED, Arg.key(text), Arg.count(text.length)))
+
+    private const val SZ_ID_UNREADABLE_LEAD = "identity unreadable: "
+
     fun onOff(b: Boolean): Arg = word(if (b) AdbLines.WORD_ON else AdbLines.WORD_OFF)
 
     /** `on` / `off`, or `?` for an unknown screen. */
@@ -162,7 +167,7 @@ internal object AdbWords {
 
     /**
      * Why a revival or a release ran: the callers pass their own fixed sentences, each of which is a word here (the launch attempt carries
-     * its number, the early check its trigger). Any other text is shaped as text (a test's own words), never copied.
+     * its number, the early check its trigger). Any other text is told by its salted key and length, never copied.
      */
     fun cause(reason: String): Arg {
         when (reason) {
@@ -202,14 +207,14 @@ internal object AdbWords {
                 )
             }
         }
-        return Arg.skeleton(reason)
+        return unlisted(reason)
     }
 
     private val USB_SOURCE = Regex("""setting=([01]), shellRead=(null|true|false)""")
 
-    /** The revival's `usbSource` text: the setting and the shell's read, as [AdbShell] writes it (other text is shaped as text, a test's own words). */
+    /** The revival's `usbSource` text: the setting and the shell's read, as [AdbShell] writes it (other text is told by its salted key and length). */
     fun usbSource(text: String): Arg {
-        val m = USB_SOURCE.matchEntire(text) ?: return Arg.skeleton(text)
+        val m = USB_SOURCE.matchEntire(text) ?: return unlisted(text)
         val shell = when (m.groupValues[2]) {
             "null" -> word(AdbLines.WORD_NULL)
             else -> Arg.flag(m.groupValues[2] == "true")
@@ -231,7 +236,7 @@ internal object AdbWords {
 
     /**
      * What a Shizuku probe says of the server ([ShizukuProbe.identity]): its uid and version, or one of the fixed sentences (no server, the probe
-     * failed or is busy, no answer in time). Anything else (a failure's own words) is shaped as text.
+     * failed or is busy, no answer in time). A failure's own words (`identity unreadable: <class>: <message>`, Android's exception message) are shaped as text; any other text is told by its salted key and length.
      */
     fun shizukuIdentity(text: String): Arg {
         SHIZUKU_ID.matchEntire(text)?.let { return Arg.line(SafeLine.of(AdbLines.SZ_ID, Arg.uid(it.groupValues[1].toInt()), Arg.count(it.groupValues[2].toInt()))) }
@@ -240,17 +245,17 @@ internal object AdbWords {
             "no server" -> word(AdbLines.SZ_ID_NO_SERVER)
             "probe failed" -> word(AdbLines.SZ_ID_PROBE_FAILED)
             "identity read still busy" -> word(AdbLines.SZ_ID_BUSY)
-            else -> Arg.skeleton(text)
+            else -> if (text.startsWith(SZ_ID_UNREADABLE_LEAD)) Arg.skeleton(text) else unlisted(text)
         }
     }
 
-    /** Which read failed, for [AdbShell.logReadFailureOnce]: the four names callers give, anything else is shaped as text. */
+    /** Which read failed, for [AdbShell.logReadFailureOnce]: the four names callers give, anything else is told by its salted key and length. */
     fun readName(what: String): Arg = when (what) {
         "ShizukuBackend.probe" -> word(AdbLines.RD_ZK_PROBE)
         "CallInProgressGate.isCallInProgress" -> word(AdbLines.RD_CALL_GATE)
         "AutoBlockerNotice.evaluate" -> word(AdbLines.RD_AB_NOTICE)
         "observeAdbd" -> word(AdbLines.RD_OBSERVE_ADBD)
-        else -> Arg.skeleton(what)
+        else -> unlisted(what)
     }
 
     private const val KEYS = "adb_wifi_enabled|adb_enabled|adb_allowed_connection_time|allow_charging_adb"
@@ -285,7 +290,7 @@ internal object AdbWords {
     /**
      * The `trail` of a [SettingWriteResult], the router's and the writer's own sentences joined by `; `. Each sentence of ours is a word
      * (the setting named by its closed key); a sentence that carries Android's text (`app write refused: <message>`) keeps its lead and
-     * shapes the rest as text; anything else is shaped as text, never copied.
+     * shapes the rest as text; anything else is told by its salted key and length, never copied.
      */
     fun trail(trail: String): Arg = Arg.list(trail.split("; ").map { trailSegment(it) }, ListSep.SEMICOLON)
 
@@ -303,6 +308,6 @@ internal object AdbWords {
         )) {
             if (segment.startsWith(lead)) return Arg.line(SafeLine.of(template, Arg.skeleton(segment.removePrefix(lead))))
         }
-        return if (segment.isEmpty()) word(AdbLines.WORD_EMPTY) else Arg.skeleton(segment)
+        return if (segment.isEmpty()) word(AdbLines.WORD_EMPTY) else unlisted(segment)
     }
 }

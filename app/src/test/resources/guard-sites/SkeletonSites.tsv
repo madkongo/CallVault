@@ -1,39 +1,18 @@
-# G12-B2 guard 1 (BabApps #484): every Arg.skeleton( call in :app main. Columns: path, the call, reason (foreign:<source> or pre-existing: <batch>). A ratchet: a batch deletes its rows; nothing is added.
-data/DataRestore.kt	Arg.skeleton("at start")	pre-existing: D1
-data/DataRestore.kt	Arg.skeleton("now")	pre-existing: D1
-data/DataRestore.kt	Arg.skeleton(reason)	pre-existing: D1
-data/DataSetAside.kt	Arg.skeleton("another database")	pre-existing: D1
-data/DataSetAside.kt	Arg.skeleton("from the files present")	pre-existing: D1
-data/DataSetAside.kt	Arg.skeleton(reason)	pre-existing: D1
-data/DataSetAside.kt	Arg.skeleton(why)	pre-existing: D1
-data/GuardedOpenHelperFactory.kt	Arg.skeleton(outcome.reason)	pre-existing: D1
-data/NewerDataWorkers.kt	Arg.skeleton(name)	pre-existing: D1
-data/SchemaGuard.kt	Arg.skeleton("open failed")	pre-existing: D1
-data/SchemaGuard.kt	Arg.skeleton(outcome ?: (verdict(app, db).javaClass.simpleName))	pre-existing: D1
-data/SchemaGuard.kt	Arg.skeleton(v.cause)	pre-existing: D1
-data/SchemaGuard.kt	Arg.skeleton(why)	pre-existing: D1
-integrations/adb/AdbSettingsWriter.kt	Arg.skeleton(answer)	pre-existing: A1
-integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	pre-existing: A1
-integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	pre-existing: A1
-integrations/adb/AdbShell.kt	Arg.skeleton(why)	pre-existing: A1
-integrations/adb/AdbWords.kt	Arg.skeleton(reason)	pre-existing: unbatched, the batch that owns this area decides
-integrations/adb/AdbWords.kt	Arg.skeleton(segment)	pre-existing: unbatched, the batch that owns this area decides
-integrations/adb/AdbWords.kt	Arg.skeleton(segment.removePrefix(lead))	pre-existing: unbatched, the batch that owns this area decides
-integrations/adb/AdbWords.kt	Arg.skeleton(text)	pre-existing: unbatched, the batch that owns this area decides
-integrations/adb/AdbWords.kt	Arg.skeleton(text)	pre-existing: unbatched, the batch that owns this area decides
-integrations/adb/AdbWords.kt	Arg.skeleton(what)	pre-existing: unbatched, the batch that owns this area decides
-services/recording/CallAppIdentity.kt	Arg.skeleton(source)	pre-existing: unbatched, the batch that owns this area decides
-services/recording/CallAppIdentity.kt	Arg.skeleton(why)	pre-existing: unbatched, the batch that owns this area decides
+# G12-B2 guard 1 (BabApps #484): every Arg.skeleton( call in :app main. Columns: path, the call, reason (foreign:<source>; a site of our own text is typed, not listed). A ratchet: a batch deletes its rows; nothing is added.
+data/NewerDataWorkers.kt	Arg.skeleton(name)	foreign:worker-class-name
+integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	foreign:shell-grant-output
+integrations/adb/AdbShell.kt	Arg.skeleton(output.trim().take(200))	foreign:shell-grant-output
+integrations/adb/AdbWords.kt	Arg.skeleton(segment.removePrefix(lead))	foreign:android-write-refusal-message
+integrations/adb/AdbWords.kt	Arg.skeleton(text)	foreign:shizuku-failure-message
 services/recording/RecorderHealthText.kt	Arg.skeleton(cap(text))	foreign:recorder-health-text
-services/recording/VoipEndProbe.kt	Arg.skeleton(kind)	pre-existing: unbatched, the batch that owns this area decides
-services/recording/VoipStartEffects.kt	Arg.skeleton(read.summary)	pre-existing: R2
-system/storage/DriveDiagnostics.kt	Arg.skeleton(d)	pre-existing: unbatched, the batch that owns this area decides
-system/storage/DriveLogArgs.kt	Arg.skeleton(text)	pre-existing: unbatched, the batch that owns this area decides
+services/recording/VoipEndProbe.kt	Arg.skeleton(kind)	foreign:player-kind-text
+services/recording/VoipStartEffects.kt	Arg.skeleton(read.summary)	foreign:identity-summary-text
+system/storage/DriveDiagnostics.kt	Arg.skeleton(d)	foreign:system-exit-description
+system/storage/DriveLogArgs.kt	Arg.skeleton(text)	foreign:drive-reply-text
 utils/safelog/SafeWire.kt	Arg.skeleton(SafeSkeleton.stripControl(text))	foreign:recorder-wire
 integrations/adb/UsbDebuggingRestorer.kt	Arg.systemLine(raw, context.applicationInfo.uid, ourPids)	foreign:logcat
-server/LaunchOutputText.kt	Arg.skeleton(line.take(MAX_SKELETON))	pre-existing: unbatched, the batch that owns this area decides
-services/recording/KeptSwitchLines.kt	Arg.skeleton(value.take(MAX_TAIL))	pre-existing: unbatched, the batch that owns this area decides
-services/recording/ShizukuWifiApproval.kt	Arg.skeleton(raw.orEmpty().take(MAX_RAW))	pre-existing: R3
-services/recording/WifiJoinEvents.kt	Arg.skeleton(text.take(MAX_CHARS))	pre-existing: R3
-system/battery/RecorderSaid.kt	Arg.skeleton(tail)	pre-existing: unbatched, the batch that owns this area decides
-system/health/MicPrivacy.kt	Arg.skeleton(snippet)	pre-existing: unbatched, the batch that owns this area decides
+server/LaunchOutputText.kt	Arg.skeleton(line.take(MAX_SKELETON))	foreign:launch-shell-output
+services/recording/KeptSwitchLines.kt	Arg.skeleton(value.take(MAX_TAIL))	foreign:exception-tail
+system/battery/RecorderSaid.kt	Arg.skeleton(tail)	foreign:shell-output
+system/health/MicPrivacy.kt	Arg.skeleton(snippet)	foreign:shell-output
+data/DataReasonArg.kt	Arg.skeleton(reason)	foreign:exception-class-name

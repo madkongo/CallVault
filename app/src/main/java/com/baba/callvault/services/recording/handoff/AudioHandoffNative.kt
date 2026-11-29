@@ -145,15 +145,15 @@ object AudioHandoffNative {
      *
      * Values must stay in sync with the `DRAIN_EXIT_*` defines in `audiohandoff.cpp`.
      */
-    enum class DrainExit(val code: Int, val label: String, val isClean: Boolean) {
-        STOPPED(0, "stop requested (normal end of recording)", true),
-        INVALIDATED(1, "TRACK INVALIDATED by AudioFlinger (CBLK_INVALID) — capture torn down mid-call", false),
-        STALLED(2, "ring stalled — the server stopped writing", false),
-        MMAP_FAILED(3, "could not map the control block", false),
-        MAX_SECONDS(4, "hit the safety cap without a stop signal", false),
-        PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false),
-        STAGE_FULL(6, "the encoder stopped reading and 30 s of audio were waiting; the drain gave up", false),
-        UNKNOWN(-1, "unrecognised exit code", false);
+    enum class DrainExit(val code: Int, val label: String, val isClean: Boolean, override val logKey: String) : com.baba.callvault.utils.safelog.LogKeyed {
+        STOPPED(0, "stop requested (normal end of recording)", true, "stopped"),
+        INVALIDATED(1, "TRACK INVALIDATED by AudioFlinger (CBLK_INVALID) — capture torn down mid-call", false, "invalidated"),
+        STALLED(2, "ring stalled — the server stopped writing", false, "stalled"),
+        MMAP_FAILED(3, "could not map the control block", false, "mmap_failed"),
+        MAX_SECONDS(4, "hit the safety cap without a stop signal", false, "max_seconds"),
+        PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false, "pipe_broken"),
+        STAGE_FULL(6, "the encoder stopped reading and 30 s of audio were waiting; the drain gave up", false, "stage_full"),
+        UNKNOWN(-1, "unrecognised exit code", false, "unknown");
 
         companion object {
             fun of(code: Int): DrainExit = entries.firstOrNull { it.code == code } ?: UNKNOWN

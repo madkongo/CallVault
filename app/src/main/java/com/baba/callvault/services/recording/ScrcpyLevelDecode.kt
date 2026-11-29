@@ -9,6 +9,9 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -36,7 +39,13 @@ object ScrcpyLevelDecode {
     }
 
     /** [levels] null = not measured. [note] is for the always-on line (no names, no message text). */
-    data class Outcome(val levels: CaptureLevels?, val cut: Boolean, val note: String)
+    data class Outcome(
+        val levels: CaptureLevels?,
+        val cut: Boolean,
+        val note: String,
+        /** [note] as a typed line, which is what the always-on line carries. */
+        val noteLine: SafeLine = SafeLine.of(CallLines.LV_WHOLE_FILE),
+    )
 
     /** The whole decode, the file open included, at most (round 5, M4); the engine's watchdog. */
     const val WATCHDOG_MS = 90_000L
@@ -49,26 +58,28 @@ object ScrcpyLevelDecode {
         val src = try {
             open()
         } catch (t: Throwable) {
-            return Outcome(null, false, "could not open the file (${t.javaClass.simpleName})")
+            return Outcome(null, false, "could not open the file (${t.javaClass.simpleName})", SafeLine.of(CallLines.LV_OPEN_FAILED, Arg.cls(t)))
         }
         try {
             val meter = CaptureLevelMeter(src.channels.coerceIn(1, 2), src.sampleRate)
             var bytes = 0L
             var cut = false
             var note = "whole file"
+            var noteLine = SafeLine.of(CallLines.LV_WHOLE_FILE)
             while (true) {
-                if (now() >= deadline) { cut = true; note = "stopped at the ${boundMs / 1000} s bound"; break }
+                if (now() >= deadline) { cut = true; note = "stopped at the ${boundMs / 1000} s bound"; noteLine = SafeLine.of(CallLines.LV_BOUND, Arg.seconds(boundMs / 1000)); break }
                 val chunk = try {
                     src.next()
                 } catch (t: Throwable) {
                     cut = true
                     note = "the decoder failed part-way (${t.javaClass.simpleName})"
+                    noteLine = SafeLine.of(CallLines.LV_DECODER_FAILED, Arg.cls(t))
                     null
                 } ?: break
                 meter.accept(chunk, chunk.size)
                 bytes += chunk.size
             }
-            if (bytes == 0L) return Outcome(null, cut, if (cut) note else "the file decoded to nothing")
+            if (bytes == 0L) return Outcome(null, cut, if (cut) note else "the file decoded to nothing", if (cut) noteLine else SafeLine.of(CallLines.LV_NOTHING))
             val measured = meter.levels()
             val track = measured.track?.let { if (cut) it.markedTruncated() else it }
             return Outcome(
@@ -77,7 +88,7 @@ object ScrcpyLevelDecode {
                     // Exact-zero summaries mean nothing on a decoded file.
                     trailingZeroMs = CaptureLevels.NOT_MEASURED, recoveredZeroMs = CaptureLevels.NOT_MEASURED,
                 ),
-                cut, note,
+                cut, note, noteLine,
             )
         } finally {
             runCatching { src.close() }

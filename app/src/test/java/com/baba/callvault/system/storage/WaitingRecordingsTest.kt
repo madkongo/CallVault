@@ -79,7 +79,7 @@ class WaitingRecordingsTest {
 
     @Test
     fun `a waiting recording is a named, private, live file outside the cut-off rescue's folder`() {
-        val result = WaitingRecordings.create(context, folder, "20261119_124300.000+0200_voip-Telegram.ogg", "audio/ogg", "test", "app call")
+        val result = WaitingRecordings.create(context, folder, "20261119_124300.000+0200_voip-Telegram.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.APP_CALL)
         assertNotNull(result)
         result!!
         assertTrue(result.waiting)
@@ -101,11 +101,11 @@ class WaitingRecordingsTest {
 
     @Test
     fun `finishing keeps the audio under its final name and lets the rescue rules see it is done`() {
-        val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", "test", "app call")!!
+        val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.APP_CALL)!!
         result.descriptor.close()
         val file = result.stagingFile!!
         file.writeBytes(ByteArray(1_000))
-        assertTrue(WaitingRecordings.finish(context, file, "final_name.ogg", "audio/ogg", "app call"))
+        assertTrue(WaitingRecordings.finish(context, file, "final_name.ogg", "audio/ogg", WaitingRecordings.Kind.APP_CALL))
         val note = WaitingNote.read(file)!!
         assertEquals("final_name.ogg", note.note.fileName)
         assertNotNull(note.finishedAt)
@@ -116,10 +116,10 @@ class WaitingRecordingsTest {
 
     @Test
     fun `an empty waiting recording is removed, not kept`() {
-        val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", "test", "phone call")!!
+        val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!
         result.descriptor.close()
         val file = result.stagingFile!!
-        assertFalse(WaitingRecordings.finish(context, file, "start.ogg", "audio/ogg", "phone call"))
+        assertFalse(WaitingRecordings.finish(context, file, "start.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertFalse(file.exists())
         assertFalse(StagingNote.fileFor(file).exists())
         assertEquals(0, WaitingRecordings.count(context))
@@ -129,7 +129,7 @@ class WaitingRecordingsTest {
     fun `a full waiting area refuses a new call instead of filling the phone`() {
         val dir = File(context.filesDir, WaitingRecordings.DIR_NAME).apply { mkdirs() }
         java.io.RandomAccessFile(File(dir, "rec_wait_big.tmp"), "rw").use { it.setLength(WaitingPolicy.CAP_BYTES) }
-        assertNull(WaitingRecordings.create(context, folder, "x.ogg", "audio/ogg", "test", "app call"))
+        assertNull(WaitingRecordings.create(context, folder, "x.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.APP_CALL))
         assertFalse(WaitingRecordings.canAccept(context))
     }
 
@@ -168,15 +168,15 @@ class WaitingRecordingsTest {
 
     @Test
     fun `the end of a call keeps the audio owned and unfinished until the after-call steps are done`() {
-        val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", "test", "phone call")!!
+        val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!
         result.descriptor.close()
         val file = result.stagingFile!!
         file.writeBytes(ByteArray(100))
-        assertTrue(WaitingRecordings.end(context, file, "start.ogg", "audio/ogg", "phone call"))
+        assertTrue(WaitingRecordings.end(context, file, "start.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertTrue("still owned: the publisher must not take it before its final name", LiveStagingFiles.isLive(file))
         assertNull(WaitingNote.read(file)!!.finishedAt)
         assertTrue(WaitingRecordings.rename(file, "renamed_from_call_log.ogg"))
-        WaitingRecordings.ready(context, file, "audio/ogg", "phone call", WaitingNote.Extras(isVoip = false, appCallMix = true, direction = null))
+        WaitingRecordings.ready(context, file, "audio/ogg", WaitingRecordings.Kind.PHONE_CALL, WaitingNote.Extras(isVoip = false, appCallMix = true, direction = null))
         val note = WaitingNote.read(file)!!
         assertEquals("renamed_from_call_log.ogg", note.note.fileName)
         assertNotNull(note.finishedAt)
@@ -189,7 +189,7 @@ class WaitingRecordingsTest {
         val staging = File(context.filesDir, "staging").apply { mkdirs() }
         val staged = File(staging, "rec_stage_1.tmp").apply { writeBytes(ByteArray(300)) }
         StagingNote.fileFor(staged).writeText(StagingNote("content://gone", "call.ogg", "audio/ogg", 1_000L).encode())
-        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", "phone call", finished = false, durable = false)!!
+        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL, finished = false, durable = false)!!
         assertFalse(staged.exists())
         assertFalse(StagingNote.fileFor(staged).exists())
         assertTrue(WaitingRecordings.isWaitingRecording(moved))
@@ -205,7 +205,7 @@ class WaitingRecordingsTest {
     fun `a cut-off recording the rescue could not save is adopted ready to go`() {
         val staging = File(context.filesDir, "staging").apply { mkdirs() }
         val staged = File(staging, "rec_stage_2.tmp").apply { writeBytes(ByteArray(300)) }
-        val moved = WaitingRecordings.adopt(context, staged, "cut.ogg", "audio/ogg", "cut-off recording", finished = true, durable = true)!!
+        val moved = WaitingRecordings.adopt(context, staged, "cut.ogg", "audio/ogg", WaitingRecordings.Kind.CUT_OFF, finished = true, durable = true)!!
         assertNotNull(WaitingNote.read(moved)!!.finishedAt)
         // Second review S5: a cut-off may be an app call; it carries no call identity, so saving it skips the details
         // file and the keep-or-delete question, exactly like the rescue's own successful save.
@@ -222,11 +222,11 @@ class WaitingRecordingsTest {
 
     @Test
     fun `two waiting calls never share a name, so neither can be taken for the other when saved`() {
-        val a = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", "test", "phone call")!!.also { it.descriptor.close() }.stagingFile!!
-        val b = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", "test", "phone call")!!.also { it.descriptor.close() }.stagingFile!!
+        val a = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
+        val b = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
         a.writeBytes(ByteArray(10)); b.writeBytes(ByteArray(10))
-        assertTrue(WaitingRecordings.end(context, a, "call.ogg", "audio/ogg", "phone call"))
-        assertTrue(WaitingRecordings.end(context, b, "call.ogg", "audio/ogg", "phone call"))
+        assertTrue(WaitingRecordings.end(context, a, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
+        assertTrue(WaitingRecordings.end(context, b, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         val names = setOf(WaitingNote.read(a)!!.note.fileName, WaitingNote.read(b)!!.note.fileName)
         assertEquals(setOf("call.ogg", "call (1).ogg"), names)
         assertTrue(WaitingRecordings.rename(a, WaitingNote.read(b)!!.note.fileName))
@@ -235,11 +235,11 @@ class WaitingRecordingsTest {
 
     @Test
     fun `an adopted recording never takes the name of a call already waiting`() {
-        val first = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", "test", "phone call")!!.also { it.descriptor.close() }.stagingFile!!
+        val first = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
         first.writeBytes(ByteArray(10))
         val staging = File(context.filesDir, "staging").apply { mkdirs() }
         val staged = File(staging, "rec_stage_3.tmp").apply { writeBytes(ByteArray(20)) }
-        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", "phone call", finished = false, durable = false)!!
+        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL, finished = false, durable = false)!!
         assertEquals("call (1).ogg", WaitingNote.read(moved)!!.note.fileName)
     }
 }

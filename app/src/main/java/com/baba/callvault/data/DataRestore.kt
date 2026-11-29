@@ -107,7 +107,7 @@ object DataRestore {
         SchemaGuard.recheck(app, offer.db)
         when (outcome) {
             Outcome.Done -> {
-                DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORED, Arg.code(offer.db), Arg.skeleton("now")))
+                DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORED, Arg.code(offer.db), DataReasonArg.word(LibraryLines.DR_NOW)))
                 save(prefs(app).edit().putStringSet(KEY_CORRUPT_UNTOLD, untoldCorrupt(app) - offer.base))
             }
             Outcome.Staged -> DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORE_STAGED, Arg.code(offer.db)))
@@ -140,7 +140,7 @@ object DataRestore {
         }
         return when (val outcome = restoreLocked(app, dir, db, base, setCurrentAsideFirst = true, nowMs = nowMs)) {
             Outcome.Done -> {
-                DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORED, Arg.code(db), Arg.skeleton("at start")))
+                DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORED, Arg.code(db), DataReasonArg.word(LibraryLines.DR_AT_START)))
                 null
             }
             else -> {
@@ -204,7 +204,7 @@ object DataRestore {
     }
 
     private fun refused(app: Context, db: SchemaGuard.Db, reason: String): Outcome {
-        DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORE_REFUSED, Arg.code(db), Arg.skeleton(reason)))
+        DataSetAside.line(app, SafeLine.of(LibraryLines.SCHEMA_RESTORE_REFUSED, Arg.code(db), DataReasonArg.of(reason)))
         return Outcome.Failed(reason)
     }
 }

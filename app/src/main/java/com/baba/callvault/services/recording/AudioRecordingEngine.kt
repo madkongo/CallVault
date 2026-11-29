@@ -7,7 +7,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -51,7 +50,7 @@ import com.baba.callvault.system.storage.WaitingRecordings
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallEndLines
 import com.baba.callvault.utils.safelog.templates.CallLines
@@ -305,7 +304,7 @@ class AudioRecordingEngine {
      * Told once, at once, when the resilient capture ends for good while the call may still be up (review C33). Set by the
      * owning service before [startPipeline], like [onDaemonLostDuringRecording]. The argument is the always-on line.
      */
-    var onHandoffCaptureEnded: ((String) -> Unit)? = null
+    var onHandoffCaptureEnded: ((SafeLine) -> Unit)? = null
 
     /** How long [release] waits for the encoder before the call end moves on; tests shorten it. */
     internal var handoffStopJoinMs: Long = 8000L
@@ -559,11 +558,10 @@ class AudioRecordingEngine {
      * still be up (review C33). The engine stops saying it is recording and tells the service once; a listener that throws
      * must not cost the rest. Nothing is closed here: the file keeps what was recorded and the call-end release finalises it.
      */
-    @LegacyAlwaysOnLine
-    internal fun handoffCaptureEnded(line: String) {
+    internal fun handoffCaptureEnded(line: SafeLine) {
         // compareAndSet: told once, and never once a release has begun (a hang-up can invalidate the track first).
         if (!handoffRecordingFlag.compareAndSet(true, false)) return
-        appContext?.let { ctx -> CallEndLog.record(ctx, "resilient recording ended early, the rest of the call is not in the file: $line") }
+        appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(MiscLines.HO_ENGINE_ENDED, Arg.line(line))) }
         runCatching { onHandoffCaptureEnded?.invoke(line) }
             .onFailure { AppLogger.w(TAG, "The service's capture-ended listener failed: ${it.message}") }
     }
@@ -646,13 +644,20 @@ class AudioRecordingEngine {
         val bound = decodeWatchdogMsForTest ?: ScrcpyLevelDecode.WATCHDOG_MS
         val outcome = when (val r = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.LEVEL_DECODE, bound) { (levelDecoderForTest ?: ::decodeFile)() }) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
-            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> ScrcpyLevelDecode.Outcome(null, false, "the decode failed (${r.error.javaClass.simpleName})")
-            else -> ScrcpyLevelDecode.Outcome(null, false, "the decode, its file open included, did not end within ${bound / 1000} s")
+            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> ScrcpyLevelDecode.Outcome(null, false, "the decode failed (${r.error.javaClass.simpleName})", SafeLine.of(CallLines.LV_ENGINE_THREW, Arg.cls(r.error)))
+            else -> ScrcpyLevelDecode.Outcome(null, false, "the decode, its file open included, did not end within ${bound / 1000} s", SafeLine.of(CallLines.LV_ENGINE_TIMEOUT, Arg.seconds(bound / 1000)))
         }
         lateLevels = outcome.levels
         appContext?.let { ctx ->
-            CallEndLog.record(ctx, "fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" +
-                "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged")
+            CallEndLog.record(
+                ctx,
+                SafeLine.of(
+                    CallLines.ENG_LEVELS_DECODED,
+                    Arg.line(outcome.noteLine),
+                    Arg.line(SafeLine.of(if (outcome.cut) CallLines.ENG_LEVELS_CUT else CallLines.WORD_EMPTY)),
+                    Arg.line(SafeLine.of(if (outcome.levels == null) CallLines.ENG_LEVELS_NOT_MEASURED else CallLines.WORD_EMPTY)),
+                ),
+            )
         }
     }
 
@@ -1220,12 +1225,12 @@ class AudioRecordingEngine {
         val outcome = wait.awaitRecorder()
         when (outcome) {
             is CarrierRecorderWait.Outcome.NotEntered -> {
-                CallEndLog.record(context, "carrier wait: not entered (${outcome.reason}); the call ends as before")
+                CallEndLog.record(context, SafeLine.of(CallLines.ENG_WAIT_NOT_ENTERED, outcome.why))
                 return null
             }
             is CarrierRecorderWait.Outcome.Ended -> {
                 lastWaitEnd = "the wait ended after ${outcome.waitedMs / 1000} s and ${outcome.attempts} attempts: ${outcome.reason}"
-                CallEndLog.record(context, "carrier wait: ended with nothing recorded after ${outcome.waitedMs / 1000} s, ${outcome.attempts} attempts (${outcome.reason})")
+                CallEndLog.record(context, SafeLine.of(CallLines.ENG_WAIT_ENDED, Arg.seconds(outcome.waitedMs / 1000), Arg.count(outcome.attempts), outcome.why))
                 return null
             }
             is CarrierRecorderWait.Outcome.Recovered -> Unit
@@ -1728,7 +1733,6 @@ class AudioRecordingEngine {
      * stopped (and rescued under its own name) and this start goes ahead; one that may be this live call's
      * own recording (Q25) is kept and nothing new starts; a recorder still busy is a failed start, said so.
      */
-    @LegacyAlwaysOnLine
     private fun admitStart(context: Context, startPath: StartPath): Boolean {
         val startWord: Arg = CallWords.word(startPath.word)
         val t0 = android.os.SystemClock.elapsedRealtime()

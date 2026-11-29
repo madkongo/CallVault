@@ -14,7 +14,6 @@ import android.os.ParcelFileDescriptor
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.DriveLines
 import com.baba.callvault.utils.safelog.templates.RescueLines
@@ -194,11 +193,6 @@ object WaitingRecordings {
         )
     }
 
-    /** [create] with the String forms of its reason and kind, for the callers that have not moved yet (R2, R3). */
-    @LegacyAlwaysOnLine
-    fun create(context: Context, folderUri: Uri?, fileName: String, mimeType: String, why: String, kind: String): SafHelper.SafResult? =
-        create(context, folderUri, fileName, mimeType, whyOf(why), Kind.of(kind))
-
     /**
      * The call of a waiting recording ended (its capture is closed): keep it under [name] for the after-call steps, or
      * remove it when it holds no audio. Returns whether a recording is kept. The file stays owned
@@ -220,10 +214,6 @@ object WaitingRecordings {
         AppLogger.e(TAG, "Ending the waiting recording ${file.name} failed; it stays where it is", e)
         true
     }
-
-    /** [end] with the String form of its kind, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun end(context: Context, file: File, name: String, mimeType: String, kind: String): Boolean = end(context, file, name, mimeType, Kind.of(kind))
 
     /**
      * Gives a waiting recording the name it will be saved under (the call-log rename). Never throws. [durable] is false on the stop
@@ -282,22 +272,12 @@ object WaitingRecordings {
         }.onFailure { AppLogger.e(TAG, "Finishing the waiting recording ${file.name} failed; it stays where it is", it) }
     }
 
-    /** [ready] with the String form of its kind, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun ready(context: Context, file: File, mimeType: String, kind: String, extras: WaitingNote.Extras?, durable: Boolean = false) =
-        ready(context, file, mimeType, Kind.of(kind), extras, durable)
-
     /** [end] and [ready] together, for a call with no after-call steps to run. Returns whether a recording is kept. */
     fun finish(context: Context, file: File, finalName: String, mimeType: String, kind: Kind): Boolean {
         if (!end(context, file, finalName, mimeType, kind)) return false
         ready(context, file, mimeType, kind, WaitingNote.Extras(isVoip = kind == Kind.APP_CALL, appCallMix = false, direction = null))
         return true
     }
-
-    /** [finish] with the String form of its kind, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun finish(context: Context, file: File, finalName: String, mimeType: String, kind: String): Boolean =
-        finish(context, file, finalName, mimeType, Kind.of(kind))
 
     /**
      * Moves a staged recording whose save into the folder failed (the folder was lost mid-call, review 2026-11-20) into
@@ -357,15 +337,6 @@ object WaitingRecordings {
         if (finished) ready(context, target, mimeType, kind, extras = null, durable = durable) else if (live) LiveStagingFiles.register(target)
         return target
     }
-
-    /** [adopt] with the String forms of its kind and reason, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun adopt(
-        context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean,
-        live: Boolean = !finished,
-        why: String? = null,
-        durable: Boolean,
-    ): File? = adopt(context, staged, name, mimeType, Kind.of(kind), finished, live, why?.let(::whyOf), durable)
 
     private fun onKept(context: Context) = FolderProtection.onWaitingKept(context)
 

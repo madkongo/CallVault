@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.system.storage
 
@@ -33,7 +32,6 @@ import com.baba.callvault.data.health.CallLogEntry
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RescueLines
 import java.io.File
@@ -74,7 +72,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         // First: a recorder still recording for a process that is gone keeps its file "in use" for ever, so
         // nothing here could ever save it (C2). Stopped when its call is over; kept when it may be live (Q25).
         runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))) }
-            .onFailure { AppLogger.e(TAG, "Orphan recorder check failed: ${it.message}", it) }
+            .onFailure { AppLogger.e(TAG, SafeLine.of(RescueLines.CUTOFF_ORPHAN_CHECK_FAILED, Arg.failure(it)).render(), it) }
         sweepStaleTemps(applicationContext)
         val dir = SafHelper.stagingDirOrNull(applicationContext) ?: return Result.success()
         val files = dir.listFiles().orEmpty()
@@ -204,8 +202,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             RescueDecision.WAIT -> {
                 AppLogger.d(
                     TAG,
-                    if (owned) "${file.name} belongs to a recording still running here (paused, or a call with no call mode); leaving it"
-                    else "${file.name} may still be in use; looking again later",
+                    SafeLine.of(if (owned) RescueLines.CUTOFF_LEAVE_OWNED else RescueLines.CUTOFF_LEAVE_IN_USE, Arg.recording(file.name)).render(),
                 )
                 // Once per confirmed chain, and once more when "a call is up" first becomes the reason: every re-check
                 // logging it would push a live call's lines out of the log.
@@ -223,7 +220,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 )
             }
             RescueDecision.DISCARD_EMPTY -> {
-                AppLogger.i(TAG, "${file.name} is empty; removing it")
+                AppLogger.i(TAG, SafeLine.of(RescueLines.CUTOFF_EMPTY_REMOVING, Arg.recording(file.name)).render())
                 RescueLog.record(
                     applicationContext,
                     SafeLine.of(
@@ -239,7 +236,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             // No note beside it: we cannot tell an interrupted recording from a normally-finished call's
             // orphaned temp, so we say nothing and touch nothing. Left in place (may hold old-build audio).
             RescueDecision.LEAVE_UNATTRIBUTED ->
-                AppLogger.d(TAG, "${file.name} has no recovery note; leaving it, not reporting a cut-off")
+                AppLogger.d(TAG, SafeLine.of(RescueLines.CUTOFF_NO_NOTE_LEAVING, Arg.recording(file.name)).render())
         }
         return RescueResult(decision, marked, published)
     }
@@ -275,13 +272,19 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             // Home and in the alert. If the move fails it stays here for the next try, as before. The note, with its
             // saved-in-full mark, moves along (WaitingRecordings.adopt copies it).
             if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, WaitingRecordings.Kind.CUT_OFF, finished = true, durable = true) != null) {
-                AppLogger.w(TAG, "Could not save the cut-off recording ${file.name} as '$fileName'; moved into waiting storage")
+                AppLogger.w(TAG, SafeLine.of(RescueLines.CUTOFF_SAVE_FAILED_MOVED, Arg.recording(file.name), Arg.recording(fileName)).render())
                 return null
             }
-            AppLogger.e(TAG, "Could not save the cut-off recording ${file.name} as '$fileName'; keeping it for the next try")
+            AppLogger.e(TAG, SafeLine.of(RescueLines.CUTOFF_SAVE_FAILED_KEPT, Arg.recording(file.name), Arg.recording(fileName)).render())
             return null
         }
-        AppLogger.w(TAG, "Saved a recording cut off when CallVault ${if (crashed) "crashed" else "was closed"}: '$fileName' ($bytes bytes, ${savedMillis}ms) -> $uri")
+        AppLogger.w(
+            TAG,
+            SafeLine.of(
+                if (crashed) RescueLines.CUTOFF_SAVED_CRASHED else RescueLines.CUTOFF_SAVED_CLOSED,
+                Arg.recording(fileName), Arg.bytes(bytes), Arg.ms(savedMillis), Arg.uri(uri.toString()),
+            ).render(),
+        )
         val cutAt = file.lastModified()
         runCatching { file.delete(); noteFile.delete() }
         return Published(fileName, uri, note.mimeType, bytes, note.startedAtMillis, cutAt, savedInFull, note.ranOnSeconds, note.appCall, crashed, savedMillis)
@@ -341,7 +344,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 cut = SavedCallSteps.CutFacts(cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis),
             )
             com.baba.callvault.utils.runCatchingSuspend { SavedCallSteps.afterSaved(saved, stepsFor(context)) }
-                .onFailure { AppLogger.w(TAG, "After-save steps of the rescued recording failed: ${it.javaClass.simpleName}") }
+                .onFailure { AppLogger.w(TAG, SafeLine.of(RescueLines.CUTOFF_AFTER_SAVE_FAILED, Arg.failure(it)).render()) }
         }
 
         /**
@@ -367,7 +370,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 }
             }.onFailure {
                 RescueLog.record(context, SafeLine.of(RescueLines.TEMP_SWEEP_FAILED, Arg.failure(it)))
-                AppLogger.w(TAG, "Temp sweep failed: ${it.message}")
+                AppLogger.w(TAG, SafeLine.of(RescueLines.TEMP_SWEEP_FAILED, Arg.failure(it)).render())
             }
         }
 
@@ -470,7 +473,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             val needed = runCatching {
                 hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) || registerNeedsWorkAtStart(context)
             }.getOrDefault(true)
-            if (needed) schedule(context) else AppLogger.d(TAG, "Nothing staged at start; rescue check not queued")
+            if (needed) schedule(context) else AppLogger.d(TAG, SafeLine.of(RescueLines.CUTOFF_NOTHING_STAGED).render())
         }
 
         /** The register's part of the start check (round 2, M3): asked at most once per process. */
@@ -523,7 +526,10 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             ranOnSeconds: Int = 0, appCall: Boolean = false, crashed: Boolean = false, savedMillis: Long = 0L,
         ) {
             val call = matchCall(context, startedAt, cutAt, completeCall)
-            AppLogger.i(TAG, "The cut-off recording belongs to ${call?.let { "the call at ${it.startedAt}" } ?: "no call in the call log"}")
+            AppLogger.i(
+                TAG,
+                (if (call != null) SafeLine.of(RescueLines.CUTOFF_BELONGS_TO_CALL, Arg.epochMs(call.startedAt)) else SafeLine.of(RescueLines.CUTOFF_BELONGS_TO_NO_CALL)).render(),
+            )
             if (call == null) {
                 RescueLog.record(
                     context,
@@ -545,7 +551,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                     System.currentTimeMillis(), call?.startedAt, callEndedAt, call?.label,
                     callAt = call?.startedAt ?: startedAt ?: cutAt, crashed = crashed, savedMillis = savedMillis,
                 )
-            }.onFailure { AppLogger.w(TAG, "Could not update the status card: ${it.message}") }
+            }.onFailure { AppLogger.w(TAG, SafeLine.of(RescueLines.CUTOFF_STATUS_CARD_FAILED, Arg.failure(it)).render()) }
             if (!completeCall) {
                 SilentFailureNotifier.noteCutOffRecordingSaved(context, fileName, crashed, savedMillis)
                 return
@@ -637,7 +643,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 // Enqueue failures are mostly asynchronous (they never reach here); the stop path has already queued the
                 // quiet-wait run, so this synchronous fallback is only a second line of defence. Kept simple on purpose.
                 RescueLog.record(context, SafeLine.of(RescueLines.CUTOFF_INSTANT_NOT_QUEUED, Arg.failure(it)))
-                AppLogger.w(TAG, "Could not schedule the instant rescue: ${it.message}")
+                AppLogger.w(TAG, SafeLine.of(RescueLines.CUTOFF_INSTANT_SCHEDULE_FAILED, Arg.failure(it)).render())
                 requeueQuiet(context, DELAY_MS)
             }
         }
@@ -695,7 +701,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                     .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                     .build()
                 WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
-            }.onFailure { AppLogger.w(TAG, "Could not schedule the cut-off recording check: ${it.message}") }
+            }.onFailure { AppLogger.w(TAG, SafeLine.of(RescueLines.CUTOFF_CHECK_SCHEDULE_FAILED, Arg.failure(it)).render()) }
         }
     }
 }

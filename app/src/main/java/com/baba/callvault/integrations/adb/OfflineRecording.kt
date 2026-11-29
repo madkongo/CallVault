@@ -19,7 +19,6 @@ import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlin.concurrent.withLock
 import com.baba.callvault.utils.safelog.templates.AdbLines
 
@@ -130,7 +129,7 @@ object OfflineRecording {
     internal fun runPendingDisarm(
         store: PendingDisarmStore, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
         screenOff: Boolean, msSinceCallEnded: Long?,
-        disarm: (veto: () -> String?) -> Boolean, veto: () -> String?, afterClose: () -> Unit, log: (SafeLine) -> Unit,
+        disarm: (veto: () -> CallBlock?) -> Boolean, veto: () -> CallBlock?, afterClose: () -> Unit, log: (SafeLine) -> Unit,
     ): PendingDisarmPolicy.Action {
         // One at a time across the tick and the call-ended path: two closes would restart adbd twice.
         if (!pendingDisarmRunning.compareAndSet(false, true)) return PendingDisarmPolicy.Action.NONE
@@ -168,10 +167,10 @@ object OfflineRecording {
     private val transitionLock = java.util.concurrent.locks.ReentrantLock()
 
     /** Why the listener must not be closed right now: a recorded call, a call or ring, or a recording on the local fallback. */
-    private fun callBlockReason(context: Context): String? = when {
-        isRecordingLive() -> "a call is being recorded"
-        runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(false) -> "a call is up or ringing"
-        com.baba.callvault.services.recording.LocalFallbackLease.shared.active -> "a recording is running on the local ADB fallback"
+    private fun callBlockReason(context: Context): CallBlock? = when {
+        isRecordingLive() -> CallBlock.RECORDING_LIVE
+        runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(false) -> CallBlock.CALL_UP
+        com.baba.callvault.services.recording.LocalFallbackLease.shared.active -> CallBlock.LOCAL_FALLBACK
         else -> null
     }
 
@@ -226,21 +225,12 @@ object OfflineRecording {
         }
     }
 
-    /** [runPendingDisarmIfDue] with the trigger as text, for the callers that have not moved yet: a trigger outside the closed list reads `<other>`. */
-    @LegacyAlwaysOnLine
-    fun runPendingDisarmIfDue(context: Context, trigger: String) = runPendingDisarmIfDue(context, DisarmTrigger.of(trigger))
-
     /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
     fun runPendingDisarmAsync(context: Context, trigger: DisarmTrigger, callJustEnded: Boolean = false) {
         if (!PendingDisarmStore(context).isPending) return
         Thread { runPendingDisarmNow(context, trigger, callJustEnded) }
             .apply { isDaemon = true; name = "cv-pending-disarm" }.start()
     }
-
-    /** [runPendingDisarmAsync] with the trigger as text, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) =
-        runPendingDisarmAsync(context, DisarmTrigger.of(trigger), callJustEnded)
 
     /** The body of [runPendingDisarmAsync], on its worker thread. */
     internal fun runPendingDisarmNow(context: Context, trigger: DisarmTrigger, callJustEnded: Boolean) {
@@ -323,10 +313,6 @@ object OfflineRecording {
         runCatching { RecorderConnection.service?.isRecording == true }.getOrDefault(false) ||
             SharedStatusNotice.isHeldByRecording
 
-    /** [runPendingDisarmNow] with the trigger as text. */
-    @LegacyAlwaysOnLine
-    internal fun runPendingDisarmNow(context: Context, trigger: String, callJustEnded: Boolean) =
-        runPendingDisarmNow(context, DisarmTrigger.of(trigger), callJustEnded)
 }
 
 /** Who asked the pending close of the off-Wi-Fi listener to be looked at (BabApps #484 A2): a closed list, said by its words. */

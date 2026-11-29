@@ -79,7 +79,7 @@ class SafeLineSinksTest {
 
     @Test
     fun `CallEndLog record with a SafeLine writes the line the String form wrote`() {
-        CallEndLog.record(app, refusedText)
+        CallEndLog.record(app, refused)
         CallEndLog.record(app, refused)
         val lines = bodies(shared)
         assertEquals(listOf("call: $refusedText", "call: $refusedText"), lines)
@@ -108,11 +108,11 @@ class SafeLineSinksTest {
 
     @Test
     fun `UsbDebuggingEvents and TransportTimeline write their SafeLine as the String form wrote it`() {
-        UsbDebuggingEvents.record(app, "a plain line", 1_700_000_000_000L)
+        UsbDebuggingEvents.record(app, marker(1), 1_700_000_000_000L)
         UsbDebuggingEvents.record(app, refused, 1_700_000_000_001L)
-        TransportTimeline.event(app, refusedText)
         TransportTimeline.event(app, refused)
-        assertEquals(listOf("a plain line", refusedText, "event: $refusedText", "event: $refusedText"), bodies(shared))
+        TransportTimeline.event(app, refused)
+        assertEquals(listOf("1", refusedText, "event: $refusedText", "event: $refusedText"), bodies(shared))
     }
 
     @Test
@@ -132,7 +132,7 @@ class SafeLineSinksTest {
 
     @Test
     fun `DriveCopyJournal and SwitchLog take a SafeLine`() {
-        DriveCopyJournal.record(app, refusedText)
+        DriveCopyJournal.record(app, refused)
         DriveCopyJournal.record(app, refused)
         val drive = File(app.filesDir, "drive_copy_journal.txt").readLines().map { it.substring(24) }
         assertEquals(listOf(refusedText, refusedText), drive)

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupJournal
 import com.baba.callvault.utils.storeRawForTest
 import org.junit.Assert.assertEquals
@@ -47,22 +48,31 @@ class AlwaysOnLogPrivacyTest {
     }
 
     @Test
+    fun appLoggerRedactForReportRemovesEveryPrivateValue() {
+        val cleaned = AppLogger.redactForReport(line)
+        listOf(phone, lanIp, contact, uriFolder).forEach { assertFalse("kept '$it': $cleaned", cleaned.contains(it)) }
+    }
+
+    @Test
     fun usbDebuggingEventsKeepsNoPrivateValue() {
-        UsbDebuggingEvents.record(context, line)
+        UsbDebuggingEvents.record(context, rawSkeletonLine(line))
+        UsbDebuggingEvents.record(context, rawSystemLine(line))
         assertClean("UsbDebuggingEvents", UsbDebuggingEvents.readForReport(context))
     }
 
     @Test
     fun transportTimelineKeepsNoPrivateValue() {
         File(context.filesDir, "usb_debugging_events.txt").delete()
-        TransportTimeline.event(context, line)
+        TransportTimeline.event(context, rawSkeletonLine(line))
+        TransportTimeline.event(context, rawSystemLine(line))
         assertClean("TransportTimeline", UsbDebuggingEvents.readForReport(context))
     }
 
     @Test
     fun callEndLogKeepsNoPrivateValue() {
         File(context.filesDir, "usb_debugging_events.txt").delete()
-        CallEndLog.record(context, line)
+        CallEndLog.record(context, rawSkeletonLine(line))
+        CallEndLog.record(context, rawSystemLine(line))
         assertClean("CallEndLog", UsbDebuggingEvents.readForReport(context))
     }
 
@@ -125,6 +135,15 @@ class AlwaysOnLogPrivacyTest {
             "startedAt=1700000000000", "disarmedAt: 1700000000000", "elapsed=123456789ms",
         )
         lines.forEach { assertEquals(it, cleaned(it)) }
+    }
+
+    @Test
+    fun aPidAfterTheWordPidAndASpaceIsNotAPhoneNumber() {
+        listOf("copier service created (pid 1234567), ok", "pid 7654321 (audio session 5)", "watching Wi-Fi joins in the recorder (pid 12345678)")
+            .forEach { assertEquals(it, cleaned(it)) }
+        assertFalse(cleaned("pid 0541234567").contains("0541234567"))
+        assertFalse(cleaned("pid 541-234-5678").contains("234-5678"))
+        assertFalse(cleaned("rapid 5412345678").contains("5412345678"))
     }
 
     @Test

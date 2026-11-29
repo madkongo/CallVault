@@ -71,7 +71,7 @@ class PendingDisarmShizukuTest {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         store.set()
 
-        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("test tick"))
 
         assertTrue("the mark is kept, not dropped", store.isPending)
         assertNull("no call-end stamp written in Shizuku mode", store.callEndedAtWallMs)
@@ -86,9 +86,9 @@ class PendingDisarmShizukuTest {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         store.set()
 
-        OfflineRecording.runPendingDisarmIfDue(app, "tick 1")
-        OfflineRecording.runPendingDisarmIfDue(app, "tick 2")
-        OfflineRecording.runPendingDisarmNow(app, "call end", callJustEnded = true)
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("tick 1"))
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("tick 2"))
+        OfflineRecording.runPendingDisarmNow(app, DisarmTrigger.of("call end"), callJustEnded = true)
 
         assertEquals(1, count(timeline(), held))
     }
@@ -98,7 +98,7 @@ class PendingDisarmShizukuTest {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         store.set()
 
-        OfflineRecording.runPendingDisarmNow(app, "call end", callJustEnded = true)
+        OfflineRecording.runPendingDisarmNow(app, DisarmTrigger.of("call end"), callJustEnded = true)
 
         assertTrue(store.isPending)
         assertNull(store.callEndedAtWallMs)
@@ -111,7 +111,7 @@ class PendingDisarmShizukuTest {
         mockkConstructor(AppPreferences::class)
         every { anyConstructed<AppPreferences>().getPrivilegedMode() } throws IllegalStateException("unreadable")
 
-        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("test tick"))
 
         assertTrue(store.isPending)
         verify(exactly = 0) { AdbShell.isOwnLoopbackListenerOpen(any()) }
@@ -124,7 +124,7 @@ class PendingDisarmShizukuTest {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         store.set()
 
-        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("test tick"))
 
         verify { AdbShell.isOwnLoopbackListenerOpen(any()) }
         assertFalse("DROP: the listener is already closed", store.isPending)
@@ -139,7 +139,7 @@ class PendingDisarmShizukuTest {
         store.set()
         every { AdbShell.ownLoopbackListenerOpenOrUnknown(any()) } returns false
 
-        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("test tick"))
 
         assertFalse("DROP: the listener is already closed", store.isPending)
         verify(exactly = 0) { AdbShell.disarmLoopback(any(), any()) }
@@ -153,7 +153,7 @@ class PendingDisarmShizukuTest {
         store.set()
         every { AdbShell.ownLoopbackListenerOpenOrUnknown(any()) } returns null
 
-        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("test tick"))
 
         assertTrue(store.isPending)
         assertTrue(timeline(), timeline().contains(held))
@@ -165,7 +165,7 @@ class PendingDisarmShizukuTest {
         store.set()
         store.recordCallEnded(1_000L)
 
-        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+        OfflineRecording.runPendingDisarmIfDue(app, DisarmTrigger.of("test tick"))
 
         assertTrue(store.isPending)
         assertNull("unknown again: the next built-in look records now and waits the quiet period", store.callEndedAtWallMs)
