@@ -232,7 +232,7 @@ object VoipRecordingCoordinator {
         val app = context.applicationContext
         val t0 = android.os.SystemClock.elapsedRealtime()
         Thread {
-            val outcome = runCatching { OrphanRecorderSession.resolve(app, OrphanRecorderSession.AppCallTrigger.START) }
+            val outcome = runCatching { OrphanRecorderSession.resolve(app, SettleTrigger.APP_CALL_START) }
                 .onFailure { AppLogger.e(TAG, "Orphan check at an app-call start failed: ${it.message}", it) }
                 .getOrNull()
             val verdict = outcome?.let { OrphanSessionPolicy.forStart(it.action, it.stillRecording) }

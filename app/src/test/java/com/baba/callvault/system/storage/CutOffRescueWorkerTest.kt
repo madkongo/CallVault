@@ -121,8 +121,8 @@ class CutOffRescueWorkerTest {
     fun the_standby_bucket_is_named_for_the_log() {
         assertEquals("EXEMPTED", CutOffRescueWorker.standbyBucketName(5).render())
         assertEquals("ACTIVE", CutOffRescueWorker.standbyBucketName(10).render())
-        assertEquals("rescue check", CutOffRescueWorker.settleTrigger(callEndCheck = false))
-        assertEquals("call end check", CutOffRescueWorker.settleTrigger(callEndCheck = true))
+        assertEquals(com.baba.callvault.services.recording.SettleTrigger.RESCUE_CHECK, CutOffRescueWorker.settleTrigger(callEndCheck = false))
+        assertEquals(com.baba.callvault.services.recording.SettleTrigger.CALL_END_CHECK, CutOffRescueWorker.settleTrigger(callEndCheck = true))
         assertEquals(20_000L, CutOffRescueWorker.CALL_END_CHECK_DELAY_MS)
         assertEquals("WORKING_SET", CutOffRescueWorker.standbyBucketName(20).render())
         assertEquals("FREQUENT", CutOffRescueWorker.standbyBucketName(30).render())

@@ -361,7 +361,7 @@ class CallSessionManager private constructor(context: Context) {
             managerScope.launch(Dispatchers.IO) {
                 delay(ORPHAN_CHECK_AFTER_IDLE_MS)
                 CallEndLog.record(appContext, SafeLine.of(SessionLines.ORPHAN_CHECK_RUNNING, Arg.ms(System.currentTimeMillis() - orphanCheckScheduledAt - ORPHAN_CHECK_AFTER_IDLE_MS)))
-                runCatching { OrphanRecorderSession.settle(appContext, OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED) }
+                runCatching { OrphanRecorderSession.settle(appContext, com.baba.callvault.services.recording.SettleTrigger.PHONE_CALL_ENDED) }
                     .onFailure { AppLogger.e(TAG, "Orphan recorder check after the call failed: ${it.message}", it) }
             }
             // Only trigger stop logic if we were previously in an active session. Prevents redundant stop commands on possible repeated IDLE broadcasts.

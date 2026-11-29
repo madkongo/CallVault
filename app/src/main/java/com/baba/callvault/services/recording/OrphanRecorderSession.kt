@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.annotation.SuppressLint
@@ -25,7 +23,9 @@ import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.OrphanStop
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.OrphanLines as O
 import java.io.File
 
 /**
@@ -50,8 +50,7 @@ object OrphanRecorderSession {
 
     private const val TAG = "CV:OrphanSession"
 
-    /** The trigger of the settle that follows a phone call ending. Only a name for the log: "saved in full" is decided from the call state at stop time. */
-    const val TRIGGER_PHONE_CALL_ENDED = "phone call ended"
+    private const val MAX_DETAIL = 200
     internal const val PREFS = "orphan_session"
     internal const val KEY_LAST_NO_CALL_AT = "last_no_call_at"
     internal const val KEY_LIVE_CALL_BEGAN_AT = "live_call_began_at"
@@ -60,11 +59,8 @@ object OrphanRecorderSession {
     private const val KEY_LAST_NO_SESSION_AT = "last_no_session_at"
     private const val KEY_CALL_ENDED_AT = "call_ended_at"
 
-    /** The trigger of the short WorkManager safety net queued at a phone call's end. */
-    const val TRIGGER_CALL_END_CHECK = "call end check"
-
-    fun scheduledLine(delayMs: Long) = "orphan check scheduled for +${delayMs / 1_000} s"
-    fun runningLine(lateMs: Long) = "orphan check running (late by $lateMs ms)"
+    fun scheduledLine(delayMs: Long): SafeLine = SafeLine.of(O.OS_SCHEDULED, Arg.seconds(delayMs / 1_000))
+    fun runningLine(lateMs: Long): SafeLine = SafeLine.of(O.OS_RUNNING, Arg.ms(lateMs))
 
     /** The phone call ended now (IDLE): kept across a kill, to tell later how long an orphan ran on. */
     fun noteCallEnded(context: Context, atMillis: Long = System.currentTimeMillis()) {
@@ -124,8 +120,16 @@ object OrphanRecorderSession {
         fun daemonCallEpisodes(): String? = null
         /** The recorder's bounded episode summary for the verdict line (offsets, unreadable and unsupported signals); null = an older recorder. */
         fun daemonCallEpisodeDetail(): String? = null
-        @LegacyAlwaysOnLine
-        fun record(line: String)
+        /** Why [orphanStagingFile] gave no file, for the line that says so; null when it gave one or the environment does not say. */
+        fun noInstantRescueWhy(exclude: File?): StagingSkip? = null
+        fun record(line: SafeLine)
+    }
+
+    /** Why no staged file could be named for the instant rescue; [word] is the sentence the log has always carried. */
+    enum class StagingSkip(val word: O) {
+        NO_SESSION_FILE(O.OS_NO_INSTANT_NO_FILE),
+        OWN_FILE(O.OS_NO_INSTANT_OWN_FILE),
+        FILE_GONE(O.OS_NO_INSTANT_FILE_GONE),
     }
 
     /** [file] was finalised by the daemon's self-stop; [lastWriteAt] is its last write, [startedAt] the orphan's start. */
@@ -134,7 +138,8 @@ object OrphanRecorderSession {
     /** What happened, for the caller. [stillRecording] is the recorder's answer after a stop, null when none was asked. */
     data class Outcome(val action: Action, val stillRecording: Boolean?)
 
-    private val lock = Any()
+    /** Guards the settle. Internal so a test can prove no line is written while it is held. */
+    internal val lock = Any()
 
     /** Files already told about as "not shown", so the line comes once per file, not at every call end. Guarded by [lock]. */
     private val notShownLogged = HashSet<String>()
@@ -142,106 +147,81 @@ object OrphanRecorderSession {
     /** The Android environment the settle uses, for the stuck-mic hand-over of the app's own session file. */
     internal fun environmentFor(context: Context): Environment = AndroidEnvironment(context.applicationContext)
 
-    /** The core, free of Android. Serialised: two triggers must never both stop, or decide on a half-stopped session. */
-    @LegacyAlwaysOnLine
-    fun resolve(recorder: Recorder?, env: Environment, trigger: String, exclude: File? = null): Outcome = synchronized(lock) {
+    /** A line to write once the lock is let go: built there (parsing and formatting never run under the lock), in the order it was noted. */
+    private typealias Note = () -> SafeLine
+
+    /**
+     * The core, free of Android. Serialised: two triggers must never both stop, or decide on a half-stopped session. The lines the
+     * decision notes are written after the lock is let go, in the order they were noted, even when the decision throws.
+     */
+    fun resolve(recorder: Recorder?, env: Environment, trigger: SettleTrigger, exclude: File? = null): Outcome {
+        val notes = ArrayList<Note>()
+        try {
+            return synchronized(lock) { settleLocked(recorder, env, trigger, exclude, notes) }
+        } finally {
+            for (note in notes) {
+                runCatching { env.record(note()) }
+                    .onFailure { AppLogger.w(TAG, "could not write an orphan-session line (${it.javaClass.simpleName})") }
+            }
+        }
+    }
+
+    private fun settleLocked(recorder: Recorder?, env: Environment, trigger: SettleTrigger, exclude: File?, notes: MutableList<Note>): Outcome {
         if (recorder == null) {
-            env.record("orphan session [$trigger]: no recorder connection; nothing to check")
+            notes += { SafeLine.of(O.OS_NO_RECORDER, trigger.arg()) }
             return Outcome(Action.NONE, null)
         }
         val recording = recorder.isRecording()
         if (recording == null) {
-            env.record("orphan session [$trigger]: could not ask the recorder whether it is recording; leaving it")
+            notes += { SafeLine.of(O.OS_COULD_NOT_ASK, trigger.arg()) }
             return Outcome(Action.NONE, null)
         }
         if (!recording) {
-            env.record("orphan session [$trigger]: the recorder is not recording; no orphan")
+            notes += { SafeLine.of(O.OS_NOT_RECORDING, trigger.arg()) }
             // Not while the app's own session is still winding up: stopRecording clears the recorder's latch at the start of a
             // ~4 s teardown, and the file is the app's to publish.
-            if (env.ownedHere()) env.record("orphan session [$trigger]: not recording but the session is still owned here (teardown in progress); not claiming its file")
-            else claimDaemonFinalised(env, trigger, exclude)
+            if (env.ownedHere()) notes += { SafeLine.of(O.OS_OWNED_TEARDOWN, trigger.arg()) }
+            else claimDaemonFinalised(env, trigger, exclude, notes)
             env.markNoSession()
             return Outcome(Action.NONE, null)
         }
         if (env.ownedHere()) {
-            env.record("orphan session [$trigger]: the recording is owned by this process; not an orphan")
+            notes += { SafeLine.of(O.OS_OWNED_HERE, trigger.arg()) }
             return Outcome(Action.OWNED, null)
         }
         val readCall = env.callInProgress()
-        if (readCall == null) env.record("orphan session [$trigger]: could not read the call state; treating it as a call in progress")
+        if (readCall == null) notes += { SafeLine.of(O.OS_CALL_STATE_UNREADABLE, trigger.arg()) }
         val inCall = readCall ?: true // unknown: keeping a session costs a late stop, cutting a live one costs the call
         val startedAt = env.orphanStartedAt(exclude)
         val began = env.liveCallBeganAt()
         val ended = OrphanSessionPolicy.orphanCallEnded(startedAt, env.lastNoCallAt(), began)
         val action = OrphanSessionPolicy.decide(true, false, inCall, ended)
         val stagingFile = if (action == Action.STOP_ORPHAN) env.orphanStagingFile(exclude) else null
-        val facts = "callInProgress=$inCall orphanStartedAt=${startedAt ?: "unknown"} liveCallBeganAt=${began ?: "unknown"} orphanCallEnded=$ended"
+        if (action == Action.STOP_ORPHAN && stagingFile == null) env.noInstantRescueWhy(exclude)?.let { why -> notes += { SafeLine.of(why.word) } }
+        val facts: Note = {
+            SafeLine.of(O.OS_FACTS, Arg.flag(inCall), unknownOr(startedAt), unknownOr(began), Arg.flag(ended))
+        }
         return when (action) {
             Action.NONE, Action.OWNED -> Outcome(action, null)
             Action.KEEP_LIVE_CALL -> {
-                env.record("orphan session [$trigger]: recorder is recording for a process that is gone, $facts; " +
-                    "keeping it, it may be the live call's own recording (Q25)")
+                notes += { SafeLine.of(O.OS_KEEP_LIVE, trigger.arg(), Arg.line(facts())) }
                 // Note (owner decision 2026-11-22): the app start now runs DaemonKeepAliveService in standalone too
                 // (CallVaultApplication.onCreate); a KEEP here does not start it separately.
                 Outcome(action, null)
             }
             Action.STOP_ORPHAN -> {
-                env.record("orphan session [$trigger]: recorder is recording for a process that is gone, $facts; stopping it")
+                notes += { SafeLine.of(O.OS_STOPPING, trigger.arg(), Arg.line(facts())) }
                 val stopFailure = runCatching { recorder.stopRecording() }.exceptionOrNull()
                 val still = recorder.isRecording()
                 if (stopFailure != null || still != false) {
-                    env.record("orphan session [$trigger]: stop FAILED (still recording=${still ?: "unknown"}" +
-                        (stopFailure?.let { " " + CallEndLog.describe(it) } ?: "") + ")")
+                    notes += { stopFailedLine(trigger, still, stopFailure) }
                 } else {
                     env.markNoSession()
                     env.clearSessionRecord(exclude)
-                    env.record("orphan session [$trigger]: stopped; its file goes to the cut-off rescue under its own call's name")
+                    notes += { SafeLine.of(O.OS_STOPPED, trigger.arg()) }
                     // Finalised, call over: publish after a short guard (the recorder answers before the trailer is
                     // written), not after the 2-minute quiet wait. Only the phone-call-ended stop is "saved in full".
-                    if (stagingFile != null) {
-                        // Evidence, not the trigger's name: no call at all now, and the orphan's call known to be over
-                        // (a call-free moment after it started). A new call being up (N4, ADOPT spans) leaves it STOPPED.
-                        var callEnded = !inCall && ended
-                        // Downgrade only (it can never cut a live call): a call logged after the orphan began means the file
-                        // may span two calls (call B's start went unseen); then it is not "the whole call". Unreadable log: same.
-                        // An app call (N16c) has no call-log row, so the log cannot show a second call. The daemon polled the call
-                        // signals from the app's death: "full" only when it saw exactly one call episode and read every poll
-                        // cleanly (the daemon's own counter, asked over the dump call). Missing (an older daemon), unreadable or more than one episode: a cut-off, as before.
-                        val appCall = env.orphanWasAppCall()
-                        if (appCall) {
-                            val episodes = env.daemonCallEpisodes()
-                            val detail = " [detail: ${env.daemonCallEpisodeDetail()?.take(200) ?: "n/a"}]"
-                            if (!callEnded) {
-                                env.record("orphan session [$trigger]: app call judged cut off: its end is not shown " +
-                                    "(call in progress=$inCall, orphanCallEnded=$ended)$detail")
-                            } else if (!OrphanSessionPolicy.singleCleanEpisode(episodes)) {
-                                callEnded = false
-                                env.record("orphan session [$trigger]: app call judged cut off: the recorder's call count is " +
-                                    "\"${episodes ?: "missing"}\", not one clean call (the file may span two calls)$detail")
-                            } else {
-                                env.record("orphan session [$trigger]: app call judged saved in full: the recorder was still recording " +
-                                    "when it was stopped after the call ended, and saw exactly one call$detail")
-                            }
-                        }
-                        if (callEnded && startedAt != null) {
-                            val other = env.callLoggedAfter(startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS)
-                            // An app call that got here has the daemon's one-call proof; an unreadable phone call log cannot add a
-                            // second call to it (only a later call actually logged does). A carrier call needs a readable log.
-                            if (other == true || (other == null && !appCall)) {
-                                callEnded = false
-                                env.record("orphan session [$trigger]: not marked saved-in-full, " +
-                                    if (other == true) "a later call is in the call log (the file may span two calls)" else "the call log could not be read")
-                            }
-                        }
-                        val ranOn = OrphanSessionPolicy.ranOnSeconds(env.now(), env.callEndedAt(), startedAt)
-                        if (ranOn != null) env.record("orphan session [$trigger]: file outlasts its call by $ranOn s (stopped that long after the call ended)")
-                        if (env.markOrphanStopped(stagingFile, callEnded, ranOn ?: 0, env.orphanWasAppCall())) {
-                            env.record("orphan session [$trigger]: instant rescue queued for ${CallEndLog.safeName(stagingFile.name)} (savedInFull=$callEnded)")
-                            env.scheduleRescueNow(stagingFile)
-                        } else {
-                            env.record("orphan session [$trigger]: could not mark ${CallEndLog.safeName(stagingFile.name)} as stopped (no readable note); it waits for the quiet-wait rescue")
-                        }
-                    }
+                    if (stagingFile != null) settleStagedStop(env, trigger, stagingFile, startedAt, inCall, ended, notes)
                 }
                 // Scheduled either way: the quiet-wait request is the safety net, a failed stop is looked at again.
                 env.scheduleRescue()
@@ -250,33 +230,89 @@ object OrphanRecorderSession {
         }
     }
 
+    private fun unknownOr(v: Long?): Arg = if (v == null) Arg.line(SafeLine.of(O.OS_UNKNOWN)) else Arg.epochMs(v)
+
+    private fun stopFailedLine(trigger: SettleTrigger, still: Boolean?, failure: Throwable?): SafeLine {
+        val stillArg = if (still == null) Arg.line(SafeLine.of(O.OS_UNKNOWN)) else Arg.flag(still)
+        return if (failure == null) SafeLine.of(O.OS_STOP_FAILED, trigger.arg(), stillArg)
+        else SafeLine.of(O.OS_STOP_FAILED_WITH, trigger.arg(), stillArg, Arg.failure(failure))
+    }
+
+    /** After a stop that worked and a staged file is known: judge "saved in full", mark the note and queue the instant rescue. */
+    private fun settleStagedStop(
+        env: Environment, trigger: SettleTrigger, stagingFile: File, startedAt: Long?, inCall: Boolean, ended: Boolean, notes: MutableList<Note>,
+    ) {
+        // Evidence, not the trigger's name: no call at all now, and the orphan's call known to be over
+        // (a call-free moment after it started). A new call being up (N4, ADOPT spans) leaves it STOPPED.
+        var callEnded = !inCall && ended
+        // Downgrade only (it can never cut a live call): a call logged after the orphan began means the file
+        // may span two calls (call B's start went unseen); then it is not "the whole call". Unreadable log: same.
+        // An app call (N16c) has no call-log row, so the log cannot show a second call. The daemon polled the call
+        // signals from the app's death: "full" only when it saw exactly one call episode and read every poll
+        // cleanly (the daemon's own counter, asked over the dump call). Missing (an older daemon), unreadable or more than one episode: a cut-off, as before.
+        val appCall = env.orphanWasAppCall()
+        if (appCall) {
+            val episodes = env.daemonCallEpisodes()
+            val detail = env.daemonCallEpisodeDetail()?.take(MAX_DETAIL)
+            val detailArg: () -> Arg = { Arg.line(if (detail == null) SafeLine.of(O.OS_DETAIL_NA) else SafeLine.of(O.OS_DETAIL, EpisodeDetailText.parse(detail))) }
+            if (!callEnded) {
+                notes += { SafeLine.of(O.OS_CUT_OFF_NOT_SHOWN, trigger.arg(), Arg.flag(inCall), Arg.flag(ended), detailArg()) }
+            } else if (!OrphanSessionPolicy.singleCleanEpisode(episodes)) {
+                callEnded = false
+                notes += {
+                    val count = if (episodes == null) Arg.line(SafeLine.of(O.OS_MISSING)) else CallEpisodesText.parse(episodes)
+                    SafeLine.of(O.OS_CUT_OFF_COUNT, trigger.arg(), count, detailArg())
+                }
+            } else {
+                notes += { SafeLine.of(O.OS_SAVED_IN_FULL, trigger.arg(), detailArg()) }
+            }
+        }
+        if (callEnded && startedAt != null) {
+            val other = env.callLoggedAfter(startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS)
+            // An app call that got here has the daemon's one-call proof; an unreadable phone call log cannot add a
+            // second call to it (only a later call actually logged does). A carrier call needs a readable log.
+            if (other == true || (other == null && !appCall)) {
+                callEnded = false
+                notes += { SafeLine.of(if (other == true) O.OS_NOT_MARKED_LATER_CALL else O.OS_NOT_MARKED_LOG_UNREADABLE, trigger.arg()) }
+            }
+        }
+        val ranOn = OrphanSessionPolicy.ranOnSeconds(env.now(), env.callEndedAt(), startedAt)
+        if (ranOn != null) notes += { SafeLine.of(O.OS_OUTLASTS_STOPPED, trigger.arg(), Arg.count(ranOn)) }
+        val savedInFull = callEnded
+        if (env.markOrphanStopped(stagingFile, savedInFull, ranOn ?: 0, env.orphanWasAppCall())) {
+            notes += { SafeLine.of(O.OS_RESCUE_QUEUED, trigger.arg(), Arg.recording(stagingFile.name), Arg.flag(savedInFull)) }
+            env.scheduleRescueNow(stagingFile)
+        } else {
+            notes += { SafeLine.of(O.OS_COULD_NOT_MARK_WAITS, trigger.arg(), Arg.recording(stagingFile.name)) }
+        }
+    }
+
     /**
      * The daemon stopped a recording itself after its call ended (the app was frozen or gone): the staged file is finished
      * but nothing marked it, so the rescue would call a whole call "cut off". Marked here, with the same guards as an
      * app-side stop (not an app call, no later call in the log), so it is published as saved in full.
      */
-    @LegacyAlwaysOnLine
-    private fun claimDaemonFinalised(env: Environment, trigger: String, exclude: File?) {
+    private fun claimDaemonFinalised(env: Environment, trigger: SettleTrigger, exclude: File?, notes: MutableList<Note>) {
         val found = env.daemonFinalisedOrphan(exclude) ?: return
         val inCall = env.callInProgress()
         val callEndedAt = env.callEndedAt()
         if (!OrphanSessionPolicy.finalisedAfterCallEnd(found.startedAt, callEndedAt, found.lastWriteAt, inCall, env.daemonSelfStopAt())) {
             if (notShownLogged.add(found.file.absolutePath)) {
-                env.record("orphan session [$trigger]: ${CallEndLog.safeName(found.file.name)} is not a recording the daemon finished after its call ended " +
-                    "(no self-stop word, or the call end is not shown); left to the quiet-wait rescue")
+                notes += { SafeLine.of(O.OS_NOT_FINISHED_BY_DAEMON, trigger.arg(), Arg.recording(found.file.name)) }
             }
             return
         }
         var callEnded = !env.orphanWasAppCall()
         if (callEnded && found.startedAt != null && env.callLoggedAfter(found.startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS) != false) callEnded = false
         val ranOn = OrphanSessionPolicy.ranOnSeconds(found.lastWriteAt, callEndedAt, found.startedAt) ?: 0
-        if (ranOn > 0) env.record("orphan session [$trigger]: file outlasts its call by $ranOn s (the recorder stopped itself)")
-        if (env.markOrphanStopped(found.file, callEnded, ranOn, env.orphanWasAppCall())) {
+        if (ranOn > 0) notes += { SafeLine.of(O.OS_OUTLASTS_SELF, trigger.arg(), Arg.count(ranOn)) }
+        val savedInFull = callEnded
+        if (env.markOrphanStopped(found.file, savedInFull, ranOn, env.orphanWasAppCall())) {
             env.clearSessionRecord(exclude)
-            env.record("orphan session [$trigger]: the recorder stopped ${CallEndLog.safeName(found.file.name)} itself after the call ended; instant rescue queued (savedInFull=$callEnded)")
+            notes += { SafeLine.of(O.OS_DAEMON_STOPPED_ITSELF, trigger.arg(), Arg.recording(found.file.name), Arg.flag(savedInFull)) }
             env.scheduleRescueNow(found.file)
         } else {
-            env.record("orphan session [$trigger]: could not mark ${CallEndLog.safeName(found.file.name)} as stopped (no readable note)")
+            notes += { SafeLine.of(O.OS_COULD_NOT_MARK, trigger.arg(), Arg.recording(found.file.name)) }
         }
     }
 
@@ -293,46 +329,22 @@ object OrphanRecorderSession {
     }
 
     /** Android entry point. Blocking (a stop waits for the recorder to finalise the file): never on the main thread. */
-    @LegacyAlwaysOnLine
-    fun resolve(context: Context, trigger: String, exclude: File? = null): Outcome =
+    fun resolve(context: Context, trigger: SettleTrigger, exclude: File? = null): Outcome =
         resolve(RecorderConnection.service?.let { BinderRecorder(it) }, AndroidEnvironment(context.applicationContext), trigger, exclude)
 
-    /**
-     * The two triggers the app-call path (R2) uses, as a closed set: the String forms stay for their other callers until R3 types
-     * them (#484 cross-batch sibling, additive). Each one forwards to the same String the String form takes (`app call start`, `app call ended`).
-     */
-    enum class AppCallTrigger {
-        START,
-        ENDED,
-    }
-
-    /** [resolve] for an app-call trigger. */
-    fun resolve(context: Context, trigger: AppCallTrigger, exclude: File? = null): Outcome = when (trigger) {
-        AppCallTrigger.START -> resolve(context, "app call start", exclude)
-        AppCallTrigger.ENDED -> resolve(context, "app call ended", exclude)
-    }
-
-    /** [settleAsync] for an app-call trigger. */
-    fun settleAsync(context: Context, trigger: AppCallTrigger) = when (trigger) {
-        AppCallTrigger.START -> settleAsync(context, "app call start")
-        AppCallTrigger.ENDED -> settleAsync(context, "app call ended")
-    }
-
     /** [noteNoCallIfFree] then [resolve]; blocking, for a background thread after a call ended. */
-    @LegacyAlwaysOnLine
-    fun settle(context: Context, trigger: String): Outcome {
+    fun settle(context: Context, trigger: SettleTrigger): Outcome {
         val env = AndroidEnvironment(context.applicationContext)
         noteNoCallIfFree(env)
         return resolve(RecorderConnection.service?.let { BinderRecorder(it) }, env, trigger)
     }
 
     /** [settle] on a background thread, for triggers on the main thread. */
-    @LegacyAlwaysOnLine
-    fun settleAsync(context: Context, trigger: String) {
+    fun settleAsync(context: Context, trigger: SettleTrigger) {
         val app = context.applicationContext
         Thread {
             runCatching { settle(app, trigger) }
-                .onFailure { AppLogger.e(TAG, "[$trigger] orphan check failed: ${it.message}", it) }
+                .onFailure { AppLogger.e(TAG, "[$trigger] orphan check failed (${it.javaClass.simpleName})", it) }
         }.apply { isDaemon = true; name = "cv-orphan-check" }.start()
     }
 
@@ -473,16 +485,17 @@ object OrphanRecorderSession {
         override fun scheduleRescue() = CutOffRescueWorker.schedule(context)
 
         override fun orphanStagingFile(exclude: File?): File? {
-            val path = prefs.getString(KEY_SESSION_STAGING, null)
-            val file = path?.let(::File)
-            val why = when {
-                file == null -> "no session file was recorded"
-                file.absolutePath == exclude?.absolutePath -> "the recorded session file is the starting call's own"
-                !file.exists() -> "the recorded session file is gone"
-                else -> null
-            }
-            if (why != null) record("orphan session: no instant rescue, $why; the quiet-wait rescue covers it")
-            return if (why == null) file else null
+            val file = prefs.getString(KEY_SESSION_STAGING, null)?.let(::File)
+            return if (skipFor(file, exclude) == null) file else null
+        }
+
+        override fun noInstantRescueWhy(exclude: File?): StagingSkip? = skipFor(prefs.getString(KEY_SESSION_STAGING, null)?.let(::File), exclude)
+
+        private fun skipFor(file: File?, exclude: File?): StagingSkip? = when {
+            file == null -> StagingSkip.NO_SESSION_FILE
+            file.absolutePath == exclude?.absolutePath -> StagingSkip.OWN_FILE
+            !file.exists() -> StagingSkip.FILE_GONE
+            else -> null
         }
 
         override fun callLoggedAfter(sinceMillis: Long): Boolean? {
@@ -521,7 +534,6 @@ object OrphanRecorderSession {
 
         override fun scheduleRescueNow(file: File) = CutOffRescueWorker.scheduleConfirmed(context, file)
 
-        @LegacyAlwaysOnLine
-        override fun record(line: String) = CallEndLog.record(context, line)
+        override fun record(line: SafeLine) = CallEndLog.record(context, line)
     }
 }

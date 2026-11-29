@@ -17,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
 
 /**
@@ -100,7 +101,8 @@ class OrphanRecorderSessionTest {
         override fun markOrphanStopped(file: File, callEnded: Boolean, ranOnSeconds: Int, appCall: Boolean): Boolean {
             marks += file to callEnded; ranOnMarks += ranOnSeconds; appCallMarks += appCall; return markWorks
         }
-        override fun record(line: String) { lines.add(line) }
+        var wroteUnderLock = false
+        override fun record(line: SafeLine) { if (Thread.holdsLock(OrphanRecorderSession.lock)) wroteUnderLock = true; lines.add(line.render()) }
     }
 
     private val call1Start = 1_000_000_000L
@@ -119,7 +121,7 @@ class OrphanRecorderSessionTest {
         // that call B began long after call 1's recording did.
         val env = FakeEnv(inCall = true, orphanStart = call1Start, liveCallBegan = call1Start + 300_000L)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "call start")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.CALL_START_DAEMON)
         assertEquals(StartVerdict.START, OrphanSessionPolicy.forStart(outcome.action, outcome.stillRecording))
         recorder.start("callB")
         recorder.capture("call B audio")
@@ -136,7 +138,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("whatsapp1") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start, lastNoCall = 0L, liveCallBegan = call1Start + 90_000L)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "app call start")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_CALL_START)
 
         assertEquals(Action.STOP_ORPHAN, outcome.action)
         assertEquals(listOf("whatsapp1"), recorder.finalised)
@@ -148,7 +150,7 @@ class OrphanRecorderSessionTest {
         val env = FakeEnv(inCall = true, orphanStart = call1Start, lastNoCall = 0L, liveCallBegan = call1Start + 90_000L)
         val live = File("/staging/live.ogg")
 
-        OrphanRecorderSession.resolve(recorder, env, "app call start", exclude = live)
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_CALL_START, exclude = live)
 
         assertEquals(listOf<File?>(live), env.clearedKeeping)
     }
@@ -169,7 +171,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = false, orphanStart = call1Start)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "app start")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
 
         assertEquals(Action.STOP_ORPHAN, outcome.action)
         assertFalse(recorder.isRecording())
@@ -184,7 +186,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start, lastNoCall = call1Start - 120_000L, liveCallBegan = call1Start - 8_000L)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "call start")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.CALL_START_DAEMON)
 
         assertEquals(Action.KEEP_LIVE_CALL, outcome.action)
         assertEquals(StartVerdict.ADOPT, OrphanSessionPolicy.forStart(outcome.action, outcome.stillRecording))
@@ -195,7 +197,7 @@ class OrphanRecorderSessionTest {
     fun `Q25 - with no record of when the live call began, the session is kept`() {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start, liveCallBegan = null)
-        assertEquals(Action.KEEP_LIVE_CALL, OrphanRecorderSession.resolve(recorder, env, "app start").action)
+        assertEquals(Action.KEEP_LIVE_CALL, OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START).action)
         assertEquals(0, recorder.stops)
     }
 
@@ -213,10 +215,10 @@ class OrphanRecorderSessionTest {
     fun `Q25 - the kept session is stopped and rescued once that call ends`() {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start)
-        OrphanRecorderSession.resolve(recorder, env, "app start")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
         env.inCall = false
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "phone call ended")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
 
         assertEquals(Action.STOP_ORPHAN, outcome.action)
         assertEquals(listOf("call1"), recorder.finalised)
@@ -226,7 +228,7 @@ class OrphanRecorderSessionTest {
     fun `an unreadable call state keeps the session and says so`() {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = null, orphanStart = call1Start)
-        assertEquals(Action.KEEP_LIVE_CALL, OrphanRecorderSession.resolve(recorder, env, "app start").action)
+        assertEquals(Action.KEEP_LIVE_CALL, OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START).action)
         assertTrue(env.lines.any { "could not read the call state" in it })
     }
 
@@ -236,7 +238,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("voip") }
         val env = FakeEnv(owned = true, inCall = false)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "phone call ended")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
 
         assertEquals(Action.OWNED, outcome.action)
         assertEquals(0, recorder.stops)
@@ -248,7 +250,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1"); stopWorks = false }
         val env = FakeEnv(inCall = false, orphanStart = call1Start)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "call start")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.CALL_START_DAEMON)
 
         assertEquals(StartVerdict.FAIL_BUSY, OrphanSessionPolicy.forStart(outcome.action, outcome.stillRecording))
         assertTrue(env.lines.any { "stop FAILED" in it })
@@ -261,7 +263,7 @@ class OrphanRecorderSessionTest {
             override fun stopRecording() = error("must not be asked")
         }
         val env = FakeEnv()
-        assertEquals(Action.NONE, OrphanRecorderSession.resolve(recorder, env, "app start").action)
+        assertEquals(Action.NONE, OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START).action)
         assertTrue(env.lines.any { "could not ask the recorder" in it })
     }
 
@@ -387,7 +389,7 @@ class OrphanRecorderSessionTest {
         // is no longer noted, so the beginning stays before the recording and the restart adopts it.
         val recorder = FakeRecorder().apply { start("whatsapp") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start, liveCallBegan = call1Start - 5_000L)
-        assertEquals(Action.KEEP_LIVE_CALL, OrphanRecorderSession.resolve(recorder, env, "app start").action)
+        assertEquals(Action.KEEP_LIVE_CALL, OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START).action)
         assertEquals(0, recorder.stops)
     }
 
@@ -421,7 +423,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("whatsapp") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start, liveCallBegan = call1Start + 40_000L)
 
-        val outcome = OrphanRecorderSession.resolve(recorder, env, "call start")
+        val outcome = OrphanRecorderSession.resolve(recorder, env, SettleTrigger.CALL_START_DAEMON)
 
         assertEquals(StartVerdict.START, OrphanSessionPolicy.forStart(outcome.action, outcome.stillRecording))
         assertEquals(listOf("whatsapp"), recorder.finalised)
@@ -433,7 +435,7 @@ class OrphanRecorderSessionTest {
         val staged = File("/staging/call1.ogg")
         val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 1).apply { stagingFile = staged }
 
-        OrphanRecorderSession.resolve(recorder, env, OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED)
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
 
         assertEquals(listOf(staged to true), env.marks)
         assertEquals(listOf(staged), env.rescuedNow)
@@ -443,13 +445,13 @@ class OrphanRecorderSessionTest {
 
     @Test
     fun `a stop with no call up and the orphan's call over is saved in full, whatever the trigger`() {
-        listOf("app start", "rescue check", "phone call ended").forEach { trigger ->
+        listOf(SettleTrigger.APP_START, SettleTrigger.RESCUE_CHECK, SettleTrigger.PHONE_CALL_ENDED).forEach { trigger ->
             val recorder = FakeRecorder().apply { start("call1") }
             val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 1).apply { stagingFile = File("/staging/call1.ogg") }
 
             OrphanRecorderSession.resolve(recorder, env, trigger)
 
-            assertEquals(trigger, listOf(File("/staging/call1.ogg") to true), env.marks)
+            assertEquals(trigger.toString(), listOf(File("/staging/call1.ogg") to true), env.marks)
         }
     }
 
@@ -458,7 +460,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = true, orphanStart = call1Start, lastNoCall = call1Start + 1).apply { stagingFile = File("/staging/call1.ogg") }
 
-        OrphanRecorderSession.resolve(recorder, env, "call start, /x")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.CALL_START_DAEMON)
 
         assertEquals(listOf(File("/staging/call1.ogg") to false), env.marks)
     }
@@ -470,7 +472,7 @@ class OrphanRecorderSessionTest {
             val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 1)
                 .apply { stagingFile = File("/staging/call1.ogg"); laterCall = later }
 
-            OrphanRecorderSession.resolve(recorder, env, "app start")
+            OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
 
             assertEquals("later=$later", listOf(File("/staging/call1.ogg") to false), env.marks)
             assertTrue(env.lines.any { it.contains("not marked saved-in-full") })
@@ -484,7 +486,7 @@ class OrphanRecorderSessionTest {
     @Test
     fun `N16c - an app-call orphan stopped by us after its call ended, one clean call episode, is saved in full and says why`() {
         val env = appCallEnv("call_episodes=1 unreadable=0")
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to true), env.marks)
         assertTrue(env.lines.any { it.contains("saved in full") && it.contains("app call") })
     }
@@ -492,11 +494,11 @@ class OrphanRecorderSessionTest {
     @Test
     fun `N16c - the verdict line carries the recorder's episode detail`() {
         val full = appCallEnv("call_episodes=1 unreadable=0").apply { detail = "episodes at +0s; sampler=ok" }
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, full, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, full, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to true), full.marks)
         assertTrue(full.lines.any { it.contains("saved in full") && it.contains("detail: episodes at +0s; sampler=ok") })
         val cut = appCallEnv("call_episodes=2 unreadable=0").apply { detail = "episodes at +0s,+41s; sampler=ok" }
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, cut, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, cut, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to false), cut.marks)
         assertTrue(cut.lines.any { it.contains("cut off") && it.contains("detail: episodes at +0s,+41s; sampler=ok") })
     }
@@ -504,7 +506,7 @@ class OrphanRecorderSessionTest {
     @Test
     fun `N16c - an older recorder without the detail key reads detail n-a and the verdict is unchanged`() {
         val env = appCallEnv("call_episodes=1 unreadable=0")
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to true), env.marks)
         assertTrue(env.lines.any { it.contains("saved in full") && it.contains("detail: n/a") })
     }
@@ -512,7 +514,7 @@ class OrphanRecorderSessionTest {
     @Test
     fun `N16c - two call episodes while the app was gone is a cut-off`() {
         val env = appCallEnv("call_episodes=2 unreadable=0")
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to false), env.marks)
         assertTrue(env.lines.any { it.contains("cut off") && it.contains("app call") })
     }
@@ -520,21 +522,21 @@ class OrphanRecorderSessionTest {
     @Test
     fun `N16c - an unreadable poll is a cut-off`() {
         val env = appCallEnv("call_episodes=1 unreadable=1")
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to false), env.marks)
     }
 
     @Test
     fun `N16c - no word from the daemon (an older daemon) is a cut-off`() {
         val env = appCallEnv(null)
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to false), env.marks)
     }
 
     @Test
     fun `N16c - one clean episode but the call end not shown stays a cut-off`() {
         val env = appCallEnv("call_episodes=1 unreadable=0", inCall = true, lastNoCall = 0L)
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call start")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, SettleTrigger.APP_CALL_START)
         // A call is up and nothing shows the orphan's call ended: the live call's recording is kept, never marked full.
         assertTrue(env.marks.none { it.second })
     }
@@ -542,10 +544,10 @@ class OrphanRecorderSessionTest {
     @Test
     fun `N16c - one clean episode and a later phone call in the log is a cut-off, an unreadable log is not`() {
         val later = appCallEnv("call_episodes=1 unreadable=0").apply { laterCall = true }
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, later, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, later, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to false), later.marks)
         val unreadable = appCallEnv("call_episodes=1 unreadable=0").apply { laterCall = null }
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, unreadable, "app call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, unreadable, SettleTrigger.APP_CALL_ENDED)
         assertEquals(listOf(File("/staging/wa1.ogg") to true), unreadable.marks)
     }
 
@@ -572,7 +574,7 @@ class OrphanRecorderSessionTest {
             callEnded = call1Start + 60_000L; selfStopAt = call1Start + 61_000L
         }
 
-        OrphanRecorderSession.resolve(recorder, env, "app start")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
 
         assertTrue(env.marks.all { !it.second })
     }
@@ -583,7 +585,7 @@ class OrphanRecorderSessionTest {
         val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 66_000L)
             .apply { stagingFile = File("/staging/c1.ogg"); appCall = false }
 
-        OrphanRecorderSession.resolve(recorder, env, "phone call ended")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
 
         assertEquals(listOf(File("/staging/c1.ogg") to true), env.marks)
     }
@@ -599,7 +601,7 @@ class OrphanRecorderSessionTest {
             laterCallFn = { since -> asked = since; (call1Start + 20_000L) > since }
         }
 
-        OrphanRecorderSession.resolve(recorder, env, "app start")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
 
         assertTrue("asked since ${asked - call1Start} ms after the start", asked - call1Start <= 10_000L)
         assertEquals(listOf(false), env.marks.map { it.second })
@@ -610,7 +612,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = false, orphanStart = null).apply { stagingFile = File("/staging/call1.ogg") }
 
-        OrphanRecorderSession.resolve(recorder, env, "app start")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
 
         assertEquals(listOf(File("/staging/call1.ogg") to false), env.marks)
     }
@@ -620,7 +622,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1"); stopWorks = false }
         val env = FakeEnv(inCall = false, orphanStart = call1Start).apply { stagingFile = File("/staging/call1.ogg") }
 
-        OrphanRecorderSession.resolve(recorder, env, OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED)
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
 
         assertTrue(env.marks.isEmpty())
         assertTrue(env.rescuedNow.isEmpty())
@@ -632,7 +634,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = false, orphanStart = call1Start)
 
-        OrphanRecorderSession.resolve(recorder, env, "app start")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.APP_START)
 
         assertTrue(env.rescuedNow.isEmpty())
         assertEquals(1, env.rescues)
@@ -643,7 +645,7 @@ class OrphanRecorderSessionTest {
         val recorder = FakeRecorder().apply { start("call1") }
         val env = FakeEnv(inCall = false, orphanStart = call1Start).apply { stagingFile = File("/staging/call1.ogg"); markWorks = false }
 
-        OrphanRecorderSession.resolve(recorder, env, OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED)
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
 
         assertTrue(env.rescuedNow.isEmpty())
         assertTrue(env.lines.any { it.contains("could not mark") })
@@ -652,15 +654,15 @@ class OrphanRecorderSessionTest {
     @Test
     fun `the three quiet returns are logged with the trigger`() {
         val noRecorder = FakeEnv()
-        OrphanRecorderSession.resolve(null, noRecorder, "call end check")
+        OrphanRecorderSession.resolve(null, noRecorder, SettleTrigger.CALL_END_CHECK)
         assertTrue(noRecorder.lines.single().contains("[call end check]") && noRecorder.lines.single().contains("no recorder"))
 
         val idle = FakeEnv()
-        OrphanRecorderSession.resolve(FakeRecorder(), idle, "rescue check")
+        OrphanRecorderSession.resolve(FakeRecorder(), idle, SettleTrigger.RESCUE_CHECK)
         assertTrue(idle.lines.single().contains("[rescue check]") && idle.lines.single().contains("not recording"))
 
         val owned = FakeEnv(owned = true)
-        OrphanRecorderSession.resolve(FakeRecorder().apply { start("x") }, owned, "phone call ended")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("x") }, owned, SettleTrigger.PHONE_CALL_ENDED)
         assertTrue(owned.lines.single().contains("[phone call ended]") && owned.lines.single().contains("owned"))
     }
 
@@ -670,7 +672,7 @@ class OrphanRecorderSessionTest {
         val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 600_000L).apply {
             stagingFile = File("c"); callEnded = call1Start + 300_000L; nowMs = call1Start + 300_000L + 125_000L
         }
-        OrphanRecorderSession.resolve(recorder, env, "rescue check")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.RESCUE_CHECK)
         assertEquals(listOf(125), env.ranOnMarks)
         assertTrue(env.lines.any { it.contains("file outlasts its call by 125 s") })
     }
@@ -681,7 +683,7 @@ class OrphanRecorderSessionTest {
         val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 600_000L).apply {
             stagingFile = File("c"); callEnded = call1Start + 300_000L; nowMs = call1Start + 300_000L + 20_000L
         }
-        OrphanRecorderSession.resolve(recorder, env, "phone call ended")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
         assertEquals(listOf(0), env.ranOnMarks)
     }
 
@@ -689,7 +691,7 @@ class OrphanRecorderSessionTest {
     fun `the app-call flag travels with the stop mark`() {
         val recorder = FakeRecorder().apply { start("c") }
         val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 600_000L).apply { stagingFile = File("c"); appCall = true }
-        OrphanRecorderSession.resolve(recorder, env, "rescue check")
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.RESCUE_CHECK)
         assertEquals(listOf(true), env.appCallMarks)
     }
 
@@ -703,9 +705,23 @@ class OrphanRecorderSessionTest {
     }
 
     @Test
+    fun `no line is built or written while the settle lock is held, and the lines keep their order`() {
+        val recorder = FakeRecorder().apply { start("call1") }
+        val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 1).apply { stagingFile = File("/staging/call1.ogg") }
+
+        OrphanRecorderSession.resolve(recorder, env, SettleTrigger.PHONE_CALL_ENDED)
+
+        assertFalse("a line was written inside the lock", env.wroteUnderLock)
+        val stopping = env.lines.indexOfFirst { it.contains("stopping it") }
+        val stopped = env.lines.indexOfFirst { it.contains("stopped; its file goes") }
+        val queued = env.lines.indexOfFirst { it.contains("instant rescue queued") }
+        assertTrue(env.lines.toString(), stopping in 0 until stopped && stopped < queued)
+    }
+
+    @Test
     fun `the call-end check lines say when it was scheduled and how late it ran`() {
-        assertEquals("orphan check scheduled for +3 s", OrphanRecorderSession.scheduledLine(3_000))
-        assertEquals("orphan check running (late by 61000 ms)", OrphanRecorderSession.runningLine(61_000))
+        assertEquals("orphan check scheduled for +3 s", OrphanRecorderSession.scheduledLine(3_000).render())
+        assertEquals("orphan check running (late by 61000 ms)", OrphanRecorderSession.runningLine(61_000).render())
     }
 
     @Test
@@ -714,7 +730,7 @@ class OrphanRecorderSessionTest {
             callEnded = call1Start + 300_000L; selfStopAt = call1Start + 300_000L + 41_000L
             finalised = OrphanRecorderSession.DaemonFinalised(File("c"), lastWriteAt = call1Start + 300_000L + 40_000L, startedAt = call1Start)
         }
-        OrphanRecorderSession.resolve(FakeRecorder(), env, "rescue check")
+        OrphanRecorderSession.resolve(FakeRecorder(), env, SettleTrigger.RESCUE_CHECK)
         assertEquals(listOf(File("c") to true), env.marks)
         assertEquals(listOf(40), env.ranOnMarks)
         assertEquals(listOf(File("c")), env.rescuedNow)
@@ -726,14 +742,14 @@ class OrphanRecorderSessionTest {
             callEnded = call1Start + 1L; laterCall = true; selfStopAt = call1Start + 20L
             finalised = OrphanRecorderSession.DaemonFinalised(File("c"), call1Start + 10L, call1Start)
         }
-        OrphanRecorderSession.resolve(FakeRecorder(), later, "rescue check")
+        OrphanRecorderSession.resolve(FakeRecorder(), later, SettleTrigger.RESCUE_CHECK)
         assertEquals(listOf(File("c") to false), later.marks)
 
         val inCall = FakeEnv(inCall = true).apply {
             callEnded = call1Start + 1L; selfStopAt = call1Start + 20L
             finalised = OrphanRecorderSession.DaemonFinalised(File("c"), call1Start + 10L, call1Start)
         }
-        OrphanRecorderSession.resolve(FakeRecorder(), inCall, "rescue check")
+        OrphanRecorderSession.resolve(FakeRecorder(), inCall, SettleTrigger.RESCUE_CHECK)
         assertTrue(inCall.marks.isEmpty())
     }
 
@@ -743,8 +759,8 @@ class OrphanRecorderSessionTest {
             callEnded = call1Start + 1L; selfStopAt = null
             finalised = OrphanRecorderSession.DaemonFinalised(File("nosig"), call1Start + 10L, call1Start)
         }
-        OrphanRecorderSession.resolve(FakeRecorder(), env, "rescue check")
-        OrphanRecorderSession.resolve(FakeRecorder(), env, "rescue check")
+        OrphanRecorderSession.resolve(FakeRecorder(), env, SettleTrigger.RESCUE_CHECK)
+        OrphanRecorderSession.resolve(FakeRecorder(), env, SettleTrigger.RESCUE_CHECK)
         assertTrue(env.marks.isEmpty())
         assertEquals("the not-shown line comes once per file", 1, env.lines.count { it.contains("not a recording the daemon finished") })
     }
@@ -755,7 +771,7 @@ class OrphanRecorderSessionTest {
             callEnded = call1Start + 1L; selfStopAt = call1Start + 20L
             finalised = OrphanRecorderSession.DaemonFinalised(File("own"), call1Start + 10L, call1Start)
         }
-        OrphanRecorderSession.resolve(FakeRecorder(), env, "phone call ended")
+        OrphanRecorderSession.resolve(FakeRecorder(), env, SettleTrigger.PHONE_CALL_ENDED)
         assertTrue(env.marks.isEmpty())
         assertTrue(env.rescuedNow.isEmpty())
         assertTrue(env.lines.any { it.contains("still owned here") })

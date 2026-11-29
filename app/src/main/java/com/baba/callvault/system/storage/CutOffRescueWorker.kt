@@ -660,8 +660,8 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         }
 
         /** The orphan-check trigger a run uses: the short safety net's own name, else the ordinary rescue's. */
-        internal fun settleTrigger(callEndCheck: Boolean): String =
-            if (callEndCheck) OrphanRecorderSession.TRIGGER_CALL_END_CHECK else "rescue check"
+        internal fun settleTrigger(callEndCheck: Boolean): com.baba.callvault.services.recording.SettleTrigger =
+            if (callEndCheck) com.baba.callvault.services.recording.SettleTrigger.CALL_END_CHECK else com.baba.callvault.services.recording.SettleTrigger.RESCUE_CHECK
 
         /** How long after a phone call ends the safety net runs, should the in-process 3 s check never have run (frozen app). */
         internal const val CALL_END_CHECK_DELAY_MS = 20_000L
