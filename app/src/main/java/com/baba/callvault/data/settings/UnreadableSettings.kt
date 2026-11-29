@@ -1,0 +1,80 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.data.settings
+
+import org.json.JSONArray
+
+/**
+ * What a getter returns when the stored value is not in the type the getter reads (G09-A, design §3.3-3.4, BabApps N2-022).
+ *
+ * `SharedPreferences.getInt` and friends THROW on a value of another type, and a 2.5.1 settings import could store any type.
+ * A throw on the call path (`auto_record_incoming` stored as an Int) stops recording. So a getter that meets the wrong type
+ * asks here instead:
+ *  1. an UNAMBIGUOUS reading, for keys that do not delete: the strings "true" / "false" as a boolean, a numeric string or a
+ *     number of the other width as a number (only when it passes the key's schema rule), a JSON-array string as a set;
+ *  2. otherwise the value that keeps MORE: recording switches ON, skip switches OFF, every deleting setting OFF.
+ * A deleting setting is never converted: a stored 45 under `retention_local_days` as a Long could be anything.
+ * Pure: reads only what it is handed (the in-memory preferences map), takes no lock, writes no log line.
+ */
+object UnreadableSettings {
+
+    /** Switches that record: an unreadable value must not stop a call being recorded. */
+    private val RECORD_SCOPE_ON = setOf(
+        "carrier_recording_enabled", "auto_record_incoming", "auto_record_outgoing", "voip_recording_enabled", "voip_auto_start",
+    )
+
+    /** Switches that skip, delete or record less when on: an unreadable value keeps them off. */
+    private val KEEP_MORE_OFF = setOf(
+        "record_from_answer", "ignore_anonymous_incoming", "ignore_cross_country_incoming", "ignore_cross_country_outgoing",
+        DeletingSettings.RETENTION_LINKED,
+    )
+
+    fun bool(key: String, raw: Any?, default: Boolean): Boolean {
+        if (key !in DeletingSettings.KEYS) {
+            if (raw == "true") return true
+            if (raw == "false") return false
+        }
+        return when (key) {
+            in RECORD_SCOPE_ON -> true
+            in KEEP_MORE_OFF -> false
+            else -> default
+        }
+    }
+
+    fun int(key: String, raw: Any?, default: Int): Int {
+        if (key in DeletingSettings.KEYS) return 0
+        val number = when (raw) {
+            is Long -> raw.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+            is String -> raw.toIntOrNull()
+            else -> null
+        }
+        return if (number != null && SettingsSchema.RULES[key]?.accepts?.invoke(number) == true) number else default
+    }
+
+    fun long(key: String, raw: Any?, default: Long): Long {
+        if (key in DeletingSettings.KEYS) return 0L
+        val number = when (raw) {
+            is Int -> raw.toLong()
+            is String -> raw.toLongOrNull()
+            else -> null
+        }
+        return if (number != null && SettingsSchema.RULES[key]?.accepts?.invoke(number) == true) number else default
+    }
+
+    /** A string setting stored as another type: its default (an enum key falls back to its own default in its reader). */
+    fun string(@Suppress("UNUSED_PARAMETER") key: String, @Suppress("UNUSED_PARAMETER") raw: Any?, default: String?): String? = default
+
+    fun set(key: String, raw: Any?, default: Set<String>): Set<String> {
+        val text = raw as? String ?: return default
+        val parsed = runCatching {
+            val array = JSONArray(text)
+            (0 until array.length()).map { array.get(it) as? String ?: return default }.toSet()
+        }.getOrNull() ?: return default
+        return if (SettingsSchema.RULES[key]?.accepts?.invoke(parsed) == true) parsed else default
+    }
+}

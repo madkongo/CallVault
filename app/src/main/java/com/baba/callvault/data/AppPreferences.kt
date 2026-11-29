@@ -30,6 +30,7 @@ import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.data.settings.SettingsImportPlan
+import com.baba.callvault.data.settings.UnreadableSettings
 import com.baba.callvault.utils.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -694,19 +695,27 @@ class AppPreferences(context: Context) {
 
     // -------- Helpers to simplify reading/writing
 
-    private fun getBoolean(key: Key, default: Boolean = false) = prefs.getBoolean(key.id, default)
+    // The getters meet a value of another type when an old or foreign settings import stored one (2.5.1 wrote whatever a file
+    // declared): SharedPreferences throws on that, and a throw on the call path stops recording. So each getter asks
+    // UnreadableSettings for the unambiguous reading or the value that keeps more (G09-A, design §3.3). No I/O, no log line.
+    private fun getBoolean(key: Key, default: Boolean = false) =
+        try { prefs.getBoolean(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.bool(key.id, prefs.all[key.id], default) }
     private fun setBoolean(key: Key, value: Boolean) = prefs.edit { putBoolean(key.id, value) }
 
-    private fun getString(key: Key, default: String? = null) = prefs.getString(key.id, default)
+    private fun getString(key: Key, default: String? = null) =
+        try { prefs.getString(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.string(key.id, prefs.all[key.id], default) }
     private fun setString(key: Key, value: String?) = prefs.edit { putString(key.id, value) }
 
-    private fun getInt(key: Key, default: Int = 0) = prefs.getInt(key.id, default)
+    private fun getInt(key: Key, default: Int = 0) =
+        try { prefs.getInt(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.int(key.id, prefs.all[key.id], default) }
     private fun setInt(key: Key, value: Int) = prefs.edit { putInt(key.id, value) }
 
-    private fun getLong(key: Key, default: Long = 0L) = prefs.getLong(key.id, default)
+    private fun getLong(key: Key, default: Long = 0L) =
+        try { prefs.getLong(key.id, default) } catch (_: ClassCastException) { UnreadableSettings.long(key.id, prefs.all[key.id], default) }
     private fun setLong(key: Key, value: Long) = prefs.edit { putLong(key.id, value) }
 
-    private fun getStringSet(key: Key, default: Set<String> = emptySet()) = prefs.getStringSet(key.id, default)?.toSet().orEmpty()
+    private fun getStringSet(key: Key, default: Set<String> = emptySet()): Set<String> =
+        try { prefs.getStringSet(key.id, default)?.toSet().orEmpty() } catch (_: ClassCastException) { UnreadableSettings.set(key.id, prefs.all[key.id], default) }
     private fun setStringSet(key: Key, value: Set<String>) = prefs.edit { putStringSet(key.id, value) }
 
     // ==========================================
