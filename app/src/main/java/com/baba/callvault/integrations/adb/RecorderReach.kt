@@ -9,8 +9,10 @@
 package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * "Can our recorder be reached now?" (design W1-G04 §2, CH07). Reachable = a recorder binder is held ([RecorderConnection.isConnected])
@@ -35,18 +37,17 @@ object RecorderReach {
     @Volatile internal var pinger: (android.os.IBinder) -> Boolean = { it.pingBinder() }
 
     /** Blocking for at most [PING_CAP_MS]: off the main thread. [log] gets every failed ping (the callers pass the always-on log). */
-    @LegacyAlwaysOnLine
-    fun ping(log: (String) -> Unit = {}): Ping {
+    fun ping(log: (SafeLine) -> Unit = {}): Ping {
         // No binder is a fact, not a failed ping: the caller's own line says it (no line per look while the recorder is down).
         val binder = RecorderConnection.service?.asBinder() ?: return Ping.NO_BINDER
-        val result: Ping = when (val r = BoundedCall.run(BoundedName.RECORDER_PING, PING_CAP_MS) { pinger(binder) }) {
+        val result: Ping = when (val r = BoundedCall.run(BoundedName.RECORDER_PING, PING_CAP_MS, log) { pinger(binder) }) {
             is BoundedResult.Done -> if (r.value) Ping.ALIVE else Ping.DEAD
             BoundedResult.TimedOut -> Ping.TIMED_OUT
             BoundedResult.Busy -> Ping.BUSY
             is BoundedResult.Threw, BoundedResult.NoValue -> Ping.FAILED
         }
         val boundMs: Long = PING_CAP_MS
-        if (!result.alive) log(if (result == Ping.TIMED_OUT) "recorder ping: ${result.name} (no answer within $boundMs ms)" else "recorder ping: ${result.name}")
+        if (!result.alive) log(if (result == Ping.TIMED_OUT) SafeLine.of(MiscLines.RR_PING_BOUND, Arg.code(result), Arg.ms(boundMs)) else SafeLine.of(MiscLines.RR_PING, Arg.code(result)))
         return result
     }
 

@@ -170,7 +170,7 @@ class NearCaptureTest {
         assertSame(rec, slot.current)
         assertEquals(0, swaps)
         assertEquals(1, live.get())
-        assertTrue(lines.any { it.contains("failed to start") && it.contains("start refused") })
+        assertTrue(lines.any { it.contains("failed to start") && it.contains("IllegalStateException") && !it.contains("start refused") })
     }
 
     @Test

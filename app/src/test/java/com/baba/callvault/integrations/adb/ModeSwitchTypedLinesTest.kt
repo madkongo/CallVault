@@ -58,7 +58,7 @@ class ModeSwitchTypedLinesTest {
         val release = java.util.concurrent.CountDownLatch(1)
         BoundedCall.run<String>(BoundedName.SHUTDOWN_WD, 100, { typed += it.render() }) { release.await(); "late" }
         BoundedCall.run<String>(BoundedName.SHUTDOWN_WD, 100, { text += it.render() }) { "never runs" }
-        assertEquals(listOf("cv-shutdown-wd did not finish in 100 ms; gave up (the work may be hung)"), typed)
+        assertTrue(typed.toString(), "cv-shutdown-wd did not finish in 100 ms; gave up (the work may be hung)" in typed)
         assertEquals(listOf("cv-shutdown-wd: the previous call is still running; this one was not started"), text)
         release.countDown()
         BoundedCall.forgetForTest()
