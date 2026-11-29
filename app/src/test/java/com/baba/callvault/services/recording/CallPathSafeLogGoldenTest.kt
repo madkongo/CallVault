@@ -142,7 +142,7 @@ class CallPathSafeLogGoldenTest {
         assertEquals("carrier waiting recording under the minimum duration (900 ms); discarded",
             SafeLine.of(DecisionLines.PHONE_WAITING_UNDER_MINIMUM, Arg.code(ProbePath.carrier), Arg.ms(900)).render())
         assertEquals("VoIP waiting recording under the minimum duration (900 ms); discarded",
-            SafeLine.of(DecisionLines.PHONE_WAITING_UNDER_MINIMUM, Arg.code(ProbePath.of("VoIP")), Arg.ms(900)).render())
+            SafeLine.of(DecisionLines.PHONE_WAITING_UNDER_MINIMUM, Arg.code(ProbePath.VoIP), Arg.ms(900)).render())
     }
 
     @Test

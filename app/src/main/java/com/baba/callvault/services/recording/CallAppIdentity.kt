@@ -9,6 +9,10 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.CallCandidatesAnswer.State
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /**
  * Which app an app call belongs to, decided from every source the recorder read (G03-A, BabApps #450 and #433, §2.2).
@@ -55,16 +59,18 @@ internal object CallAppIdentity {
         val summary: String,
         /** An excluded app owned the call voice (CONFIRMED) but the mode was unreadable, so the skip was blocked (A1-2). */
         val modeBlockedPkg: String? = null,
+        /** [summary] as a typed line (#484 R2): the packages are [Arg.pkg], the uids [Arg.uid], every other word a template. Null for a hand-built verdict. */
+        val summaryLine: SafeLine? = null,
     ) {
         val isSkipCandidate: Boolean get() = skipCandidate != null
     }
 
     /** No read at all (no recorder, a timeout, a start without a read): recorded, unnamed, never a skip. */
-    val UNKNOWN_VERDICT: Verdict = Verdict(Identity(Kind.UNKNOWN, null, "no read"), null, false, true, "no read -> UNKNOWN")
+    val UNKNOWN_VERDICT: Verdict = Verdict(Identity(Kind.UNKNOWN, null, "no read"), null, false, true, "no read -> UNKNOWN", summaryLine = SafeLine.of(VoipLines.ID_NO_READ))
 
     fun decide(c: CallCandidatesAnswer.Parsed, appFor: (Int) -> UidApp, excluded: Set<String>): Verdict {
         if (c.unknown) {
-            return Verdict(Identity(Kind.UNKNOWN, null, "old recorder or no answer"), null, false, true, "old recorder -> UNKNOWN")
+            return Verdict(Identity(Kind.UNKNOWN, null, "old recorder or no answer"), null, false, true, "old recorder -> UNKNOWN", summaryLine = SafeLine.of(VoipLines.ID_OLD_RECORDER))
         }
         val known = HashMap<Int, App?>()
         fun app(uid: Int): App? = known.getOrPut(uid) {
@@ -109,7 +115,73 @@ internal object CallAppIdentity {
         val summary = "cap=${capText(c, capApps)} play=${appsText(c.playState, players)} mode=${modeText(c, modeApp)} " +
             "tel=${telText(c)} -> ${identity.kind}${identity.why?.let { "($it)" } ?: ""}"
         val modeBlocked = confirmedPkg?.takeIf { it in excluded && !modeAllowsSkip }
-        return Verdict(identity, skip, nonExcluded, c.capState == State.UNREAD, summary, modeBlocked)
+        val line = summaryLine(c, capApps, players, modeApp, identity)
+        return Verdict(identity, skip, nonExcluded, c.capState == State.UNREAD, summary, modeBlocked, line)
+    }
+
+    private fun stateWord(state: State): Arg = Arg.line(
+        SafeLine.of(
+            when (state) {
+                State.READ -> VoipLines.ID_STATE_READ
+                State.EMPTY -> VoipLines.ID_STATE_EMPTY
+                State.UNREAD -> VoipLines.ID_STATE_UNREAD
+                State.NOT_READ -> VoipLines.ID_STATE_NOT_READ
+            },
+        ),
+    )
+
+    private fun pkgOrQuestion(pkg: String?): Arg = if (pkg != null) Arg.pkg(pkg) else Arg.line(SafeLine.of(VoipLines.ID_UNKNOWN_PKG))
+
+    private fun bracketed(items: List<Arg>): Arg = Arg.line(SafeLine.of(VoipLines.ID_LIST, Arg.list(items, ListSep.COMMA)))
+
+    /** The recorder's short capture-source name (a closed table of its own, or `S<n>`), as words. */
+    private fun sourceWord(source: String): Arg = Arg.line(
+        when (source) {
+            "VC" -> SafeLine.of(VoipLines.ID_SRC_VC)
+            "MIC" -> SafeLine.of(VoipLines.ID_SRC_MIC)
+            "DEFAULT" -> SafeLine.of(VoipLines.ID_SRC_DEFAULT)
+            "CAMCORDER" -> SafeLine.of(VoipLines.ID_SRC_CAMCORDER)
+            "UNPROCESSED" -> SafeLine.of(VoipLines.ID_SRC_UNPROCESSED)
+            "PERFORMANCE" -> SafeLine.of(VoipLines.ID_SRC_PERFORMANCE)
+            "RECOGNITION" -> SafeLine.of(VoipLines.ID_SRC_RECOGNITION)
+            "SUBMIX" -> SafeLine.of(VoipLines.ID_SRC_SUBMIX)
+            "ECHO_REFERENCE" -> SafeLine.of(VoipLines.ID_SRC_ECHO_REFERENCE)
+            "HOTWORD" -> SafeLine.of(VoipLines.ID_SRC_HOTWORD)
+            else -> source.removePrefix("S").toIntOrNull()?.let { SafeLine.of(VoipLines.ID_SRC_OTHER, Arg.status(it)) }
+                ?: SafeLine.of(VoipLines.ID_SRC_SKELETON, Arg.skeleton(source))
+        },
+    )
+
+    private fun summaryLine(
+        c: CallCandidatesAnswer.Parsed,
+        caps: List<Pair<App, CallCandidatesAnswer.Cap>>,
+        players: List<App>,
+        mode: App?,
+        identity: Identity,
+    ): SafeLine {
+        fun app(a: App) = SafeLine.of(VoipLines.ID_APP, Arg.uid(a.uid), pkgOrQuestion(a.pkg))
+        val cap = if (c.capState == State.READ) {
+            if (caps.isEmpty()) Arg.line(SafeLine.of(VoipLines.ID_STATE_EMPTY))
+            else bracketed(caps.map { (a, x) -> Arg.line(SafeLine.of(VoipLines.ID_CAP, Arg.uid(a.uid), pkgOrQuestion(a.pkg), sourceWord(x.source))) })
+        } else stateWord(c.capState)
+        val play = if (c.playState == State.READ) {
+            if (players.isEmpty()) Arg.line(SafeLine.of(VoipLines.ID_STATE_EMPTY)) else bracketed(players.map { Arg.line(app(it)) })
+        } else stateWord(c.playState)
+        val modeArg = if (c.modeState == State.READ && mode != null) bracketed(listOf(Arg.line(app(mode)))) else stateWord(c.modeState)
+        val tel = if (c.telState == State.READ) Arg.list(c.telPackages.map { Arg.pkg(it) }, ListSep.COMMA_TIGHT) else stateWord(c.telState)
+        val why = identity.why?.let { w ->
+            Arg.line(SafeLine.of(VoipLines.ID_WHY, Arg.line(whyWord(w))))
+        } ?: Arg.line(SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.WORD_EMPTY))
+        return SafeLine.of(VoipLines.ID_SUMMARY, cap, play, modeArg, tel, Arg.code(identity.kind), why)
+    }
+
+    /** The identity's reasons are this file's own fixed words. */
+    private fun whyWord(why: String): SafeLine = when (why) {
+        "cap" -> SafeLine.of(VoipLines.ID_WHY_CAP)
+        "play" -> SafeLine.of(VoipLines.ID_WHY_PLAY)
+        "mode" -> SafeLine.of(VoipLines.ID_WHY_MODE)
+        "tel" -> SafeLine.of(VoipLines.ID_WHY_TEL)
+        else -> SafeLine.of(VoipLines.ID_SRC_SKELETON, Arg.skeleton(why))
     }
 
     private fun capText(c: CallCandidatesAnswer.Parsed, caps: List<Pair<App, CallCandidatesAnswer.Cap>>): String = when (c.capState) {

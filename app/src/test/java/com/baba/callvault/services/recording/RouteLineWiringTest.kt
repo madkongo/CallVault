@@ -119,7 +119,7 @@ class RouteLineWiringTest {
         // The coordinator's end needs a live app-call episode; the line is pinned in its body instead, after the one read it uses.
         val body = com.baba.callvault.system.storage.G16dSource.body("services/recording/VoipRecordingCoordinator.kt", "private fun endRecording(")
         val read = body.indexOf("RecorderDiagnostics.read(")
-        val line = body.indexOf("\"capture route: asked=VoIP (daemon startVoipRecording) actual=\${RouteRead.of(diagnostics)} (from the recorder's own line)\"")
+        val line = body.indexOf("VoipLines.CO_ROUTE, RouteRead.arg(diagnostics)")
         assertTrue("the read", read >= 0)
         assertTrue("the route line, after the read", line > read)
         assertEquals("not reported (older recorder or app-call mix)", RouteRead.of(""))

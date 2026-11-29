@@ -292,7 +292,8 @@ internal class VoipCaptureSession(
             runCatching { captureLoop(pump) }
                 .onFailure {
                     AppLogger.w(TAG, "VoIP capture loop ended: ${it.message}")
-                    reportFault(CaptureFaultLines.threadFailed("VoIP capture loop", it.message))
+                    // The class and place only (a message holds paths and names); the debug log above keeps the message.
+                    reportFault(CaptureFaultLines.threadFailed("VoIP capture loop", com.baba.callvault.utils.safelog.FailureText.describe(it)))
                 }
             // The file is finished on this thread (BabApps #432, §2d): EOS and its drain (bounded), codec and muxer stop
             // (the trailer) and release, then the descriptor. stop() never touches them under a live writer.

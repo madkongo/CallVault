@@ -66,7 +66,7 @@ class AppCallMissWatchTest {
     private fun handOffNotProvenThenIdle(endMs: Long = 60_000L, arm: VoipArmState.Snapshot = idleArm) {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
         AppCallMissWatch.sample(token)   // one wait turn's read
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_STARTED))
         AppCallMissWatch.onPhoneIdle(context, endMs, arm)
     }
 
@@ -116,7 +116,7 @@ class AppCallMissWatchTest {
     @Test
     fun `branch 1 - the recorder took the call after the wait - the late take-over line, no notice`() {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_STARTED))
         VoipArmState.onArmed(4_500L)
         VoipArmState.onRecording(5_000L)
         VoipArmState.onCallOver()
@@ -136,7 +136,7 @@ class AppCallMissWatchTest {
     @Test
     fun `branch 3 - the recorder refused with its own notice - no second notice`() {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_STARTED))
         VoipArmState.onReceiverTold(4_000L)
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals(0, told)
@@ -155,14 +155,14 @@ class AppCallMissWatchTest {
     @Test
     fun `nothing is told at the end of the wait, only at the call's end`() {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_STARTED))
         assertEquals(0, told)
     }
 
     @Test
     fun `a proven hand-off leaves nothing to decide`() {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.Proven(400, "armed"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.Proven(400, AppCallHandOff.Proof.ARMED))
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals(0, told)
     }
@@ -178,7 +178,7 @@ class AppCallMissWatchTest {
     @Test
     fun `IDLE while the detector still holds the call waits for it to let go`() {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector is running but did not take the call"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         VoipArmState.onArmed(4_500L)
         AppCallMissWatch.onPhoneIdle(context, 60_000L, VoipArmState.snapshot())
         assertEquals("not decided while the detector holds the call", 0, told)
@@ -193,7 +193,7 @@ class AppCallMissWatchTest {
     fun `an old hand-off's end never touches a newer marker`() {
         val first = AppCallMissWatch.onHandOffStarted(context, 1_000L)
         AppCallMissWatch.onHandOffStarted(context, 1_000L)   // same millisecond: the tokens still tell them apart
-        AppCallMissWatch.onHandOffEnded(first, AppCallHandOff.Outcome.Proven(10, "armed"))
+        AppCallMissWatch.onHandOffEnded(first, AppCallHandOff.Outcome.Proven(10, AppCallHandOff.Proof.ARMED))
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals("the newer, unproven hand-off is still decided", 1, told)
     }
@@ -209,7 +209,7 @@ class AppCallMissWatchTest {
         now = 1_000L
         val token = AppCallMissWatch.onHandOffStarted(context, now)
         repeat(30) { AppCallMissWatch.sample(token); now += 100 }
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the keep-alive start was refused"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.KEEP_ALIVE_REFUSED))
         AppCallMissWatch.readEvidence = { after }
         for (t in 4_000L..60_000L step 1_000L) {
             now = t
@@ -244,7 +244,7 @@ class AppCallMissWatchTest {
         var every = 0L
         AppCallMissWatch.sampleEvery = { ms, task -> every = ms; repeating += task; { cancelled++ } }
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         assertEquals(AppCallMissWatch.EVIDENCE_EVERY_MS, every)
         assertEquals(1, repeating.size)
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
@@ -257,7 +257,7 @@ class AppCallMissWatchTest {
     fun `R2-L1 - a marker made when no call was known is never decided by a later call's IDLE`() {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)   // no phone state seen in this process
         AppCallMissWatch.sample(token)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         AppCallMissWatch.onPhoneNonIdle(context)   // a different call rings ...
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)   // ... and ends
         assertEquals(0, told)
@@ -269,7 +269,7 @@ class AppCallMissWatchTest {
         AppCallMissWatch.onPhoneNonIdle(context)
         AppCallMissWatch.onPhoneIdle(context, 5_000L, idleArm)   // the call ended before its START was handled
         val token = AppCallMissWatch.onHandOffStarted(context, 6_000L)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         assertTrue(log().contains("#469 call end: the call had already ended when the hand-off began"))
         AppCallMissWatch.onPhoneNonIdle(context)
         AppCallMissWatch.onPhoneIdle(context, 90_000L, idleArm)
@@ -282,7 +282,7 @@ class AppCallMissWatchTest {
         AppCallMissWatch.onPhoneNonIdle(context)   // a repeated OFFHOOK of the same call
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
         AppCallMissWatch.sample(token)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals(1, told)
     }
@@ -318,7 +318,7 @@ class AppCallMissWatchTest {
     fun `R3-L1 - the repeating read stops at its cap, with a line, and the hole is told`() {
         val token = AppCallMissWatch.onHandOffStarted(context, now)
         AppCallMissWatch.sample(token)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         now += AppCallMissWatch.MAX_SAMPLING_MS + 1
         repeating.forEach(Runnable::run)
         assertEquals("cancelled at the cap", 1, cancelled)
@@ -330,7 +330,7 @@ class AppCallMissWatchTest {
         val token = AppCallMissWatch.onHandOffStarted(context, now)
         VoipArmState.onArmed(now)   // the detector holds the call at IDLE: the decision waits for it
         AppCallMissWatch.onPhoneIdle(context, now + 5_000L, VoipArmState.snapshot())
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING))
         assertEquals("no read after the call's end", 0, repeating.size)
     }
 }

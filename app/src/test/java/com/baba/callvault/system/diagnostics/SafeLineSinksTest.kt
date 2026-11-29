@@ -95,7 +95,7 @@ class SafeLineSinksTest {
     @Test
     fun `timedProbe with a SafeLine writes the two probe lines the String form wrote, and never the person's name`() {
         val name = "20260101_120000.000+0200_in_Dana Cohen.ogg"
-        CallEndLog.timedProbe(app, "carrier", name) { 5L }
+        CallEndLog.timedProbe(app, Arg.code(ProbePathSample.carrier), name) { 5L }
         CallEndLog.timedProbe(app, Arg.code(ProbePathSample.carrier), name) { 5L }
         val lines = bodies(shared)
         assertEquals(4, lines.size)

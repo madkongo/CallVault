@@ -9,6 +9,9 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.ChannelFieldsMissing
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.reflect.KClass
 
@@ -64,6 +67,11 @@ internal object ReportedFailureClasses {
 
     /** One more unknown class was read from a route line; returns how many have been seen in this process. */
     fun noteUnknown(): Int = unknownSeen.incrementAndGet()
+
+    /** [reported] as a class argument; a name the table lacks reads `unrecognised`, with a count (no class is loaded by name). */
+    fun arg(reported: String): Arg =
+        resolve(reported)?.let { Arg.cls(it) }
+            ?: Arg.line(SafeLine.of(CallLines.ROUTE_UNKNOWN_CLASS, Arg.count(noteUnknown())))
 
     internal fun resetForTest() = unknownSeen.set(0)
 }

@@ -49,7 +49,12 @@ import com.baba.callvault.server.MicYield
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.VoipCallFacts
 import com.baba.callvault.data.recordings.RecordingDirection
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.RecorderLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 import kotlinx.coroutines.isActive
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -70,6 +75,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DeviceInfo
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.diagnostics.ProbePath
 import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.system.storage.MinDurationPolicy
 import com.baba.callvault.system.interop.MetadataSidecar
@@ -196,6 +202,9 @@ object VoipRecordingCoordinator {
     /** True while an orphan check for a start runs off the main thread; a repeat start signal waits for it. */
     @Volatile private var orphanCheckInFlight = false
 
+    /** The typed start failure the recorder sent with this call's capture health (a trusted recorder only); null otherwise. */
+    @Volatile private var startFailureLine: SafeLine? = null
+
     /** Counts call ends, so a start continued after an orphan check knows whether its call already ended. */
     @Volatile private var callEnds = 0
 
@@ -221,13 +230,16 @@ object VoipRecordingCoordinator {
         val app = context.applicationContext
         val t0 = android.os.SystemClock.elapsedRealtime()
         Thread {
-            val outcome = runCatching { OrphanRecorderSession.resolve(app, "app call start") }
+            val outcome = runCatching { OrphanRecorderSession.resolve(app, OrphanRecorderSession.AppCallTrigger.START) }
                 .onFailure { AppLogger.e(TAG, "Orphan check at an app-call start failed: ${it.message}", it) }
                 .getOrNull()
             val verdict = outcome?.let { OrphanSessionPolicy.forStart(it.action, it.stillRecording) }
                 ?: OrphanSessionPolicy.StartVerdict.FAIL_BUSY
             val tookMs = android.os.SystemClock.elapsedRealtime() - t0
-            CallEndLog.record(app, "app call start: recorder session check ${outcome?.action} -> $verdict in ${tookMs}ms")
+            kotlin.run {
+                val line: SafeLine = SafeLine.of(VoipLines.CO_SESSION_CHECK, outcome?.let { Arg.code(it.action) } ?: Arg.line(SafeLine.of(CallLines.WORD_NULL)), Arg.code(verdict), Arg.ms(tookMs))
+                CallEndLog.record(app, line)
+            }
             mainHandler.post {
                 orphanCheckInFlight = false
                 when {
@@ -236,15 +248,15 @@ object VoipRecordingCoordinator {
                         logOutcome(app, VoipOutcome.Reason.ENDED_DURING_START_CHECK)
                     }
                     verdict == OrphanSessionPolicy.StartVerdict.ADOPT -> {
-                        CallEndLog.record(app, "app call start: the recorder is already recording this call for the process the phone killed; keeping that recording")
+                        CallEndLog.record(app, SafeLine.of(VoipLines.CO_ADOPT_KEEP))
                         AppLogger.i(TAG, "Not starting a second recording: the recorder is already recording this app call for the killed CallVault")
                     }
                     else -> {
                         if (verdict != OrphanSessionPolicy.StartVerdict.START) {
-                            CallEndLog.record(app, "app call start: recorder still busy ($verdict); the start will be refused and reported")
+                            CallEndLog.record(app, SafeLine.of(VoipLines.CO_STILL_BUSY, Arg.code(verdict)))
                         }
                         // FAIL_BUSY continues too: the recorder refuses it and the existing missed-app-call notice says so.
-                        runCatching { onCallStarted(app, manual, viaNormalMode, orphanSettled = true, callDetectedAt = detectedAt, start = start) }
+                        runCatching { onCallStartedThenLog(app, manual, viaNormalMode, orphanSettled = true, callDetectedAt = detectedAt, start = start) }
                             .onFailure { AppLogger.w(TAG, "VoIP start after the orphan check failed: ${it.message}") }
                     }
                 }
@@ -278,6 +290,31 @@ object VoipRecordingCoordinator {
     }
 
     /**
+     * [onCallStarted], then the recorder start's own words it collected under the lock are typed and logged (review M2: no parsing or
+     * formatting work inside the start lock).
+     */
+    internal fun onCallStartedThenLog(
+        context: Context,
+        manual: Boolean = false,
+        viaNormalMode: Boolean = false,
+        orphanSettled: Boolean = false,
+        callDetectedAt: Long? = null,
+        start: StartRequest? = null,
+    ): StartResult {
+        try {
+            return onCallStarted(context, manual, viaNormalMode, orphanSettled, callDetectedAt, start)
+        } finally {
+            val words = synchronized(recorderWordsLock) { recorderWords.toList().also { recorderWords.clear() } }
+            words.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, RecorderStartText.startWords(it))) }
+        }
+    }
+
+    private val recorderWordsLock = Any()
+
+    /** The recorder start's own words, kept as written under the start lock and typed after it. */
+    private val recorderWords = ArrayList<String>(2)
+
+    /**
      * Opens the capture for an app call whose start was decided on the start worker (G03-A, BabApps #255 / #450): the
      * identity read, the skip confirmation and "Ask me" all ran before this, off the main thread and outside this lock.
      * Nothing here reads the call's identity, its caller or the ignore list; it checks under the lock that the episode is
@@ -300,7 +337,7 @@ object VoipRecordingCoordinator {
         if (orphanCheckInFlight) return StartResult.NOT_STARTED
         // M2: the read ran outside this lock; the call may have ended meanwhile. Checked here, under the lock, before acting.
         if (start != null && (callEnds != start.endsAtPost || !start.isLive())) {
-            CallEndLog.record(context, "app call start #${start.episode} (${start.trigger}): the call ended while its start was decided; not starting")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_ENDED_WHILE_DECIDED, Arg.seq(start.episode), startTriggerArg(start.trigger)))
             logOutcome(context, VoipOutcome.Reason.ENDED_BEFORE_START)
             return StartResult.NOT_STARTED
         }
@@ -313,13 +350,13 @@ object VoipRecordingCoordinator {
         if (!recordingState.isRecordingAllowed) {
             AppLogger.i(TAG, "Master recording switch is $recordingState — not recording this VoIP call.")
             logOutcome(context, VoipOutcome.Reason.MASTER_SWITCH_OFF)
-            notReadyMiss.clear("the master recording switch is off", notReadyEnv)
+            notReadyMiss.clear(VoipNotReadyMiss.ClearReason.MASTER_SWITCH_OFF, notReadyEnv)
             return StartResult.NOT_STARTED
         }
         if (!prefs.isVoipRecordingEnabled()) {
             // Always on (G12-A1, design §2.3): this refusal used to leave nothing.
             logOutcome(context, VoipOutcome.Reason.VOIP_SWITCHED_OFF)
-            notReadyMiss.clear("app-call recording is switched off", notReadyEnv)
+            notReadyMiss.clear(VoipNotReadyMiss.ClearReason.VOIP_SWITCHED_OFF, notReadyEnv)
             return StartResult.NOT_STARTED
         }
 
@@ -332,7 +369,7 @@ object VoipRecordingCoordinator {
             VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: this miss is reported by its own check at the end
             AppLogger.w(TAG, "VoIP call detected but the daemon is not connected — not recording; a miss is decided at the call's end")
             logOutcome(context, VoipOutcome.Reason.RECORDER_NOT_CONNECTED)
-            CallEndLog.record(context, "app call start: the recorder is not connected; whether the call went unrecorded is decided when it ends")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_NOT_CONNECTED))
             return StartResult.NOT_CONNECTED
         }
         // From here this start has a recorder: it records, or says itself why not (a refusal, no folder, a switched-off
@@ -341,7 +378,7 @@ object VoipRecordingCoordinator {
         // the call once at its end (one message per call).
         val reentry = start?.trigger == VoipStartEffects.TRIGGER_RECONNECT
         val ownNotice = start == null || start.trigger !in NO_NOTICE_TRIGGERS
-        if (!reentry) notReadyMiss.clear("a later start of this call found the recorder connected", notReadyEnv)
+        if (!reentry) notReadyMiss.clear(VoipNotReadyMiss.ClearReason.RECORDER_CONNECTED, notReadyEnv)
 
         // vivo only: turn its audioserver's verbose logging on BEFORE the call opens, so vivo writes its own
         // record-silencing decision for THIS call (voip_audio_log reads it at the end). Re-armed every call,
@@ -371,7 +408,7 @@ object VoipRecordingCoordinator {
         // that cannot take it either (its cap or the phone's space is reached) is the call refused, as before.
         if (!folderUsable && !WaitingRecordings.canAccept(context)) {
             // User-owned and permanent until they fix it: every call goes the same way until then.
-            if (reentry) notReadyMiss.clear("its start reports the missing folder itself", notReadyEnv)
+            if (reentry) notReadyMiss.clear(VoipNotReadyMiss.ClearReason.MISSING_FOLDER_REPORTED, notReadyEnv)
             reportMissedIfReal(context, R.string.voip_missed_no_folder, Prerequisite.RECORDING_FOLDER)
             AppLogger.e(TAG, "VoIP call detected but the recording folder is missing/unwritable")
             logOutcome(context, VoipOutcome.Reason.NO_FOLDER)
@@ -390,7 +427,7 @@ object VoipRecordingCoordinator {
         if (!orphanSettled && DaemonSessionOwnership.isOwnedHere &&
             runCatching { service.isRecording() }.getOrDefault(false)
         ) {
-            CallEndLog.record(context, "app call start: the recorder is busy with this app's own other recording; the start will be refused")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_BUSY_OWN_OTHER))
         }
 
         val fileName = buildFileName(codec, appLabel, caller)
@@ -405,7 +442,7 @@ object VoipRecordingCoordinator {
             },
         )
         if (saf == null) {
-            if (reentry) notReadyMiss.clear("its start reports the file it could not create itself", notReadyEnv)
+            if (reentry) notReadyMiss.clear(VoipNotReadyMiss.ClearReason.FILE_NOT_CREATED_REPORTED, notReadyEnv)
             reportMissedIfReal(context, R.string.voip_missed_no_folder, Prerequisite.RECORDING_FOLDER)
             AppLogger.e(TAG, "Could not create the VoIP output file")
             logOutcome(context, VoipOutcome.Reason.FILE_NOT_CREATED)
@@ -416,7 +453,7 @@ object VoipRecordingCoordinator {
         // writes is remembered across a kill, so a later check knows this session's start exactly.
         // Kotlin LOW: an abandoned retry (or a call that ended meanwhile) opens nothing; checked right before the binder start.
         if (start != null && (callEnds != start.endsAtPost || !start.isLive())) {
-            CallEndLog.record(context, "app call start #${start.episode} (${start.trigger}): no longer live just before the capture opened; not starting")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_NOT_LIVE_BEFORE_OPEN, Arg.seq(start.episode), startTriggerArg(start.trigger)))
             discardStarted(context, saf, VoipOutcome.Reason.ENDED_BEFORE_START, null, "the app call that ended before its capture opened")
             return StartResult.NOT_STARTED
         }
@@ -427,7 +464,8 @@ object VoipRecordingCoordinator {
         val started = runCatching {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
-                CallEndLog.record(context, "app call: $it")
+                // The recorder start's own words (journal off, the API level read): kept as they are and typed after the lock.
+                synchronized(recorderWordsLock) { recorderWords.add(it) }
             }
         }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)
 
@@ -440,8 +478,10 @@ object VoipRecordingCoordinator {
             if (com.baba.callvault.server.StartRefusals.isTooLateFor(readRecorderFact(service, com.baba.callvault.server.StartRefusals.REFUSAL_KEY), attempt)) {
                 CallEndLog.record(
                     context,
-                    "app call start #${start?.episode ?: 0} (${start?.trigger ?: "start"}): refused, the call's audio began before the capture policy was armed; " +
-                        "nothing recorded, never one side" + if (ownNotice) "" else " (no notice of its own)",
+                    SafeLine.of(
+                        VoipLines.CO_REFUSED_TOO_LATE, Arg.seq(start?.episode ?: 0), startTriggerArg(start?.trigger ?: VoipStartEffects.TRIGGER_START),
+                        Arg.line(SafeLine.of(if (ownNotice) CallLines.WORD_EMPTY else VoipLines.CO_NO_OWN_NOTICE)),
+                    ),
                 )
                 if (ownNotice) reportMissedIfReal(context, R.string.voip_missed_too_late, null)
                 discardStarted(context, saf, VoipOutcome.Reason.STARTED_TOO_LATE, null, "the too-late app call", app = callPackage)
@@ -459,7 +499,7 @@ object VoipRecordingCoordinator {
 
         recording = true
         VoipArmState.onRecording(android.os.SystemClock.elapsedRealtime())   // #469: the app-call recorder took the call
-        if (reentry) notReadyMiss.clear("the recorder-reconnect start recorded the call", notReadyEnv)
+        if (reentry) notReadyMiss.clear(VoipNotReadyMiss.ClearReason.RECONNECT_START_RECORDED, notReadyEnv)
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
         // Bounded (round 5). TIMEOUT MEANING (round 6, R5-3): no id; the end then reads its line by the "newer than last" rule and
         // still waits while it says UNFINALISED, so an unread id never switches the finish gate off.
@@ -473,11 +513,11 @@ object VoipRecordingCoordinator {
                 android.os.SystemClock.elapsedRealtime()
             }
         }.onFailure {
-            CallEndLog.record(context, "app call: no recorder death watch (could not read the recorder binder: ${CallEndLog.describe(it)}); a recorder death mid-call will not be told")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_NO_DEATH_WATCH_READ, Arg.failure(it)))
         }.getOrNull()?.also { w ->
             AppLogger.i(TAG, "Recorder death watch linked=${w.linked}")
-            w.linkFailure?.let {
-                CallEndLog.record(context, "app call: no recorder death watch (could not link to the recorder binder: $it); a recorder death mid-call will not be told")
+            w.linkError?.let {
+                CallEndLog.record(context, SafeLine.of(VoipLines.CO_NO_DEATH_WATCH_LINK, Arg.failure(it)))
             }
         }
         startedViaNormalMode = viaNormalMode
@@ -510,10 +550,13 @@ object VoipRecordingCoordinator {
                 "VoIP (daemon startVoipRecording)",
                 runCatching { prefs.getPrivilegedMode().name }.getOrDefault("?"),
                 "voip", codec.cliKey,
-            )
+            ),
         )
         // C108: how long the work before the capture took (measured, so the change can be judged on real phones).
-        CallEndLog.record(context, VoipStartTiming.line(start?.readMs ?: 0L, start?.confirmMs ?: 0L))
+        kotlin.run {
+            val line: SafeLine = VoipStartTiming.safeLine(start?.readMs ?: 0L, start?.confirmMs ?: 0L)
+            CallEndLog.record(context, line)
+        }
         lateCaller = null
         lateCallerJob?.cancel()
         lateAppLabel = null
@@ -541,7 +584,7 @@ object VoipRecordingCoordinator {
         if (holdApplies) {
             answerHoldJob = holdUntilAnswered(context, callPackage!!)
         } else if (viaNormalMode && prefs.isRecordFromAnswerEnabled()) {
-            CallEndLog.record(context, "app call answer hold: not held: normal-mode call, no proven answer signal for this app; recording from the start")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_HOLD_NOT_HELD_NORMAL))
         }
         return StartResult.STARTED
     }
@@ -737,8 +780,7 @@ object VoipRecordingCoordinator {
                 VoipRingMemory.verdict(callPackage, android.os.SystemClock.elapsedRealtime()) == VoipRingMemory.Verdict.ANSWERED_RING
             override fun setHeld(hold: Boolean): Boolean = holdEncode(context, hold, owner)
             override fun recordingFromNow(): Boolean = announceRecordingFromNow(context, owner)
-            @LegacyAlwaysOnLine
-            override fun record(line: String) = CallEndLog.record(context, line)
+            override fun record(line: SafeLine) = CallEndLog.record(context, line)
             override fun debug(line: String) = AppLogger.i(TAG, line)
         }
         VoipAnswerHoldLoop(host, normalMode).run()
@@ -802,7 +844,7 @@ object VoipRecordingCoordinator {
                     val key = identityKey(read)
                     if (key != lastKey) {
                         lastKey = key
-                        CallEndLog.record(context, "app call identity #$episode job at ${elapsed / 1000} s: ${read.summary}")
+                        CallEndLog.record(context, SafeLine.of(VoipLines.CO_IDENTITY_JOB, Arg.seq(episode), Arg.seconds(elapsed / 1000), summaryOf(read)))
                     }
                     val action = if (read.identity.kind == CallAppIdentity.Kind.UNKNOWN) VoipIdentityJob.Action.None else job.onRead(read)
                     when (action) {
@@ -831,10 +873,10 @@ object VoipRecordingCoordinator {
     @LegacyAlwaysOnLine
     private fun onSwitchedOffAppFoundLate(context: Context, call: SafHelper.SafResult?, pkg: String, atMs: Long) {
         if (!recording || pending !== call) {
-            CallEndLog.record(context, "app call identity: a late discard came after its call ended; nothing done")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_LATE_DISCARD_AFTER_END))
             return
         }
-        CallEndLog.record(context, "app call identity #$currentEpisode: $pkg confirmed twice ${atMs / 1000} s in, switched off, no other app seen; stopping and discarding before publishing")
+        CallEndLog.record(context, SafeLine.of(VoipLines.CO_CONFIRMED_TWICE_SWITCHED_OFF, Arg.seq(currentEpisode), Arg.pkg(pkg), Arg.seconds(atMs / 1000)))
         discardLate = VoipOutcome.Reason.APP_SWITCHED_OFF_LATE
         discardLateApp = pkg
         onCallEnded(context)
@@ -846,7 +888,7 @@ object VoipRecordingCoordinator {
     private fun onIdentityRelabel(context: Context, call: SafHelper.SafResult?, pkg: String, manual: Boolean) {
         if (!recording || pending !== call) return
         val label = VoipAppLabels.labelFor(context, pkg)?.let { sanitiseForFileName(it) }?.takeIf { it.isNotEmpty() }
-        CallEndLog.record(context, "app call identity #$currentEpisode: relabel -> $pkg")
+        CallEndLog.record(context, SafeLine.of(VoipLines.CO_RELABEL, Arg.seq(currentEpisode), Arg.pkg(pkg)))
         lateAppLabel = label
         refreshStagingNoteName()
         currentAppLabel = label
@@ -880,7 +922,10 @@ object VoipRecordingCoordinator {
                 AppLogger.i(TAG, "Caller name found ${at / 1000} s into the call")
                 if (manual) return@ioLaunch
                 val check = VoipIgnoredCallers.checkOffMain(context, found)
-                check.lines.forEach { CallEndLog.record(context, it) }
+                for (checked in check.safeLines) {
+                    val line: SafeLine = checked
+                    CallEndLog.record(context, line)
+                }
                 if (check.ignored) {
                     onCallerIgnored(context, call, if (i == 0 && firstIsStart) VoipOutcome.Reason.IGNORED_AT_START else VoipOutcome.Reason.IGNORED_LATE, callPackage)
                 }
@@ -901,7 +946,7 @@ object VoipRecordingCoordinator {
     @Synchronized
     private fun onCallerIgnored(context: Context, call: SafHelper.SafResult?, reason: VoipOutcome.Reason, pkg: String) {
         if (!recording || pending !== call) {
-            CallEndLog.record(context, "app call: the ignore check came after its call ended; nothing done")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_IGNORE_CHECK_AFTER_END))
             return
         }
         AppLogger.i(TAG, "The caller is on the ignore list; stopping and discarding this recording")
@@ -916,7 +961,7 @@ object VoipRecordingCoordinator {
      */
     internal fun startFromWorker(context: Context, request: StartRequest): StartResult {
         val missing = RecorderConnection.service == null
-        val result = runCatching { onCallStarted(context, request.manual, request.viaNormalMode, callDetectedAt = request.callDetectedAt, start = request) }
+        val result = runCatching { onCallStartedThenLog(context, request.manual, request.viaNormalMode, callDetectedAt = request.callDetectedAt, start = request) }
             .onFailure { AppLogger.w(TAG, "VoIP start failed: ${it.message}") }
             .getOrDefault(StartResult.NOT_STARTED)
         if (missing && !recording && request.isLive()) {
@@ -1238,8 +1283,7 @@ object VoipRecordingCoordinator {
             entry.displayName to (RecordingsRepository.parseName(entry.displayName).startedAtMillis
                 ?: entry.lastModified.takeIf { it > 0L })
         }
-        @LegacyAlwaysOnLine
-        override fun record(line: String) = CallEndLog.record(context, line)
+        override fun record(line: SafeLine) = CallEndLog.record(context, line)
         override fun reportMiss() = reportMissed(context, R.string.voip_missed_not_ready, null)
     }
 
@@ -1277,7 +1321,7 @@ object VoipRecordingCoordinator {
         val heldAtEnd = heldForAnswer
         val unanswered = VoipAnswerHold.discardAsUnanswered(heldAtEnd, startedViaNormalMode)
         if (heldAtEnd && !unanswered) {
-            CallEndLog.record(context, "app call answer hold: the normal-mode call ended while held; keeping the recording (no proven answer signal)")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_HOLD_ENDED_KEEPING))
         }
         heldForAnswer = false
         val caller = lateCaller
@@ -1312,13 +1356,16 @@ object VoipRecordingCoordinator {
         // when the normal way failed (vivo's constructor crash, the rebuild, a shell Application) goes to the
         // always-on log for every app call, recorded, failed or discarded. Nothing when every record was built
         // normally, or from an older recorder.
-        val diagnostics = runCatching { recorder?.let { com.baba.callvault.server.RecorderDiagnostics.read(it, context.applicationInfo?.sourceDir)?.plain } }
+        val diagnosticsRead = runCatching { recorder?.let { com.baba.callvault.server.RecorderDiagnostics.read(it, context.applicationInfo?.sourceDir) } }
             .onFailure { AppLogger.w(TAG, "Could not read the app-call capture health: ${it.message}") }
             .getOrNull()
-        CaptureRecoveryLog.callEndLine(diagnostics)?.let { CallEndLog.record(context, it) }
+        val diagnostics = diagnosticsRead?.plain
+        // The typed start failure of a trusted recorder (its SafeWire field), kept for the "capture did not start" line below.
+        startFailureLine = diagnosticsRead?.lines?.firstOrNull { it.template == RecorderLines.VOIP_START_FAILED }
+        CaptureRecoveryLog.split(diagnostics).second?.let { CallEndLog.record(context, SafeLine.of(VoipLines.CO_CAPTURE_RECOVERY, RecorderRecoveryText.summary(it))) }
         // #278 (G12-A1 round 2 L1): the app call's route, from the recorder's own answer (an app-call capture writes no path line
         // today, so this reads "not reported"; no answer reads "unknown").
-        CallEndLog.record(context, "capture route: asked=VoIP (daemon startVoipRecording) actual=${RouteRead.of(diagnostics)} (from the recorder's own line)")
+        CallEndLog.record(context, SafeLine.of(VoipLines.CO_ROUTE, RouteRead.arg(diagnostics)))
         // The per-side level record rides on the same text; it is read here and cut from the health that is logged (it is long).
         val appLevels = CaptureLevels.parse(diagnostics)
         val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first
@@ -1326,7 +1373,10 @@ object VoipRecordingCoordinator {
             // Not stopped. Its file stays a KNOWN session (the key is kept): a phone call starting now finds an orphan
             // older than its own beginning, stops it and records, instead of adopting it. Nothing is published from a
             // file still being written; the cut-off rescue saves it under its own name once it is stopped.
-            CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length()))
+            kotlin.run {
+                val line: SafeLine = VoipOutcome.safeLine(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length())
+                CallEndLog.record(context, line)
+            }
             AppLogger.w(TAG, "App-call recording did not confirm it stopped; not publishing a file still being written")
             runCatching { saf?.descriptor?.close() }
         runCatching { saf?.journalFd?.close() } // idempotent: the start already closed it when it ran
@@ -1360,7 +1410,7 @@ object VoipRecordingCoordinator {
                 c.endedAtElapsed = android.os.SystemClock.elapsedRealtime()
                 c.endMicRead = EndMicRead.start(::ioLaunch, { MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
             }
-            CallEndLog.record(context, "app call: the recorder was still finishing the file at the end of the call; waiting up to ${VoipFinishGate.BOUND_MS / 1000} s before saving it")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_STILL_FINISHING, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
             ioLaunch {
                 try {
                     val line = VoipFinishGate.await(
@@ -1374,7 +1424,7 @@ object VoipRecordingCoordinator {
                         id = id,
                     )
                     val confirmed = RecorderFinish.atRelease(line, expectedId = id).state == FinishState.FINALISED
-                    if (!confirmed) CallEndLog.record(context, "app call: the file was not confirmed finished within ${VoipFinishGate.BOUND_MS / 1000} s; it is kept, not saved to the folder")
+                    if (!confirmed) CallEndLog.record(context, SafeLine.of(VoipLines.CO_FILE_NOT_CONFIRMED, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
                     finishCallEnd(context, c, line ?: diagnostics, if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED)
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -1457,7 +1507,7 @@ object VoipRecordingCoordinator {
                 AppLogger.i(TAG, "App-call capture health: $it")
                 // A normal-mode call is new and unproven: its capture health, with the first-second peaks of
                 // both sides, also goes to the always-on file.
-                if (c.wasNormalMode) CallEndLog.record(context, "normal-mode app call capture health: $it")
+                if (c.wasNormalMode) CallEndLog.record(context, SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, RecorderHealthText.health(it)))
             }
         val wasNormalMode = c.wasNormalMode
         val answerWaitedOnNormalMode = c.answerWaitedOnNormalMode
@@ -1466,7 +1516,7 @@ object VoipRecordingCoordinator {
         // also tells the user, in the specific words below.
         val micContention = MicYield.evidenceIn(captureHealth)
         if (micContention != null) {
-            CallEndLog.record(context, "app call mic contention: $micContention")
+            CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_CONTENTION, RecorderHealthText.micContention(micContention) ?: RecorderHealthText.skeleton(micContention)))
             if (MicYield.wasYielded(micContention)) {
                 runCatching {
                     RecordingNotificationHelper(context)
@@ -1477,9 +1527,9 @@ object VoipRecordingCoordinator {
 
         // Audit #3: the stale-mute verdicts and the mid-call mute note ride on the capture health, which only reaches the
         // debug-gated log; copied to the always-on one so a field report shows them.
-        MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, "app call mic mute: $it") }
+        MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_MUTE, RecorderHealthText.mute(it) ?: RecorderHealthText.skeleton(it))) }
         // Quiet runs Android said were pauses, not silencing: the re-takes that were not made (always-on, like the mute ones).
-        QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, "app call mic quiet: $it") }
+        QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
 
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
@@ -1507,10 +1557,10 @@ object VoipRecordingCoordinator {
         // the call app's own mute spells, the connection and the finish (the recorder confirmed it stopped, or this was not reached).
         val appEvidence = appCallEvidence(context, appLevels, captureHealth, wallRecordedMs ?: 0L, neverConnected, endMicRead, endedAtElapsed, finishState)
         if (daemonDied) {
-            CallEndLog.record(
-                context,
-                VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), verdict.encodedMs),
-            )
+            kotlin.run {
+                val line: SafeLine = VoipDaemonContinuity.deathSafeLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), verdict.encodedMs)
+                CallEndLog.record(context, line)
+            }
             AppLogger.w(TAG, "The recorder died during the app call; the recording stopped early")
             runCatching {
                 RecordingNotificationHelper(context)
@@ -1518,11 +1568,14 @@ object VoipRecordingCoordinator {
             }.onFailure { AppLogger.w(TAG, "Could not tell the user the recorder closed during the app call: ${it.message}") }
         }
         if (!daemonDied && c.diedAtMs != null) {
-            CallEndLog.record(
-                context,
-                "app call: a recorder death was noted, but it is not a stopped-early recording (encoded=${verdict.encodedMs ?: "unmeasured"} ms, " +
-                    "recorded(wall)=${wallRecordedMs} ms); not labelled stopped early",
-            )
+            kotlin.run {
+                val line: SafeLine = SafeLine.of(
+                    VoipLines.CO_DEATH_NOT_STOPPED_EARLY,
+                    verdict.encodedMs?.let { Arg.ms(it) } ?: Arg.line(SafeLine.of(VoipLines.CO_WORD_UNMEASURED)),
+                    wallRecordedMs?.let { Arg.ms(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_NULL)),
+                )
+                CallEndLog.record(context, line)
+            }
         }
         // A capture that never started wrote nothing, and "the far party was not heard" is then trivially
         // true — which used to blame the other app ("it blocks capture") for our own failure to open the
@@ -1538,16 +1591,24 @@ object VoipRecordingCoordinator {
             nearSpeechMs = nearSpeechMs, farProven = callPkg?.let { FarCaptureProof.isProven(farProofStore, it) } == true,
         )
         if (answerWaitedOnNormalMode && wasNormalMode) {
-            CallEndLog.record(
-                context,
-                "normal-mode app call answer check: answerSeen=${c.answerSeen} farHeard=$farHeard daemonDied=$daemonDied " +
-                    "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms nearSpeech=${nearSpeechMs ?: "?"} ms -> " +
-                    when {
-                    neverAnsweredNormal -> "never answered, discarded like an unanswered call"
-                    !farHeard && !c.answerSeen && (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS -> "answer not seen but you spoke, kept"
-                    else -> "kept"
-                },
-            )
+            kotlin.run {
+                val line: SafeLine = SafeLine.of(
+                    VoipLines.CO_ANSWER_CHECK,
+                    Arg.flag(c.answerSeen), Arg.flag(farHeard), Arg.flag(daemonDied),
+                    Arg.flag(CaptureRecoveryLog.split(diagnostics).second != null),
+                    msOrQuestion(recordedMs), msOrQuestion(nearSpeechMs),
+                    Arg.line(
+                        SafeLine.of(
+                            when {
+                                neverAnsweredNormal -> VoipLines.CO_ANSWER_NEVER
+                                !farHeard && !c.answerSeen && (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS -> VoipLines.CO_ANSWER_SPOKE_KEPT
+                                else -> VoipLines.CO_ANSWER_KEPT
+                            },
+                        ),
+                    ),
+                )
+                CallEndLog.record(context, line)
+            }
         }
         // What this call proves for the next one: a normal-mode call whose far side the start host measured and heard.
         val proofChange = FarCaptureProof.noteCallEnded(
@@ -1555,11 +1616,14 @@ object VoipRecordingCoordinator {
             nearSpoke = (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS,
         )
         if (proofChange != FarCaptureProof.Change.NONE) {
-            CallEndLog.record(
-                context,
-                "normal-mode app call far-capture proof for ${callPkg ?: "?"}: ${proofChange.name.lowercase()} " +
-                    "(farHeard=$farHeard nearSpeech=${nearSpeechMs ?: "?"} ms)",
-            )
+            kotlin.run {
+                val line: SafeLine = SafeLine.of(
+                    VoipLines.CO_FAR_PROOF,
+                    callPkg?.let { Arg.pkg(it) } ?: Arg.line(SafeLine.of(VoipLines.ID_UNKNOWN_PKG)),
+                    Arg.line(SafeLine.of(farProofWord(proofChange))), Arg.flag(farHeard), msOrQuestion(nearSpeechMs),
+                )
+                CallEndLog.record(context, line)
+            }
         }
         when (VoipAnswerHold.endDiscardReason(unanswered || neverAnsweredNormal, wroteAnything, recordedMs, farHeard)) {
             // Ending while still held means nobody picked up (N17: asked before the short-stub check, which a held
@@ -1584,11 +1648,14 @@ object VoipRecordingCoordinator {
             // always-on log. The recorder's reason, when it sent one, goes there; and only a reason on a call long
             // enough to be one is told to the user, as for any miss.
             val reason = VoipStartFailure.reasonOf(captureHealth)
-            CallEndLog.record(
-                context,
-                "app call capture did not start in the recorder: " +
-                    (reason ?: "no reason from the recorder (an older recorder, a call that ended first, or a recorder that died)"),
-            )
+            kotlin.run {
+                val line: SafeLine = SafeLine.of(
+                    VoipLines.CO_CAPTURE_DID_NOT_START,
+                    // The recorder's reason: the typed line of a trusted recorder, else its failure text parsed (class, errno, our frame).
+                    startFailureLine?.let { Arg.line(it) } ?: reason?.let { RecorderFailureText.parse(it) } ?: Arg.line(SafeLine.of(VoipLines.CO_NO_REASON_FROM_RECORDER)),
+                )
+                CallEndLog.record(context, line)
+            }
             if (VoipMissPolicy.tellStartFailure(reason, recordedMs)) {
                 reportMissed(context, R.string.voip_missed_capture_failed, null)
             } else {
@@ -1707,7 +1774,7 @@ object VoipRecordingCoordinator {
                     // for anyone who had turned the setting on.
                     val minSeconds = AppPreferences(context).getMinDurationSeconds()
                     if (minSeconds > 0) {
-                        val durationMs = CallEndLog.timedProbe(context, "VoIP", name) {
+                        val durationMs = CallEndLog.timedProbe(context, Arg.code(ProbePath.VoIP), name) {
                             AudioDecoder.durationMs(context, safUri)
                         }
                         if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
@@ -1849,7 +1916,7 @@ object VoipRecordingCoordinator {
     private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence) {
         val size = file.length()
         ioLaunch {
-            val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, "VoIP", outgoingForTurns = false) }
+            val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, ProbePath.VoIP, outgoingForTurns = false) }
                 .onFailure { AppLogger.e(TAG, "After-call steps of the waiting app call failed; keeping it: ${it.message}", it) }
                 .getOrDefault(true)
             if (!kept) {
@@ -1882,7 +1949,7 @@ object VoipRecordingCoordinator {
      * up) and otherwise keeps it in waiting storage as unfinished with an honest notice. Nothing is published, moved or deleted here.
      */
     private fun keepRawUnfinished(context: Context, staging: File, recordedMs: Long?, state: FinishState) {
-        CallEndLog.record(context, "app call: the file is not confirmed finished and playable (finish=$state); it is kept as it is for the rescue, nothing saved to the folder")
+        CallEndLog.record(context, SafeLine.of(VoipLines.CO_NOT_FINISHED_PLAYABLE, Arg.code(state)))
         logOutcome(context, VoipOutcome.Reason.NOT_PUBLISHED, recordedMs, staging.takeIf { it.exists() }?.length())
         CutOffRescueWorker.schedule(context)
     }
@@ -1917,11 +1984,11 @@ object VoipRecordingCoordinator {
         // cancelled is NO reading (never "allowed"); a reading stamped when it returned, and one past 3 s after the stop is dropped and logged.
         val endMs = evidence.levels?.track?.millis ?: 0L
         val taken = evidence.micRead?.await(MIC_JOIN_MS)
-        CallEndLog.record(context, "app call end ${EndMicRead.describe(taken, evidence.endedAtElapsedMs)}")
+        CallEndLog.record(context, SafeLine.of(VoipLines.CO_END_MIC, Arg.line(EndMicRead.describe(taken, evidence.endedAtElapsedMs))))
         val withMic = if (taken == null) evidence else evidence.withMicReading(taken.state, endMs, taken.takenAtElapsedMs - evidence.endedAtElapsedMs)
         val facts = AppCallVerdict.facts(size, daemonDied, farHeard, withMic)
         val outcome = CallVerdict.judge(facts)
-        CallEndLog.record(context, "app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")
+        CallEndLog.record(context, SafeLine.of(VoipLines.CO_VERDICT, Arg.recording(name), Arg.line(CallVerdict.evidence(facts, outcome))))
         if (!daemonDied) {
             VerdictNotice.noticeRes(outcome)?.let { res ->
                 runCatching { RecordingNotificationHelper(context).showErrorNotification(LocalizedContext.of(context).getString(res)) }
@@ -1934,7 +2001,10 @@ object VoipRecordingCoordinator {
     /** The always-on outcome line of this app call (review N8). Never throws. */
     private fun logOutcome(context: Context, reason: VoipOutcome.Reason, recordedMs: Long? = null, sizeBytes: Long? = null, app: String? = null) {
         // To the decisions file too (G12-A1, design §2.3): every app call's outcome is read there first.
-        CallEndLog.decision(context, VoipOutcome.line(reason, recordedMs, sizeBytes, app))
+        kotlin.run {
+            val line: SafeLine = VoipOutcome.safeLine(reason, recordedMs, sizeBytes, app)
+            CallEndLog.decision(context, line)
+        }
     }
 
     /**
@@ -1977,6 +2047,16 @@ object VoipRecordingCoordinator {
         val app = appLabel?.takeIf { it.isNotBlank() }?.let { "-${sanitiseForFileName(it)}" } ?: ""
         val who = caller?.takeIf { it.isNotBlank() }?.let { "_$it" } ?: ""
         return "${stamp}_voip$app$who${codec.containerExtension}"   // containerExtension has the dot
+    }
+
+    /** A duration with its unit, or `?` when it is not known. */
+    private fun msOrQuestion(ms: Long?): Arg = ms?.let { Arg.ms(it) } ?: Arg.line(SafeLine.of(VoipLines.ID_UNKNOWN_PKG))
+
+    /** The far-capture proof's change, as the lower-case word the line always had. */
+    private fun farProofWord(change: FarCaptureProof.Change): VoipLines = when (change) {
+        FarCaptureProof.Change.NONE -> VoipLines.CO_PROOF_NONE
+        FarCaptureProof.Change.PROVEN -> VoipLines.CO_PROOF_PROVEN
+        FarCaptureProof.Change.CLEARED -> VoipLines.CO_PROOF_CLEARED
     }
 
     private fun sanitiseForFileName(s: String) = s.replace(Regex("""[/\\:*?"<>|_\p{Cntrl}]"""), "").trim()

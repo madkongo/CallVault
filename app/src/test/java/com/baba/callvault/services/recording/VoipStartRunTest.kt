@@ -59,7 +59,7 @@ class VoipStartRunTest {
         }
         override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) { events += "reverse ${read.identity.label?.pkg}" }
         override fun endedUndecided(run: VoipStartRun) { events += "ended undecided" }
-        override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "failed $step $errorClass final=$final" }
+        override fun stepFailed(run: VoipStartRun, step: VoipStartRun.StepName, failure: VoipStartRun.StepFailure, final: Boolean) { events += "failed ${step.word} ${failure.label} final=$final" }
     }
 
     @Test fun `the #450 shape records at once, attributed to Devyce, although Teams is switched off`() {
@@ -149,7 +149,7 @@ class VoipStartRunTest {
             override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) { events += "skip" }
             override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) { events += "reverse" }
             override fun endedUndecided(run: VoipStartRun) { events += "ended" }
-            override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "failed $step" }
+            override fun stepFailed(run: VoipStartRun, step: VoipStartRun.StepName, failure: VoipStartRun.StepFailure, final: Boolean) { events += "failed ${step.word}" }
         }
         VoipStartRun(1, q, fx) { clock }.begin()
         q.drain()
@@ -171,7 +171,7 @@ class VoipStartRunTest {
         }
         override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
         override fun endedUndecided(run: VoipStartRun) = Unit
-        override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "failed $step $errorClass final=$final" }
+        override fun stepFailed(run: VoipStartRun, step: VoipStartRun.StepName, failure: VoipStartRun.StepFailure, final: Boolean) { events += "failed ${step.word} ${failure.label} final=$final" }
     }
 
     @Test fun `a start that throws gets ONE more attempt, which records`() {
@@ -213,7 +213,7 @@ class VoipStartRunTest {
             override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) = Unit
             override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
             override fun endedUndecided(run: VoipStartRun) = Unit
-            override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "$errorClass $final" }
+            override fun stepFailed(run: VoipStartRun, step: VoipStartRun.StepName, failure: VoipStartRun.StepFailure, final: Boolean) { events += "${failure.label} $final" }
         }
         val run = VoipStartRun(1, q, fx) { clock }
         run.begin(); q.drain()

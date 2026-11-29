@@ -50,7 +50,7 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
         val now = try {
             read()
         } catch (t: Throwable) {
-            if (unreadableNote == null) unreadableNote = "threw ${t.javaClass.simpleName}: ${t.message}"
+            if (unreadableNote == null) unreadableNote = "threw ${t.javaClass.simpleName}"
             null
         }
         nextPollMs = nowMs + if (now == null) backoffMs else pollMs

@@ -27,7 +27,7 @@ class VoipCallAppFilterTest {
         answers: (Set<Int>) -> Int,
         packages: Map<Int, List<PackageFacts>>,
         lines: MutableList<String> = mutableListOf(),
-    ) = VoipCallAppFilter.resolve("start", unknown, answers, { packages[it].orEmpty() }, { lines.add(it) })
+    ) = VoipCallAppFilter.resolve(VoipCallAppFilter.Stage.START, unknown, answers, { packages[it].orEmpty() }, { lines.add(it.render()) })
 
     @Test
     fun `System UI is not a calling app`() {

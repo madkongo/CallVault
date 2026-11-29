@@ -20,7 +20,7 @@ import com.baba.callvault.utils.FileNameStamp
 object RecordingName {
 
     /** The audio, video and sidecar extensions a recording or its files use. */
-    val EXTENSIONS = setOf("ogg", "opus", "m4a", "mp3", "wav", "aac", "amr", "3gp", "flac", "mp4", "json", "txt", "md")
+    val EXTENSIONS = setOf("ogg", "opus", "m4a", "mp3", "wav", "aac", "amr", "3gp", "flac", "mp4", "json", "txt", "md", "tmp")
 
     /** The fixed labels of the calling apps CallVault knows (ReportPackages.KNOWN_CALLING_APPS), as file names carry them. */
     val KNOWN_CALLING_APP_LABELS = setOf(

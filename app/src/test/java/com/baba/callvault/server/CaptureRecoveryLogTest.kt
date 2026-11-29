@@ -296,7 +296,7 @@ class CaptureRecoveryLogTest {
     fun the_app_writes_the_line_for_both_a_recorded_and_a_failed_call() {
         val root = listOf(java.io.File("src/main/java"), java.io.File("app/src/main/java")).first { it.isDirectory }
         val source = java.io.File(root, "com/baba/callvault/services/recording/VoipRecordingCoordinator.kt").readText()
-        val written = source.indexOf("CaptureRecoveryLog.callEndLine(")
+        val written = source.indexOf("VoipLines.CO_CAPTURE_RECOVERY")
         assertTrue(written > 0)
         assertTrue(written < source.indexOf("if (!wroteAnything)"))
         assertTrue(written < source.indexOf("VoipAnswerHold.endDiscardReason("))
@@ -312,7 +312,7 @@ class CaptureRecoveryLogTest {
     fun the_line_is_written_before_every_early_return_with_one_read() {
         val root = listOf(java.io.File("src/main/java"), java.io.File("app/src/main/java")).first { it.isDirectory }
         val source = java.io.File(root, "com/baba/callvault/services/recording/VoipRecordingCoordinator.kt").readText()
-        val written = source.indexOf("CaptureRecoveryLog.callEndLine(")
+        val written = source.indexOf("VoipLines.CO_CAPTURE_RECOVERY")
         assertTrue(written < source.indexOf("if (stillRecording) {"))
         assertTrue(written < source.indexOf("discardLate?.let { reason ->"))
         assertTrue(written < source.indexOf("if (neverConnected) {"))

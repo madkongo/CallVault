@@ -80,14 +80,9 @@ services/call/PhoneStateReceiver.kt	"number: broadcast proven for this call ($st
 services/call/RecordingServiceCommander.kt	"stop fallback stopService: " + when (fallback) { ForegroundStartGuard.Outcome.Started -> "done" is ForegroundStartGuard.Outcome.Refused -> "refused ${fallback.cause.javaClass.simpleName}" }
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
-services/recording/AppCallMissWatch.kt	"#469 the call-evidence reads stopped at their ${MAX_SAMPLING_MS / 3_600_000L} h cap (R3-L1)"
-services/recording/AppCallMissWatch.kt	end
-services/recording/AppCallMissWatch.kt	evidence
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)
-services/recording/AppCallMissWatch.kt	line(d, reason) + restarted + if (unreadable) " (the settings could not be read; taken as recording)" else ""
-services/recording/AppCallMissWatch.kt	p.reason
 services/recording/AudioRecordingEngine.kt	"app-call mix: $it"
 services/recording/AudioRecordingEngine.kt	"carrier wait: ended with nothing recorded after ${outcome.waitedMs / 1000} s, ${outcome.attempts} attempts (${outcome.reason})"
 services/recording/AudioRecordingEngine.kt	"carrier wait: not entered (${outcome.reason}); the call ends as before"
@@ -181,73 +176,22 @@ services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: recorder
 services/recording/OrphanRecorderSession.kt	"orphan session [$trigger]: stop FAILED (still recording=${still ?: "unknown"}" + (stopFailure?.let { " " + CallEndLog.describe(it) } ?: "") + ")"
 services/recording/OrphanRecorderSession.kt	"orphan session: no instant rescue, $why; the quiet-wait rescue covers it"
 services/recording/OrphanRecorderSession.kt	AndroidEnvironment(context.applicationContext)
-services/recording/OrphanRecorderSession.kt	RecorderConnection.service?.let { BinderRecorder(it) }
-services/recording/OrphanRecorderSession.kt	RecorderConnection.service?.let { BinderRecorder(it) }
 services/recording/OrphanRecorderSession.kt	env
 services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
-services/recording/RecordingForegroundService.kt	line
 services/recording/RecordingForegroundService.kt	mimeType
 services/recording/RecordingForegroundService.kt	mimeType
 services/recording/RecordingForegroundService.kt	mimeType
 services/recording/ShizukuDownDiagnosis.kt	line
 services/recording/ShizukuWifiApproval.kt	line
-services/recording/VoipAnswerHoldLoop.kt	"app call answer hold: held until the call is answered (host said ${answerName(answered)}, normal-mode=$normalMode)"
-services/recording/VoipAnswerHoldLoop.kt	why(answered, ringAnswered, elapsed)
-services/recording/VoipCallAppFilter.kt	"VoIP call app ($stage): uid $uid, packages $listed: accepted"
-services/recording/VoipCallAppFilter.kt	"VoIP call app ($stage): uid $uid, packages $listed: no visible package, skipped"
-services/recording/VoipCallAppFilter.kt	"VoIP call app ($stage): uid $uid, packages $listed: rejected, not a calling app"
-services/recording/VoipCallDetector.kt	"app call #$ep: Record tapped but the start worker is not running; not started"
-services/recording/VoipCallDetector.kt	"app call #$ep: the start worker is not running; not started"
-services/recording/VoipCallDetector.kt	"app call #$liveEpisode: a Record tap held during its check answers the prompt; no second prompt"
-services/recording/VoipCallDetector.kt	"app call #$liveEpisode: a new call-voice player after the too-late refusal; one more start (§5.1)"
-services/recording/VoipCallDetector.kt	"app call #${w.episode}: the recorder connected during the call; starting it now"
-services/recording/VoipCallDetector.kt	"normal-mode app call check $normalJudgeTries gave no answer ($why); checking again in ${VoipNormalModePolicy.JUDGE_RETRY_MS} ms"
-services/recording/VoipCallDetector.kt	"normal-mode app call check $normalJudgeTries met another lookup running; checking again when it ends"
-services/recording/VoipCallDetector.kt	"normal-mode app call not started yet: no usable answer after $normalJudgeTries checks (last: $why); still checking every ${VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS} ms while its audio is live"
 services/recording/VoipCallDetector.kt	admitted
-services/recording/VoipCallDetector.kt	when (snap.mode) { AudioManager.MODE_NORMAL -> TAP_DROP_CALL_ENDED AudioManager.MODE_IN_CALL, AudioManager.MODE_RINGTONE -> TAP_DROP_PHONE_CALL else -> TAP_DROP_NEW_CALL }
-services/recording/VoipNotReadyMiss.kt	"app call not-ready check at the call's end: recorderRecordingUnowned=${unowned ?: "unknown"} " + "staged=${staged?.name ?: "none"} library=${catalogued ?: if (library == null && unowned != true && staged == null) "unreadable" else "none"} " + "lookedLikeCall=${p.lookedLikeCall} callBeganAt=${p.callBeganAt ?: "unknown"} -> $verdict"
-services/recording/VoipRecordingCoordinator.kt	"app call capture did not start in the recorder: " + (reason ?: "no reason from the recorder (an older recorder, a call that ended first, or a recorder that died)")
-services/recording/VoipRecordingCoordinator.kt	"app call end ${EndMicRead.describe(taken, evidence.endedAtElapsedMs)}"
-services/recording/VoipRecordingCoordinator.kt	"app call identity #$currentEpisode: $pkg confirmed twice ${atMs / 1000} s in, switched off, no other app seen; stopping and discarding before publishing"
-services/recording/VoipRecordingCoordinator.kt	"app call identity #$currentEpisode: relabel -> $pkg"
-services/recording/VoipRecordingCoordinator.kt	"app call identity #$episode job at ${elapsed / 1000} s: ${read.summary}"
-services/recording/VoipRecordingCoordinator.kt	"app call mic contention: $micContention"
-services/recording/VoipRecordingCoordinator.kt	"app call mic mute: $it"
-services/recording/VoipRecordingCoordinator.kt	"app call mic quiet: $it"
-services/recording/VoipRecordingCoordinator.kt	"app call start #${start.episode} (${start.trigger}): no longer live just before the capture opened; not starting"
-services/recording/VoipRecordingCoordinator.kt	"app call start #${start.episode} (${start.trigger}): the call ended while its start was decided; not starting"
-services/recording/VoipRecordingCoordinator.kt	"app call start #${start?.episode ?: 0} (${start?.trigger ?: "start"}): refused, the call's audio began before the capture policy was armed; " + "nothing recorded, never one side" + if (ownNotice) "" else " (no notice of its own)"
-services/recording/VoipRecordingCoordinator.kt	"app call start: recorder session check ${outcome?.action} -> $verdict in ${tookMs}ms"
-services/recording/VoipRecordingCoordinator.kt	"app call start: recorder still busy ($verdict); the start will be refused and reported"
-services/recording/VoipRecordingCoordinator.kt	"app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}"
-services/recording/VoipRecordingCoordinator.kt	"app call: $it"
-services/recording/VoipRecordingCoordinator.kt	"app call: a recorder death was noted, but it is not a stopped-early recording (encoded=${verdict.encodedMs ?: "unmeasured"} ms, " + "recorded(wall)=${wallRecordedMs} ms); not labelled stopped early"
-services/recording/VoipRecordingCoordinator.kt	"app call: no recorder death watch (could not link to the recorder binder: $it); a recorder death mid-call will not be told"
-services/recording/VoipRecordingCoordinator.kt	"app call: the file was not confirmed finished within ${VoipFinishGate.BOUND_MS / 1000} s; it is kept, not saved to the folder"
-services/recording/VoipRecordingCoordinator.kt	"app call: the recorder was still finishing the file at the end of the call; waiting up to ${VoipFinishGate.BOUND_MS / 1000} s before saving it"
-services/recording/VoipRecordingCoordinator.kt	"normal-mode app call answer check: answerSeen=${c.answerSeen} farHeard=$farHeard daemonDied=$daemonDied " + "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms nearSpeech=${nearSpeechMs ?: "?"} ms -> " + when { neverAnsweredNormal -> "never answered, discarded like an unanswered call" !farHeard && !c.answerSeen && (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS -> "answer not seen but you spoke, kept" else -> "kept" }
-services/recording/VoipRecordingCoordinator.kt	"normal-mode app call capture health: $it"
-services/recording/VoipRecordingCoordinator.kt	"normal-mode app call far-capture proof for ${callPkg ?: "?"}: ${proofChange.name.lowercase()} " + "(farHeard=$farHeard nearSpeech=${nearSpeechMs ?: "?"} ms)"
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.capturePath( "VoIP (daemon startVoipRecording)", runCatching { prefs.getPrivilegedMode().name }.getOrDefault("?"), "voip", codec.cliKey, )
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogEnd(name, size, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogStart(name, size)
-services/recording/VoipRecordingCoordinator.kt	VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), verdict.encodedMs)
-services/recording/VoipRecordingCoordinator.kt	VoipOutcome.line(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length())
-services/recording/VoipRecordingCoordinator.kt	VoipOutcome.line(reason, recordedMs, sizeBytes, app)
-services/recording/VoipRecordingCoordinator.kt	VoipStartTiming.line(start?.readMs ?: 0L, start?.confirmMs ?: 0L)
 services/recording/VoipRecordingCoordinator.kt	action.pkg
 services/recording/VoipRecordingCoordinator.kt	action.pkg
-services/recording/VoipRecordingCoordinator.kt	c.discardApp
-services/recording/VoipRecordingCoordinator.kt	callPackage
-services/recording/VoipRecordingCoordinator.kt	callPkg
-services/recording/VoipRecordingCoordinator.kt	diagnostics
 services/recording/VoipRecordingCoordinator.kt	fileName
-services/recording/VoipRecordingCoordinator.kt	it
-services/recording/VoipRecordingCoordinator.kt	it
-services/recording/VoipRecordingCoordinator.kt	line ?: diagnostics
 services/recording/VoipRecordingCoordinator.kt	mime
 services/recording/VoipRecordingCoordinator.kt	mime
 services/recording/VoipRecordingCoordinator.kt	mime
@@ -256,22 +200,6 @@ services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	why
-services/recording/VoipStartEffects.kt	"app call identity #$episode record tap: ${verdict.summary} -> RECORD (a tap outranks the app list)"
-services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: confirm took $confirmTookMs ms ($trigger) -> not the same skip, recording"
-services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: confirm took $confirmTookMs ms ($trigger) -> skip confirmed; nothing was captured" + if (call.ask) "; no prompt" else ""
-services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: skip reversed: ${read.identity.kind} -> ${if (call.ask) "PROMPT" else "RECORD"} from now"
-services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: the $step step threw $errorClass; " + if (final) "not recorded" else "trying the start once more"
-services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: the call ended before its ${if (call.ask) "prompt" else "start"} was decided; nothing was captured"
-services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: the call ended before its prompt was posted; no prompt"
-services/recording/VoipStartEffects.kt	"app call identity: $blocked owned the call voice on ${n.streak} calls in a row but the mode owner was unreadable; its switch cannot skip on this phone, so its calls are recorded"
-services/recording/VoipStartEffects.kt	"app call identity: the capture owner was unreadable on ${note.streak} app calls in a row; " + "a switched-off app cannot be skipped on this phone, so its calls are recorded"
-services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.APP_SWITCHED_OFF, null, null, app = pkg)
-services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.CALLER_IGNORED, null, null, app = pkg)
-services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null)
-services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.START_FAILED, null, null)
-services/recording/VoipStartEffects.kt	it
-services/recording/VoipStartEffects.kt	line
-services/recording/VoipStartRun.kt	step.pkg
 services/recording/VoipStartRun.kt	step.trigger
 services/recording/WdChangeHandler.kt	"${l.text}; evidence ${WdEvidence.describe(evidence)}"
 services/recording/WdChangeHandler.kt	"Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown"

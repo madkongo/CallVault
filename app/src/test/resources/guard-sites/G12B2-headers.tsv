@@ -37,7 +37,6 @@ main/server/VoipCaptureSession.kt
 main/services/boot/BootReceiver.kt
 main/services/call/CallSessionManager.kt
 main/services/call/PhoneStateReceiver.kt
-main/services/recording/AppCallMissWatch.kt
 main/services/recording/AppPauseWatch.kt
 main/services/recording/AudioRecordingEngine.kt
 main/services/recording/CallHoldProbe.kt
@@ -57,8 +56,6 @@ main/services/recording/RecordingForegroundService.kt
 main/services/recording/ScrcpyLevelDecode.kt
 main/services/recording/ShizukuDownDiagnosis.kt
 main/services/recording/ShizukuWifiApproval.kt
-main/services/recording/VoipAnswerHoldLoop.kt
-main/services/recording/VoipCallDetector.kt
 main/services/recording/VoipIdentityReader.kt
 main/services/recording/VoipIgnoredCallers.kt
 main/services/recording/VoipRecordingCoordinator.kt

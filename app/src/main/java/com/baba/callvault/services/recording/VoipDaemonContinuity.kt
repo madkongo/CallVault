@@ -8,7 +8,11 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.FailureText
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DecisionLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 import android.os.IBinder
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -46,12 +50,19 @@ object VoipDaemonContinuity {
         var linkFailure: String? = null
             private set
 
+        /** The link's failure itself, for the typed line (its class and place are said, never its message). */
+        var linkError: Throwable? = null
+            private set
+
         init {
             // An already-dead binder cannot be linked. That is not a death DURING this call, so it is not noted as
             // one, but it is reported: a silent failure here would switch the detection off without a trace.
             runCatching { binder.linkToDeath(recipient, 0) }
                 .onSuccess { linked = true }
-                .onFailure { linkFailure = FailureText.describe(it) }
+                .onFailure {
+                    linkError = it
+                    linkFailure = FailureText.describe(it)
+                }
         }
 
         /**
@@ -155,9 +166,19 @@ object VoipDaemonContinuity {
     }
 
     fun deathLine(diedAfterStartMs: Long?, wallRecordedMs: Long?, fileBytes: Long?, encodedMs: Long? = null): String =
-        "app call: the recorder died during the app call, ${diedAfterStartMs?.let { "$it ms after the start" } ?: "at an unknown time"}; " +
-            "the recording is cut where it died (an app call cannot be continued) and the far side is not judged; " +
-            "recorded(wall)=${wallRecordedMs ?: "?"} ms file=${fileBytes?.let { "$it bytes" } ?: "?"} encoded=${encodedMs?.let { "$it ms" } ?: "unmeasured"}"
+        deathSafeLine(diedAfterStartMs, wallRecordedMs, fileBytes, encodedMs).render()
+
+    /** [deathLine] as a typed line (#484 R2): the times and the size carry their unit, an unknown one reads as it always did. */
+    fun deathSafeLine(diedAfterStartMs: Long?, wallRecordedMs: Long?, fileBytes: Long?, encodedMs: Long? = null): SafeLine {
+        fun word(t: VoipLines) = Arg.line(SafeLine.of(t))
+        return SafeLine.of(
+            VoipLines.DEATH_LINE,
+            diedAfterStartMs?.let { Arg.line(SafeLine.of(VoipLines.DEATH_AFTER_START, Arg.ms(it))) } ?: word(VoipLines.DEATH_UNKNOWN_TIME),
+            wallRecordedMs?.let { Arg.ms(it) } ?: word(VoipLines.ID_UNKNOWN_PKG),
+            fileBytes?.let { Arg.line(SafeLine.of(DecisionLines.VOIP_VALUE_BYTES, Arg.bytes(it))) } ?: word(VoipLines.ID_UNKNOWN_PKG),
+            encodedMs?.let { Arg.line(SafeLine.of(DecisionLines.VOIP_VALUE_MS, Arg.ms(it))) } ?: word(VoipLines.CO_WORD_UNMEASURED),
+        )
+    }
 
     /** Carrier path: the recorder the recording started on is gone, or has been replaced by another. */
     fun recorderLost(startBinder: IBinder?, current: IBinder?, pingAlive: Boolean): Boolean =

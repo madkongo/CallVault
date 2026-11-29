@@ -9,7 +9,10 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.VoipMissPolicy.NotReadyVerdict
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.templates.VoipLines
 import java.io.File
 
 /**
@@ -38,9 +41,19 @@ class VoipNotReadyMiss {
         /** The library's recordings as (name, start); null when the library could not be read. */
         fun catalogued(): List<Pair<String, Long?>>?
         /** The always-on log. */
-        fun record(line: String)
+        fun record(line: SafeLine)
         /** Tell the user the call was not recorded. */
         fun reportMiss()
+    }
+
+    /** Why a not-ready start no longer stands (a closed set, #484 R2; [template] holds the words the line always had). */
+    enum class ClearReason(val template: VoipLines) {
+        MASTER_SWITCH_OFF(VoipLines.NR_CLEAR_MASTER_SWITCH_OFF),
+        VOIP_SWITCHED_OFF(VoipLines.NR_CLEAR_VOIP_SWITCHED_OFF),
+        RECORDER_CONNECTED(VoipLines.NR_CLEAR_RECORDER_CONNECTED),
+        MISSING_FOLDER_REPORTED(VoipLines.NR_CLEAR_MISSING_FOLDER_REPORTED),
+        FILE_NOT_CREATED_REPORTED(VoipLines.NR_CLEAR_FILE_NOT_CREATED_REPORTED),
+        RECONNECT_START_RECORDED(VoipLines.NR_CLEAR_RECONNECT_START_RECORDED),
     }
 
     data class Pending(val call: Int, val atMillis: Long, val callBeganAt: Long?, val lookedLikeCall: Boolean)
@@ -54,7 +67,7 @@ class VoipNotReadyMiss {
     fun onNotReadyStart(call: Int, env: Env) {
         val current = pending
         if (current != null && current.call == call) return
-        if (current != null) env.record("app call not-ready check: dropping the record of an earlier call whose end never came")
+        if (current != null) env.record(SafeLine.of(VoipLines.NR_DROP_EARLIER))
         pending = Pending(call, env.now(), env.liveCallBeganAt(), env.looksLikeACall())
     }
 
@@ -64,16 +77,15 @@ class VoipNotReadyMiss {
         val current = pending ?: return
         if (current.call == call) return
         pending = null
-        env.record("app call not-ready check: dropping the record of an earlier call whose end never came")
+        env.record(SafeLine.of(VoipLines.NR_DROP_EARLIER))
     }
 
     /** This call's not-ready start no longer stands ([why]): it was recorded after all, or it is not a miss. */
     @Synchronized
-    @LegacyAlwaysOnLine
-    fun clear(why: String, env: Env) {
+    fun clear(why: ClearReason, env: Env) {
         if (pending == null) return
         pending = null
-        env.record("app call not-ready check: cleared, $why")
+        env.record(SafeLine.of(VoipLines.NR_CLEARED, Arg.line(SafeLine.of(why.template))))
     }
 
     /** [call] ended: its record, to [settle], or null when it has none. */
@@ -82,7 +94,7 @@ class VoipNotReadyMiss {
         val current = pending ?: return null
         pending = null
         if (current.call != call) {
-            env.record("app call not-ready check: dropping the record of an earlier call whose end never came")
+            env.record(SafeLine.of(VoipLines.NR_DROP_EARLIER))
             return null
         }
         return Ended(current, env.now())
@@ -105,10 +117,21 @@ class VoipNotReadyMiss {
             else -> false
         }
         val verdict = VoipMissPolicy.notReadyAtCallEnd(p.lookedLikeCall, unowned, found)
+        val libraryArg: Arg = when {
+            catalogued != null -> Arg.recording(catalogued)
+            library == null && unowned != true && staged == null -> Arg.line(SafeLine.of(VoipLines.NR_WORD_UNREADABLE))
+            else -> Arg.line(SafeLine.of(CallLines.WORD_NONE))
+        }
         env.record(
-            "app call not-ready check at the call's end: recorderRecordingUnowned=${unowned ?: "unknown"} " +
-                "staged=${staged?.name ?: "none"} library=${catalogued ?: if (library == null && unowned != true && staged == null) "unreadable" else "none"} " +
-                "lookedLikeCall=${p.lookedLikeCall} callBeganAt=${p.callBeganAt ?: "unknown"} -> $verdict"
+            SafeLine.of(
+                VoipLines.NR_SETTLE,
+                unowned?.let { Arg.flag(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_UNKNOWN)),
+                staged?.let { Arg.recording(it.name) } ?: Arg.line(SafeLine.of(CallLines.WORD_NONE)),
+                libraryArg,
+                Arg.flag(p.lookedLikeCall),
+                p.callBeganAt?.let { Arg.epochMs(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_UNKNOWN)),
+                Arg.code(verdict),
+            ),
         )
         if (verdict == NotReadyVerdict.REPORT) env.reportMiss()
         return verdict

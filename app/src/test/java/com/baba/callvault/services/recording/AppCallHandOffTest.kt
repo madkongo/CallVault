@@ -52,7 +52,7 @@ class AppCallHandOffTest {
     @Test
     fun `an app-call recording already running is proof at once`() {
         val outcome = handOff(recording = { true }, arm = { cold }).run()
-        assertEquals(Outcome.Proven(0, "recording"), outcome)
+        assertEquals(Outcome.Proven(0, AppCallHandOff.Proof.RECORDING), outcome)
     }
 
     @Test
@@ -67,19 +67,19 @@ class AppCallHandOffTest {
     @Test
     fun `not proven names a running detector that did not take the call`() {
         val outcome = handOff(arm = { Snapshot(true, Phase.IDLE, 0) }).run()
-        assertEquals(Outcome.NotProven("the app-call detector is running but did not take the call"), outcome)
+        assertEquals(Outcome.NotProven(AppCallHandOff.NotProvenWhy.DETECTOR_NOT_TAKING), outcome)
     }
 
     @Test
     fun `a refused keep-alive start is named`() {
         val outcome = handOff(start = KeepAliveStart.REFUSED, arm = { cold }).run()
-        assertEquals(Outcome.NotProven("the keep-alive start was refused"), outcome)
+        assertEquals(Outcome.NotProven(AppCallHandOff.NotProvenWhy.KEEP_ALIVE_REFUSED), outcome)
     }
 
     @Test
     fun `a keep-alive start that throws is a refusal, never a crash`() {
         val outcome = AppCallHandOff({ error("boom") }, { false }, { cold }, { false }, { now }, { now += it }).run()
-        assertEquals(Outcome.NotProven("the keep-alive start was refused"), outcome)
+        assertEquals(Outcome.NotProven(AppCallHandOff.NotProvenWhy.KEEP_ALIVE_REFUSED), outcome)
     }
 
     @Test

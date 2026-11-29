@@ -51,7 +51,7 @@ class VoipNotReadyMissTest {
         override fun stagedFiles(): List<File> = staged
         override fun isLiveStaging(file: File): Boolean = file in live
         override fun catalogued(): List<Pair<String, Long?>>? = catalogued
-        override fun record(line: String) { lines += line }
+        override fun record(line: com.baba.callvault.utils.safelog.SafeLine) { lines += line.render() }
         override fun reportMiss() { reports++ }
     }
 
@@ -90,7 +90,7 @@ class VoipNotReadyMissTest {
         val orphan = stagedFile("rec_stage_9.tmp", startedAt = t - 15_000, modifiedAt = t + 29_000)
         val env = FakeEnv(t).apply { staged = listOf(orphan); recorderRecordingUnowned = false }
         assertEquals(NotReadyVerdict.RECORDED_ELSEWHERE, startEndSettle(VoipNotReadyMiss(), env, call = 0, endAt = t + 30_000))
-        assertTrue(env.lines.toString(), env.lines.any { it.contains("rec_stage_9.tmp") })
+        assertTrue(env.lines.toString(), env.lines.any { it.contains("staged=?.tmp") })
     }
 
     @Test
@@ -113,7 +113,7 @@ class VoipNotReadyMissTest {
             catalogued = listOf("20200101_000000.000+0000_voip.ogg" to 1_577_836_800_000L, name to start)
         }
         assertEquals(NotReadyVerdict.RECORDED_ELSEWHERE, startEndSettle(VoipNotReadyMiss(), env, call = 0, endAt = t + 30_000))
-        assertTrue(env.lines.toString(), env.lines.any { it.contains(name) })
+        assertTrue(env.lines.toString(), env.lines.any { it.contains(com.baba.callvault.utils.safelog.Arg.recording(name).render()) })
     }
 
     @Test
@@ -161,7 +161,7 @@ class VoipNotReadyMissTest {
         val miss = VoipNotReadyMiss()
         val env = FakeEnv(t)
         miss.onNotReadyStart(0, env)
-        miss.clear("a later start of this call found the recorder", env)
+        miss.clear(VoipNotReadyMiss.ClearReason.RECORDER_CONNECTED, env)
         assertNull(miss.takeAtEnd(0, env))
     }
 
