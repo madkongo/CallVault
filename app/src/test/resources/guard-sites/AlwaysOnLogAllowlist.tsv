@@ -112,8 +112,6 @@ services/recording/OrphanRecorderSession.kt	env
 services/recording/RecorderDownAlertRunner.kt	"recorder-down alert SHOWN cause=${cause.name} shizukuMode=${cause.shizukuMode} " + "downFor=${downForS}s ticks=${step.state.downTicks} posted=$shown"
 services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
 services/recording/RecordingForegroundService.kt	it
-services/recording/RecordingForegroundService.kt	mimeType
-services/recording/RecordingForegroundService.kt	mimeType
 services/recording/ShizukuDownDiagnosis.kt	line
 services/recording/ShizukuWifiApproval.kt	line
 services/recording/VoipCallDetector.kt	admitted
@@ -122,10 +120,7 @@ services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogEnd(name, size,
 services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogStart(name, size)
 services/recording/VoipRecordingCoordinator.kt	action.pkg
 services/recording/VoipRecordingCoordinator.kt	action.pkg
-services/recording/VoipRecordingCoordinator.kt	mime
-services/recording/VoipRecordingCoordinator.kt	mime
 services/recording/VoipRecordingCoordinator.kt	name
-services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
 services/recording/WdChangeHandler.kt	"${l.text}; evidence ${WdEvidence.describe(evidence)}"
@@ -153,17 +148,9 @@ system/interop/SidecarMarks.kt	"text sidecar marks: check not queued ($failureCl
 system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: device pass, $failed file(s) not brought in line; retried"
 system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (device=$local drive=$remote); kept"
 system/phone/PhoneProfileReport.kt	it
-system/storage/CutOffRescueWorker.kt	fileName
-system/storage/CutOffRescueWorker.kt	note.mimeType
 system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
 system/storage/InCallSpaceWatch.kt	line
 system/storage/SafPublish.kt	s
-system/storage/repair/CutOffRepairRunner.kt	line(outcome)
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/OriginalActionWorker.kt	name
-system/storage/repair/UnrepairedRecordings.kt	raw
-system/storage/repair/UnrepairedRecordings.kt	raw
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
 utils/AppLogger.kt	"$time [$level] $tag: $message"
