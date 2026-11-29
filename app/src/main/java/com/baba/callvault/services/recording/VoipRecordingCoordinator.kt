@@ -306,14 +306,14 @@ object VoipRecordingCoordinator {
             return onCallStarted(context, manual, viaNormalMode, orphanSettled, callDetectedAt, start)
         } finally {
             val words = synchronized(recorderWordsLock) { recorderWords.toList().also { recorderWords.clear() } }
-            words.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, RecorderStartText.startWords(it))) }
+            words.forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_RECORDER_SAID, Arg.line(it))) }
         }
     }
 
     private val recorderWordsLock = Any()
 
-    /** The recorder start's own words, kept as written under the start lock and typed after it. */
-    private val recorderWords = ArrayList<String>(2)
+    /** The recorder start's own typed lines, kept under the start lock and said after it (nothing is formatted or parsed under the lock). */
+    private val recorderWords = ArrayList<SafeLine>(2)
 
     /**
      * Opens the capture for an app call whose start was decided on the start worker (G03-A, BabApps #255 / #450): the
@@ -465,7 +465,7 @@ object VoipRecordingCoordinator {
         val started = runCatching {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
             com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
-                // The recorder start's own words (journal off, the API level read): kept as they are and typed after the lock.
+                // The recorder start's own typed lines (journal off, the API level read): kept and said after the lock.
                 synchronized(recorderWordsLock) { recorderWords.add(it) }
             }
         }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)

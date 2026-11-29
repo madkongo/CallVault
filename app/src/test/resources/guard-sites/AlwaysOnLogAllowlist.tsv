@@ -22,11 +22,9 @@ services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action,
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)
-services/recording/AudioRecordingEngine.kt	"app-call mix: $it"
 services/recording/AudioRecordingEngine.kt	"carrier wait: ended with nothing recorded after ${outcome.waitedMs / 1000} s, ${outcome.attempts} attempts (${outcome.reason})"
 services/recording/AudioRecordingEngine.kt	"carrier wait: not entered (${outcome.reason}); the call ends as before"
 services/recording/AudioRecordingEngine.kt	"fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" + "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged"
-services/recording/AudioRecordingEngine.kt	"phone call: $it"
 services/recording/AudioRecordingEngine.kt	fileName
 services/recording/AudioRecordingEngine.kt	it
 services/recording/AudioRecordingEngine.kt	it
