@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.launch
 import org.junit.Test
 
 /** W1-G02 §4c: phase A bounded for the next start, phase B never blocks it, one call finishes at a time. */
@@ -79,5 +80,22 @@ class CallFinishQueueTest {
         assertEquals(1, maxRunning.get())
         assertEquals(listOf(1, 2, 3), order)
         assertFalse(queue.awaitCaptureStopped(2_000L) == CallFinishQueue.Wait.TIMED_OUT)
+    }
+
+    @Test
+    fun a_slow_after_call_step_on_its_own_scope_does_not_delay_the_next_calls_release() {
+        val queue = CallFinishQueue()
+        val slowSaveMayEnd = CountDownLatch(1)
+        val bReleased = CountDownLatch(1)
+        queue.enqueue(scope) { job ->
+            job.markCaptureStopped() // A's release
+            scope.launch { slowSaveMayEnd.await(10, TimeUnit.SECONDS) } // A's afterRelease: its own scope, as the service does
+        }
+        queue.enqueue(scope) { job ->
+            bReleased.countDown() // B's release
+            job.markCaptureStopped()
+        }
+        assertTrue("B released while A's save is still running", bReleased.await(2, TimeUnit.SECONDS))
+        slowSaveMayEnd.countDown()
     }
 }

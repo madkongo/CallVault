@@ -75,4 +75,33 @@ class StopOrderGuardTest {
         assertTrue(start.indexOf("awaitLastCaptureStopped()") in 0 until start.indexOf("newEngine()"))
         assertTrue(source.contains("stopRecordingSessionAndService(inline = true)"))
     }
+
+    @Test
+    fun a_stop_with_no_session_leaves_the_shared_marks_alone() {
+        val body = functionBody("private fun stopRecordingSessionAndService(")
+        val noSession = body.indexOf("if (activeSession == null)")
+        val drain = body.indexOf("PendingFlags.drain()")
+        assertTrue(noSession in 1 until drain)
+        // the no-session branch returns before the drain is reached
+        val branch = body.substring(noSession, drain)
+        assertTrue("every path of the no-session branch ends in a return", branch.contains("return") && branch.lastIndexOf("return") > branch.lastIndexOf("stopSelf()"))
+    }
+
+    @Test
+    fun the_captured_time_is_measured_at_the_stop_not_on_the_worker() {
+        val body = functionBody("private fun stopRecordingSessionAndService(")
+        val atStop = body.indexOf("val capturedAtStop = android.os.SystemClock.elapsedRealtime() - captureStartedAt")
+        val work = body.indexOf("val finishCall")
+        assertTrue(atStop in 1 until work)
+        assertTrue("MixResult uses the snapshot", body.contains("capturedMs = capturedAtStop,"))
+        assertTrue("no clock read inside the work builds capturedMs", !body.substring(work).contains("capturedMs = android.os.SystemClock"))
+    }
+
+    @Test
+    fun the_after_call_steps_run_on_their_own_scope_not_on_the_serial_lane() {
+        val body = functionBody("private fun stopRecordingSessionAndService(")
+        val tail = body.substring(body.lastIndexOf("val finishRest"))
+        assertTrue(tail.contains("if (inline) finishRest() else lateFinishScope.launch"))
+        assertTrue("afterRelease is not called bare in the lane", !Regex("""\n\s+afterRelease\(\)\n""").containsMatchIn(body))
+    }
 }

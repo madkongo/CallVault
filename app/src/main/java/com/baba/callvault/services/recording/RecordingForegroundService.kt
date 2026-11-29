@@ -1446,10 +1446,6 @@ class RecordingForegroundService : Service() {
         // call's marks from this one's start.
         recordingClock.reset()
         val activeSession = (currentState as? RecordingServiceState.Active)?.engine
-        // The call's marks, taken at the stop and carried with the call (N2-007): a call that starts while this one is still saving
-        // begins its own buffer and can neither take these nor lose them. Taken whether or not a session is active, so a stale
-        // buffer never reaches the next call.
-        val marks = PendingFlags.drain()
         if (activeSession == null) {
             if (lateFinishesPending.get() > 0) {
                 // A call is still being finished off the main thread (#279): its own end stops the service, never this one.
@@ -1464,6 +1460,10 @@ class RecordingForegroundService : Service() {
             return
         }
         AppLogger.i(TAG, "Stopping active recording session, remove foreground notification and stopping service...")
+        // The call's marks, taken at the stop and carried with the call (N2-007): a call that starts while this one is still saving
+        // begins its own buffer and can neither take these nor lose them. Only when this stop ends a carrier session: the buffer is
+        // shared with the app-call path, and a stray stop with no session must not empty a recording app call's marks.
+        val marks = PendingFlags.drain()
 
         // Capture metadata before releasing resources, in case we need to query call logs for the final file name if phone number is empty.
         val originalMetadata = activeSession.initializationMetadata
@@ -1486,6 +1486,8 @@ class RecordingForegroundService : Service() {
         val callWallMsAtStop = captureStartedWallMs
         val neverStartedAtStop = captureNeverStartedNotified
         val captureStartedAtStop = captureStartedAt
+        // Measured here, at the stop, so the time the job waits in the queue never counts as captured time.
+        val capturedAtStop = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         startedAtAnswerThisCall = false
         selfManagedStart = false
         currentState = RecordingServiceState.Standby(null)
@@ -1537,7 +1539,7 @@ class RecordingForegroundService : Service() {
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
             daemonLoss = daemonLossAtStop || activeSession.recorderLostAtRelease, callAtMs = callWallMsAtStop.takeIf { it > 0L },
             neverStarted = neverStartedAtStop,
-            capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAtStop,
+            capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
             readFaultMs = activeSession.lastReadFaultMs,
@@ -1751,8 +1753,21 @@ class RecordingForegroundService : Service() {
                 )
             }
         } else {
-            afterRelease()
-            leaveService()
+            // The after-call steps (rename, publish, catalogue, verdict) can take seconds of file or SAF I/O. They run on their own
+            // scope, after this call's phase A, so the next call's release never queues behind them (#279). Inline (onDestroy)
+            // keeps them synchronous, as the process may be taken right after.
+            val finishRest = { afterRelease(); leaveService() }
+            if (inline) finishRest() else lateFinishScope.launch {
+                try {
+                    finishRest()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    leaveService()
+                    throw e
+                } catch (e: Throwable) {
+                    AppLogger.e(TAG, "Finishing the call failed: ${e.message}", e)
+                    leaveService()
+                }
+            }
         }
         } catch (e: Throwable) {
             // The finish worker must survive one call's failure, and the service must not be held for ever by it.
