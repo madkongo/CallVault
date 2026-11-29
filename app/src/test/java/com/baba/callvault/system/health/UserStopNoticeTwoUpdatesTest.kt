@@ -17,11 +17,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LogSalt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,8 +50,13 @@ class UserStopNoticeTwoUpdatesTest {
 
     @Before
     fun recordingOn() {
+        LogSalt.resetForTest()
+        LogSalt.install("0123456789abcdef0123")
         AppPreferences(context).setRecordingState(RecordingState.ACTIVE)
     }
+
+    @After
+    fun unsalt() = LogSalt.resetForTest()
 
     private fun exit(atMillis: Long, description: String) {
         val am = shadowOf(context.getSystemService(ActivityManager::class.java)) as ShadowActivityManager
@@ -111,9 +119,10 @@ class UserStopNoticeTwoUpdatesTest {
         }
 
         assertEquals(1, notifications.size)
-        // BabApps #484 D2: foreign text goes through the typed skeleton (known framework words only), never raw.
-        assertEquals(1, skeletonLines().size)
-        assertTrue(skeletonLines().single(), skeletonLines().single().startsWith("stop notice: unrecognised stop reason \"") && !skeletonLines().single().contains("4711"))
+        // BabApps #484 D2 r2: an unknown stop text is never printed. Its shape ("oem cleaner <n>") is a salted key and its length (16) is a count, so the
+        // same text groups across lines; the line is exactly this, nothing more.
+        assertEquals(listOf("stop notice: unrecognised stop reason key=${Arg.key("oem cleaner <n>").render()} length=16"), skeletonLines())
+        assertTrue(skeletonLines().single(), Regex("stop notice: unrecognised stop reason key=k:[0-9a-f]{16} length=16").matches(skeletonLines().single()))
         assertEquals("the line was there when the stop was marked announced", listOf(true), lineBeforeMark)
         assertEquals(at, AppPreferences(context).getStopNoticeNotifiedAt())
     }

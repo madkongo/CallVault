@@ -14,6 +14,9 @@ import android.app.ApplicationStartInfo
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -97,16 +100,44 @@ object AppStopHistory {
         if (!description.contains("stop", ignoreCase = true)) return ExitClass.CLOSED
         val text = withoutTag(description)
         // Case-blind where Android's or an OEM's wording may vary; the package-manager reasons are code names, exact.
-        if (text.startsWith("fully stop ", ignoreCase = true) && text.endsWith(" by user request", ignoreCase = true)) {
-            return ExitClass.USER_STOP
+        return when (kindOfText(text)) {
+            StopNoticeKind.USER_REQUEST, StopNoticeKind.FROM_PID -> ExitClass.USER_STOP
+            StopNoticeKind.INSTALL_UPDATE -> ExitClass.APP_UPDATE
+            StopNoticeKind.PACKAGE_CHANGE, StopNoticeKind.HIDING_PKG -> ExitClass.PACKAGE_CHANGE
+            StopNoticeKind.UNKNOWN -> ExitClass.UNKNOWN_STOP
         }
+    }
+
+    /**
+     * The known forms of a stop text, as closed words for the always-on log (BabApps #484 D2 round 2): the AOSP and OEM forms the
+     * classification above already names, and [UNKNOWN] for everything else. A word, never the text.
+     */
+    enum class StopNoticeKind { USER_REQUEST, FROM_PID, INSTALL_UPDATE, PACKAGE_CHANGE, HIDING_PKG, UNKNOWN }
+
+    /** The kind of a stop description (a leading "[...]" tag is read past). */
+    fun stopNoticeKind(description: String): StopNoticeKind = kindOfText(withoutTag(description))
+
+    private fun kindOfText(text: String): StopNoticeKind {
+        if (text.startsWith("fully stop ", ignoreCase = true) && text.endsWith(" by user request", ignoreCase = true)) return StopNoticeKind.USER_REQUEST
         val reason = stopReason(text)
         return when {
-            reason.startsWith("from pid ", ignoreCase = true) -> ExitClass.USER_STOP
-            reason == UPDATE_REASON -> ExitClass.APP_UPDATE
-            reason in PACKAGE_CHANGE_REASONS || reason == HIDING_REASON || reason.startsWith("$HIDING_REASON ") -> ExitClass.PACKAGE_CHANGE
-            else -> ExitClass.UNKNOWN_STOP
+            reason.startsWith("from pid ", ignoreCase = true) -> StopNoticeKind.FROM_PID
+            reason == UPDATE_REASON -> StopNoticeKind.INSTALL_UPDATE
+            reason in PACKAGE_CHANGE_REASONS -> StopNoticeKind.PACKAGE_CHANGE
+            reason == HIDING_REASON || reason.startsWith("$HIDING_REASON ") -> StopNoticeKind.HIDING_PKG
+            else -> StopNoticeKind.UNKNOWN
         }
+    }
+
+    /**
+     * The always-on line for a stop text: a known form is a closed word; an unknown one is NEVER printed, only a salted key of its
+     * shape ([stopReasonSkeleton]: names and digits masked, so the same OEM text groups across lines and installs' keys stay private)
+     * and its length, so the next fix can tell texts apart and count them (BabApps #447, Q27).
+     */
+    fun stopNoticeLine(description: String): SafeLine {
+        val kind = stopNoticeKind(description)
+        if (kind != StopNoticeKind.UNKNOWN) return SafeLine.of(SystemLines.STOP_NOTICE_KIND, Arg.code(kind))
+        return SafeLine.of(SystemLines.STOP_NOTICE_UNRECOGNISED, Arg.key(stopReasonSkeleton(description)), Arg.count(stopReasonText(description).length))
     }
 
     /**
