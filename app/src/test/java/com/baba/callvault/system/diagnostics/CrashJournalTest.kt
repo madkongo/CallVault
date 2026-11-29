@@ -67,11 +67,18 @@ class CrashJournalTest {
 
     @Test
     fun `the whole entry goes through redaction`() {
+        // Real crash text with a number in it: a frame's class and file name (the message never reaches the entry, BabApps #484 D2, but the
+        // frames do, and FailureText's first-frame fact repeats the class). The redactor must still see all of it.
         val t = IllegalArgumentException("no such file content://x/recording_+972501234567.ogg")
-        // The message never reaches the entry (BabApps #484 D2); what is left of the body still goes through the redactor.
-        val entry = CrashJournal.format(0L, 1, "p", "main", t, redact = { it.replace("IllegalArgumentException", "[CLASS]") })
-        assertFalse(entry.contains("972501234567") || entry.contains("recording_"))
-        assertTrue(entry, entry.contains("java.lang.[CLASS]: [CLASS]"))
+        t.stackTrace = arrayOf(StackTraceElement("com.baba.callvault.Rec972501234567", "open", "Rec972501234567.kt", 12))
+        val entry = CrashJournal.format(0L, 1, "p", "main", t, redact = { it.replace("972501234567", "[PHONE]") })
+        assertFalse(entry, entry.contains("972501234567"))
+        assertTrue(entry, entry.contains("at com.baba.callvault.Rec[PHONE].open(Rec[PHONE].kt:12)"))
+        assertTrue(entry, entry.contains("IllegalArgumentException (at Rec[PHONE].open:12)"))
+        assertFalse(entry, entry.contains("recording_"))
+        // And through the real always-on redactor: the number is gone, whatever it puts in its place.
+        val real = CrashJournal.format(0L, 1, "p", "main", t, redact = com.baba.callvault.system.diagnostics.AlwaysOnRedactor::clean)
+        assertFalse(real, real.contains("972501234567"))
     }
 
     @Test
@@ -99,7 +106,7 @@ class CrashJournalTest {
         val now = CrashJournal.format(t - 200, 777, "p", "main", RuntimeException("boom"), redact = { it })
         val other = CrashJournal.format(t - 100, 888, "p", "main", RuntimeException("other"), redact = { it })
         val journal = listOf(hourAgo, now, other).joinToString("\n\n")
-        assertTrue(CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t).orEmpty(), CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t).orEmpty().startsWith("java.lang.RuntimeException: RuntimeException"))
+        assertEquals("java.lang.RuntimeException: RuntimeException", CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t))
         assertEquals(null, CrashJournal.summaryFor(journal, pid = 999, exitAtMillis = t))
         // The pid was reused: a note from an hour before is not about this exit.
         assertEquals(null, CrashJournal.summaryFor(hourAgo, pid = 777, exitAtMillis = t))
