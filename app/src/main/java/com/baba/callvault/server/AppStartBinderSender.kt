@@ -68,10 +68,48 @@ internal object AppStartBinderSender {
     private class DeathContext(
         val binder: IBinder, val authority: String, val apkPath: String,
         val isRecording: () -> Boolean, val stopRecording: () -> Unit,
+        val wake: WakeStrategy = WakeStrategy.SEND_BINDER,
     )
 
-    private fun startDeathWatch(binder: IBinder, authority: String, apkPath: String, isRecording: () -> Boolean, stopRecording: () -> Unit) {
-        deathContext = DeathContext(binder, authority, apkPath, isRecording, stopRecording)
+    /**
+     * How a host wakes the app after its death (W3-G05 §4.1): the standalone host hands over its own binder, which the app takes; the
+     * Shizuku host only touches the provider, because the app binds that host through Shizuku itself.
+     */
+    internal enum class WakeStrategy { SEND_BINDER, TOUCH_PROVIDER }
+
+    /** Test seam: forgets the registered death watch, so one test's registration never reaches another test's client calls. */
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        deathContext = null
+        watchedProvider = null
+        ownerTouch = null
+    }
+
+    /** The Shizuku host's provider touch (null in the standalone host, which learns the provider binder from its own deliveries). */
+    @Volatile
+    private var ownerTouch: OwnerWatchTouch? = null
+
+    /** Test seam: the Shizuku host's touch gate, with its reads replaced, so a client call's wiring to it can be driven without an activity manager. */
+    @androidx.annotation.VisibleForTesting
+    internal fun installOwnerTouchForTest(touch: OwnerWatchTouch) {
+        ownerTouch = touch
+    }
+
+    /** The wake strategy of the registered death watch, or null when none is registered (tests and the dump). */
+    internal fun watchStrategy(): WakeStrategy? = deathContext?.wake
+
+    /** One wake step: the standalone host's hand-over, or the Shizuku host's touch. True when the provider answered. */
+    internal fun wakeApp(binder: IBinder, authority: String, apkPath: String, wake: WakeStrategy): Boolean =
+        when (wake) {
+            WakeStrategy.SEND_BINDER -> BinderDelivery.redeliverBinderToApp(binder, authority, apkPath)
+            WakeStrategy.TOUCH_PROVIDER -> BinderDelivery.touchProvider(authority)
+        }
+
+    private fun startDeathWatch(
+        binder: IBinder, authority: String, apkPath: String, isRecording: () -> Boolean, stopRecording: () -> Unit,
+        wake: WakeStrategy = WakeStrategy.SEND_BINDER,
+    ) {
+        deathContext = DeathContext(binder, authority, apkPath, isRecording, stopRecording, wake)
         BinderDelivery.onProviderBinder = ::watchProvider
         BinderDelivery.lastProviderBinder?.let(::watchProvider)
     }
@@ -115,6 +153,9 @@ internal object AppStartBinderSender {
     fun noteClientCall() {
         lastClientCallElapsed = android.os.SystemClock.elapsedRealtime()
         clientSignals.noteHold(lastClientCallElapsed)
+        // The Shizuku host after an app death: the restarted app's provider is a new binder, and its first call on this host is the
+        // moment to link to it again (bounded per death, off this binder thread; see OwnerWatchTouch).
+        if (watchedProvider == null) ownerTouch?.request()
     }
 
     @Volatile private var lastClientCallElapsed = 0L
@@ -206,6 +247,7 @@ internal object AppStartBinderSender {
             generation = ++loopGeneration
             mayRestart = recording && restartCycles.tryStart(now)
         }
+        ownerTouch?.onAppDied()
         if (!recording) {
             AppLogger.i(TAG, "The app's process died; idle, leaving the app alone")
             return
@@ -282,13 +324,14 @@ internal object AppStartBinderSender {
                     return
                 }
                 OrphanWatch.Action.DELIVER -> {
-                    val delivered = runCatching { BinderDelivery.redeliverBinderToApp(ctx.binder, ctx.authority, ctx.apkPath) }
+                    val delivered = runCatching { wakeApp(ctx.binder, ctx.authority, ctx.apkPath, ctx.wake) }
                         .onFailure { AppLogger.w(TAG, "Re-delivery after the app's death threw: ${it.message}") }
                         .getOrDefault(false)
                     lastSentAt = android.os.SystemClock.elapsedRealtime()
                     watch.onDelivered(lastSentAt)
                     AppLogger.i(TAG, "Re-delivery after the app's death, attempt ${watch.attempts} of ${AppDeathRedelivery.MAX_ATTEMPTS}: " +
-                        "provider replied=$delivered (not proof the app took it)")
+                        if (ctx.wake == WakeStrategy.TOUCH_PROVIDER) "provider replied=$delivered (the app's own bind takes this host)"
+                        else "provider replied=$delivered (not proof the app took it)")
                     if (watch.deliveryExhausted) AppLogger.w(TAG, "No more re-deliveries; this daemon will finish the recording when the call ends")
                 }
                 OrphanWatch.Action.NONE -> Unit
@@ -395,6 +438,27 @@ internal object AppStartBinderSender {
         registerUidObserver(binder, authority, apkPath)
     } catch (t: Throwable) {
         AppLogger.w(TAG, "Cannot watch the app: ${t.message}", t)
+        false
+    }
+
+    /**
+     * The Shizuku host's owner watch (W3-G05 §4.1, #397): the same death watch and orphan watch, woken by a provider touch instead of a
+     * hand-over, and no uid observer (a re-delivery the app would refuse in Shizuku mode). STUB (RED): registers nothing yet.
+     */
+    fun registerShizukuHost(binder: IBinder, authority: String, apkPath: String, isRecording: () -> Boolean, stopRecording: () -> Unit): Boolean = try {
+        startDeathWatch(binder, authority, apkPath, isRecording, stopRecording, WakeStrategy.TOUCH_PROVIDER)
+        val touch = OwnerWatchTouch(
+            isAppStopped = { isAppStopped(authority) },
+            touch = { BinderDelivery.touchProvider(authority) },
+            post = { job -> worker.execute(job) },
+            say = { AppLogger.i(TAG, it) },
+        )
+        ownerTouch = touch
+        // The app just bound this host, so it is running: learn its provider binder now, not at the first client call.
+        touch.request()
+        true
+    } catch (t: Throwable) {
+        AppLogger.w(TAG, "Cannot watch the app from the Shizuku host: ${t.message}", t)
         false
     }
 

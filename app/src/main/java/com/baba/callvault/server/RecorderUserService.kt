@@ -38,6 +38,7 @@ class RecorderUserService : RecorderServiceImpl {
     constructor() : super(apkPathFromClasspath()) {
         AppLogger.i(TAG, "Started by Shizuku (no Context) ${identity()}")
         ShellAttribution.detachFromApp()
+        watchOwner()
     }
 
     /**
@@ -52,9 +53,19 @@ class RecorderUserService : RecorderServiceImpl {
     constructor(context: Context) : super(context.applicationInfo.sourceDir) {
         AppLogger.i(TAG, "Started by Shizuku (with Context) ${identity()}")
         ShellAttribution.detachFromApp()
+        watchOwner()
     }
 
     override val canRespawn: Boolean get() = false
+
+    /**
+     * W3-G05 §4.1 (#397): the owner watch the standalone host has always had. A recording this host holds when the app dies is finished
+     * by the host once the call is over (and the app woken to take it back), instead of running on until the app returns. Never throws:
+     * a host that cannot watch is the host of today.
+     */
+    private fun watchOwner() {
+        AppStartBinderSender.registerShizukuHost(asBinder(), RecorderBinderProvider.AUTHORITY, hostApkPath(), ::isRecording, ::stopRecording)
+    }
 
     private companion object {
         const val TAG = "CV:RecorderUserService"
