@@ -314,6 +314,8 @@ object RecordingFolderCheck {
     }.getOrNull()
 
     /** A mount state of the folder's volume as a word of ours; a state this list does not name is said so, not copied. */
+    internal fun volumeArgForTest(state: String): Arg = volumeArg(state)
+
     private fun volumeArg(state: String): Arg = Arg.line(
         SafeLine.of(
             when (state) {

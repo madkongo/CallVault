@@ -197,6 +197,12 @@ class RescueSafeLogGoldenTest {
     }
 
     @Test
+    fun aFolderVolumeInAndroidsUnknownStateIsSaidAsUnknown() {
+        assertEquals("unknown", SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, RecordingFolderCheck.volumeArgForTest(android.os.Environment.MEDIA_UNKNOWN)).render())
+        assertEquals("an unlisted state", SafeLine.of(RescueLines.WAITING_WHY_PROBLEM, RecordingFolderCheck.volumeArgForTest("something new")).render())
+    }
+
+    @Test
     fun theWaitingCapLineKeepsItsNumberUnderTheRedactor() {
         val line = SafeLine.of(RescueLines.WAITING_REFUSED_FULL, WaitingRecordings.Kind.PHONE_CALL.arg(), word(RescueLines.WAITING_WHY_NOT_USABLE), Arg.bytes(WaitingPolicy.CAP_BYTES))
         CallEndLog.record(context, line)
