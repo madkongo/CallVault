@@ -132,9 +132,9 @@ object SchemaGuard {
                     else -> { verdicts = current + (db to Verdict.Held("open failed")); "held" }
                 }
             }
-            line(app, SafeLine.of(LibraryLines.SCHEMA_SETTLED, Arg.code(db), Arg.skeleton(outcome ?: (verdict(app, db).javaClass.simpleName))))
+            line(app, SafeLine.of(LibraryLines.SCHEMA_SETTLED, Arg.code(db), DataReasonArg.of(outcome ?: (verdict(app, db).javaClass.simpleName))))
             if (outcome == "held") {
-                line(app, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), failure?.let { Arg.cls(it) } ?: Arg.skeleton("open failed")))
+                line(app, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), failure?.let { Arg.cls(it) } ?: DataReasonArg.word(LibraryLines.DR_OPEN_FAILED)))
                 told(app, db, Verdict.Held("open failed"), atOpen = true)
             }
             if (outcome == "OK") told(app, db, Verdict.Ok, atOpen = true)
@@ -154,7 +154,7 @@ object SchemaGuard {
             val current = verdicts ?: compute(context.applicationContext, atProcessStart = true)
             verdicts = current + (db to Verdict.Held(why))
         }
-        line(context.applicationContext, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), Arg.skeleton(why)))
+        line(context.applicationContext, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), DataReasonArg.of(why)))
         told(context.applicationContext, db, Verdict.Held(why), atOpen = true)
     }
 
@@ -284,7 +284,7 @@ object SchemaGuard {
                 line(app, SafeLine.of(if (atOpen) LibraryLines.SCHEMA_NEWER_AT_OPEN else LibraryLines.SCHEMA_NEWER, Arg.code(db), Arg.count(v.found), Arg.count(v.expected)))
                 runCatching { NewerDataNotice.postOnce(app, db, v.found) }
             }
-            is Verdict.Unknown -> line(app, SafeLine.of(LibraryLines.SCHEMA_UNREADABLE, Arg.code(db), v.error?.let { Arg.cls(it.kotlin) } ?: Arg.skeleton(v.cause)))
+            is Verdict.Unknown -> line(app, SafeLine.of(LibraryLines.SCHEMA_UNREADABLE, Arg.code(db), v.error?.let { Arg.cls(it.kotlin) } ?: DataReasonArg.of(v.cause)))
             // The cause was logged where it was found (DataSetAside, markHeld, settle).
             is Verdict.Held -> runCatching { NewerDataNotice.postHeld(app, db) }
             Verdict.Ok -> runCatching { NewerDataNotice.clearHeld(app, db, untoldCorrupt = DataRestore.untoldCorrupt(app).isNotEmpty()) }
