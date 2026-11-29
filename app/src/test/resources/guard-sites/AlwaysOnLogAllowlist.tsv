@@ -94,13 +94,6 @@ services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
-services/recording/WdChangeHandler.kt	"${l.text}; evidence ${WdEvidence.describe(evidence)}"
-services/recording/WdChangeHandler.kt	"Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown"
-services/recording/WdChangeHandler.kt	"Wireless debugging switched on by $actor; the user's wish is ${ledger.wish}"
-services/recording/WdOffSettler.kt	l.text
-services/recording/WdOffSettler.kt	l.text
-services/recording/WdOffSettler.kt	l.text
-services/recording/WdOffSettler.kt	line
 system/battery/BatteryAllowList.kt	"battery allow-list: applied by the recorder (${decision.reason}); recorder said: ${result.said()}; reads exempt=${after ?: "?"}"
 system/battery/BatteryAllowList.kt	"battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})"
 system/battery/BatteryAllowList.kt	"battery allow-list: existing install (updated since it was installed): unknown, treated as the user's; exempt=${exempt ?: "?"}"
