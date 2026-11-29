@@ -45,7 +45,7 @@ object ServerExtractor {
     fun ensureServerFile(context: Context, serverPath: String): Boolean {
         val file = File(serverPath)
         if (file.exists() && verifyServerHash(file)) {
-            SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_PRESENT))
+            SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_PRESENT, Arg.code(ServerFolder.of(file, context))))
             return true
         }
         SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_ABSENT))
@@ -69,7 +69,7 @@ object ServerExtractor {
             }
             val verified = verifyServerHash(destFile)
             if (verified) {
-                SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_DONE))
+                SetupLog.d(TAG, SafeLine.of(SetupLines.EXTRACT_DONE, Arg.code(ServerFolder.of(destFile, context))))
             } else {
                 SetupLog.w(TAG, SafeLine.of(SetupLines.EXTRACT_HASH_FAILED))
             }
