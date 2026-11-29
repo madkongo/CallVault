@@ -87,4 +87,60 @@ class SettingsReconcileTest {
         runBlocking { SettingsReconcile.afterImport(false, effects, Dispatchers.Unconfined).join() }
         assertEquals(listOf("sync", "retention", "updates"), calls)
     }
+
+    // ---- #243 (G09-A): every effect an import can need, not only app calls and the four schedulers.
+
+    private class Replay {
+        val calls = mutableListOf<String>()
+        fun effects(hide: Boolean = false, sidecar: Boolean = false, update: Boolean = true) = SettingsReconcile.Effects(
+            reconcileModes = {}, isVoipOn = { false }, applyVoip = {},
+            applyTranscription = {}, applySync = {}, applyRetention = {}, applyUpdates = {},
+            isHideRecordingsOn = { hide }, applyHideRecordings = { calls += "hide" },
+            isTranscriptSidecarOn = { sidecar }, backfillTranscriptSidecar = { calls += "backfill" },
+            isUpdateCheckOn = { update }, clearUpdateTag = { calls += "clearTag" },
+        )
+    }
+
+    private fun replay(before: SettingsReconcile.ImportBefore, effects: SettingsReconcile.Effects) =
+        runBlocking { SettingsReconcile.afterImport(before, effects, Dispatchers.Unconfined).join() }
+
+    private fun before(hide: Boolean = false, sidecar: Boolean = false, update: Boolean = true) =
+        SettingsReconcile.ImportBefore(voip = false, hideRecordings = hide, transcriptSidecar = sidecar, updateCheck = update)
+
+    @Test
+    fun `an import that changes hide recordings applies it to the folder now`() {
+        val r = Replay()
+        replay(before(hide = false), r.effects(hide = true))
+        assertEquals(listOf("hide"), r.calls)
+        val r2 = Replay()
+        replay(before(hide = true), r2.effects(hide = false))
+        assertEquals(listOf("hide"), r2.calls)
+    }
+
+    @Test
+    fun `an import that leaves hide recordings as it was does not touch the folder`() {
+        val r = Replay()
+        replay(before(hide = true), r.effects(hide = true))
+        assertEquals(emptyList<String>(), r.calls)
+    }
+
+    @Test
+    fun `an import that turns the transcript sidecar on backs up what already exists, turning it off does not`() {
+        val on = Replay()
+        replay(before(sidecar = false), on.effects(sidecar = true))
+        assertEquals(listOf("backfill"), on.calls)
+        val off = Replay()
+        replay(before(sidecar = true), off.effects(sidecar = false))
+        assertEquals(emptyList<String>(), off.calls)
+    }
+
+    @Test
+    fun `an import that turns the update check off clears the available-update tag, turning it on does not`() {
+        val off = Replay()
+        replay(before(update = true), off.effects(update = false))
+        assertEquals(listOf("clearTag"), off.calls)
+        val on = Replay()
+        replay(before(update = false), on.effects(update = true))
+        assertEquals(emptyList<String>(), on.calls)
+    }
 }
