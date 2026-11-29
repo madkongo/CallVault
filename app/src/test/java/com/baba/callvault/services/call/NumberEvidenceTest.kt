@@ -44,8 +44,8 @@ class NumberEvidenceTest {
     }
 
     @Test fun `labels never carry the number`() {
-        assertEquals("known", Known("+972500000000").label)
-        assertEquals("withheld", Withheld.label)
-        assertEquals("unknown(no_permission)", Unknown(Why.NO_PERMISSION).label)
+        assertEquals("known", Known("+972500000000").line.render())
+        assertEquals("withheld", Withheld.line.render())
+        assertEquals("unknown(no_permission)", Unknown(Why.NO_PERMISSION).line.render())
     }
 }

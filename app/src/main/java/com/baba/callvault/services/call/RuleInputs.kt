@@ -12,6 +12,7 @@ import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.utils.safelog.templates.SessionLines
 
 /**
  * The phone-call rules that cannot work because a permission is missing (N2-051; G03 design note §3.3).
@@ -22,9 +23,10 @@ import com.baba.callvault.system.permissions.PermissionChecks
  */
 object RuleInputs {
 
-    enum class Missing(val line: String) {
-        CONTACTS("rule ignore-contacts=ALL not applied: no contacts permission"),
-        CALL_LOG("rule number rules not applied: no call-log permission"),
+    /** [line] is the text; [word] is the typed template that writes it (a golden holds the two equal). */
+    enum class Missing(val line: String, val word: SessionLines) {
+        CONTACTS("rule ignore-contacts=ALL not applied: no contacts permission", SessionLines.RULE_INPUT_NO_CONTACTS),
+        CALL_LOG("rule number rules not applied: no call-log permission", SessionLines.RULE_INPUT_NO_CALL_LOG),
     }
 
     /** What the user's carrier-call rules need, read from settings. */

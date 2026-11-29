@@ -7,8 +7,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.call
 
 import android.content.BroadcastReceiver
@@ -18,6 +16,9 @@ import android.os.SystemClock
 import android.telephony.TelephonyManager
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 
 /**
  * PhoneStateReceiver is a [BroadcastReceiver] that listens for phone call state changes INTENTS.
@@ -43,6 +44,13 @@ class PhoneStateReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "CV:PhoneStateReceiver"
+
+        /** The broadcast's state as a word of ours; [state] is one [callState] answered (never foreign text). */
+        private fun stateWord(state: Int): SessionLines = when (state) {
+            TelephonyManager.CALL_STATE_RINGING -> SessionLines.STATE_RINGING
+            TelephonyManager.CALL_STATE_OFFHOOK -> SessionLines.STATE_OFFHOOK
+            else -> SessionLines.STATE_IDLE
+        }
 
         private fun callState(extra: String): Int? = when (extra) {
             TelephonyManager.EXTRA_STATE_RINGING -> TelephonyManager.CALL_STATE_RINGING
@@ -84,11 +92,11 @@ class PhoneStateReceiver : BroadcastReceiver() {
             val stateInt = callState(state) ?: return
             when (val verdict = BroadcastEpisodes.process.onBroadcast(stateInt, number, SystemClock.elapsedRealtime())) {
                 is BroadcastEpisodes.Verdict.Attach -> {
-                    CallEndLog.record(context, "number: broadcast proven for this call ($state)")
+                    CallEndLog.record(context, SafeLine.of(SessionLines.BROADCAST_PROVEN, Arg.line(SafeLine.of(stateWord(stateInt)))))
                     CallSessionManager.getInstance(context).handlePhoneState(state, verdict.number, numberProven = true)
                 }
                 is BroadcastEpisodes.Verdict.Ignore -> verdict.failedCheck?.let {
-                    CallEndLog.record(context, "number: broadcast not proven for this call ($it)")
+                    CallEndLog.record(context, SafeLine.of(SessionLines.BROADCAST_NOT_PROVEN, Arg.line(SafeLine.of(it.line))))
                 }
             }
             return

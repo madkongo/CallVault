@@ -44,6 +44,10 @@ object CarrierDecision {
 
         companion object {
             fun of(ruleSkip: String?): Rule? = ruleSkip?.let { skip -> entries.firstOrNull { it.text == skip } ?: OTHER }
+
+            /** The rule as a word of ours for an always-on line, or `?` when there is none; never the raw text. */
+            fun wordArg(ruleSkip: String?): Arg =
+                Arg.line(SafeLine.of(of(ruleSkip)?.wordLine ?: DecisionLines.PHONE_UNREAD))
         }
     }
 

@@ -10,6 +10,7 @@ package com.baba.callvault.services.call
 
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 import com.baba.callvault.utils.safelog.LogKeyed
 import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
@@ -71,8 +72,10 @@ object ForegroundStartGuard {
     }
 
     /** One line for the always-on log: what was refused, why, and whether the user-grantable exemption is on. */
-    fun describe(action: String, cause: Throwable, batteryExempt: Boolean): SafeLine =
-        SafeLine.of(CallLines.FGS_REFUSED, Arg.code(StartAction.of(action)), Arg.failure(cause), Arg.flag(batteryExempt))
+    fun describe(action: String, cause: Throwable, batteryExempt: Boolean): SafeLine = describe(StartAction.of(action), cause, batteryExempt)
+
+    fun describe(action: StartAction, cause: Throwable, batteryExempt: Boolean): SafeLine =
+        SafeLine.of(CallLines.FGS_REFUSED, Arg.code(action), Arg.failure(cause), Arg.flag(batteryExempt))
 
     /** Warn only while the user can still fix it: a refusal happened and the exemption is not on. */
     fun shouldWarnAboutBattery(refusedAtMs: Long, batteryExempt: Boolean): Boolean =
@@ -108,8 +111,7 @@ object ForegroundStartGuard {
         keepAliveStartRefused || processAgeMs >= SETTLE_MS
 
     /** The always-on line for a positive [setupNeedsBatteryExemption], so a report shows why Home asked. */
-    fun describeSetup(sdkInt: Int): String =
-        "$QUIRK_ID: keepAlive=not-running batteryExempt=false sdk=$sdkInt: Home asks for the battery exemption"
+    fun describeSetup(sdkInt: Int): SafeLine = SafeLine.of(SessionLines.SETUP_NEEDS_BATTERY_EXEMPTION, Arg.count(sdkInt))
 
     /** Opens the system's own "allow unrestricted battery use" prompt for this app (permission is in the manifest). */
     fun batteryExemptionIntent(context: Context): Intent =

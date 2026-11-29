@@ -10,7 +10,9 @@ package com.baba.callvault.services.call
 
 import android.content.Context
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 import kotlinx.coroutines.CoroutineExceptionHandler
 
 /**
@@ -19,10 +21,9 @@ import kotlinx.coroutines.CoroutineExceptionHandler
  * answered from a report. Never throws.
  */
 object CallSessionErrors {
-    @LegacyAlwaysOnLine
-    fun handler(context: Context, where: String): CoroutineExceptionHandler =
+    fun handler(context: Context): CoroutineExceptionHandler =
         CoroutineExceptionHandler { _, error ->
             // Always-on, not only the debug log: a call that went unrecorded because of this must be explainable.
-            CallEndLog.record(context, "call session: unexpected failure in $where, the app was kept running: ${CallEndLog.describe(error)}")
+            CallEndLog.record(context, SafeLine.of(SessionLines.SESSION_UNEXPECTED_FAILURE, Arg.failure(error)))
         }
 }

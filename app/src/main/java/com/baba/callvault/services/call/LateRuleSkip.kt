@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 import android.content.Intent
 
 /**
@@ -27,7 +29,7 @@ object LateRuleSkip {
     const val EXTRA_LATE_NUMBER = "com.baba.callvault.EXTRA_LATE_NUMBER"
 
     /** The always-on line while the stop-path read does not exist (G03-B2). */
-    fun waitingLine(rule: String) = "late rule skip $rule: waits for the stop-path read (G02)"
+    fun waitingLine(rule: String): SafeLine = SafeLine.of(SessionLines.LATE_RULE_SKIP_WAITS, CarrierDecision.Rule.wordArg(rule))
 
     /**
      * The rule that would have skipped this call, or null.

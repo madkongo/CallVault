@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.utils.safelog.templates.SessionLines
+
 /**
  * "Start when they answer": the decision behind waiting for an outgoing call to be picked up.
  *
@@ -54,11 +56,11 @@ object AnswerWait {
      * Why a START went out (G12-A1, design §2.2), for its always-on line: three of the four are unknowns, so the line says which.
      * Its text is the enum's string, so the line holds only a literal.
      */
-    enum class StartWhy(private val text: String) {
-        NO_HOST("no recorder host to ask"),
-        NO_STATE("no call state readable from the host"),
-        WAITED_OUT("waited the whole wait without an answer"),
-        ANSWERED("call answered"),
+    enum class StartWhy(private val text: String, val line: SessionLines) {
+        NO_HOST("no recorder host to ask", SessionLines.WHY_NO_HOST),
+        NO_STATE("no call state readable from the host", SessionLines.WHY_NO_STATE),
+        WAITED_OUT("waited the whole wait without an answer", SessionLines.WHY_WAITED_OUT),
+        ANSWERED("call answered", SessionLines.WHY_ANSWERED),
         ;
 
         override fun toString(): String = text

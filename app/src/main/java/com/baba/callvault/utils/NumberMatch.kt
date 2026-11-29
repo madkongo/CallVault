@@ -8,6 +8,9 @@
 
 package com.baba.callvault.utils
 
+import com.baba.callvault.utils.safelog.templates.SessionLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.PhoneNumberManager.Companion.normalisePhoneNumber
 import com.google.i18n.phonenumbers.NumberParseException
 import com.google.i18n.phonenumbers.PhoneNumberUtil
@@ -54,7 +57,7 @@ object NumberMatch {
      * @param cold the answer is UNSURE only because the number data was not loaded yet on a no-load thread
      *   ([NumberDataGuard]); a caller may run the check again off the main thread.
      */
-    data class Answer(val result: Result, val note: String? = null, val cold: Boolean = false)
+    data class Answer(val result: Result, val note: SafeLine? = null, val cold: Boolean = false)
 
     /** Below this many digits a number is a short code: equal digits or nothing (§3.1 step 2). */
     private const val SHORT_CODE_DIGITS = 6
@@ -72,26 +75,26 @@ object NumberMatch {
     private const val NO_REGION = "ZZ"
 
     fun match(util: PhoneNumberUtil?, listed: String, caller: String, home: HomeRegion): Answer {
-        if (util == null) return Answer(Result.UNSURE, unavailable("not loaded"))
+        if (util == null) return Answer(Result.UNSURE, SafeLine.of(SessionLines.MATCH_LIBRARY_NOT_LOADED))
         return try {
             val (result, usedRegion) = compare(util, Side.of(listed), Side.of(caller), home)
             // R3-5: a guessed region may give SAME or UNSURE, never DIFFERENT, once it was used to read a side.
             if (result == Result.DIFFERENT && usedRegion && !home.isReading) {
-                Answer(Result.UNSURE, "number match: region ${home.label} is a guess; different read as unsure")
+                Answer(Result.UNSURE, SafeLine.of(SessionLines.MATCH_GUESS, Arg.region(home.label)))
             } else {
                 Answer(result)
             }
         } catch (e: Exception) {
             // A no-load thread refused a load: not a failure, the data is simply not warm yet (G03-B r2, M1).
-            if (NumberDataGuard.isCold(e)) return Answer(Result.UNSURE, "number match: number data not loaded yet; unsure", cold = true)
+            if (NumberDataGuard.isCold(e)) return Answer(Result.UNSURE, SafeLine.of(SessionLines.MATCH_COLD), cold = true)
             // Metadata loads lazily from the app's assets, so a missing or unreadable file throws here, mid-call.
-            Answer(Result.UNSURE, unavailable(e.javaClass.simpleName))
+            Answer(Result.UNSURE, unavailable(e))
         } catch (e: LinkageError) {
-            Answer(Result.UNSURE, unavailable(e.javaClass.simpleName))
+            Answer(Result.UNSURE, unavailable(e))
         }
     }
 
-    private fun unavailable(what: String) = "number match: library unavailable ($what)"
+    private fun unavailable(failure: Throwable) = SafeLine.of(SessionLines.MATCH_LIBRARY_UNAVAILABLE, Arg.cls(failure))
 
     /** One side: its ASCII digits, and whether it was written internationally (a leading `+`). */
     private class Side(val raw: String, val digits: String, val international: Boolean) {
