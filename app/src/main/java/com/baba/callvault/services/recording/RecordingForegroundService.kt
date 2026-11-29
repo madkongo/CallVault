@@ -1428,6 +1428,10 @@ class RecordingForegroundService : Service() {
         // call's marks from this one's start.
         recordingClock.reset()
         val activeSession = (currentState as? RecordingServiceState.Active)?.engine
+        // The call's marks, taken at the stop and carried with the call (N2-007): a call that starts while this one is still saving
+        // begins its own buffer and can neither take these nor lose them. Taken whether or not a session is active, so a stale
+        // buffer never reaches the next call.
+        val marks = PendingFlags.drain()
         if (activeSession == null) {
             AppLogger.d(TAG, "No active session, exiting standby state, removing foreground notification and stopping service.")
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -1472,7 +1476,7 @@ class RecordingForegroundService : Service() {
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
         noteCallRoute() // the end of the call, before anything late can change it; the snapshot below is what judges the call
         val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
-        val mix = MixResult(appCallMix, farHeard, levels, connected, route = callRoute,
+        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, route = callRoute,
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
@@ -1939,7 +1943,7 @@ class RecordingForegroundService : Service() {
                 // Marks are keyed to the FINAL name, for the same reason the sidecar is: an anonymous
                 // number gets renamed from the call log after the call, and rows written mid-call would
                 // point at a recording that no longer exists.
-                FlagRepository.save(applicationContext, name, PendingFlags.drain())
+                FlagRepository.save(applicationContext, name, mix.marks)
                 // Collect the speaker turns BEFORE the details file and before transcription is queued,
                 // never after. A transcript labels its segments from these turns, so they have to be on
                 // disk by the time whisper starts; and the details file now carries them too (issue #50),
@@ -2228,6 +2232,7 @@ class RecordingForegroundService : Service() {
             val kept = WaitingCallSteps.atCallEnd(
                 applicationContext, file, name, ProbePath.carrier,
                 outgoingForTurns = direction == RecordingDirection.OUTGOING && !mix.appCallMix,
+                marks = mix.marks,
             )
             if (!kept) return@launch
             val judged = mix.judged(sizeBytes, daemonLossNotified)
@@ -2423,6 +2428,8 @@ internal data class MixResult(
     /** Which channel is the user's own side, when known (BabApps #432); null for a carrier call until the app has learned it. */
     val nearChannel: Int? = null,
     val nearSource: String = "unknown",
+    /** The marks the user placed during this call, taken at the stop and carried with it (N2-007). */
+    val marks: List<Long> = emptyList(),
 ) {
     /**
      * Everything the one verdict reads, as one immutable snapshot (BabApps #432). The sampler's times are elapsed-realtime ms; the

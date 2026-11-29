@@ -1393,6 +1393,8 @@ object VoipRecordingCoordinator {
             answerSeen = answeredByRing.get(), codecMime = codecMime,
             diedAtMs = startWatch?.diedAtMs(), startedAtMs = startWatch?.startedAtMs, callEndedAtMs = callEndedAtMs,
             startHostIsCurrent = hostIsStart,
+            // The call's marks, taken here at the stop (N2-007): the next call's start can no longer take or clear them.
+            marks = PendingFlags.drain(),
             farHeardRead = if (hostIsStart) runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() else null,
         )
         // BabApps #432 round 2 (B1-1): the capture thread finishes the file after the stop returns. Nothing is published, moved,
@@ -1458,6 +1460,8 @@ object VoipRecordingCoordinator {
         val callEndedAtMs: Long,
         val startHostIsCurrent: Boolean,
         val farHeardRead: Boolean?,
+        /** The call's marks, taken at the stop (N2-007). */
+        val marks: List<Long>,
     ) {
         /** Set at the stop on a deferred finish (round 6); null means "stamp and start where the call is known kept". */
         @Volatile var endedAtElapsed: Long? = null
@@ -1716,7 +1720,7 @@ object VoipRecordingCoordinator {
                 // The folder was not usable when the call started (review N5): kept under its final name, with the
                 // after-call steps of a saved call, and saved into a folder once one is usable.
                 if (WaitingRecordings.end(context, staging, outName, mime, kind = WaitingRecordings.Kind.APP_CALL)) {
-                    keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)
+                    keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence, c.marks)
                 } else {
                     logOutcome(context, VoipOutcome.Reason.NO_AUDIO, recordedMs, 0L)
                 }
@@ -1747,7 +1751,7 @@ object VoipRecordingCoordinator {
                 val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = WaitingRecordings.Kind.APP_CALL, finished = false, durable = false)
                 if (adopted != null) {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; moved into waiting storage to save later")
-                    keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)
+                    keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence, c.marks)
                 } else {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; it stays at ${staging.path}")
                     logOutcome(context, VoipOutcome.Reason.NOT_PUBLISHED, recordedMs, bytes)
@@ -1806,7 +1810,7 @@ object VoipRecordingCoordinator {
                         )
                         // Marks collected during the call, keyed to the final name — the same rule the
                         // carrier path follows and for the same reason.
-                        FlagRepository.save(context, name, PendingFlags.drain())
+                        FlagRepository.save(context, name, c.marks)
                         // Collect the speaker turns the capture just measured, before transcription is
                         // queued and before the details file below — the runner reads them from the
                         // database when it labels segments, and the details file now carries them too
@@ -1910,10 +1914,10 @@ object VoipRecordingCoordinator {
      * its one outcome line. The details file, the keep-or-delete question, the library entry, transcription and the
      * Drive copy follow when it is saved into a folder (WaitingRecordingsWorker).
      */
-    private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence) {
+    private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence, marks: List<Long>) {
         val size = file.length()
         ioLaunch {
-            val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, ProbePath.VoIP, outgoingForTurns = false) }
+            val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, ProbePath.VoIP, outgoingForTurns = false, marks = marks) }
                 .onFailure { AppLogger.e(TAG, "After-call steps of the waiting app call failed; keeping it: ${it.message}", it) }
                 .getOrDefault(true)
             if (!kept) {
