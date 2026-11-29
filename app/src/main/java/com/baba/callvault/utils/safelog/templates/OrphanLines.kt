@@ -28,7 +28,7 @@ enum class OrphanLines(override val text: String) : LogTemplate {
     OS_OWNED_HERE("orphan session [{}]: the recording is owned by this process; not an orphan"),
     OS_CALL_STATE_UNREADABLE("orphan session [{}]: could not read the call state; treating it as a call in progress"),
     OS_FACTS("callInProgress={} orphanStartedAt={} liveCallBeganAt={} orphanCallEnded={}"),
-    OS_UNKNOWN("unknown"),
+    OS_UNKNOWN("not read"),
     OS_MISSING("missing"),
     OS_KEEP_LIVE("orphan session [{}]: recorder is recording for a process that is gone, {}; keeping it, it may be the live call's own recording (Q25)"),
     OS_STOPPING("orphan session [{}]: recorder is recording for a process that is gone, {}; stopping it"),
