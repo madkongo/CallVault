@@ -103,8 +103,8 @@ class CrashJournalTest {
     fun `a note is matched to an exit by pid and by time`() {
         val t = 1_700_000_000_000L
         val hourAgo = CrashJournal.format(t - 3_600_000, 777, "p", "main", RuntimeException("old life"), redact = { it })
-        val now = CrashJournal.format(t - 200, 777, "p", "main", RuntimeException("boom"), redact = { it })
-        val other = CrashJournal.format(t - 100, 888, "p", "main", RuntimeException("other"), redact = { it })
+        val now = CrashJournal.format(t - 200, 777, "p", "main", RuntimeException("boom").apply { stackTrace = emptyArray() }, redact = { it })
+        val other = CrashJournal.format(t - 100, 888, "p", "main", RuntimeException("other").apply { stackTrace = emptyArray() }, redact = { it })
         val journal = listOf(hourAgo, now, other).joinToString("\n\n")
         assertEquals("java.lang.RuntimeException: RuntimeException", CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t))
         assertEquals(null, CrashJournal.summaryFor(journal, pid = 999, exitAtMillis = t))

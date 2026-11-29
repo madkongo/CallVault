@@ -9,6 +9,8 @@
 package com.baba.callvault.system.health
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -52,7 +54,8 @@ object UserStopNotice {
             // A stop text we do not know is announced as before, and its shape logged so the next fix can name it
             // (BabApps #447, DESIGN-CHECKLIST Q27). Marked announced only after the line: a crash repeats the line.
             if (AppStopHistory.classify(stop) == AppStopHistory.ExitClass.UNKNOWN_STOP) {
-                CallEndLog.record(context, AppStopHistory.stopNoticeLine(stop.description.orEmpty()))
+                val text = stop.description.orEmpty()
+                CallEndLog.record(context, SafeLine.of(SystemLines.STOP_NOTICE_UNRECOGNISED, AppStopHistory.stopShapeKey(text), AppStopHistory.stopLength(text)))
             }
             prefs.setStopNoticeNotifiedAt(stop.atMillis)
             AppLogger.i(TAG, "The app was stopped by the user at ${stop.atMillis} (\"${stop.description}\"); telling the user")

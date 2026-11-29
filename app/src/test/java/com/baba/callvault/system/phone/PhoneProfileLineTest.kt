@@ -65,7 +65,7 @@ class PhoneProfileLineTest {
             conflictingApps = listOf("com.jemcik.jemrec", "com.truecaller", "com.unlisted.recorder"),
         )
         val line = profile.safeLine().render()
-        assertTrue(line, line.startsWith("maker=OnePlus model=LE2123 rom=COLOROS (LE2123_14:0:0) sdk=34 "))
+        assertTrue(line, line.startsWith("maker=OnePlus model=LE2123 rom=COLOROS (LE2123:14:0:0) sdk=34 "))
         // One blocked id is not ours: it is in the count (2) and has no word; the other is ours (ERROR).
         assertTrue(line, line.contains("blockedch=2 ERROR usb="))
         // Two apps are in our fixed table and keep their names; the third is not, so it is a salted key, never the raw package.
@@ -86,13 +86,14 @@ class PhoneProfileLineTest {
         val at = 1_760_000_000_000L
         val lines = PhoneProfileReport.changeLines(on.hash(), emptySet(), on, at).map { it.render() }
         assertEquals(listOf("rules: Q54,Q55 on changedAt=1760000000000"), lines)
-        val off = PhoneProfileReport.changeLines(on.hash(), setOf("Q54", "Q55"), base.copy(batteryExempt = Tri.YES), at).map { it.render() }
+        val off = PhoneProfileReport.changeLines(base.copy(batteryExempt = Tri.YES).hash(), setOf("Q54", "Q55"), base.copy(batteryExempt = Tri.YES), at).map { it.render() }
         assertEquals(listOf("rules: Q54,Q55 off changedAt=1760000000000"), off)
     }
 
     @Test
     fun aStoredRuleThisBuildDoesNotKnowIsAQuestionMarkNotItsText() {
-        val lines = PhoneProfileReport.changeLines(base.hash(), setOf("Q99 Dana 0544557278"), base, 1_760_000_000_000L).map { it.render() }
+        val quiet = base.copy(batteryExempt = Tri.YES)
+        val lines = PhoneProfileReport.changeLines(quiet.hash(), setOf("Q99 Dana 0544557278"), quiet, 1_760_000_000_000L).map { it.render() }
         assertEquals(listOf("rules: ? off changedAt=1760000000000"), lines)
     }
 

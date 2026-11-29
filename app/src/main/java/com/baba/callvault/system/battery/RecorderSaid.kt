@@ -55,6 +55,6 @@ internal object RecorderSaid {
     private fun exit(rest: String, code: RecorderWriteAnswer): SafeLine {
         val status = rest.substringBefore(':').trim().toIntOrNull() ?: return kind(Kind.FAILED_THREW, code)
         val tail = rest.substringAfter(':', "").map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(SHELL_TAIL_MAX)
-        return SafeLine.of(SystemLines.BATT_D_SAID_EXIT, Arg.code(code), Arg.status(status), Arg.skeleton(tail))
+        return SafeLine.of(SystemLines.BATT_D_SAID_EXIT, Arg.status(status), Arg.code(code), Arg.skeleton(tail))
     }
 }

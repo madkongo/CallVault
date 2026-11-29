@@ -137,8 +137,14 @@ object AppStopHistory {
     fun stopNoticeLine(description: String): SafeLine {
         val kind = stopNoticeKind(description)
         if (kind != StopNoticeKind.UNKNOWN) return SafeLine.of(SystemLines.STOP_NOTICE_KIND, Arg.code(kind))
-        return SafeLine.of(SystemLines.STOP_NOTICE_UNRECOGNISED, Arg.key(stopReasonSkeleton(description)), Arg.count(stopReasonText(description).length))
+        return SafeLine.of(SystemLines.STOP_NOTICE_UNRECOGNISED, stopShapeKey(description), stopLength(description))
     }
+
+    /** The salted key of an unknown stop text's shape ([stopReasonSkeleton]); the text itself is never printed. */
+    fun stopShapeKey(description: String): Arg = Arg.key(stopReasonSkeleton(description))
+
+    /** The length of an unknown stop text's reason. */
+    fun stopLength(description: String): Arg = Arg.count(stopReasonText(description).length)
 
     /**
      * Whether an exit is the user stopping the app: Active apps -> Stop, or Settings -> Force stop, plus any stop
