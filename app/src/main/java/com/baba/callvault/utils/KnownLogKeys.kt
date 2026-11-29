@@ -102,6 +102,7 @@ internal object KnownLogKeys {
         "cblkFd",
         "cfg",
         "changed",
+        "changedAt",
         "channels",
         "chargeOnlyAdb",
         "charging",
