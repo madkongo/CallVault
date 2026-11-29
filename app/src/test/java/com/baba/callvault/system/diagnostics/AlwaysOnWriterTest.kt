@@ -50,7 +50,7 @@ class AlwaysOnWriterTest {
         repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, marker(it)) }
         AlwaysOnWriter.flush()
         val lines = written.map { it.line }
-        assertEquals(AlwaysOnWriter.LINE_QUEUE_MAX, lines.count { !it.contains("dropped") })
+        assertEquals(AlwaysOnWriter.LINE_QUEUE_MAX, lines.count { it.matches(Regex("""\d+""")) })
         val markers = written.filter { it.line.contains("dropped") }
         assertEquals(listOf("(always-on writer: 88 lines dropped, queue full)"), markers.map { it.line })
         assertEquals("right after the last line queued before the drop", "511", lines[lines.indexOf(markers.single().line) - 1])
