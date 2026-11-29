@@ -108,7 +108,7 @@ class TransferSnapshotTest {
         assertEquals(15, now.getRetentionTimeMinute())
         assertEquals("a clean-up is never armed by a card", 0, now.getRetentionLocalDays())
         assertEquals(0L, now.getStorageCapBytes())
-        assertFalse(TransferSnapshot.isOfferPending(context))
+        assertTrue("the deleting settings wait in stage 2, asked about, not dropped", TransferSnapshot.isOfferPending(context))
     }
 
     @Test
