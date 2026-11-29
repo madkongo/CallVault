@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -24,7 +23,6 @@ import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
 import com.baba.callvault.utils.SetupLog
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.ListSep
 import io.github.muntashirakon.adb.AdbPairingRequiredException
@@ -1955,11 +1953,6 @@ object AdbShell {
      * Never while the revival lock is held elsewhere (it tries again at the next call). Returns a line for the journal, or null.
      * The app's own write goes first inside the lock; the recorder and the shell, if needed, run outside it.
      */
-    @LegacyAlwaysOnLine
-    fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): String? =
-        recoverInterruptedJoinToggleLine(context, adbMode, onAndroidRefused)?.render()
-
-    /** [recoverInterruptedJoinToggle] with the line typed: the one producer, so the text and the typed line cannot drift. */
     fun recoverInterruptedJoinToggleLine(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): SafeLine? = runCatching {
         val marker = JoinToggleMarker(context)
         if (!marker.isPending()) return@runCatching null
