@@ -58,7 +58,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     MDNS_RESOLVE_FAILED("Could not resolve a service (error {})"),
     MDNS_NOTHING_ACCEPTED("No _adb-tls-{}._tcp service accepted within {}ms"),
     MDNS_NOTHING_ACCEPTED_REPEATS("No _adb-tls-{}._tcp service accepted within {}ms ({} more times since the last report)"),
-    OPEN_UNANSWERED_DESTINATION("adbd did not answer an open of a destination within {}ms — interrupting {} to release the connection lock"),
+    OPEN_UNANSWERED_DESTINATION("adbd did not answer an open of a '{}' destination within {}ms — interrupting {} to release the connection lock"),
     OPEN_UNANSWERED_SERVICE("adbd did not answer an open of 'service {}' within {}ms — interrupting {} to release the connection lock"),
     DROP_UNANSWERED_FAILED("Dropping the unanswered connection failed: {}"),
     PAIR_FOREGROUND_FAILED("startForeground failed"),

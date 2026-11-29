@@ -156,7 +156,7 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
             if (waitedMs >= budget && state.compareAndSet(OPEN_RUNNING, OPEN_TIMED_OUT)) {
                 SetupLog.w(
                     SetupTag.ADB_CONNECTION_MGR,
-                    if (serviceId == null) SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.ms(budget), Arg.threadName(caller))
+                    if (serviceId == null) SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.of(what)), Arg.ms(budget), Arg.threadName(caller))
                     else SafeLine.of(SetupLines.OPEN_UNANSWERED_SERVICE, Arg.count(serviceId), Arg.ms(budget), Arg.threadName(caller)),
                 )
                 caller.interrupt()
