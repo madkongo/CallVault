@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.debug
 
@@ -18,6 +17,9 @@ import com.baba.callvault.server.DebugLeakDump
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.MicOpAutoHeal
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * DEBUG BUILDS ONLY (this file is in the debug source set; a release build has neither the class nor the manifest entry).
@@ -47,8 +49,8 @@ class StuckMicDebugReceiver : BroadcastReceiver() {
                     ACTION_LEAK, ACTION_LEAK_STOPPED -> {
                         val key = if (intent.action == ACTION_LEAK_STOPPED) DebugLeakDump.KEY_STOPPED else DebugLeakDump.KEY
                         val answer = runCatching { RecorderConnection.service?.diagnosticDump(key, null) }
-                            .getOrElse { "failed: ${it.message}" }
-                        CallEndLog.record(app, "mic heal debug: leak capture (${if (key == DebugLeakDump.KEY_STOPPED) "op stopped, record kept" else "op running"}) → $answer")
+                        val stage = SafeLine.of(if (key == DebugLeakDump.KEY_STOPPED) MiscLines.DBG_MH_LEAK_STOPPED else MiscLines.DBG_MH_LEAK_RUNNING)
+                        CallEndLog.record(app, SafeLine.of(MiscLines.DBG_MH_LEAK, Arg.line(stage), Arg.line(leakAnswerLine(answer))))
                     }
                     ACTION_HEAL -> MicOpAutoHeal.scheduleAfterCall(app, com.baba.callvault.services.recording.CheckAfter.DEBUG_BROADCAST)
                     ACTION_RESPAWN, ACTION_RESPAWN_ARM_FIRST -> {
@@ -57,12 +59,12 @@ class StuckMicDebugReceiver : BroadcastReceiver() {
                         ArmFirst.requested = intent.action == ACTION_RESPAWN_ARM_FIRST
                         try {
                             val out = MicOpAutoHeal.respawnRecorder(app)
-                            CallEndLog.record(app, "mic heal debug: forced respawn (armFirst=${ArmFirst.requested}) → ${out.kind} ${out.detail}")
+                            CallEndLog.record(app, SafeLine.of(MiscLines.DBG_MH_RESPAWN, Arg.flag(ArmFirst.requested), Arg.code(out.kind), out.detail))
                         } finally {
                             ArmFirst.requested = false
                         }
                     }
-                    else -> CallEndLog.record(app, "mic heal debug: unknown action ${intent.action}")
+                    else -> CallEndLog.record(app, SafeLine.of(MiscLines.DBG_MH_UNKNOWN))
                 }
             } finally {
                 result.finish()
@@ -70,7 +72,25 @@ class StuckMicDebugReceiver : BroadcastReceiver() {
         }.apply { isDaemon = true; name = "cv-stuckmic-debug" }.start()
     }
 
+    /** What the recorder answered to the leak request, read back from its own fixed answer text; any other text reads `<other>`. */
+    private fun leakAnswerLine(answer: Result<String?>): SafeLine {
+        answer.exceptionOrNull()?.let { return SafeLine.of(MiscLines.DBG_MH_LEAK_FAILED) }
+        val text = answer.getOrNull() ?: return SafeLine.of(MiscLines.DBG_MH_LEAK_NO_ANSWER)
+        val m = LEAKED.matchEntire(text)
+        if (m != null) {
+            return SafeLine.of(
+                MiscLines.DBG_MH_LEAKED,
+                Arg.seq(m.groupValues[1].toLong()),
+                Arg.status(m.groupValues[2].toInt()),
+                Arg.flag(m.groupValues[3].toBoolean()),
+                Arg.pid(m.groupValues[4].toInt()),
+            )
+        }
+        return SafeLine.of(if (text.startsWith("leak failed")) MiscLines.DBG_MH_LEAK_FAILED else MiscLines.WORD_OTHER)
+    }
+
     companion object {
+        private val LEAKED = Regex("""leaked session=(\d{1,9}) recordingState=(\d{1,3}) stopped=(true|false) pid=(\d{1,9})""")
         const val ACTION_LEAK = "com.baba.callvault.debug.LEAK_CAPTURE"
         const val ACTION_LEAK_STOPPED = "com.baba.callvault.debug.LEAK_CAPTURE_STOPPED"
         const val ACTION_HEAL = "com.baba.callvault.debug.RUN_HEAL"

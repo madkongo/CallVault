@@ -8,6 +8,10 @@
 
 package com.baba.callvault.services.recording.handoff
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
+
 /**
  * What to do with the last invalidated track when no replacement follows: stop it, close its control
  * block, then start collecting the proxy, in that order (the order the successful rebuild uses for the
@@ -17,6 +21,12 @@ object LastTrackRelease {
     data class Outcome(val stopAccepted: Boolean?, val mapClosed: Boolean, val collectStarted: Boolean) {
         override fun toString() =
             "stop accepted=${stopAccepted ?: "no track"}, cblk closed=$mapClosed, collection started=$collectStarted"
+
+        /** The always-on line for this outcome. */
+        fun safeLine(): SafeLine = when (stopAccepted) {
+            null -> SafeLine.of(MiscLines.HO_LAST_TRACK_NO_TRACK, Arg.flag(mapClosed), Arg.flag(collectStarted))
+            else -> SafeLine.of(MiscLines.HO_LAST_TRACK, Arg.flag(stopAccepted), Arg.flag(mapClosed), Arg.flag(collectStarted))
+        }
     }
 
     fun <B : Any, C : Any> run(

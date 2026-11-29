@@ -8,6 +8,11 @@
 
 package com.baba.callvault.services.recording.handoff
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
+
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -24,56 +29,62 @@ import android.os.Build
  */
 object AudioRouteSnapshot {
 
-    fun describe(context: Context): String {
-        val am = context.getSystemService(AudioManager::class.java) ?: return "route: no AudioManager"
-        val parts = mutableListOf<String>()
-        parts += "mode=${field { modeName(am.mode) }}"
-        parts += "speaker=${field { am.isSpeakerphoneOn }}"
-        parts += "scoOn=${field { am.isBluetoothScoOn }} a2dpOn=${field { @Suppress("DEPRECATION") am.isBluetoothA2dpOn }}"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            parts += "commDevice=${field { am.communicationDevice?.let(::deviceLabel) ?: "none" }}"
-        }
-        parts += "out=[${field { devices(am, AudioManager.GET_DEVICES_OUTPUTS) }}]"
-        parts += "in=[${field { devices(am, AudioManager.GET_DEVICES_INPUTS) }}]"
-        return "audio route: " + parts.joinToString(" ")
+    /**
+     * The route as a typed line: the mode and each device type are closed codes, a flag that could not be read prints as
+     * [Tri.UNREADABLE]. A phone's own device names never appear (the type only).
+     */
+    fun describeLine(context: Context): SafeLine {
+        val am = context.getSystemService(AudioManager::class.java) ?: return SafeLine.of(MiscLines.HO_ROUTE_NO_AM)
+        val mode = Arg.code(runCatching { modeOf(am.mode) }.getOrDefault(RouteMode.UNREADABLE))
+        val speaker = tri { am.isSpeakerphoneOn }
+        val sco = tri { am.isBluetoothScoOn }
+        @Suppress("DEPRECATION") val a2dp = tri { am.isBluetoothA2dpOn }
+        val out = deviceList(am, AudioManager.GET_DEVICES_OUTPUTS)
+        val input = deviceList(am, AudioManager.GET_DEVICES_INPUTS)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return SafeLine.of(MiscLines.HO_ROUTE, mode, speaker, sco, a2dp, out, input)
+        val comm = Arg.code(runCatching { am.communicationDevice?.let { deviceOf(it.type) } ?: DeviceType.NONE }.getOrDefault(DeviceType.UNREADABLE))
+        return SafeLine.of(MiscLines.HO_ROUTE_COMM, mode, speaker, sco, a2dp, comm, out, input)
     }
 
-    private fun devices(am: AudioManager, flag: Int): String =
-        am.getDevices(flag).map(::deviceLabel).distinct().joinToString(",")
+    enum class Tri { TRUE, FALSE, UNREADABLE }
 
-    /** The device TYPE only: a Bluetooth product name is the owner's own device name (a person's name, often) and stays out of reports. */
-    private fun deviceLabel(d: AudioDeviceInfo): String = typeName(d.type)
+    enum class RouteMode { NORMAL, RINGTONE, IN_CALL, IN_COMMUNICATION, CALL_SCREENING, OTHER, UNREADABLE }
 
-    private fun field(read: () -> Any?): String = try {
-        read().toString()
-    } catch (t: Throwable) {
-        "?(${t.javaClass.simpleName})"
+    enum class DeviceType {
+        EARPIECE, SPEAKER, MIC, TELEPHONY, WIRED_HEADSET, WIRED_HEADPHONES, USB, BT_SCO, BT_A2DP, HEARING_AID, REMOTE_SUBMIX, BT_LE, OTHER,
+        NONE, UNREADABLE,
     }
 
-    fun modeName(mode: Int): String = when (mode) {
-        AudioManager.MODE_NORMAL -> "NORMAL"
-        AudioManager.MODE_RINGTONE -> "RINGTONE"
-        AudioManager.MODE_IN_CALL -> "IN_CALL"
-        AudioManager.MODE_IN_COMMUNICATION -> "IN_COMMUNICATION"
-        AudioManager.MODE_CALL_SCREENING -> "CALL_SCREENING"
-        else -> "mode$mode"
+    private fun tri(read: () -> Boolean): Arg = Arg.code(runCatching { if (read()) Tri.TRUE else Tri.FALSE }.getOrDefault(Tri.UNREADABLE))
+
+    private fun deviceList(am: AudioManager, flag: Int): Arg =
+        runCatching { am.getDevices(flag).map { deviceOf(it.type) }.distinct().map { Arg.code(it) } }
+            .map { Arg.list(it, ListSep.COMMA_TIGHT) }
+            .getOrElse { Arg.code(DeviceType.UNREADABLE) }
+
+    private fun modeOf(mode: Int): RouteMode = when (mode) {
+        AudioManager.MODE_NORMAL -> RouteMode.NORMAL
+        AudioManager.MODE_RINGTONE -> RouteMode.RINGTONE
+        AudioManager.MODE_IN_CALL -> RouteMode.IN_CALL
+        AudioManager.MODE_IN_COMMUNICATION -> RouteMode.IN_COMMUNICATION
+        AudioManager.MODE_CALL_SCREENING -> RouteMode.CALL_SCREENING
+        else -> RouteMode.OTHER
     }
 
-    fun typeName(type: Int): String = when (type) {
-        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "earpiece"
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "speaker"
-        AudioDeviceInfo.TYPE_BUILTIN_MIC -> "mic"
-        AudioDeviceInfo.TYPE_TELEPHONY -> "telephony"
-        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired-headset"
-        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired-headphones"
-        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "usb"
-        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "BT-SCO"
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "BT-A2DP"
-        AudioDeviceInfo.TYPE_HEARING_AID -> "hearing-aid"
-        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "remote-submix"
+    private fun deviceOf(type: Int): DeviceType = when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> DeviceType.EARPIECE
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> DeviceType.SPEAKER
+        AudioDeviceInfo.TYPE_BUILTIN_MIC -> DeviceType.MIC
+        AudioDeviceInfo.TYPE_TELEPHONY -> DeviceType.TELEPHONY
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> DeviceType.WIRED_HEADSET
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> DeviceType.WIRED_HEADPHONES
+        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> DeviceType.USB
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> DeviceType.BT_SCO
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> DeviceType.BT_A2DP
+        AudioDeviceInfo.TYPE_HEARING_AID -> DeviceType.HEARING_AID
+        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> DeviceType.REMOTE_SUBMIX
         else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
-                type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
-        ) "BT-LE" else "type$type"
+            (type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER || type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
+        ) DeviceType.BT_LE else DeviceType.OTHER
     }
 }

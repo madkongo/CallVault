@@ -29,9 +29,9 @@ class HandoffCaptureEndedTest {
     @Test
     fun a_spent_rebuild_budget_tells_the_app_and_drops_the_target() {
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, onCaptureEnded = { told += it.render() })
 
-        HandoffReceiver.captureEndedForGood("invalidated", HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms = 3)
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.INVALIDATED, HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms = 3)
 
         assertEquals(1, told.size)
         assertTrue(told.single(), "invalidated" in told.single())
@@ -42,9 +42,9 @@ class HandoffCaptureEndedTest {
     @Test
     fun a_failed_rebuild_does_the_same() {
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, onCaptureEnded = { told += it.render() })
 
-        HandoffReceiver.captureEndedForGood("invalidated", HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms = 1)
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.INVALIDATED, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms = 1)
 
         assertEquals(1, told.size)
         assertFalse(HandoffReceiver.hasPendingTarget)
@@ -54,7 +54,7 @@ class HandoffCaptureEndedTest {
     fun a_listener_that_throws_cannot_stop_the_rest_of_the_teardown() {
         HandoffReceiver.begin(target, onCaptureEnded = { throw IllegalStateException("engine gone") })
 
-        HandoffReceiver.captureEndedForGood("invalidated", HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms = 3)
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.INVALIDATED, HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms = 3)
 
         assertFalse(HandoffReceiver.hasPendingTarget)
         assertFalse(HandoffReceiver.isLive)
@@ -63,7 +63,7 @@ class HandoffCaptureEndedTest {
     @Test
     fun without_a_listener_the_teardown_still_happens() {
         HandoffReceiver.begin(target)
-        HandoffReceiver.captureEndedForGood("invalidated", HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms = 3)
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.INVALIDATED, HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms = 3)
         assertFalse(HandoffReceiver.hasPendingTarget)
     }
 
@@ -76,7 +76,7 @@ class HandoffCaptureEndedTest {
     @Test
     fun an_end_that_lands_while_stop_is_waiting_is_a_normal_hang_up_and_tells_nobody() {
         val told = mutableListOf<String>()
-        HandoffReceiver.begin(target, onCaptureEnded = { told += it })
+        HandoffReceiver.begin(target, onCaptureEnded = { told += it.render() })
         val release = java.util.concurrent.CountDownLatch(1)
         val encoder = Thread { release.await() }.apply { isDaemon = true; start() }
         HandoffReceiver.setEncodeThreadForTest(encoder)
@@ -85,7 +85,7 @@ class HandoffCaptureEndedTest {
         val deadline = System.currentTimeMillis() + 2_000
         while (!HandoffReceiver.isStopping && System.currentTimeMillis() < deadline) Thread.sleep(5)
 
-        HandoffReceiver.captureEndedForGood("invalidated at hang-up", HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms = 1)
+        HandoffReceiver.captureEndedForGood(AudioHandoffNative.DrainExit.INVALIDATED, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms = 1)
 
         release.countDown()
         stopper.join()

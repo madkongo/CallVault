@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -19,7 +18,6 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.VoipLines
@@ -123,7 +121,6 @@ internal class VoipStartEffects(
         act(run, read, confirmTookMs ?: 0L, call.trigger)
     }
 
-    @LegacyAlwaysOnLine
     override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) {
         CallEndLog.record(
             context,

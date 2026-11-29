@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.debug
 
@@ -18,6 +17,9 @@ import com.baba.callvault.integrations.adb.AutoBlockerFault
 import com.baba.callvault.integrations.adb.AutoBlockerNotice
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.MiscLines
 
 /**
  * DEBUG BUILDS ONLY (this file is in the debug source set; a release build has neither the class nor the manifest entry).
@@ -46,36 +48,40 @@ class AutoBlockerDebugReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val line = when (intent.action) {
-                    ACTION_ON -> { AutoBlockerFault.set(app, AutoBlockerFault.ON); "fake: Auto Blocker key reads 1" }
-                    ACTION_OFF -> { AutoBlockerFault.set(app, AutoBlockerFault.OFF); "fake: Auto Blocker key reads 0" }
+                    ACTION_ON -> { AutoBlockerFault.set(app, AutoBlockerFault.ON); SafeLine.of(MiscLines.DBG_AB_FAKE_ON) }
+                    ACTION_OFF -> { AutoBlockerFault.set(app, AutoBlockerFault.OFF); SafeLine.of(MiscLines.DBG_AB_FAKE_OFF) }
                     ACTION_UNREADABLE -> {
                         AutoBlockerFault.set(app, AutoBlockerFault.UNREADABLE)
                         // The package is faked only when asked (extra "package" = true); otherwise the real probe answers.
                         AutoBlockerFault.setFakePackage(app, intent.getBooleanExtra("package", false))
-                        "fake: key unreadable, package ${if (intent.getBooleanExtra("package", false)) "faked present" else "real probe"}"
+                        SafeLine.of(if (intent.getBooleanExtra("package", false)) MiscLines.DBG_AB_FAKE_UNREADABLE_FAKED else MiscLines.DBG_AB_FAKE_UNREADABLE_REAL)
                     }
-                    ACTION_REAL -> { AutoBlockerFault.set(app, null); AutoBlockerFault.setFakePackage(app, false); "no fake: real reads" }
+                    ACTION_REAL -> { AutoBlockerFault.set(app, null); AutoBlockerFault.setFakePackage(app, false); SafeLine.of(MiscLines.DBG_AB_REAL) }
                     ACTION_FORGET -> {
                         AutoBlocker.forgetForDebug(app)
                         SilentFailureNotifier.clearAutoBlocker(app)
-                        "forgot the symptom, the shell memory and the told-once state"
+                        SafeLine.of(MiscLines.DBG_AB_FORGET)
                     }
-                    ACTION_STATE -> "state: ${AutoBlocker.reportLine(app)}; notice told: ${AutoBlockerNotice.evaluate(app)}"
+                    ACTION_STATE -> SafeLine.of(MiscLines.DBG_AB_STATE, Arg.line(AutoBlocker.reportSafeLine(app)), Arg.code(AutoBlockerNotice.evaluate(app)))
                     ACTION_SHELL -> {
                         fun extra(k: String): Int? = if (intent.hasExtra(k)) intent.getIntExtra(k, -1).takeIf { it >= 0 } else null
                         if (intent.getBooleanExtra("clear", false)) AutoBlockerFault.setShell(app, null, null, null)
                         else AutoBlockerFault.setShell(app, extra("blocked") ?: -1, extra("auto"), extra("main"))
                         AutoBlocker.recordShellRead(app, force = true)
-                        "fake shell read: ${AutoBlocker.lastShellRead(app)?.let(AutoBlocker::shellText) ?: "none"}; notice told: ${AutoBlockerNotice.evaluate(app)}"
+                        SafeLine.of(
+                            MiscLines.DBG_AB_SHELL,
+                            Arg.line(AutoBlocker.lastShellRead(app)?.let(AutoBlocker::shellLine) ?: SafeLine.of(MiscLines.DBG_AB_SHELL_NONE)),
+                            Arg.code(AutoBlockerNotice.evaluate(app)),
+                        )
                     }
-                    else -> "unknown action ${intent.action}"
+                    else -> SafeLine.of(MiscLines.DBG_UNKNOWN_ACTION)
                 }
                 // A fake changes what the very next tick says: run the notice now, so a run need not wait a minute.
                 if (intent.action == ACTION_ON || intent.action == ACTION_OFF || intent.action == ACTION_UNREADABLE || intent.action == ACTION_REAL) {
                     AutoBlocker.applyKeyChange(app)
                     AutoBlockerNotice.evaluate(app)
                 }
-                TransportTimeline.event(app, "auto blocker debug: $line")
+                TransportTimeline.event(app, SafeLine.of(MiscLines.DBG_AB, Arg.line(line)))
             } finally {
                 result.finish()
             }

@@ -63,7 +63,7 @@ class HandoffRearmRefusedTest {
     @Test
     fun `a refused re-arm takes the failure path and says so always-on`() {
         val lines = mutableListOf<String>()
-        HandoffReceiver.begin(target, onEvent = { lines += it })
+        HandoffReceiver.begin(target, onEvent = { lines += it.render() })
 
         val collected = HandoffReceiver.rebuildForTest(HandoffReceiver.currentSession, ask = { false })
 
@@ -75,7 +75,7 @@ class HandoffRearmRefusedTest {
     @Test
     fun `a re-arm request that throws is written always-on too, by class name only`() {
         val lines = mutableListOf<String>()
-        HandoffReceiver.begin(target, onEvent = { lines += it })
+        HandoffReceiver.begin(target, onEvent = { lines += it.render() })
 
         val collected = HandoffReceiver.rebuildForTest(HandoffReceiver.currentSession, ask = { throw IllegalStateException("secret text") })
 
