@@ -114,6 +114,43 @@ class ShizukuPendingBindWaitTest {
     }
 
     @Test
+    fun `a calls STOP ends the wait for a pending binding at the next slice, with no rebind and not counted as a failure`() {
+        every { ShizukuBackend.start() } answers {
+            starts.incrementAndGet()
+            pendingBinding(0)
+        }
+        val startedAt = now
+
+        val ready = BringUpDeadline.withStop({ now - startedAt >= 1_000 }) {
+            RecorderBackend.ensureRunning(app, shizukuBindWaitMs = 300)
+        }
+
+        assertEquals(false, ready)
+        assertEquals("no rebind after the call's stop", 1, starts.get())
+        assertTrue("the wait ended near the stop, not at the binding's window", now - startedAt < ShizukuBinding.ANSWER_TIMEOUT_MS / 2)
+        assertEquals("STOPPED_BY_CALL", RecorderBackend.lastShizukuBind?.code)
+    }
+
+    @Test
+    fun `a calls STOP ends the wait for the Shizuku lock`() {
+        RecorderBackend.shizukuLockWaitMs = 5_000
+        val held = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val holder = Thread { RecorderBackend.shizukuLock.lock(); held.countDown(); release.await(); RecorderBackend.shizukuLock.unlock() }
+        holder.start()
+        held.await()
+        val t0 = System.nanoTime()
+        try {
+            val ready = BringUpDeadline.withStop({ true }) { RecorderBackend.ensureRunning(app, shizukuBindWaitMs = 300) }
+            assertEquals(false, ready)
+        } finally {
+            release.countDown(); holder.join(); RecorderBackend.shizukuLockWaitMs = 40_000L
+        }
+        assertTrue("ended well before the 5 s lock wait", (System.nanoTime() - t0) / 1_000_000 < 2_000)
+        assertEquals(0, starts.get())
+    }
+
+    @Test
     fun `a binding that already delivered is reused as before`() {
         val delivered = host()
         every { ShizukuBackend.start() } answers {

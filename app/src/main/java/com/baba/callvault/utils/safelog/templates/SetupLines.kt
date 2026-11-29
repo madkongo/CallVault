@@ -311,6 +311,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     RB_SHIZUKU_SPARED("Not binding Shizuku: the last Shizuku recorder is of another version and is recording the call in progress; the call's capture stands down"),
     RB_SHIZUKU_SPARE_CHECK_FAILED("Could not check whether a Shizuku recorder of another version is recording; binding as before: {}"),
     RB_SHIZUKU_REBOUND("The earlier Shizuku bind gave no recorder within its own answer window; binding again once"),
+    RB_SHIZUKU_STOPPED_BY_CALL("The call this Shizuku bind was for ended while it waited for the recorder; the wait stopped"),
     LA_LOCK_HELD("Not launching: the heavy ADB lock is held by {} and this caller stopped waiting"),
     LA_LOCK_HELD_SOMEONE("someone"),
     LA_ALREADY_CONNECTED("Recorder daemon already connected; reusing existing binder"),

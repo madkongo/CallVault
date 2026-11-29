@@ -31,6 +31,9 @@ sealed class ShizukuBind(val code: String) {
      */
     object SparedRecordingHost : ShizukuBind("SPARED_RECORDING_HOST")
 
+    /** The call this bring-up served ended (its STOP) while it waited for the binder. Not a bind failure: G07-B must not count it. */
+    object StoppedByCall : ShizukuBind("STOPPED_BY_CALL")
+
     override fun toString(): String = code
 }
 

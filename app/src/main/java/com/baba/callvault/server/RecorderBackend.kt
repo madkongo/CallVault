@@ -83,7 +83,7 @@ object RecorderBackend {
      * Held, the second caller finds the first one's fresh recorder and reuses it. Reentrant, because a
      * stale check inside a bind retires through [retireShizukuService].
      */
-    private val shizukuLock = ReentrantLock()
+    internal val shizukuLock = ReentrantLock()
 
     /** [SHIZUKU_LOCK_WAIT_MS]; a seam so a test can wait out the lock without 40 s of real time. */
     @Volatile internal var shizukuLockWaitMs = SHIZUKU_LOCK_WAIT_MS
@@ -97,10 +97,31 @@ object RecorderBackend {
     var lastShizukuBind: ShizukuBind? = null
         private set
 
-    private inline fun <T> underShizukuLock(what: SetupLines, otherwise: T, block: () -> T): T {
-        val waitMs = shizukuLockWaitMs
-        if (!shizukuLock.tryLock(waitMs, TimeUnit.MILLISECONDS)) {
-            SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_LOCK_GAVE_UP, Arg.line(SafeLine.of(what)), Arg.ms(waitMs)))
+    /**
+     * Takes [shizukuLock], waiting in [POLL_MS] slices up to [shizukuLockWaitMs]. A call's STOP ([stop], W3-G05 §5.3) ends the wait at the
+     * next slice, so a start for a call that is already over never queues the next call's bring-up behind it. Returns the ms waited
+     * when it gave up, or -1 when it holds the lock.
+     */
+    private fun acquireShizukuLock(stop: () -> Boolean): Long {
+        val total = shizukuLockWaitMs
+        var waited = 0L
+        while (true) {
+            val slice = minOf(POLL_MS, total - waited).coerceAtLeast(0L)
+            if (shizukuLock.tryLock(slice, TimeUnit.MILLISECONDS)) return -1L
+            waited += slice
+            if (waited >= total || stop()) return waited
+        }
+    }
+
+    private inline fun <T> underShizukuLock(
+        what: SetupLines,
+        otherwise: T,
+        noinline stop: () -> Boolean = { false },
+        block: () -> T,
+    ): T {
+        val gaveUpAfterMs = acquireShizukuLock(stop)
+        if (gaveUpAfterMs >= 0) {
+            SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_LOCK_GAVE_UP, Arg.line(SafeLine.of(what)), Arg.ms(gaveUpAfterMs)))
             return otherwise
         }
         try {
@@ -211,20 +232,10 @@ object RecorderBackend {
         return when (choice) {
             BackendChoice.ADB -> lastCompletedRun?.context?.sparedDaemon == true
             // W3-G05 §15.4 (R2-M3): the Shizuku branch reads the last COMPLETED Shizuku bring-up's own result, never one in flight.
-            BackendChoice.SHIZUKU -> lastCompletedShizukuRun?.spared == true
+            BackendChoice.SHIZUKU -> lastShizukuBind == ShizukuBind.SparedRecordingHost
             null -> false
         }
     }
-
-    /**
-     * What the last completed Shizuku bring-up found (W3-G05 §15.4): whether it left a host of another version alone because that host
-     * is recording the call in progress. Written only as the last step of a bring-up that held [shizukuLock], replaced by the next
-     * one, and read through [recordingDaemonSpared] for the Shizuku mode only.
-     */
-    private data class ShizukuRunResult(val spared: Boolean)
-
-    @Volatile
-    private var lastCompletedShizukuRun: ShizukuRunResult? = null
 
     /**
      * @param shizukuBindWaitMs how long a Shizuku bring-up polls for the binder. The switch passes the binding's own answer window
@@ -246,7 +257,6 @@ object RecorderBackend {
         val mode = prefs.getPrivilegedMode()
         return when (BackendChoice.of(mode)) {
             BackendChoice.ADB -> {
-                lastCompletedShizukuRun = null
                 val caller = RecorderCaller.of(Throwable().stackTrace)
                 // A background pairing probe (review C130) must not delay a call: cancel it and wait, bounded by its own short budget.
                 if (!com.baba.callvault.services.recording.PairingProbeGate.shared.cancelAndAwait(com.baba.callvault.services.recording.PairingProbe.MAX_RUN_MS + 1_000L)) {
@@ -837,9 +847,8 @@ object RecorderBackend {
     )
 
     private fun ensureShizukuRunning(context: Context, bindWaitMs: Long): ShizukuBind =
-        underShizukuLock(SetupLines.RB_LOCK_START, otherwise = ShizukuBind.LockTimedOut) {
+        underShizukuLock(SetupLines.RB_LOCK_START, otherwise = ShizukuBind.LockTimedOut, stop = BringUpDeadline.current()) {
             ensureShizukuRunningLocked(context, bindWaitMs)
-                .also { lastCompletedShizukuRun = ShizukuRunResult(spared = it == ShizukuBind.SparedRecordingHost) }
         }.also { lastShizukuBind = it; ShizukuRecorderHealth.onBindOutcome(it) }
 
     /** The mode, re-read at the act (W3-G05 §14.4): a bring-up that waited on the lock while a switch left Shizuku binds nothing. */
@@ -902,7 +911,13 @@ object RecorderBackend {
         var deadline = started.ownWindowEndsAtMs ?: (shizukuClock() + bindWaitMs)
         var rebound = false
         var retirements = 0
+        val callStop = BringUpDeadline.current()
         while (true) {
+            // A call's STOP ends the wait at this slice (W3-G05 §5.3): the start is for a call that is over, so nothing more is bound.
+            if (callStop()) {
+                SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_STOPPED_BY_CALL))
+                return ShizukuBind.StoppedByCall
+            }
             if (shizukuClock() >= deadline) {
                 if (rebound || (started as? ShizukuStart.Bound)?.ownWindowEndsAtMs == null) break
                 rebound = true

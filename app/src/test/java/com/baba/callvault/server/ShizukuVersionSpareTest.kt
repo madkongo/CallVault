@@ -141,6 +141,29 @@ class ShizukuVersionSpareTest {
     }
 
     @Test
+    fun `a spared run followed by a bring-up that never got the lock is not spared`() {
+        callUp(true)
+        assertFalse(RecorderBackend.ensureRunning(app))
+        assertTrue(RecorderBackend.recordingDaemonSpared(app))
+
+        // The next call's bring-up gives up at the lock: a different, unrelated outcome. The old spare must not carry over.
+        RecorderBackend.shizukuLockWaitMs = 50
+        val held = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val holder = Thread { RecorderBackend.shizukuLock.lock(); held.countDown(); release.await(); RecorderBackend.shizukuLock.unlock() }
+        holder.start()
+        held.await()
+        try {
+            assertFalse(RecorderBackend.ensureRunning(app))
+        } finally {
+            release.countDown(); holder.join(); RecorderBackend.shizukuLockWaitMs = 40_000L
+        }
+
+        assertEquals(ShizukuBind.LockTimedOut, RecorderBackend.lastShizukuBind)
+        assertFalse("a stale spare must not stand an unrelated call down", RecorderBackend.recordingDaemonSpared(app))
+    }
+
+    @Test
     fun `an absent version record reads as changed`() {
         callUp(true)
         assertEquals(0, AppPreferences(app).getShizukuHostVersion())
