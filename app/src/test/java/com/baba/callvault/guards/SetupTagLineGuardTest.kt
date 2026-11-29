@@ -27,7 +27,7 @@ class SetupTagLineGuardTest {
          * PrivilegedGrants (traced: the recorder process only), 5 callers' tag-parameter helpers (DeleteLog, BoundedProcess, OptionalPart) and
          * 1 AdbShell String form that R3 still builds from. Only ever lowered.
          */
-        const val CEILING = 11
+        const val CEILING = 10
 
         private val REASON = Regex("""^(?:not moved yet \((?:SJ1|SJ2|unassigned)\)|traced: \S.* \S+\.kt:\d+|reason: \S.*)$""")
     }
