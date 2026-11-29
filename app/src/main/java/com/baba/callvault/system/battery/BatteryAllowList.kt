@@ -274,13 +274,6 @@ object BatteryAllowList {
 
     private val LOCK = Any()
 
-    /** What the recorder answers to an accepted write (BatteryAllowListWrite): our own words and our own package. */
-    private const val ADDED_ANSWER_PREFIX = "ok: Added: "
-
-    /** The recorder's own answer (a shell's line is foreign text): control characters out, then a skeleton of its first 120 characters. */
-    private fun recorderSaid(answer: String?, ourPackage: String): SafeLine =
-        if (answer == ADDED_ANSWER_PREFIX + ourPackage) SafeLine.of(SystemLines.BATT_D_SAID_ADDED, Arg.pkg(ourPackage)) else SafeLine.of(SystemLines.BATT_D_SAID, Arg.skeleton(answer.orEmpty().replace(Regex("[\\p{Cntrl}]+"), " ").trim().take(120)))
-
     private class RealProbes(private val context: Context) : Probes {
         override fun exempt(): Boolean? = runCatching {
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
@@ -305,7 +298,7 @@ object BatteryAllowList {
                 ?: return ApplyResult(RecorderWriteAnswer.UNAVAILABLE, SafeLine.of(SystemLines.BATT_D_NO_RECORDER), counts = false)
             val outcome = BoundedCall.run(BoundedName.BATTERY_ALLOWLIST, BINDER_CAP_MS, { AppLogger.w(TAG, it.render()) }) { recorder.allowBatteryUse() }
             return when (outcome) {
-                is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, recorderSaid(outcome.value, context.packageName), counts = it != RecorderWriteAnswer.REFUSED_CALL) }
+                is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, RecorderSaid.line(outcome.value, context.packageName), counts = it != RecorderWriteAnswer.REFUSED_CALL) }
                 is BoundedResult.Busy -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, SafeLine.of(SystemLines.BATT_D_BUSY), counts = false)
                 // Neither counts as a try: an older recorder without the call answers null or throws (a missing method, an
                 // unknown transaction), and that must never make CallVault give up for good.

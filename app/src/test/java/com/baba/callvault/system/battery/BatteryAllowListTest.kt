@@ -13,9 +13,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.RecorderWriteAnswer
 import com.baba.callvault.system.battery.BatteryAllowList.Action
 import com.baba.callvault.system.battery.BatteryAllowList.ApplyResult
-import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SystemLines
 import com.baba.callvault.system.battery.BatteryAllowList.State
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
@@ -64,7 +61,7 @@ class BatteryAllowListTest {
             applies++
             duringApply()
             if (answer == RecorderWriteAnswer.OK) exempt = exemptAfterApply
-            return ApplyResult(answer, SafeLine.of(SystemLines.BATT_D_SAID, Arg.code(answer)))
+            return ApplyResult(answer, RecorderSaid.line(producerAnswer(answer), "com.baba.callvault"))
         }
     }
 
@@ -259,7 +256,7 @@ class BatteryAllowListTest {
     fun `a write held back by a call is not counted as a try`() {
         val p = Fake(answer = RecorderWriteAnswer.REFUSED_CALL)
         val counted = object : BatteryAllowList.Probes by p {
-            override fun apply() = ApplyResult(RecorderWriteAnswer.REFUSED_CALL, SafeLine.of(SystemLines.BATT_D_SAID, Arg.code(RecorderWriteAnswer.REFUSED_CALL)), counts = false)
+            override fun apply() = ApplyResult(RecorderWriteAnswer.REFUSED_CALL, RecorderSaid.line(producerAnswer(RecorderWriteAnswer.REFUSED_CALL), "com.baba.callvault"), counts = false)
         }
         repeat(5) { BatteryAllowList.runOnce(context, counted) }
         assertEquals(0, BatteryAllowList.load(context).tries)
@@ -315,5 +312,17 @@ class BatteryAllowListTest {
         BatteryAllowList.requestPass(context, now = 100_500L, throttled = false) // the recorder connects meanwhile
         val n = androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size
         assertEquals("both passes are queued", 2, n)
+    }
+}
+
+/** The text OUR recorder's BatteryAllowListWrite answers for each answer code (real producer output, never a made-up string). */
+private fun producerAnswer(answer: RecorderWriteAnswer): String? {
+    val pkg = "com.baba.callvault"
+    return when (answer) {
+        RecorderWriteAnswer.OK -> com.baba.callvault.server.BatteryAllowListWrite.run(pkg, { null }, { 0 to "Added: $it\n" })
+        RecorderWriteAnswer.REFUSED_CALL -> com.baba.callvault.server.BatteryAllowListWrite.run(pkg, { "a recording is running" }, { 0 to "" })
+        RecorderWriteAnswer.REFUSED -> com.baba.callvault.server.BatteryAllowListWrite.run("not a package", { null }, { 0 to "" })
+        RecorderWriteAnswer.FAILED -> com.baba.callvault.server.BatteryAllowListWrite.run(pkg, { null }, { null })
+        RecorderWriteAnswer.ALREADY, RecorderWriteAnswer.UNAVAILABLE -> null
     }
 }
