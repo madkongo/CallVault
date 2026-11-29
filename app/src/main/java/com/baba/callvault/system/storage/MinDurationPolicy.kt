@@ -27,7 +27,9 @@ object MinDurationPolicy {
     /**
      * True when a recording of [durationMs] should be discarded under a [minSeconds] threshold.
      *
-     * Two deliberate refusals to discard:
+     * [frozen] is `DistributionFreeze.active()`, read by the caller once at finalize.
+     *
+     * Three deliberate refusals to discard:
      *
      * - **[minSeconds] of 0 or less** is the feature being off, and off must never delete.
      * - **[durationMs] of 0 or less** means the duration could not be read — a container the extractor
@@ -35,7 +37,10 @@ object MinDurationPolicy {
      *   short call, and treating "unknown" as "discard" would throw away a real recording on the
      *   strength of a failed metadata read. An empty capture is caught separately, by the byte count.
      */
-    fun shouldDiscard(durationMs: Long, minSeconds: Int): Boolean {
+    fun shouldDiscard(durationMs: Long, minSeconds: Int, frozen: Boolean): Boolean {
+        // G09-A r5: frozen (a filter cannot be read, or its window is not reviewed) means never discard; the too-short delete
+        // is an automatic deletion, and every too-short site goes through here.
+        if (frozen) return false
         if (minSeconds <= 0) return false
         if (durationMs <= 0L) return false
         return durationMs < minSeconds * 1_000L

@@ -40,7 +40,8 @@ class AfterCallPolicyTest {
         engaged: Boolean = false,
         shownAtMs: Long = 0L,
         nowMs: Long = 0L,
-    ) = AfterCallPolicy.HeldFacts(stillPending, inCatalog, deleteRequested, engaged, shownAtMs, nowMs)
+        frozen: Boolean = false,
+    ) = AfterCallPolicy.HeldFacts(stillPending, inCatalog, deleteRequested, engaged, shownAtMs, nowMs, frozen)
 
     private val day = AfterCallPolicy.UNANSWERED_DELAY_MS
 
@@ -233,5 +234,20 @@ class AfterCallPolicyTest {
             android.media.AudioManager.MODE_IN_COMMUNICATION, android.media.AudioManager.MODE_CALL_SCREENING,
         ).forEach { assertTrue("mode $it", AfterCallPolicy.isCallAudioMode(it)) }
         assertFalse(AfterCallPolicy.isCallAudioMode(android.media.AudioManager.MODE_NORMAL))
+    }
+
+    @Test
+    fun `a frozen distribution deletes nothing unasked, and does not defer either`() {
+        val overdue = facts(shownAtMs = 1L, nowMs = 1L + day + 1, frozen = true)
+        assertEquals(UnansweredAction.NOTHING, AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, overdue))
+        val notYet = facts(shownAtMs = 1L, nowMs = 2L, frozen = true)
+        assertEquals(UnansweredAction.NOTHING, AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, notYet))
+    }
+
+    @Test
+    fun `a frozen distribution still honours the users own Delete tap and a missing catalog entry`() {
+        assertEquals(UnansweredAction.DELETE, AfterCallPolicy.unansweredAction(AfterCallUnanswered.KEEP, facts(deleteRequested = true, frozen = true)))
+        assertEquals(UnansweredAction.RELEASE, AfterCallPolicy.unansweredAction(AfterCallUnanswered.KEEP, facts(inCatalog = false, frozen = true)))
+        assertEquals(UnansweredAction.NOTHING, AfterCallPolicy.unansweredAction(AfterCallUnanswered.KEEP, facts(stillPending = false, frozen = true)))
     }
 }

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
@@ -39,6 +41,8 @@ import com.baba.callvault.utils.safelog.templates.DriveLines
 class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
+        // G09-A F2: while the distribution is frozen nothing leaves the phone. success(), no retry; the lift copies it later.
+        if (FreezeGate.holds(applicationContext, FrozenConsumer.DRIVE_COPY)) return Result.success()
         val result = copy()
         // The Wi-Fi notice is judged again after every copy run (round 2, M2): a copy that went through withdraws a true notice.
         com.baba.callvault.utils.runCatchingSuspend { DriveWifiWait.check(applicationContext) }

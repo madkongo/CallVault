@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -60,6 +62,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
     }
 
     override suspend fun doWork(): Result {
+        // G09-A F2: no retention at all this run (age, size cap, untracked pass, orphan sidecars) while frozen.
+        if (FreezeGate.holds(applicationContext, FrozenConsumer.RETENTION)) return Result.success()
         // Q36 (round 4): one same-run metadata check per phone-copy delete, through one copier for the run.
         val stillThere = DriveStillThere(applicationContext)
         try {

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.summary
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import androidx.work.CoroutineWorker
@@ -94,6 +96,7 @@ class SummaryWorker(
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        if (FreezeGate.holds(applicationContext, FrozenConsumer.SUMMARY)) return@withContext Result.success()
         val queued = inputData.getString(KEY_DISPLAY_NAME)
             ?: run {
                 // Should be impossible — WorkManager always carries the name — but a summary that

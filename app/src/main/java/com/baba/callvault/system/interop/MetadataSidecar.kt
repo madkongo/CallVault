@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SystemLines
@@ -106,8 +107,7 @@ object MetadataSidecar {
         runCatching {
             val folder = DocumentFile.fromTreeUri(context, folderUri)
                 ?: error("folder $folderUri could not be opened")
-            val codec = ScrcpyAudioCodec.entries
-                .firstOrNull { it.cliKey == prefs.getAudioCodec() } ?: ScrcpyAudioCodec.OPUS
+            val codec = AudioSettingResolver.codec(prefs.getAudioCodec()).value
             val (type, container, audio) = formatFor(codec)
             // With stereo output on (#74) the shape is read from the finished file: a call can come out
             // mono (a Bluetooth route), and these users are the very people reading these files with

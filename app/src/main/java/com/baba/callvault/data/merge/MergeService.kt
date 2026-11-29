@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
@@ -96,6 +98,8 @@ object MergeService {
         onPhase: (MergePhase) -> Unit = {},
     ): Outcome {
         if (thenNames.isEmpty()) return Outcome.Refused(MergeFailure.NEEDS_TWO)
+        // G09-A F2: a merge routes and deletes parts, which wait while the distribution is frozen.
+        if (FreezeGate.holds(context, FrozenConsumer.MERGE)) return Outcome.Refused(MergeFailure.FROZEN)
 
         val names = listOf(primaryName) + thenNames
         if (names.size != names.toSet().size) return Outcome.Refused(MergeFailure.DUPLICATE_PART)

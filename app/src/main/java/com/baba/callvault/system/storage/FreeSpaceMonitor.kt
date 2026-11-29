@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
@@ -85,7 +86,7 @@ object FreeSpaceMonitor {
 
     private fun threshold(context: Context): Long = runCatching {
         val prefs = AppPreferences(context.applicationContext)
-        val codec = ScrcpyAudioCodec.entries.firstOrNull { it.cliKey == prefs.getAudioCodec() } ?: ScrcpyAudioCodec.OPUS
+        val codec = AudioSettingResolver.codec(prefs.getAudioCodec()).value
         FreeSpacePolicy.warnThresholdBytes(codec, prefs.getAudioBitRate(), prefs.getRecordStereo())
     }.getOrDefault(FreeSpacePolicy.WARN_FLOOR_BYTES)
 

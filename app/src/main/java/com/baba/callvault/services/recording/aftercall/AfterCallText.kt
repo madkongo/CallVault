@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.settings.DistributionFreeze
 import android.content.Context
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingsRepository
@@ -44,8 +45,14 @@ internal object AfterCallText {
     fun popupSubtitle(context: Context, displayName: String, durationMs: Long): String {
         val (party, app) = whoOf(displayName)
         val who = party ?: app ?: context.getString(R.string.after_call_popup_call)
-        return listOfNotNull(who, AfterCallPolicy.formatDuration(durationMs)).joinToString(SEPARATOR)
+        val line = listOfNotNull(who, AfterCallPolicy.formatDuration(durationMs)).joinToString(SEPARATOR)
+        // G09-A F2: while the distribution is frozen the question never states a 24-hour outcome (design 3.5, r3-M2).
+        return if (DistributionFreeze.active(context)) line + SEPARATOR + context.getString(R.string.g09_frozen_question_text) else line
     }
+
+    /** The notification's question line: the frozen wording while the distribution is frozen, else the usual one. */
+    fun questionText(context: Context): String =
+        context.getString(if (DistributionFreeze.active(context)) R.string.g09_frozen_question_text else R.string.after_call_question_text)
 
     /** The recording's length from its container; 0 (unknown, omitted) when it cannot be read. Blocking. */
     fun durationOf(context: Context, held: AfterCallDecisions.Held): Long =

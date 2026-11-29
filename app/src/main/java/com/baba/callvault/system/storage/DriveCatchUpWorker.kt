@@ -49,6 +49,8 @@ import java.util.concurrent.TimeUnit
 class DriveCatchUpWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // G09-A F2: the Immediate-mode catch-up copies to Drive, so it waits while the distribution is frozen; the lift reschedules it.
+        if (com.baba.callvault.data.settings.FreezeGate.holds(applicationContext, com.baba.callvault.data.settings.FrozenConsumer.DRIVE_COPY)) return Result.success()
         val minAge = inputData.getLong(KEY_MIN_AGE_MS, DriveCatchUp.DEFAULT_MIN_AGE_MS)
         val ignoreBackoff = inputData.getBoolean(KEY_IGNORE_BACKOFF, false)
         val report = DriveCatchUp.run(

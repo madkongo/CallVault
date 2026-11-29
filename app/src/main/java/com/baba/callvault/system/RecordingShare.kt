@@ -27,6 +27,7 @@ private const val FALLBACK_MIME = "audio/*"
  * The clip is a temporary file in the cache's `clips/` folder, exposed through the FileProvider for the share only.
  */
 fun Context.shareClip(file: java.io.File, mime: String, text: String?) {
+    if (shareIsFrozen()) return
     val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mime
@@ -54,7 +55,7 @@ fun Context.shareClip(file: java.io.File, mime: String, text: String?) {
  * when they agree (several recordings), audio when they are all audio, and any type otherwise.
  */
 fun Context.shareCallFiles(uris: List<Uri>, subject: String) {
-    if (uris.isEmpty()) return
+    if (uris.isEmpty() || shareIsFrozen()) return
     val types = uris.mapNotNull { runCatching { contentResolver.getType(it) }.getOrNull() }.distinct()
     val mime = types.singleOrNull()
         ?: if (types.isNotEmpty() && types.all { it.startsWith("audio/") }) FALLBACK_MIME else "*/*"
@@ -78,3 +79,12 @@ fun Context.shareCallFiles(uris: List<Uri>, subject: String) {
         .onFailure { AppLogger.w(TAG, "Could not open the share sheet for ${uris.size} file(s): ${it.message}") }
 }
 
+
+/**
+ * G09-A F2: sharing a call, its transcript or a clip sends it out of the app, so it waits while the distribution is frozen.
+ * The user is told once (a toast) and the card on Home says why. The diagnostic report ([shareLogFiles]) is exempt: it is the
+ * user's own request to send logs to the maintainer, and it carries no call.
+ */
+internal fun Context.shareIsFrozen(): Boolean {
+    return com.baba.callvault.data.settings.FreezeGate.heldForTap(this, com.baba.callvault.data.settings.FrozenConsumer.SHARE)
+}
