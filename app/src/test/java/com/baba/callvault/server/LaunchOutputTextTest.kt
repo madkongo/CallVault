@@ -45,12 +45,12 @@ class LaunchOutputTextTest {
     fun `the starting line is typed, and the arguments are counted, never printed`() {
         val apk = "/data/app/~~SecretDir==/com.baba.callvault-Zz==/base.apk"
         val lines = read(startingLine(4321, 2000, arrayOf(apk, "com.baba.callvault.recorder", "nonce-0501234567")) + "\n")
-        assertEquals(listOf("[launch] the recorder started: pid=4321 uid=2000 launch arguments=3"), lines)
+        assertEquals(listOf("[launch] the recorder started: pid=4321 uid=2000 launch arguments: 3"), lines)
     }
 
     @Test
     fun `no arguments reads zero, and the line survives being split across chunks`() {
-        assertEquals(listOf("[launch] the recorder started: pid=7 uid=2000 launch arguments=0"), read(startingLine(7, 2000, emptyArray()) + "\n", chunk = 5))
+        assertEquals(listOf("[launch] the recorder started: pid=7 uid=2000 launch arguments: 0"), read(startingLine(7, 2000, emptyArray()) + "\n", chunk = 5))
     }
 
     @Test
@@ -107,7 +107,8 @@ class LaunchOutputTextTest {
             val lines = read(text, chunk = 256)
             assertTrue("took too long", (System.nanoTime() - start) < 5_000_000_000L)
             assertTrue(lines.size <= 202)
-            assertTrue(lines.all { it.length < 1_500 })
+            val longest = lines.maxOf { it.length }
+            assertTrue("longest line $longest", longest < 1_500)
         }
     }
 }

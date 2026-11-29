@@ -330,7 +330,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     LA_RECENT_BOOT("Recent boot (uptime < {}ms); skipping killStaleDaemons — reboot already cleared any stale daemon"),
     LA_LAUNCH_ATTEMPT("Attempt {}: launching recorder daemon. apk={}"),
     LA_LAUNCH_OUTPUT("[launch] other line {}: {}"),
-    LA_OUT_STARTING("[launch] the recorder started: pid={} uid={} launch arguments={}"),
+    LA_OUT_STARTING("[launch] the recorder started: pid={} uid={} launch arguments: {}"),
     LA_OUT_EXCEPTION("[launch] the recorder threw {}"),
     LA_OUT_CAUSE("[launch] caused by {}"),
     LA_OUT_FRAME("[launch]   at {}:{}"),

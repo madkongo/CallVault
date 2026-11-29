@@ -81,7 +81,7 @@ internal class LaunchOutputReader {
             return
         }
         flushOutside(out)
-        out += parse(line) ?: SafeLine.of(SetupLines.LA_LAUNCH_OUTPUT, Arg.seq(++other), Arg.skeleton(line))
+        out += parse(line) ?: SafeLine.of(SetupLines.LA_LAUNCH_OUTPUT, Arg.seq(++other), Arg.skeleton(line.take(MAX_SKELETON)))
     }
 
     private fun flushOutside(out: MutableList<SafeLine>) {
@@ -93,10 +93,15 @@ internal class LaunchOutputReader {
     private fun parse(line: String): SafeLine? = starting(line) ?: exception(line)
 
     private fun starting(line: String): SafeLine? {
-        val m = STARTING.matchEntire(line) ?: return null
-        val rest = m.groupValues[3]
+        if (!line.startsWith(STARTING_PID)) return null
+        val uidAt = line.indexOf(STARTING_UID, STARTING_PID.length)
+        val argsAt = line.indexOf(STARTING_ARGS, maxOf(uidAt, 0))
+        if (uidAt < 0 || argsAt < 0) return null
+        val pid = number(line.substring(STARTING_PID.length, uidAt)) ?: return null
+        val uid = number(line.substring(uidAt + STARTING_UID.length, argsAt)) ?: return null
+        val rest = line.substring(argsAt + STARTING_ARGS.length)
         val args = if (rest.isEmpty()) 0 else rest.count { it == ',' } + 1
-        return SafeLine.of(SetupLines.LA_OUT_STARTING, Arg.pid(m.groupValues[1].toInt()), Arg.uid(m.groupValues[2].toInt()), Arg.count(args))
+        return SafeLine.of(SetupLines.LA_OUT_STARTING, Arg.pid(pid), Arg.uid(uid), Arg.count(args))
     }
 
     /** `[Exception in thread "x" | Caused by: ]pkg.Class[: message]` where the class is in the closed table (or reads as a failure class). */
@@ -136,10 +141,15 @@ internal class LaunchOutputReader {
         val qualified = t.substring(AT.length, open)
         val cls = qualified.substringBeforeLast('.', "")
         if (!cls.startsWith(OUR_PACKAGE) || !isFqcn(cls)) return OutsideFrame
-        val lineNo = FRAME_LINE.matchEntire(t.substring(open))?.groupValues?.get(1)?.toIntOrNull() ?: return OutsideFrame
+        val colon = t.lastIndexOf(':')
+        if (colon < open) return OutsideFrame
+        val lineNo = t.substring(colon + 1, t.length - 1).takeIf { it.length in 1..6 && it.all { c -> c in '0'..'9' } }?.toInt() ?: return OutsideFrame
         val resolved = WireClasses.resolve(cls, WireBudget()) ?: return OutsideFrame
         return OurFrame(resolved, lineNo)
     }
+
+    /** One to nine digits, else null. */
+    private fun number(s: String): Int? = if (s.length in 1..9 && s.all { it in '0'..'9' }) s.toInt() else null
 
     private fun isFqcn(s: String): Boolean {
         if (s.isEmpty() || s.length > MAX_FQCN) return false
@@ -159,6 +169,8 @@ internal class LaunchOutputReader {
         const val NL = '\n'.code.toByte()
         const val MAX_LINE = 1_200
         const val MAX_LINES = 200
+        /** An unmatched line is cut to this before its skeleton, which can grow it to about four times. */
+        const val MAX_SKELETON = 300
         const val MAX_FQCN = 200
         const val MAX_THREAD = 64
         const val CAUSED_BY = "Caused by: "
@@ -168,8 +180,9 @@ internal class LaunchOutputReader {
         /** A name no table holds, so an exception class outside the table reads `unrecognised` and is counted. */
         const val NOT_LISTED = "-"
 
-        val STARTING = Regex("""RecorderServer starting pid=(\d{1,9}) uid=(\d{1,9}) args=(.{0,1000})""")
+        const val STARTING_PID = "RecorderServer starting pid="
+        const val STARTING_UID = " uid="
+        const val STARTING_ARGS = " args="
         val MORE = Regex("""\.\.\. \d{1,6} (?:more|common frames omitted)""")
-        val FRAME_LINE = Regex("""\([A-Za-z0-9_$.]{1,100}:(\d{1,6})\)""")
     }
 }
