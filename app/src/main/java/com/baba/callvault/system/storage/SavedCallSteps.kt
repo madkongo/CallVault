@@ -76,13 +76,11 @@ object SavedCallSteps {
     }
 
     /** Each step's result: `ok`, `-` (not for this kind), or `FAILED(<exception class>)`. */
-    data class StepsReport(val results: Map<String, String>) {
-        /** The exception class of each step that failed; outside the constructor, so two reports are equal when their results are. */
-        var failedWith: Map<String, kotlin.reflect.KClass<*>> = emptyMap()
-            private set
-
-        internal fun withFailures(failures: Map<String, kotlin.reflect.KClass<*>>): StepsReport = apply { failedWith = failures.toMap() }
-
+    data class StepsReport(
+        val results: Map<String, String>,
+        /** The exception class of each step that failed. In the constructor, so a copy() or a rebuilt report still says FAILED, never "not for this kind". */
+        val failedWith: Map<String, kotlin.reflect.KClass<*>> = emptyMap(),
+    ) {
         fun line(saved: Saved, heldIgnored: Boolean): SafeLine = SafeLine.of(
             RescueLines.SAVED_STEPS_LINE, Arg.recording(saved.name), Arg.code(saved.kind), Arg.flag(saved.held && !heldIgnored),
             *STEP_ORDER.map { stepArg(it) }.toTypedArray(),
@@ -145,10 +143,10 @@ object SavedCallSteps {
                     failedWith["ask"] = e::class
                 }
             }
-            val report = StepsReport(results).withFailures(failedWith)
+            val report = StepsReport(results, failedWith.toMap())
             com.baba.callvault.utils.runCatchingSuspend { env.record(report.line(saved, heldIgnored)) }
         }
-        return StepsReport(results).withFailures(failedWith)
+        return StepsReport(results, failedWith.toMap())
     }
 
     /** The real steps. */

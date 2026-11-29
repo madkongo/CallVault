@@ -146,7 +146,7 @@ class RescueSafeLogGoldenTest {
     fun theSavedStepsLineKeepsEveryStepsResult() {
         val saved = SavedCallSteps.Saved(rec, android.net.Uri.parse("content://x/y"), "audio/ogg", 10L, null, SavedCallSteps.Kind.CUT_OFF, held = false, cut = null)
         val ok = linkedMapOf("sidecar" to "ok", "transcribe" to "-", "waveform" to "ok", "length" to "ok", "health" to "-", "route" to "FAILED(IllegalStateException)")
-        val report = SavedCallSteps.StepsReport(ok).withFailures(mapOf("route" to IllegalStateException::class))
+        val report = SavedCallSteps.StepsReport(ok, mapOf("route" to IllegalStateException::class)).copy()
         assertEquals(
             "saved-steps: $recText kind=CUT_OFF held=false sidecar=ok transcribe=- waveform=ok length=ok health=- route=FAILED(IllegalStateException)",
             report.line(saved, heldIgnored = false).render(),
