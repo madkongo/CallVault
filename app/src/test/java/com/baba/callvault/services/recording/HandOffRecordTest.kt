@@ -74,7 +74,7 @@ class HandOffRecordTest {
         val token = AppCallMissWatch.onHandOffStarted(context, elapsed)
         AppCallMissWatch.persistStarted(context, token, elapsed)
         AppCallMissWatch.sample(token)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the keep-alive start was refused"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven(AppCallHandOff.NotProvenWhy.KEEP_ALIVE_REFUSED))
         return token
     }
 
@@ -127,7 +127,7 @@ class HandOffRecordTest {
         AppCallMissWatch.onPhoneNonIdle(context)
         val token = AppCallMissWatch.onHandOffStarted(context, elapsed)
         AppCallMissWatch.persistStarted(context, token, elapsed)
-        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.Proven(300, "armed"))
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.Proven(300, AppCallHandOff.Proof.ARMED))
         assertNull(HandOffRecordStore(context).read())
     }
 

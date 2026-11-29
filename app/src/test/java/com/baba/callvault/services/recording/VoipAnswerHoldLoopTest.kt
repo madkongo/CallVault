@@ -50,7 +50,7 @@ class VoipAnswerHoldLoopTest {
             events += "started"
             return true
         }
-        override fun record(line: String) { events += "log:" + line.substringAfter("app call answer hold: ").substringBefore(" (") }
+        override fun record(line: com.baba.callvault.utils.safelog.SafeLine) { events += "log:" + line.render().substringAfter("app call answer hold: ").substringBefore(" (") }
         override fun debug(line: String) = Unit
     }
 
