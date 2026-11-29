@@ -20,6 +20,7 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.ConcurrentHashMap
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The reference-file config of a parser repair (G02-E §3c.2; untrunc's idea): the AAC config (rate, channels, csd-0) of the user's
@@ -65,7 +66,7 @@ class ReferenceConfig internal constructor(private val read: (Int) -> CutOffRepa
 
         /** The AAC track's config of the file at [uri], within [READ_CAP_MS]; null on any failure. */
         private fun readConfig(context: Context, uri: String): CutOffRepair.Config? {
-            val r = BoundedCall.run("cv-repair-reference", READ_CAP_MS, { AppLogger.w(TAG, it) }) {
+            val r = BoundedCall.run(BoundedName.REPAIR_REFERENCE, READ_CAP_MS, { AppLogger.w(TAG, it.render()) }) {
                 val ex = MediaExtractor()
                 try {
                     ex.setDataSource(context, Uri.parse(uri), null)

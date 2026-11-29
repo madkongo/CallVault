@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -39,7 +38,7 @@ object RecorderWdEvidence {
     private fun ask(atEpochMs: Long): String? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
         if (recorder == null) { lastUnavailableReason = "no recorder"; return null }
-        return when (val r = BoundedCall.run("cv-wd-evidence", CAP_MS) { recorder.wdEvidence(atEpochMs) }) {
+        return when (val r = BoundedCall.run(BoundedName.WD_EVIDENCE, CAP_MS) { recorder.wdEvidence(atEpochMs) }) {
             // An older recorder answers null or "" (or another version's line, which parses as no answer): never a "no".
             is BoundedResult.Done -> r.value.takeIf { it.isNotBlank() }.also { lastUnavailableReason = if (it == null) "older recorder or no answer" else null }
             is BoundedResult.Threw -> { lastUnavailableReason = if (r.error is DeadObjectException) "recorder died" else "older recorder"; null }

@@ -22,7 +22,7 @@ import org.junit.Test
 class BoundedCallTest {
 
     private val lines = mutableListOf<String>()
-    private val log: (String) -> Unit = { synchronized(lines) { lines += it } }
+    private val log: (com.baba.callvault.utils.safelog.SafeLine) -> Unit = { synchronized(lines) { lines += it.render() } }
     private val release = CountDownLatch(1)
 
     /** A hung binder call: it does not react to an interrupt, only to the end of the test. */
@@ -39,22 +39,22 @@ class BoundedCallTest {
 
     @Test
     fun `a finished call returns its value`() {
-        val r = BoundedCall.run("t-done", 2_000, log) { "x" }
+        val r = BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-done") { "x" }
         assertEquals(BoundedResult.Done("x"), r)
     }
 
     @Test
     fun `a call that returns nothing is told apart from a timeout and from a throw`() {
-        assertEquals(BoundedResult.NoValue, BoundedCall.run<String>("t-null", 2_000, log) { null })
-        val threw = BoundedCall.run<String>("t-throw", 2_000, log) { error("boom") }
+        assertEquals(BoundedResult.NoValue, BoundedCall.run<String>(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-null") { null })
+        val threw = BoundedCall.run<String>(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-throw") { error("boom") }
         assertTrue(threw is BoundedResult.Threw)
-        assertEquals(BoundedResult.TimedOut, BoundedCall.run<String>("t-slow", 100, log) { release.await(); "late" })
+        assertEquals(BoundedResult.TimedOut, BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "t-slow") { release.await(); "late" })
     }
 
     @Test
     fun `every throwable is logged with its class and message`() {
-        BoundedCall.run<String>("t-log", 2_000, log) { throw IllegalStateException("kaboom") }
-        BoundedCall.run<String>("t-log-err", 2_000, log) { throw NoClassDefFoundError("gone") }
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-log") { throw IllegalStateException("kaboom") }
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-log-err") { throw NoClassDefFoundError("gone") }
         val all = synchronized(lines) { lines.joinToString("\n") }
         // G12-B r4: the class and where in our code, never the message (the line reaches TransportTimeline).
         assertTrue(all, all.contains("IllegalStateException (at ") && !all.contains("kaboom"))
@@ -63,23 +63,23 @@ class BoundedCallTest {
 
     @Test
     fun `a call that is still running blocks the next one of the same name, at once, and says so`() {
-        assertEquals(BoundedResult.TimedOut, BoundedCall.run<String>("t-busy", 100, log) { hang() })
+        assertEquals(BoundedResult.TimedOut, BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "t-busy") { hang() })
         val started = System.nanoTime()
-        val second = BoundedCall.run("t-busy", 5_000, log) { "never runs" }
+        val second = BoundedCall.run(BoundedName.CAND_REFLECT, 5_000, log, slot = "t-busy") { "never runs" }
         assertEquals(BoundedResult.Busy, second)
         assertTrue("returned at once", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 1_000)
-        assertTrue(synchronized(lines) { lines.any { it.contains("t-busy") && it.contains("still running") } })
+        assertTrue(synchronized(lines) { lines.any { it.contains(BoundedName.CAND_REFLECT.key) && it.contains("still running") } })
     }
 
     @Test
     fun `a name is free again when its hung call ends, and other names are never held`() {
-        BoundedCall.run<String>("t-free", 100, log) { hang() }
-        assertEquals(BoundedResult.Done(1), BoundedCall.run("t-other", 2_000, log) { 1 })
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "t-free") { hang() }
+        assertEquals(BoundedResult.Done(1), BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-other") { 1 })
         release.countDown()
         var r: BoundedResult<Int> = BoundedResult.Busy
         val deadline = System.currentTimeMillis() + 3_000
         while (r == BoundedResult.Busy && System.currentTimeMillis() < deadline) {
-            r = BoundedCall.run("t-free", 2_000, log) { 2 }
+            r = BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-free") { 2 }
             if (r == BoundedResult.Busy) Thread.sleep(20)
         }
         assertEquals(BoundedResult.Done(2), r)
@@ -91,7 +91,7 @@ class BoundedCallTest {
         val closed = AtomicBoolean(false)
         val gate = AtomicBoolean(false)
         val r = BoundedCall.runWithResource<AutoCloseable, String>(
-            "t-late-open", 100, log,
+            BoundedName.CAND_REFLECT, 100, log, slot = "t-late-open",
             // An open that cannot be interrupted, like libadb's wait for the OKAY.
             open = { while (!gate.get()) { try { Thread.sleep(5) } catch (_: InterruptedException) { } }; opened.countDown(); AutoCloseable { closed.set(true) } },
             use = { "used" },
@@ -108,7 +108,7 @@ class BoundedCallTest {
     fun `a resource held when the caller gives up is closed by the caller`() {
         val closed = AtomicInteger(0)
         val r = BoundedCall.runWithResource<AutoCloseable, String>(
-            "t-held", 100, log,
+            BoundedName.CAND_REFLECT, 100, log, slot = "t-held",
             open = { AutoCloseable { closed.incrementAndGet() } },
             use = { release.await(); "late" },
         )
@@ -119,7 +119,7 @@ class BoundedCallTest {
     @Test
     fun `a resource is closed once on the normal path`() {
         val closed = AtomicInteger(0)
-        val r = BoundedCall.runWithResource<AutoCloseable, String>("t-normal", 2_000, log, open = { AutoCloseable { closed.incrementAndGet() } }, use = { "ok" })
+        val r = BoundedCall.runWithResource<AutoCloseable, String>(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-normal", open = { AutoCloseable { closed.incrementAndGet() } }, use = { "ok" })
         assertEquals(BoundedResult.Done("ok"), r)
         assertEquals(1, closed.get())
     }
@@ -131,7 +131,7 @@ class BoundedCallTest {
         var interruptedAfter = false
         val caller = Thread {
             result = BoundedCall.runWithResource<AutoCloseable, String>(
-                "t-interrupt", 30_000, log,
+                BoundedName.CAND_REFLECT, 30_000, log, slot = "t-interrupt",
                 open = { AutoCloseable { closed.incrementAndGet() } },
                 use = { release.await(); "late" },
             )
@@ -149,26 +149,26 @@ class BoundedCallTest {
 
     @Test
     fun `a call may queue briefly for the slot instead of being skipped`() {
-        val first = Thread { BoundedCall.run("t-queue", 2_000, log) { Thread.sleep(300); "a" } }.apply { start() }
+        val first = Thread { BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-queue") { Thread.sleep(300); "a" } }.apply { start() }
         Thread.sleep(80)
-        val second = BoundedCall.run("t-queue", 2_000, log, queueMs = 2_000) { "b" }
+        val second = BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, queueMs = 2_000, slot = "t-queue") { "b" }
         first.join()
         assertEquals(BoundedResult.Done("b"), second)
     }
 
     @Test
     fun `a call that waited for the slot and never got it is busy`() {
-        BoundedCall.run<String>("t-queue-hung", 100, log) { hang() }
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "t-queue-hung") { hang() }
         val started = System.nanoTime()
-        val second = BoundedCall.run("t-queue-hung", 2_000, log, queueMs = 300) { "b" }
+        val second = BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, queueMs = 300, slot = "t-queue-hung") { "b" }
         assertEquals(BoundedResult.Busy, second)
         assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) in 250..2_000)
     }
 
     @Test
     fun `the busy line is written once, not for every skipped call`() {
-        BoundedCall.run<String>("t-spam", 100, log) { hang() }
-        repeat(5) { BoundedCall.run("t-spam", 2_000, log) { "x" } }
-        assertEquals(1, synchronized(lines) { lines.count { it.contains("t-spam") && it.contains("still running") } })
+        BoundedCall.run<String>(BoundedName.CAND_REFLECT, 100, log, slot = "t-spam") { hang() }
+        repeat(5) { BoundedCall.run(BoundedName.CAND_REFLECT, 2_000, log, slot = "t-spam") { "x" } }
+        assertEquals(1, synchronized(lines) { lines.count { it.contains(BoundedName.CAND_REFLECT.key) && it.contains("still running") } })
     }
 }

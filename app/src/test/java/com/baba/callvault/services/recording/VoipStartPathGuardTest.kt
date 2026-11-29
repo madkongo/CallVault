@@ -82,7 +82,7 @@ class VoipStartPathGuardTest {
     @Test fun `the identity job reads on its own slot, never the start read's (A1-4)`() {
         val job = body(src("VoipRecordingCoordinator.kt"), "runIdentityJob")
         assertTrue(job.contains("VoipIdentityReader.JOB_SLOT"))
-        assertTrue(src("VoipIdentityReader.kt").contains("JOB_SLOT = \"voip-candidates-job\""))
+        assertTrue(src("VoipIdentityReader.kt").contains("JOB_SLOT = BoundedName.VOIP_CANDIDATES_JOB"))
     }
 
     @Test fun `a start that found no recorder registers through the race-safe hand-over (M2)`() {

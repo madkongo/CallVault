@@ -93,7 +93,7 @@ class WirelessDebuggingRefusalLatch(
          */
         val shared: WirelessDebuggingRefusalLatch
             get() = instance ?: synchronized(this) {
-                instance ?: OffMainInit.run("cv-wd-latch-init", 3_000L) { build() }.also { instance = it }
+                instance ?: OffMainInit.run(BoundedName.WD_LATCH_INIT, 3_000L) { build() }.also { instance = it }
             }
 
         private fun build(): WirelessDebuggingRefusalLatch {

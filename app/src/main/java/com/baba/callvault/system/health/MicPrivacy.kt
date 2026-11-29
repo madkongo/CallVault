@@ -19,6 +19,7 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The quick-settings "Microphone access" toggle (Android's sensor privacy), BabApps #409.
@@ -161,7 +162,7 @@ object MicPrivacy {
     fun readNow(context: Context, reason: String): State? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return null
-        val outcome = BoundedCall.run("cv-mic-privacy-read", READ_CAP_MS, { AppLogger.w(TAG, it) }, queueMs = READ_QUEUE_MS) {
+        val outcome = BoundedCall.run(BoundedName.MIC_PRIVACY_READ, READ_CAP_MS, { AppLogger.w(TAG, it.render()) }, queueMs = READ_QUEUE_MS) {
             recorder.diagnosticDump(DUMP_KEY, null)
         }
         val text = (outcome as? BoundedResult.Done)?.value

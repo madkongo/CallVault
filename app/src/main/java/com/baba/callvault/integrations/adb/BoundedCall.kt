@@ -8,7 +8,9 @@
 
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.MiscLines
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -49,11 +51,14 @@ internal object BoundedCall {
 
     fun forgetForTest() { inFlight.clear(); busyLoggedAt.clear() }
 
-    /** Whether a call of [name] is still running (a timed-out one keeps its slot until it returns): G16 round 2, the write slot. */
-    fun isRunning(name: String): Boolean = inFlight.containsKey(name)
+    /** The key a call is held under: the name's text, plus the caller's [slot] when one call per name is not enough (never said in a line). */
+    private fun keyOf(name: BoundedName, slot: String?): String = if (slot == null) name.key else "${name.key}:$slot"
 
-    /** How many calls whose name starts with [prefix] are still running (round 3: G16's cap on abandoned provider calls). */
-    fun runningCount(prefix: String): Int = inFlight.keys.count { it.startsWith(prefix) }
+    /** Whether a call of [name] (in [slot]) is still running (a timed-out one keeps its slot until it returns): G16 round 2, the write slot. */
+    fun isRunning(name: BoundedName, slot: String? = null): Boolean = inFlight.containsKey(keyOf(name, slot))
+
+    /** How many calls of [name], in any slot, are still running (round 3: G16's cap on abandoned provider calls). */
+    fun runningCount(name: BoundedName): Int = inFlight.keys.count { it == name.key || it.startsWith(name.key + ":") }
 
     private fun takeSlot(name: String, queueMs: Long): Boolean {
         val deadline = System.nanoTime() + queueMs * 1_000_000L
@@ -64,13 +69,46 @@ internal object BoundedCall {
         return true
     }
 
-    @LegacyAlwaysOnLine
+    /**
+     * Runs [work] under [name], at most one in flight per name and [slot] (a caller whose calls must not block each other names a slot;
+     * the slot only keeps them apart and is never said in a line). A line says the closed name and a class, a cap or nothing else.
+     */
     fun <T : Any> run(
-        name: String,
+        name: BoundedName,
         capMs: Long,
-        log: (String) -> Unit = {},
+        log: (SafeLine) -> Unit = {},
         onTimeout: () -> Unit = {},
         queueMs: Long = 0L,
+        slot: String? = null,
+        work: () -> T?,
+    ): BoundedResult<T> = runCore(keyOf(name, slot), capMs, { said -> log(typedLine(name, said)) }, onTimeout, queueMs, work)
+
+    /** What a [run] has to say: said once, in the typed or the text form, by whoever called. */
+    internal sealed class Said {
+        object Busy : Said()
+        class Threw(val t: Throwable) : Said()
+        class NoThread(val t: Throwable) : Said()
+        object Interrupted : Said()
+        class Hung(val capMs: Long) : Said()
+    }
+
+    private fun typedLine(name: BoundedName, said: Said): SafeLine {
+        val who = Arg.line(SafeLine.of(name.word))
+        return when (said) {
+            Said.Busy -> SafeLine.of(MiscLines.BC_BUSY, who)
+            is Said.Threw -> SafeLine.of(MiscLines.BC_THREW, who, Arg.failure(said.t))
+            is Said.NoThread -> SafeLine.of(MiscLines.BC_NO_THREAD, who, Arg.failure(said.t))
+            Said.Interrupted -> SafeLine.of(MiscLines.BC_INTERRUPTED, who)
+            is Said.Hung -> SafeLine.of(MiscLines.BC_HUNG, who, Arg.ms(said.capMs))
+        }
+    }
+
+    private fun <T : Any> runCore(
+        name: String,
+        capMs: Long,
+        say: (Said) -> Unit,
+        onTimeout: () -> Unit,
+        queueMs: Long,
         work: () -> T?,
     ): BoundedResult<T> {
         if (!takeSlot(name, queueMs)) {
@@ -78,7 +116,7 @@ internal object BoundedCall {
             val last = busyLoggedAt[name]
             if (last == null || now - last >= BUSY_QUIET_MS) {
                 busyLoggedAt[name] = now
-                log("$name: the previous call is still running; this one was not started")
+                say(Said.Busy)
             }
             return BoundedResult.Busy
         }
@@ -89,7 +127,7 @@ internal object BoundedCall {
                 result.set(if (value == null) BoundedResult.NoValue else BoundedResult.Done(value))
             } catch (t: Throwable) {
                 result.set(BoundedResult.Threw(t))
-                runCatching { log("$name threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(t)}") }
+                runCatching { say(Said.Threw(t)) }
             } finally {
                 inFlight.remove(name)
                 busyLoggedAt.remove(name) // round 3 (Kotlin L4): per-publish names would otherwise grow the map for ever
@@ -99,7 +137,7 @@ internal object BoundedCall {
             worker.start()
         } catch (t: Throwable) {
             inFlight.remove(name)
-            runCatching { log("$name could not start a thread: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(t)}") }
+            runCatching { say(Said.NoThread(t)) }
             return BoundedResult.Threw(t)
         }
         try {
@@ -108,13 +146,13 @@ internal object BoundedCall {
             runCatching(onTimeout)
             worker.interrupt()
             Thread.currentThread().interrupt() // not swallowed: the caller's own cancellation still stands
-            runCatching { log("$name: the caller was interrupted while waiting; gave up") }
+            runCatching { say(Said.Interrupted) }
             return BoundedResult.TimedOut
         }
         if (worker.isAlive) {
             runCatching(onTimeout)
             worker.interrupt()
-            runCatching { log("$name did not finish in $capMs ms; gave up (the work may be hung)") }
+            runCatching { say(Said.Hung(capMs)) }
             return BoundedResult.TimedOut
         }
         return result.get() ?: BoundedResult.NoValue
@@ -124,11 +162,19 @@ internal object BoundedCall {
      * Like [run], for work that opens something that must be closed (a shell stream). It is closed exactly once: by the
      * work when it ends, by the caller when it gives up, or, when it only opens after the caller gave up, right then.
      */
-    @LegacyAlwaysOnLine
     fun <R : AutoCloseable, T : Any> runWithResource(
+        name: BoundedName,
+        capMs: Long,
+        log: (SafeLine) -> Unit = {},
+        slot: String? = null,
+        open: () -> R,
+        use: (R) -> T?,
+    ): BoundedResult<T> = withResource(keyOf(name, slot), capMs, { said -> log(typedLine(name, said)) }, open, use)
+
+    private fun <R : AutoCloseable, T : Any> withResource(
         name: String,
         capMs: Long,
-        log: (String) -> Unit = {},
+        say: (Said) -> Unit,
         open: () -> R,
         use: (R) -> T?,
     ): BoundedResult<T> {
@@ -139,7 +185,7 @@ internal object BoundedCall {
             val resource = held.getAndSet(null) ?: return
             runCatching { resource.close() }
         }
-        return run(name, capMs, log, onTimeout = { gaveUp.set(true); closeIfHeld() }) {
+        return runCore(name, capMs, say, onTimeout = { gaveUp.set(true); closeIfHeld() }, queueMs = 0L) {
             val resource = open()
             held.set(resource)
             if (gaveUp.get()) {

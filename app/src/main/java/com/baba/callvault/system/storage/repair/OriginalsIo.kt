@@ -24,6 +24,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.atomic.AtomicInteger
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The folder reads of a 2.5.1 original's repair (G02-E2; design §5c, E7): each one bounded on its own thread, and any timeout, throw
@@ -39,13 +40,13 @@ object OriginalsIo {
 
     /** Each bounded call has its own name, so a hung one never makes the next answer Busy; the scan stops after 3 timeouts. */
     private val seq = AtomicInteger()
-    private fun name(what: String) = "cv-repair-$what-${seq.incrementAndGet()}"
-    private val debugLog: (String) -> Unit = { AppLogger.w(TAG, it) }
+    private fun slot() = seq.incrementAndGet().toString()
+    private val debugLog: (com.baba.callvault.utils.safelog.SafeLine) -> Unit = { AppLogger.w(TAG, it.render()) }
 
     /** A header-only box walk of the document at [uri] (design §5c): CUT_OFF only for "MP4 without moov". */
     fun headerCheck(context: Context, uri: String, capMs: Long = RepairScan.OPEN_CAP_MS): RepairScan.Check {
         val r = BoundedCall.runWithResource(
-            name("open"), capMs, debugLog,
+            BoundedName.REPAIR_OPEN, capMs, debugLog, slot = slot(),
             open = { context.contentResolver.openFileDescriptor(Uri.parse(uri), "r") ?: throw IOException("no descriptor") },
             use = { pfd -> walk(FileInputStream(pfd.fileDescriptor).channel) },
         )
@@ -92,13 +93,13 @@ object OriginalsIo {
     fun copyOriginal(context: Context, uri: String, expectedSize: Long, dest: File, allowNonLocal: Boolean): OriginalRepairRunner.Copy {
         if (!RepairScan.isLocal(uri) && !allowNonLocal) return OriginalRepairRunner.Copy.NOT_LOCAL
         val u = Uri.parse(uri)
-        val sized = BoundedCall.run(name("size"), META_CAP_MS, debugLog) { size(context, u) ?: -1L }
+        val sized = BoundedCall.run(BoundedName.REPAIR_SIZE, META_CAP_MS, debugLog, slot = slot()) { size(context, u) ?: -1L }
         val size = (sized as? BoundedResult.Done)?.value ?: return OriginalRepairRunner.Copy.UNKNOWN
         if (size < 0) return OriginalRepairRunner.Copy.GONE
         if (size != expectedSize) return OriginalRepairRunner.Copy.CHANGED
         dest.parentFile?.mkdirs()
         val copied = BoundedCall.runWithResource(
-            name("copy"), COPY_CAP_MS, debugLog,
+            BoundedName.REPAIR_COPY, COPY_CAP_MS, debugLog, slot = slot(),
             open = { context.contentResolver.openInputStream(u) ?: throw IOException("no stream") },
             use = { input ->
                 dest.outputStream().use { out ->
@@ -124,7 +125,7 @@ object OriginalsIo {
     /** The document's last-modified time, as the provider says it; null when it cannot say (then the mtime is no source). */
     fun documentModifiedMs(context: Context, uri: String): Long? {
         val u = Uri.parse(uri)
-        val r = BoundedCall.run(name("mtime"), META_CAP_MS, debugLog) {
+        val r = BoundedCall.run(BoundedName.REPAIR_MTIME, META_CAP_MS, debugLog, slot = slot()) {
             if (u.scheme == "file") File(u.path ?: return@run null).lastModified().takeIf { it > 0L }
             else context.contentResolver.query(u, arrayOf(DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)
                 ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).takeIf { it > 0L } else null }

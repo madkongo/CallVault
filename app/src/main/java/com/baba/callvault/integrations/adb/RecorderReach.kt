@@ -10,6 +10,7 @@ package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * "Can our recorder be reached now?" (design W1-G04 §2, CH07). Reachable = a recorder binder is held ([RecorderConnection.isConnected])
@@ -38,7 +39,7 @@ object RecorderReach {
     fun ping(log: (String) -> Unit = {}): Ping {
         // No binder is a fact, not a failed ping: the caller's own line says it (no line per look while the recorder is down).
         val binder = RecorderConnection.service?.asBinder() ?: return Ping.NO_BINDER
-        val result: Ping = when (val r = BoundedCall.run(NAME, PING_CAP_MS, log) { pinger(binder) }) {
+        val result: Ping = when (val r = BoundedCall.run(BoundedName.RECORDER_PING, PING_CAP_MS, { log(it.render()) }) { pinger(binder) }) {
             is BoundedResult.Done -> if (r.value) Ping.ALIVE else Ping.DEAD
             BoundedResult.TimedOut -> Ping.TIMED_OUT
             BoundedResult.Busy -> Ping.BUSY
@@ -49,5 +50,4 @@ object RecorderReach {
         return result
     }
 
-    private const val NAME = "cv-recorder-ping"
 }

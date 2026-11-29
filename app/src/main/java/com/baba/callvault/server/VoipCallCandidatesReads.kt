@@ -6,13 +6,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.server
 
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * [VoipCallCandidates.Reads] on the phone, in the recorder (uid 2000): hidden audio-service getters by reflection and two
@@ -39,15 +39,15 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
 
     override fun reflect(capMs: Long): VoipCallCandidates.Reflected? =
-        (BoundedCall.run("cv-cand-reflect", capMs, log = { AppLogger.d(TAG, it) }) { reflectNow() } as? BoundedResult.Done)?.value
+        (BoundedCall.run(BoundedName.CAND_REFLECT, capMs, log = { AppLogger.d(TAG, it.render()) }) { reflectNow() } as? BoundedResult.Done)?.value
 
     override fun audioDump(capMs: Long): String? =
-        (BoundedCall.run("cv-cand-audio", capMs, log = { AppLogger.d(TAG, it) }) {
+        (BoundedCall.run(BoundedName.CAND_AUDIO, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys audio"), capMs, TAG)
         } as? BoundedResult.Done)?.value
 
     override fun telecomDump(capMs: Long): String? =
-        (BoundedCall.run("cv-cand-telecom", capMs, log = { AppLogger.d(TAG, it) }) {
+        (BoundedCall.run(BoundedName.CAND_TELECOM, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys telecom"), capMs, TAG)
         } as? BoundedResult.Done)?.value
 

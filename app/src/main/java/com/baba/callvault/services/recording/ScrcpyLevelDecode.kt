@@ -15,6 +15,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import com.baba.callvault.server.CaptureLevelMeter
 import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.integrations.adb.BoundedName
 
 /**
  * The post-call level record of a scrcpy-fallback file (BabApps #432, §2e). scrcpy carries encoded packets, so nothing is measured
@@ -174,7 +175,7 @@ object ScrcpyLevelDecode {
 
         /** Bounded (round 5): a wedged codec's stop/release cannot hold the decode; TIMEOUT MEANING: left to end on its own. */
         override fun close() {
-            com.baba.callvault.integrations.adb.BoundedCall.run("cv-level-decode-close", CLOSE_BOUND_MS) {
+            com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.LEVEL_DECODE_CLOSE, CLOSE_BOUND_MS) {
                 runCatching { decoder.stop() }
                 runCatching { decoder.release() }
                 runCatching { extractor.release() }
