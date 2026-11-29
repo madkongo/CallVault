@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -16,6 +15,9 @@ import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /** Who made a change of the Wireless debugging switch. */
 enum class WdActor { USER, OURS, ANDROID, THIRD_PARTY, UNKNOWN }
@@ -41,12 +43,12 @@ data class WdChange(val value: Int, val by: WdActor, val atElapsed: Long, val bo
  * with commit(): it decides whether a switch may be turned on or off after a process kill.
  */
 @DurablePrefs(offMain = "every write runs on the watch thread, a shell worker or a receiver's goAsync thread; the first creation (which migrates and commits once) is moved off the main looper by of()")
-class WdLedger @LegacyAlwaysOnLine internal constructor(
+class WdLedger internal constructor(
     private val prefs: SharedPreferences?,
     private val clock: () -> Long,
     private val bootCount: () -> Int,
     /** Where the ledger says what it changed and why (the always-on timeline): wish moves and a failed write. Words only. */
-    private val log: (String) -> Unit = {},
+    private val log: (SafeLine) -> Unit = {},
     private val wallClock: () -> Long = { System.currentTimeMillis() },
 ) {
     private data class State(
@@ -116,21 +118,26 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
     /** CallVault may switch the current ON off: it is ours and the user has not said they want it on. */
     val mayReleaseOwnOn: Boolean get() = state.onOwner == WdActor.OURS && state.wish != UserWdWish.WANTS_ON
 
+    fun setWish(wish: UserWdWish, why: SafeLine) = update { s -> withWish(s, wish, why) }
+
+    /** [setWish] with the reason as text, for callers that have not moved yet: a sentence of the closed table, else `<other>`. */
     @LegacyAlwaysOnLine
-    fun setWish(wish: UserWdWish, why: String) = update { s -> withWish(s, wish, why) }
+    fun setWish(wish: UserWdWish, why: String) = setWish(wish, WdWords.why(why))
 
     /** [setWish] only if the wish is [expected] right now: one atomic step, so two threads cannot overwrite each other's answer. True when it moved. */
-    @LegacyAlwaysOnLine
-    fun setWishIf(expected: UserWdWish, wish: UserWdWish, why: String): Boolean {
+    fun setWishIf(expected: UserWdWish, wish: UserWdWish, why: SafeLine): Boolean {
         var moved = false
         update { s -> if (s.wish != expected) s else withWish(s, wish, why).also { moved = it != s } }
         return moved
     }
 
+    /** [setWishIf] with the reason as text, for callers that have not moved yet. */
     @LegacyAlwaysOnLine
-    private fun withWish(s: State, wish: UserWdWish, why: String): State {
+    fun setWishIf(expected: UserWdWish, wish: UserWdWish, why: String): Boolean = setWishIf(expected, wish, WdWords.why(why))
+
+    private fun withWish(s: State, wish: UserWdWish, why: SafeLine): State {
         if (wish == s.wish) return s
-        log("Wireless debugging: what the user wants moves from ${s.wish} to $wish ($why)")
+        log(SafeLine.of(WdLines.WD_LEDGER_WISH_MOVES, Arg.code(s.wish), Arg.code(wish), Arg.line(why)))
         // Entering ASKING remembers what the wish was, so evidence that arrives later can put it back.
         return if (wish == UserWdWish.ASKING) s.copy(wish = wish, wishBeforeAsking = s.wish, asked = false, postFailureSaid = false, wishAtElapsed = clock(), wishAtBoot = bootCount())
         else s.copy(wish = wish, asked = false, postFailureSaid = false, wishAtElapsed = clock(), wishAtBoot = bootCount())
@@ -159,7 +166,7 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
             val newer = (s.change?.atElapsed ?: Long.MIN_VALUE) > offAtElapsed
             if (s.wish != UserWdWish.ASKING || newer) return@update s
             applied = true
-            withWish(s, s.wishBeforeAsking, "the look back explained the off").copy(
+            withWish(s, s.wishBeforeAsking, SafeLine.of(WdLines.WHY_LOOK_BACK_EXPLAINED)).copy(
                 change = WdChange(0, by, clock(), bootCount(), evidence), onOwner = null, valueUnknown = false, retroAt = 0L,
             )
         }
@@ -173,8 +180,7 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
     fun askedWithin(windowMs: Long): Boolean = state.askedAtWall.let { it != 0L && wallClock() - it in 0 until windowMs }
 
     /** The ASKING ended without an answer (the switch came back by someone who proves nothing): back to what it was, and never to "wants it on". */
-    @LegacyAlwaysOnLine
-    fun endAskingBackToBefore(why: String): Boolean {
+    fun endAskingBackToBefore(why: SafeLine): Boolean {
         var ended = false
         update { s ->
             if (s.wish != UserWdWish.ASKING) return@update s
@@ -184,6 +190,10 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
         }
         return ended
     }
+
+    /** [endAskingBackToBefore] with the reason as text, for callers that have not moved yet. */
+    @LegacyAlwaysOnLine
+    fun endAskingBackToBefore(why: String): Boolean = endAskingBackToBefore(WdWords.why(why))
 
     /** A change of the switch: its value, who made it and why. An ON is owned by who made it; an OFF has no owner. Never moves the wish. */
     fun recordChange(value: Int, by: WdActor, evidence: String) = update { s ->
@@ -238,7 +248,7 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
     private fun marksChanged(block: () -> Unit) = synchronized(lock) {
         block()
         if (prefs?.edit()?.putString(K_MARKS, marks.export())?.putInt(K_MARKS_BOOT, bootCount())?.commit() == false) {
-            log("Wireless debugging: the ledger's write marks could not be written to storage")
+            log(SafeLine.of(WdLines.WD_LEDGER_MARKS_NOT_WRITTEN))
         }
         Unit
     }
@@ -321,7 +331,7 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
         val next = block(state)
         if (next != state) {
             state = next
-            prefs?.let { if (!save(it, next)) log("Wireless debugging: the ledger could not be written to storage; it holds in memory until the next write") }
+            prefs?.let { if (!save(it, next)) log(SafeLine.of(WdLines.WD_LEDGER_NOT_WRITTEN)) }
         }
         Unit
     }
@@ -403,7 +413,7 @@ class WdLedger @LegacyAlwaysOnLine internal constructor(
             val app = context.applicationContext
             attached?.takeIf { it.app === app }?.let { return it.ledger }
             // On the main looper the creation (it reads, and the first run commits) runs on BoundedCall's worker, which the main thread waits for with a deadline.
-            return OffMainInit.run("cv-wd-ledger-init", INIT_CAP_MS) { create(app) }
+            return OffMainInit.run(BoundedName.WD_LEDGER_INIT, INIT_CAP_MS) { create(app) }
         }
 
         private const val INIT_CAP_MS = 3_000L

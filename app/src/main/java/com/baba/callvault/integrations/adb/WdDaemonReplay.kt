@@ -6,12 +6,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
 import com.baba.callvault.server.WdWatchRecord
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
  * Applies the recorder's records of changes made while the app was dead, through the SAME rule table as a live change ([WdAttribution.decide]), to the ledger.
@@ -37,7 +38,7 @@ object WdDaemonReplay {
                 ledger.recordChange(1, verdict.actor, "switched on (the recorder's record)")
                 WirelessDebuggingReading.recordOff(app, nonUser = false) // on again: the next off starts unaccounted for
                 val wish = WdAttribution.wishAfterOn(verdict.actor, ledger.wish)
-                if (wish != ledger.wish && !wishIsNewer) ledger.setWish(wish, "the user switched it on (the recorder's record)")
+                if (wish != ledger.wish && !wishIsNewer) ledger.setWish(wish, SafeLine.of(WdLines.WHY_RECORDS_SWITCHED_ON))
                 continue
             }
             val cause = verdict.offCause ?: WirelessDebuggingOffCause.UNKNOWN
@@ -46,10 +47,10 @@ object WdDaemonReplay {
             when (cause) {
                 WirelessDebuggingOffCause.USER -> {
                     val wish = WdAttribution.wishAfterSettle(cause, WirelessDebuggingSettledVerdict.USER, ledger.wish)
-                    if (wish != ledger.wish && !wishIsNewer) ledger.setWish(wish, "the user switched it off (the recorder's record)")
+                    if (wish != ledger.wish && !wishIsNewer) ledger.setWish(wish, SafeLine.of(WdLines.WHY_RECORDS_SWITCHED_OFF))
                 }
                 WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, WirelessDebuggingOffCause.THIRD_PARTY ->
-                    if (!wishIsNewer) ShutdownWdHook.askForGapOff(app, "an off in the recorder's records that nothing explains")
+                    if (!wishIsNewer) ShutdownWdHook.askForGapOff(app, SafeLine.of(WdLines.WHY_RECORDS_UNEXPLAINED))
                 else -> Unit // ours, or Android's by its own logged line
             }
         }

@@ -807,11 +807,11 @@ class A17WriteBlockWiringTest {
     fun `the report after a reboot carries a note when CallVault switched it on before the report`() {
         AdbShell.forgetFirstOwnOnWriteForTest()
         ShutdownWdRecord.save(context, ShutdownWdRecord(bootCount = 1, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
-        val untouched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
+        val untouched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!.render()
         assertTrue(untouched, !untouched.contains("CallVault tried to switch it on at") && untouched.contains("no write"))
         ShutdownWdRecord.save(context, ShutdownWdRecord(bootCount = 1, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
         AdbShell.markOwnWirelessDebuggingWrite(1) // the keep-alive's first enable after boot
-        val touched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
+        val touched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!.render()
         assertTrue(touched, touched.contains("CallVault tried to switch it on at"))
         AdbShell.forgetFirstOwnOnWriteForTest()
     }

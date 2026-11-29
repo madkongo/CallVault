@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.integrations.adb
 
@@ -14,6 +13,10 @@ import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
  * BabApps #424: leaving built-in mode for Shizuku mode used to leave Wireless debugging ON when CallVault itself had switched it on.
@@ -37,11 +40,13 @@ object ModeChangeWdRelease {
         runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(ctx) }.getOrDefault(true)
     }
 
-    private fun say(context: Context, what: String) {
-        val line = "Wireless debugging after $REASON: $what"
-        AppLogger.i(TAG, line)
+    private fun say(context: Context, what: SafeLine) {
+        val line = SafeLine.of(WdLines.MCWR_SAY, Arg.line(what))
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
     }
+
+    private fun say(context: Context, what: WdLines, vararg args: Arg) = say(context, SafeLine.of(what, *args))
 
     /** Called by the mode change itself, after the new mode is saved. */
     fun onEnteredShizukuMode(context: Context) {
@@ -55,26 +60,26 @@ object ModeChangeWdRelease {
 
     private fun releaseOwnOn(context: Context) = synchronized(lock) {
         val state = WirelessDebuggingReading.state(context)
-        if (state == WdState.OFF) return@synchronized say(context, "already off: nothing to release")
-        if (state != WdState.ON) return@synchronized say(context, "kept on: its state cannot be read reliably ($state)")
+        if (state == WdState.OFF) return@synchronized say(context, WdLines.MCWR_ALREADY_OFF)
+        if (state != WdState.ON) return@synchronized say(context, WdLines.MCWR_KEPT_UNREADABLE, Arg.code(state))
         when (AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD)) {
-            WirelessDebuggingRelease.LEAVE_SETTING_ON -> return@synchronized say(context, "kept on: \"Never turn it off\" is on")
-            WirelessDebuggingRelease.LEAVE_USERS_SWITCH -> return@synchronized say(context, "left alone: the switch is the user's, not ours")
-            WirelessDebuggingRelease.KEEP_CANNOT_RESTORE -> return@synchronized say(context, "kept on: this build refuses the app's own write, nothing could switch it on again")
-            WirelessDebuggingRelease.KEEP_ONLY_TRANSPORT -> return@synchronized say(context, "kept on: it is adbd's only transport")
+            WirelessDebuggingRelease.LEAVE_SETTING_ON -> return@synchronized say(context, WdLines.MCWR_KEPT_NEVER_OFF)
+            WirelessDebuggingRelease.LEAVE_USERS_SWITCH -> return@synchronized say(context, WdLines.MCWR_LEFT_USERS)
+            WirelessDebuggingRelease.KEEP_CANNOT_RESTORE -> return@synchronized say(context, WdLines.MCWR_KEPT_CANNOT_RESTORE)
+            WirelessDebuggingRelease.KEEP_ONLY_TRANSPORT -> return@synchronized say(context, WdLines.MCWR_KEPT_ONLY_TRANSPORT)
             WirelessDebuggingRelease.SWITCH_OFF -> Unit
         }
         val shizuku = shizukuProbe()
         val root = shizuku.answers && shizuku.identity.contains("uid=0")
         val usbOn = usbHoldsAdbd(context)
         if (!root && !usbOn) {
-            return@synchronized say(context, "kept on: Shizuku is not proven independent of it (shizuku=${shizuku.identity}, USB debugging proven on=false)")
+            return@synchronized say(context, WdLines.MCWR_KEPT_SHIZUKU_NOT_INDEPENDENT, AdbWords.shizukuIdentity(shizuku.identity))
         }
         // Re-checked right before the write, nothing cleared before it.
-        if (callUp(context)) return@synchronized say(context, "kept on: a call is in progress (not released later)")
-        if (!AppPreferences(context).getPrivilegedMode().needsShizuku) return@synchronized say(context, "kept on: the mode is no longer Shizuku")
-        say(context, "release: ours, shizukuRoot=$root, usbProvenOn=$usbOn")
+        if (callUp(context)) return@synchronized say(context, WdLines.MCWR_KEPT_CALL)
+        if (!AppPreferences(context).getPrivilegedMode().needsShizuku) return@synchronized say(context, WdLines.MCWR_KEPT_MODE_CHANGED)
+        say(context, WdLines.MCWR_RELEASE, Arg.flag(root), Arg.flag(usbOn))
         AdbShell.releaseWirelessDebugging(context, REASON, ownDaemonStillUp = false)
-        say(context, "release done: reads ${WirelessDebuggingReading.state(context)}")
+        say(context, WdLines.MCWR_RELEASE_DONE, Arg.code(WirelessDebuggingReading.state(context)))
     }
 }
