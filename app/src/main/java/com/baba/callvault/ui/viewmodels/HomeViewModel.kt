@@ -34,6 +34,7 @@ import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
 import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.adb.PairingLoss
+import com.baba.callvault.integrations.adb.PairingProof
 import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.data.transcripts.LibraryLabels
 import com.baba.callvault.data.transcripts.RecordingSearch
@@ -528,6 +529,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var recordingTurnedOnAt: Long = 0L
 
     init {
+        viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
         detectJustUpdated()
         refresh()
         observeInstallWork()
@@ -1288,7 +1290,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // Built-in mode only — Shizuku users never pair with CallVault. See [PairingLoss].
         val pairingDependent = base == HomeStatus.READY || base == HomeStatus.RECOVERY_STUCK ||
             base == HomeStatus.UPDATE_REGRANT_NEEDED
-        return if (pairingDependent && !AppPreferences(appContext).getPrivilegedMode().needsShizuku &&
+        // A recorder that is connected outranks a lost-pairing count: the pairing it came through works (G04-C, #399).
+        return if (pairingDependent && !RecorderConnection.isConnected && !AppPreferences(appContext).getPrivilegedMode().needsShizuku &&
             PairingLoss.isLost(appContext)
         ) HomeStatus.PAIRING_LOST else base
     }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">Đã ghép nối nhưng chưa kết nối</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault đã được ghép nối nhưng chưa truy cập được gỡ lỗi không dây: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">Wi-Fi chưa được kết nối</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">gỡ lỗi không dây đang tắt</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">không phản hồi</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">Wi-Fi chưa được kết nối. Hãy kết nối Wi-Fi và thử lại.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">Gỡ lỗi không dây không được bật kịp thời. Hãy bật và thử lại.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">Hộp thoại ghép nối không mở kịp thời. Hãy mở “Ghép nối thiết bị bằng mã” và thử lại.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">Mã không được chấp nhận. Hãy kiểm tra và thử lại.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">Ghép nối chưa hoàn tất. Hãy thử lại.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">Thử lại</string>
+</resources>

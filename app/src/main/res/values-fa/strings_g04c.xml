@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">جفت شد، اما هنوز متصل نیست</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault جفت شده است، اما هنوز به اشکال‌زدایی بی‌سیم دسترسی ندارد: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">Wi-Fi متصل نیست</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">اشکال‌زدایی بی‌سیم خاموش است</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">پاسخی نداد</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">Wi-Fi متصل نیست. به Wi-Fi وصل شوید و دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">اشکال‌زدایی بی‌سیم به‌موقع روشن نشد. آن را روشن کنید و دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">پنجرهٔ جفت‌سازی به‌موقع باز نشد. «جفت کردن دستگاه با کد» را باز کنید و دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">کد پذیرفته نشد. آن را بررسی کنید و دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">جفت‌سازی کامل نشد. دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">تلاش دوباره</string>
+</resources>

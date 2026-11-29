@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">পেয়ার হয়েছে, কিন্তু এখনও সংযুক্ত হয়নি</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault পেয়ার হয়েছে, কিন্তু এখনও ওয়্যারলেস ডিবাগিংয়ে পৌঁছাতে পারছে না: %1$s।</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">ওয়াই-ফাই সংযুক্ত নেই</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">ওয়্যারলেস ডিবাগিং বন্ধ আছে</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">সাড়া দেয়নি</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">ওয়াই-ফাই সংযুক্ত নেই। ওয়াই-ফাইয়ে সংযুক্ত হয়ে আবার চেষ্টা করুন।</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">ওয়্যারলেস ডিবাগিং সময়মতো চালু হয়নি। এটি চালু করে আবার চেষ্টা করুন।</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">পেয়ারিং ডায়ালগ সময়মতো খোলা হয়নি। “পেয়ারিং কোড দিয়ে ডিভাইস পেয়ার করুন” খুলে আবার চেষ্টা করুন।</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">কোডটি গ্রহণ করা হয়নি। এটি যাচাই করে আবার চেষ্টা করুন।</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">পেয়ারিং সম্পন্ন হয়নি। আবার চেষ্টা করুন।</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">আবার চেষ্টা করুন</string>
+</resources>

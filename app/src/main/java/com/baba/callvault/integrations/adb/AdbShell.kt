@@ -1002,7 +1002,8 @@ object AdbShell {
         }
         if (!ok) {
             if (pairingRequired) {
-                PairingLoss.recordRefusal(context)
+                // Counted only against a pairing that a connect proved, and not while a recorder runs (G04-C, #399, N2-102).
+                PairingProof.recordRefusal(context, recorderConnected = RecorderConnection.isConnected)
                 return BaseConnect.PAIRING_REQUIRED
             }
             return BaseConnect.CONNECT_REFUSED
@@ -1056,8 +1057,8 @@ object AdbShell {
             connect = { found ->
                 host = ConnectBeforeEnable.tryHosts(
                     mdnsHost = found.host,
-                    port = found.port,
                     hostOnly = found.hostOnly,
+                    port = found.port,
                     totalBudgetMs = connectBudgetMs,
                     now = { SystemClock.elapsedRealtime() },
                     connect = { h, budget ->
@@ -1644,10 +1645,10 @@ object AdbShell {
     }
 
     internal fun recordOurEnable(context: Context, prefs: AppPreferences, borrowing: Boolean) {
-        // A join toggle that was cut short with the switch not ours before it: the switch stays the user's (#30).
-        if (!JoinToggleMarker(context).treatsSwitchAsUsers()) prefs.setWirelessDebuggingEnabledByUs(true)
         // Only reached by an ON that was really written (not ALREADY_SET): a new Wireless-debugging session, a new adbd port.
         ConnectPortFinder.onWirelessDebuggingChanged()
+        // A join toggle that was cut short with the switch not ours before it: the switch stays the user's (#30).
+        if (!JoinToggleMarker(context).treatsSwitchAsUsers()) prefs.setWirelessDebuggingEnabledByUs(true)
         // Only a write that is ours to keep clears the user's choice. Clearing it on a borrow would
         // quietly convert "the user turned this off" into "CallVault owns this switch" after one
         // reboot, which is the opposite of what borrowing is for.
@@ -1681,11 +1682,11 @@ object AdbShell {
         }
         recordOurEnable(context, prefs, borrowing)
         WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
-        return true
         // The approval left Wireless debugging on at every join, for USB-debugging users too (N2-114). With the recorder alive nothing
         // needs it: the same release as after a launch decides, so the ownership rule, the "never turn it off" setting and adbd's last
         // transport are all kept, and a switch that is not ours is left alone.
         releaseWirelessDebugging(context, "network approved")
+        return true
     }
 
     /** How [toggleWirelessDebuggingForJoin] ended. */
@@ -2190,18 +2191,17 @@ object AdbShell {
         noteOwnOnWrite(value)
         WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
         WdLedger.current().markOwnPending(value)
-        ConnectPortFinder.onWirelessDebuggingChanged()
     }
 
     internal fun confirmOwnWirelessDebuggingWrite(value: Int) {
         WdLedger.current().confirmOwn(value)
+        // Written, so adbd really restarted its Wireless-debugging session: a new port, a failed search no longer holds.
+        ConnectPortFinder.onWirelessDebuggingChanged()
     }
 
     /** True while a join toggle of ours is in its first moments: an off seen now is ours, however late it was read. */
     fun isOwnJoinToggleInFlight(context: Context): Boolean =
         runCatching { JoinToggleMarker(context).inFlight(System.currentTimeMillis()) }.getOrDefault(false)
-        // Written, so adbd really restarted its Wireless-debugging session: a new port, a failed search no longer holds.
-        ConnectPortFinder.onWirelessDebuggingChanged()
 
     @Volatile private var ownAdbdRestartAtMs = 0L
 
@@ -2336,6 +2336,7 @@ object AdbShell {
             decision(context, "release", "held-recovery", SafeLine.of(AdbLines.EG_REL_HELD))
             return
         }
+        releaseWirelessDebugging(context, reason)
     }
 
     /**

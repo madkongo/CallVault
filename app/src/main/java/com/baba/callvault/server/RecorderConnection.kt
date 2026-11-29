@@ -71,6 +71,8 @@ object RecorderConnection {
         // Setup has demonstrably worked, so the always-on setup journal has nothing left to learn and
         // stops here for good. A healthy phone therefore pays for it exactly once.
         SetupJournal.markSetupSucceeded()
+        // A recorder is running, by whichever path it came (connect, hand-over, Shizuku): pairing refusals no longer stand (G04-C, #399).
+        runCatching { com.baba.callvault.integrations.adb.PairingProof.onRecorderBinderArrived(com.baba.callvault.integrations.adb.WdLedger.attachedContext()) }
         // The VoIP capture policy lives in the daemon process, so a relaunch loses it. Re-arm on every
         // fresh binder — it must be registered BEFORE a call starts, and there is no later chance.
         onDaemonReady?.invoke()

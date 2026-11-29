@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- source text -->
+    <string name="notif_pairing_unproven_title">Paired, but not connected yet</string>
+    <!-- source text -->
+    <string name="notif_pairing_unproven_text">CallVault is paired, but cannot reach Wireless debugging yet: %1$s.</string>
+    <!-- source text -->
+    <string name="notif_pairing_cause_no_wifi">Wi-Fi is not connected</string>
+    <!-- source text -->
+    <string name="notif_pairing_cause_wd_off">Wireless debugging is off</string>
+    <!-- source text -->
+    <string name="notif_pairing_cause_other">it did not answer</string>
+    <!-- source text -->
+    <string name="notif_pairing_fail_no_wifi">Wi-Fi is not connected. Connect to Wi-Fi and try again.</string>
+    <!-- source text -->
+    <string name="notif_pairing_fail_wd_never_on">Wireless debugging was not turned on in time. Turn it on and try again.</string>
+    <!-- source text -->
+    <string name="notif_pairing_fail_no_dialog">The pairing dialog was not opened in time. Open Pair device with pairing code and try again.</string>
+    <!-- source text -->
+    <string name="notif_pairing_fail_wrong_code">The code was not accepted. Check it and try again.</string>
+    <!-- source text -->
+    <string name="notif_pairing_fail_other">Pairing did not finish. Try again.</string>
+    <!-- source text -->
+    <string name="notif_pairing_action_try_again">Try again</string>
+</resources>
