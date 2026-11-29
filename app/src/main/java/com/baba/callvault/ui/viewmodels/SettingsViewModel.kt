@@ -283,8 +283,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     override fun setIgnoreAnonymousIncoming(enabled: Boolean) {
         preferences.setIgnoreAnonymousIncomingEnabled(enabled)
-        // When we disable anonymous ignore, we automatically disable cross country ignore because both a related. Anonymous call may as well be cross-country.
-        if (!enabled) preferences.setIgnoreCrossCountryIncomingEnabled(false)
+        // The international-calls switch is its own switch (#79): the call path reads it alone, so nothing is switched off here.
         refresh()
     }
 

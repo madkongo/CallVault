@@ -95,16 +95,14 @@ internal fun IgnoreAnonymousIncomingRow(preferences: AppPreferences, updateTrigg
     )
 }
 
-/** Enabled only while anonymous incoming calls are ignored, as on the classic screen. */
+/** Its own switch (#79): the call path checks it without looking at the hidden-number one. */
 @Composable
 internal fun IgnoreCrossCountryIncomingRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
-    val ignoreAnonymousIncoming = remember(updateTrigger) { preferences.isIgnoreAnonymousIncomingEnabled() }
     val ignoreCrossCountryIncoming = remember(updateTrigger) { preferences.isIgnoreCrossCountryIncomingEnabled() }
     SettingsToggleRow(
         label           = stringResource(R.string.settings_ignore_cross_country_incoming),
         checked         = ignoreCrossCountryIncoming,
-        onCheckedChange = { actions.setIgnoreCrossCountryIncoming(it) },
-        enabled         = ignoreAnonymousIncoming
+        onCheckedChange = { actions.setIgnoreCrossCountryIncoming(it) }
     )
 }
 
