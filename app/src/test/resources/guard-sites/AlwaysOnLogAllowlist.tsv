@@ -2,70 +2,7 @@
 # Ratchet: a fixed site leaves this file; nothing is ever added. BabApps #484 sweeps it to 0.
 data/recordings/AudioImport.kt	displayName
 data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${it.javaClass.simpleName} (files=${files.size}, chars=${files.sumOf { (_, c) -> c.length }})"
-integrations/adb/BoundedCall.kt	name: String
-integrations/adb/BoundedCall.kt	name: String
-integrations/adb/ModeChangeWdRelease.kt	line
-integrations/adb/ShutdownWdHook.kt	"shutdown: the hook did not finish in $BUDGET_MS ms"
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/TransportTimeline.kt	deathLine( label = label, adbd = AdbShell.adbdDescribedForReport(), usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"), usbState = AdbShell.systemPropertyForReport("sys.usb.state"), )
-integrations/adb/WdDaemonRecords.kt	line
-integrations/adb/WdRetroLook.kt	"Wireless debugging: the look back explains the off ($settledBy); the question is withdrawn and nothing was held against the user"
-integrations/adb/WdRetroLook.kt	"Wireless debugging: the look back found no network-change line (${WdEvidence.describe(evidence)}); the question stands"
-server/AppDeathRedelivery.kt	"Call answered sign at +${offsetSec}s into the recording; $dropped pre-answer episode(s) not counted"
-server/AppDeathRedelivery.kt	"Call episode ${episodes.episodes} began at +${offsetSec}s into the recording"
-server/AppDeathRedelivery.kt	"Call episodes at session end: ${episodes.fact()}"
-server/AppDeathRedelivery.kt	"Cannot read the call signal '$it'; an app call judged by this count reads cut off"
-server/LauncherShellRead.kt	"$name: gave up after $capMs ms; read ${sink.length} chars, result unknown"
-server/LauncherShellRead.kt	name: String
-server/ModeSwitchRunner.kt	"mode switch id=$id: the ${before.phase.name} step ran past its bound"
-server/ModeSwitchRunner.kt	"mode switch refused: another switch (id ${now.id}) is running"
-server/ModeSwitchTransaction.kt	"mode switch $from→$target id=$id: ${if (up) "up" else "not up"} (source serving=$sourceServing, cause=${run.cause?.code ?: "-"})"
-server/ModeSwitchTransaction.kt	"mode switch $from→$target id=$id: aborted at teardown (${teardown.reason})"
-server/ModeSwitchTransaction.kt	"mode switch $from→$target id=$id: refused (${gate.name})"
-server/ModeSwitchTransaction.kt	"mode switch id=$id: Shizuku is ${status.name}; nothing changed"
-server/ModeSwitchTransaction.kt	"mode switch id=$id: restored $source, up=$sourceUp"
-server/ModeSwitchTransaction.kt	"mode switch id=$id: the late $target recorder was kept (${kept.name})"
-server/NearCapture.kt	"VoIP mic unmuted at ${nowMs}ms (spell ${mute.spells}, ${mute.totalMutedMs}ms muted so far, ${quiet.avoided} re-takes avoided)"
-server/NearCapture.kt	endNote
-server/RecorderBackend.kt	"Shizuku recorder start: $it"
-server/RecorderBackend.kt	"recorder bring-up by $caller: $said"
-server/RecorderBackend.kt	"recorder bring-up by $caller: debug fault bringup_no_binder, no recorder"
-server/RecorderBackend.kt	"recorder bring-up by $caller: mode changed during the launch; its result is not used"
-server/RecorderBackend.kt	"recorder bring-up by $caller: the call's start ended; the run goes on for the ${nonCallJoiners.get()} other caller(s) waiting for it"
-server/RecorderBackend.kt	"recorder bring-up: $caller joined a run a call's STOP ended; starting a fresh run for it"
-server/RecorderBackend.kt	caller
-server/RecorderBackend.kt	caller
-server/RecorderBackend.kt	caller
-server/RecorderBackend.kt	if (isCall) "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)" else "recorder bring-up: $caller gave up on the run it joined: no step for ${NON_CALL_JOIN_QUIET_MS / 1000} s (last: ${LaunchProgress.lastStep})"
-server/RecorderBinderProvider.kt	extras.getString(EXTRA_RESPAWN_NONCE)
-server/RecorderBinderProvider.kt	it
-server/RecorderBinderProvider.kt	it
-server/RecorderServerLauncher.kt	"before attempt $n"
-server/RecorderServerLauncher.kt	"daemon launch for $caller finished: connected=$ok after ${SystemClock.elapsedRealtime() - askedAt}ms"
-server/RecorderServerLauncher.kt	"daemon launch for ${launch.caller}: the call's start ended $where; not launching further (a launched daemon may still deliver)"
-server/RecorderServerLauncher.kt	"daemon launch requested by $caller"
-server/RecorderServerLauncher.kt	"during attempt $n's wait for the binder"
-server/RecorderServerLauncher.kt	"launch attempt $n: not re-arming the off-Wi-Fi listener: the mode is no longer built-in (${mode?.name ?: "unreadable"}); " + "arming restarts adbd, which stops Shizuku"
-server/RecorderServerLauncher.kt	"launch attempt $n: revival decision ${revival ?: "(threw)"}; adbd ${AdbShell.adbdDescribedForReport()}; not re-arming through mDNS"
-server/RecorderServerLauncher.kt	KILL_STALE_CMD
-server/RecorderServerLauncher.kt	LIST_DAEMONS_CMD
-server/ShizukuBackend.kt	"shizuku delivery refused (${verdict.name}): ${ModeSwitchRunner.describeForDelivery()}"
-server/StaleDaemonClearing.kt	"A session is being recorded by a running daemon: not killing it, not launching another; $facts"
-server/StaleDaemonClearing.kt	"killing any stale daemon before the launch; $facts"
-server/StaleRecorderScan.kt	"Clearing ${found.victims.size} other recorder process(es): ${found.victims.map { it.description }} (I am $myPid, parent ${found.myParent})"
-server/StaleRecorderScan.kt	"Not clearing ${found.foreignUid.size} process(es) under a uid no recorder runs as: ${found.foreignUid.map { "${it.description} uid=${it.uid}" }}"
-server/StaleRecorderScan.kt	"Not clearing ${found.launchers.size} launcher process(es) that only mention the recorder: ${found.launchers.map { it.description }} (I am $myPid)"
-server/StaleRecorderScan.kt	"Skipped ${found.unreadable} /proc entr(ies) that could not be read (ended mid-scan or refused)"
-server/echo/SafeFarAligner.kt	String.format(java.util.Locale.ROOT, "VoIP echo: far voice found in the mic %.1f ms late (%s); far side delayed to match", aligner.appliedDelayMs, aligner.lastEstimate)
-server/SuccessorHandoff.kt	busy
-services/boot/BootReceiver.kt	ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)
 services/call/CallSessionManager.kt	"M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " + "sent once more (${if (sent) "taken" else "refused"})"
 services/call/CallSessionManager.kt	"call end check queued in ${CutOffRescueWorker.CALL_END_CHECK_DELAY_MS / 1_000} s (a recording may be orphaned)"
 services/call/CallSessionManager.kt	"number: ${evidence.label}"

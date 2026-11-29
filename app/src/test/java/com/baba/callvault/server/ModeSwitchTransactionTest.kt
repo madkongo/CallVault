@@ -433,7 +433,7 @@ class ModeSwitchTransactionTest {
         every { VoipCaptureController.sync(any()) } returns true
         val holding = CountDownLatch(1)
         val hung = Thread {
-            BoundedCall.run("cv-switch-voip-arm", 60_000) { holding.countDown(); release.await(30, TimeUnit.SECONDS); true }
+            BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.SWITCH_VOIP_ARM, 60_000) { holding.countDown(); release.await(30, TimeUnit.SECONDS); true }
         }.apply { start() }
         assertTrue(holding.await(5, TimeUnit.SECONDS))
 

@@ -43,7 +43,7 @@ class RecorderApiLevelTest {
         val s = service { 0 }
         val lines = ArrayList<String>()
         val j = fd()
-        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, j) { lines += it }
+        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, j) { lines += it.render() }
         verify(exactly = 1) { s.startRecording("voice_call", "aac", 64_000, null) }
         verify(exactly = 0) { s.startRecording2(any(), any(), any(), any(), any()) }
         assertEquals(listOf("journal: off reason=old_recorder"), lines)
@@ -65,9 +65,9 @@ class RecorderApiLevelTest {
         var calls = 0
         val s = service { calls++; if (calls == 1) throw android.os.RemoteException("busy") else 1 }
         val lines = ArrayList<String>()
-        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, fd()) { lines += it }
+        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, fd()) { lines += it.render() }
         verify(exactly = 1) { s.startRecording(any(), any(), any(), any()) }
-        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, fd()) { lines += it }
+        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, fd()) { lines += it.render() }
         verify(exactly = 1) { s.startRecording2(any(), any(), any(), any(), any()) }
         assertEquals(2, calls)
     }

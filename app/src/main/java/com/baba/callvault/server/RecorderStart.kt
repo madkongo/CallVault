@@ -10,7 +10,6 @@ package com.baba.callvault.server
 
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.WeakHashMap
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -24,7 +23,7 @@ import com.baba.callvault.utils.safelog.templates.RecorderLines
 object RecorderApiLevel {
     private val cache = WeakHashMap<IBinder, Int>()
 
-    fun ofTyped(service: IRecorderService, log: (SafeLine) -> Unit): Int {
+    fun of(service: IRecorderService, log: (SafeLine) -> Unit): Int {
         val binder = service.asBinder()
         synchronized(cache) { cache[binder]?.let { return it } }
         return try {
@@ -40,22 +39,16 @@ object RecorderApiLevel {
         }
     }
 
-    /** [of] with the log as text, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun of(service: IRecorderService, log: (String) -> Unit): Int = ofTyped(service) { line: SafeLine -> log(line.render()) }
 
     /**
      * The onDaemonReady pre-probe (§2c): reads the level once for a fresh binder, bounded (the recorder answers at once; a hung one
      * costs at most [PREFETCH_CAP_MS] on the callback thread), so the call-start path rarely pays for it. A timeout or a throw caches
      * nothing: the start probes again (r2 L1).
      */
-    fun prefetchTyped(service: IRecorderService, log: (SafeLine) -> Unit) {
-        com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, PREFETCH_CAP_MS, log) { ofTyped(service, log) }
+    fun prefetch(service: IRecorderService, log: (SafeLine) -> Unit) {
+        com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, PREFETCH_CAP_MS, log) { of(service, log) }
     }
 
-    /** [prefetch] with the log as text, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun prefetch(service: IRecorderService, log: (String) -> Unit) = prefetchTyped(service) { line: SafeLine -> log(line.render()) }
 
     const val PREFETCH_CAP_MS = 2_000L
 
@@ -68,12 +61,12 @@ object RecorderApiLevel {
  * The app's own copy of [journalFd] is closed on every exit (the recorder holds its received copy).
  */
 object RecorderStart {
-    fun recordingTyped(
+    fun recording(
         service: IRecorderService, source: String, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?,
         log: (SafeLine) -> Unit,
     ) {
         try {
-            if (journalFd != null && RecorderApiLevel.ofTyped(service, log) >= 1) {
+            if (journalFd != null && RecorderApiLevel.of(service, log) >= 1) {
                 service.startRecording2(source, codec, bitRate, outFd, journalFd)
             } else {
                 if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
@@ -84,18 +77,12 @@ object RecorderStart {
         }
     }
 
-    /** [recording] with the log as text, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun recording(
-        service: IRecorderService, source: String, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?,
-        log: (String) -> Unit,
-    ) = recordingTyped(service, source, codec, bitRate, outFd, journalFd) { line: SafeLine -> log(line.render()) }
 
-    fun voipTyped(
+    fun voip(
         service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, log: (SafeLine) -> Unit,
     ): Boolean {
         try {
-            return if (journalFd != null && RecorderApiLevel.ofTyped(service, log) >= 1) {
+            return if (journalFd != null && RecorderApiLevel.of(service, log) >= 1) {
                 service.startVoipRecording2(codec, bitRate, outFd, journalFd)
             } else {
                 if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
@@ -106,9 +93,4 @@ object RecorderStart {
         }
     }
 
-    /** [voip] with the log as text, for the callers that have not moved yet. */
-    @LegacyAlwaysOnLine
-    fun voip(
-        service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, log: (String) -> Unit,
-    ): Boolean = voipTyped(service, codec, bitRate, outFd, journalFd) { line: SafeLine -> log(line.render()) }
 }

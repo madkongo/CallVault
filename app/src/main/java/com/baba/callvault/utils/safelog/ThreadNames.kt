@@ -140,10 +140,19 @@ internal object ThreadNames {
         "cv-wd-watch",
         "cv-wifi-approve",
         "cv-wifi-join-watch",
+        "cv-backup-check",
+        "cv-repair-folder-check",
+        "cv-repair-size",
+        "cv-repair-find",
+        "cv-repair-delete",
+        "cv-repair-key",
+        "cv-repair-open",
+        "cv-repair-copy",
+        "cv-repair-mtime",
     )
 
     /** Prefixes whose tail is a counter. */
-    val COUNTED: Set<String> = setOf("cv-backup-check-", "cv-port-scan-")
+    val COUNTED: Set<String> = setOf("cv-port-scan-")
 
     const val REPAIR = "cv-repair-"
 

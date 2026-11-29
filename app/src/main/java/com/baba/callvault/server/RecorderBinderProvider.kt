@@ -194,14 +194,16 @@ class RecorderBinderProvider : ContentProvider() {
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
                 AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused (${why.word.text}); telling it to exit")
-                context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))) }
+                val refused: SafeLine = SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))
+                context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, refused) }
                 runCatching { service.destroy() }
             },
         )
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)
-            context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_ARRIVED)) }
+            val arrived: SafeLine = SafeLine.of(SwitchLines.SW_MH_ARRIVED)
+            context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, arrived) }
         }
         AppLogger.i(
             TAG,

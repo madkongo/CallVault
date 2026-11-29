@@ -170,7 +170,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     private fun journalSink(journalFd: ParcelFileDescriptor?): com.baba.callvault.media.journal.JournalSink {
         if (journalFd == null) return com.baba.callvault.media.journal.JournalSink.None
         return runCatching {
-            com.baba.callvault.media.journal.StreamJournalSink.typed(ParcelFileDescriptor.AutoCloseOutputStream(journalFd), android.os.SystemClock::elapsedRealtime) { line ->
+            com.baba.callvault.media.journal.StreamJournalSink(ParcelFileDescriptor.AutoCloseOutputStream(journalFd), android.os.SystemClock::elapsedRealtime) { line ->
                 AppLogger.w(TAG, line.render())
             }
         }.getOrElse { runCatching { journalFd.close() }; com.baba.callvault.media.journal.JournalSink.None }

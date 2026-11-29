@@ -177,7 +177,7 @@ class AudioRecordingEngine {
     private fun takeJournalSink(context: Context): com.baba.callvault.media.journal.JournalSink {
         val fd = takeJournal() ?: return com.baba.callvault.media.journal.JournalSink.None
         return runCatching<com.baba.callvault.media.journal.JournalSink> {
-            com.baba.callvault.media.journal.StreamJournalSink.typed(ParcelFileDescriptor.AutoCloseOutputStream(fd), android.os.SystemClock::elapsedRealtime) {
+            com.baba.callvault.media.journal.StreamJournalSink(ParcelFileDescriptor.AutoCloseOutputStream(fd), android.os.SystemClock::elapsedRealtime) {
                 CallEndLog.record(context, it)
             }
         }.getOrElse { runCatching { fd.close() }; com.baba.callvault.media.journal.JournalSink.None }
@@ -1137,7 +1137,7 @@ class AudioRecordingEngine {
         }
         claimSession(context)
         val call = runCatching {
-            com.baba.callvault.server.RecorderStart.voipTyped(service, codecEnum.cliKey, bitRate, outputPfd, takeJournal()) { CallEndLog.record(context, SafeLine.of(CallLines.CALL_APP_CALL_MIX, Arg.line(it))) }
+            com.baba.callvault.server.RecorderStart.voip(service, codecEnum.cliKey, bitRate, outputPfd, takeJournal()) { CallEndLog.record(context, SafeLine.of(CallLines.CALL_APP_CALL_MIX, Arg.line(it))) }
         }
             .onFailure { AppLogger.w(WifiCallRoute.TAG, "startVoipRecording threw: ${it.message}") }
         val started = call.getOrDefault(false)
@@ -1330,7 +1330,7 @@ class AudioRecordingEngine {
         claimSession(context)
         return try {
             DaemonStereo.request(service, recordStereo) { AppLogger.w(TAG, it) }
-            com.baba.callvault.server.RecorderStart.recordingTyped(
+            com.baba.callvault.server.RecorderStart.recording(
                 service, audioSourceEnum.cliKey, codecEnum.cliKey, bitRate, outputPfd, takeJournal(),
             ) { CallEndLog.record(context, SafeLine.of(CallLines.CALL_PHONE_CALL, Arg.line(it))) }
             daemonRecording = true

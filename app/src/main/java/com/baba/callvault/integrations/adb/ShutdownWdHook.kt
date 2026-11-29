@@ -157,7 +157,7 @@ object ShutdownWdHook {
                 AdbShell.unmarkOwnWirelessDebuggingWrite(1) // nothing was written: the user's next change must not look like ours
             }
         }
-        val line = SafeLine.of(
+        val line: SafeLine = SafeLine.of(
             WdLines.WD_SD_RUN, AdbWords.readOrUnreadable(before), Arg.code(decision), Arg.line(wrote),
             if (after == null) WdWords.word(WdLines.WD_NOT_READ) else Arg.status(after),
         )
@@ -210,7 +210,7 @@ object ShutdownWdHook {
                 unseen -> SafeLine.of(WdLines.WD_SD_WHY_UNSEEN)
                 else -> SafeLine.of(WdLines.WD_SD_WHY_NONE)
             }
-            val line = SafeLine.of(WdLines.WD_SD_DECISION, WdWords.word(if (proven) WdLines.WD_SD_ANDROID_SHUTDOWN else WdLines.WD_SD_NOT_PROVEN), Arg.line(why))
+            val line: SafeLine = SafeLine.of(WdLines.WD_SD_DECISION, WdWords.word(if (proven) WdLines.WD_SD_ANDROID_SHUTDOWN else WdLines.WD_SD_NOT_PROVEN), Arg.line(why))
             AppLogger.i(TAG, line.render())
             runCatching { TransportTimeline.event(app, line) }
             // On at shutdown, off now, and not proven to be the phone's: the user may have acted unseen, so they are asked (nothing is written).
@@ -232,7 +232,7 @@ object ShutdownWdHook {
             WdState.ON -> { WdWaiting.set(app, false); synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } } // nothing to prove, and a later off is not the shutdown's
             WdState.OFF -> noteOffAtShutdown(app, record, 0)
             WdState.UNKNOWN, WdState.NO_INFO -> {
-                val line = SafeLine.of(WdLines.WD_SD_UNREADABLE_FIRST_LOOK, Arg.code(state))
+                val line: SafeLine = SafeLine.of(WdLines.WD_SD_UNREADABLE_FIRST_LOOK, Arg.code(state))
                 AppLogger.i(TAG, line.render())
                 runCatching { TransportTimeline.event(app, line) }
             }
@@ -279,13 +279,13 @@ object ShutdownWdHook {
                 // Never held silently: the user is told and asked, and "turn it back on" works with no recorder (the app writes the switch itself).
                 WdWaiting.set(app, false)
                 synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
-                val line = SafeLine.of(WdLines.WD_SD_ASKED_UNREADABLE, WdWords.minutes(WdWaiting.BOUND_MS))
+                val line: SafeLine = SafeLine.of(WdLines.WD_SD_ASKED_UNREADABLE, WdWords.minutes(WdWaiting.BOUND_MS))
                 AppLogger.i(TAG, line.render())
                 runCatching { TransportTimeline.event(app, line) }
                 askBecauseUnexplainedOff(app, SafeLine.of(WdLines.WHY_SD_NO_EXPLAIN, WdWords.minutes(WdWaiting.BOUND_MS)))
                 return
             }
-            val line = SafeLine.of(WdLines.WD_SD_WAITING, WdWords.minutes(WdWaiting.BOUND_MS))
+            val line: SafeLine = SafeLine.of(WdLines.WD_SD_WAITING, WdWords.minutes(WdWaiting.BOUND_MS))
             AppLogger.i(TAG, line.render())
             runCatching { TransportTimeline.event(app, line) }
             return
@@ -304,14 +304,14 @@ object ShutdownWdHook {
         val newestIsUsable = before != null && before.kind != WdWatchRecord.Kind.BREAK && before.value == 1
         if (newestIsUsable && !userEvent && WirelessDebuggingReading.shutdownProofAllowed(app) && ageMs != null && ageMs in 0..WdDaemonRecords.REBOOT_PROOF_MS) {
             WirelessDebuggingReading.recordShutdownProof(app)
-            val line = SafeLine.of(
+            val line: SafeLine = SafeLine.of(
                 WdLines.WD_SD_BOOT_RESET, WdWords.minutes(WdDaemonRecords.REBOOT_PROOF_MS),
                 appMark?.let { Arg.line(SafeLine.of(WdLines.WD_MIN, WdWords.minutes(it))) } ?: WdWords.word(AdbLines.WORD_ABSENT),
             )
             AppLogger.i(TAG, line.render())
             runCatching { TransportTimeline.event(app, line) }
         } else {
-            val line = SafeLine.of(WdLines.WD_SD_ASKED_GAP, WdWords.minutes(WdDaemonRecords.REBOOT_PROOF_MS))
+            val line: SafeLine = SafeLine.of(WdLines.WD_SD_ASKED_GAP, WdWords.minutes(WdDaemonRecords.REBOOT_PROOF_MS))
             AppLogger.i(TAG, line.render())
             runCatching { TransportTimeline.event(app, line) }
             askBecauseUnexplainedOff(app, SafeLine.of(WdLines.WHY_SD_GAP))
@@ -325,7 +325,7 @@ object ShutdownWdHook {
             runCatching { TransportTimeline.event(app, SafeLine.of(WdLines.WD_SD_OWN_OFF)) }
             return
         }
-        val line = SafeLine.of(WdLines.WD_SD_UNEXPLAINED, Arg.line(why))
+        val line: SafeLine = SafeLine.of(WdLines.WD_SD_UNEXPLAINED, Arg.line(why))
         AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(app, line) }
         askBecauseUnexplainedOff(app, why)
@@ -361,7 +361,7 @@ object ShutdownWdHook {
         val wdNow = readWd()
         noteOffAtShutdown(app, record, wdNow)
         // Asked after the read: a write that began during the read is reported too (the safe side).
-        val line = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = wdNow, ownOnWriteAtMs = AdbShell.firstOwnOnWriteAtMs()) ?: return null
+        val line: SafeLine = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = wdNow, ownOnWriteAtMs = AdbShell.firstOwnOnWriteAtMs()) ?: return null
         runCatching { TransportTimeline.event(app, line) }
         // Kept while the watch has not started this boot: the first look through the watch's own read still needs the record.
         if (WirelessDebuggingReading.watchStartedThisBoot(app) || WirelessDebuggingReading.firstLookDone(app)) ShutdownWdRecord.clear(app)

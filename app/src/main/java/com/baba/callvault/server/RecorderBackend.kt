@@ -173,7 +173,8 @@ object RecorderBackend {
         }
         val said = listOfNotNull(psLine, clearLeftovers(service))
         if (said.isNotEmpty()) {
-            runCatching { timeline(context, SafeLine.of(SwitchLines.SW_BU_BY, Arg.code(caller), Arg.list(said.map { Arg.line(it) }, ListSep.SEMICOLON))) }
+            val line: SafeLine = SafeLine.of(SwitchLines.SW_BU_BY, Arg.code(caller), Arg.list(said.map { Arg.line(it) }, ListSep.SEMICOLON))
+            runCatching { timeline(context, line) }
         }
     }
 

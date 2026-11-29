@@ -208,7 +208,7 @@ class ModeSwitchTypedLinesTest {
     @Test
     fun `the journal sink says why it broke through a closed word`() {
         val said = mutableListOf<String>()
-        val sink = com.baba.callvault.media.journal.StreamJournalSink.typed(
+        val sink = com.baba.callvault.media.journal.StreamJournalSink(
             object : java.io.OutputStream() { override fun write(b: Int) = throw java.io.IOException("Dana Cohen") }, { 0L }, { said += it.render() },
         )
         sink.format(48_000, 1, byteArrayOf(1, 2), 20_000)

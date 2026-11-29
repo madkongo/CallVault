@@ -7,7 +7,6 @@
  */
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SwitchLines
 
@@ -176,7 +175,7 @@ internal object SuccessorExit {
 
 /** After a respawn timed out: the nonce is withdrawn, then every other recorder (a late successor) is cleared. */
 internal object TimedOutCleanup {
-    fun cleanUp(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (SafeLine) -> Unit) {
+    fun run(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (SafeLine) -> Unit) {
         val withdrew = runCatching(cancel).getOrDefault(false)
         if (withdrew) {
             // Nobody consumed the nonce, so a successor that turns up later is refused by the provider and exits; one already up
@@ -190,11 +189,6 @@ internal object TimedOutCleanup {
             log(SafeLine.of(SwitchLines.SW_TC_CONSUMED))
         }
     }
-
-    /** [cleanUp] with the lines as text, for the keep-alive's heal, which has not moved yet. */
-    @LegacyAlwaysOnLine
-    fun run(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (String) -> Unit) =
-        cleanUp(cancel, killLateSuccessor, awaitSwap) { log(it.render()) }
 }
 
 /**

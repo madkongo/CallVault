@@ -55,20 +55,11 @@ interface JournalSink {
  * The real [JournalSink] over an unbuffered stream (a `FileOutputStream` on the journal fd: each write is one `write(2)` into the page
  * cache, which survives a process kill; no fsync, so a power loss falls to the parser path).
  */
-class StreamJournalSink private constructor(
+class StreamJournalSink(
     private val out: OutputStream,
     private val clockMs: () -> Long,
-    private val onBrokenLine: Said,
+    private val onBroken: (SafeLine) -> Unit,
 ) : JournalSink {
-
-    /** Where the "broken" line goes: typed, so a caller that wants text renders it itself. */
-    private fun interface Said { fun said(line: SafeLine) }
-
-    /** The String form, for the callers that have not moved yet: the line reads as it always did. */
-    @LegacyAlwaysOnLine
-    constructor(out: OutputStream, clockMs: () -> Long, onBroken: (String) -> Unit) :
-        this(out, clockMs, Said { line -> onBroken(line.render()) })
-
     @Volatile var broken: Boolean = false
         private set
 
@@ -130,11 +121,6 @@ class StreamJournalSink private constructor(
         if (broken) return
         broken = true
         runCatching { out.close() }
-        runCatching { onBrokenLine.said(SafeLine.of(MiscLines.JRN_BROKEN, Arg.line(SafeLine.of(reason)))) }
-    }
-
-    companion object {
-        /** A sink whose "broken" line is typed. */
-        fun typed(out: OutputStream, clockMs: () -> Long, onBroken: (SafeLine) -> Unit): StreamJournalSink = StreamJournalSink(out, clockMs, Said { onBroken(it) })
+        runCatching { onBroken(SafeLine.of(MiscLines.JRN_BROKEN, Arg.line(SafeLine.of(reason)))) }
     }
 }

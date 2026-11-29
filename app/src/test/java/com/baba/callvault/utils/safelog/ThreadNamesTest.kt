@@ -14,7 +14,7 @@ class ThreadNamesTest {
     @Test
     fun theListEqualsTheNamesInTheSources() {
         val literal = Regex(""""(cv-[a-z0-9-]+)""")
-        val found = GuardKit.mainSources().filter { !it.first.startsWith("utils/safelog/") }
+        val found = GuardKit.mainSources().filter { !it.first.startsWith("utils/safelog/") || it.first.startsWith("utils/safelog/templates/") }
             .flatMap { (_, s) -> literal.findAll(s).map { it.groupValues[1] }.toList() }.toSet()
         val listed = ThreadNames.NAMES + ThreadNames.COUNTED + ThreadNames.REPAIR
         assertEquals("[] | []", "${(found - listed).sorted()} | ${(listed - found).sorted()}")

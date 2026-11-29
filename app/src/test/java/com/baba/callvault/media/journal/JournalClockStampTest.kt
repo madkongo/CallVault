@@ -49,7 +49,7 @@ class JournalClockStampTest {
             override fun write(b: Int) = throw java.io.IOException("disk")
             override fun write(b: ByteArray, off: Int, len: Int) { calls++; if (calls > 1) throw java.io.IOException("disk") }
         }
-        val sink = StreamJournalSink(failing, { 0L }) { lines += it }
+        val sink = StreamJournalSink(failing, { 0L }) { lines += it.render() }
         sink.format(48_000, 1, byteArrayOf(1, 2), 21_333)
         repeat(50) { sink.beforeSample(); sink.afterSample(100, 0) }
         assertTrue(sink.broken)
@@ -67,7 +67,7 @@ class JournalClockStampTest {
             override fun write(b: Int) = Unit
             override fun write(b: ByteArray, off: Int, len: Int) { writes++; if (writes == 3) now += 500L }
         }
-        val sink = StreamJournalSink(slow, { now }) { lines += it }
+        val sink = StreamJournalSink(slow, { now }) { lines += it.render() }
         sink.format(48_000, 1, byteArrayOf(1, 2), 21_333)
         repeat(20) { sink.beforeSample(); sink.afterSample(100, it * 21_333L) }
         assertTrue(sink.broken)
