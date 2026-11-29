@@ -9,6 +9,7 @@
 package com.baba.callvault.system.phone
 
 import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
@@ -57,15 +58,18 @@ object PhoneProfileReport {
             .getOrElse { listOf("--- Phone profile ---", "unavailable: ${it.javaClass.simpleName}") }
 
     /** What to write to the always-on log: nothing when [oldHash] equals the profile's. Pure. */
-    fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile): List<SafeLine> {
+    fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile, atMs: Long = System.currentTimeMillis()): List<SafeLine> {
         val activeNow = PhoneRules.evaluate(profile).map { it.id }.toSet()
         return buildList {
             if (oldHash != profile.hash()) add(SafeLine.of(SystemLines.PROFILE_CHANGED, Arg.key(profile.hash()), Arg.line(profile.safeLine())))
-            // The rule ids stay in the report's "Active phone rules" section; the always-on line says how many changed.
-            (activeNow - oldActive).takeIf { it.isNotEmpty() }?.let { add(SafeLine.of(SystemLines.RULES_ON, Arg.count(it.size))) }
-            (oldActive - activeNow).takeIf { it.isNotEmpty() }?.let { add(SafeLine.of(SystemLines.RULES_OFF, Arg.count(it.size))) }
+            // The rule ids are ours (ProfileRule), so the line names WHICH rule changed and WHEN; an id this build does not know is not named.
+            (activeNow - oldActive).takeIf { it.isNotEmpty() }?.let { add(SafeLine.of(SystemLines.RULES_ON, ruleWords(it), Arg.epochMs(atMs))) }
+            (oldActive - activeNow).takeIf { it.isNotEmpty() }?.let { add(SafeLine.of(SystemLines.RULES_OFF, ruleWords(it), Arg.epochMs(atMs))) }
         }
     }
+
+    private fun ruleWords(ids: Set<String>): Arg =
+        Arg.list(ids.sorted().map { id -> ProfileRule.of(id)?.let { Arg.code(it) } ?: Arg.line(SafeLine.of(SystemLines.WORD_UNKNOWN)) }, ListSep.COMMA_TIGHT)
 
     /** Called once at process start, off the main thread. Writes only on change; never throws. */
     fun evaluateAtStart(context: Context) {

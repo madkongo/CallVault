@@ -10,6 +10,7 @@ package com.baba.callvault.utils.safelog
 
 import com.baba.callvault.system.diagnostics.RecorderProcessReport
 import com.baba.callvault.system.diagnostics.ReportPackages
+import com.baba.callvault.system.phone.KnownConflictingApps
 import com.baba.callvault.utils.SaltedKey
 import java.util.Locale
 
@@ -87,8 +88,14 @@ internal object ArgText {
     val OUR_PACKAGES = setOf("com.baba.callvault", "com.baba.callvault.instrtest")
     private val ALWAYS_PACKAGES = setOf("android", "com.android.shell")
 
+    /** Our fixed tables: ours, the platform's, the calling apps the report names, and the apps [KnownConflictingApps] looks for. */
+    private fun isKnownPackage(name: String): Boolean =
+        name in OUR_PACKAGES || name in ALWAYS_PACKAGES || name in ReportPackages.KNOWN_CALLING_APPS || name in CONFLICTING_PACKAGES
+
+    private val CONFLICTING_PACKAGES: Set<String> by lazy { KnownConflictingApps.entries.map { it.packageName }.toSet() }
+
     fun pkg(name: String, salt: String): String = when {
-        name in OUR_PACKAGES || name in ALWAYS_PACKAGES || name in ReportPackages.KNOWN_CALLING_APPS -> name
+        isKnownPackage(name) -> name
         salt.isBlank() -> "<pkg>"
         else -> "pkg:" + SaltedKey.render(name, salt)
     }
@@ -155,11 +162,11 @@ internal object ArgText {
     private const val DIGEST_HEX = 10
     private val BUILD_FORM = Regex("[A-Za-z0-9 :_+?-]{1,40}")
     private val DIGEST_FORM = Regex("[0-9a-f]{5}:[0-9a-f]{5}")
-    private val BUILD_FIELDS = setOf("MODEL", "ID", "DISPLAY")
+    private val BUILD_FIELDS = setOf("MODEL", "ID", "DISPLAY", "MANUFACTURER")
 
     /**
      * One of the phone's own `Build` fields, read by reflection so this package keeps no Android import (ApiPurityTest). The name is one of
-     * three constants of ours; anything else, or a JVM without the class, gives null (printed `?`).
+     * four constants of ours; anything else, or a JVM without the class, gives null (printed `?`).
      */
     fun buildField(name: String): String? = runCatching {
         if (name !in BUILD_FIELDS) null else Class.forName("android.os." + "Build").getField(name).get(null) as? String
@@ -335,7 +342,7 @@ internal object ArgText {
         ArgKind.HOST -> text in HostClass.OUTPUTS
         ArgKind.SSID -> text == "[ssid]" || text == "(none)"
         ArgKind.KEY -> text == SaltedKey.NO_SALT || isSaltedKey(text)
-        ArgKind.PKG -> text in OUR_PACKAGES || text in ALWAYS_PACKAGES || text in ReportPackages.KNOWN_CALLING_APPS || text == "<pkg>" ||
+        ArgKind.PKG -> isKnownPackage(text) || text == "<pkg>" ||
             (text.startsWith("pkg:") && isSaltedKey(text.removePrefix("pkg:")))
         ArgKind.MIME -> text in MIMES || otherOf("mime", text)
         ArgKind.LANG -> text in LANGS || otherOf("lang", text)

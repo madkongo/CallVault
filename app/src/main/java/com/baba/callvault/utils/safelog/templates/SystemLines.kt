@@ -78,10 +78,10 @@ enum class SystemLines(override val text: String) : LogTemplate {
     TR_MARKS_UNREAD("text sidecar refresh: marks unread ({}); retried"),
     MD_SIDECAR_UNREADABLE("details file: an existing sidecar could not be read; it was kept and the call is queued to be revisited"),
     PROFILE_CHANGED("profile: {} {}"),
-    PROFILE_LINE("model={} rom={} ({}) sdk={} mode={} calls={} appcalls={} exempt={} restricted={} bucket={} hib={} notif={} blockedch={} usb={} apps={}"),
+    PROFILE_LINE("maker={} model={} rom={} ({}) sdk={} mode={} calls={} appcalls={} exempt={} restricted={} bucket={} hib={} notif={} blockedch={} {} usb={} apps={}"),
     WORD_DASH("-"),
-    RULES_ON("rules: {} on"),
-    RULES_OFF("rules: {} off"),
+    RULES_ON("rules: {} on changedAt={}"),
+    RULES_OFF("rules: {} off changedAt={}"),
     PROFILE_CHECK_FAILED("phone profile check failed: {}"),
     ;
     override val area get() = "SYSTEM"

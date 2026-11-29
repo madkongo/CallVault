@@ -188,6 +188,9 @@ class Arg private constructor(
          */
         fun deviceModel(): Arg = Arg(ArgKind.DEVICE, ArgText.buildText(ArgText.buildField("MODEL")))
 
+        /** This phone's `Build.MANUFACTURER`, read here (no parameter), shaped as [deviceModel]: the maker of the phone, not a person's data. */
+        fun deviceMaker(): Arg = Arg(ArgKind.DEVICE, ArgText.buildText(ArgText.buildField("MANUFACTURER")))
+
         /** This ROM's `Build.ID`, read here (no parameter); dots become colons so the redactor does not read it as a phone number. */
         fun romBuild(): Arg = Arg(ArgKind.ROM, ArgText.buildText(ArgText.buildField("ID")))
 

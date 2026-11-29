@@ -81,8 +81,8 @@ class KnownConflictingAppsTest {
         val lines = PhoneProfileReport.changeLines(a.hash(), emptySet(), b)
         assertEquals(1, lines.size)
         // BabApps #484 D2: another app's package is never written raw to the always-on log (a salted form or a known calling app).
+        // Both are in our fixed table (KnownConflictingApps), so the closed form keeps their names.
         val text = lines[0].render()
-        assertTrue(text, text.contains("apps="))
-        assertFalse(text, text.contains("com.jemcik.jemrec") || text.contains("com.truecaller"))
+        assertTrue(text, text.endsWith("apps=com.jemcik.jemrec,com.truecaller"))
     }
 }
