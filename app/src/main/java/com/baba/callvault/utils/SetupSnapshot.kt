@@ -114,7 +114,4 @@ object SetupSnapshot {
         } ?: return "unknown"
         return frame.className.substringAfterLast('.') + "." + frame.methodName
     }
-
-    fun modeChange(from: String, to: String, trigger: String): String =
-        "Mode change: $from -> $to, triggered by $trigger"
 }

@@ -114,7 +114,5 @@ system/storage/InCallSpaceWatch.kt	line
 system/storage/SafPublish.kt	s
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
-utils/AppLogger.kt	"$time [$level] $tag: $message"
-utils/AppLogger.kt	tag
 utils/NumberDataWarmup.kt	"number data warm failed $MAX_TRIES times ($failureClass); app-call ignore checks stay unsure " + "and record; $dropped re-checks dropped"
 utils/NumberDataWarmup.kt	"number data warm: touched=$touched listed=${listed.size} cpu=${SystemClock.currentThreadTimeMillis() - cpu0}ms " + "wall=${SystemClock.elapsedRealtime() - wall0}ms heap~${heapKb}KB try=${once.triesUsed} region=${home.label}"

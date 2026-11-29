@@ -46,15 +46,15 @@ class SetupJournalSealedByOldSuccessTest {
 
     @Test
     fun a_sealed_journal_records_nothing_until_a_setup_screen_reopens_it() {
-        SetupJournal.record("CV:AdbPairing", line("first run line"))
+        SetupJournal.storeRawForTest("CV:AdbPairing", line("first run line"))
         SetupJournal.markSetupSucceeded()
 
-        SetupJournal.record("CV:AdbPairing", line("lost pairing, before any screen"))
+        SetupJournal.storeRawForTest("CV:AdbPairing", line("lost pairing, before any screen"))
         assertFalse(SetupJournal.readForReport()!!.contains("before any screen"))
 
         // The screens are showing with no recorder connected: the same call the setup screen wrapper makes.
         if (SetupJournal.mayReopen(recorderConnected = false)) SetupJournal.reopenForNewSetup("the Permissions screen is showing")
-        SetupJournal.record("CV:AdbPairing", line("pairing attempt after reopen"))
+        SetupJournal.storeRawForTest("CV:AdbPairing", line("pairing attempt after reopen"))
 
         val report = SetupJournal.readForReport()!!
         assertTrue(report, report.contains("first run line"))
@@ -66,7 +66,7 @@ class SetupJournalSealedByOldSuccessTest {
     fun a_connected_recorder_does_not_reopen_the_journal() {
         SetupJournal.markSetupSucceeded()
         if (SetupJournal.mayReopen(recorderConnected = true)) SetupJournal.reopenForNewSetup("never")
-        SetupJournal.record("CV:AdbPairing", line("after a healthy connection"))
+        SetupJournal.storeRawForTest("CV:AdbPairing", line("after a healthy connection"))
         assertFalse(SetupJournal.readForReport()!!.contains("after a healthy connection"))
     }
 
@@ -75,17 +75,17 @@ class SetupJournalSealedByOldSuccessTest {
         SetupJournal.markSetupSucceeded()
         SetupJournal.reopenForNewSetup("the Wizard screen is showing")
         SetupJournal.init(app) // the process restarted
-        SetupJournal.record("CV:AdbPairing", line("written after restart"))
+        SetupJournal.storeRawForTest("CV:AdbPairing", line("written after restart"))
         assertTrue(SetupJournal.readForReport()!!.contains("written after restart"))
 
         SetupJournal.markSetupSucceeded()
-        SetupJournal.record("CV:AdbPairing", line("after the second success"))
+        SetupJournal.storeRawForTest("CV:AdbPairing", line("after the second success"))
         assertFalse(SetupJournal.readForReport()!!.contains("after the second success"))
     }
 
     @Test
     fun a_reopen_rewrites_the_file_through_a_temp_file_and_leaves_none_behind() {
-        repeat(600) { SetupJournal.record("CV:AdbPairing", line("padding line number $it with some more text to grow the file ".repeat(2))) }
+        repeat(600) { SetupJournal.storeRawForTest("CV:AdbPairing", line("padding line number $it with some more text to grow the file ".repeat(2))) }
         SetupJournal.markSetupSucceeded()
         SetupJournal.reopenForNewSetup("the Wizard screen is showing")
         assertTrue(File(app.filesDir, "setup-journal.log").length() < SetupJournal.REOPEN_KEEP_BYTES + 512)
@@ -97,7 +97,7 @@ class SetupJournalSealedByOldSuccessTest {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
         try {
             val tasks = (0 until 4).map { t ->
-                pool.submit { repeat(200) { i -> SetupJournal.record("CV:AdbPairing", line("t$t line $i")) } }
+                pool.submit { repeat(200) { i -> SetupJournal.storeRawForTest("CV:AdbPairing", line("t$t line $i")) } }
             }
             repeat(20) { SetupJournal.markSetupSucceeded(); SetupJournal.reopenForNewSetup("again $it") }
             tasks.forEach { it.get() }
@@ -118,7 +118,7 @@ class SetupJournalSealedByOldSuccessTest {
 
     @Test
     fun the_serial_part_of_an_adb_service_name_is_redacted_in_the_journal() {
-        SetupJournal.record("CV:AdbMdns", line("onServiceFound adb-R5CT123ABCD-x7Kq9z (_adb-tls-pairing._tcp.); resolving"))
+        SetupJournal.storeRawForTest("CV:AdbMdns", line("onServiceFound adb-R5CT123ABCD-x7Kq9z (_adb-tls-pairing._tcp.); resolving"))
         val text = SetupJournal.readForReport()!!
         assertFalse(text, text.contains("R5CT123ABCD"))
         assertTrue(text, text.contains("adb-[SERIAL]-x7Kq9z"))

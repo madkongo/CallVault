@@ -3,13 +3,12 @@ package com.baba.callvault.guards
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * G12-B2 SJ1 (BabApps #484, design W3-G12B2 §4.4): the first-run steps a stuck reporter's journal must show. Each step must be written by at
  * least one `SetupLog.x(...)` call whose arguments name one of the step's templates (matched by template NAME, so a rewording keeps the
- * step covered and a deleted line fails). A step that lives in SJ2's files is held to its not-yet-moved row in SetupDebugOnly.tsv instead,
- * so SJ2 cannot forget it: when SJ2 moves it, the step moves from [SJ2_STEPS] to [STEPS] and the test says so.
+ * step covered and a deleted line fails). SJ2 (BabApps #484) moved the launcher's, the mode change's and the connection's steps, so
+ * they sit in [Steps.STEPS] with the rest.
  */
 class SetupJournalCoverageTest {
 
@@ -39,20 +38,19 @@ class SetupJournalCoverageTest {
             "the Wireless debugging screen is opened" to Step("system/SystemIntentHelpers.kt", listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED")),
             "the boot service connects" to Step("services/boot/AdbConnectionService.kt", listOf("BOOT_SVC_CONNECTED")),
             "the boot broadcast completes" to Step("services/boot/BootReceiver.kt", listOf("BOOT_RECV_COMPLETED")),
+            // SJ2 (BabApps #484) moved these three steps: the launcher's attempt and its outcomes, the mode change, and "connected".
+            "a launch attempt and its outcome" to Step(
+                "server/RecorderServerLauncher.kt",
+                listOf("LA_LAUNCH_ATTEMPT", "LA_CONNECTED_ON_ATTEMPT", "LA_BINDER_NOT_DELIVERED", "LA_GAVE_UP"),
+            ),
+            "the mode change" to Step("server/RecorderBackend.kt", listOf("RB_MODE_CHANGE", "RB_MODE_CHANGE_RESTORE", "RB_MODE_IS_NOW")),
+            "the switch completes connected or not" to Step("server/RecorderBackend.kt", listOf("RB_SWITCH_COMPLETE")),
+            "connected" to Step("server/RecorderConnection.kt", listOf("RC_RECEIVED_BINDER")),
         )
 
         /** The trace and decision lines of AdbShell are written through SetupLog with the typed line they were given. */
         val TRACE_AND_DECISION = listOf("AdbShell.kt")
 
-        /**
-         * Steps whose files SJ2 moves: until SJ2 moves them the file still holds "not moved yet (SJ2)" rows in the setup debug-only list; once it
-         * has none, the file must write through SetupLog.
-         */
-        val SJ2_STEPS: Map<String, String> = linkedMapOf(
-            "a launch attempt and its outcome" to "server/RecorderServerLauncher.kt",
-            "the mode change" to "server/RecorderBackend.kt",
-            "connected" to "server/RecorderBackend.kt",
-        )
     }
 
     /** The argument text of every `SetupLog.[vdiwe](...)` call in [src], and of AdbMdns's private `note(...)` helper, which writes through SetupLog. */
@@ -97,19 +95,6 @@ class SetupJournalCoverageTest {
         val calls = setupLogCalls(src)
         // `decision` and `trace` hand their typed line to SetupLog with the ADB shell tag, and nothing else writes it a second time.
         assertTrue(calls.toString(), calls.count { Regex("""SetupTag\.ADB_SHELL\s*,\s*text\s*$""").containsMatchIn(it.trim()) } >= 2)
-    }
-
-    @Test
-    fun theStepsOfSj2StillSitInTheDebugOnlyListUntilSj2MovesThem() {
-        val rows = File(GuardKit.moduleDir, "src/test/resources/guard-sites/SetupDebugOnly.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
-        // SJ2's files hold the sites, and their rows say so.
-        val sj2 = rows.filter { it.size >= 4 && it[3] == "not moved yet (SJ2)" }
-        val sources = GuardKit.mainSources().toMap()
-        for ((step, file) in Steps.SJ2_STEPS) {
-            val covered = setupLogCalls(sources.getValue(file)).isNotEmpty()
-            val pending = sj2.any { it[0] == file }
-            assertTrue("the step '$step' is neither written by SetupLog nor a not-yet-moved SJ2 row of $file: SJ2 moves it, then it joins Steps.STEPS", covered || pending)
-        }
     }
 
     @Test

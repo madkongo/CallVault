@@ -28,7 +28,7 @@ import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
  *
  * **What it holds.** Only the lines [SetupJournalPolicy] allows: finding the ADB service, connecting
  * to it, launching the daemon, the grants and the modes. Nothing about a call, its audio or its text.
- * The lines are already redacted by [AppLogger] before they arrive here.
+ * The lines are typed ([SetupLog] hands over a SafeLine) and are cleaned once more on the way in.
  *
  * **How it ends.** It stops at [SetupJournalPolicy.MAX_BYTES] and it stops for good the first time a
  * recorder connects — the two ways of saying "there is nothing more to learn here". It never rotates:
@@ -47,7 +47,7 @@ object SetupJournal {
     @Volatile private var closed = false
     private val gate = RepeatGate()
 
-    /** One lock for every change of the file and of the state describing it (review): record, seal, reopen, clear, init. */
+    /** One lock for every change of the file and of the state describing it (review): write, seal, reopen, clear, init. */
     private val lock = Any()
 
     /** Opens (or reopens) the journal for this process. Called once, from [AppLogger.init]. */
@@ -65,18 +65,10 @@ object SetupJournal {
     }
 
     /**
-     * Records one already-redacted line, if the policy allows it. The AppLogger feed: it hands over rendered text, so this
-     * String form stays marked until SJ2 removes the feed (design W3-G12B2 §4.2).
-     *
-     * Called from [AppLogger] on every log line in the app, so the refusal path does no work beyond a
-     * set lookup and two volatile reads.
-     */
-    @LegacyAlwaysOnLine
-    fun record(tag: String, line: String) = store(tag, line)
-
-    /**
      * Writes one setup line: today's `time [level] tag: message` (the repeat gate's `drop(24)` relies on that shape), with the
-     * message rendered from a typed line. Only [SetupLog] calls it. Kept, thinned and capped exactly as [record] does.
+     * message rendered from a typed line. Only [SetupLog] calls it, and nothing else writes the journal since SJ2 removed the AppLogger
+     * feed (design W3-G12B2 §4.2): a line reaches the file only as a typed line. The refusal path does no work beyond a set lookup
+     * and two volatile reads.
      */
     fun write(tag: SetupTag, level: Char, line: SafeLine) {
         if (!SetupJournalPolicy.shouldRecord(tag.tag, closed, bytesWritten)) return
@@ -174,7 +166,7 @@ object SetupJournal {
 
     /** The journal's contents for a debug report, or null when there is nothing to show. */
     fun readForReport(): String? = synchronized(lock) {
-        // Under the same lock as record, seal and reopen: a report can never end on a half-written line.
+        // Under the same lock as write, seal and reopen: a report can never end on a half-written line.
         runCatching { file?.takeIf { it.exists() && it.length() > 0 }?.readText() }.getOrNull()
     }
 

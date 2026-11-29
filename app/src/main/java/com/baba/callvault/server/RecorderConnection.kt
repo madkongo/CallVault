@@ -8,10 +8,13 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.os.IBinder
-import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,8 +33,6 @@ import kotlinx.coroutines.flow.asStateFlow
  * when the daemon dies.
  */
 object RecorderConnection {
-
-    private const val TAG = "CV:RecorderConn"
 
     /** The daemon-side interface, set by the provider on `sendBinder`, cleared on binder death. */
     @Volatile
@@ -57,7 +58,7 @@ object RecorderConnection {
      * [android.os.DeadObjectException] surprise on the next transaction.
      */
     val deathRecipient: IBinder.DeathRecipient = IBinder.DeathRecipient {
-        AppLogger.w(TAG, "Daemon binder died; clearing RecorderConnection")
+        SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_BINDER_DIED))
         onBinderDied()
     }
 
@@ -66,14 +67,14 @@ object RecorderConnection {
         this.service = service
         _connected.value = true
         SpareMemory.shared.reset()
-        AppLogger.i(TAG, "RecorderConnection received daemon binder")
+        SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_RECEIVED_BINDER))
         // Setup has demonstrably worked, so the always-on setup journal has nothing left to learn and
         // stops here for good. A healthy phone therefore pays for it exactly once.
         SetupJournal.markSetupSucceeded()
         // The VoIP capture policy lives in the daemon process, so a relaunch loses it. Re-arm on every
         // fresh binder — it must be registered BEFORE a call starts, and there is no later chance.
         onDaemonReady?.invoke()
-        runCatching { onConnected?.invoke() }.onFailure { AppLogger.w(TAG, "onConnected hook failed: ${FailureText.describe(it)}") }
+        runCatching { onConnected?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_CONNECTED_FAILED, Arg.failure(it))) }
     }
 
     /**
@@ -119,12 +120,12 @@ object RecorderConnection {
         // A successor recorder is arriving and the old one was ended on purpose: the replacement is already on its way, and a
         // relaunch from here could end it (GitHub #92).
         if (SuccessorArrival.swapping) {
-            AppLogger.i(TAG, "The old recorder's binder died while its successor is arriving; waiting for the successor")
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_SUCCESSOR_ARRIVING))
             return
         }
         val current = service?.asBinder()
         if (current != null && runCatching { current.isBinderAlive }.getOrDefault(false)) {
-            AppLogger.i(TAG, "A previous recorder's binder died; the current one is alive - keeping it")
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_KEEPING_CURRENT))
             return
         }
         if (current != null && ArmedSuccessorWatch.shared.diedSoonAfterArm(current)) {
@@ -136,10 +137,10 @@ object RecorderConnection {
         // (a restarted app's Shizuku stop, 15 ms after its start) used to set the flag, which skipped the wait for a
         // running daemon's hand-over and let the launcher kill a daemon that was recording a call (2026-11-22).
         if (current != null) sawRecorderDie = true
-        else AppLogger.i(TAG, "A recorder death was reported but this process held no recorder; not counted as one it saw die")
+        else SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_DEATH_NOT_HELD))
         this.service = null
         _connected.value = false
-        runCatching { onDeath?.invoke() }.onFailure { AppLogger.w(TAG, "onDeath hook failed: ${FailureText.describe(it)}") }
+        runCatching { onDeath?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_DEATH_FAILED, Arg.failure(it))) }
     }
 
     /**
@@ -165,11 +166,14 @@ object RecorderConnection {
      * the wrong capture path. Detaching costs at most one extra daemon start — and whichever recorder
      * comes up next clears the other, because `killStaleRecorders` runs on every start.
      */
-    fun forceClear(reason: String) {
+    fun forceClear(reason: String) = forceClear(DropReasons.of(reason))
+
+    /** [forceClear] with a typed reason: the line says it through a closed template (BabApps #484 SJ2). */
+    fun forceClear(reason: SafeLine) {
         if (service == null) return
-        AppLogger.w(TAG, "Dropping a live recorder binder on purpose: $reason")
+        SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_DROPPING, Arg.line(reason)))
         this.service = null
         _connected.value = false
-        runCatching { onDeath?.invoke() }.onFailure { AppLogger.w(TAG, "onDeath hook failed: ${FailureText.describe(it)}") }
+        runCatching { onDeath?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_DEATH_FAILED, Arg.failure(it))) }
     }
 }

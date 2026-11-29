@@ -10,6 +10,7 @@ package com.baba.callvault.utils
 
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.adb.WifiState
+import com.baba.callvault.server.ModeChangeTrigger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
@@ -87,9 +88,13 @@ class SetupSnapshotTest {
 
     @Test
     fun a_mode_change_names_both_modes_and_what_triggered_it() {
+        // BabApps #484 SJ2: typed. The trigger is the CLASS of the first frame outside the switch code, as a closed word (it was `Class.method`).
         assertEquals(
-            "Mode change: SHIZUKU -> STANDALONE, triggered by PermissionsContent.startSwitch",
-            SetupSnapshot.modeChange("SHIZUKU", "STANDALONE", "PermissionsContent.startSwitch"),
+            "Mode change: SHIZUKU -> STANDALONE, triggered by permissions-screen",
+            SafeLine.of(
+                SetupLines.RB_MODE_CHANGE, Arg.code(PrivilegedMode.SHIZUKU), Arg.code(PrivilegedMode.STANDALONE),
+                Arg.code(ModeChangeTrigger.of("PermissionsScreenKt.PermissionsContent\$startSwitch")),
+            ).render(),
         )
     }
 

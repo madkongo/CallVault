@@ -16,6 +16,7 @@ import com.baba.callvault.system.diagnostics.battery.BatteryUseCollector
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.Redaction
 import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.storeRawForTest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,7 +64,7 @@ class RedactionSinksTest {
         File(app.filesDir, "setup-journal.log").delete()
         SetupJournal.init(app)
         SetupJournal.clear()
-        SetupJournal.record("CV:SetupReport", "2026-11-26 10:12:34.123 [I] CV:SetupReport: $line")
+        SetupJournal.storeRawForTest("CV:SetupReport", "2026-11-26 10:12:34.123 [I] CV:SetupReport: $line")
         assertNoSecret("SetupJournal", SetupJournal.readForReport())
     }
 
