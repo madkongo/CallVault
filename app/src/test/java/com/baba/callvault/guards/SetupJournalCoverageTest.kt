@@ -36,7 +36,7 @@ class SetupJournalCoverageTest {
             ),
             "a grant succeeds" to Step("integrations/adb/AdbShell.kt", listOf("GRANTED", "HEAL_OK")),
             "a grant is refused or does not land" to Step("integrations/adb/AdbShell.kt", listOf("GRANT_BLOCKED", "GRANT_SAID_NOTHING", "GRANT_FAILED", "HEAL_FAILED")),
-            "the Wireless debugging screen is opened" to Step("integrations/adb/SystemIntentHelpers.kt", listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED")),
+            "the Wireless debugging screen is opened" to Step("system/SystemIntentHelpers.kt", listOf("OPEN_WD_LAUNCHED", "OPEN_WD_FAILED")),
             "the boot service connects" to Step("services/boot/AdbConnectionService.kt", listOf("BOOT_SVC_CONNECTED")),
             "the boot broadcast completes" to Step("services/boot/BootReceiver.kt", listOf("BOOT_RECV_COMPLETED")),
         )
