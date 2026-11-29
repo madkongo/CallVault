@@ -6,7 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -33,7 +32,7 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
             // The ledger write is a commit: off the main looper, with the broadcast held open until it is done. The question is taken down only after the answer
             // is stored, so a kill in between cannot leave ASKING with no question on screen.
             runOffMain(app, "cv-wd-answer") {
-                com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, "the user answered: it was them")
+                com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.WdLines.WHY_ANSWERED_THEM))
                 com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
                 AppLogger.i(TAG, "User confirmed they turned Wireless debugging off; leaving it off")
                 run { val line: com.baba.callvault.utils.safelog.SafeLine = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.KeepAliveLines.WDAR_USER_CONFIRMED); runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, line) } }
@@ -43,7 +42,7 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
         if (intent.action != ACTION) return
         runOffMain(app, "cv-wd-action") {
             // "It was not me, turn it back on": the user had it on, so it is theirs and is never switched off by us (the wish, not ownership).
-            com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_ON, "the user answered: turn it on")
+            com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_ON, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.WdLines.WHY_ANSWERED_TURN_ON))
             com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
             val on = AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(app) }
             // The broadcast is finished as soon as the switch is written. The relaunch below can take the whole 24 s

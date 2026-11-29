@@ -446,21 +446,9 @@ object AdbShell {
     /**
      * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
      * written when the decision at this [site] changes. Never put a network name, serial or address in [text].
-     * Marked like its String twin below: the old scanner derives both by name, and only AdbShell (with its header) calls this one.
      */
-    @LegacyAlwaysOnLine
     internal fun decision(context: Context, site: String, value: String, text: SafeLine) {
         SetupLog.i(SetupTag.ADB_SHELL, text)
-        if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
-    }
-
-    /**
-     * The String form, for the observer's lines that are still built as text ([WdOffVerdictLines], written by the keep-alive's change
-     * handler and settler: R3's files). They move to the typed form with their batch; F-end deletes this one.
-     */
-    @LegacyAlwaysOnLine
-    internal fun decision(context: Context, site: String, value: String, text: String) {
-        AppLogger.i(TAG, text)
         if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
     }
 

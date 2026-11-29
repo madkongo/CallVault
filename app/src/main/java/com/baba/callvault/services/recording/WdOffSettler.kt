@@ -7,7 +7,6 @@
  */
 
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -24,6 +23,7 @@ import com.baba.callvault.integrations.adb.UserWdWish
 import com.baba.callvault.integrations.adb.WdActor
 import com.baba.callvault.integrations.adb.WdAttribution
 import com.baba.callvault.integrations.adb.WdLedger
+import com.baba.callvault.integrations.adb.WdWords
 import com.baba.callvault.integrations.adb.WdOffVerdictLines
 import com.baba.callvault.integrations.adb.WdState
 import com.baba.callvault.integrations.adb.WifiIdentity
@@ -36,6 +36,9 @@ import com.baba.callvault.integrations.adb.WirelessDebuggingSettledVerdict
 import com.baba.callvault.system.diagnostics.RecorderLogMarkers
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
  * What the Wireless debugging change handler and the settle step need from the keep-alive service. The service implements it
@@ -90,7 +93,7 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
     /** The off was not explained and the switch can no longer be read: unknown is asked about, never left as "nothing to say". */
     private fun askBecauseUnreadable(ledger: WdLedger) {
         if (pendingOffCause != WirelessDebuggingOffCause.USER && pendingOffCause != WirelessDebuggingOffCause.UNKNOWN) return
-        if (ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, "the off could not be read again") || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, "the off could not be read again")) {
+        if (ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, SafeLine.of(WdLines.WHY_OFF_NOT_READ_AGAIN)) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, SafeLine.of(WdLines.WHY_OFF_NOT_READ_AGAIN))) {
             askOnce(ledger, unknownCause = true)
         }
     }
@@ -131,8 +134,8 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
             )
             val linkChange = realChange.takeIf { attribution == OffAttribution.ANDROID }
             if (realChange != null) {
-                val line = "Wireless debugging switch-off near a real Wi-Fi change ($realChange): screenOffOrLocked=${moment.screenOffOrLocked} → $attribution"
-                AppLogger.i(TAG, line)
+                val line = SafeLine.of(WdLines.ST_NEAR_REAL_CHANGE, WdWords.linkChange(realChange), Arg.flag(moment.screenOffOrLocked), Arg.code(attribution))
+                AppLogger.i(TAG, line.render())
                 runCatching { TransportTimeline.event(applicationContext, line) }
             }
             val settled = WirelessDebuggingSettledVerdict.of(
@@ -151,7 +154,7 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
             // Proof for the restore rules and the shutdown hook: only an off that is not the user's, and not one the user was seen making.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(settled) && !userSeenButAndroidSettled)
             val newWish = WdAttribution.wishAfterSettle(pendingOffCause, settled, ledger.wish, userSeenOverruled = userSeenButAndroidSettled)
-            if (newWish != ledger.wish) ledger.setWish(newWish, "off settled: ${settled.name}")
+            if (newWish != ledger.wish) ledger.setWish(newWish, SafeLine.of(WdLines.WHY_OFF_SETTLED, Arg.code(settled)))
             if (settled != WirelessDebuggingSettledVerdict.USER) {
                 ledger.recordChange(0, if (userSeenButAndroidSettled) WdActor.UNKNOWN else WdActor.ANDROID, "off settled: ${settled.name}")
             }
@@ -159,7 +162,7 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
             if (attribution == OffAttribution.ASK_USER && settled == WirelessDebuggingSettledVerdict.USER) {
                 // Screen on with a real network change nearby: the user may have tapped. Asked; "turn it back on" is the user's answer.
                 // Until they answer, nothing switches it on: the wish is at least ASKING.
-                if (ledger.wish == UserWdWish.NONE || ledger.wish == UserWdWish.WANTS_ON) ledger.setWish(UserWdWish.ASKING, "a real Wi-Fi change near the off, screen on")
+                if (ledger.wish == UserWdWish.NONE || ledger.wish == UserWdWish.WANTS_ON) ledger.setWish(UserWdWish.ASKING, SafeLine.of(WdLines.WHY_WIFI_NEAR_OFF))
                 askOnce(ledger, unknownCause = false)
             }
             when {
@@ -172,7 +175,7 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
                     // Nothing proves who switched it off, so nothing is written. Asked now, while the recorder may still be alive.
                     askOnce(ledger, unknownCause = true)
                 }
-                else -> WdOffVerdictLines.settledAndroid(settled, linkChange?.toString())
+                else -> WdOffVerdictLines.settledAndroid(settled, linkChange)
                     .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
             }
             postToMain { updateNotification(isDaemonAlive()) }

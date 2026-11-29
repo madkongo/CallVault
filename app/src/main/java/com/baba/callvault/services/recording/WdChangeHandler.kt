@@ -7,7 +7,6 @@
  */
 
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
 
 package com.baba.callvault.services.recording
 
@@ -40,6 +39,9 @@ import com.baba.callvault.integrations.adb.WirelessDebuggingSettledVerdict
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.diagnostics.RecorderLogMarkers
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
+import com.baba.callvault.utils.safelog.Arg
 
 private const val TAG = RecorderLogMarkers.KEEP_ALIVE_TAG
 
@@ -97,7 +99,7 @@ internal class WdChangeHandler(
             if (!AdbShell.didWeJustSetWirelessDebugging(nowOn) && !AdbShell.isOwnJoinToggleInFlight(applicationContext)) com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).releaseHold()
             // The value the observer read (the app's own read is redacted on A17 QPR3, #407).
             val on = nowOn
-            TransportTimeline.event(applicationContext, "Wireless debugging switch changed → ${if (on) "on" else "off"}")
+            TransportTimeline.event(applicationContext, SafeLine.of(if (on) WdLines.CH_SWITCH_CHANGED_ON else WdLines.CH_SWITCH_CHANGED_OFF))
             // A switch change: what was read or proven described the old switches. On, the app's own read can no longer
             // tell USB debugging, so the recorder's must be fresh now, not at the next tick.
             UsbDebuggingShellRead.forget()
@@ -117,7 +119,7 @@ internal class WdChangeHandler(
                 if (probedRead?.actor == WdActor.USER) repeat = false
                 // A repeat that is not our own write never makes the switch ours: it may be another tool's write of the same value.
                 if (repeat && ledger.setOnOwnerIf(WdActor.OURS, WdActor.UNKNOWN)) {
-                    TransportTimeline.event(applicationContext, "Wireless debugging reported on again and it is not a write of ours; no longer treated as ours, so it is not switched off by CallVault")
+                    TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_ON_NOT_OURS))
                 }
                 // Who switched it on, by positive evidence only. An on that is not ours is no longer "the user's": it clears nothing
                 // (not the question, not the refusal, not the user's wish to have it off) unless the user is seen doing it.
@@ -126,15 +128,15 @@ internal class WdChangeHandler(
                 if (!repeat) {
                     ledger.recordChange(1, actor, "switched on")
                     val wish = WdAttribution.wishAfterOn(actor, ledger.wish)
-                    if (wish != ledger.wish) ledger.setWish(wish, "the user switched it on")
+                    if (wish != ledger.wish) ledger.setWish(wish, SafeLine.of(WdLines.WHY_SWITCHED_ON))
                     // On again, by someone who proves nothing: there is nothing left to hold, so the question ends (never as "the user wants it on").
                     // Only when the probe did NOT see a third party: a tool's on with the user probe unanswered is "unknown" too, and ending the question there would let the
                     // tool's later off lead to a write against a user who may have switched it off.
-                    if (actor == WdActor.UNKNOWN && read?.evidence?.thirdParty != Probe.YES && ledger.endAskingBackToBefore("the switch came back on and nothing says who")) {
+                    if (actor == WdActor.UNKNOWN && read?.evidence?.thirdParty != Probe.YES && ledger.endAskingBackToBefore(SafeLine.of(WdLines.WHY_CAME_BACK_ON))) {
                         runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(applicationContext) }
-                        TransportTimeline.event(applicationContext, "Wireless debugging came back on by someone nothing identifies; the question about who switched it off is withdrawn")
+                        TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_QUESTION_WITHDRAWN))
                     }
-                    TransportTimeline.event(applicationContext, "Wireless debugging switched on by $actor; the user's wish is ${ledger.wish}")
+                    TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_ON_BY, Arg.code(actor), Arg.code(ledger.wish)))
                 }
                 postToMain { MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIRELESS_DEBUGGING_ON) }
                 val alive = isDaemonAlive()
@@ -192,8 +194,8 @@ internal class WdChangeHandler(
                 verdict = WdAttribution.decide(offEvent, evidence)
             }
             val offCause = verdict.offCause ?: WirelessDebuggingOffCause.UNKNOWN
-            WdOffVerdictLines.offVerdict(offCause, msSinceLastOn, previouslySeenOn, WifiState.of(applicationContext), wifiLostRecently())
-                .let { l -> AdbShell.decision(applicationContext, l.site, l.key, "${l.text}; evidence ${WdEvidence.describe(evidence)}") }
+            WdOffVerdictLines.offVerdict(offCause, msSinceLastOn, previouslySeenOn, WifiState.of(applicationContext), wifiLostRecently(), evidence)
+                .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
             ledger.recordChange(0, verdict.actor, "off, ${offCause.name}")
             // Only an off that Android or CallVault explains may be switched on again by the restore rules and the shutdown hook.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(offCause))
@@ -211,7 +213,7 @@ internal class WdChangeHandler(
                     val secondsSinceUnlock: Long = com.baba.callvault.integrations.adb.FirstUnlock.secondsSince(SystemClock.elapsedRealtime())
                     TransportTimeline.event(
                         applicationContext,
-                        "Wireless debugging went off right after the first unlock, undoing our own on of this boot (first unlock ${firstUnlock.name}, $secondsSinceUnlock s ago); the phone's revert, not the user's",
+                        SafeLine.of(WdLines.CH_UNLOCK_REVERT, Arg.code(firstUnlock), Arg.seconds(secondsSinceUnlock)),
                     )
                     unlockReapply.onRevert(evidence.userSurface, System.currentTimeMillis())
                 }
@@ -226,11 +228,11 @@ internal class WdChangeHandler(
                 WirelessDebuggingOffCause.ANDROID_NO_WIFI ->
                     AppLogger.i(TAG, "Wireless debugging went off with Wi-Fi; Android's doing, not the user's")
                 WirelessDebuggingOffCause.ANDROID_SHUTDOWN ->
-                    TransportTimeline.event(applicationContext, "Wireless debugging went off while the phone was shutting down; Android's doing, not the user's, so it is not held off after the reboot")
+                    TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_OFF_SHUTDOWN))
                 WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER ->
-                    TransportTimeline.event(applicationContext, "Wireless debugging went off and Samsung Auto Blocker explains it; not the user's, so it is not held off when Auto Blocker clears")
+                    TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_OFF_AUTO_BLOCKER))
                 WirelessDebuggingOffCause.THIRD_PARTY ->
-                    TransportTimeline.event(applicationContext, "Wireless debugging went off and another tool explains it (a foreign connect, process or Shizuku server); neither the user's nor ours: nothing changes and it is not undone")
+                    TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_OFF_THIRD_PARTY))
                 // USER is positive evidence of a tap; UNKNOWN is an off nothing explains. Both wait for the network to settle, and only
                 // then is the user's wish touched: USER becomes "wants it off", UNKNOWN becomes a question (BabApps #434).
                 WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.UNKNOWN -> {
@@ -283,7 +285,7 @@ internal class WdChangeHandler(
             WdEvidence.ABSENT
         }
         if (evidence.isAbsent) {
-            TransportTimeline.event(applicationContext, "Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown")
+            TransportTimeline.event(applicationContext, SafeLine.of(WdLines.CH_PROBE_UNAVAILABLE, Arg.line(unavailableWord(RecorderWdEvidence.lastUnavailableReason))))
         }
         return evidence
     }
@@ -300,3 +302,16 @@ internal class WdChangeHandler(
         const val THIRD_PARTY_PAIR_MS = 15_000L
     }
 }
+
+/** The recorder's words for why its evidence read had no answer (a closed set, from RecorderWdEvidence), as a typed word; `null` is no answer. */
+private fun unavailableWord(reason: String?): SafeLine = SafeLine.of(
+    when (reason) {
+        null -> WdLines.CH_UNAVAIL_NO_ANSWER
+        "no recorder" -> WdLines.CH_UNAVAIL_NO_RECORDER
+        "older recorder or no answer" -> WdLines.CH_UNAVAIL_OLDER_OR_NO_ANSWER
+        "recorder died" -> WdLines.CH_UNAVAIL_DIED
+        "older recorder" -> WdLines.CH_UNAVAIL_OLDER
+        "timed out" -> WdLines.CH_UNAVAIL_TIMED_OUT
+        else -> WdLines.WORD_UNRECOGNISED
+    },
+)
