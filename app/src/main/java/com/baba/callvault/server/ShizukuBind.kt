@@ -25,6 +25,12 @@ sealed class ShizukuBind(val code: String) {
     object ModeChanged : ShizukuBind("MODE_CHANGED")
     object LockTimedOut : ShizukuBind("LOCK_TIMED_OUT")
 
+    /**
+     * No bind was made: the last Shizuku host was another version and is recording the call in progress, so it was left alone
+     * (W3-G05 §14.3). Not a bind failure: G07-B must not count it.
+     */
+    object SparedRecordingHost : ShizukuBind("SPARED_RECORDING_HOST")
+
     override fun toString(): String = code
 }
 

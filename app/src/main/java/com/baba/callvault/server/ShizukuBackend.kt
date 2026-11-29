@@ -345,6 +345,8 @@ object ShizukuBackend {
             SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_STARTED))
             delivered = binder
             RecorderConnection.onBinderReceived(IRecorderService.Stub.asInterface(binder))
+            // W3-G05 §14.3: the host that answered is the version this build asked for; the next bind of another build compares to it.
+            appContext?.let { ShizukuHostVersion.record(it) }
             true
         }
         said.flush()

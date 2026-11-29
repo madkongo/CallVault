@@ -206,9 +206,25 @@ object RecorderBackend {
      * own [LaunchContext] (G06-A), never from a value a run still in flight could reset. G06-B replaces it with the
      * call's own verdict.
      */
-    fun recordingDaemonSpared(context: Context): Boolean =
-        lastCompletedRun?.context?.sparedDaemon == true &&
-            runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
+    fun recordingDaemonSpared(context: Context): Boolean {
+        val choice = runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) }.getOrNull()
+        return when (choice) {
+            BackendChoice.ADB -> lastCompletedRun?.context?.sparedDaemon == true
+            // W3-G05 §15.4 (R2-M3): the Shizuku branch reads the last COMPLETED Shizuku bring-up's own result, never one in flight.
+            BackendChoice.SHIZUKU -> lastCompletedShizukuRun?.spared == true
+            null -> false
+        }
+    }
+
+    /**
+     * What the last completed Shizuku bring-up found (W3-G05 §15.4): whether it left a host of another version alone because that host
+     * is recording the call in progress. Written only as the last step of a bring-up that held [shizukuLock], replaced by the next
+     * one, and read through [recordingDaemonSpared] for the Shizuku mode only.
+     */
+    private data class ShizukuRunResult(val spared: Boolean)
+
+    @Volatile
+    private var lastCompletedShizukuRun: ShizukuRunResult? = null
 
     /**
      * @param shizukuBindWaitMs how long a Shizuku bring-up polls for the binder. The switch passes the binding's own answer window
@@ -230,6 +246,7 @@ object RecorderBackend {
         val mode = prefs.getPrivilegedMode()
         return when (BackendChoice.of(mode)) {
             BackendChoice.ADB -> {
+                lastCompletedShizukuRun = null
                 val caller = RecorderCaller.of(Throwable().stackTrace)
                 // A background pairing probe (review C130) must not delay a call: cancel it and wait, bounded by its own short budget.
                 if (!com.baba.callvault.services.recording.PairingProbeGate.shared.cancelAndAwait(com.baba.callvault.services.recording.PairingProbe.MAX_RUN_MS + 1_000L)) {
@@ -822,6 +839,7 @@ object RecorderBackend {
     private fun ensureShizukuRunning(context: Context, bindWaitMs: Long): ShizukuBind =
         underShizukuLock(SetupLines.RB_LOCK_START, otherwise = ShizukuBind.LockTimedOut) {
             ensureShizukuRunningLocked(context, bindWaitMs)
+                .also { lastCompletedShizukuRun = ShizukuRunResult(spared = it == ShizukuBind.SparedRecordingHost) }
         }.also { lastShizukuBind = it; ShizukuRecorderHealth.onBindOutcome(it) }
 
     /** The mode, re-read at the act (W3-G05 §14.4): a bring-up that waited on the lock while a switch left Shizuku binds nothing. */
@@ -855,6 +873,16 @@ object RecorderBackend {
         if (status != ShizukuStatus.READY) {
             SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_NOT_READY, Arg.code(status)))
             return ShizukuBind.NotReady(status)
+        }
+
+        // W3-G05 §14.3 (N2-014, #238): no binder is held, and the host a bind would hand back may be of ANOTHER version, which Shizuku
+        // replaces (its destroy ends a recording with a tail). If that host is recording the call in progress, the launcher's own spare
+        // rule leaves it alone: no bind, and the call's capture stands down quietly. The same version is adopted by the bind as before.
+        // Not covered: a host from 2.5.1 or older never wrote the session record, so there is no growing file to see; the bind replaces
+        // it and a call in progress at that one update splits into two files (W3-G17 §U3, a device run settles it; not "nothing lost").
+        if (ShizukuHostVersion.changed(context) && !StaleDaemonClearing.clear(ShizukuSpareEnv(context))) {
+            SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_SPARED))
+            return ShizukuBind.SparedRecordingHost
         }
 
         var started = ShizukuBackend.start()
