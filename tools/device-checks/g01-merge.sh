@@ -8,8 +8,9 @@ for f in $A $B $C; do old_file "$f" 60; done
 echo "Steps the harness drives in the UI (uiautomator, tools/device-checks/ui_find.py): refresh the list; select A then B > Merge;"
 echo "star the merged call; add the note 'g01 note'; select it and C > Merge; open the result > Take apart (confirm: it says"
 echo "'Star, tags and note stay with the parts.'); then:"
+MARK=$(events_mark)
 broadcast RUN_RETENTION_NOW; sleep 20
 for f in $A $B $C; do check "part $f is still in the folder" sh "test -f '$REC/$f'"; done
-check "retention swept and deleted no part (usb_debugging_events.txt: the sweep line must be there)" retention_check
+check "retention swept and deleted no part (usb_debugging_events.txt: a sweep line AFTER the mark must be there)" retention_check "$MARK"
 echo "Then in the UI: parts A, B and C show the star; part A's note holds 'g01 note' under 'From the merged call'."
 finish
