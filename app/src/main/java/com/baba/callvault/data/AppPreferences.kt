@@ -29,6 +29,7 @@ import com.baba.callvault.transcription.cloud.CloudEndpoint
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.ui.navigation.HomeSection
+import com.baba.callvault.data.settings.SettingsImportPlan
 import com.baba.callvault.utils.AppLogger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -105,28 +106,6 @@ class AppPreferences(context: Context) {
             // Updates
             "update_check_enabled",
         )
-
-        private const val EXPORT_TAG = "CV:SettingsExport"
-
-        /** The values a string setting may hold in an imported file; anything else is rejected (review C84). */
-        private val ALLOWED_IMPORT_STRINGS: Map<String, Set<String>> = mapOf(
-            "theme_mode" to ThemeMode.entries.map { it.key }.toSet(),
-            "ignore_contacts_mode_incoming" to IgnoreContactsMode.entries.map { it.key }.toSet(),
-            "ignore_contacts_mode_outgoing" to IgnoreContactsMode.entries.map { it.key }.toSet(),
-            "after_call_mode" to AfterCallMode.entries.map { it.key }.toSet(),
-            "after_call_ask_style" to AfterCallAskStyle.entries.map { it.key }.toSet(),
-            "after_call_unanswered" to AfterCallUnanswered.entries.map { it.key }.toSet(),
-        )
-
-        /** The file's declared type for [stored]'s Kotlin type, or null for a type we never write. */
-        private fun importTypeOf(stored: Any): String? = when (stored) {
-            is Boolean -> "bool"
-            is Int -> "int"
-            is Long -> "long"
-            is String -> "string"
-            is Set<*> -> "set"
-            else -> null
-        }
 
         /** Public key id for the available-update tag, for change-listener comparisons. */
         const val AVAILABLE_UPDATE_TAG_KEY = "available_update_tag"
@@ -2100,60 +2079,41 @@ class AppPreferences(context: Context) {
     }
 
     /**
-     * Applies settings from a JSON string produced by [exportToJson]. Only [EXPORTABLE_KEYS] are applied;
-     * any other key in the file is ignored, so a tampered or old file can never set device-specific state.
+     * Applies every acceptable setting of a JSON string produced by [exportToJson] (G09-A: through [SettingsImportPlan], so each
+     * value is checked against [SettingsSchema] before anything is written). Only [EXPORTABLE_KEYS] are applied; any other key
+     * is ignored, so a tampered or old file can never set device-specific state. The Settings screen asks about the settings
+     * that delete more first and calls [SettingsImportPlan.applyPinned] itself; this is the "import everything" path.
      *
      * @return the number of settings applied, or -1 if the JSON could not be parsed.
      */
-    fun importFromJson(json: String): Int {
-        val settings = runCatching {
-            val root = JSONObject(json)
-            root.optJSONObject("settings") ?: root
-        }.getOrElse {
-            AppLogger.w(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_UNREADABLE, Arg.failure(it)).render())
-            return -1
+    fun importFromJson(json: String): Int =
+        when (val outcome = SettingsImportPlan.applyPinned(this, SettingsImportPlan.build(json, currentSettings()), emptySet())) {
+            is SettingsImportPlan.Outcome.Applied -> outcome.count
+            SettingsImportPlan.Outcome.Unreadable -> -1
+            else -> 0
         }
+
+    /** The exportable settings as stored now, in the stored type. A snapshot: it does not follow later writes. */
+    fun currentSettings(): Map<String, Any?> = prefs.all.filterKeys { it in EXPORTABLE_KEYS }
+
+    /**
+     * Writes [values] (already checked by [SettingsSchema]) in ONE edit, so either all of them land or none does.
+     * @return false when the write threw; nothing was written then.
+     */
+    fun applySettings(values: Map<String, Any>): Boolean = runCatching {
         val editor = prefs.edit()
-        var applied = 0
-        for (key in settings.keys()) {
-            if (key !in EXPORTABLE_KEYS) continue
-            val entry = settings.optJSONObject(key) ?: continue
-            val type = entry.optString("type")
-            // A value the app cannot read back would crash it at start or at the next call (review C84):
-            // refuse the entry, say why, and leave the stored value alone.
-            val stored = prefs.all[key]
-            val storedType = stored?.let(::importTypeOf)
-            if (storedType != null && storedType != type) {
-                AppLogger.w(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_TYPE_MISMATCH, Arg.key(key), Arg.key(type), Arg.key(storedType)).render())
-                continue
+        for ((key, value) in values) {
+            require(key in EXPORTABLE_KEYS) { "not an exported setting" }
+            when (value) {
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is String -> editor.putString(key, value)
+                is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                else -> error("unsupported type")
             }
-            val allowed = ALLOWED_IMPORT_STRINGS[key]
-            if (allowed != null) {
-                val value = if (type == "string") entry.optString("value", "") else null
-                if (value == null || value !in allowed) {
-                    AppLogger.w(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_VALUE_UNKNOWN, Arg.key(key)).render())
-                    continue
-                }
-            }
-            val ok = runCatching {
-                when (type) {
-                    "bool" -> editor.putBoolean(key, entry.getBoolean("value"))
-                    "int" -> editor.putInt(key, entry.getInt("value"))
-                    "long" -> editor.putLong(key, entry.getLong("value"))
-                    "string" -> editor.putString(key, entry.getString("value"))
-                    "set" -> {
-                        val arr = entry.getJSONArray("value")
-                        editor.putStringSet(key, (0 until arr.length()).map { arr.getString(it) }.toSet())
-                    }
-                    else -> return@runCatching false
-                }
-                true
-            }.getOrDefault(false)
-            if (ok) applied++
         }
         editor.apply()
-        AppLogger.i(EXPORT_TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_DONE, Arg.count(applied)).render())
-        return applied
-    }
+    }.isSuccess
 
 }
