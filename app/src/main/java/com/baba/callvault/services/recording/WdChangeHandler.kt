@@ -77,7 +77,7 @@ internal class WdChangeHandler(
                 com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
                 // A real switch change can make a connect service appear, read or not: a backed-off relaunch must not ignore it (#143).
                 // No releaseHold here: with no value there is nobody to ask whether the change was ours.
-                endBackoff("the Wireless debugging switch changed")
+                endBackoff(BackoffEnd.WD_SWITCH_CHANGED)
                 UsbDebuggingShellRead.forget()
                 syncShellUsbRead()
                 postToMain {
@@ -94,7 +94,7 @@ internal class WdChangeHandler(
             if (nowOn) lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime()
             // Any switch of Wireless debugging gives adbd a new port, so a port search that failed may run again (#65).
             com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
-            endBackoff("the Wireless debugging switch changed")
+            endBackoff(BackoffEnd.WD_SWITCH_CHANGED)
             // A change that is not ours settles who owns the switch after a stale join-toggle marker (review N2).
             if (!AdbShell.didWeJustSetWirelessDebugging(nowOn) && !AdbShell.isOwnJoinToggleInFlight(applicationContext)) com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).releaseHold()
             // The value the observer read (the app's own read is redacted on A17 QPR3, #407).

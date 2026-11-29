@@ -38,6 +38,7 @@ internal object KnownLogKeys {
         "apk",
         "app",
         "appCallMix",
+        "appCalls",
         "appcall",
         "appcalls",
         "approx",
