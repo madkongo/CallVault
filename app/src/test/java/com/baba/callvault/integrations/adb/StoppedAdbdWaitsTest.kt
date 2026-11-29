@@ -41,7 +41,7 @@ class StoppedAdbdWaitsTest {
     @Test
     fun `the launcher takes the revival decision instead of re-arming through mDNS while adbd is stopped`() {
         val s = source("server/RecorderServerLauncher.kt")
-        val a = s.indexOf("offline mode but no connection")
+        val a = s.indexOf("SetupLines.LA_OFFLINE_REARMING")
         assertTrue(a > 0)
         val call = s.lastIndexOf("reviveAdbdIfStopped(", a)
         assertTrue(call > 0)

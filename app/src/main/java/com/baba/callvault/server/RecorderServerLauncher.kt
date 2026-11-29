@@ -9,9 +9,7 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
-import com.baba.callvault.system.diagnostics.RecorderLogMarkers
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.AdbShell
@@ -20,9 +18,11 @@ import com.baba.callvault.integrations.adb.UsbDefaultConfig
 import com.baba.callvault.services.recording.AppPauseWatch
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.templates.SwitchLines
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.utils.safelog.templates.RecorderLines
@@ -43,7 +43,6 @@ import com.baba.callvault.utils.safelog.templates.RecorderLines
  */
 object RecorderServerLauncher {
 
-    private const val TAG = RecorderLogMarkers.LAUNCHER_TAG
 
     /** Fully-qualified class name app_process invokes (its `static void main(String[])`). */
     private const val DAEMON_FQCN = "com.baba.callvault.server.RecorderServer"
@@ -169,7 +168,7 @@ object RecorderServerLauncher {
             "the daemon launch",
             stop = BringUpDeadline.current(),
             onBusy = { holder ->
-                AppLogger.w(TAG, "Not launching: the heavy ADB lock is held by ${holder ?: "someone"} and this caller stopped waiting")
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LOCK_HELD, if (holder == null) Arg.line(SafeLine.of(SetupLines.LA_LOCK_HELD_SOMEONE)) else Arg.threadName(holder)))
                 false
             },
         ) {
@@ -210,7 +209,7 @@ object RecorderServerLauncher {
         val forcedDead = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_DEAD_REUSE) // run D2
         if (!forcedDead && runCatching { held.isBinderAlive }.getOrDefault(true)) return
         timeline(context, SafeLine.of(SwitchLines.SW_L_HELD_DEAD))
-        RecorderConnection.forceClear("the held recorder binder is dead (M2)")
+        RecorderConnection.forceClear(DropReasons.heldDeadLaunch())
     }
 
     private fun ensureServerRunningLocked(context: Context, launch: LaunchContext, timeoutMs: Long): Boolean {
@@ -223,7 +222,7 @@ object RecorderServerLauncher {
         }
         dropDeadHeldBinder(context)
         if (RecorderConnection.isConnected) {
-            AppLogger.d(TAG, "Recorder daemon already connected; reusing existing binder")
+            SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_ALREADY_CONNECTED))
             // On a phone seen pausing the app, skip the advisory USB-default refresh: this is the start of a
             // call, and an Honor BVL-N59 paused the app inside it and lost the call (2026-11-05). Every other
             // phone refreshes as before; launches, Settings and setup refresh it too.
@@ -264,12 +263,12 @@ object RecorderServerLauncher {
         val sawDie = RecorderConnection.sawRecorderDie
         val waitMs = DaemonReuse.waitForRedeliveryMs(processAgeMs, SystemClock.elapsedRealtime(), sawDie)
         if (sawDie && processAgeMs < DaemonReuse.FRESH_PROCESS_MS) {
-            AppLogger.i(TAG, "Not waiting for a hand-over: this process saw its recorder die, and no other one can send it")
+            SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_NOT_WAITING_HANDOVER))
         }
         if (BringUpDeadline.current()()) return Poll.STOPPED
         if (waitMs <= 0L) return Poll.NONE
         val got = pollConnected(waitMs)
-        AppLogger.i(TAG, "Waited up to ${waitMs}ms for a running recorder to hand over its binder (process age ${processAgeMs}ms): $got")
+        SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_WAITED_HANDOVER, Arg.ms(waitMs), Arg.ms(processAgeMs), Arg.code(got)))
         return got
     }
 
@@ -281,7 +280,7 @@ object RecorderServerLauncher {
             if (BringUpDeadline.current()()) return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_BEFORE, Arg.seq(n)))
             // A prior attempt's daemon may have delivered its binder late; if so, don't kill+relaunch it.
             if (RecorderConnection.isConnected) {
-                AppLogger.i(TAG, "Recorder daemon connected before attempt $n; reusing binder")
+                SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_CONNECTED_BEFORE, Arg.seq(n)))
                 applyWdPolicy(context)
                 return true
             }
@@ -301,15 +300,15 @@ object RecorderServerLauncher {
                 // timeout. Take the revival decision first (GH89-4); arm only if adbd is back (or unreadable).
                 var mayRearm = !AdbShell.adbdPersistentlyStopped()
                 if (!mayRearm) {
-                    AppLogger.i(TAG, "Attempt $n: offline mode, no connection and adbd has read stopped for a while — deciding on a revival instead of re-arming through mDNS")
+                    SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_OFFLINE_REVIVAL, Arg.seq(n)))
                     LaunchProgress.stamp(ProgressStep.REVIVAL_STARTED, n)
                     val revival = runCatching { AdbShell.reviveAdbdIfStopped(context, "launch attempt $n (adbd stopped)") }
-                        .onFailure { AppLogger.w(TAG, "Attempt $n: could not check adbd: ${FailureText.describe(it)}") }
+                        .onFailure { SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_ADBD_CHECK_FAILED, Arg.seq(n), Arg.failure(it))) }
                         .getOrNull()
                     LaunchProgress.stamp(ProgressStep.REVIVAL_DONE, n)
                     mayRearm = !AdbShell.adbdPersistentlyStopped()
                     if (!mayRearm) {
-                        AppLogger.w(TAG, "Attempt $n: adbd is still stopped after the revival decision; not re-arming")
+                        SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_ADBD_STILL_STOPPED, Arg.seq(n)))
                         // Always on: the decision itself is traced by AdbShell; this says what the launcher did with it.
                         runCatching {
                             timeline(
@@ -325,7 +324,7 @@ object RecorderServerLauncher {
                 }
                 if (mayRearm && !modeStillBuiltIn(context, n)) mayRearm = false
                 if (mayRearm) {
-                    AppLogger.i(TAG, "Attempt $n: offline mode but no connection — re-arming loopback")
+                    SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_OFFLINE_REARMING, Arg.seq(n)))
                     LaunchProgress.stamp(ProgressStep.ARM_STARTED, n)
                     if (AdbShell.armLoopbackIfNeeded(context)) {
                         LaunchProgress.stamp(ProgressStep.ARM_DONE, n)
@@ -335,7 +334,7 @@ object RecorderServerLauncher {
                 }
             }
             if (!connected) {
-                AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: ADB not connected; retrying")
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_NOT_CONNECTED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                 return@repeat
             }
 
@@ -344,7 +343,7 @@ object RecorderServerLauncher {
             // the whole poll for a binder that never arrives. Confirm the shell actually round-trips FIRST
             // — the daemon boots instantly once the command lands, so this turns a ~40s stall into seconds.
             if (!AdbShell.waitForShellReady(context, SHELL_READY_TIMEOUT_MS)) {
-                AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: loopback shell not ready (adbd restarting); retrying")
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_SHELL_NOT_READY, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                 return@repeat
             }
             LaunchProgress.stamp(ProgressStep.SHELL_READY, n)
@@ -358,25 +357,25 @@ object RecorderServerLauncher {
                 launch.sparedDaemon = true
                 val ok = pollConnected(SPARED_WAIT_MS) == Poll.CONNECTED
                 if (ok) launch.sparedDaemon = false
-                AppLogger.w(TAG, "Attempt $n: left a recording daemon alone, no second one launched; its binder ${if (ok) "arrived" else "has NOT arrived yet"}")
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(if (ok) SetupLines.LA_LEFT_RECORDING_ARRIVED else SetupLines.LA_LEFT_RECORDING_NOT_YET, Arg.seq(n)))
                 if (ok) applyWdPolicy(context)
                 return ok
             }
 
             when (pollConnected(perAttemptMs)) {
                 Poll.CONNECTED -> {
-                    AppLogger.i(TAG, "Recorder daemon connected on attempt $n; binder available")
+                    SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_CONNECTED_ON_ATTEMPT, Arg.seq(n)))
                     applyWdPolicy(context)
                     return true
                 }
                 Poll.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_WAIT, Arg.seq(n)))
                 Poll.NONE -> Unit
             }
-            AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: binder not delivered within ${perAttemptMs}ms")
+            SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_NOT_DELIVERED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS), Arg.ms(perAttemptMs)))
         }
 
         val ok = RecorderConnection.isConnected
-        AppLogger.w(TAG, "ensureServerRunning gave up after $MAX_LAUNCH_ATTEMPTS attempts; connected=$ok")
+        SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_GAVE_UP, Arg.seq(MAX_LAUNCH_ATTEMPTS), Arg.flag(ok)))
         return ok
     }
 
@@ -437,7 +436,7 @@ object RecorderServerLauncher {
             // Interrupt rather than only abandon: its read waits interruptibly, and an abandoned one never ended —
             // two were still parked on the OP12 hours later.
             worker.interrupt()
-            AppLogger.w(TAG, "USB-default refresh still blocked after ${USB_REFRESH_TIMEOUT_MS}ms; continuing (stale value)")
+            SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_USB_REFRESH_BLOCKED, Arg.ms(USB_REFRESH_TIMEOUT_MS)))
         }
     }
 
@@ -461,7 +460,7 @@ object RecorderServerLauncher {
         // A daemon from an earlier attempt (or a slow cold start) may have delivered its binder while this attempt was
         // connecting. Killing "stale" daemons now would kill that one, and the launch below would start a second (C39).
         if (RecorderConnection.isConnected) {
-            AppLogger.i(TAG, "Attempt $attempt: the recorder's binder arrived while preparing; not clearing or launching again")
+            SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_ARRIVED_PREPARING, Arg.seq(attempt)))
             return LaunchStep.BINDER_ALREADY_HERE
         }
         // Clear any stale/orphaned daemon (e.g. old code surviving a reinstall) before launching fresh,
@@ -471,10 +470,10 @@ object RecorderServerLauncher {
         if (SystemClock.elapsedRealtime() > RECENT_BOOT_GRACE_MS) {
             if (!clearStaleDaemons(context)) return LaunchStep.SPARED_RECORDING_DAEMON
         } else {
-            AppLogger.d(TAG, "Recent boot (uptime < ${RECENT_BOOT_GRACE_MS}ms); skipping killStaleDaemons — reboot already cleared any stale daemon")
+            SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_RECENT_BOOT, Arg.ms(RECENT_BOOT_GRACE_MS)))
         }
         val command = String.format(PRIMARY_CMD_FORMAT, apk)
-        AppLogger.i(TAG, "Attempt $attempt: ${RecorderLogMarkers.LAUNCH}. apk=$apk")
+        SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(attempt), ApkKindWord.of(apk, apk)))
 
         // Background thread: send the command and hold the shell's stream open for the keep-alive
         // window so the daemon detaches. Owns the shell's whole lifetime; outlives this method if the
@@ -485,14 +484,16 @@ object RecorderServerLauncher {
                     val deadline = System.currentTimeMillis() + DRAIN_BUDGET_MS
                     shell.openInputStream().use { input ->
                         val buf = ByteArray(256)
+                        val reader = LaunchOutputReader()
                         while (System.currentTimeMillis() < deadline) {
                             val read = input.read(buf)
                             if (read < 0) break
-                            if (read > 0) AppLogger.d(TAG, "[launch] ${String(buf, 0, read)}")
+                            if (read > 0) reader.feed(buf, read).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                         }
+                        reader.finish().forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                     }
                 }
-            }.onFailure { AppLogger.d(TAG, "Attempt $attempt drain ended (expected for detached &): ${FailureText.describe(it)}") }
+            }.onFailure { SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_DRAIN_ENDED, Arg.seq(attempt), Arg.failure(it))) }
         }.apply { isDaemon = true; name = "recorder-launch-drain-$attempt" }.start()
 
         // Return the moment the binder lands; otherwise wait out the keep-alive window (the launch
@@ -500,7 +501,7 @@ object RecorderServerLauncher {
         val deadline = System.currentTimeMillis() + DRAIN_BUDGET_MS
         while (System.currentTimeMillis() < deadline) {
             if (RecorderConnection.isConnected) {
-                AppLogger.d(TAG, "Attempt $attempt: binder arrived during launch; not waiting out keep-alive")
+                SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_ARRIVED_DURING, Arg.seq(attempt)))
                 return LaunchStep.ISSUED
             }
             runCatching { Thread.sleep(POLL_INTERVAL_MS) }
@@ -560,9 +561,9 @@ object RecorderServerLauncher {
 
         override fun inCall(): Boolean? = runCatching {
             val mode = (context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode
-            AppLogger.i(TAG, "audio mode at launch: $mode")
+            SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_AUDIO_MODE, Arg.status(mode)))
             AfterCallPolicy.isCallAudioMode(mode)
-        }.onFailure { AppLogger.w(TAG, "Could not read the audio mode: ${FailureText.describe(it)}") }.getOrNull()
+        }.onFailure { SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_AUDIO_MODE_FAILED, Arg.failure(it))) }.getOrNull()
 
         override fun probeOutput(): String? = runShell(
             context, BoundedName.LAUNCHER_SCAN, LIST_DAEMONS_CMD,
@@ -570,8 +571,8 @@ object RecorderServerLauncher {
             park = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_PARK_SCAN),
         )
         override fun kill() = killStaleDaemons(context)
-        override fun log(line: SafeLine) = AppLogger.i(TAG, line.render())
-        override fun warn(line: SafeLine) = AppLogger.w(TAG, line.render())
+        override fun log(line: SafeLine) = SetupLog.i(SetupTag.RECORDER_LAUNCHER, line)
+        override fun warn(line: SafeLine) = SetupLog.w(SetupTag.RECORDER_LAUNCHER, line)
         override fun spareAllowed(inCall: Boolean?) = SpareMemory.shared.stillAllowed(SystemClock.elapsedRealtime(), inCall)
         override fun orphanCallEnded(): Boolean = OrphanRecorderSession.sessionCallEnded(context)
         override fun noteSpared() = SpareMemory.shared.noteSpared(SystemClock.elapsedRealtime())
@@ -589,7 +590,7 @@ object RecorderServerLauncher {
             input = { it.openInputStream() },
             stopWhen = stopWhen,
             park = park,
-            log = { AppLogger.w(TAG, it.render()) },
+            log = { SetupLog.w(SetupTag.RECORDER_LAUNCHER, it) },
         )
 
     /**

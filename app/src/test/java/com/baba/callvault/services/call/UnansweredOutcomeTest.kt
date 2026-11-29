@@ -64,7 +64,7 @@ class UnansweredOutcomeTest {
     fun setUp() {
         workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
         AlwaysOnWriter.resetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         File(app.filesDir, "call_decisions.txt").delete()
         File(app.filesDir, "usb_debugging_events.txt").delete()
         val prefs = AppPreferences(app)
@@ -81,7 +81,7 @@ class UnansweredOutcomeTest {
     fun tearDown() {
         com.baba.callvault.services.recording.AppCallMissWatch.resetForTest()
         AlwaysOnWriter.resetForTest()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     private fun journal() = CallDecisionJournal.readForReport(app).orEmpty()

@@ -54,7 +54,7 @@ class WdObserverOwnOffTest {
         val recorder = mockk<IRecorderService>(relaxed = true)
         every { recorder.asBinder().isBinderAlive } returns true
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "0"
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onBinderReceived(recorder)
         com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbShell.userOffPending.clear()
@@ -67,7 +67,7 @@ class WdObserverOwnOffTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         JoinToggleMarker(app).clear()
         AdbShell.userOffPending.clear()

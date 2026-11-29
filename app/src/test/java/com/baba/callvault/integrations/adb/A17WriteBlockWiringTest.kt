@@ -78,7 +78,7 @@ class A17WriteBlockWiringTest {
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_wifi_enabled", 0).toString() }
         every { recorder.diagnosticDump("setting_adb_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_enabled", 0).toString() }
         every { recorder.setDebuggingSetting(any(), any()) } answers { recorderWrites += firstArg<String>() to secondArg<String>(); recorderAnswer }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         WirelessDebuggingReading.recordOff(context, nonUser = true) // most tests: an off that is Android's or ours
         onWifi()
         shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(TelephonyManager.CALL_STATE_IDLE)
@@ -86,7 +86,7 @@ class A17WriteBlockWiringTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(context, false)
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
     }
@@ -622,7 +622,7 @@ class A17WriteBlockWiringTest {
         recorderUp()
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } throws android.os.DeadObjectException()
         assertEquals(WdState.NO_INFO, WirelessDebuggingReading.state(context))
-        RecorderConnection.forceClear("gone")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         assertEquals(WdState.UNKNOWN, WirelessDebuggingReading.state(context))
     }
 

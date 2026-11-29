@@ -38,12 +38,12 @@ class EngineVerdictFactsTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
     }
 
     @After
-    fun tearDown() = RecorderConnection.forceClear("test teardown")
+    fun tearDown() = RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
     private fun binder(alive: Boolean = true): IBinder = mockk(relaxed = true) {
         every { pingBinder() } returns alive
@@ -261,7 +261,7 @@ class EngineVerdictFactsTest {
         RecorderConnection.onBinderReceived(r)
         val e = engine().also { it.rememberStartBinderForTest(b); it.latePollMsForTest = 1L; it.lateFileProbe = { true }; it.levelDecoderForTest = { ScrcpyLevelDecode.Outcome(null, false, "x") } }
         e.release()
-        RecorderConnection.forceClear("reconnecting")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         e.completeLateFinish(waitMs = 3_000L)
         assertEquals(FinishState.FINALISED, e.finishState)
     }

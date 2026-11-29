@@ -77,7 +77,7 @@ class MicOpAutoHealStrayCaptureTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         HandoffReceiver.setHeldForTest(null, 0, false)
         SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
     }
@@ -153,7 +153,7 @@ class MicOpAutoHealStrayCaptureTest {
     @Test
     fun with_the_recorder_binder_down_the_check_leaves_things_as_before() {
         registry = 1
-        RecorderConnection.forceClear("the test")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
         MicOpAutoHeal.checkAndHeal(context, "the test call")
 

@@ -38,12 +38,11 @@ class WriteEntryPointsTest {
         "com.baba.callvault.integrations.adb.TransportTimeline" to setOf("event", "snapshot", "recorderDied"),
         "com.baba.callvault.system.storage.DriveCopyJournal" to setOf("record"),
         "com.baba.callvault.integrations.adb.SwitchLog" to setOf("line"),
-        "com.baba.callvault.utils.SetupJournal" to setOf("record", "write", "reopenForNewSetup"),
+        "com.baba.callvault.utils.SetupJournal" to setOf("write", "reopenForNewSetup"),
     )
 
     /** Entry points whose SafeLine form is another job's (reason). Their String forms are marked all the same. */
     private val noSafeLineFormYet = mapOf(
-        "com.baba.callvault.utils.SetupJournal.record" to "the AppLogger feed hands over rendered text; SJ2 removes the feed (design §4.2). SetupLog writes through SetupJournal.write",
         "com.baba.callvault.system.diagnostics.AlwaysOnWriter.postState" to "carries durable state, not log text (design §3)",
     )
 

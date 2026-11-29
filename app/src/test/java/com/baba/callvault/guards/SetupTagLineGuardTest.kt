@@ -11,7 +11,7 @@ import java.io.File
  * under a setup tag would silently leave the journal. This guard lists every such call: in a file whose tag is one of
  * SetupJournalPolicy's tags, an `AppLogger.[vdiwe](tag, ...)` call fails unless guard-sites/SetupDebugOnly.tsv holds it,
  * with the reason it may stay debug-only:
- * - `not moved yet (SJ1)` / `not moved yet (SJ2)`: the line moves in that job, and the job empties its rows;
+ * - `not moved yet (SJ1)` / `not moved yet (SJ2)`: the line moves in that job, and the job empties its rows (both are empty since SJ2);
  * - `not moved yet (unassigned)`: the file is in neither list of design §4.3, so its owner is not named yet;
  * - `traced: <process>, <file>:<line>`: the function runs only in the recorder process (a traced fact, never a guess);
  * - `reason: ...`: a per-tick repeat or another reason written out.
@@ -22,8 +22,12 @@ class SetupTagLineGuardTest {
 
     companion object {
         val MESSAGE_FORM = Regex("""\.message\b|\.localizedMessage\b|toString\(\)|\$\{?(e|ex|t|error|msg)\}?(?![A-Za-z0-9_.(])""")
-        /** The seeded number of rows: 261 (F0b) + the 27 of RecorderServerLauncher and 1 of RecorderBackend that the first scanner missed + 5 unresolved-tag calls (F0b r2) + 2 RecorderBinderProvider literal lines of G13-A - the 7 lines G13-A replaced with refuse() (owner decision after the rebase). Only ever lowered, by SJ1 and SJ2. SJ1 (BabApps #484) took it to 116: 108 rows of SJ2, 5 of other tag-parameter callers, and 3 reasoned rows of SJ1 whose String comes from another batch's seam. */
-        const val CEILING = 114
+        /**
+         * The exact number of rows left after SJ2 (BabApps #484): the seeded 261 (F0b) fell by SJ1 and by SJ2's 103 sites, leaving 11 - 5 of
+         * PrivilegedGrants (traced: the recorder process only), 5 callers' tag-parameter helpers (DeleteLog, BoundedProcess, OptionalPart) and
+         * 1 AdbShell String form that R3 still builds from. Only ever lowered.
+         */
+        const val CEILING = 10
 
         private val REASON = Regex("""^(?:not moved yet \((?:SJ1|SJ2|unassigned)\)|traced: \S.* \S+\.kt:\d+|reason: \S.*)$""")
     }
@@ -179,6 +183,12 @@ class SetupTagLineGuardTest {
         assertTrue("the file grew past its ceiling", rows().size <= CEILING)
     }
 
+    /** SJ2 (BabApps #484): no line waits to move any more; a row left is traced to its process or carries a written reason. */
+    @Test
+    fun noRowIsLeftAsNotMovedYet() {
+        assertEquals(emptyList<List<String>>(), rows().filter { it.size >= 4 && it[3].startsWith("not moved yet") })
+    }
+
     @Test
     fun theScannerFindsASetupTagCallAndNothingElse() {
         val tags = setOf("CV:AdbShell", "CV:Grants")
@@ -234,7 +244,7 @@ class SetupTagLineGuardTest {
     @Test
     fun theLauncherLinesAreRowsAndNoRowHidesAnUnresolvedTag() {
         val rows = rows()
-        assertEquals("RecorderServerLauncher's 27 lines under CV:RecorderLauncher are rows (SJ2)", 27, rows.count { it[0] == "server/RecorderServerLauncher.kt" })
+        assertEquals("RecorderServerLauncher's lines under CV:RecorderLauncher all moved to SetupLog (SJ2): no row is left", 0, rows.count { it[0] == "server/RecorderServerLauncher.kt" })
         assertTrue(rows.filter { it[2].startsWith("<unresolved tag: ") }.all { it[3].startsWith("reason: ") })
     }
 

@@ -86,7 +86,7 @@ class WdAttributionWiringTest {
         every { recorder.asBinder().isBinderAlive } returns true
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { wdDump }
         every { recorder.wdEvidence(any()) } answers { onProbe(); wire }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         RecorderConnection.onBinderReceived(recorder)
         AdbShell.userOffPending.clear()
         JoinToggleMarker(app).clear()
@@ -101,7 +101,7 @@ class WdAttributionWiringTest {
     @After
     fun tearDown() {
         WdAsking.poster = originalPoster
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         ShutdownWindow.close(app)
         AdbShell.userOffPending.clear()
@@ -335,7 +335,7 @@ class WdAttributionWiringTest {
     fun `an unreadable change drops the ledger's value and its ownership`() {
         ledger.recordChange(1, WdActor.OURS, "ours")
         val s = service()
-        RecorderConnection.forceClear("nothing can read the switch now") // the fault redacts the app's read, so it is unknown
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R) // the fault redacts the app's read, so it is unknown
         handle(s)
         assertEquals(WdActor.UNKNOWN, ledger.onOwner)
         assertNull(ledger.lastKnownValueThisBoot())
@@ -360,7 +360,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `an off nothing could look at is held, and the recorder that comes up later settles it without a tap`() {
-        RecorderConnection.forceClear("no recorder when the switch went off")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false) // a truthful read needs no recorder
         val s = service()
         handle(s)
@@ -376,7 +376,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `the look back is dropped when the switch changed again meanwhile, and records nothing over the newer value`() {
-        RecorderConnection.forceClear("no recorder when the switch went off")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service()
         handle(s)
@@ -476,7 +476,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `the look back never settles on a third-party fact, with no focus to show the user was away`() {
-        RecorderConnection.forceClear("no recorder when the switch went off")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service()
         handle(s); settle(s)
@@ -489,7 +489,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `the look back leaves an answer the user gave while it was looking`() {
-        RecorderConnection.forceClear("no recorder when the switch went off")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service()
         handle(s); settle(s)
@@ -584,7 +584,7 @@ class WdAttributionWiringTest {
     @Test
     fun `an on with no recorder to look still ends the question, as decided`() {
         ledger.setWish(UserWdWish.ASKING, "an unknown off")
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
         val s = service()
@@ -594,7 +594,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `the reaction to our own adbd restart command is ours when the restart is on record, with nothing to look at`() {
-        RecorderConnection.forceClear("no recorder right after our own restart")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         OwnAdbTraffic.noteCommand("tcpip:5555")
         val s = service()
@@ -606,7 +606,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `an off with no restart command of ours on record is asked about, whatever else reacted`() {
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service()
         handle(s); settle(s)
@@ -629,7 +629,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `an off within the window after OUR on, with nothing to look at, is Android's revert`() {
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         ledger.recordChange(1, WdActor.OURS, "our own on")
         val s = service()
@@ -641,7 +641,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `an off within the window after an on that was not ours is asked about`() {
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         ledger.recordChange(1, WdActor.USER, "the user's on")
         val s = service()
@@ -676,7 +676,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `our on was seen and the user switched it off 5 s later with no recorder, it is asked about and never re-enabled`() {
-        RecorderConnection.forceClear("no recorder yet: WD is the only transport")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service()
         ourOnSeenAt(s, msAgo = 5_000)
@@ -691,7 +691,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `an off inside the revert window after our on that was seen is still Android's refusal`() {
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service()
         ourOnSeenAt(s, msAgo = 1_000)
@@ -702,7 +702,7 @@ class WdAttributionWiringTest {
 
     @Test
     fun `an off after our on that the observer never saw is Android's refusal`() {
-        RecorderConnection.forceClear("no recorder")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(app, false)
         val s = service() // the observer has seen nothing yet
         ledger.recordChange(1, WdActor.OURS, "our own on")

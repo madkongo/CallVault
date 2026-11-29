@@ -9,7 +9,6 @@
 
 package com.baba.callvault.server
 
-import com.baba.callvault.utils.safelog.FailureText
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -22,8 +21,11 @@ import com.baba.callvault.services.recording.WifiJoinEvents
 import com.baba.callvault.services.recording.WifiJoinWatch
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.services.recording.handoff.TrackAProbe
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.templates.SwitchLines
 
 /**
@@ -51,7 +53,7 @@ import com.baba.callvault.utils.safelog.templates.SwitchLines
 class RecorderBinderProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
-        AppLogger.i(TAG, "RecorderBinderProvider onCreate (pid=${Process.myPid()} uid=${Process.myUid()})")
+        SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_ON_CREATE, Arg.pid(Process.myPid()), Arg.uid(Process.myUid())))
         RecorderConnection.onSuccessorGone = {
             context?.let {
                 com.baba.callvault.system.diagnostics.CallEndLog.record(it, SafeLine.of(SwitchLines.SW_MH_DIED_SOON))
@@ -70,7 +72,7 @@ class RecorderBinderProvider : ContentProvider() {
         // included. The method string is the caller's own text and is never written anywhere.
         val callingUid = Binder.getCallingUid()
         if (!RecorderCallerPolicy.isTrusted(callingUid)) return refuse(callingUid, method)
-        if (extras == null) { AppLogger.w(TAG, "Provider.call ignored (null extras)"); return Bundle() }
+        if (extras == null) { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NULL_EXTRAS)); return Bundle() }
         when (method) {
             METHOD_SEND_BINDER -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendBinder(extras)) }
             // Sweep M4: the reply says whether the app took the capture, so the recorder lets go of one nobody drains.
@@ -86,7 +88,7 @@ class RecorderBinderProvider : ContentProvider() {
                     else -> TrackAProbe.run()
                 }
             }
-            else -> AppLogger.w(TAG, "Provider.call ignored an unknown method")
+            else -> SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_UNKNOWN_METHOD))
         }
         return Bundle()
     }
@@ -122,7 +124,7 @@ class RecorderBinderProvider : ContentProvider() {
         val sampleRate = extras.getInt(EXTRA_SAMPLE_RATE, 16000)
         val channels = extras.getInt(EXTRA_CHANNELS, 1)
         if (binder == null) {
-            AppLogger.e(TAG, "sendHandoff: IAudioRecord binder null")
+            SetupLog.e(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOFF_NULL_BINDER))
             runCatching { cblk?.close() }
             return false
         }
@@ -160,7 +162,7 @@ class RecorderBinderProvider : ContentProvider() {
         val container = extras.getParcelable<BinderContainer>(EXTRA_BINDER)
         val binder: IBinder? = container?.binder
         if (binder == null) {
-            AppLogger.e(TAG, "sendBinder: BinderContainer or its IBinder was null (classloader/SELinux?)")
+            SetupLog.e(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_BINDER_NULL))
             return false
         }
 
@@ -168,9 +170,9 @@ class RecorderBinderProvider : ContentProvider() {
         // that arrives in Shizuku mode is a launch that was still running when the user switched: it must neither become
         // the recorder nor stay up to clear the Shizuku one (C107). A failed read of the mode keeps the old behaviour.
         if (!isForCurrentMode()) {
-            AppLogger.w(TAG, "sendBinder: a standalone daemon arrived while in Shizuku mode; refusing it and telling it to exit")
+            SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_STANDALONE_IN_SHIZUKU))
             runCatching { IRecorderService.Stub.asInterface(binder).destroy() }
-                .onFailure { AppLogger.w(TAG, "Could not stop the refused daemon: ${FailureText.describe(it)}") }
+                .onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_REFUSED_STOP_FAILED, Arg.failure(it))) }
             return false
         }
 
@@ -193,7 +195,7 @@ class RecorderBinderProvider : ContentProvider() {
             arm = { RecorderConnection.onBinderReceived(service) },
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
-                AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused (${why.word.text}); telling it to exit")
+                SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
                 val refused: SafeLine = SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))
                 context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, refused) }
                 runCatching { service.destroy() }
@@ -205,15 +207,15 @@ class RecorderBinderProvider : ContentProvider() {
             val arrived: SafeLine = SafeLine.of(SwitchLines.SW_MH_ARRIVED)
             context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, arrived) }
         }
-        AppLogger.i(
-            TAG,
-            "received daemon binder uid=${Process.myUid()} pid=${Process.myPid()} alive=${binder.pingBinder()} verdict=$verdict"
+        SetupLog.i(
+            SetupTag.RECORDER_CONN,
+            SafeLine.of(SetupLines.BP_RECEIVED, Arg.uid(Process.myUid()), Arg.pid(Process.myPid()), Arg.flag(binder.pingBinder()), Arg.code(verdict)),
         )
 
         // Clear the holder if the daemon dies so callers see a dead channel instead of an exception.
         runCatching {
             binder.linkToDeath(RecorderConnection.deathRecipient, 0)
-        }.onFailure { AppLogger.w(TAG, "linkToDeath failed (binder may already be dead): ${FailureText.describe(it)}") }
+        }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_LINK_FAILED, Arg.failure(it))) }
         return true
     }
 
@@ -239,9 +241,9 @@ class RecorderBinderProvider : ContentProvider() {
             installedApkPath = ctx.applicationInfo.sourceDir,
         )
         if (verdict == DaemonReuse.Verdict.ACCEPT) {
-            AppLogger.i(TAG, "A running recorder (apk=$hostApk) handed over its binder at app start; reusing it, no ADB launch")
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOVER_REUSED, ApkKindWord.of(hostApk, ctx.applicationInfo.sourceDir)))
         } else {
-            AppLogger.i(TAG, "A running recorder handed over its binder at app start; not taking it: $verdict (its apk=$hostApk)")
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_HANDOVER_REFUSED, Arg.code(verdict), ApkKindWord.of(hostApk, ctx.applicationInfo.sourceDir)))
             // A refusal that does not pass with time withdraws the spare (see SpareMemory). Not ALREADY_HELD (we hold it) and
             // not STALE_APK: an old daemon finishes the call it is recording (owner decision), it is replaced after.
             if (SpareMemory.refusalWithdrawsSpare(verdict)) SpareMemory.shared.noteRejected()
@@ -273,8 +275,6 @@ class RecorderBinderProvider : ContentProvider() {
     ): Int = 0
 
     companion object {
-        private const val TAG = "CV:RecorderConn"
-
         /** Provider authority registered in the manifest; the daemon resolves "<authority>". */
         const val AUTHORITY = "com.baba.callvault.recorder"
 

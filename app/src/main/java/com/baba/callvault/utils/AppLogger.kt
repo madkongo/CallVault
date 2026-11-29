@@ -751,9 +751,9 @@ object AppLogger {
     }
 
     /**
-     * A line that is debug-only: redacted when redaction is on, written to logcat under its own tag and to the debug log like
-     * [i] does, but NOT fed to the setup journal (BabApps #484 F0c, design W3-G12B2 §4.2). [SetupLog] uses it, because it
-     * writes the journal itself from the typed line. [level] is `V`, `D`, `I`, `W` or `E`.
+     * What [SetupLog] writes to logcat and the debug log: redacted when redaction is on, written under its own tag like [i] does.
+     * The setup journal is not fed from here (BabApps #484 SJ2 removed the feed, design W3-G12B2 §4.2): [SetupLog] writes it itself
+     * from the typed line. [level] is `V`, `D`, `I`, `W` or `E`.
      */
     internal fun debugOnly(level: Char, tag: String, message: String, t: Throwable? = null) {
         val finalMessage = if (isRedactionEnabled) redact(message) else message
@@ -764,7 +764,7 @@ object AppLogger {
             'E' -> if (t != null) Log.e(tag, finalMessage, t) else Log.e(tag, finalMessage)
             else -> if (t != null) Log.i(tag, finalMessage, t) else Log.i(tag, finalMessage)
         }
-        logInternal(level.toString(), tag, finalMessage, t, feedJournal = false)
+        logInternal(level.toString(), tag, finalMessage, t)
     }
 
     /** Logs an Info level message and optionally its throwable trace. */
@@ -801,20 +801,15 @@ object AppLogger {
      *
      * **WARNING**: YOU MUST ENSURE THE MESSAGE IS [redact] BEFORE CALLING THIS METHOD TO TRY TO AVOID LEAKING SENSITIVE DATA INTO THE LOG FILE.
      */
-    private fun logInternal(level: String, tag: String, message: String, t: Throwable?, feedJournal: Boolean = true) {
+    private fun logInternal(level: String, tag: String, message: String, t: Throwable?) {
         // Two consumers with different gates. The file is the app's and follows the user's preference.
         // The ring is the daemon's, where there is no preference to read — `prefs` is null there, so
         // without this every daemon line would be dropped right here and the export would stay blind
         // to the process that actually owns the microphone.
         val toFile = prefs?.isLoggingEnabled() == true
-        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-
-        // The setup journal is written whether or not logging is on, so it is fed before the gate
-        // below — which is the whole point of it. It takes only the tags SetupJournalPolicy names,
-        // and the message reaching here is already redacted.
-        if (feedJournal) SetupJournal.record(tag, "$time [$level] $tag: $message")
 
         if (!toFile && !ringEnabled) return
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
 
         // The trace is redacted HERE, not by the callers. They redact only their own message and hand
         // the raw throwable down, so until this line an exception message quoting a recording URI or a

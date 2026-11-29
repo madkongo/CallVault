@@ -50,7 +50,7 @@ class RecorderBringUpGuardsTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         mockkObject(AdbShell)
         mockkObject(ShizukuBackend)
         every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
@@ -61,7 +61,7 @@ class RecorderBringUpGuardsTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 

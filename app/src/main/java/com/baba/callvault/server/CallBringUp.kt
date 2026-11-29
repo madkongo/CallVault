@@ -60,7 +60,7 @@ object CallBringUp {
         }
         // Row 2: a present but dead binder is dropped, so the launcher's "a binder is held" cannot call it live.
         val dropped = held != null && !alive && runCatching { !held.isBinderAlive }.getOrDefault(false)
-        if (dropped) RecorderConnection.forceClear("call bring-up: the held recorder binder is dead")
+        if (dropped) RecorderConnection.forceClear(DropReasons.heldDeadCall())
         val up = RecorderBackend.ensureRunning(context)
         return Result(if (up) Outcome.BROUGHT_UP else Outcome.NOT_UP, RecorderConnection.service?.asBinder(), dropped)
     }

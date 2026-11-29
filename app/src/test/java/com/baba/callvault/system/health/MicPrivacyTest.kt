@@ -30,12 +30,12 @@ class MicPrivacyTest {
     @Before
     fun setUp() {
         MicPrivacy.forgetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
     }
 
     @After
-    fun tearDown() = RecorderConnection.forceClear("test teardown")
+    fun tearDown() = RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
 
     private fun recorderSaying(dump: String?) {
         val recorder = mockk<IRecorderService>(relaxed = true)
@@ -104,7 +104,7 @@ class MicPrivacyTest {
     fun `no recorder to ask keeps the last known answer and says nothing new`() {
         recorderSaying("individual_enabled_sensor { sensor=1 is_enabled=true }")
         MicPrivacy.refresh(context, "first")
-        RecorderConnection.forceClear("recorder gone")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         assertEquals(MicPrivacy.State.BLOCKED, MicPrivacy.refresh(context, "second"))
     }
 
@@ -146,7 +146,7 @@ class MicPrivacyTest {
     fun `readNow gives null when nothing new was read, so an old answer is never passed off as fresh`() {
         recorderSaying("individual_enabled_sensor { sensor=1 is_enabled=true }")
         assertEquals(MicPrivacy.State.BLOCKED, MicPrivacy.readNow(context, "a"))
-        RecorderConnection.forceClear("gone")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         assertEquals(null, MicPrivacy.readNow(context, "b"))
         assertTrue(MicPrivacy.blockedSince(0L))
         assertFalse(MicPrivacy.blockedSince(Long.MAX_VALUE))

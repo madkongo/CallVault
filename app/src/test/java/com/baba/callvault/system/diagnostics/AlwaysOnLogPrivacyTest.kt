@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.storeRawForTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,7 +71,7 @@ class AlwaysOnLogPrivacyTest {
         File(context.filesDir, "setup-journal.log").delete()
         SetupJournal.init(context)
         SetupJournal.clear()
-        SetupJournal.record("CV:SetupReport", "2026-11-26 10:12:34.123 [I] CV:SetupReport: $line")
+        SetupJournal.storeRawForTest("CV:SetupReport", "2026-11-26 10:12:34.123 [I] CV:SetupReport: $line")
         assertClean("SetupJournal", SetupJournal.readForReport())
     }
 

@@ -36,10 +36,10 @@ class WdQuestionTextTest {
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         context.getSharedPreferences("cv_health_alerts", Context.MODE_PRIVATE).edit().clear().commit()
         nm.cancelAll()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
-    @After fun tearDown() { RecorderConnection.forceClear("test teardown") }
+    @After fun tearDown() { RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R) }
 
     private fun text(): String {
         val n: Notification = shadowOf(nm).getNotification(4736)!!

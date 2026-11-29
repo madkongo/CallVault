@@ -40,7 +40,7 @@ class LaunchStoppedByCallTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         LaunchProgress.stamp("test setup") // process-wide: no step left over from another test
         mockkObject(AdbShell)
         every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
@@ -52,7 +52,7 @@ class LaunchStoppedByCallTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 

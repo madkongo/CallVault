@@ -68,7 +68,7 @@ class WifiJoinWatchTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test end")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @Test

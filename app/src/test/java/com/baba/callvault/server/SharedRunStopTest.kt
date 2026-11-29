@@ -50,7 +50,7 @@ class SharedRunStopTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         LaunchProgress.stamp("test setup")
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         mockkObject(AdbShell)
@@ -63,7 +63,7 @@ class SharedRunStopTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 

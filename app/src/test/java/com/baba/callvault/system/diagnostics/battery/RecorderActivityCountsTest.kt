@@ -8,6 +8,12 @@
 
 package com.baba.callvault.system.diagnostics.battery
 
+import com.baba.callvault.system.diagnostics.RecorderLogMarkers
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SwitchLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -57,7 +63,15 @@ class RecorderActivityCountsTest {
         // Shared constants, so rewording a log line cannot silently zero these counts.
         val launcher = java.io.File("src/main/java/com/baba/callvault/server/RecorderServerLauncher.kt").readText()
         val keepAlive = java.io.File("src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt").readText()
-        assertTrue(launcher.contains("RecorderLogMarkers.LAUNCH"))
+        // BabApps #484 SJ2: the launcher's line is a typed template now, so the marker is held to the template's text and the tag to the setup tag,
+        // and the line the launcher writes (rendered, under its tag) is counted.
+        assertTrue(launcher.contains("SetupLines.LA_LAUNCH_ATTEMPT"))
+        assertTrue(SetupLines.LA_LAUNCH_ATTEMPT.text.contains(RecorderLogMarkers.LAUNCH))
+        assertEquals(RecorderLogMarkers.LAUNCHER_TAG, SetupTag.RECORDER_LAUNCHER.tag)
+        val written = "2026-11-20 08:00:01.000 [I] ${SetupTag.RECORDER_LAUNCHER.tag}: " +
+            SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(1), Arg.line(SafeLine.of(SwitchLines.SW_PS_APK_INSTALLED))).render()
+        assertEquals("2026-11-20 08:00:01.000 [I] CV:RecorderLauncher: Attempt 1: launching recorder daemon. apk=installed", written)
+        assertEquals(1, RecorderActivityCounts.count(listOf(written), null).launchAttempts)
         assertEquals(2, Regex("RecorderLogMarkers\\.RELAUNCH\\b").findAll(keepAlive).count())
         assertTrue(keepAlive.contains("RecorderLogMarkers.ADB_REBUILD"))
     }

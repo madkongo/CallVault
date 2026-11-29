@@ -46,7 +46,7 @@ class RecorderBinderProviderModeTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         daemon = mockk(relaxed = true)
         every { daemon.queryLocalInterface(any()) } returns daemon
         every { daemon.pingBinder() } returns true
@@ -55,7 +55,7 @@ class RecorderBinderProviderModeTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 

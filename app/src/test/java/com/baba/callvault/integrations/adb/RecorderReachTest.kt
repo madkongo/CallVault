@@ -32,13 +32,13 @@ class RecorderReachTest {
 
     @Before fun setUp() {
         BoundedCall.forgetForTest()
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @After fun tearDown() {
         release.countDown()
         RecorderReach.pinger = original
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
     }
 

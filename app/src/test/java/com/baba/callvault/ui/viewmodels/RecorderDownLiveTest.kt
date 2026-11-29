@@ -62,7 +62,7 @@ class RecorderDownLiveTest {
         shadowOf(nm).setNotificationsEnabled(true)
         nm.cancelAll()
         RecorderDownState.resetForTest()
-        RecorderConnection.forceClear("test start")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
@@ -71,7 +71,7 @@ class RecorderDownLiveTest {
     @After
     fun tearDown() {
         RecorderDownState.resetForTest()
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
     }
 
     @Test

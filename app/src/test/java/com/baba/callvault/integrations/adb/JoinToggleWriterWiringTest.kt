@@ -80,13 +80,13 @@ class JoinToggleWriterWiringTest {
             if (recorderAnswer == "ok" && recorderWriteLands) Settings.Global.putInt(cr, firstArg<String>(), secondArg<String>().toInt())
             recorderAnswer
         }
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(TelephonyManager.CALL_STATE_IDLE)
     }
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AdbSettingsFault.set(context, false)
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         JoinToggleMarker(context).clear()

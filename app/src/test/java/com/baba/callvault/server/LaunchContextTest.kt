@@ -53,7 +53,7 @@ class LaunchContextTest {
 
     @Before
     fun setUp() {
-        RecorderConnection.forceClear("test setup")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         mockkObject(AdbShell)
         every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
@@ -62,7 +62,7 @@ class LaunchContextTest {
 
     @After
     fun tearDown() {
-        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         unmockkAll()
     }
 
