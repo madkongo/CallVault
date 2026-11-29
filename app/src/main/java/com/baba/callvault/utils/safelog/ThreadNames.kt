@@ -133,6 +133,7 @@ internal object ThreadNames {
         "cv-wd-action",
         "cv-wd-answer",
         "cv-wd-evidence",
+        "cv-wd-focus",
         "cv-wd-latch-init",
         "cv-wd-ledger-init",
         "cv-wd-read",

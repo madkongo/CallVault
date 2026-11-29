@@ -201,10 +201,6 @@ object WdDaemonRecords {
         thirdParty = Probe.UNAVAILABLE,
         userSurface = when {
             r.focus == "asleep" -> Probe.NO
-            // Decided by the recorder itself (BabApps #484 A2, §3.2): a failed query is UNAVAILABLE, never NO.
-            r.focus == WdWatchRecord.FOCUS_DEVSETTINGS -> Probe.YES
-            r.focus == WdWatchRecord.FOCUS_OTHER -> Probe.NO
-            r.focus == WdWatchRecord.FOCUS_UNKNOWN -> Probe.UNAVAILABLE
             r.focus == "shade" || r.focus in settingsHashes -> Probe.YES
             r.focus == "locked" || r.focus == "na" -> Probe.UNAVAILABLE
             r.focus.startsWith("pkg:") && settingsHashes.isEmpty() -> Probe.UNAVAILABLE

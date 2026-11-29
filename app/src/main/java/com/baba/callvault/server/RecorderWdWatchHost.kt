@@ -28,6 +28,9 @@ internal object RecorderWdWatchHost {
     private const val OWN_WRITE_MS = 10_000L
     private const val APP_CALLED_MS = 120_000L
     const val READ_CAP_MS = 1_000L
+
+    /** The hard time limit of the log-only focus query (A2 round 2): past it the word is "not told", the record is already written. */
+    const val FOCUS_CAP_MS = 50L
     const val SPAWN_FALLBACKS_PER_DAY = 50
 
     private val external = File("/sdcard/Android/data/${BuildConfig.APPLICATION_ID}/files")
@@ -43,7 +46,7 @@ internal object RecorderWdWatchHost {
     @Synchronized fun start() {
         if (watch != null) return
         val thread = HandlerThread("cv-wd-watch").apply { start() }
-        val w = RecorderWdWatch(Phone(Handler(thread.looper)), WdWatchLog(listOf(own, external))) { AppLogger.i(TAG, it) }
+        val w = RecorderWdWatch(Phone(Handler(thread.looper)), WdWatchLog(listOf(own, external)), say = { AppLogger.i(TAG, it.render()) }, sink = { AppLogger.i(TAG, it) })
         watch = w
         runCatching { w.start() }.onFailure { AppLogger.w(TAG, "the Wireless debugging watch could not start: ${it.javaClass.simpleName}") }
     }
@@ -54,6 +57,7 @@ internal object RecorderWdWatchHost {
     private class Phone(private val handler: Handler) : WdWatchPhone {
         private val settings = InProcessSettings()
         private val reader = BoundedReader(READ_CAP_MS)
+        private val focusReader = BoundedReader(FOCUS_CAP_MS, name = "cv-wd-focus")
         @Volatile private var bootKnown: Int? = null
         private val allowance = SpawnAllowance(SPAWN_FALLBACKS_PER_DAY)
         private var fallbackSaid = false
@@ -85,11 +89,25 @@ internal object RecorderWdWatchHost {
         override fun wallMs(): Long = System.currentTimeMillis()
         override fun elapsedMs(): Long = SystemClock.elapsedRealtime()
 
+        /** The package in front at the last change, kept only for [describeFocus] (never written to a record). */
+        @Volatile private var frontAtChange: String? = null
+
         override fun lookAround(atEpochMs: Long): Pair<String, String> {
             val fields = WdEvidenceProbe.collect(atEpochMs, BuildConfig.APPLICATION_ID).split(';').drop(1)
                 .mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
-            val focus = fields["focus"]?.let { if (it.startsWith("pkg:")) WdFocusToken.of(it.removePrefix("pkg:"), DevSettingsQuery.packages()) else it } ?: "na"
+            val front = fields["focus"]?.takeIf { it.startsWith("pkg:") }?.removePrefix("pkg:")
+            frontAtChange = front
+            // The record's focus is what it was before A2: the hash. The in-process query below never touches it.
+            val focus = fields["focus"]?.let { if (front != null) WdFocusToken.of(front) else it } ?: "na"
             return focus to (fields["adbmgr"] ?: "na")
+        }
+
+        /** After the record is written, on the watch's thread but bounded to [FOCUS_CAP_MS]: a slow package manager costs the log a word, never a record. */
+        override fun describeFocus(): FocusReport? {
+            val front = frontAtChange ?: return null
+            frontAtChange = null
+            val answer = focusReader.read { DevSettingsQuery.lookup() }
+            return WdFocusToken.report(front, answer)
         }
 
         override fun appRecentlyCalled(): Boolean = (AppStartBinderSender.sinceLastClientCallMs() ?: Long.MAX_VALUE) < APP_CALLED_MS

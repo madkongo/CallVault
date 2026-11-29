@@ -43,6 +43,21 @@ internal object WdWords {
         )
     }
 
+    /** The closed word for the screen in front at a change (log only, never a record). */
+    fun focus(w: com.baba.callvault.server.FocusWord): Arg = Arg.line(SafeLine.of(when (w) {
+        com.baba.callvault.server.FocusWord.DEVSETTINGS -> WdLines.WD_FOCUS_DEVSETTINGS
+        com.baba.callvault.server.FocusWord.OTHER -> WdLines.WD_FOCUS_OTHER
+        com.baba.callvault.server.FocusWord.UNKNOWN -> WdLines.WD_FOCUS_UNKNOWN
+    }))
+
+    /** The closed word for why the focus query gave no answer. */
+    fun focusWhy(w: com.baba.callvault.server.FocusWhy): Arg = Arg.line(SafeLine.of(when (w) {
+        com.baba.callvault.server.FocusWhy.MISSING_API -> WdLines.WD_FOCUS_MISSING_API
+        com.baba.callvault.server.FocusWhy.THREW -> WdLines.WD_FOCUS_THREW
+        com.baba.callvault.server.FocusWhy.TIMEOUT -> WdLines.WD_FOCUS_TIMEOUT
+        com.baba.callvault.server.FocusWhy.NULL_ANSWER -> WdLines.WD_FOCUS_NULL_ANSWER
+    }))
+
     internal fun two(n: Int): Arg = if (n < TWO_DIGITS) Arg.line(SafeLine.of(WdLines.WD_PAD0, Arg.count(n))) else Arg.count(n)
 
     /** Whole minutes in [ms]. */

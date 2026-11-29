@@ -8,6 +8,11 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.integrations.adb.WdWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
+
 /** What one read of the switch gave. A failed read is never a value. */
 sealed class WdRead {
     data class Value(val value: Int) : WdRead()
@@ -28,6 +33,11 @@ interface WdWatchPhone {
     fun elapsedMs(): Long
     /** The focus and the system-log line around [atEpochMs]: `focus` as [WdWatchRecord.focus], `adbmgr` as [WdWatchRecord.adbmgr]. May spawn: once per CHANGE only. */
     fun lookAround(atEpochMs: Long): Pair<String, String>
+    /**
+     * The log word for the package [lookAround] saw in front at the change just recorded, or null when it saw none (a screen word). Called AFTER the CHANGE record is written,
+     * bounded by the phone: it feeds ONLY the log, never a record, so whatever it does cannot change a decision.
+     */
+    fun describeFocus(): FocusReport? = null
     /** Diagnostic only: the app called this recorder lately. The app's own watch intervals decide what it saw, not this. */
     fun appRecentlyCalled(): Boolean
     fun shutdownRequested(): Boolean
@@ -44,7 +54,12 @@ interface WdWatchPhone {
  * app's state: a rest would leave a stretch that neither the app nor the recorder watched. A heartbeat every [HEARTBEAT_MS] is appended to the bounded ring.
  * A poll merges an on-off inside its interval; coverage never claims more than "the last recorded value equals the value now".
  */
-class RecorderWdWatch(private val phone: WdWatchPhone, private val log: WdWatchLog, private val sink: (String) -> Unit = {}) {
+class RecorderWdWatch(
+    private val phone: WdWatchPhone,
+    private val log: WdWatchLog,
+    private val say: (SafeLine) -> Unit = {},
+    private val sink: (String) -> Unit = {},
+) {
 
     @Volatile var mode: String = "poll"
         private set
@@ -53,6 +68,7 @@ class RecorderWdWatch(private val phone: WdWatchPhone, private val log: WdWatchL
     private var bootAttempts = 0
     private var failures = 0
     private var breakWritten = false
+    private val focusFailuresSaid = java.util.EnumSet.noneOf(FocusWhy::class.java)
 
     /** Begins watching. START is written only once the boot count and the value are both read, so no record carries a guess. */
     fun start() {
@@ -101,10 +117,24 @@ class RecorderWdWatch(private val phone: WdWatchPhone, private val log: WdWatchL
                 val (focus, adbmgr) = runCatching { phone.lookAround(at) }.getOrDefault("na" to "na")
                 append(boot, WdWatchRecord.Kind.CHANGE, r.value, focus, adbmgr, ours = phone.ownWriteRecent(r.value))
                 last = r.value
+                sayFocus()
             }
             WdRead.Failed -> if (++failures >= FAILURES_BEFORE_BREAK) writeBreak(boot, "the switch could not be read $failures times in a row")
             WdRead.Capped -> writeBreak(boot, "the fallback read allowance for the day is used up; no read is made")
         }
+    }
+
+    /** After the record: the word for the screen in front. Never throws, never changes a record; a failure is said once per reason per process. */
+    private fun sayFocus() {
+        val report = runCatching { phone.describeFocus() }.getOrNull() ?: return
+        val why = report.why
+        if (report.word != FocusWord.UNKNOWN || why == null) {
+            runCatching { say(SafeLine.of(WdLines.WD_FOCUS_WORD, WdWords.focus(report.word))) }
+            return
+        }
+        if (!focusFailuresSaid.add(why)) return
+        val cause = report.error?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(WdLines.WD_FOCUS_NO_CLASS))
+        runCatching { say(SafeLine.of(WdLines.WD_FOCUS_UNKNOWN_WHY, WdWords.focusWhy(why), cause)) }
     }
 
     private fun writeBreak(boot: Int, why: String) {

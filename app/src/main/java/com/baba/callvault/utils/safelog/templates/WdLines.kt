@@ -100,6 +100,16 @@ enum class WdLines(override val text: String) : LogTemplate {
     WDR_WHY_VALUE_UNREADABLE("the value now cannot be read"),
     WDR_WHY_VALUE_DIFFERS("the last recorded value differs from the value now"),
     WDR_WHY_COVERED("records={} stretch={} viaFile={}"),
+    WD_FOCUS_WORD("Wireless debugging change: the screen in front was {}"),
+    WD_FOCUS_DEVSETTINGS("developer settings"),
+    WD_FOCUS_OTHER("another screen"),
+    WD_FOCUS_UNKNOWN("not told"),
+    WD_FOCUS_UNKNOWN_WHY("Wireless debugging change: which screen was in front could not be told ({}, {}); the record is unchanged"),
+    WD_FOCUS_NO_CLASS("no exception"),
+    WD_FOCUS_MISSING_API("the package manager's query is missing"),
+    WD_FOCUS_THREW("the query threw"),
+    WD_FOCUS_TIMEOUT("the query took too long"),
+    WD_FOCUS_NULL_ANSWER("the query answered nothing"),
     WD_UNLOCK_COUNT_NOT_WRITTEN("unlock revert: the re-apply count could not be written to storage"),
     ;
     override val area get() = "WD"
