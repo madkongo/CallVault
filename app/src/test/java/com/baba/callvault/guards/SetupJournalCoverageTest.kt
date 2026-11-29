@@ -55,11 +55,11 @@ class SetupJournalCoverageTest {
         )
     }
 
-    /** The argument text of every `SetupLog.[vdiwe](...)` call in [src]. */
+    /** The argument text of every `SetupLog.[vdiwe](...)` call in [src], and of AdbMdns's private `note(...)` helper, which writes through SetupLog. */
     fun setupLogCalls(src: String): List<String> {
         val cl = GuardKit.clean(src)
         val out = ArrayList<String>()
-        for (m in Regex("""\bSetupLog\s*\.\s*[vdiwe]\s*\(""").findAll(cl.masked)) {
+        for (m in Regex("""\b(?:SetupLog\s*\.\s*[vdiwe]|note)\s*\(""").findAll(cl.masked)) {
             val open = m.range.last
             val close = GuardKit.matching(cl.masked, open)
             if (close > open) out += cl.code.substring(open + 1, close)
