@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
  * [DurationBackfillWorker], in transactions of [BATCH_SIZE]. Each probe is a SAF descriptor open plus a MediaExtractor, so an unbounded
  * pass after a seed of thousands of rows held the whole list back.
  *
- * **One selection rule.** Both paths take the call-log length from [CallLogLength.forRow] (G11-B's carrier-only rule goes THERE)
+ * **One selection rule.** Both paths take the call-log length from [CallLogLength.forRow] (the carrier-only rule is THERE)
  * and decide a probe with [needsProbe] on it: no stored length, no call-log length, and a device copy (a Drive copy would be a network
  * read). The precedence is unchanged: the stored length first, then the call log's ([RecordingsRepository.preferredKnownSeconds]).
  */
@@ -131,7 +131,7 @@ internal object DurationBackfill {
         val rows = RecordingCatalog.allOrNull(context) ?: return Outcome.UNKNOWN
         val merged = com.baba.callvault.utils.runCatchingSuspend { db.mergePartDao().allMergedNames().toSet() }.getOrNull() ?: return Outcome.UNKNOWN
         val startedAt = rows.associate { it.displayName to RecordingsRepository.parseName(it.displayName).startedAtMillis }
-        val callLog = CallLogLength.read(context, startedAt.values.filterNotNull())
+        val callLog = CallLogLength.read(context, CallLogLength.startsToAsk(startedAt.toList()))
         val todo = rowsToFill(rows) { row -> CallLogLength.forRow(row.displayName, startedAt[row.displayName], callLog, merged) }
         if (todo.isEmpty()) return Outcome.DONE
         val outcome = fill(

@@ -214,7 +214,7 @@ object RecordingsRepository {
             // How long each call lasted, from the system call log — one query for the whole list. It
             // cannot account for every recording: an **app call is never in the call log at all**, and
             // neither is one older than the log keeps.
-            val callLog = CallLogLength.read(context, items.mapNotNull { it.startedAtMillis })
+            val callLog = CallLogLength.read(context, CallLogLength.startsToAsk(items.map { it.displayName to it.startedAtMillis }))
             // A merged recording keeps the timestamp of the call it began with, so the system call
             // log answers for that ONE call — 5 minutes for a conversation that is now twenty-five.
             // The log cannot know about merging, so for these the stored length is the only truth.
@@ -230,7 +230,7 @@ object RecordingsRepository {
 
             items.map { item ->
                 val logged = item.startedAtMillis?.let { callLog[it] }
-                // The one call-log rule, shared with the backfill (G11-B's carrier-only rule goes there).
+                // The one call-log rule, shared with the backfill (carrier calls only, N2-086).
                 val fromCallLog = CallLogLength.forRow(item.displayName, item.startedAtMillis, callLog, mergedNames)
                 // Fall back to the recording's own container duration. It is not a guess: it is the
                 // length of the audio actually captured, which is the more direct answer for a list of
@@ -257,7 +257,7 @@ object RecordingsRepository {
                     // The recording's own stored length (a rescue, an import, a merge, an earlier probe) wins: the call
                     // log knows only the call it logged, not a file that holds more or less (review N9).
                     known != null -> known
-                    // The one selection rule, shared with the backfill (G11-B's hook): only a device copy is read.
+                    // The one selection rule, shared with the backfill: only a device copy is read.
                     localUri == null || !DurationBackfill.needsProbe(item.durationSeconds, fromCallLog, hasLocalCopy = true) -> null
                     // A file whose length could not be read is not opened again on every pass (R46): it is
                     // marked by size and modified time and tried again when either changes or after a wait.
