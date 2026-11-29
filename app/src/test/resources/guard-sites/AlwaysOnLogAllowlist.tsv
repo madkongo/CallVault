@@ -122,6 +122,7 @@ services/recording/VoipRecordingCoordinator.kt	action.pkg
 services/recording/VoipRecordingCoordinator.kt	action.pkg
 services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	outName
+services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
 services/recording/WdChangeHandler.kt	"${l.text}; evidence ${WdEvidence.describe(evidence)}"
 services/recording/WdChangeHandler.kt	"Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown"
