@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -26,7 +27,6 @@ import com.baba.callvault.system.storage.FolderOverlap
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 
 /**
@@ -179,8 +179,7 @@ object SidecarMarks {
         }
         commitSettle(context, key, before, found.filter { TranscriptSidecar.isSidecarName(it) }.toSet())
     }.getOrElse {
-        val failureClass = it.javaClass.simpleName
-        CallEndLog.record(context, "text sidecar marks: check failed ($failureClass)")
+        CallEndLog.record(context, SafeLine.of(SystemLines.SM_CHECK_FAILED, Arg.cls(it)))
         false
     }
 
@@ -212,7 +211,7 @@ object SidecarMarks {
     fun scheduleIfOwed(context: Context) {
         val owed = skippedNames(context).size
         if (owed == 0) return
-        CallEndLog.record(context, "text sidecar marks: $owed to-do(s) pending at start; check queued")
+        CallEndLog.record(context, SafeLine.of(SystemLines.SM_PENDING, Arg.count(owed)))
         enqueueCheck(context, ExistingWorkPolicy.KEEP)
     }
 
@@ -240,8 +239,7 @@ object SidecarMarks {
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build(),
             )
         }.onFailure {
-            val failureClass = it.javaClass.simpleName
-            CallEndLog.record(context, "text sidecar marks: check not queued ($failureClass); the next app start queues it again")
+            CallEndLog.record(context, SafeLine.of(SystemLines.SM_NOT_QUEUED, Arg.cls(it)))
         }
     }
 
@@ -263,7 +261,7 @@ object SidecarMarks {
 class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
-        if (!SidecarMarks.isSettled(context) && !SidecarMarks.settle(context)) return retry("folders unread")
+        if (!SidecarMarks.isSettled(context) && !SidecarMarks.settle(context)) return retry(SystemLines.SM_W_FOLDERS_UNREAD)
         repeat(MAX_PASSES) {
             val todo = SidecarMarks.skipped(context)
             if (todo.isEmpty()) return Result.success()
@@ -281,15 +279,14 @@ class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : Coroutine
                     else -> if (!SidecarMarks.clearSkipIf(context, name, stamp)) left++ // a newer skip arrived: run it again
                 }
             }
-            if (left > 0 && !SidecarMarks.isSettled(context)) return retry("folders changed during the run")
+            if (left > 0 && !SidecarMarks.isSettled(context)) return retry(SystemLines.SM_W_FOLDERS_CHANGED)
         }
-        return if (SidecarMarks.skippedNames(context).isEmpty()) Result.success() else retry("to-dos left")
+        return if (SidecarMarks.skippedNames(context).isEmpty()) Result.success() else retry(SystemLines.SM_W_TODOS_LEFT)
     }
 
-    @LegacyAlwaysOnLine
-    private fun retry(why: String): Result {
+    private fun retry(why: SystemLines): Result {
         val left = SidecarMarks.skippedNames(applicationContext).size
-        CallEndLog.record(applicationContext, "text sidecar marks: check retries ($why); $left to-do(s) kept")
+        CallEndLog.record(applicationContext, SafeLine.of(SystemLines.SM_RETRIES, Arg.line(SafeLine.of(why)), Arg.count(left)))
         return Result.retry()
     }
 

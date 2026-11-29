@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -155,7 +156,7 @@ object MetadataSidecar {
                     // A file is there but cannot be read now (or is from a newer schema): it is NOT overwritten. The call is marked dirty,
                     // so the writer revisits it, and one counts-only line says so.
                     UserDataStore.markDirty(context, audioName)
-                    DriveCopyJournal.record(context, "details file: an existing sidecar could not be read; it was kept and the call is queued to be revisited")
+                    DriveCopyJournal.record(context, SafeLine.of(SystemLines.MD_SIDECAR_UNREADABLE))
                     AppLogger.w(TAG, "Kept the existing details file of '$audioName': it could not be read.")
                 }
                 WriteResult.FAILED -> error("could not write $name")

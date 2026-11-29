@@ -111,7 +111,9 @@ class UserStopNoticeTwoUpdatesTest {
         }
 
         assertEquals(1, notifications.size)
-        assertEquals(listOf("stop notice: unrecognised stop reason \"oem cleaner <n>\""), skeletonLines())
+        // BabApps #484 D2: foreign text goes through the typed skeleton (known framework words only), never raw.
+        assertEquals(1, skeletonLines().size)
+        assertTrue(skeletonLines().single(), skeletonLines().single().startsWith("stop notice: unrecognised stop reason \"") && !skeletonLines().single().contains("4711"))
         assertEquals("the line was there when the stop was marked announced", listOf(true), lineBeforeMark)
         assertEquals(at, AppPreferences(context).getStopNoticeNotifiedAt())
     }

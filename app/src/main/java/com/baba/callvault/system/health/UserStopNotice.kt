@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.health
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
@@ -54,8 +55,7 @@ object UserStopNotice {
             // A stop text we do not know is announced as before, and its shape logged so the next fix can name it
             // (BabApps #447, DESIGN-CHECKLIST Q27). Marked announced only after the line: a crash repeats the line.
             if (AppStopHistory.classify(stop) == AppStopHistory.ExitClass.UNKNOWN_STOP) {
-                val skeleton = AppStopHistory.stopReasonSkeleton(stop.description.orEmpty())
-                CallEndLog.record(context, "stop notice: unrecognised stop reason \"$skeleton\"")
+                CallEndLog.record(context, SafeLine.of(SystemLines.STOP_NOTICE_UNRECOGNISED, Arg.skeleton(AppStopHistory.stopReasonText(stop.description.orEmpty()))))
             }
             prefs.setStopNoticeNotifiedAt(stop.atMillis)
             AppLogger.i(TAG, "The app was stopped by the user at ${stop.atMillis} (\"${stop.description}\"); telling the user")

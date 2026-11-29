@@ -97,7 +97,9 @@ class MicPrivacyTest {
         recorderSaying("SensorPrivacyService weird new format { mic_blocked }")
         assertEquals(MicPrivacy.State.UNKNOWN, MicPrivacy.refresh(context, "test"))
         assertFalse(MicPrivacy.isBlocked())
-        assertTrue(events(), events().contains("Microphone access toggle: unreadable") && events().contains("weird new format"))
+        // BabApps #484 D2: the shell's answer is foreign text, so the line carries a skeleton of it (known words only), never the raw text.
+        assertTrue(events(), events().contains("Microphone access toggle: unreadable (another reason), the shell said: "))
+        assertFalse(events(), events().contains("weird new format"))
     }
 
     @Test

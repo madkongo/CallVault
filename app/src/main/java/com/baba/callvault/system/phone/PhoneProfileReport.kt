@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.phone
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
@@ -56,12 +57,13 @@ object PhoneProfileReport {
             .getOrElse { listOf("--- Phone profile ---", "unavailable: ${it.javaClass.simpleName}") }
 
     /** What to write to the always-on log: nothing when [oldHash] equals the profile's. Pure. */
-    fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile, salt: String): List<String> {
+    fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile): List<SafeLine> {
         val activeNow = PhoneRules.evaluate(profile).map { it.id }.toSet()
         return buildList {
-            if (oldHash != profile.hash()) add("profile: ${SaltedKey.render(profile.hash(), salt)} ${profile.logLine()}")
-            (activeNow - oldActive).sorted().forEach { add("rule: $it on") }
-            (oldActive - activeNow).sorted().forEach { add("rule: $it off") }
+            if (oldHash != profile.hash()) add(SafeLine.of(SystemLines.PROFILE_CHANGED, Arg.key(profile.hash()), Arg.line(profile.safeLine())))
+            // The rule ids stay in the report's "Active phone rules" section; the always-on line says how many changed.
+            (activeNow - oldActive).takeIf { it.isNotEmpty() }?.let { add(SafeLine.of(SystemLines.RULES_ON, Arg.count(it.size))) }
+            (oldActive - activeNow).takeIf { it.isNotEmpty() }?.let { add(SafeLine.of(SystemLines.RULES_OFF, Arg.count(it.size))) }
         }
     }
 
@@ -71,7 +73,7 @@ object PhoneProfileReport {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val profile = PhoneProfileReader.read(context)
             val oldActive = prefs.getStringSet(KEY_ACTIVE, emptySet()).orEmpty()
-            val lines = changeLines(prefs.getString(KEY_HASH, null), oldActive, profile, AppLogger.logSaltOf(context))
+            val lines = changeLines(prefs.getString(KEY_HASH, null), oldActive, profile)
             lines.forEach { UsbDebuggingEvents.record(context, it) }
             if (lines.isNotEmpty()) {
                 prefs.edit()
@@ -81,7 +83,7 @@ object PhoneProfileReport {
             }
         }.onFailure {
             com.baba.callvault.utils.AppLogger.w("CV:PhoneProfile", "Phone profile check failed: ${it.javaClass.simpleName}: ${it.message}")
-            runCatching { UsbDebuggingEvents.record(context, "phone profile check failed: ${it.javaClass.simpleName}") }
+            runCatching { UsbDebuggingEvents.record(context, SafeLine.of(SystemLines.PROFILE_CHECK_FAILED, Arg.cls(it))) }
         }
     }
 }

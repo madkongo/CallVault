@@ -39,7 +39,9 @@ class CrashJournalTest {
         assertTrue(entry, entry.contains("pid=13572"))
         assertTrue(entry.contains("process=com.baba.callvault"))
         assertTrue(entry.contains("thread=main"))
-        assertTrue(entry.contains("java.lang.IllegalStateException: Bad notification for startForeground"))
+        // BabApps #484 D2: the class and FailureText's reading of it, never the message.
+        assertTrue(entry, entry.contains("java.lang.IllegalStateException: IllegalStateException"))
+        assertFalse(entry, entry.contains("Bad notification"))
         assertTrue(entry.contains("at com.example.C0.m0(C0.java:1)"))
         assertTrue(entry.contains("at com.example.C2.m2(C2.java:3)"))
     }
@@ -58,16 +60,18 @@ class CrashJournalTest {
         val top = RuntimeException("wrapper", root)
         root.initCause(top) // a cycle, as a buggy library can make
         val entry = CrashJournal.format(0L, 1, "p", "main", top, redact = { it })
-        assertTrue(entry.contains("Caused by: java.io.IOException: disk gone"))
+        assertTrue(entry, entry.contains("Caused by: java.io.IOException: IOException"))
+        assertFalse(entry, entry.contains("disk gone") || entry.contains("wrapper"))
         assertTrue(entry.length < CrashJournal.MAX_ENTRY_CHARS + 100)
     }
 
     @Test
     fun `the whole entry goes through redaction`() {
         val t = IllegalArgumentException("no such file content://x/recording_+972501234567.ogg")
-        val entry = CrashJournal.format(0L, 1, "p", "main", t, redact = { it.replace("+972501234567", "[PHONE]") })
-        assertFalse(entry.contains("972501234567"))
-        assertTrue(entry.contains("[PHONE]"))
+        // The message never reaches the entry (BabApps #484 D2); what is left of the body still goes through the redactor.
+        val entry = CrashJournal.format(0L, 1, "p", "main", t, redact = { it.replace("IllegalArgumentException", "[CLASS]") })
+        assertFalse(entry.contains("972501234567") || entry.contains("recording_"))
+        assertTrue(entry, entry.contains("java.lang.[CLASS]: [CLASS]"))
     }
 
     @Test
@@ -95,7 +99,7 @@ class CrashJournalTest {
         val now = CrashJournal.format(t - 200, 777, "p", "main", RuntimeException("boom"), redact = { it })
         val other = CrashJournal.format(t - 100, 888, "p", "main", RuntimeException("other"), redact = { it })
         val journal = listOf(hourAgo, now, other).joinToString("\n\n")
-        assertEquals("java.lang.RuntimeException: boom", CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t))
+        assertTrue(CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t).orEmpty(), CrashJournal.summaryFor(journal, pid = 777, exitAtMillis = t).orEmpty().startsWith("java.lang.RuntimeException: RuntimeException"))
         assertEquals(null, CrashJournal.summaryFor(journal, pid = 999, exitAtMillis = t))
         // The pid was reused: a note from an hour before is not about this exit.
         assertEquals(null, CrashJournal.summaryFor(hourAgo, pid = 777, exitAtMillis = t))

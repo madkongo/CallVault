@@ -13,6 +13,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.RecorderWriteAnswer
 import com.baba.callvault.system.battery.BatteryAllowList.Action
 import com.baba.callvault.system.battery.BatteryAllowList.ApplyResult
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import com.baba.callvault.system.battery.BatteryAllowList.State
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
@@ -61,7 +64,7 @@ class BatteryAllowListTest {
             applies++
             duringApply()
             if (answer == RecorderWriteAnswer.OK) exempt = exemptAfterApply
-            return ApplyResult(answer, answer.name)
+            return ApplyResult(answer, SafeLine.of(SystemLines.BATT_D_SAID, Arg.code(answer)))
         }
     }
 
@@ -256,7 +259,7 @@ class BatteryAllowListTest {
     fun `a write held back by a call is not counted as a try`() {
         val p = Fake(answer = RecorderWriteAnswer.REFUSED_CALL)
         val counted = object : BatteryAllowList.Probes by p {
-            override fun apply() = ApplyResult(RecorderWriteAnswer.REFUSED_CALL, "refused: call in progress", counts = false)
+            override fun apply() = ApplyResult(RecorderWriteAnswer.REFUSED_CALL, SafeLine.of(SystemLines.BATT_D_SAID, Arg.code(RecorderWriteAnswer.REFUSED_CALL)), counts = false)
         }
         repeat(5) { BatteryAllowList.runOnce(context, counted) }
         assertEquals(0, BatteryAllowList.load(context).tries)

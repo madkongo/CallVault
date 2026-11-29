@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import androidx.work.BackoffPolicy
@@ -27,7 +28,6 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.FolderOverlap
 import com.baba.callvault.utils.runCatchingSuspend
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -153,7 +153,7 @@ object TextSidecarRefresh {
         val prefs = AppPreferences(context)
         val folder = prefs.getRecordingFolderUri() ?: return Pass(marks.size, 0)
         val listing = TranscriptSidecar.files.list(context, folder) ?: run {
-            CallEndLog.record(context, "text sidecar refresh: device folder unread; the device pass retries")
+            CallEndLog.record(context, SafeLine.of(SystemLines.TR_DEVICE_FOLDER_UNREAD))
             return Pass(marks.size, marks.size)
         }
         val local = TranscriptSidecar.FolderIndex(folder, listing)
@@ -162,7 +162,7 @@ object TextSidecarRefresh {
             val r = TranscriptSidecar.applyFor(context, mark.displayName, settingOn, index = local, drive = false)
             r == TranscriptSidecar.SidecarApply.FAILED_KEPT || r == TranscriptSidecar.SidecarApply.STOOD_DOWN
         }
-        if (failed > 0) CallEndLog.record(context, "text sidecar refresh: device pass, $failed file(s) not brought in line; retried")
+        if (failed > 0) CallEndLog.record(context, SafeLine.of(SystemLines.TR_DEVICE_PASS, Arg.count(failed)))
         return Pass(marks.size, failed)
     }
 
@@ -174,8 +174,8 @@ object TextSidecarRefresh {
         val prefs = AppPreferences(context)
         val files = TranscriptSidecar.files
         // One listing per side per run (the design's cost), not one per recording.
-        val local = prefs.getRecordingFolderUri()?.let { folder -> files.list(context, folder)?.let { TranscriptSidecar.FolderIndex(folder, it) } ?: return listingFailed(context, dao, marks, "device") }
-        val drive = driveFolder(prefs)?.let { folder -> files.list(context, folder)?.let { TranscriptSidecar.FolderIndex(folder, it) } ?: return listingFailed(context, dao, marks, "drive") }
+        val local = prefs.getRecordingFolderUri()?.let { folder -> files.list(context, folder)?.let { TranscriptSidecar.FolderIndex(folder, it) } ?: return listingFailed(context, dao, marks, SystemLines.TR_SIDE_DEVICE) }
+        val drive = driveFolder(prefs)?.let { folder -> files.list(context, folder)?.let { TranscriptSidecar.FolderIndex(folder, it) } ?: return listingFailed(context, dao, marks, SystemLines.TR_SIDE_DRIVE) }
         val settingOn = prefs.isWriteTranscriptSidecarEnabled()
         var failed = 0
         for (mark in marks) {
@@ -190,20 +190,19 @@ object TextSidecarRefresh {
         return logged(context, Pass(pending = dao.dirtyCount(), failed = failed))
     }
 
-    @LegacyAlwaysOnLine
     private suspend fun listingFailed(
         context: Context, dao: com.baba.callvault.data.transcripts.db.TextDeleteDao,
-        marks: List<com.baba.callvault.data.transcripts.db.SidecarDirtyEntry>, side: String,
+        marks: List<com.baba.callvault.data.transcripts.db.SidecarDirtyEntry>, side: SystemLines,
     ): Pass {
         marks.forEach { dao.countFailedRun(it.displayName, it.since) }
-        CallEndLog.record(context, "text sidecar refresh: $side folder unread; every file kept to retry")
+        CallEndLog.record(context, SafeLine.of(SystemLines.TR_SIDE_FOLDER_UNREAD, Arg.line(SafeLine.of(side))))
         return logged(context, Pass(pending = marks.size, failed = marks.size))
     }
 
     private fun logged(context: Context, pass: Pass): Pass {
         if (lastLogged != pass) {
             lastLogged = pass
-            CallEndLog.record(context, "text sidecar refresh: ${pass.pending} pending, ${pass.failed} failed")
+            CallEndLog.record(context, SafeLine.of(SystemLines.TR_PENDING_FAILED, Arg.count(pass.pending), Arg.count(pass.failed)))
         }
         return pass
     }
@@ -226,8 +225,7 @@ object TextSidecarRefresh {
     }
         .distinctUntilChanged()
         .catch {
-            val failureClass = it.javaClass.simpleName
-            CallEndLog.record(context, "text sidecar refresh: pending marks unread for the notice ($failureClass)")
+            CallEndLog.record(context, SafeLine.of(SystemLines.TR_MARKS_UNREAD_NOTICE, Arg.cls(it)))
             emit(0)
         }
         .flowOn(Dispatchers.IO)
@@ -260,8 +258,7 @@ internal object TextSidecarPasses {
         val driveOwnsMarks = side == TextSidecarRefresh.Side.DEVICE && TextSidecarRefresh.driveInUse(context)
         repeat(MAX_PASSES) {
             val pass = runCatchingSuspend { TextSidecarRefresh.runOnce(context, side) }.getOrElse {
-                val failureClass = it.javaClass.simpleName
-                CallEndLog.record(context, "text sidecar refresh: marks unread ($failureClass); retried")
+                CallEndLog.record(context, SafeLine.of(SystemLines.TR_MARKS_UNREAD, Arg.cls(it)))
                 return ListenableWorker.Result.retry()
             }
             if (pass.failed > 0) return ListenableWorker.Result.retry()

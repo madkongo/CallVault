@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.R
@@ -142,7 +143,7 @@ object TranscriptSidecar {
                 SidecarMarks.Mark.UNKNOWN -> {
                     // A durable to-do BEFORE this returns (r3): the check worker owns the work from here and clears it only
                     // after this name's own run succeeded.
-                    if (!SidecarMarks.noteSkipped(context, displayName)) CallEndLog.record(context, "text sidecar: to-do not recorded; the next save records it")
+                    if (!SidecarMarks.noteSkipped(context, displayName)) CallEndLog.record(context, SafeLine.of(SystemLines.TS_TODO_NOT_RECORDED))
                     SidecarMarks.scheduleCheck(context)
                     return SidecarApply.STOOD_DOWN
                 }
@@ -150,14 +151,13 @@ object TranscriptSidecar {
             }
         }
         val content = runCatchingSuspend { buildContent(context, displayName) }.getOrElse {
-            val failureClass = it.javaClass.simpleName
-            CallEndLog.record(context, "text sidecar: content unread; file kept ($failureClass)")
+            CallEndLog.record(context, SafeLine.of(SystemLines.TS_CONTENT_UNREAD, Arg.cls(it)))
             return SidecarApply.FAILED_KEPT
         }?.takeIf { it.isNotBlank() }
         val local = applyLocal(context, displayName, folderUri, name, content, settingOn, index)
         val remote = if (drive) applyDrive(context, displayName, name, content, settingOn, local, driveIndex) else DriveSide.NOT_CONFIGURED
         if (local == SidecarApply.FAILED_KEPT || remote == DriveSide.FAILED) {
-            CallEndLog.record(context, "text sidecar: not brought up to date (device=$local drive=$remote); kept")
+            CallEndLog.record(context, SafeLine.of(SystemLines.TS_NOT_UP_TO_DATE, Arg.code(local), Arg.code(remote)))
             return SidecarApply.FAILED_KEPT
         }
         if (local == SidecarApply.WROTE || remote == DriveSide.REPLACED) SidecarMarks.markMayExist(context, name)
@@ -196,7 +196,7 @@ object TranscriptSidecar {
             false -> return SidecarApply.SKIPPED_BY_SETTING
             // No file exists, so none holds old text: nothing is created, and this is not a "kept file" (review L2).
             null -> {
-                CallEndLog.record(context, "text sidecar: recording presence unread; no file created")
+                CallEndLog.record(context, SafeLine.of(SystemLines.TS_PRESENCE_UNREAD))
                 return SidecarApply.SKIPPED_BY_SETTING
             }
             true -> Unit
@@ -275,7 +275,7 @@ object TranscriptSidecar {
             // the pass waits for a retry rather than writing blind.
             val listing = files.list(context, folder)
             if (listing == null) {
-                CallEndLog.record(context, "text sidecar backfill: folder unread; retried later")
+                CallEndLog.record(context, SafeLine.of(SystemLines.TS_BACKFILL_FOLDER_UNREAD))
                 return@runCatchingSuspend false
             }
             val index = FolderIndex(folder, listing)

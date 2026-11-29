@@ -47,7 +47,9 @@ class CrashJournalReportTest {
         CrashJournal.record(app, Thread.currentThread(), IllegalStateException("boom for the report"))
         val text = report()
         assertTrue(text, text.contains("--- Crashes (always on; newest last) ---"))
-        assertTrue(text, text.contains("boom for the report"))
+        // BabApps #484 D2: the exception's class is in the note, its message is not.
+        assertTrue(text, text.contains("IllegalStateException: IllegalStateException"))
+        assertFalse(text, text.contains("boom for the report"))
         assertFalse(text.contains("none recorded"))
         CrashJournal.clear(app)
     }

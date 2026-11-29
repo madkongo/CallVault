@@ -11,6 +11,7 @@ package com.baba.callvault.system.diagnostics
 import android.app.Application
 import android.content.Context
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.FailureText
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,7 +41,6 @@ object CrashJournal {
     const val MAX_ENTRY_CHARS = 4_000
     const val MAX_FILE_BYTES = 32 * 1024
 
-    private const val MAX_MESSAGE = 500
     private const val MAX_CAUSES = 4
     private const val CAUSE_FRAMES = 5
     private const val ENTRY_SEPARATOR = "\n\n"
@@ -115,8 +115,9 @@ object CrashJournal {
     }
 
     private fun appendThrowable(out: StringBuilder, t: Throwable, frames: Int, prefix: String) {
-        val message = t.message?.take(MAX_MESSAGE)?.replace('\n', ' ')
-        out.append(prefix).append(t.javaClass.name).append(message?.let { ": $it" } ?: "").append('\n')
+        // The class and what FailureText keeps of it (errno, a missing platform class, our own first frame), never the message: a
+        // message can hold a name, a path or a number (BabApps #484 D2). The frames below stay, so the trace reads the same.
+        out.append(prefix).append(t.javaClass.name).append(": ").append(FailureText.describe(t)).append('\n')
         t.stackTrace.take(frames).forEach { out.append("  at ").append(it).append('\n') }
         val rest = t.stackTrace.size - frames
         if (rest > 0) out.append("  ... ").append(rest).append(" more\n")

@@ -125,6 +125,9 @@ object AppStopHistory {
      * another app's, a host) and every token with an '@' as `<pkg>`, every run of digits as `<n>`, cut at 60
      * characters between pieces (never inside a placeholder), then through the always-on redactor (rv-g17b-r1 M1).
      */
+    /** The stop's reason text before any shaping, for [com.baba.callvault.utils.safelog.Arg.skeleton] (foreign text, never logged raw). */
+    fun stopReasonText(description: String): String = withoutTag(description).let { stopReason(it).ifEmpty { it } }
+
     fun stopReasonSkeleton(description: String): String {
         val text = withoutTag(description)
         val pieces = skeletonPieces(stopReason(text).ifEmpty { text })

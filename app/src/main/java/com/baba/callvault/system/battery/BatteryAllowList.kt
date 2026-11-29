@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.battery
 
 import android.content.Context
@@ -25,7 +23,9 @@ import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import com.baba.callvault.integrations.adb.BoundedName
 
 /**
@@ -60,13 +60,31 @@ object BatteryAllowList {
         val tries: Int = 0,
     )
 
-    data class Decision(val action: Action, val reason: String)
+    /** Why a pass did or did not apply: each is a word of ours for the always-on line. */
+    enum class Reason(val line: SystemLines) {
+        UNREADABLE(SystemLines.BATT_R_UNREADABLE),
+        ALREADY_ON(SystemLines.BATT_R_ALREADY_ON),
+        USER_OFF(SystemLines.BATT_R_USER_OFF),
+        EVER_ON(SystemLines.BATT_R_EVER_ON),
+        DECLINED(SystemLines.BATT_R_DECLINED),
+        PENDING_ASK(SystemLines.BATT_R_PENDING_ASK),
+        APPLIED_ONCE(SystemLines.BATT_R_APPLIED_ONCE),
+        SETUP_NOT_DONE(SystemLines.BATT_R_SETUP_NOT_DONE),
+        CALL_UP(SystemLines.BATT_R_CALL_UP),
+        NO_RECORDER(SystemLines.BATT_R_NO_RECORDER),
+        GAVE_UP(SystemLines.BATT_R_GAVE_UP),
+        WAITING(SystemLines.BATT_R_WAITING),
+        APPLY(SystemLines.BATT_R_APPLY),
+    }
+
+    data class Decision(val action: Action, val reason: Reason) {
+        /** The reason as a line (the give-up reason names the limit). */
+        val reasonLine: SafeLine
+            get() = if (reason == Reason.GAVE_UP) SafeLine.of(reason.line, Arg.count(MAX_TRIES)) else SafeLine.of(reason.line)
+    }
 
     /** The recorder's answer, and whether it counts as an attempt (a held-back or busy one does not). */
-    data class ApplyResult(val answer: RecorderWriteAnswer, val detail: String, val counts: Boolean = true) {
-        /** The shell's own words for the report: one line, no control characters, at most 120 characters. */
-        fun said(): String = detail.removePrefix("recorder said: ").replace(Regex("[\\p{Cntrl}]+"), " ").trim().take(120)
-    }
+    data class ApplyResult(val answer: RecorderWriteAnswer, val detail: SafeLine, val counts: Boolean = true)
 
     /** The phone, the recorder and the clock, replaceable so the real [runOnce] can be driven in a test. */
     interface Probes {
@@ -94,20 +112,20 @@ object BatteryAllowList {
     fun decide(
         exempt: Boolean?, state: State, setupDone: Boolean, callUp: Boolean, recorderUp: Boolean, now: Long,
     ): Decision = when {
-        exempt == null -> Decision(Action.NONE, "the setting cannot be read")
-        exempt -> Decision(Action.NONE, "already on")
-        state.userOff -> Decision(Action.NONE, "off, and not ours to undo: left off")
-        state.everOn -> Decision(Action.NONE, "it was on and is off now: the user's, left off")
-        state.setupDeclined -> Decision(Action.NONE, "the user declined it in setup; left off")
-        state.pendingAsk -> Decision(Action.NONE, "the user is answering the system prompt; left alone")
-        state.appliedOnce -> Decision(Action.NONE, "applied once already; any later off is the user's, left off")
-        !setupDone -> Decision(Action.NONE, "setup is not finished")
-        callUp -> Decision(Action.NONE, "a call is in progress")
-        !recorderUp -> Decision(Action.NONE, "no recorder is connected")
-        state.tries >= MAX_TRIES -> Decision(Action.NONE, "gave up after $MAX_TRIES failed writes")
+        exempt == null -> Decision(Action.NONE, Reason.UNREADABLE)
+        exempt -> Decision(Action.NONE, Reason.ALREADY_ON)
+        state.userOff -> Decision(Action.NONE, Reason.USER_OFF)
+        state.everOn -> Decision(Action.NONE, Reason.EVER_ON)
+        state.setupDeclined -> Decision(Action.NONE, Reason.DECLINED)
+        state.pendingAsk -> Decision(Action.NONE, Reason.PENDING_ASK)
+        state.appliedOnce -> Decision(Action.NONE, Reason.APPLIED_ONCE)
+        !setupDone -> Decision(Action.NONE, Reason.SETUP_NOT_DONE)
+        callUp -> Decision(Action.NONE, Reason.CALL_UP)
+        !recorderUp -> Decision(Action.NONE, Reason.NO_RECORDER)
+        state.tries >= MAX_TRIES -> Decision(Action.NONE, Reason.GAVE_UP)
         state.lastTryAt != 0L && now - state.lastTryAt < RETRY_AFTER_TRY_MS ->
-            Decision(Action.NONE, "the last write failed; waiting before another try")
-        else -> Decision(Action.APPLY, "setup: it was never on and the user did not decline it")
+            Decision(Action.NONE, Reason.WAITING)
+        else -> Decision(Action.APPLY, Reason.APPLY)
     }
 
     /**
@@ -127,10 +145,10 @@ object BatteryAllowList {
                 else -> s
             }
         }
-        if (legacy) say(context, "battery allow-list: existing install (updated since it was installed): unknown, treated as the user's; exempt=${exempt ?: "?"}")
+        if (legacy) say(context, SafeLine.of(SystemLines.BATT_LEGACY, exemptArg(exempt)))
         val decision = decide(exempt, seen, probes.setupDone(), probes.callUp(), probes.recorderUp(), probes.now())
         if (decision.action == Action.NONE) {
-            say(context, "battery allow-list: not applied (${decision.reason}) exempt=${exempt ?: "?"}")
+            say(context, SafeLine.of(SystemLines.BATT_NOT_APPLIED, Arg.line(decision.reasonLine), exemptArg(exempt)))
             if (!probes.recorderUp()) lastPassRequestAt.set(0L) // nothing was learnt: the next trigger may run at once
             return
         }
@@ -141,7 +159,7 @@ object BatteryAllowList {
         val recorderNow = probes.recorderUp()
         val recheck = decide(exemptNow, store.load(), setupDoneNow, callNow, recorderNow, probes.now()) // the state is read LAST
         if (recheck.action != Action.APPLY) {
-            say(context, "battery allow-list: not applied (${recheck.reason}, seen just before the write)")
+            say(context, SafeLine.of(SystemLines.BATT_NOT_APPLIED_RECHECK, Arg.line(recheck.reasonLine)))
             return
         }
         val result = probes.apply()
@@ -156,9 +174,9 @@ object BatteryAllowList {
             }
         }
         if (result.answer == RecorderWriteAnswer.OK) {
-            say(context, "battery allow-list: applied by the recorder (${decision.reason}); recorder said: ${result.said()}; reads exempt=${after ?: "?"}")
+            say(context, SafeLine.of(SystemLines.BATT_APPLIED, Arg.line(decision.reasonLine), Arg.line(result.detail), exemptArg(after)))
         } else {
-            say(context, "battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})")
+            say(context, SafeLine.of(SystemLines.BATT_NOT_APPLIED_ATTEMPT, Arg.line(result.detail), Arg.line(decision.reasonLine)))
         }
     }
 
@@ -188,13 +206,13 @@ object BatteryAllowList {
      */
     fun markUserAsked(context: Context) {
         Store(context).update { if (RealProbes(context).exempt() == true) it else it.copy(pendingAsk = true) }
-        say(context, "battery allow-list: the user opened the system prompt; the answer is judged at the next look")
+        say(context, SafeLine.of(SystemLines.BATT_PROMPT_OPENED))
     }
 
     class PassWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
             runCatching { runOnce(applicationContext) }
-                .onFailure { say(applicationContext, "battery allow-list: pass failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}") }
+                .onFailure { say(applicationContext, SafeLine.of(SystemLines.BATT_PASS_FAILED, Arg.failure(it))) }
             return Result.success()
         }
     }
@@ -208,7 +226,7 @@ object BatteryAllowList {
                 null -> s
             }
         }
-        say(context, "battery allow-list: the user's answer in setup: exempt=${exempt ?: "?"}")
+        say(context, SafeLine.of(SystemLines.BATT_SETUP_ANSWER, exemptArg(exempt)))
     }
 
     fun load(context: Context): State = Store(context).load()
@@ -216,11 +234,14 @@ object BatteryAllowList {
     internal fun forgetForTest() { lastLine.set(null); lastPassRequestAt.set(0L) }
 
     /** One line per distinct text, so a phone that reconnects often does not fill the timeline. */
-    @LegacyAlwaysOnLine
-    private fun say(context: Context, line: String) {
-        AppLogger.i(TAG, line)
-        if (lastLine.getAndSet(line) != line) runCatching { TransportTimeline.event(context, line) }
+    private fun say(context: Context, line: SafeLine) {
+        val text = line.render()
+        AppLogger.i(TAG, text)
+        if (lastLine.getAndSet(text) != text) runCatching { TransportTimeline.event(context, line) }
     }
+
+    /** `true`, `false`, or `?` when the setting could not be read. */
+    private fun exemptArg(exempt: Boolean?): Arg = exempt?.let { Arg.flag(it) } ?: Arg.line(SafeLine.of(SystemLines.WORD_UNKNOWN))
 
     /** Every load-modify-save is one step under [LOCK]; written with commit(): callers are worker or IO threads. */
     private class Store(context: Context) {
@@ -253,6 +274,13 @@ object BatteryAllowList {
 
     private val LOCK = Any()
 
+    /** What the recorder answers to an accepted write (BatteryAllowListWrite): our own words and our own package. */
+    private const val ADDED_ANSWER_PREFIX = "ok: Added: "
+
+    /** The recorder's own answer (a shell's line is foreign text): control characters out, then a skeleton of its first 120 characters. */
+    private fun recorderSaid(answer: String?, ourPackage: String): SafeLine =
+        if (answer == ADDED_ANSWER_PREFIX + ourPackage) SafeLine.of(SystemLines.BATT_D_SAID_ADDED, Arg.pkg(ourPackage)) else SafeLine.of(SystemLines.BATT_D_SAID, Arg.skeleton(answer.orEmpty().replace(Regex("[\\p{Cntrl}]+"), " ").trim().take(120)))
+
     private class RealProbes(private val context: Context) : Probes {
         override fun exempt(): Boolean? = runCatching {
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
@@ -274,16 +302,16 @@ object BatteryAllowList {
 
         override fun apply(): ApplyResult {
             val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive }
-                ?: return ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no live recorder", counts = false)
+                ?: return ApplyResult(RecorderWriteAnswer.UNAVAILABLE, SafeLine.of(SystemLines.BATT_D_NO_RECORDER), counts = false)
             val outcome = BoundedCall.run(BoundedName.BATTERY_ALLOWLIST, BINDER_CAP_MS, { AppLogger.w(TAG, it.render()) }) { recorder.allowBatteryUse() }
             return when (outcome) {
-                is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, "recorder said: ${outcome.value}", counts = it != RecorderWriteAnswer.REFUSED_CALL) }
-                is BoundedResult.Busy -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "the previous call is still running", counts = false)
+                is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, recorderSaid(outcome.value, context.packageName), counts = it != RecorderWriteAnswer.REFUSED_CALL) }
+                is BoundedResult.Busy -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, SafeLine.of(SystemLines.BATT_D_BUSY), counts = false)
                 // Neither counts as a try: an older recorder without the call answers null or throws (a missing method, an
                 // unknown transaction), and that must never make CallVault give up for good.
-                is BoundedResult.Threw -> ApplyResult(RecorderWriteAnswer.FAILED, "threw ${outcome.error.javaClass.simpleName}: ${outcome.error.message}", counts = false)
-                is BoundedResult.NoValue -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no value (an older recorder that lacks the call, or it returned nothing)", counts = false)
-                else -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "timed out after $BINDER_CAP_MS ms (${outcome.javaClass.simpleName})")
+                is BoundedResult.Threw -> ApplyResult(RecorderWriteAnswer.FAILED, SafeLine.of(SystemLines.BATT_D_THREW, Arg.cls(outcome.error)), counts = false)
+                is BoundedResult.NoValue -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, SafeLine.of(SystemLines.BATT_D_NO_VALUE), counts = false)
+                else -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, SafeLine.of(SystemLines.BATT_D_TIMED_OUT, Arg.ms(BINDER_CAP_MS), Arg.cls(outcome::class)))
             }
         }
     }
