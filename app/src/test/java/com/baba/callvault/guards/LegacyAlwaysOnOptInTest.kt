@@ -20,7 +20,7 @@ class LegacyAlwaysOnOptInTest {
 
     companion object {
         /** The number of main files that carry the header. Only ever lowered (a batch deletes its files' headers). */
-        const val HEADER_CEILING = 18
+        const val HEADER_CEILING = 17
 
         val HEADER = Regex("""^@file:OptIn\([^)]*\bLegacyAlwaysOnLine::class""", RegexOption.MULTILINE)
         const val MARKER = "@LegacyAlwaysOnLine"

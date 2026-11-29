@@ -68,7 +68,6 @@ services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
 system/diagnostics/CallEndLog.kt	"call: $safe"
 system/diagnostics/MicOpDiagnostics.kt	format(label, mode, appops, ps)
-system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
 system/storage/InCallSpaceWatch.kt	line
 system/storage/SafPublish.kt	s
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
@@ -77,7 +76,6 @@ services/call/CallSessionManager.kt	answerLine
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
 services/call/RecordingServiceCommander.kt	fallbackLine
-services/call/CallSessionManager.kt	OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED
 services/call/CallSessionManager.kt	it
 system/health/MicPrivacy.kt	line
 system/phone/PhoneProfileReport.kt	it
