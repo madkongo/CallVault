@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.utils.safelog.SafeLine
+
 /**
  * The phone-call rules' answer for one call (G03 design note §3.1, §3.4).
  *
@@ -16,7 +18,7 @@ package com.baba.callvault.services.call
  *   it records, or when auto-record is simply off for that direction).
  * @param lines always-on lines explaining a doubt or a rule that could not apply; no numbers or names.
  */
-internal data class AutoRecord(val record: Boolean, val ruleSkip: String? = null, val lines: List<String> = emptyList()) {
+internal data class AutoRecord(val record: Boolean, val ruleSkip: String? = null, val lines: List<SafeLine> = emptyList()) {
     companion object {
         const val RULE_ANONYMOUS = "ignore-anonymous"
         const val RULE_CROSS_COUNTRY = "ignore-cross-country"

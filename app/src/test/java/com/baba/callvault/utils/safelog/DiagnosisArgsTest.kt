@@ -71,10 +71,27 @@ class DiagnosisArgsTest {
     }
 
     @Test
+    fun `the maker is read from the phone, cut to safe characters, and a missing one is a question mark`() {
+        val old = Build.MANUFACTURER
+        try {
+            ReflectionHelpers.setStaticField(Build::class.java, "MANUFACTURER", "OnePlus")
+            assertEquals("OnePlus", Arg.deviceMaker().render())
+            ReflectionHelpers.setStaticField(Build::class.java, "MANUFACTURER", "Dana's <maker>/\n" + "x".repeat(80))
+            val maker = Arg.deviceMaker().render()
+            assertTrue(maker, Regex("[A-Za-z0-9 :_+?-]{1,40}").matches(maker))
+            ReflectionHelpers.setStaticField(Build::class.java, "MANUFACTURER", null)
+            assertEquals("?", Arg.deviceMaker().render())
+            assertTrue(ArgText.isValidOutput(ArgKind.DEVICE, Arg.deviceMaker().render()))
+        } finally {
+            ReflectionHelpers.setStaticField(Build::class.java, "MANUFACTURER", old)
+        }
+    }
+
+    @Test
     fun `no caller can pass text through them`() {
         // The factories are the Arg companion's: none takes a String, a CharSequence or a vararg. The only parameter is the digest's ByteArray, which prints
         // hex of a 32-byte value only, so a name or a number (not 32 bytes of hash) prints a question mark.
-        val names = setOf("deviceModel", "romBuild", "romDisplay", "digest")
+        val names = setOf("deviceMaker", "deviceModel", "romBuild", "romDisplay", "digest")
         val methods = Arg.Companion::class.java.declaredMethods.filter { it.name in names }
         assertEquals(names, methods.map { it.name }.toSet())
         for (m in methods) {
@@ -88,7 +105,7 @@ class DiagnosisArgsTest {
 
     @Test
     fun `the outputs are in their kinds grammar, survive the wire, and a forged payload is bad`() = withBuild("SM-S918B", "UP1A.231005.007", "UP1A.231005.007.S918BXXU1") {
-        val args = listOf(Arg.deviceModel(), Arg.romBuild(), Arg.romDisplay(), Arg.digest(ByteArray(32) { it.toByte() }), Arg.digest(ByteArray(3)))
+        val args = listOf(Arg.deviceMaker(), Arg.deviceModel(), Arg.romBuild(), Arg.romDisplay(), Arg.digest(ByteArray(32) { it.toByte() }), Arg.digest(ByteArray(3)))
         for (a in args) assertTrue("${a.kind}: ${a.render()}", ArgText.isValidOutput(a.kind, a.render()))
         val line = SafeLine.of(SetupLines.EXTRACT_SHA_MISMATCH, *args.toTypedArray())
         assertEquals(line.render(), SafeWire.decode(SafeWire.encode(line), trusted = true).render())

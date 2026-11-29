@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.health
 
 import com.baba.callvault.services.recording.ReadinessNoticeText
@@ -30,7 +28,9 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.system.storage.CutOffRescuePolicy
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 
 /**
  * Tells the user when CallVault has quietly stopped doing its job.
@@ -150,9 +150,9 @@ object SilentFailureNotifier {
         hint: com.baba.callvault.services.recording.CauseHint? = null,
     ): Boolean {
         val notice = runCatching { ReadinessNoticeText.current(context, ready = false, hint = hint) }.getOrNull()
-        val cause = notice?.name ?: "UNREADABLE"
+        val cause: Arg = notice?.let { Arg.code(it) } ?: Arg.line(SafeLine.of(SystemLines.WORD_UNREADABLE))
         if (AppPreferences(context).getRecordingState() == com.baba.callvault.data.RecordingState.STOPPED) {
-            downLine(context, "recorder-down alert SHOWN source=$source cause=$cause posted=false (recording switched off)")
+            downLine(context, SafeLine.of(SystemLines.ALERT_SHOWN_OFF, Arg.code(source), cause))
             return false
         }
         val loc = LocalizedContext.of(context)
@@ -162,21 +162,20 @@ object SilentFailureNotifier {
             title = loc.getString(R.string.notif_health_down_title),
             text = loc.getString(ReadinessNoticeText.downTextNow(context, notice)),
         )
-        downLine(context, "recorder-down alert SHOWN source=$source cause=$cause posted=$shown")
+        downLine(context, SafeLine.of(SystemLines.ALERT_SHOWN, Arg.code(source), cause, Arg.flag(shown)))
         // Home never reads Ready under this alert (G07-B §3.3).
         com.baba.callvault.services.recording.RecorderDownState.alerted = true
         // A late binder may have connected (and cleared) while the cause was read off main: then this alert is false (G07-B r2 L1).
         if (com.baba.callvault.server.RecorderConnection.isConnected) {
             clearRecorderUnavailable(context)
-            downLine(context, "recorder-down alert CLEARED source=$source reason=the recorder connected while it was posted")
+            downLine(context, SafeLine.of(SystemLines.ALERT_CLEARED, Arg.code(source)))
             return false
         }
         return shown
     }
 
-    @LegacyAlwaysOnLine
-    private fun downLine(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun downLine(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
         runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, line) }
     }
 

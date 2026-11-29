@@ -10,6 +10,7 @@ import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.services.recording.ReadinessNoticeText
 import io.mockk.every
 import io.mockk.mockk
+import com.baba.callvault.utils.safelog.LogSalt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +30,8 @@ class MicPrivacyTest {
 
     @Before
     fun setUp() {
+        LogSalt.resetForTest()
+        LogSalt.install("0123456789abcdef0123")
         MicPrivacy.forgetForTest()
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         BoundedCall.forgetForTest()
@@ -97,7 +100,9 @@ class MicPrivacyTest {
         recorderSaying("SensorPrivacyService weird new format { mic_blocked }")
         assertEquals(MicPrivacy.State.UNKNOWN, MicPrivacy.refresh(context, "test"))
         assertFalse(MicPrivacy.isBlocked())
-        assertTrue(events(), events().contains("Microphone access toggle: unreadable") && events().contains("weird new format"))
+        // BabApps #484 D2: the shell's answer is foreign text, so the line carries a skeleton of it (known words only), never the raw text.
+        assertTrue(events(), Regex("Microphone access toggle: unreadable \\(a reason that is not listed, key=k:[0-9a-f]{16} length=4\\), the shell said: ").containsMatchIn(events()))
+        assertFalse(events(), events().contains("weird new format"))
     }
 
     @Test

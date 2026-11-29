@@ -8,6 +8,9 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.NumberMatch
@@ -38,7 +41,7 @@ object ContactIgnoreRule {
      * @param ignore skip auto-recording this call.
      * @param lines always-on lines that explain a doubt (no numbers or names in them), for the caller to write once.
      */
-    data class Decision(val ignore: Boolean, val lines: List<String> = emptyList())
+    data class Decision(val ignore: Boolean, val lines: List<SafeLine> = emptyList())
 
     /**
      * @param evidence what the call said about the number (#265). Only [NumberEvidence.Known] is matched; a withheld
@@ -61,7 +64,7 @@ object ContactIgnoreRule {
         if (mode == IgnoreContactsMode.ONLY_SELECTED) {
             // An unread number is not a withheld one: the call may well be someone on the list (#265).
             if (evidence is NumberEvidence.Unknown) {
-                return Decision(ignore = false, lines = listOf("rule record-only-selected not applied: number ${evidence.label}"))
+                return Decision(ignore = false, lines = listOf(SafeLine.of(SessionLines.RULE_RECORD_ONLY_NOT_APPLIED, Arg.line(evidence.line))))
             }
             if (normalisedNumber.isBlank()) return Decision(ignore = true)
             return recordOnly(normalisedNumber, recordOnlyNumbers, matcher)
@@ -90,7 +93,7 @@ object ContactIgnoreRule {
         val answers = listed.map { matcher.match(it, caller) }
         if (answers.any { it.result == NumberMatch.Result.SAME }) return Decision(ignore = true)
         val unsure = answers.any { it.result == NumberMatch.Result.UNSURE }
-        return Decision(ignore = false, lines = notes(answers) + listOfNotNull(if (unsure) "rule ignore-selected: match unsure; recorded" else null))
+        return Decision(ignore = false, lines = notes(answers) + listOfNotNull(if (unsure) SafeLine.of(SessionLines.RULE_IGNORE_SELECTED_UNSURE) else null))
     }
 
     /** Skipped only when every entry is DIFFERENT; any UNSURE records (M2: a local number saved without its area code). */
@@ -98,10 +101,10 @@ object ContactIgnoreRule {
         val answers = listed.map { matcher.match(it, caller) }
         if (answers.any { it.result == NumberMatch.Result.SAME }) return Decision(ignore = false)
         if (answers.any { it.result == NumberMatch.Result.UNSURE }) {
-            return Decision(ignore = false, lines = notes(answers) + "record-only: match unsure")
+            return Decision(ignore = false, lines = notes(answers) + SafeLine.of(SessionLines.RULE_RECORD_ONLY_UNSURE))
         }
         return Decision(ignore = true)
     }
 
-    private fun notes(answers: List<NumberMatch.Answer>): List<String> = answers.mapNotNull { it.note }.distinct()
+    private fun notes(answers: List<NumberMatch.Answer>): List<SafeLine> = answers.mapNotNull { it.note }.distinctBy { it.render() }
 }

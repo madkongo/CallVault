@@ -8,6 +8,10 @@
 
 package com.baba.callvault.system.phone
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import com.baba.callvault.data.PrivilegedMode
 
 /** A fact the phone either confirmed or did not: never a guess. */
@@ -88,6 +92,27 @@ data class PhoneProfile(
             "hib=${hibernation.label} notif=${notificationsEnabled.label} " +
             "blockedch=${blockedChannels.joinToString(",").ifEmpty { "-" }} usb=${usbDefault} " +
             "apps=${conflictingApps.joinToString(",").ifEmpty { "-" }}"
+
+    /**
+     * [logLine] as a typed always-on line (BabApps #484 D2): this phone's maker, model and ROM display, the SDK, the mode and the yes/no
+     * facts as codes, the blocked channels as a count and the closed words of ours, the conflicting apps by their name in our fixed
+     * table ([KnownConflictingApps]) or else a salted key, never a raw package.
+     */
+    fun safeLine(): SafeLine = SafeLine.of(
+        SystemLines.PROFILE_LINE,
+        Arg.deviceMaker(), Arg.deviceModel(), Arg.code(rom.family), Arg.romDisplay(), Arg.count(sdk),
+        mode?.let { Arg.code(it) } ?: Arg.line(SafeLine.of(SystemLines.WORD_UNKNOWN)),
+        Arg.code(phoneCallsOn), Arg.code(appCallsOn), Arg.code(batteryExempt), Arg.code(backgroundRestricted),
+        Arg.code(standbyBucket), Arg.code(hibernation), Arg.code(notificationsEnabled),
+        Arg.count(blockedChannels.size), blockedKinds(), Arg.usbFunctions(usbDefault),
+        if (conflictingApps.isEmpty()) Arg.line(SafeLine.of(SystemLines.WORD_DASH)) else Arg.list(conflictingApps.map { Arg.knownAppOrKey(it) }, ListSep.COMMA_TIGHT),
+    )
+
+    /** The blocked channels that are ours, by closed word; `-` when none (a channel id this build does not know stays in the count only). */
+    private fun blockedKinds(): Arg {
+        val kinds = blockedChannels.mapNotNull { RelevantChannel.of(it) }
+        return if (kinds.isEmpty()) Arg.line(SafeLine.of(SystemLines.WORD_DASH)) else Arg.list(kinds.map { Arg.code(it) }, ListSep.COMMA_TIGHT)
+    }
 
     /** Short stable id of [logLine]: the log is written only when this changes. */
     fun hash(): String = Integer.toHexString(logLine().hashCode())

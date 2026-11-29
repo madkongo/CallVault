@@ -9,6 +9,7 @@
 package com.baba.callvault.services.call
 
 import android.telephony.TelephonyManager
+import com.baba.callvault.utils.safelog.templates.SessionLines
 
 /**
  * Proof that a PHONE_STATE broadcast's number belongs to the call the live listener is following (#265, H3, L1;
@@ -37,7 +38,7 @@ class BroadcastEpisodes {
         data class Attach(val number: String) : Verdict()
 
         /** @param failedCheck the check that failed, for the always-on line; null when there was no number to attach. */
-        data class Ignore(val failedCheck: String?) : Verdict()
+        data class Ignore(val failedCheck: FailedCheck?) : Verdict()
     }
 
     private class Stream {
@@ -117,14 +118,23 @@ class BroadcastEpisodes {
         broadcast.onState(state)
         if (state == TelephonyManager.CALL_STATE_IDLE || number.isNullOrBlank()) return Verdict.Ignore(null)
         val failed = when {
-            !listener.synced || !broadcast.synced -> "not synced since restart"
-            broadcast.count != listener.count -> "episode"
-            state != listener.state -> "phase"
-            listenerSawWaitingCall -> "waiting call"
-            nowMs - listenerPhaseSinceMs > MAX_AGE_MS -> "age"
+            !listener.synced || !broadcast.synced -> FailedCheck.NOT_SYNCED
+            broadcast.count != listener.count -> FailedCheck.EPISODE
+            state != listener.state -> FailedCheck.PHASE
+            listenerSawWaitingCall -> FailedCheck.WAITING_CALL
+            nowMs - listenerPhaseSinceMs > MAX_AGE_MS -> FailedCheck.AGE
             else -> null
         }
         return if (failed == null) Verdict.Attach(number) else Verdict.Ignore(failed)
+    }
+
+    /** The check that kept a broadcast's number from being attached; each is a word of ours for the always-on line. */
+    enum class FailedCheck(val line: SessionLines) {
+        NOT_SYNCED(SessionLines.CHECK_NOT_SYNCED),
+        EPISODE(SessionLines.CHECK_EPISODE),
+        PHASE(SessionLines.CHECK_PHASE),
+        WAITING_CALL(SessionLines.CHECK_WAITING_CALL),
+        AGE(SessionLines.CHECK_AGE),
     }
 
     companion object {

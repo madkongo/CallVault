@@ -32,7 +32,7 @@ class CallSessionErrorsTest {
 
     @Test
     fun `an uncaught failure is written to the always-on log with where it happened`() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + CallSessionErrors.handler(app, "session update"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + CallSessionErrors.handler(app))
         val ran = CompletableDeferred<Unit>()
         scope.launch {
             ran.complete(Unit)
@@ -42,12 +42,12 @@ class CallSessionErrorsTest {
         val text = UsbDebuggingEvents.readForReport(app).orEmpty()
         // G12-B r2: the failure's class, never its message (CallEndLog.describe).
         // G12-B r3: the class and WHERE in our code it failed, never the message.
-        assertTrue(text, text.contains("session update") && text.contains("IllegalStateException (at ") && !text.contains("metadata missing"))
+        assertTrue(text, text.contains("unexpected failure in call session") && text.contains("IllegalStateException (at ") && !text.contains("metadata missing"))
     }
 
     @Test
     fun `the scope stays usable after a failure`() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + CallSessionErrors.handler(app, "x"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + CallSessionErrors.handler(app))
         scope.launch { throw IllegalStateException("boom") }
         val next = CompletableDeferred<Int>()
         scope.launch { next.complete(7) }

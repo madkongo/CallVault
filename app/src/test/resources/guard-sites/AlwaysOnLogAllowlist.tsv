@@ -4,20 +4,6 @@ data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${i
 integrations/adb/TransportTimeline.kt	deathLine( label = label, adbd = AdbShell.adbdDescribedForReport(), usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"), usbState = AdbShell.systemPropertyForReport("sys.usb.state"), )
 server/RecorderBinderProvider.kt	it
 server/RecorderBinderProvider.kt	it
-services/call/CallSessionManager.kt	"M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " + "sent once more (${if (sent) "taken" else "refused"})"
-services/call/CallSessionManager.kt	"call end check queued in ${CutOffRescueWorker.CALL_END_CHECK_DELAY_MS / 1_000} s (a recording may be orphaned)"
-services/call/CallSessionManager.kt	"number: ${evidence.label}"
-services/call/CallSessionManager.kt	"rule skip ${autoRecord.ruleSkip}: quiet standby"
-services/call/CallSessionManager.kt	LateRuleSkip.waitingLine(skip)
-services/call/CallSessionManager.kt	OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED
-services/call/CallSessionManager.kt	OrphanRecorderSession.runningLine(System.currentTimeMillis() - orphanCheckScheduledAt - ORPHAN_CHECK_AFTER_IDLE_MS)
-services/call/CallSessionManager.kt	OrphanRecorderSession.scheduledLine(ORPHAN_CHECK_AFTER_IDLE_MS)
-services/call/CallSessionManager.kt	it
-services/call/PhoneStateReceiver.kt	"number: broadcast not proven for this call ($it)"
-services/call/PhoneStateReceiver.kt	"number: broadcast proven for this call ($state)"
-services/call/RecordingServiceCommander.kt	"stop fallback stopService: " + when (fallback) { ForegroundStartGuard.Outcome.Started -> "done" is ForegroundStartGuard.Outcome.Refused -> "refused ${fallback.cause.javaClass.simpleName}" }
-services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
-services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	it
 services/recording/AppCallMissWatch.kt	line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)
@@ -94,25 +80,18 @@ services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipStartRun.kt	step.trigger
-system/battery/BatteryAllowList.kt	"battery allow-list: applied by the recorder (${decision.reason}); recorder said: ${result.said()}; reads exempt=${after ?: "?"}"
-system/battery/BatteryAllowList.kt	"battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})"
-system/battery/BatteryAllowList.kt	"battery allow-list: existing install (updated since it was installed): unknown, treated as the user's; exempt=${exempt ?: "?"}"
-system/battery/BatteryAllowList.kt	"battery allow-list: not applied (${decision.reason}) exempt=${exempt ?: "?"}"
-system/battery/BatteryAllowList.kt	"battery allow-list: not applied (${recheck.reason}, seen just before the write)"
 system/diagnostics/CallEndLog.kt	"call: $safe"
 system/diagnostics/MicOpDiagnostics.kt	format(label, mode, appops, ps)
-system/health/MicPrivacy.kt	line
-system/health/SilentFailureNotifier.kt	"recorder-down alert SHOWN source=$source cause=$cause posted=$shown"
-system/health/SilentFailureNotifier.kt	"recorder-down alert SHOWN source=$source cause=$cause posted=false (recording switched off)"
-system/health/UserStopNotice.kt	"stop notice: unrecognised stop reason \"$skeleton\""
-system/interop/SidecarMarks.kt	"text sidecar marks: check not queued ($failureClass); the next app start queues it again"
-system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: device pass, $failed file(s) not brought in line; retried"
-system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (device=$local drive=$remote); kept"
-system/phone/PhoneProfileReport.kt	it
 system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
 system/storage/InCallSpaceWatch.kt	line
 system/storage/SafPublish.kt	s
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
-ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
-utils/NumberDataWarmup.kt	"number data warm failed $MAX_TRIES times ($failureClass); app-call ignore checks stay unsure " + "and record; $dropped re-checks dropped"
-utils/NumberDataWarmup.kt	"number data warm: touched=$touched listed=${listed.size} cpu=${SystemClock.currentThreadTimeMillis() - cpu0}ms " + "wall=${SystemClock.elapsedRealtime() - wall0}ms heap~${heapKb}KB try=${once.triesUsed} region=${home.label}"
+services/call/CallSessionManager.kt	LateRuleSkip.waitingLine(skip)
+services/call/CallSessionManager.kt	answerLine
+services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
+services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt())
+services/call/RecordingServiceCommander.kt	fallbackLine
+services/call/CallSessionManager.kt	OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED
+services/call/CallSessionManager.kt	it
+system/health/MicPrivacy.kt	line
+system/phone/PhoneProfileReport.kt	it

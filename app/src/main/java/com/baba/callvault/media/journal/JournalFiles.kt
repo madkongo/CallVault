@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.media.journal
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import android.media.MediaFormat
 import android.os.ParcelFileDescriptor
@@ -47,6 +48,6 @@ object JournalFiles {
 
     private fun off(context: Context, file: File, e: Exception) {
         runCatching { file.delete() }
-        CallEndLog.record(context, "journal: off reason=${CallEndLog.describe(e)}; the recording goes on without it")
+        CallEndLog.record(context, SafeLine.of(SystemLines.JRN_OFF, Arg.failure(e)))
     }
 }

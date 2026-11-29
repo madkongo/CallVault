@@ -44,7 +44,7 @@ class SafeWireTest {
             Arg.dec(2.5, 2), Arg.id(5), Arg.flag(true), Arg.code(Mode.HANDOFF), Arg.code(java.util.concurrent.TimeUnit.SECONDS),
             Arg.cls(IllegalStateException()), Arg.cls(String::class), Arg.failure(IllegalStateException("Dana")),
             Arg.failure(java.io.IOException("x ENOSPC /Dana")), Arg.recording("20261128_120000.000+0200_in_Dana Cohen.ogg"),
-            Arg.host("192.168.1.5"), Arg.ssid("Dana"), Arg.key("x"), Arg.pkg("com.bank.app"), Arg.pkg("com.whatsapp"), Arg.mime("audio/ogg"),
+            Arg.host("192.168.1.5"), Arg.ssid("Dana"), Arg.key("x"), Arg.pkg("com.bank.app"), Arg.pkg("com.whatsapp"), Arg.knownAppOrKey("com.jemcik.jemrec"), Arg.knownAppOrKey("com.bank.app"), Arg.mime("audio/ogg"),
             Arg.lang("he"), Arg.svcState("running"), Arg.usbFunctions("mtp,adb"), Arg.uri("content://media/external/audio/1"), Arg.deviceModel(), Arg.appVersion(), Arg.romBuild(), Arg.romDisplay(), Arg.digest(ByteArray(32) { it.toByte() }),
             Arg.process("adbd", null), Arg.threadName(Thread("cv-timeline")), Arg.region("IL(sim)"), Arg.ourProcess("com.baba.callvault:recorder"),
             Arg.apkPath("/data/app/~~a1/com.baba.callvault-b2/base.apk"), Arg.skeleton("connected Dana {} 501234567"),

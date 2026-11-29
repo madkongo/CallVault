@@ -83,6 +83,6 @@ class BatteryExemptionNeedTest {
     @Test fun `a refused keep-alive start needs no waiting`() = assertTrue(ForegroundStartGuard.hasSettled(0L, true))
     @Test fun `the log line carries the quirk id`() {
         assertEquals("Q53", ForegroundStartGuard.QUIRK_ID)
-        assertTrue(ForegroundStartGuard.describeSetup(34).contains("Q53"))
+        assertTrue(ForegroundStartGuard.describeSetup(34).render().contains(ForegroundStartGuard.QUIRK_ID))
     }
 }

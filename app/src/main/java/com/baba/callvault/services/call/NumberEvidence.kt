@@ -9,6 +9,8 @@
 package com.baba.callvault.services.call
 
 import com.baba.callvault.utils.PhoneNumberManager
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 
 /**
  * What a call-state event says about the other party's number (#265; G03 design note §3.2).
@@ -30,12 +32,18 @@ sealed class NumberEvidence {
     enum class Why { NOT_YET, NO_PERMISSION, NOT_PROVEN }
 
     /** For always-on lines: a kind, never the number. */
-    val label: String
-        get() = when (this) {
-            is Known -> "known"
-            Withheld -> "withheld"
-            is Unknown -> "unknown(${why.name.lowercase()})"
-        }
+    val line: SafeLine
+        get() = SafeLine.of(
+            when (this) {
+                is Known -> SessionLines.NUM_KNOWN
+                Withheld -> SessionLines.NUM_WITHHELD
+                is Unknown -> when (why) {
+                    Why.NOT_YET -> SessionLines.NUM_UNKNOWN_NOT_YET
+                    Why.NO_PERMISSION -> SessionLines.NUM_UNKNOWN_NO_PERMISSION
+                    Why.NOT_PROVEN -> SessionLines.NUM_UNKNOWN_NOT_PROVEN
+                }
+            },
+        )
 
     /** How much this says; a later event never replaces evidence with less of it. */
     internal val rank: Int get() = when (this) {

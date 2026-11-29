@@ -43,6 +43,8 @@ class RuleInputsTest {
     @Test fun `the lines carry no number or name`() {
         assertEquals("rule ignore-contacts=ALL not applied: no contacts permission", Missing.CONTACTS.line)
         assertEquals("rule number rules not applied: no call-log permission", Missing.CALL_LOG.line)
+        // The typed template writes the same text the String constant holds (BabApps #484, D2).
+        Missing.entries.forEach { assertEquals(it.line, com.baba.callvault.utils.safelog.SafeLine.of(it.word).render()) }
     }
 
     @Test fun `needs are read from the user's settings, and missing reads the real permissions`() {

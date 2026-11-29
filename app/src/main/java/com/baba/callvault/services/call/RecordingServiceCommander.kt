@@ -16,7 +16,9 @@ import com.baba.callvault.services.recording.RecordingForegroundService
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.permissions.PermissionChecks
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SessionLines
 
 /**
  * Sends the start / standby / stop command to [RecordingForegroundService] without ever throwing into the call
@@ -28,7 +30,6 @@ class RecordingServiceCommander(private val appContext: Context) {
      * @param extras adds this command's own extras (the STOP's late-number snapshot, #265; the quiet standby, #375).
      * @return false only when Android refused a start (sweep M6); a stop always answers true (its refusal has its own fallback).
      */
-    @LegacyAlwaysOnLine
     fun send(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}): Boolean {
         val intent = Intent(appContext, RecordingForegroundService::class.java).apply {
             this.action = action
@@ -42,20 +43,20 @@ class RecordingServiceCommander(private val appContext: Context) {
         return start(action, intent)
     }
 
-    @LegacyAlwaysOnLine
     private fun start(action: String, intent: Intent): Boolean {
+        val startAction = StartAction.of(action)
         when (val outcome = ForegroundStartGuard.attempt { appContext.startForegroundService(intent) }) {
             ForegroundStartGuard.Outcome.Started -> {
                 ForegroundStartGuard.clearRefused(appContext)
                 return true
             }
             is ForegroundStartGuard.Outcome.Refused -> {
-                CallEndLog.record(appContext, ForegroundStartGuard.describe(action, outcome.cause, batteryExempt()))
+                CallEndLog.record(appContext, ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt()))
                 ForegroundStartGuard.markRefused(appContext)
                 runCatching { RecordingNotificationHelper(appContext).showBatteryExemptionNotification() }
                     // One message per cause (G07 §2.1, M3): 4733 now says it and carries Restart now, so 4741 goes. One cancel, no I/O.
                     .onSuccess { KeepAliveDownNotice.clear(appContext) }
-                    .onFailure { CallEndLog.record(appContext, "could not post the start-refused notice: ${it.javaClass.simpleName}") }
+                    .onFailure { CallEndLog.record(appContext, SafeLine.of(SessionLines.START_NOTICE_NOT_POSTED, Arg.cls(it))) }
                 return false
             }
         }
@@ -66,19 +67,17 @@ class RecordingServiceCommander(private val appContext: Context) {
      * triggers cleanup (stopService would give the service very little time to finalise). If that is refused,
      * stopService is the last resort, and the result is logged. A refused stop is not a refused start: no flag, no notice.
      */
-    @LegacyAlwaysOnLine
     private fun stop(action: String, intent: Intent) {
         val outcome = ForegroundStartGuard.attempt { appContext.startService(intent) }
         if (outcome !is ForegroundStartGuard.Outcome.Refused) return
-        CallEndLog.record(appContext, ForegroundStartGuard.describe(action, outcome.cause, batteryExempt()))
+        val startAction = StartAction.of(action)
+        CallEndLog.record(appContext, ForegroundStartGuard.describe(startAction, outcome.cause, batteryExempt()))
         val fallback = ForegroundStartGuard.attempt { appContext.stopService(intent) }
-        CallEndLog.record(
-            appContext,
-            "stop fallback stopService: " + when (fallback) {
-                ForegroundStartGuard.Outcome.Started -> "done"
-                is ForegroundStartGuard.Outcome.Refused -> "refused ${fallback.cause.javaClass.simpleName}"
-            },
-        )
+        val fallbackLine = when (fallback) {
+            ForegroundStartGuard.Outcome.Started -> SafeLine.of(SessionLines.STOP_FALLBACK_DONE)
+            is ForegroundStartGuard.Outcome.Refused -> SafeLine.of(SessionLines.STOP_FALLBACK_REFUSED, Arg.cls(fallback.cause))
+        }
+        CallEndLog.record(appContext, fallbackLine)
     }
 
     private fun batteryExempt(): Boolean = runCatching { PermissionChecks.hasBatteryExemption(appContext) }.getOrDefault(false)

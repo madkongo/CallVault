@@ -69,6 +69,24 @@ class ArgFactoriesTest {
         assertEquals("<time>", Arg.epochMs(9_725_012_345_678L).render())
     }
 
+    // ---- the phone profile's known apps (D2 round 2b) ----
+
+    @Test
+    fun pkgKeepsAKnownConflictingAppSaltedAndKnownAppOrKeyNamesIt() {
+        LogSalt.resetForTest()
+        LogSalt.install("0123456789abcdef0123")
+        try {
+            assertTrue(Arg.pkg("com.jemcik.jemrec").render(), Arg.pkg("com.jemcik.jemrec").render().startsWith("pkg:k:"))
+            assertTrue(Arg.pkg("com.termux").render().startsWith("pkg:k:"))
+            assertEquals("com.jemcik.jemrec", Arg.knownAppOrKey("com.jemcik.jemrec").render())
+            assertEquals("com.whatsapp", Arg.knownAppOrKey("com.whatsapp").render())
+            assertEquals(Arg.pkg("com.bank.app").render(), Arg.knownAppOrKey("com.bank.app").render())
+            assertFalse(Arg.knownAppOrKey("Dana 0544557278").render().contains("Dana"))
+        } finally {
+            LogSalt.resetForTest()
+        }
+    }
+
     // ---- salted values (M3, L4) ----
 
     @Test

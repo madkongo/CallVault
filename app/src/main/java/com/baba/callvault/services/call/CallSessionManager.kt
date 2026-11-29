@@ -11,6 +11,9 @@
 
 package com.baba.callvault.services.call
 
+import com.baba.callvault.utils.safelog.templates.SessionLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.system.updates.UpdateReadyNotice
 import android.content.Context
 import android.content.Intent
@@ -221,7 +224,7 @@ class CallSessionManager private constructor(context: Context) {
     private val temporaryCache = CallSessionTemporaryCache(appContext)
 
     // The handler (review C40): an exception nobody caught here used to crash the app at the start or end of a call.
-    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CallSessionErrors.handler(appContext, "call session"))
+    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CallSessionErrors.handler(appContext))
 
     init {
         // #469 (R2-M1): the hand-off's call-evidence read repeats on this scope, once a second, until the call's IDLE cancels it.
@@ -326,7 +329,7 @@ class CallSessionManager private constructor(context: Context) {
             val endedWhileWaitingForAnswer = answerJob?.isActive == true
             answerJob?.cancel()
             if (endedWhileWaitingForAnswer) {
-                CallEndLog.decision(appContext, "phone call outcome: NOT STARTED (unanswered: ended while waiting for the answer)")
+                CallEndLog.decision(appContext, SafeLine.of(SessionLines.OUTCOME_UNANSWERED_ENDED))
             }
             session.callAt = 0L
             // Any call's end — even one this process never saw start, because the phone killed and restarted
@@ -346,18 +349,18 @@ class CallSessionManager private constructor(context: Context) {
             // noted, if no call of either kind is still up (a WhatsApp call under this IDLE is not one, Q28).
             OrphanRecorderSession.noteCallEnded(appContext)
             val orphanCheckScheduledAt = System.currentTimeMillis()
-            CallEndLog.record(appContext, OrphanRecorderSession.scheduledLine(ORPHAN_CHECK_AFTER_IDLE_MS))
+            CallEndLog.record(appContext, SafeLine.of(SessionLines.ORPHAN_CHECK_SCHEDULED, Arg.seconds(ORPHAN_CHECK_AFTER_IDLE_MS / 1_000)))
             // Safety net for a process the phone freezes before the 3 s check runs (ColorOS "Hans", OnePlus 9 2026-11-22):
             // WorkManager runs it ~20 s later. Only when something may be orphaned (a cheap binder read, main-thread safe).
             if (OrphanRecorderSession.needsSettling()) {
                 CutOffRescueWorker.scheduleCallEndCheck(appContext)
-                CallEndLog.record(appContext, "call end check queued in ${CutOffRescueWorker.CALL_END_CHECK_DELAY_MS / 1_000} s (a recording may be orphaned)")
+                CallEndLog.record(appContext, SafeLine.of(SessionLines.CALL_END_CHECK_QUEUED, Arg.seconds(CutOffRescueWorker.CALL_END_CHECK_DELAY_MS / 1_000)))
             } else {
-                CallEndLog.record(appContext, "call end check not queued (the recorder is idle, unreachable or owned here)")
+                CallEndLog.record(appContext, SafeLine.of(SessionLines.CALL_END_CHECK_NOT_QUEUED))
             }
             managerScope.launch(Dispatchers.IO) {
                 delay(ORPHAN_CHECK_AFTER_IDLE_MS)
-                CallEndLog.record(appContext, OrphanRecorderSession.runningLine(System.currentTimeMillis() - orphanCheckScheduledAt - ORPHAN_CHECK_AFTER_IDLE_MS))
+                CallEndLog.record(appContext, SafeLine.of(SessionLines.ORPHAN_CHECK_RUNNING, Arg.ms(System.currentTimeMillis() - orphanCheckScheduledAt - ORPHAN_CHECK_AFTER_IDLE_MS)))
                 runCatching { OrphanRecorderSession.settle(appContext, OrphanRecorderSession.TRIGGER_PHONE_CALL_ENDED) }
                     .onFailure { AppLogger.e(TAG, "Orphan recorder check after the call failed: ${it.message}", it) }
             }
@@ -521,7 +524,7 @@ class CallSessionManager private constructor(context: Context) {
         // The same number again (the ring's broadcast, then the answer's) is the same proof: nothing new.
         if (session.lateNumber == evidence.number || base.rawPhoneNumber == evidence.number) return
         if (!base.rawPhoneNumber.isNullOrBlank() || session.lateNumber != null) {
-            CallEndLog.record(appContext, "number: proven after the start, but the call already has one; ignored")
+            CallEndLog.record(appContext, SafeLine.of(SessionLines.NUMBER_LATE_IGNORED))
             return
         }
         val lateMetadata = RecordingMetadata.enrichMetadata(
@@ -531,7 +534,7 @@ class CallSessionManager private constructor(context: Context) {
         withContext(Dispatchers.Main) {
             if (session.currentMetadata != base) return@withContext
             session.lateNumber = evidence.number
-            CallEndLog.record(appContext, "number: proven after the start; kept apart from the call's details")
+            CallEndLog.record(appContext, SafeLine.of(SessionLines.NUMBER_LATE_KEPT))
             val skip = LateRuleSkip.ruleSkip(session.wasAutoRecorded, late) ?: return@withContext
             session.lateRuleSkip = skip
             CallEndLog.record(appContext, LateRuleSkip.waitingLine(skip))
@@ -572,9 +575,9 @@ class CallSessionManager private constructor(context: Context) {
         }
         val sessionMetadata = session.currentMetadata ?: throw IllegalStateException("Metadata should have been determined by now. There is a logic error.")
         val evidence = session.numberEvidence ?: NumberEvidence.Unknown(NumberEvidence.Why.NOT_YET)
-        CallEndLog.record(appContext, "number: ${evidence.label}")
+        CallEndLog.record(appContext, SafeLine.of(SessionLines.NUMBER_KIND, Arg.line(evidence.line)))
         val autoRecord = ruled ?: shouldAutoRecord(sessionMetadata, evidence).also {
-            CallEndLog.record(appContext, "rules: fallback on main (the session's details changed meanwhile)")
+            CallEndLog.record(appContext, SafeLine.of(SessionLines.RULES_FALLBACK_ON_MAIN))
         }
         // Written once per call: only this evaluation acts (the start-intent flag above stops a second one).
         autoRecord.lines.forEach { CallEndLog.record(appContext, it) }
@@ -623,7 +626,7 @@ class CallSessionManager private constructor(context: Context) {
             // #375: the user's own rule skipped this call: the same standby with Record, without the heads-up.
             RecordingPolicy.CarrierAction.OFFER_QUIET -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER_QUIET)
-                CallEndLog.record(appContext, "rule skip ${autoRecord.ruleSkip}: quiet standby")
+                CallEndLog.record(appContext, SafeLine.of(SessionLines.RULE_SKIP_QUIET_STANDBY, CarrierDecision.Rule.wordArg(autoRecord.ruleSkip)))
                 decided = CarrierDecision.Code.OFFER_QUIET
                 ({
                     sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
@@ -664,7 +667,7 @@ class CallSessionManager private constructor(context: Context) {
         val faults = com.baba.callvault.server.DebugFaults.current()
         if (!faults.has(com.baba.callvault.server.DebugFaults.Fault.ALWAYS_ON_FLOOD)) return
         val n = faults.ms(com.baba.callvault.server.DebugFaults.Fault.ALWAYS_ON_FLOOD).takeIf { it > 0L } ?: DEBUG_FLOOD_LINES
-        repeat(n.toInt()) { CallEndLog.record(appContext, "debug fault: always-on flood line") }
+        repeat(n.toInt()) { CallEndLog.record(appContext, SafeLine.of(SessionLines.DEBUG_FLOOD_LINE)) }
     }
 
     /**
@@ -680,12 +683,12 @@ class CallSessionManager private constructor(context: Context) {
             }
             StartIntentConfirm.AfterSend.RETRY_ONCE -> {
                 session.startRefusals++
-                CallEndLog.record(appContext, "M6: the call's start was refused; it is sent once more at the next phone-state change")
+                CallEndLog.record(appContext, SafeLine.of(SessionLines.START_REFUSED_RESEND))
             }
             StartIntentConfirm.AfterSend.GIVE_UP -> {
                 session.startRefusals++
                 session.wasRecordingServiceStartIntentSend = true
-                CallEndLog.record(appContext, "M6: the call's start was refused again; no more re-sends for this call")
+                CallEndLog.record(appContext, SafeLine.of(SessionLines.START_REFUSED_GIVE_UP))
             }
         }
     }
@@ -707,8 +710,11 @@ class CallSessionManager private constructor(context: Context) {
         val sent = start()
         CallEndLog.record(
             appContext,
-            "M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " +
-                "sent once more (${if (sent) "taken" else "refused"})",
+            SafeLine.of(
+                SessionLines.START_UNHANDLED_RESENT,
+                Arg.ms(StartIntentConfirm.CONFIRM_GRACE_MS),
+                Arg.line(SafeLine.of(if (sent) SessionLines.WORD_TAKEN else SessionLines.WORD_REFUSED)),
+            ),
         )
         if (sent) session.startSentAtMs = android.os.SystemClock.elapsedRealtime()
     }
@@ -775,7 +781,13 @@ class CallSessionManager private constructor(context: Context) {
                 val why: AnswerWait.StartWhy = AnswerWait.startWhy(state, elapsed, hostConnected = host != null)
                 AppLogger.i(TAG, "Sending start INTENT for ${metadata.direction} call after $polls polls: $why (state=$state, ${elapsed}ms).")
                 // Always on (design §2.2): three of the four reasons are unknowns (no host, no state, a wait that ran out).
-                CallEndLog.decision(appContext, "record from answer: started after $polls polls: $why (state=$state, elapsed=$elapsed ms)")
+                val answerLine = SafeLine.of(
+                    SessionLines.RECORD_FROM_ANSWER,
+                    Arg.count(polls), Arg.line(SafeLine.of(why.line)),
+                    state?.let { Arg.status(it) } ?: Arg.line(SafeLine.of(SessionLines.WORD_NULL)),
+                    Arg.ms(elapsed),
+                )
+                CallEndLog.decision(appContext, answerLine)
                 // Said in the start itself, so the end of the call never has to ask the live setting whether it connected (BabApps #432).
                 val answered = AnswerWait.startedAtAnswer(state, elapsed, hostConnected = host != null)
                 sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, metadata.copy(startedAtAnswer = answered))
@@ -797,7 +809,7 @@ class CallSessionManager private constructor(context: Context) {
         // #265: only a number the phone said is withheld is anonymous; an unread one is not (it records).
         val isAnonymous = normalisedNumber.isBlank() && evidence !is NumberEvidence.Unknown
         val unknown = evidence as? NumberEvidence.Unknown
-        val notes = mutableListOf<String>()
+        val notes = mutableListOf<SafeLine>()
         val matcher = numberMatcher()
 
         when (metadata.direction) {
@@ -864,11 +876,12 @@ class CallSessionManager private constructor(context: Context) {
      * N2-051: a configured rule whose permission is missing records the call (contacts: no lookup; call log: every
      * number unknown); this names it, once per call, through the acting evaluation's lines.
      */
-    private fun missingRuleInputs(): List<String> =
-        runCatching { RuleInputs.missing(appContext).map { it.line } }
-            .getOrElse { listOf("rule inputs: permissions unreadable (${it.javaClass.simpleName}); rules may not apply") }
+    private fun missingRuleInputs(): List<SafeLine> =
+        runCatching { RuleInputs.missing(appContext).map { SafeLine.of(it.word) } }
+            .getOrElse { listOf(SafeLine.of(SessionLines.RULE_INPUTS_UNREADABLE, Arg.cls(it))) }
 
-    private fun notApplied(rule: String, unknown: NumberEvidence.Unknown) = "rule $rule not applied: number ${unknown.label}"
+    private fun notApplied(rule: String, unknown: NumberEvidence.Unknown): SafeLine =
+        SafeLine.of(SessionLines.RULE_NOT_APPLIED_NUMBER, CarrierDecision.Rule.wordArg(rule), Arg.line(unknown.line))
 
     private fun ignoreContact(
         evidence: NumberEvidence,
@@ -887,7 +900,7 @@ class CallSessionManager private constructor(context: Context) {
             matcher = matcher.matcher,
         )
         // The region and where it came from go with every line about a match (R3-5): never a number.
-        return decision.copy(lines = decision.lines.map { "$it region=${matcher.region.label}" })
+        return decision.copy(lines = decision.lines.map { SafeLine.of(SessionLines.LINE_WITH_REGION, Arg.line(it), Arg.region(matcher.region.label)) })
     }
 
     private fun contactRule(mode: AppPreferences.IgnoreContactsMode): String =

@@ -76,10 +76,13 @@ class KnownConflictingAppsTest {
 
     @Test fun alwaysOnLogWritesOnlyWhenTheMatchesChange() {
         val a = PhoneProfile.UNKNOWN.copy(conflictingApps = listOf("com.jemcik.jemrec"))
-        assertTrue(PhoneProfileReport.changeLines(a.hash(), emptySet(), a, "salt").isEmpty())
+        assertTrue(PhoneProfileReport.changeLines(a.hash(), emptySet(), a).isEmpty())
         val b = a.copy(conflictingApps = listOf("com.jemcik.jemrec", "com.truecaller"))
-        val lines = PhoneProfileReport.changeLines(a.hash(), emptySet(), b, "salt")
+        val lines = PhoneProfileReport.changeLines(a.hash(), emptySet(), b)
         assertEquals(1, lines.size)
-        assertTrue(lines[0].contains("apps=com.jemcik.jemrec,com.truecaller"))
+        // BabApps #484 D2: another app's package is never written raw to the always-on log (a salted form or a known calling app).
+        // Both are in our fixed table (KnownConflictingApps), so the closed form keeps their names.
+        val text = lines[0].render()
+        assertTrue(text, text.endsWith("apps=com.jemcik.jemrec,com.truecaller"))
     }
 }

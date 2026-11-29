@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 import android.content.Context
 import com.baba.callvault.ProcessScope
 import com.baba.callvault.integrations.adb.LoopbackArm
@@ -73,14 +74,13 @@ object OfflineToggleRunner {
             }
             val done = com.baba.callvault.utils.runCatchingSuspend {
                 kotlinx.coroutines.withTimeoutOrNull(boundMs) { work.await() } ?: run {
-                    CallEndLog.record(app, "off-wifi toggle: transition timed out; result unknown")
+                    CallEndLog.record(app, SafeLine.of(UiLines.TOGGLE_TIMED_OUT))
                     work.invokeOnCompletion { cause -> lateFinish(app, work, cause) }
                     unknown(mode, seq)
                 }
             }.getOrElse {
                 // OfflineRecording reports its outcomes as values; a throw is UNKNOWN, never a specific reason (review L4).
-                val failureClass = it.javaClass.simpleName
-                CallEndLog.record(app, "off-wifi toggle: transition threw ($failureClass)")
+                CallEndLog.record(app, SafeLine.of(UiLines.TOGGLE_THREW, Arg.cls(it)))
                 unknown(mode, seq)
             }
             _state.value = done
@@ -91,11 +91,13 @@ object OfflineToggleRunner {
     /** Logs what a timed-out transition finally did (r4): an enable that armed late is on record, though not shown. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun lateFinish(app: Context, work: kotlinx.coroutines.Deferred<Transition.Done>, cause: Throwable?) {
-        val failureClass = cause?.javaClass?.simpleName
-        val outcome = if (cause != null) "threw $failureClass"
-        else runCatching { work.getCompleted() }.getOrNull()?.let { "armed=${it.armed} closed=${it.closed}" } ?: "unread"
-        CallEndLog.record(app, "off-wifi toggle: a timed-out transition finished late ($outcome); result ignored")
+        val outcome: SafeLine = if (cause != null) SafeLine.of(UiLines.TOGGLE_LATE_THREW, Arg.cls(cause))
+        else runCatching { work.getCompleted() }.getOrNull()?.let { SafeLine.of(UiLines.TOGGLE_LATE_RESULT, it.armed?.let { arm -> Arg.code(arm) } ?: nullWord(), it.closed?.let { c -> Arg.flag(c) } ?: nullWord()) }
+            ?: SafeLine.of(UiLines.TOGGLE_LATE_UNREAD)
+        CallEndLog.record(app, SafeLine.of(UiLines.TOGGLE_LATE, Arg.line(outcome)))
     }
+
+    private fun nullWord(): Arg = Arg.line(SafeLine.of(UiLines.WORD_NULL))
 
     /** A result nobody observed: no arm reason and no close answer, shown as "couldn't confirm". */
     private fun unknown(mode: OfflineDialogMode, seq: Long) = Transition.Done(mode, null, null, seq, seen = false)

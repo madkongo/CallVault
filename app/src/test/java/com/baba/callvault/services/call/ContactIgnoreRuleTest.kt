@@ -176,7 +176,7 @@ class ContactIgnoreRuleTest {
             recordOnlyNumbers = setOf("555-1234"), matcher = matcherIn("US"),
         )
         assertFalse(d.ignore)
-        assertEquals(listOf("record-only: match unsure"), d.lines)
+        assertEquals(listOf("record-only: match unsure"), d.lines.map { it.render() })
     }
 
     @Test
@@ -185,7 +185,7 @@ class ContactIgnoreRuleTest {
             NumberEvidence.Known("+12125551234"), IgnoreContactsMode.SELECTED, setOf("555-1234"), neverAContact, matcher = matcherIn("US"),
         )
         assertFalse(d.ignore)
-        assertEquals(listOf("rule ignore-selected: match unsure; recorded"), d.lines)
+        assertEquals(listOf("rule ignore-selected: match unsure; recorded"), d.lines.map { it.render() })
     }
 
     @Test
@@ -196,8 +196,8 @@ class ContactIgnoreRuleTest {
             recordOnlyNumbers = setOf("050-000 0000"), matcher = matcherIn("IL", broken),
         )
         assertFalse(d.ignore)
-        assertTrue(d.lines.toString(), d.lines.any { it.startsWith("number match: library unavailable (") })
-        assertTrue(d.lines.contains("record-only: match unsure"))
+        assertTrue(d.lines.toString(), d.lines.any { it.render().startsWith("number match: library unavailable (") })
+        assertTrue(d.lines.map { it.render() }.contains("record-only: match unsure"))
     }
 
     @Test
@@ -237,7 +237,7 @@ class ContactIgnoreRuleTest {
             recordOnlyNumbers = setOf("+972500000000"), matcher = il,
         )
         assertFalse(d.ignore)
-        assertEquals(listOf("rule record-only-selected not applied: number unknown(not_yet)"), d.lines)
+        assertEquals(listOf("rule record-only-selected not applied: number unknown(not_yet)"), d.lines.map { it.render() })
     }
 
     @Test

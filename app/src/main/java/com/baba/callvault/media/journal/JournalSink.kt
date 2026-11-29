@@ -6,11 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.media.journal
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder

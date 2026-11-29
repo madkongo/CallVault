@@ -6,10 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.health
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
@@ -187,11 +188,37 @@ object MicPrivacy {
     private fun unreadableSnippet(text: String?): String =
         text?.replace(Regex("\\s+"), " ")?.trim()?.take(SNIPPET_CHARS)?.ifEmpty { null } ?: "nothing"
 
+    private fun shellSaid(text: String?): Arg {
+        val snippet = unreadableSnippet(text)
+        return if (text == null || snippet == "nothing") Arg.line(SafeLine.of(SystemLines.MIC_SAID_NOTHING)) else Arg.skeleton(snippet)
+    }
+
+    /**
+     * The reasons the callers give for a read, each a word of ours. MicPrivacyReasonsTest holds this list to every reason literal at the
+     * call sites, so a new caller word fails the build there. A reason that is not listed anyway (a path the test cannot see) is never
+     * bucketed as "another reason": the line carries a salted key of it and its length, so reports can still tell reasons apart.
+     */
+    internal val KNOWN_REASONS: Map<String, SystemLines> = mapOf(
+        "Home shown" to SystemLines.MIC_R_HOME_SHOWN,
+        "a capture channel went to zeros" to SystemLines.MIC_R_ZEROS,
+        "call end" to SystemLines.MIC_R_CALL_END,
+        "app call end" to SystemLines.MIC_R_APP_CALL_END,
+        "keep-alive tick" to SystemLines.MIC_R_KEEPALIVE,
+        "call start" to SystemLines.MIC_R_CALL_START,
+        "call, 6 s in" to SystemLines.MIC_R_CALL_6S,
+    )
+
+    /** The reason's word, or for an unlisted one its salted key and length (never the text, never a shared bucket word). */
+    internal fun reasonLine(reason: String): SafeLine =
+        KNOWN_REASONS[reason]?.let { SafeLine.of(it) } ?: SafeLine.of(SystemLines.MIC_R_UNLISTED, Arg.key(reason), Arg.count(reason.length))
+
     private fun logChange(context: Context, state: State, text: String?, reason: String) {
+        val why = Arg.line(reasonLine(reason))
         val line = when (state) {
-            State.BLOCKED -> "Microphone access toggle: OFF in quick settings: the microphone is switched off for apps ($reason)"
-            State.ALLOWED -> "Microphone access toggle: on ($reason)"
-            State.UNKNOWN -> "Microphone access toggle: unreadable ($reason), the shell said: ${unreadableSnippet(text)}"
+            State.BLOCKED -> SafeLine.of(SystemLines.MIC_TOGGLE_BLOCKED, why)
+            State.ALLOWED -> SafeLine.of(SystemLines.MIC_TOGGLE_ON, why)
+            // The shell's answer is foreign text: a skeleton of its first words, never the raw line.
+            State.UNKNOWN -> SafeLine.of(SystemLines.MIC_TOGGLE_UNREADABLE, why, shellSaid(text))
         }
         runCatching { TransportTimeline.event(context, line) }
             .onFailure { AppLogger.w(TAG, "Could not write the toggle line: ${it.message}") }
