@@ -6,15 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderServerLauncher
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -35,7 +35,7 @@ object PostStartWork {
     /** True when the caller should run the work; false when one is already claimed (this request is folded into it). */
     fun claim(context: Context): Boolean {
         if (pending.compareAndSet(false, true)) return true
-        line(context, "post-start work already queued for an earlier start; folded into it")
+        line(context, SafeLine.of(KeepAliveLines.PS_FOLDED))
         return false
     }
 
@@ -48,7 +48,7 @@ object PostStartWork {
     fun run(context: Context, ended: () -> Boolean, clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
         try {
             if (ended()) {
-                line(context, "post-start work skipped: the call ended before it ran")
+                line(context, SafeLine.of(KeepAliveLines.PS_SKIPPED_ENDED_BEFORE))
                 return
             }
             val deadline = clock() + LOCK_WAIT_MS
@@ -58,28 +58,27 @@ object PostStartWork {
                 onBusy = { holder ->
                     line(
                         context,
-                        if (ended()) "post-start work skipped: the call ended while it waited for the heavy ADB lock"
-                        else "post-start work skipped: the heavy ADB lock stayed busy (${holder ?: "unknown holder"}); the next bring-up does it",
+                        if (ended()) SafeLine.of(KeepAliveLines.PS_SKIPPED_ENDED_WAITING)
+                        else SafeLine.of(KeepAliveLines.PS_SKIPPED_BUSY, Arg.line(HeavyLockHolderText.line(holder))),
                     )
                 },
             ) {
                 AdbShell.asAdbUser(context, "post-start work") {
                     val released = RecorderServerLauncher.applyWdPolicyAfterStart(context, stillLive = { !ended() })
-                    line(context, if (released) "post-start work ran: USB refresh and WD release" else "post-start work ran the USB refresh; the WD release was skipped (the call ended)")
+                    line(context, SafeLine.of(if (released) KeepAliveLines.PS_RAN else KeepAliveLines.PS_RAN_NO_RELEASE))
                 }
             }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
-            line(context, "post-start work interrupted")
+            line(context, SafeLine.of(KeepAliveLines.PS_INTERRUPTED))
         } catch (e: Exception) {
-            line(context, "post-start work failed: ${com.baba.callvault.system.diagnostics.CallEndLog.describe(e)}")
+            line(context, SafeLine.of(KeepAliveLines.PS_FAILED, Arg.failure(e)))
         } finally {
             release()
         }
     }
 
-    @LegacyAlwaysOnLine
-    private fun line(context: Context, text: String) {
+    private fun line(context: Context, text: SafeLine) {
         runCatching { TransportTimeline.event(context, text) }
     }
 }

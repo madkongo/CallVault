@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -18,6 +16,9 @@ import com.baba.callvault.server.ApprovalConfig
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.Executors
 
 /**
@@ -85,9 +86,10 @@ object WifiJoinWatch {
         if (!wanted) return SyncResult.NOT_WANTED
         if (armed.getOrDefault(false)) return SyncResult.WATCHING
 
-        val why = armed.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "it answered not watching"
-        val line = "${WifiJoinEvents.PREFIX}the recorder is not watching Wi-Fi joins ($why); checking the current access point from the app once instead"
-        AppLogger.w(TAG, line)
+        // The exception's class only: its message is foreign text (a deliberate difference from the old line).
+        val why = armed.exceptionOrNull()?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(KeepAliveLines.WJW_WHY_NO_ANSWER))
+        val line = SafeLine.of(KeepAliveLines.WJW_NOT_WATCHING, why)
+        AppLogger.w(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
             .onFailure { AppLogger.w(TAG, "Could not write the transport timeline: ${it.message}") }
         fallback(context)

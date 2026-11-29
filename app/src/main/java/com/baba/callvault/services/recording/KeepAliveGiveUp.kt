@@ -6,15 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.system.storage.repair.CaptureClock
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -70,7 +69,7 @@ internal object KeepAliveGiveUp {
         val (battery, overlay) = currentKey(context)
         if (!shouldRemember(boot, battery, overlay)) return
         val ok = runCatching { prefs(context).edit().putInt(KEY_BOOT, boot).putString(KEY_EXEMPT, exemptKey(battery, overlay)).commit() }.getOrDefault(false)
-        if (!ok) log(context, "keep-alive: could not remember the refused retry; the next app start queues a chain as before")
+        if (!ok) log(context, SafeLine.of(KeepAliveLines.GU_NOT_REMEMBERED))
     }
 
     private val skipLogged = AtomicBoolean(false)
@@ -89,17 +88,17 @@ internal object KeepAliveGiveUp {
             Decision.QUEUE -> true
             Decision.SKIP -> {
                 if (skipLogged.compareAndSet(false, true)) {
-                    log(context, "keep-alive: retry chain not re-armed: refused without any exemption earlier this boot (the backup alarm and the down notice stay)")
+                    log(context, SafeLine.of(KeepAliveLines.GU_NOT_REARMED))
                 }
                 false
             }
-            Decision.DROP_NEW_EXEMPTION -> { forget(context); log(context, "keep-alive: the exemption state changed since the refused retry; queueing the retry chain again"); true }
+            Decision.DROP_NEW_EXEMPTION -> { forget(context); log(context, SafeLine.of(KeepAliveLines.GU_EXEMPT_CHANGED)); true }
             Decision.DROP_NEW_BOOT -> { forget(context); true }
             Decision.QUEUE_BOOT_UNREADABLE -> {
-                if (bootUnreadableLogged.compareAndSet(false, true)) log(context, "keep-alive: boot count unreadable; queueing the retry chain as before")
+                if (bootUnreadableLogged.compareAndSet(false, true)) log(context, SafeLine.of(KeepAliveLines.GU_BOOT_UNREADABLE))
                 true
             }
-            Decision.QUEUE_PREFS_UNREADABLE -> { log(context, "keep-alive: the refused-retry memory is unreadable; queueing the retry chain as before"); true }
+            Decision.QUEUE_PREFS_UNREADABLE -> { log(context, SafeLine.of(KeepAliveLines.GU_MEMORY_UNREADABLE)); true }
         }
     }
 
@@ -115,9 +114,8 @@ internal object KeepAliveGiveUp {
 
     private fun prefs(context: Context) = (context.applicationContext ?: context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    @LegacyAlwaysOnLine
-    private fun log(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun log(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
     }
 }

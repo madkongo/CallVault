@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.app.NotificationManager
@@ -24,7 +22,11 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 
 /**
  * N2-018 / #421 (design G07 §2.1): "the keep-alive is down and Android will not start it by itself", posted from OUTSIDE the
@@ -53,13 +55,16 @@ internal object KeepAliveDownNotice {
     private const val REQUEST_RESTART = 4741
     private const val REQUEST_ALLOW = 47411
 
-    enum class Trigger(val key: String) {
+    enum class Trigger(val key: String) : LogKeyed {
         APP_START("app-start"),
         RETRY("retry"),
         GAVE_UP("gave-up"),
         BACKUP_ALARM("backup-alarm"),
         START_FOREGROUND_FAILED("start-foreground-failed"),
         BACKUP_NOT_ARMED("backup-not-armed"),
+        ;
+
+        override val logKey: String get() = key
     }
 
     /** Test hook: runs right after 4741 was handed to the system, where a concurrent 4733 post can land. */
@@ -107,12 +112,12 @@ internal object KeepAliveDownNotice {
         val running = DaemonKeepAliveService.isRunning
         val callNoticeUp = if (stopped || running || setupDone == false) false else refusedCallNoticeUp(app)
         val decision = decide(trigger, running, stopped, setupDone, callNoticeUp)
-        val at = "trigger=${trigger.key}"
+        val at = Arg.code(trigger)
         when (decision) {
-            Decision.STOPPED -> { clear(app); log(app, "keepalive-down notice: not posted, recording is stopped ($at)") }
-            Decision.SETUP_NOT_DONE -> log(app, "keepalive-down notice: not posted, setup is not finished ($at)")
-            Decision.NOT_NEEDED_RUNNING -> log(app, "keepalive-down notice: not needed, started meanwhile ($at)")
-            Decision.CALL_NOTICE_UP -> log(app, "keepalive-down notice: not posted, the refused-call notice 4733 is up and says it ($at)")
+            Decision.STOPPED -> { clear(app); log(app, SafeLine.of(KeepAliveLines.DN_NOT_POSTED_STOPPED, at)) }
+            Decision.SETUP_NOT_DONE -> log(app, SafeLine.of(KeepAliveLines.DN_NOT_POSTED_SETUP, at))
+            Decision.NOT_NEEDED_RUNNING -> log(app, SafeLine.of(KeepAliveLines.DN_NOT_NEEDED, at))
+            Decision.CALL_NOTICE_UP -> log(app, SafeLine.of(KeepAliveLines.DN_CALL_NOTICE_UP, at))
             Decision.POST -> post(app, trigger, setupDone, callNoticeUp)
         }
         return decision
@@ -121,29 +126,44 @@ internal object KeepAliveDownNotice {
     private fun post(app: Context, trigger: Trigger, setupDone: Boolean?, callNoticeUp: Boolean?) {
         val exempt = KeepAliveAppStartGate.exemptNow(app)
         val exemptText = when (exempt) {
-            true -> if (trigger == Trigger.RETRY || trigger == Trigger.BACKUP_ALARM) "true (unexpected)" else "true"
-            false -> "false"
-            null -> "unknown"
+            true -> if (trigger == Trigger.RETRY || trigger == Trigger.BACKUP_ALARM) Arg.line(SafeLine.of(KeepAliveLines.DN_EX_TRUE_UNEXPECTED)) else Arg.flag(true)
+            false -> Arg.flag(false)
+            null -> KeepAliveArgs.tri(null)
         }
-        val unknowns = buildString {
-            if (setupDone == null) append(" setup=unknown")
-            if (callNoticeUp == null) append(" refusedCallNotice=unknown")
-            KeepAliveBackupAlarm.armFailure(app)?.let { append(" backupAlarm=not-armed($it)") }
+        // The unknowns, in the old order, one space apart; none at all when every value was read.
+        val unknowns = buildList {
+            if (setupDone == null) add(Arg.line(SafeLine.of(KeepAliveLines.DN_UNK_SETUP)))
+            if (callNoticeUp == null) add(Arg.line(SafeLine.of(KeepAliveLines.DN_UNK_CALL_NOTICE)))
+            KeepAliveBackupAlarm.armFailure(app)?.let { add(Arg.line(SafeLine.of(KeepAliveLines.DN_UNK_ALARM, it))) }
         }
+        val triggerArg = Arg.code(trigger)
         val shown = runCatching {
             SilentFailureNotifier.warnKeepAliveDown(app, exempt, restartIntent(app), allowIntent(app))
         }.getOrElse { AppLogger.w(TAG, "Could not post the keep-alive-down notice: ${it.javaClass.simpleName}"); false }
         if (shown) {
-            log(app, "keepalive-down notice: posted trigger=${trigger.key} exempt=$exemptText$unknowns")
+            log(
+                app,
+                if (unknowns.isEmpty()) SafeLine.of(KeepAliveLines.DN_POSTED, triggerArg, exemptText)
+                else SafeLine.of(KeepAliveLines.DN_POSTED_UNKNOWNS, triggerArg, exemptText, Arg.list(unknowns, ListSep.SPACE)),
+            )
             afterPostForTest?.invoke()
             // One message per cause (Kotlin LOW 1): 4733 can be posted between the check above and this post; look again.
             if (refusedCallNoticeUp(app) == true) {
                 clear(app)
-                log(app, "keepalive-down notice: taken down again, 4733 appeared while posting and says it (trigger=${trigger.key})")
+                log(app, SafeLine.of(KeepAliveLines.DN_TAKEN_DOWN, triggerArg))
             }
         } else {
-            val reason = if (runCatching { PermissionChecks.hasNotificationPermission(app) }.getOrDefault(false)) "NotifyFailed" else "NotificationsOff"
-            log(app, "keepalive-down notice: NOT shown ($reason) trigger=${trigger.key} exempt=$exemptText$unknowns")
+            val reason = Arg.line(
+                SafeLine.of(
+                    if (runCatching { PermissionChecks.hasNotificationPermission(app) }.getOrDefault(false)) KeepAliveLines.DN_REASON_NOTIFY_FAILED
+                    else KeepAliveLines.DN_REASON_NOTIFICATIONS_OFF,
+                ),
+            )
+            log(
+                app,
+                if (unknowns.isEmpty()) SafeLine.of(KeepAliveLines.DN_NOT_SHOWN, reason, triggerArg, exemptText)
+                else SafeLine.of(KeepAliveLines.DN_NOT_SHOWN_UNKNOWNS, reason, triggerArg, exemptText, Arg.list(unknowns, ListSep.SPACE)),
+            )
         }
     }
 
@@ -173,7 +193,7 @@ internal object KeepAliveDownNotice {
             )
         }.onFailure {
             settleDueAt = Long.MIN_VALUE / 2
-            log(app, "keepalive-down notice: could not schedule the settle check (${it.javaClass.simpleName})")
+            log(app, SafeLine.of(KeepAliveLines.DN_SETTLE_FAILED, Arg.cls(it)))
         }
     }
 
@@ -186,15 +206,13 @@ internal object KeepAliveDownNotice {
     fun clear(context: Context) = SilentFailureNotifier.clearKeepAliveDown(context)
 
     /** Queues one always-on line on the worker (callers on main use this). */
-    @LegacyAlwaysOnLine
-    fun logAsync(context: Context, line: String) {
+    fun logAsync(context: Context, line: SafeLine) {
         val app = context.applicationContext ?: context
         KeepAliveStartLog.worker { log(app, line) }
     }
 
-    @LegacyAlwaysOnLine
-    private fun log(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun log(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
     }
 }

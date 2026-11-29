@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -15,11 +13,13 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.NetworkApprovalPolicy
 import com.baba.callvault.integrations.adb.ShizukuNetworkApproval
 import com.baba.callvault.integrations.adb.TransportTimeline
-import com.baba.callvault.server.KeptSwitchReport
 import com.baba.callvault.server.KeptSwitchResult
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -56,23 +56,23 @@ class ShizukuWifiApproval(
             recorderAlive = recorderAlive(),
         )
         if (decision != ShizukuNetworkApproval.ASK_RECORDER) {
-            log(warn = decision == ShizukuNetworkApproval.RECORDER_DOWN, "skipped: ${describe(decision)}")
+            log(warn = decision == ShizukuNetworkApproval.RECORDER_DOWN, SafeLine.of(describe(decision)))
             return Result(decision, recorder = null)
         }
         if (!running.compareAndSet(false, true)) {
-            log(warn = false, "skipped: an approval is already running")
+            log(warn = false, SafeLine.of(KeepAliveLines.WA_SKIPPED_RUNNING))
             return Result(ShizukuNetworkApproval.ALREADY_RUNNING, recorder = null)
         }
         try {
             val known = prefs.getApprovedAccessPointKeys(clock()).toTypedArray()
             val raw = runCatching { askRecorder(known, prefs.getAccessPointKeySalt()) }
                 .getOrElse {
-                    log(warn = true, "failed: the recorder call threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}")
+                    log(warn = true, SafeLine.of(KeepAliveLines.WA_FAILED_CALL_THREW, Arg.failure(it)))
                     return Result(decision, recorder = null)
                 }
             val answer = KeptSwitchResult.decode(raw)
             if (answer == null) {
-                log(warn = true, "failed: no answer the app understands from the recorder ('${raw.orEmpty().take(MAX_RAW)}'; a recorder from an older version?)")
+                log(warn = true, SafeLine.of(KeepAliveLines.WA_FAILED_NO_ANSWER, Arg.skeleton(raw.orEmpty().take(MAX_RAW))))
                 return Result(decision, recorder = null)
             }
             if (answer.outcome.trusted) prefs.addApprovedAccessPointKey(answer.bssidKey, clock())
@@ -84,21 +84,21 @@ class ShizukuWifiApproval(
     }
 
     private fun report(answer: KeptSwitchResult) {
-        val (warn, text) = KeptSwitchReport.describe(answer)
+        val (warn, text) = KeptSwitchLines.describe(answer)
         log(warn, text)
     }
 
-    private fun describe(decision: ShizukuNetworkApproval): String = when (decision) {
-        ShizukuNetworkApproval.SETTING_OFF -> "the setting is off"
-        ShizukuNetworkApproval.NOT_SHIZUKU_MODE -> "not in Shizuku mode"
-        ShizukuNetworkApproval.RECORDER_DOWN -> "the recorder is not running; Android may ask about this network after a restart"
-        ShizukuNetworkApproval.ASK_RECORDER -> "asked the recorder"
-        ShizukuNetworkApproval.ALREADY_RUNNING -> "an approval is already running"
+    private fun describe(decision: ShizukuNetworkApproval): KeepAliveLines = when (decision) {
+        ShizukuNetworkApproval.SETTING_OFF -> KeepAliveLines.WA_SKIPPED_SETTING_OFF
+        ShizukuNetworkApproval.NOT_SHIZUKU_MODE -> KeepAliveLines.WA_SKIPPED_NOT_SHIZUKU
+        ShizukuNetworkApproval.RECORDER_DOWN -> KeepAliveLines.WA_SKIPPED_RECORDER_DOWN
+        ShizukuNetworkApproval.ASK_RECORDER -> KeepAliveLines.WA_SKIPPED_ASKED
+        ShizukuNetworkApproval.ALREADY_RUNNING -> KeepAliveLines.WA_SKIPPED_RUNNING
     }
 
-    private fun log(warn: Boolean, text: String) {
-        val line = "Wi-Fi approval (Shizuku): $text"
-        if (warn) AppLogger.w(TAG, line) else AppLogger.i(TAG, line)
+    private fun log(warn: Boolean, text: SafeLine) {
+        val line = SafeLine.of(KeepAliveLines.WA_LINE, Arg.line(text))
+        if (warn) AppLogger.w(TAG, line.render()) else AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
             .onFailure { AppLogger.w(TAG, "Could not write the transport timeline: ${FailureChain.describe(it)}") }
     }

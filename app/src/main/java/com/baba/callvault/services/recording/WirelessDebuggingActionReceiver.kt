@@ -36,7 +36,7 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
                 com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, "the user answered: it was them")
                 com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
                 AppLogger.i(TAG, "User confirmed they turned Wireless debugging off; leaving it off")
-                runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, "user confirmed the Wireless debugging switch-off is theirs; left off") }
+                run { val line: com.baba.callvault.utils.safelog.SafeLine = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.KeepAliveLines.WDAR_USER_CONFIRMED); runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, line) } }
             }
             return
         }
@@ -75,7 +75,7 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
             try { work() } catch (t: Throwable) {
                 // Never an uncaught exception on this thread: said once, in words (no message), and the broadcast is still finished.
                 AppLogger.w(TAG, "The Wireless debugging answer could not be applied: ${t.javaClass.simpleName}")
-                runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, "Wireless debugging: the user's answer could not be stored; the question stays") }
+                run { val line: com.baba.callvault.utils.safelog.SafeLine = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.KeepAliveLines.WDAR_ANSWER_NOT_STORED); runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, line) } }
             } finally { finishBroadcast() }
         }.apply { isDaemon = true; this.name = name }.start()
     }

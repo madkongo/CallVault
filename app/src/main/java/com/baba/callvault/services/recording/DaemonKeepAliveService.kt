@@ -1180,12 +1180,12 @@ class DaemonKeepAliveService : Service() {
             KeepAliveRetry.schedule(
                 applicationContext,
                 (intent?.getIntExtra(EXTRA_RETRY_ATTEMPT, 0) ?: 0) + 1,
-                "startForeground failed",
+                KeepAliveRetry.Why.START_FOREGROUND_FAILED,
             )
             // Told at once, from outside this dying instance (G07 §2.1).
             val app = applicationContext
             KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.START_FOREGROUND_FAILED) }
-            KeepAliveBackupAlarm.armAsync(app, "startForeground failed") // #362: re-checked even if no retry runs
+            KeepAliveBackupAlarm.armAsync(app, KeepAliveBackupAlarm.ArmWhy.START_FOREGROUND_FAILED) // #362: re-checked even if no retry runs
             stopSelf()
             return START_NOT_STICKY
         }
@@ -1295,11 +1295,11 @@ class DaemonKeepAliveService : Service() {
         KeepAliveBackupAlarm.onStartedAsync(app) // a back-off in progress is over (#362)
         if (intent?.action != KeepAliveDownNotice.ACTION_RESTART_FROM_NOTICE) return true
         if (runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)) {
-            KeepAliveDownNotice.logAsync(app, "keep-alive: Restart now tapped while recording is stopped by the user; not kept running")
+            KeepAliveDownNotice.logAsync(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.KeepAliveLines.DN_RESTART_STOPPED))
             stop(app)
             return false
         }
-        KeepAliveDownNotice.logAsync(app, "keep-alive started from the down notice")
+        KeepAliveDownNotice.logAsync(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.KeepAliveLines.DN_RESTART_STARTED))
         return true
     }
 
@@ -2104,7 +2104,7 @@ class DaemonKeepAliveService : Service() {
             // A refused start used to leave the keep-alive down with nothing to try again (review R3).
             // A start skipped by a running switch is not a refusal: the switch starts the keep-alive at its end (r2, Kotlin L5).
             if (!startOnce(context, retryAttempt = 0, fromSwitch = fromSwitch) && !leftToSwitch(fromSwitch)) {
-                KeepAliveRetry.schedule(context, 1, "start refused")
+                KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
             }
         }
 
@@ -2112,7 +2112,7 @@ class DaemonKeepAliveService : Service() {
         fun startAfterBoot(context: Context) {
             if (!startOnce(context, retryAttempt = 0, afterBoot = true) && !leftToSwitch(fromSwitch = false)) {
                 AppLogger.w(TAG, "boot start of the keep-alive refused; the retry does not carry the after-boot flag, so its first tick is debounced as usual")
-                KeepAliveRetry.schedule(context, 1, "start refused")
+                KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED)
             }
         }
 
@@ -2127,13 +2127,13 @@ class DaemonKeepAliveService : Service() {
             // component that woke it then starts the service with its own exemption and cancels the retry.
             val accepted = startOnce(context, retryAttempt = 0)
             // #362: armed at every main-process start, the refusal included (keeps a pending back-off; nothing when STOPPED).
-            KeepAliveBackupAlarm.armAsync(context, "app start")
+            KeepAliveBackupAlarm.armAsync(context, KeepAliveBackupAlarm.ArmWhy.APP_START)
             if (!accepted && !leftToSwitch(fromSwitch = false)) {
                 // Told within seconds, from outside the keep-alive (G07 §2.1): after the 15 s settle, if it is still down.
                 KeepAliveDownNotice.scheduleSettleCheck(context)
                 // Not re-queued when a retry was already refused this boot with no exemption at all (N2-124); decided off main.
                 KeepAliveStartLog.worker {
-                    if (KeepAliveGiveUp.mayQueueChainAtAppStart(context)) KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
+                    if (KeepAliveGiveUp.mayQueueChainAtAppStart(context)) KeepAliveRetry.schedule(context, 1, KeepAliveRetry.Why.START_REFUSED_AT_APP_START, fromAppStart = true)
                 }
             }
         }

@@ -7,8 +7,6 @@
  */
 
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -20,6 +18,9 @@ import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuRecorderHealth
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.server.ShizukuStatusCache
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 
 /**
  * Shizuku mode, recorder down (design W3-G07 §3.2): one status read on the caller's worker thread into [ShizukuStatusCache], and
@@ -48,17 +49,23 @@ object ShizukuDownDiagnosis {
     /** Writes the cause line when the cause key changed. [hint] is an event newer than any read (Shizuku just died). */
     fun logCause(context: Context, nowMs: Long = SystemClock.elapsedRealtime(), hint: CauseHint? = null) {
         val notice = ReadinessNoticeText.current(context, ready = RecorderConnection.isConnected, hint = hint)
-        val line = lineIfChanged(notice, ShizukuStatusCache.fresh(nowMs), ShizukuRecorderHealth.counts()) ?: return
+        val line: SafeLine = lineIfChanged(notice, ShizukuStatusCache.fresh(nowMs), ShizukuRecorderHealth.counts()) ?: return
         runCatching { UsbDebuggingEvents.record(context, line) }
     }
 
     @Synchronized
-    internal fun lineIfChanged(notice: ReadinessNotice, status: ShizukuStatus?, counts: ShizukuRecorderHealth.Counts): String? {
+    internal fun lineIfChanged(notice: ReadinessNotice, status: ShizukuStatus?, counts: ShizukuRecorderHealth.Counts): SafeLine? {
         val shown = status?.name ?: "unknown"
         val key = "${notice.name}/$shown"
         if (key == lastKey) return null
         lastKey = key
-        return "shizuku cause: ${notice.name} (status=$shown, bindTimeouts=${counts.bindTimeouts}, deathsAfterBind=${counts.deathsAfterBind})"
+        return SafeLine.of(
+            KeepAliveLines.SHIZUKU_CAUSE,
+            Arg.code(notice),
+            status?.let { Arg.code(it) } ?: KeepAliveArgs.tri(null),
+            Arg.count(counts.bindTimeouts),
+            Arg.count(counts.deathsAfterBind),
+        )
     }
 
     /** The recorder is back: the next outage writes its cause line even when the cause is the same (G07-B r2 L3). */
