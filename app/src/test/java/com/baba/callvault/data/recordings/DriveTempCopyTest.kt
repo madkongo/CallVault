@@ -141,6 +141,33 @@ class DriveTempCopyTest {
     }
 
     @Test
+    fun `a stop while the provider has not answered ends the wait at once, as Interrupted, with nothing left (G10-F2 r1)`() {
+        val never = java.util.concurrent.CountDownLatch(1)
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val opening = java.util.concurrent.CountDownLatch(1)
+        val outcome = java.util.concurrent.atomic.AtomicReference<DriveTempCopy.Outcome?>(null)
+        val caller = Thread {
+            outcome.set(
+                DriveTempCopy.download(
+                    context, uri, DriveTempCopy.fileFor(context, NAME, 8L), bytes.size.toLong(), { stop.get() },
+                    freeBytes = { Long.MAX_VALUE }, capMs = 10L * 60 * 1000,
+                    open = { opening.countDown(); never.await(); null },
+                ),
+            )
+        }
+        caller.start()
+        assertTrue(opening.await(10, java.util.concurrent.TimeUnit.SECONDS))
+
+        stop.set(true)
+        caller.interrupt()
+        caller.join(10_000L)
+
+        assertFalse("the wait did not end after a stop", caller.isAlive)
+        assertEquals(DriveTempCopy.Outcome.Interrupted, outcome.get())
+        assertFalse(DriveTempCopy.fileFor(context, NAME, 8L).exists())
+    }
+
+    @Test
     fun `an empty Drive file is not a copy`() {
         assertEquals(DriveTempCopy.Outcome.NotReady(DriveTempCopy.Failure.EMPTY), download { ByteArrayInputStream(ByteArray(0)) })
         assertFalse(DriveTempCopy.fileFor(context, NAME, 7L).exists())

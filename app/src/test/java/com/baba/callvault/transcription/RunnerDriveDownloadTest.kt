@@ -18,6 +18,7 @@ import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.testing.IsolatedDbRule
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -149,6 +150,49 @@ class RunnerDriveDownloadTest {
 
         assertTrue(script.decodedUris.isEmpty())
         assertNotFailedWithDownloadCause()
+        assertEquals(emptyList<File>(), tempFiles())
+    }
+
+    @Test
+    fun `a worker stop while the provider gives no bytes ends the run at once, not at the 30 minute cap (G10-F2 r1)`() = runBlocking {
+        driveOnly()
+        val inFetch = java.util.concurrent.CountDownLatch(1)
+        val never = java.util.concurrent.CountDownLatch(1)
+        val script = Script { inFetch.countDown(); never.await(); DriveTempCopy.Outcome.NotReady(DriveTempCopy.Failure.COULD_NOT_READ) }
+        val stopNow = java.util.concurrent.atomic.AtomicBoolean(false)
+        val runner = runner(script)
+
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).async {
+            runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, shouldStop = { stopNow.get() }, request = RunRequest(RunKind.TAP))
+        }
+        assertTrue(inFetch.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        stopNow.set(true)
+
+        val ended = kotlinx.coroutines.withTimeoutOrNull(15_000L) { job.await() }
+        never.countDown()
+        assertEquals("the run is still waiting on the provider", false, ended)
+        assertTrue(script.decodedUris.isEmpty())
+        assertNotFailedWithDownloadCause()
+        assertEquals(emptyList<File>(), tempFiles())
+    }
+
+    @Test
+    fun `cancelling the worker while the provider gives no bytes ends the run (G10-F2 r1)`() = runBlocking {
+        driveOnly()
+        val inFetch = java.util.concurrent.CountDownLatch(1)
+        val never = java.util.concurrent.CountDownLatch(1)
+        val script = Script { inFetch.countDown(); never.await(); DriveTempCopy.Outcome.NotReady(DriveTempCopy.Failure.COULD_NOT_READ) }
+        val runner = runner(script)
+
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).async {
+            runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.TAP))
+        }
+        assertTrue(inFetch.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        job.cancel()
+
+        val ended = kotlinx.coroutines.withTimeoutOrNull(15_000L) { job.join(); true }
+        never.countDown()
+        assertEquals("the cancel did not reach the blocked download", true, ended)
         assertEquals(emptyList<File>(), tempFiles())
     }
 

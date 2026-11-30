@@ -526,6 +526,7 @@ object TranscriptionScheduler {
                 parked.afterCall -> TranscriptionTags.Kind.AFTER_CALL
                 else -> TranscriptionTags.Kind.TAP
             },
+            driveOnly = parked.driveOnly && parked.displayName != null,
         )
         WorkManager.getInstance(context)
             .enqueueUniqueWork(PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)
