@@ -40,6 +40,8 @@ class ShutdownReadingTest {
         app.getSharedPreferences("cv_setup_health", Context.MODE_PRIVATE).edit().clear().commit()
         Settings.Global.putInt(app.contentResolver, "boot_count", 9)
         ShutdownWindow.close(app)
+        // A reading the hanging test abandoned may still hold the one slot of its name: each test starts with a free one.
+        BoundedCall.forgetForTest()
         // The wait ends when the commit has landed; the budget is only a ceiling, widened so a loaded machine cannot cut it short.
         ShutdownWdReceiver.readingBudgetMs = 60_000L
     }
