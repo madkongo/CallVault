@@ -97,6 +97,7 @@ internal object ThreadNames {
         "cv-retake-captures",
         "cv-retired-switches",
         "cv-ring-listener-access",
+        "cv-self-managed-read",
         "cv-setting-done",
         "cv-setting-read",
         "cv-setting-same",
