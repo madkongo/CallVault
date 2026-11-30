@@ -10,9 +10,18 @@ package com.baba.callvault.system.diagnostics
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.server.SecurityLast
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 
 /** The app-side always-on line of the recorder's trust (W3-G13 §17.3): one typed line on the transport timeline, outside server/, which is the recorder's own code. */
 object TrustLog {
     fun event(context: Context, line: SafeLine) = TransportTimeline.event(context, line)
+
+    /** What the recorder refused or held back since it started, once per held binder: words only, no number, no caller, no package (round 1, finding 9). */
+    internal fun securityLast(context: Context, s: SecurityLast.Summary) = event(
+        context,
+        SafeLine.of(SetupLines.TR_RECORDER_REFUSALS, Arg.code(s.refusedTransactions), Arg.code(s.identityTimeouts), Arg.code(s.refusedDeliveries), Arg.code(s.heldDeliveries), Arg.code(s.clientApp)),
+    )
 }

@@ -457,9 +457,16 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // (off the call path, once per binder) and gives a Shizuku-hosted recorder's pid (a standalone one was recorded by the delivery).
     RecorderConnection.service?.let { svc ->
         com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, com.baba.callvault.server.RecorderApiLevel.PREFETCH_CAP_MS, { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }) {
-            runCatching {
+            val pid = runCatching {
                 com.baba.callvault.server.RecorderIdentityRetry.call(tell = false) { svc.diagnosticDump(com.baba.callvault.server.SecurityLast.HOST_PID_KEY, null) }
-            }.getOrNull()?.toIntOrNull()?.takeIf { it > 0 }?.also { RecorderConnection.noteHostPid(svc, it) } ?: 0
+            }.getOrNull()?.toIntOrNull()?.takeIf { it > 0 }?.also { RecorderConnection.noteHostPid(svc, it) }
+            // Round 1, finding 9: what the recorder refused or held back since it started reaches the always-on log here, once per held binder (the
+            // recorder's own log depends on the debug-logging state, and a held delivery otherwise looks to the app like "binder not delivered").
+            runCatching {
+                com.baba.callvault.server.RecorderIdentityRetry.call(tell = false) { svc.diagnosticDump(com.baba.callvault.server.SecurityLast.DUMP_KEY, null) }
+            }.getOrNull().let(com.baba.callvault.server.SecurityLast::parse)
+                ?.also { com.baba.callvault.system.diagnostics.TrustLog.securityLast(applicationContext, it) }
+            pid ?: 0
         }
     }
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
