@@ -23,4 +23,6 @@
     <string name="notif_pairing_fail_other">L\'associazione non è stata completata. Riprova.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Riprova</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">I precedenti tentativi di associazione sono bloccati. Chiudi completamente CallVault, riaprilo e riprova.</string>
 </resources>

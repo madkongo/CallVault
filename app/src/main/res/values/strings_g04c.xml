@@ -23,4 +23,6 @@
     <string name="notif_pairing_fail_other">Pairing did not finish. Try again.</string>
     <!-- source text -->
     <string name="notif_pairing_action_try_again">Try again</string>
+    <!-- source text -->
+    <string name="notif_pairing_fail_stuck">Earlier pairing attempts are stuck. Close CallVault completely, open it again and try again.</string>
 </resources>

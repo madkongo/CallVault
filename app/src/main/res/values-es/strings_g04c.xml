@@ -23,4 +23,6 @@
     <string name="notif_pairing_fail_other">El emparejamiento no terminó. Inténtelo de nuevo.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Reintentar</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Los intentos de emparejamiento anteriores están bloqueados. Cierra CallVault por completo, ábrelo de nuevo e inténtalo otra vez.</string>
 </resources>

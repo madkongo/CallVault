@@ -20,15 +20,19 @@ class G04cWiringGuardTest {
         return src.substring(start, next)
     }
 
-    @Test fun `N2-114 a successful approval ends in the ordinary release`() {
+    @Test fun `N2-114 the approval site hands its release to the settle rule`() {
+        // The order (record, then release, only on success) is run by ApprovalAndRefusalSitesTest; this pins the real site's wiring.
         val b = body(text("integrations/adb/AdbShell.kt"), "fun approveCurrentNetworkIfWanted")
-        val ok = b.indexOf("approveNetworkViaRecorder")
-        val ours = b.indexOf("recordOurEnable")
-        val release = b.indexOf("releaseWirelessDebugging(context, \"network approved\")")
-        assertTrue("release call missing", release >= 0)
-        assertTrue("release must come after the approval and after our write is recorded", ok in 0 until ours && ours < release)
-        assertTrue("release must be reached only on the success path, before the return true", b.indexOf("return true", release) > release)
-        assertTrue("a failed approval returns before the release", b.indexOf("return false", ok) in ok until release)
+        assertTrue("site must call settleNetworkApproval", b.contains("settleNetworkApproval("))
+        assertTrue("the release must be the ordinary one", b.contains("releaseWirelessDebugging(context, \"network approved\")"))
+        assertTrue("our write must be recorded by the recordOurs step", b.indexOf("recordOurs") in 0 until b.indexOf("recordOurEnable"))
+    }
+
+    @Test fun `N2-102 the connect site feeds the live recorder state into the refusal rule`() {
+        val src = text("integrations/adb/AdbShell.kt")
+        val at = src.indexOf("settleConnectRefusal(context, pairingRequired")
+        assertTrue("call site missing", at >= 0)
+        assertTrue("recorderConnected must be RecorderConnection.isConnected", src.substring(at, src.indexOf("\n", at)).contains("recorderConnected = RecorderConnection.isConnected"))
     }
 
     @Test fun `N2-102 Home passes the live recorder state into the PAIRING_LOST rule`() {
@@ -39,15 +43,11 @@ class G04cWiringGuardTest {
         assertTrue("recorderConnected must be RecorderConnection.isConnected", src.substring(at, src.indexOf("\n        )", at)).contains("recorderConnected = RecorderConnection.isConnected"))
     }
 
-    @Test fun `N2-070 every outcome has its own notice with Try again`() {
+    @Test fun `N2-070 the service takes every notice text from the mapped rule and offers Try again`() {
+        // The mapping is run by PairingNoticesTest; this pins that the service uses it and keeps the action.
         val src = text("integrations/adb/AdbPairingService.kt")
-        val outcomes = Regex("enum class PairingOutcome[^{]*\\{([^;]*);", RegexOption.DOT_MATCHES_ALL)
-        val enumSrc = listOf("integrations/adb/AdbPairingService.kt", "integrations/adb/PairingProof.kt", "integrations/adb/PairingRun.kt")
-            .map { File(base, it) }.filter { it.isFile }.joinToString("\n") { it.readText() }
-        val names = outcomes.find(enumSrc)!!.groupValues[1].split(",").map { it.trim().substringBefore("(") }.filter { it.matches(Regex("[A-Z_]+")) }
-        assertTrue("outcomes not found", names.size >= 5)
         val whenBlock = src.substring(src.indexOf("private fun outcomeNotification"))
-        names.forEach { assertTrue("no notice for $it", whenBlock.contains("PairingOutcome.$it ->")) }
+        assertTrue("service must use PairingNotices.failTextRes", whenBlock.contains("PairingNotices.failTextRes(outcome)"))
         assertTrue("Try again action missing", whenBlock.contains("REQ_TRY_AGAIN"))
     }
 

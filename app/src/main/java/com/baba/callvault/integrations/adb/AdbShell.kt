@@ -885,6 +885,16 @@ object AdbShell {
     private fun connectViaWirelessDebugging(context: Context): Boolean =
         connectViaWirelessDebuggingWithReason(context) == BaseConnect.CONNECTED
 
+    /**
+     * A refused Wireless-debugging connect: a pairing refusal is counted only against a pairing that a connect proved, and not while a
+     * recorder runs (G04-C, #399, N2-102); any other refusal is never counted.
+     */
+    internal fun settleConnectRefusal(context: Context, pairingRequired: Boolean, recorderConnected: Boolean): BaseConnect {
+        if (!pairingRequired) return BaseConnect.CONNECT_REFUSED
+        PairingProof.recordRefusal(context, recorderConnected = recorderConnected)
+        return BaseConnect.PAIRING_REQUIRED
+    }
+
     /** Why the Wireless-debugging bootstrap did or did not produce a connection. */
     internal enum class BaseConnect {
         CONNECTED,
@@ -1000,14 +1010,7 @@ object AdbShell {
         val ok = connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_WD_PORT, Arg.port(port)), onFailure = { pairingRequired = it is AdbPairingRequiredException }) {
             mgr.connect("127.0.0.1", port)
         }
-        if (!ok) {
-            if (pairingRequired) {
-                // Counted only against a pairing that a connect proved, and not while a recorder runs (G04-C, #399, N2-102).
-                PairingProof.recordRefusal(context, recorderConnected = RecorderConnection.isConnected)
-                return BaseConnect.PAIRING_REQUIRED
-            }
-            return BaseConnect.CONNECT_REFUSED
-        }
+        if (!ok) return settleConnectRefusal(context, pairingRequired, recorderConnected = RecorderConnection.isConnected)
         ConnectPortFinder.recordSuccess(context, port)
         Thread.sleep(CONNECT_SETTLE_MS)
         PairingLoss.recordConnected(context)
@@ -1676,16 +1679,30 @@ object AdbShell {
         }
         decision(context, "wifi-approve", "enable", SafeLine.of(AdbLines.EG_WIFI_ENABLE, Arg.code(gate), Arg.flag(borrowing)))
         markOwnWirelessDebuggingWrite(1)
-        if (!approveNetworkViaRecorder(context, prefs, gate)) {
-            decision(context, "wifi-approve", "failed", SafeLine.of(AdbLines.EG_WIFI_FAILED))
+        return settleNetworkApproval(
+            approved = approveNetworkViaRecorder(context, prefs, gate),
+            recordOurs = {
+                recordOurEnable(context, prefs, borrowing)
+                WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
+            },
+            release = { releaseWirelessDebugging(context, "network approved") },
+            onFailed = { decision(context, "wifi-approve", "failed", SafeLine.of(AdbLines.EG_WIFI_FAILED)) },
+        )
+    }
+
+    /**
+     * What follows the recorder's attempt to approve the network. A failed approval says so and changes nothing. A successful one records
+     * our write, then ends in the ordinary release (N2-114): the approval left Wireless debugging on at every join, for USB-debugging
+     * users too, and with the recorder alive nothing needs it. The same release as after a launch decides, so the ownership rule, the
+     * "never turn it off" setting and adbd's last transport are all kept, and a switch that is not ours is left alone.
+     */
+    internal fun settleNetworkApproval(approved: Boolean, recordOurs: () -> Unit, release: () -> Unit, onFailed: () -> Unit): Boolean {
+        if (!approved) {
+            onFailed()
             return false
         }
-        recordOurEnable(context, prefs, borrowing)
-        WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
-        // The approval left Wireless debugging on at every join, for USB-debugging users too (N2-114). With the recorder alive nothing
-        // needs it: the same release as after a launch decides, so the ownership rule, the "never turn it off" setting and adbd's last
-        // transport are all kept, and a switch that is not ours is left alone.
-        releaseWirelessDebugging(context, "network approved")
+        recordOurs()
+        release()
         return true
     }
 

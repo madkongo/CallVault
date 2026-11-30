@@ -180,9 +180,9 @@ class AdbPairingService : Service() {
 
     @Volatile private var portFound = false
     private val discoveryCapRunnable = Runnable {
-        if (pairingHandled || portFound) return@Runnable
-        SetupLog.w(LOG, SafeLine.of(SetupLines.PAIR_ENDED, Arg.line(PairingOutcome.NO_DIALOG.line()), Arg.ms(sinceCreateMs())))
-        finishWith(PairingOutcome.NO_DIALOG)
+        val outcome = PairingNotices.discoveryCapOutcome(pairingHandled, portFound) ?: return@Runnable
+        SetupLog.w(LOG, SafeLine.of(SetupLines.PAIR_ENDED, Arg.line(outcome.line()), Arg.ms(sinceCreateMs())))
+        finishWith(outcome)
     }
 
     /**
@@ -316,7 +316,7 @@ class AdbPairingService : Service() {
                 // look, never writing the switch; a connect from any path settles it later.
                 PairingProof.noteClaimed(applicationContext)
                 val proven = runCatching { AdbShell.probePairing(applicationContext, PROOF_CONNECT_BUDGET_MS) }.getOrNull() == true
-                if (proven) {
+                if (PairingNotices.pairedNotice(proven) == PairingNotices.PairedNotice.SUCCESS) {
                     // Pairing itself is the slow-but-bounded part the user is waiting on. The privileged daemon is NOT needed until the
                     // first recording and launching it is the slow ~10s dance, so the tappable success notice goes out NOW and the daemon
                     // is pre-warmed in the background while this (still-foreground) service stays alive.
@@ -354,19 +354,8 @@ class AdbPairingService : Service() {
     }
 
     /** Why the connect after a successful pairing did not come up, as the text that finishes "can't reach Wireless debugging yet: ..." (N2-070). */
-    private fun unprovenCause(): UnprovenCause = when {
-        WifiState.of(applicationContext) == WifiState.NOT_CONNECTED -> UnprovenCause.NO_WIFI
-        !AdbShell.isWirelessDebuggingEnabled(applicationContext) -> UnprovenCause.WD_OFF
-        else -> UnprovenCause.NO_ANSWER
-    }
-
-    private enum class UnprovenCause(val textRes: Int, private val template: AdbLines) {
-        NO_WIFI(R.string.notif_pairing_cause_no_wifi, AdbLines.UC_NO_WIFI),
-        WD_OFF(R.string.notif_pairing_cause_wd_off, AdbLines.UC_WD_OFF),
-        NO_ANSWER(R.string.notif_pairing_cause_other, AdbLines.UC_NO_ANSWER);
-
-        fun line(): SafeLine = SafeLine.of(template)
-    }
+    private fun unprovenCause(): UnprovenCause =
+        UnprovenCause.of(WifiState.of(applicationContext)) { AdbShell.isWirelessDebuggingEnabled(applicationContext) }
 
     /** A tap on the (success) notification opens CallVault so onboarding can continue. */
     private fun openAppIntent(): PendingIntent {
@@ -435,15 +424,7 @@ class AdbPairingService : Service() {
 
     /** The notice for a pairing that ended without a pairing, naming what to do, with [Try again] (N2-070). */
     private fun outcomeNotification(outcome: PairingOutcome): Notification {
-        val text = getString(
-            when (outcome) {
-                PairingOutcome.NO_WIFI -> R.string.notif_pairing_fail_no_wifi
-                PairingOutcome.WD_NEVER_ON -> R.string.notif_pairing_fail_wd_never_on
-                PairingOutcome.NO_DIALOG -> R.string.notif_pairing_fail_no_dialog
-                PairingOutcome.WRONG_CODE -> R.string.notif_pairing_fail_wrong_code
-                PairingOutcome.DID_NOT_FINISH -> R.string.notif_pairing_fail_other
-            },
-        )
+        val text = getString(PairingNotices.failTextRes(outcome))
         val tryAgain = PendingIntent.getForegroundService(
             this, REQ_TRY_AGAIN, Intent(this, AdbPairingService::class.java).setAction(ACTION_START),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

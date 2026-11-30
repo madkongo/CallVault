@@ -23,4 +23,6 @@
     <string name="notif_pairing_fail_other">Спарювання не завершено. Повторіть спробу.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Повторити</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Попередні спроби сполучення зависли. Повністю закрийте CallVault, відкрийте його знову й повторіть спробу.</string>
 </resources>

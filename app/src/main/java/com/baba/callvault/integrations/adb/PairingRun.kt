@@ -20,8 +20,9 @@ import com.baba.callvault.utils.safelog.templates.AdbLines
  * waits for.
  *
  * An abandoned worker must not make pairing unavailable for the rest of the process: every run takes a slot of its own, so a later
- * "Try again" starts a fresh handshake while an abandoned one still hangs. The leak is bounded by [MAX_ABANDONED]; past it a run is
- * [Result.Busy] (and the notice says to try again after closing the app).
+ * "Try again" starts a fresh handshake while an abandoned one still hangs. The leak is bounded by [MAX_ABANDONED] live handshakes
+ * (counted atomically, in flight or abandoned); past it a run is [Result.Busy], which ends as [PairingOutcome.STUCK]: the notice tells
+ * the user to close CallVault completely and open it again, because only the process ending frees those sockets.
  */
 object PairingRun {
 
@@ -44,11 +45,27 @@ object PairingRun {
 
     private val runCounter = java.util.concurrent.atomic.AtomicLong()
 
+    /** Handshake workers that were started and have not ended, in flight or abandoned. Taken before the start, so the cap is exact. */
+    private val live = java.util.concurrent.atomic.AtomicInteger()
+
+    private fun tryTakeLive(): Boolean {
+        if (live.incrementAndGet() <= MAX_ABANDONED) return true
+        live.decrementAndGet() // over the cap: this run is not started, so it does not count
+        return false
+    }
+
+    /** Handshake workers still alive (in flight or abandoned). */
+    internal fun liveCount(): Int = live.get()
+
     /** Runs [pair] through [BoundedCall] (a daemon worker in a slot of its own, interrupted when the budget passes). */
     fun run(budgetMs: Long, log: (SafeLine) -> Unit = {}, pair: () -> Boolean): Result {
-        if (BoundedCall.runningCount(BoundedName.PAIR_HANDSHAKE) >= MAX_ABANDONED) return Result.Busy  // the service says it (PAIR_BUSY)
+        if (!tryTakeLive()) return Result.Busy  // the service says it (PAIR_BUSY)
         val slot = "run${runCounter.incrementAndGet()}"
-        return when (val r = BoundedCall.run(BoundedName.PAIR_HANDSHAKE, budgetMs, log = log, slot = slot) { pair() }) {
+        val released = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun release() { if (released.compareAndSet(false, true)) live.decrementAndGet() }
+        val bounded = BoundedCall.run(BoundedName.PAIR_HANDSHAKE, budgetMs, log = log, slot = slot) { try { pair() } finally { release() } }
+        if (bounded is BoundedResult.Busy || bounded is BoundedResult.NoValue) release() // the worker never ran, or ended without our lambda
+        return when (val r = bounded) {
             is BoundedResult.Done -> if (r.value) Result.Paired else Result.Rejected
             is BoundedResult.Threw -> Result.Threw(r.error)
             BoundedResult.TimedOut -> Result.TimedOut
@@ -67,7 +84,10 @@ enum class PairingOutcome {
     WD_NEVER_ON,
     NO_DIALOG,
     WRONG_CODE,
-    DID_NOT_FINISH;
+    DID_NOT_FINISH,
+
+    /** Earlier handshakes are still hung: only closing and reopening the app frees them (N2-035). */
+    STUCK;
 
     companion object {
         /** The outcome of a handshake that did not pair. [Result.Paired] has none. */
@@ -76,7 +96,7 @@ enum class PairingOutcome {
             PairingRun.Result.Rejected -> WRONG_CODE
             is PairingRun.Result.Threw -> DID_NOT_FINISH
             PairingRun.Result.TimedOut -> DID_NOT_FINISH
-            PairingRun.Result.Busy -> DID_NOT_FINISH
+            PairingRun.Result.Busy -> STUCK
         }
     }
 
@@ -88,6 +108,7 @@ enum class PairingOutcome {
             NO_DIALOG -> AdbLines.PO_NO_DIALOG
             WRONG_CODE -> AdbLines.PO_WRONG_CODE
             DID_NOT_FINISH -> AdbLines.PO_DID_NOT_FINISH
+            STUCK -> AdbLines.PO_STUCK
         },
     )
 }

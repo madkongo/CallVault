@@ -271,6 +271,7 @@ enum class AdbLines(override val text: String) : LogTemplate {
     PO_NO_DIALOG("the pairing dialog never opened"),
     PO_WRONG_CODE("the code was not accepted"),
     PO_DID_NOT_FINISH("the pairing did not finish"),
+    PO_STUCK("earlier pairing handshakes are still hung"),
     UC_NO_WIFI("Wi-Fi not connected"),
     UC_WD_OFF("Wireless debugging off"),
     UC_NO_ANSWER("no answer from Wireless debugging"),

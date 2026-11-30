@@ -23,4 +23,6 @@
     <string name="notif_pairing_fail_other">L\'association n\'a pas abouti. Réessayez.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Réessayer</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Les tentatives d\'appairage précédentes sont bloquées. Fermez complètement CallVault, rouvrez-le et réessayez.</string>
 </resources>

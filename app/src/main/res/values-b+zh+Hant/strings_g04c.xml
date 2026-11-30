@@ -23,4 +23,6 @@
     <string name="notif_pairing_fail_other">配對未完成。請重試。</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">重試</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">先前的配對嘗試卡住了。請完全關閉 CallVault，重新開啟後再試一次。</string>
 </resources>
