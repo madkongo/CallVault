@@ -239,7 +239,9 @@ fun AppNavigationScreen(
             AppScreen.Permissions -> SetupScreenWithReportLink("Permissions") {
                 PermissionsScreen(
                     status              = onboardingStatus,
-                    onPermissionGranted = { appNavViewModel.refresh() }
+                    onPermissionGranted = { appNavViewModel.refresh() },
+                    // Opened from Home, the repair form can be left (back, or Done); put there by the router (the pairing is lost), it cannot.
+                    onLeaveRepair       = if (manualScreen == AppScreen.Permissions) ({ appNavViewModel.navigateBack() }) else null,
                 )
             }
 
@@ -343,6 +345,7 @@ fun AppNavigationScreen(
                         section = section,
                         isCoveredBySettings = settingsOpen,
                         onSelectSection = goToSection,
+                        onOpenRepairForm = { appNavViewModel.navigateTo(AppScreen.Permissions) },
                         onOpenSettings = {
                             settingsScope = SettingsGroups.scopeFor(section)
                             settingsOpen = true

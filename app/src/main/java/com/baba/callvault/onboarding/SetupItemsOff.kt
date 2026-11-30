@@ -32,11 +32,14 @@ enum class SetupItem(val required: Boolean) { PHONE(true), CALL_LOG(false), CONT
  */
 object SetupItemsOff {
 
-    /** [phoneOff]: null = unknown. [optionalOff]: only items proven denied, in a fixed order. */
-    data class Reading(val phoneOff: Boolean?, val optionalOff: List<SetupItem>)
+    /**
+     * [phoneOff]: null = unknown. [optionalOff]: only items proven denied, in a fixed order. [optionalGranted]: only optional items proven
+     * granted (G08-B: a dismissal of an item that is granted again is cleared); an item whose read failed, or that was not asked, is in neither.
+     */
+    data class Reading(val phoneOff: Boolean?, val optionalOff: List<SetupItem>, val optionalGranted: Set<SetupItem> = emptySet())
 
     /** What a read can fail on, as closed words for the always-on line (no names, no numbers). */
-    internal enum class ReadKind { SETUP_FLAG, PHONE_CALLS_SWITCH, RECORDING_STATE, PHONE, CALL_LOG, CONTACTS }
+    internal enum class ReadKind { SETUP_FLAG, PHONE_CALLS_SWITCH, RECORDING_STATE, PHONE, CALL_LOG, CONTACTS, OPTIONAL_DISMISSALS }
 
     /** The five inputs, each of which may throw (a preference file that cannot be read, a dead package manager). */
     internal interface Source {
@@ -73,11 +76,17 @@ object SetupItemsOff {
             !recording.isRecordingAllowed -> false
             else -> granted(SetupItem.PHONE)?.not()
         }
+        val callLog = if (phoneCallsOn == true) granted(SetupItem.CALL_LOG) else null
+        val contacts = granted(SetupItem.CONTACTS)
         val optional = buildList {
-            if (phoneCallsOn == true && granted(SetupItem.CALL_LOG) == false) add(SetupItem.CALL_LOG)
-            if (granted(SetupItem.CONTACTS) == false) add(SetupItem.CONTACTS)
+            if (callLog == false) add(SetupItem.CALL_LOG)
+            if (contacts == false) add(SetupItem.CONTACTS)
         }
-        return Reading(phoneOff, optional)
+        val optionalGranted = buildSet {
+            if (callLog == true) add(SetupItem.CALL_LOG)
+            if (contacts == true) add(SetupItem.CONTACTS)
+        }
+        return Reading(phoneOff, optional, optionalGranted)
     }
 
     internal fun read(context: Context, source: Source): Reading? {
@@ -116,6 +125,9 @@ object SetupItemsOff {
         if (!toldKinds.add(kind)) return
         UsbDebuggingEvents.record(context, SafeLine.of(SystemLines.SETUP_ITEM_READ_FAILED, Arg.code(kind), Arg.cls(t)))
     }
+
+    /** The optional card's dismissal store could not be read (G08-B): said once per process, like the other reads. */
+    internal fun tellDismissalsUnreadable(context: Context, t: Throwable) = tellOnce(context, ReadKind.OPTIONAL_DISMISSALS, t)
 
     internal fun forgetForTest() = toldKinds.clear()
 }

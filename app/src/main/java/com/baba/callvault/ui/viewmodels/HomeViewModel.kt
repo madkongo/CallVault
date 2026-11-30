@@ -379,6 +379,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val riskReasons: List<com.baba.callvault.system.health.RiskReason> = emptyList(),
         /** Reasons in [riskReasons] that were posted and could not be re-read just now (G12-A3). */
         val riskUnchecked: Set<com.baba.callvault.system.health.RiskReason> = emptySet(),
+        /** The amber cards for a Call log or Contacts permission taken away after setup, not yet dismissed (G08-B, N2-075). */
+        val optionalCards: List<com.baba.callvault.onboarding.OptionalPermissionCards.Card> = emptyList(),
         /** True while the one-tap "set USB to Charging only" fix is running. */
         val usbFixInProgress: Boolean = false,
         /** The one-tap USB fix was declined because a recording is live — see [setUsbChargingOnly]. */
@@ -773,6 +775,32 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         KeepPaired.keepLimit(KeepPaired.memory(appContext))
     }
 
+    /**
+     * Looks at the optional permissions again (G08-B, design W3-G08 §3.3). Off the main thread: the permission reads and the dismissal store's
+     * commit. Whatever cannot be read shows no card.
+     */
+    private fun reloadOptionalCards() {
+        viewModelScope.launch {
+            val cards = withContext(Dispatchers.IO) {
+                try {
+                    com.baba.callvault.onboarding.OptionalPermissionCards.cards(appContext)
+                } catch (e: RuntimeException) {
+                    com.baba.callvault.onboarding.SetupItemsOff.tellDismissalsUnreadable(appContext, e)
+                    emptyList()
+                }
+            }
+            _uiState.update { it.copy(optionalCards = cards) }
+        }
+    }
+
+    /** "Don't ask again" on an optional card: stored per item, and the card goes at once. A failed write shows it again at the next look. */
+    fun dismissOptionalCard(item: com.baba.callvault.onboarding.SetupItem) {
+        _uiState.update { state -> state.copy(optionalCards = state.optionalCards.filterNot { it.item == item }) }
+        viewModelScope.launch(Dispatchers.IO) {
+            com.baba.callvault.onboarding.OptionalPermissionCards.dismiss(appContext, item)
+        }
+    }
+
     /** Closes the "you stopped CallVault" card for this stop; a later stop shows it again. */
     fun dismissStoppedByUserCard() {
         _uiState.value.stoppedByUserAtMillis?.let { preferences.setStopNoticeCardDismissedAt(it) }
@@ -961,6 +989,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         evaluateKeepPairedAsk()
+        reloadOptionalCards()
         // An install-over can drop WRITE_SECURE_SETTINGS while the daemon stays warm (recording still
         // works). Whenever the grant is missing, silently try to restore it over any transport that's
         // already up (WD still on / loopback armed) — no user action, no adbd churn — so a later daemon
