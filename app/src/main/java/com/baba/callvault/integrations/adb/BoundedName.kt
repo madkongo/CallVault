@@ -74,6 +74,7 @@ internal enum class BoundedName(val word: MiscLines) {
     HANDOFF_PREPARE(MiscLines.BC_HANDOFF_PREPARE),
     DRIVE_COPY(MiscLines.BC_DRIVE_COPY),
     RETAKE_CAPTURES(MiscLines.BC_RETAKE_CAPTURES),
+    VOIP_ANSWER_POLL(MiscLines.BC_VOIP_ANSWER_POLL),
     ;
 
     val key: String get() = word.text

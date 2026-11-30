@@ -190,6 +190,9 @@ object VoipRecordingCoordinator {
      * answer), an answer for [holdUntilAnswered] that does not depend on the notification the host reads (C49).
      */
     private val answeredByRing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** [answeredByRing] as something the hold loop waits on, so a ring answer releases within one loop turn (G03 §5.2, N2-060). */
+    private val ringAnswerSignal = RingAnswerSignal()
     @Volatile private var codecMime: String = "audio/ogg"
 
     /**
@@ -588,6 +591,7 @@ object VoipRecordingCoordinator {
         directionJob?.cancel()
         direction.set(null)
         answeredByRing.set(false)
+        ringAnswerSignal.reset()
         this.callDetectedAt = callDetectedAt ?: android.os.SystemClock.elapsedRealtime()
         currentCallPackage = callPackage
         directionJob = if (callPackage != null) readDirection(callPackage) else null
@@ -715,7 +719,7 @@ object VoipRecordingCoordinator {
             ring = VoipRingMemory.verdict(callPackage, android.os.SystemClock.elapsedRealtime())
         }
         if (ring == VoipRingMemory.Verdict.ANSWERED_RING) {
-            if (isActive && recording) answeredByRing.set(true)
+            if (isActive && recording) { answeredByRing.set(true); ringAnswerSignal.complete() }
             VoipRingMemory.consume(callPackage)
         }
         // An app measured to post its incoming notice for every incoming call (Telegram) needs no
@@ -789,17 +793,24 @@ object VoipRecordingCoordinator {
             .onFailure { AppLogger.w(TAG, "Could not update the staging note name for ${staged.name}: ${it.message}") }
     }
 
+    /**
+     * One bounded poll of the recorder's answer for [callPackage] (G03 §5.2, N2-060). TIMEOUT MEANING: UNKNOWN, which the hold loop
+     * releases on (never "still ringing"). No recorder connected, or an older one that has no such answer, is `Done(null)`: no
+     * answer to give, as before.
+     */
+    private fun pollAnswer(callPackage: String): VoipAnswerPoll.Result =
+        VoipAnswerPoll.bounded(log = { AppLogger.w(TAG, it.render()) }) { RecorderConnection.service?.voipCallAnswered(callPackage) }
+
     /** The answer-hold loop of this call; see [VoipAnswerHoldLoop] for why every step asks [isHoldLive] (N17). */
     private fun holdUntilAnswered(context: Context, callPackage: String): Job = ioLaunch {
         val owner = coroutineContext[Job]
         val normalMode = startedViaNormalMode
         val host = object : VoipAnswerHoldLoop.Host {
             override fun isLive(): Boolean = isHoldLive(owner)
-            override fun poll(): Int? = runCatching { RecorderConnection.service?.voipCallAnswered(callPackage) }
-                .onFailure { AppLogger.w(TAG, "voipCallAnswered failed (treated as no answer to give): ${it.message}") }
-                .getOrNull()
+            override fun poll(): VoipAnswerPoll.Result = pollAnswer(callPackage)
             override fun ringAnswered(): Boolean = answeredByRing.get() ||
                 VoipRingMemory.verdict(callPackage, android.os.SystemClock.elapsedRealtime()) == VoipRingMemory.Verdict.ANSWERED_RING
+            override suspend fun awaitRingAnswer(ms: Long): Boolean = ringAnswerSignal.await(ms, { ringAnswered() })
             override fun setHeld(hold: Boolean): Boolean = holdEncode(context, hold, owner)
             override fun recordingFromNow(): Boolean = announceRecordingFromNow(context, owner)
             override fun record(line: SafeLine) = CallEndLog.record(context, line)
@@ -813,10 +824,9 @@ object VoipRecordingCoordinator {
         val owner = coroutineContext[Job]
         val host = object : VoipAnswerHoldLoop.Host {
             override fun isLive(): Boolean = isHoldLive(owner)
-            override fun poll(): Int? = runCatching { RecorderConnection.service?.voipCallAnswered(callPackage) }
-                .onFailure { AppLogger.w(TAG, "voipCallAnswered failed (treated as no answer to give): ${it.message}") }
-                .getOrNull()
+            override fun poll(): VoipAnswerPoll.Result = pollAnswer(callPackage)
             override fun ringAnswered(): Boolean = false
+            override suspend fun awaitRingAnswer(ms: Long): Boolean { delay(ms); return false }
             override fun setHeld(hold: Boolean): Boolean = false
             override fun recordingFromNow(): Boolean = false
             override fun record(line: SafeLine) = CallEndLog.record(context, line)
@@ -1610,6 +1620,8 @@ object VoipRecordingCoordinator {
         MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_MUTE, RecorderHealthText.mute(it) ?: RecorderHealthText.skeleton(it))) }
         // Quiet runs Android said were pauses, not silencing: the re-takes that were not made (always-on, like the mute ones).
         QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
+        // The re-takes that were not made because another app captured (G03 §5.3, #390): how often the call app wins the mic.
+        com.baba.callvault.server.OtherCaptures.skippedLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
 
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
@@ -1620,8 +1632,6 @@ object VoipRecordingCoordinator {
             diedAtMs = c.diedAtMs,
             startedAtMs = c.startedAtMs,
             endSeenAtMs = c.callEndedAtMs,
-        // The re-takes that were not made because another app captured (G03 §5.3, #390): how often the call app wins the mic.
-        com.baba.callvault.server.OtherCaptures.skippedLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
             startHostIsCurrent = c.startHostIsCurrent,
             wallRecordedMs = wallRecordedMs,
             readFarHeard = { c.farHeardRead },

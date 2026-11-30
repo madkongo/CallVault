@@ -124,6 +124,7 @@ internal object ThreadNames {
         "cv-usb-off-settle",
         "cv-usbdefault-calm",
         "cv-usbdefault-refresh",
+        "cv-voip-answer-poll",
         "cv-voip-caller",
         "cv-voip-diagnostics",
         "cv-voip-end-for-call",
