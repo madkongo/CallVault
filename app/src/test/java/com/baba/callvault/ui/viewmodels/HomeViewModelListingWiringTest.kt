@@ -105,9 +105,12 @@ class HomeViewModelListingWiringTest {
         ShadowLooper.idleMainLooper()
         assertTrue("nothing written by the load", writes.none { it != null })
 
+        // The library here is empty, so a settled listing would clear this choice at once; an unsettled catalog keeps it.
+        CatalogSeed.write(RecordingDatabase.get(app), CatalogSeed.State.STARTED)
         vm.setAppFilter("imported")
 
         until("the choice is written") { "imported" in writes }
+        assertEquals("exactly one filter was written, the user's", listOf<String?>("imported"), writes.filterNotNull())
     }
 
     @Test fun `the listing is built and the day keys are made off the main thread`() = within {
