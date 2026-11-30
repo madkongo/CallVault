@@ -1181,7 +1181,7 @@ object AdbShell {
         var probes = 0
         while (System.currentTimeMillis() < deadline) {
             probes++
-            if (probeShell(context)) {
+            if (probeShell(context, SHELL_PROBE_CAP_MS)) {
                 if (probes > 1) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_SHELL_READY, Arg.count(probes)))
                 return true
             }
@@ -1200,8 +1200,8 @@ object AdbShell {
     /** True when the library still holds a live connection. The launcher asks this BEFORE connecting, to know a reused one (#212). */
     fun hasLiveConnection(context: Context): Boolean = AdbConnectionManager.getInstance(context).isConnected
 
-    /** One bounded shell round trip ([SHELL_PROBE_CAP_MS]); the launcher's probe of a reused connection (#212). */
-    fun probeShell(context: Context): Boolean {
+    /** One shell round trip, hard-capped at [capMs]; the launcher's probe of a reused connection (#212). */
+    fun probeShell(context: Context, capMs: Long): Boolean {
         val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val t = Thread {
@@ -1216,7 +1216,7 @@ object AdbShell {
             }
         }.apply { isDaemon = true; name = "cv-shell-probe" }
         t.start()
-        t.join(SHELL_PROBE_CAP_MS)
+        t.join(capMs)
         if (t.isAlive) {
             runCatching { streamRef.get()?.close() } // unblock the hung read so the abandoned thread dies
             // No stream yet if it is still inside the open: interrupting is what gets it out of libadb's wait.

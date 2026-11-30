@@ -348,7 +348,7 @@ object RecorderServerLauncher {
             // reconnected in THIS attempt instead of after the whole shell wait. A fresh connection is not probed.
             val next = ReusedConnectionProbe.next(
                 reused = reused && connected,
-                probe = { AdbShell.probeShell(context) },
+                probe = { capMs -> AdbShell.probeShell(context, capMs) },
                 reconnect = { AdbShell.forceReconnect(context) },
                 stopped = BringUpDeadline.current(),
                 onDead = { SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_REUSED_DEAD, Arg.seq(n))) },
