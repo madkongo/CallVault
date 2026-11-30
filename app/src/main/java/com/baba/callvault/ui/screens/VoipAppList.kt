@@ -9,44 +9,138 @@
 package com.baba.callvault.ui.screens
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.voip.VoipCallApps
+import com.baba.callvault.data.voip.VoipTelecomDeclared
+import com.baba.callvault.services.recording.VoipCallAppFilter
 import com.baba.callvault.utils.AppLogger
 
-/** An installed app that could plausibly place calls, for the per-app recording list. */
-data class CallingApp(val packageName: String, val label: String)
-
 /**
- * Finds the installed apps worth offering a per-app recording switch for.
- *
- * Two filters, both cheap and both honest:
- *
- * - **A launcher entry.** The manifest already scopes package visibility to launchable apps rather
- *   than asking for `QUERY_ALL_PACKAGES`, which is exactly the permission a call recorder should not
- *   be requesting. So this is the set we can see at all, not a choice made here.
- * - **It asks for `RECORD_AUDIO`.** An app that cannot record audio cannot place the kind of call we
- *   capture. This is what keeps the list to a page of messengers instead of every app on the phone.
- *
- * The filter is deliberately loose rather than a hardcoded list of known messengers: a fixed list is
- * wrong the day someone installs a messenger nobody thought of, and a user who cannot find their app
- * in the list has no way to act on it.
+ * One app in the per-app list. [isProtected]: used for calls on this phone or registered for calls (kept out of "Turn all off").
+ * [isUserMarked]: the user's "Treat as a calling app". [voiceSeen]: voice audio seen but not recorded as a call (the quiet surface).
  */
+data class CallingApp(
+    val packageName: String,
+    val label: String,
+    val isProtected: Boolean = false,
+    val isUserMarked: Boolean = false,
+    val voiceSeen: VoipCallApps.PairSeen? = null,
+)
+
+/** The list in two groups; [dropped] counts packages one bad read left out (read by G12's report line, #442). */
+data class AppListResult(val callingApps: List<CallingApp>, val otherApps: List<CallingApp>, val dropped: Int) {
+    val all: List<CallingApp> get() = callingApps + otherApps
+}
+
+/** What the list reads about one package; the phone fills it in, a test builds it by hand. */
+data class AppFacts(
+    val packageName: String,
+    val label: String,
+    val hasLauncher: Boolean,
+    val declaresConnectionService: Boolean,
+    val requestedPermissions: List<String>,
+    val isSystem: Boolean,
+)
+
 object VoipAppList {
 
     private const val TAG = "CV:VoipAppList"
 
-    fun installedCallingApps(context: Context): List<CallingApp> = runCatching {
+    /**
+     * The grouping, pure. Kept: (launcher or ConnectionService or MANAGE_OWN_CALLS) and requests RECORD_AUDIO and a calling app by
+     * [VoipCallAppFilter.isCallApp] (drops `com.android.phone`, `android` and other launcher-less system packages). **Calling apps** =
+     * [VoipCallApps.isProtected]; **Other apps** = the rest. Grouping is presentation only: storage stays the exclusion set.
+     */
+    fun classify(
+        facts: List<AppFacts>,
+        marked: Set<String>,
+        seen: Set<String>,
+        seeds: Set<String>,
+        voiceSeen: Map<String, VoipCallApps.PairSeen>,
+    ): AppListResult {
+        val kept = facts.filter { f ->
+            val declares = f.declaresConnectionService || VoipTelecomDeclared.MANAGE_OWN_CALLS in f.requestedPermissions
+            "android.permission.RECORD_AUDIO" in f.requestedPermissions && (f.hasLauncher || declares) &&
+                VoipCallAppFilter.isCallApp(listOf(VoipCallAppFilter.PackageFacts(f.packageName, f.isSystem, f.hasLauncher)))
+        }
+        val apps = kept.map { f ->
+            val declares = f.declaresConnectionService || VoipTelecomDeclared.MANAGE_OWN_CALLS in f.requestedPermissions
+            val standing = VoipCallApps.standing(f.packageName, declares, marked)
+            CallingApp(
+                packageName = f.packageName,
+                label = f.label,
+                isProtected = VoipCallApps.isProtected(standing, f.packageName, seen, seeds),
+                isUserMarked = f.packageName in marked,
+                voiceSeen = voiceSeen[f.packageName],
+            )
+        }.sortedBy { it.label.lowercase() }
+        val (calling, other) = apps.partition { it.isProtected }
+        return AppListResult(calling, other, dropped = 0)
+    }
+
+    /** Whether [app] matches a search: the label or the package name, without regard to case. Blank matches all. */
+    fun matches(app: CallingApp, query: String): Boolean {
+        val q = query.trim()
+        return q.isEmpty() || app.label.contains(q, ignoreCase = true) || app.packageName.contains(q, ignoreCase = true)
+    }
+
+    /** The apps "Turn all off" would switch off in [group]: not protected, not already off. */
+    fun turnOffTargets(group: List<CallingApp>, excluded: Set<String>): List<CallingApp> =
+        group.filter { !it.isProtected && it.packageName !in excluded }
+
+    /** The apps "Turn all off" leaves on, named in its dialog: protected and currently on. */
+    fun staysOn(group: List<CallingApp>, excluded: Set<String>): List<CallingApp> =
+        group.filter { it.isProtected && it.packageName !in excluded }
+
+    /**
+     * Loads the list off the main thread. One package that cannot be read is dropped and counted, never the whole list (it used to be
+     * emptied by one exception). Also prunes what no longer applies to a package that is gone (M11.6) and runs the one-time seed.
+     */
+    suspend fun load(context: Context): AppListResult {
         val pm = context.packageManager
-        pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
-            .asSequence()
-            .filter { it.packageName != context.packageName }
-            .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
-            .filter { it.requestedPermissions?.contains(android.Manifest.permission.RECORD_AUDIO) == true }
-            .mapNotNull { pkg ->
-                val info = pkg.applicationInfo ?: return@mapNotNull null
-                CallingApp(pkg.packageName, pm.getApplicationLabel(info).toString())
-            }
-            .sortedBy { it.label.lowercase() }
-            .toList()
-    }.onFailure { AppLogger.w(TAG, "Could not list calling apps: ${it.message}") }
-        .getOrDefault(emptyList())
+        val infos = runCatching {
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+        }.onFailure { AppLogger.w(TAG, "Could not list installed packages: ${it.javaClass.simpleName}") }.getOrNull()
+            ?: return AppListResult(emptyList(), emptyList(), dropped = 0)
+        var dropped = 0
+        val connectionServices = runCatching {
+            @Suppress("DEPRECATION")
+            pm.queryIntentServices(Intent(VoipTelecomDeclared.CONNECTION_SERVICE_ACTION), 0).mapNotNull { it.serviceInfo?.packageName }.toSet()
+        }.getOrDefault(emptySet())
+        val facts = infos.filter { it.packageName != context.packageName }.mapNotNull { info ->
+            runCatching { factsOf(pm, info, connectionServices) }.getOrElse { dropped++; null }
+        }
+        val installedNames = infos.map { it.packageName }.toSet()
+        runCatching { VoipCallApps.pruneGone(context) { it in installedNames } }
+        runCatching { seedOnce(context, facts) }
+        val marked = AppPreferences(context).getVoipUserCallApps()
+        val voiceSeen = VoipCallApps.pairsSeen(context).associateBy { it.pkg }
+        return classify(facts, marked, VoipCallApps.seen(context), VoipCallApps.seeds(context), voiceSeen).copy(dropped = dropped)
+    }
+
+    private fun factsOf(pm: PackageManager, info: PackageInfo, connectionServices: Set<String>): AppFacts {
+        val app = info.applicationInfo ?: error("no application info")
+        val system = (app.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+        return AppFacts(
+            packageName = info.packageName,
+            label = pm.getApplicationLabel(app).toString(),
+            hasLauncher = pm.getLaunchIntentForPackage(info.packageName) != null,
+            declaresConnectionService = info.packageName in connectionServices,
+            requestedPermissions = info.requestedPermissions?.toList().orEmpty(),
+            isSystem = system,
+        )
+    }
+
+    /** The one-time seed at upgrade: packages behind this phone's existing `_voip-<Label>` recordings (design §4.1 rule 3). */
+    private suspend fun seedOnce(context: Context, facts: List<AppFacts>) {
+        if (VoipCallApps.seeded(context)) return
+        val names = RecordingDatabase.get(context).recordingDao().voipNames()
+        val labels = facts.groupBy({ it.label }, { it.packageName })
+        VoipCallApps.saveSeed(context, VoipCallApps.seedPackages(names, labels))
+    }
 }
