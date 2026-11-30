@@ -137,6 +137,16 @@ class DaemonKeepAliveService : Service() {
     private var lastReady: Boolean? = null
     private val shellUsbReadGate = ShellUsbReadGate()
 
+    /** G07-E (#368): the per-tick snapshot and USB read run here, not on a new raw thread each; stopped in onDestroy. */
+    private val keepAliveIoThread = WdWatchThread("cv-keepalive-io")
+    private val keepAliveIo = KeepAliveIo { keepAliveIoThread.post(it) }
+
+    /** The heartbeat mark and the reboot retry, each on a worker of its own: a stalled USB read or snapshot must not hold them (G07-E r2). */
+    private val markThread = WdWatchThread("cv-keepalive-mark")
+    private val retryThread = WdWatchThread("cv-keepalive-retry")
+    private val markIo = KeepAliveIo { markThread.post(it) }
+    private val retryIo = KeepAliveIo { retryThread.post(it) }
+
     /** Whether the last notification built carried the "tap Allow" notice; only changes are journalled. */
     private var lastNoticeWasAllowPrompt = false
 
@@ -590,25 +600,25 @@ class DaemonKeepAliveService : Service() {
      * the only way to know it is off while Wireless debugging is also on (see [UsbDebuggingShellRead]).
      */
     private fun refreshShellUsbRead() {
-        Thread { readShellUsb() }.apply { isDaemon = true; name = "cv-usb-shell-read" }.start()
+        keepAliveIo.usbRead("always") { readShellUsb() }
     }
 
     /**
      * The keep-alive tick's (and a Wireless debugging change's) version of [refreshShellUsbRead]: asks the recorder only
      * where nothing cheaper answers ([ShellReadNeed.READ]); where R1 answers it records that proof instead, with a shell
-     * read's freshness. Each read is a fork+exec in the recorder, which used to run every awake minute.
+     * read's freshness. G07-E: a tick reads only when the last try is 10 minutes old; an event ([force]) reads at once.
      */
-    private fun syncShellUsbRead() {
-        Thread {
+    private fun syncShellUsbRead(force: Boolean = false) {
+        keepAliveIo.usbRead(if (force) "event" else "tick") {
             val startedIn = UsbDebuggingShellRead.generation()
             val step = shellUsbReadGate.decide(AdbShell.usbDebuggingShellReadNeed(applicationContext))
             step.log?.let { AppLogger.i(TAG, it) }
             when (step.need) {
-                ShellReadNeed.READ -> readShellUsb()
+                ShellReadNeed.READ -> if (force || step.becameRead || UsbDebuggingShellRead.dueForRead()) readShellUsb()
                 ShellReadNeed.R1_DECIDES -> UsbDebuggingShellRead.noteProvenOnByR1(startedIn)
                 ShellReadNeed.SETTING_DECIDES -> UsbDebuggingShellRead.markNotNeeded()
             }
-        }.apply { isDaemon = true; name = "cv-usb-shell-read" }.start()
+        }
     }
 
     /** Blocking: one read through the recorder; redraws the notice when the answer changed. */
@@ -621,19 +631,25 @@ class DaemonKeepAliveService : Service() {
         }
     }
 
-    /** One line of the always-on timeline, off the main thread (it reads several settings). */
+    /**
+     * One line of the always-on timeline, off the main thread (it reads several settings). On the keep-alive's one worker: the snapshot is
+     * coalesced per word; the heartbeat mark and the reboot decision's retry are latest-wins on their own workers.
+     */
     private fun timelineSnapshot(alive: Boolean, why: SnapshotWhy, writeSnapshot: Boolean = true) {
-        Thread {
+        keepAliveIo.snapshot("${why.word}/$alive/$writeSnapshot") {
             if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, SafeLine.of(why.word)) }
-            // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
+            // Rides this worker: a pending join-toggle marker is retried at every tick (item 143).
             if (why == SnapshotWhy.TICK) runCatching { recoverInterruptedToggle(RecoverWhy.TICK) }
-            // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
-            if (why == SnapshotWhy.TICK && watchersForAdb) runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) }
-            // A reboot decision waiting for the recorder's records tries again (cheap: nothing runs unless it is waiting).
-            if (why == SnapshotWhy.TICK && watchersForAdb && com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
+        }
+        if (why != SnapshotWhy.TICK || !watchersForAdb) return
+        // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
+        markIo.latest("mark") { runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) } }
+        // A reboot decision waiting for the recorder's records tries again (cheap: nothing runs unless it is waiting).
+        retryIo.latest("retry") {
+            if (com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
                 runCatching { ShutdownWdHook.retryWaiting(applicationContext, WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 1, pauseMs = 0)) }
             }
-        }.apply { isDaemon = true; name = "cv-timeline" }.start()
+        }
     }
 
     /** A relaunch not attempted, written once per reason in a row so a long outage is one line, not hundreds. */
@@ -659,12 +675,14 @@ class DaemonKeepAliveService : Service() {
             if (intent.action == ACTION_USB_STATE) {
                 // Plugging or unplugging, or a USB mode change, is when adbd gets stopped (init.usb.configfs.rc); look at once (audit #4).
                 requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.USB_STATE_CHANGED)
+                syncShellUsbRead(force = true) // an event: the recorder is asked at once, not at the next due tick (G07-E)
                 return
             }
             TransportTimeline.event(applicationContext, SafeLine.of(screenActionWord(intent.action)))
             timelineSnapshot(isDaemonAlive(), SnapshotWhy.SCREEN)
             if (intent.action == android.content.Intent.ACTION_SCREEN_ON) {
                 requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.SCREEN_ON)
+                syncShellUsbRead(force = true) // an event: the recorder is asked at once, not at the next due tick (G07-E)
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
                 pairingProbe.nudge() // brings a lost-pairing probe forward (review C130); the next tick may run it
             }
@@ -746,7 +764,7 @@ class DaemonKeepAliveService : Service() {
         override val lastWifiLostAtMs: Long get() = this@DaemonKeepAliveService.lastWifiLostAtMs
         override fun usesAdb() = this@DaemonKeepAliveService.usesAdb()
         override fun endBackoff(why: BackoffEnd) = this@DaemonKeepAliveService.endBackoff(why)
-        override fun syncShellUsbRead() = this@DaemonKeepAliveService.syncShellUsbRead()
+        override fun syncShellUsbRead() = this@DaemonKeepAliveService.syncShellUsbRead(force = true)
         override fun postToMain(work: () -> Unit) = this@DaemonKeepAliveService.postToMain(work)
         override fun updateNotification(ready: Boolean) = this@DaemonKeepAliveService.updateNotification(ready)
         override fun isDaemonAlive() = this@DaemonKeepAliveService.isDaemonAlive()
@@ -1275,6 +1293,8 @@ class DaemonKeepAliveService : Service() {
             // A fresh binder: the Shizuku bind count clears and its 10-minute death window starts (§3.2).
             com.baba.callvault.server.ShizukuRecorderHealth.onConnected(SystemClock.elapsedRealtime())
             ShizukuDownDiagnosis.onRecorderUp()
+            // A fresh recorder: what the last one answered no longer holds, so the USB read is due at once (G07-E).
+            if (usesAdb()) syncShellUsbRead(force = true)
             // Whoever brought it up, the "no connect service" run is over.
             if (ConnectServiceBackoff.shared.recordConnected()) journal(SafeLine.of(KeepAliveLines.BO_ENDED, Arg.line(SafeLine.of(BackoffEnd.RECORDER_CONNECTED.template))))
             // The phone's log around a USB-debugging-off event can only be read once the recorder is back.
@@ -2031,6 +2051,9 @@ class DaemonKeepAliveService : Service() {
         micPrivacyThread.stop()
         downDiagnosisThread.stop()
         hostProbeThread.stop()
+        keepAliveIoThread.stop()
+        markThread.stop()
+        retryThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.destroy() }   // G03-A: its start worker is never created again after this
         watchdogHandler.removeCallbacks(watchdog)

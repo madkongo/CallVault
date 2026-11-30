@@ -19,7 +19,8 @@ import com.baba.callvault.integrations.adb.ShellReadNeed
  */
 internal class ShellUsbReadGate {
 
-    data class Step(val need: ShellReadNeed, val log: String?)
+    /** [becameRead]: the need just turned into READ (adbd stopped, Wireless debugging on): what R1 or the setting proved no longer holds, so read at once. */
+    data class Step(val need: ShellReadNeed, val log: String?, val becameRead: Boolean)
 
     private var last: ShellReadNeed? = null
 
@@ -28,13 +29,14 @@ internal class ShellUsbReadGate {
         val log = if (need == last) null else when (need) {
             ShellReadNeed.READ ->
                 "USB debugging: only the recorder's read can tell (Wireless debugging on, or adbd stopped/unreadable); " +
-                    "asking it each keep-alive tick"
+                    "asking it when its answer is 10 minutes old, and on a change"
             ShellReadNeed.R1_DECIDES ->
                 "USB debugging: adbd up with Wireless debugging off proves it on (R1); not asking the recorder"
             ShellReadNeed.SETTING_DECIDES ->
                 "USB debugging: the setting reads on; not asking the recorder"
         }
+        val becameRead = need == ShellReadNeed.READ && last != ShellReadNeed.READ
         last = need
-        return Step(need, log)
+        return Step(need, log, becameRead)
     }
 }

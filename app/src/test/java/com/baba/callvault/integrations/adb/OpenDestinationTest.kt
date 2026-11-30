@@ -34,9 +34,9 @@ class OpenDestinationTest {
 
     @Test
     fun `the unanswered open line names the destination and holds no command text`() {
-        val line = SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.of("shell:cat /sdcard/Dana 0544557278")), Arg.ms(5000), Arg.threadName(Thread("cv-timeline"))).render()
-        assertEquals("adbd did not answer an open of a 'shell' destination within 5000ms — interrupting cv-timeline to release the connection lock", line)
+        val line = SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.of("shell:cat /sdcard/Dana 0544557278")), Arg.ms(5000), Arg.threadName(Thread("cv-keepalive-io"))).render()
+        assertEquals("adbd did not answer an open of a 'shell' destination within 5000ms — interrupting cv-keepalive-io to release the connection lock", line)
         assertFalse(line, line.contains("Dana") || line.contains("0544557278"))
-        assertTrue(SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.UNKNOWN), Arg.ms(1), Arg.threadName(Thread("cv-timeline"))).render().contains("'unknown' destination"))
+        assertTrue(SafeLine.of(SetupLines.OPEN_UNANSWERED_DESTINATION, Arg.code(OpenDestination.UNKNOWN), Arg.ms(1), Arg.threadName(Thread("cv-keepalive-io"))).render().contains("'unknown' destination"))
     }
 }

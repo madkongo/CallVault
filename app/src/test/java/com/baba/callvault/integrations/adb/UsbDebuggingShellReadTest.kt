@@ -55,7 +55,7 @@ class UsbDebuggingShellReadTest {
     @Test
     fun `an R1 proof expires like a shell read, so a long adbd stop still reads OFF`() {
         UsbDebuggingShellRead.noteProvenOnByR1(UsbDebuggingShellRead.generation(), t0)
-        assertEquals(UsbDebuggingState.OFF, answer(AdbdState.STOPPED, t0 + 3 * 60_000))
+        assertEquals(UsbDebuggingState.OFF, answer(AdbdState.STOPPED, t0 + 16 * 60_000))
     }
 
     @Test
@@ -123,7 +123,7 @@ class UsbDebuggingShellReadTest {
         assertEquals("?(failed)", describe())
 
         UsbDebuggingShellRead.refreshWith(t0) { "1" }
-        assertEquals("?(stale)", describe(now = t0 + 3 * 60_000))
+        assertEquals("?(stale)", describe(now = t0 + 16 * 60_000))
     }
 
     @Test
@@ -133,5 +133,53 @@ class UsbDebuggingShellReadTest {
         assertEquals("?(switch changed)", describe())
         UsbDebuggingShellRead.refreshWith(t0) { UsbDebuggingShellRead.forget(); "1" }
         assertEquals("?(dropped: switch changed mid-read)", describe())
+    }
+
+    // ---- G07-E (#368): the tick asks only when the value is older than READ_EVERY_MS ----
+
+    @Test
+    fun `with no value a read is due`() {
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0))
+    }
+
+    @Test
+    fun `a value under ten minutes old needs no read, and ten minutes old does`() {
+        UsbDebuggingShellRead.refreshWith(t0) { "0" }
+        assertEquals(false, UsbDebuggingShellRead.dueForRead(t0 + 9 * 60_000))
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 10 * 60_000))
+    }
+
+    @Test
+    fun `a value still answers between ten and fifteen minutes, and not after`() {
+        UsbDebuggingShellRead.refreshWith(t0) { "0" }
+        assertEquals(false, UsbDebuggingShellRead.current(t0 + 14 * 60_000))
+        assertEquals(null, UsbDebuggingShellRead.current(t0 + 16 * 60_000))
+    }
+
+    @Test
+    fun `a failed read is not retried by the next tick, only after the interval`() {
+        UsbDebuggingShellRead.refreshWith(t0) { null }
+        assertEquals(false, UsbDebuggingShellRead.dueForRead(t0 + 60_000))
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 10 * 60_000))
+    }
+
+    @Test
+    fun `a switch change makes a read due at once`() {
+        UsbDebuggingShellRead.refreshWith(t0) { "0" }
+        UsbDebuggingShellRead.forget()
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 1_000))
+    }
+
+    @Test
+    fun `R1's proof does not count as a read attempt, so a later READ need is due after the interval from the real read`() {
+        UsbDebuggingShellRead.refreshWith(t0) { null }
+        UsbDebuggingShellRead.noteProvenOnByR1(UsbDebuggingShellRead.generation(), t0 + 9 * 60_000)
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 10 * 60_000))
+    }
+
+    @Test
+    fun `R1 proof, then the need turns into READ a minute later, then a read is due`() {
+        UsbDebuggingShellRead.noteProvenOnByR1(UsbDebuggingShellRead.generation(), t0)
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 60_000))
     }
 }

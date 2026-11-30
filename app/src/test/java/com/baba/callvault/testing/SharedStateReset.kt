@@ -45,5 +45,7 @@ object SharedStateReset {
         com.baba.callvault.onboarding.SetupItemsOff.forgetForTest()
         // G02-D (#396): the idle stray look's throttle and its "said once" key are process-wide.
         com.baba.callvault.services.recording.IdleStrayCheck.resetForTest()
+        // G07-E: the stored USB-debugging reading, its last-attempt stamp and generation.
+        com.baba.callvault.integrations.adb.UsbDebuggingShellRead.forgetForTest()
     }
 }

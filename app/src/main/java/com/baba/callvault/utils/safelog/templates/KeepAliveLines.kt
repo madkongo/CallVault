@@ -268,6 +268,7 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     JT_READ_ON("reads on after the write"),
     JT_READ_OFF("reads OFF again after the write: Android put it back off; nothing is written again (the marker is cleared); the refusal is remembered for this network"),
     JT_READ_UNKNOWN("could not be read back"),
+    IO_STEP_FAILED("keep-alive worker step failed: {}"),
     WORD_NULL("null"),
     ;
     override val area get() = "KEEP_ALIVE"
