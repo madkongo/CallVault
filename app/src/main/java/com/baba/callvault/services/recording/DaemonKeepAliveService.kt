@@ -76,6 +76,7 @@ import com.baba.callvault.integrations.adb.UsbNotice
 import com.baba.callvault.integrations.adb.WirelessDebuggingPolicy
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.RecorderBackend
+import com.baba.callvault.server.ShizukuBind
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.server.RecorderServerLauncher
 import com.baba.callvault.system.health.SilentFailureNotifier
@@ -1799,7 +1800,12 @@ class DaemonKeepAliveService : Service() {
         Thread {
             AppLogger.i(TAG, "keep-alive (Shizuku): recorder down — asking Shizuku for it again (force=$force)")
             val outcome = try { launchDaemonBounded() } finally { rewarmGate.leave() }
-            if (outcome == LaunchOutcome.CONNECTED) shizukuRecovery.onAttemptSucceeded() else shizukuRecovery.onAttemptFailed()
+            when {
+                outcome == LaunchOutcome.CONNECTED -> shizukuRecovery.onAttemptSucceeded()
+                // W3-G05 §14.3: a host of another version is recording the call and was left alone: neither a recovery nor a failed one.
+                RecorderBackend.lastShizukuBind == ShizukuBind.SparedRecordingHost -> Unit
+                else -> shizukuRecovery.onAttemptFailed()
+            }
             if (outcome == LaunchOutcome.CONNECTED) watchdogHandler.post { lastReady = true; updateNotification(true) }
         }.apply { isDaemon = true; name = "cv-keepalive-rebind" }.start()
     }

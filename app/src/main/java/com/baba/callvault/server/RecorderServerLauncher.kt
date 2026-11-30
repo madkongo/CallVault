@@ -537,33 +537,9 @@ object RecorderServerLauncher {
      * launch after it ends replaces it as before.
      */
     private fun clearStaleDaemons(context: Context): Boolean = StaleDaemonClearing.clear(object : StaleDaemonClearing.Env {
-        override fun staging(): StaleDaemonClearing.Staging {
-            val path = OrphanRecorderSession.sessionStagingPath(context)
-                ?: return StaleDaemonClearing.Staging(null, false, SafeLine.of(RecorderLines.RS_SDC_DETAIL_NO_SESSION))
-            val file = java.io.File(path)
-            if (!file.exists()) return StaleDaemonClearing.Staging(path, false, SafeLine.of(RecorderLines.RS_SDC_DETAIL_MISSING))
-            val age = System.currentTimeMillis() - file.lastModified()
-            val before = file.length()
-            // Only when the modification time is old does a second read, a moment later, settle it.
-            // A fresh write needs no second read, and neither does a record left over from an earlier call.
-            val after = if (age in 0..StaleDaemonPolicy.FRESH_WRITE_MS || age > StaleDaemonPolicy.STALE_SESSION_MS) null else {
-                runCatching { Thread.sleep(STAGING_REREAD_MS) }
-                file.length()
-            }
-            return StaleDaemonClearing.Staging(
-                path, StaleDaemonPolicy.isGrowing(age, before, after),
-                SafeLine.of(
-                    RecorderLines.RS_SDC_DETAIL_AGE, Arg.ms(age), Arg.bytes(before),
-                    if (after == null) Arg.line(SafeLine.of(RecorderLines.RS_SDC_NA)) else Arg.bytes(after),
-                ),
-            )
-        }
+        override fun staging(): StaleDaemonClearing.Staging = stagingFacts(context)
 
-        override fun inCall(): Boolean? = runCatching {
-            val mode = (context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode
-            SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_AUDIO_MODE, Arg.status(mode)))
-            AfterCallPolicy.isCallAudioMode(mode)
-        }.onFailure { SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_AUDIO_MODE_FAILED, Arg.failure(it))) }.getOrNull()
+        override fun inCall(): Boolean? = callUpByAudioMode(context, SetupTag.RECORDER_LAUNCHER)
 
         override fun probeOutput(): String? = runShell(
             context, BoundedName.LAUNCHER_SCAN, LIST_DAEMONS_CMD,
@@ -577,6 +553,39 @@ object RecorderServerLauncher {
         override fun orphanCallEnded(): Boolean = OrphanRecorderSession.sessionCallEnded(context)
         override fun noteSpared() = SpareMemory.shared.noteSpared(SystemClock.elapsedRealtime())
     })
+
+    /**
+     * Whether the staged session's file is being written (the evidence a daemon is mid-call), read for [StaleDaemonClearing]. Shared with
+     * the Shizuku bring-up's spare check ([ShizukuSpareEnv], W3-G05 §14.3), so the two cannot drift.
+     */
+    internal fun stagingFacts(context: Context): StaleDaemonClearing.Staging {
+        val path = OrphanRecorderSession.sessionStagingPath(context)
+            ?: return StaleDaemonClearing.Staging(null, false, SafeLine.of(RecorderLines.RS_SDC_DETAIL_NO_SESSION))
+        val file = java.io.File(path)
+        if (!file.exists()) return StaleDaemonClearing.Staging(path, false, SafeLine.of(RecorderLines.RS_SDC_DETAIL_MISSING))
+        val age = System.currentTimeMillis() - file.lastModified()
+        val before = file.length()
+        // Only when the modification time is old does a second read, a moment later, settle it.
+        // A fresh write needs no second read, and neither does a record left over from an earlier call.
+        val after = if (age in 0..StaleDaemonPolicy.FRESH_WRITE_MS || age > StaleDaemonPolicy.STALE_SESSION_MS) null else {
+            runCatching { Thread.sleep(STAGING_REREAD_MS) }
+            file.length()
+        }
+        return StaleDaemonClearing.Staging(
+            path, StaleDaemonPolicy.isGrowing(age, before, after),
+            SafeLine.of(
+                RecorderLines.RS_SDC_DETAIL_AGE, Arg.ms(age), Arg.bytes(before),
+                if (after == null) Arg.line(SafeLine.of(RecorderLines.RS_SDC_NA)) else Arg.bytes(after),
+            ),
+        )
+    }
+
+    /** Whether a call is up by the audio mode; null when it could not be read. Said under [tag]. Shared as above. */
+    internal fun callUpByAudioMode(context: Context, tag: SetupTag): Boolean? = runCatching {
+        val mode = (context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode
+        SetupLog.i(tag, SafeLine.of(SetupLines.LA_AUDIO_MODE, Arg.status(mode)))
+        AfterCallPolicy.isCallAudioMode(mode)
+    }.onFailure { SetupLog.w(tag, SafeLine.of(SetupLines.LA_AUDIO_MODE_FAILED, Arg.failure(it))) }.getOrNull()
 
     /**
      * Runs [command] over the embedded shell and returns what it printed, or null when nothing could be read. Bounded by

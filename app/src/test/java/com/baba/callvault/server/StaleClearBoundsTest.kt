@@ -166,7 +166,7 @@ class StaleClearBoundsTest {
         every { ShizukuBackend.isRunning() } returns true
         every { ShizukuBackend.hasPermission() } returns true
         every { ShizukuBackend.isInstalled(any()) } returns true
-        every { ShizukuBackend.start() } answers { RecorderConnection.onBinderReceived(host); true }
+        every { ShizukuBackend.start() } answers { RecorderConnection.onBinderReceived(host); ShizukuStart.Bound(fresh = true) }
         val took = timedBringUp()
         assertTrue("bounded at about 2 s, took $took ms", took < 4_000)
         assertTrue(timeline(), timeline().contains("Shizuku recorder start: clearing other recorder processes did not answer"))

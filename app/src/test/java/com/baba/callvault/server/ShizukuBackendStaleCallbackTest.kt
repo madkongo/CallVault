@@ -68,7 +68,7 @@ class ShizukuBackendStaleCallbackTest {
     private fun bindAndCapture(): ServiceConnection {
         val conn = slot<ServiceConnection>()
         every { Shizuku.bindUserService(any(), capture(conn)) } returns Unit
-        assertTrue(ShizukuBackend.start())
+        assertTrue(ShizukuBackend.start().ok)
         return conn.captured
     }
 
@@ -121,7 +121,7 @@ class ShizukuBackendStaleCallbackTest {
         // The binding is claimed before the bind, so a failed bind has to give the claim back — or every
         // later start() answers "Already bound" about a bind that never happened.
         every { Shizuku.bindUserService(any(), any()) } throws IllegalStateException("binder is gone")
-        assertFalse(ShizukuBackend.start())
+        assertFalse(ShizukuBackend.start().ok)
 
         val retried = bindAndCapture()
         retried.onServiceConnected(name, liveBinder)

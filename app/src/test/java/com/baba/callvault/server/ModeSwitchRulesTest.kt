@@ -197,7 +197,7 @@ class ModeSwitchRulesTest {
     private fun bindAndCapture(): ServiceConnection {
         val conn = slot<ServiceConnection>()
         every { Shizuku.bindUserService(any(), capture(conn)) } returns Unit
-        assertTrue(ShizukuBackend.start())
+        assertTrue(ShizukuBackend.start().ok)
         return conn.captured
     }
 

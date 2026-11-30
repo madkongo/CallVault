@@ -140,6 +140,18 @@ internal object BinderDelivery {
     @Volatile
     var onProviderBinder: ((IBinder) -> Unit)? = null
 
+    /**
+     * Reaches the app's provider through the activity manager WITHOUT a `call`: learns the provider binder (and starts the app's
+     * process when the package is not stopped) and lets go (W3-G05 §4.1). The Shizuku host's wake step and watch link. True when a
+     * provider binder was obtained.
+     */
+    fun touchProvider(authority: String): Boolean = try {
+        viaExternalProvider(authority) { provider -> (provider as? android.os.IInterface)?.asBinder() != null }
+    } catch (t: Throwable) {
+        AppLogger.w(TAG, "touching the app's provider failed: ${t.message}")
+        false
+    }
+
     /** True when the provider replied. That is not "the app took it": the app may refuse a hand-over (see DaemonReuse.judgeRedelivery). */
     private fun deliver(authority: String, method: String, bundle: Bundle): Boolean = call(authority, method, bundle) != null
 
@@ -174,7 +186,19 @@ internal object BinderDelivery {
      *  4. provider.call(<attribution per SDK>, authority, "sendBinder", null, bundle)
      *  5. finally am.removeContentProviderExternal(authority, /*token*/ null)
      */
-    private fun deliverViaActivityManager(authority: String, bundle: Bundle, method: String): Bundle? {
+    private fun deliverViaActivityManager(authority: String, bundle: Bundle, method: String): Bundle? =
+        viaExternalProvider(authority) { provider ->
+            // 4. provider.call(...) — version matrix from Shizuku's IContentProviderCompat.
+            val reply = callProvider(provider, authority, method, bundle)
+            AppLogger.i(TAG, "getContentProviderExternal call reply=$reply (null=${reply == null})")
+            reply
+        }
+
+    /**
+     * The activity-manager steps both the delivery and [touchProvider] share (steps 1-3 and 5 above), unchanged: the provider is held
+     * only while [block] runs, its binder is remembered for [AppStartBinderSender]'s watch, and the hold is always released.
+     */
+    private inline fun <T> viaExternalProvider(authority: String, block: (provider: Any) -> T): T {
         // 1. IActivityManager via public-but-grey ActivityManager.getService().
         val am = Class.forName("android.app.ActivityManager")
             .getMethod("getService")
@@ -200,10 +224,7 @@ internal object BinderDelivery {
                 runCatching { onProviderBinder?.invoke(b) }
             }
 
-            // 4. provider.call(...) — version matrix from Shizuku's IContentProviderCompat.
-            val reply = callProvider(provider, authority, method, bundle)
-            AppLogger.i(TAG, "getContentProviderExternal call reply=$reply (null=${reply == null})")
-            return reply
+            return block(provider)
         } finally {
             // 5. removeContentProviderExternal(String name, IBinder token) — best-effort, like Shizuku.
             runCatching {

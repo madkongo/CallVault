@@ -23,7 +23,9 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuBackend
+import com.baba.callvault.server.ShizukuBind
 import com.baba.callvault.server.ShizukuRecorderHealth
+import com.baba.callvault.server.ShizukuStart
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.server.ShizukuStatusCache
 import com.baba.callvault.testing.IsolatedWorkManagerRule
@@ -88,7 +90,7 @@ class ShizukuHealthWiringTest {
         every { ShizukuBackend.isRunning() } returns true
         every { ShizukuBackend.hasPermission() } returns true
         every { ShizukuBackend.isInstalled(any()) } returns true
-        every { ShizukuBackend.start() } returns false
+        every { ShizukuBackend.start() } returns ShizukuStart.Refused
 
         assertFalse(RecorderBackend.ensureRunning(context))
 
@@ -116,6 +118,31 @@ class ShizukuHealthWiringTest {
             while (!DaemonKeepAliveService.shizukuRecovery.isStuck && System.nanoTime() < deadline) Thread.sleep(20)
             assertTrue("the failed Shizuku relaunch must count on the Shizuku streak", DaemonKeepAliveService.shizukuRecovery.isStuck)
             assertFalse(DaemonKeepAliveService.stuckRecovery.isStuck)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `a Shizuku bind that left a recording host of another version alone is not a failed recovery attempt`() {
+        mockkObject(RecorderBackend)
+        every { RecorderBackend.shizukuStatus(any()) } returns ShizukuStatus.READY
+        val asked = java.util.concurrent.CountDownLatch(1)
+        every { RecorderBackend.ensureRunning(any(), any(), any()) } answers { asked.countDown(); false }
+        every { RecorderBackend.lastShizukuBind } returns ShizukuBind.SparedRecordingHost
+        DaemonKeepAliveService.shizukuRecovery.onAttemptFailed() // one failure before: a second one WOULD make it stuck
+        val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java))
+        try {
+            controller.create().startCommand(0, 1)
+            shadowOf(Looper.getMainLooper()).idle()
+            RecorderConnection.onConnected!!.invoke()
+            RecorderConnection.onDeath!!.invoke()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertTrue("the keep-alive asked for the recorder", asked.await(20, java.util.concurrent.TimeUnit.SECONDS))
+            val until = System.nanoTime() + 3_000_000_000L
+            while (!DaemonKeepAliveService.shizukuRecovery.isStuck && System.nanoTime() < until) Thread.sleep(20)
+            assertFalse("a spared host is recording the call: recovery is not stuck", DaemonKeepAliveService.shizukuRecovery.isStuck)
         } finally {
             controller.destroy()
         }

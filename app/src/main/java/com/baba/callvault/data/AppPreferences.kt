@@ -436,6 +436,8 @@ class AppPreferences(context: Context) {
         TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST("transcription_custom_http_consent_host"),
         TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS("transcription_custom_http_consent_networks"),
         PRIVILEGED_MODE("privileged_mode"),
+        /** W3-G05 §14.3: the versionCode of the last Shizuku host this app accepted a binder from. Device-only state, never exported. */
+        SHIZUKU_HOST_VERSION("shizuku_host_version"),
         /** Which switches *CallVault* turned off for the current mode, so a round trip can undo it. */
         MODE_AUTO_DISABLED("mode_auto_disabled"),
         SPEAKER_MAP_OVERRIDE("speaker_map_override"),
@@ -1323,6 +1325,12 @@ class AppPreferences(context: Context) {
 
     /** Sets where privileges come from. Changing this tears down one backend and starts the other. */
     fun setPrivilegedMode(mode: PrivilegedMode) = setString(Key.PRIVILEGED_MODE, mode.key)
+
+    /** The versionCode of the last Shizuku host a binder was accepted from; 0 when none was (first run on a build that records it). */
+    fun getShizukuHostVersion(): Int = getInt(Key.SHIZUKU_HOST_VERSION, 0)
+
+    /** Written with `apply()` on each accepted Shizuku delivery: a lost write leaves the old value, which reads as "changed". */
+    fun setShizukuHostVersion(version: Int) = setInt(Key.SHIZUKU_HOST_VERSION, version)
 
     /**
      * Turns off every opt-in [mode] cannot honour, and reports what was turned off.
