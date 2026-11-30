@@ -4,6 +4,14 @@
 **Compared against:** OnePlus 12, which records the same call cleanly.
 **Status:** cause established, **fixed** — the near feeder re-takes the mic when silenced.
 
+> **2026-11-30 (G03-D, BabApps #390) — 🧪 VERIFYING, built and unit-tested, not heard on a phone:** that re-take is now made
+> ONLY when no other app's capture is live and readable (any source but hotword and echo reference; design W2-G03 §5.3). While the
+> call app (or any app) captures, or the other captures cannot be read, no re-take happens, because a re-take can silence the
+> call app's own capture and mute the user to the far side. The near side is then lost and G02's verdict reports it. What this
+> note calls "fixed" below therefore holds only on a phone where nothing else captures. To settle it: a Samsung or
+> OnePlus call with the `voip_callapp_capture` fault hooks (device run D10), and field logs that say
+> `VoIP near re-takes skipped`.
+
 ---
 
 ## What the platform says, in its own words
