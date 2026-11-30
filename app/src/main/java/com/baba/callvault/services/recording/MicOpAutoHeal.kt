@@ -267,7 +267,7 @@ object MicOpAutoHeal {
             // The heal stopped the app's own session, which the engine's release never reaches: its file goes to the rescue.
             if (out.stoppedStaleLive) {
                 val late = com.baba.callvault.services.recording.handoff.HandoffReceiver.takeLateEncoder()
-                runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late) }
+                runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late, direct = out.direct) }
                     .onFailure { record(context, SafeLine.of(M.PT_HANDOVER_FAILED, Arg.failure(it))) }
             }
             return AppSideOutcome(out.noteLine, out.captureStillRunning)
@@ -401,6 +401,20 @@ object MicOpAutoHeal {
         override fun scheduleRescue() = orphan.scheduleRescue()
         override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
             com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, com.baba.callvault.system.storage.WaitingRecordings.Kind.PHONE_CALL)
+        override fun catalogueDirect(output: OwnCaptureHandOver.DirectOutput): Boolean {
+            val size = runCatching {
+                context.contentResolver.query(output.uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                    if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+                }
+            }.getOrNull() ?: return false // an unreadable size is UNKNOWN: the folder scan adds the file later
+            if (size <= 0L) return false
+            return kotlinx.coroutines.runBlocking {
+                com.baba.callvault.data.recordings.RecordingCatalog.recordLocalReporting(
+                    context, output.displayName, output.uri, size, output.startedAtMillis,
+                    com.baba.callvault.data.recordings.db.RecordingOrigin.RESCUED,
+                ) == null
+            }
+        }
         override fun recordLine(line: SafeLine) = record(context, line)
     }
 }

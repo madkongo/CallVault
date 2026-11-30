@@ -28,7 +28,7 @@ import java.io.File
  * rescue. One in waiting storage is finished there. One without a readable note is left alone and logged. Nothing is deleted.
  */
 object OwnCaptureHandOver {
-    enum class Result { SAVED_IN_FULL, STOPPED_NOT_FULL, NO_FILE, MARK_FAILED, WAITING_KEPT }
+    enum class Result { CATALOGUED_DIRECT, SAVED_IN_FULL, STOPPED_NOT_FULL, NO_FILE, MARK_FAILED, WAITING_KEPT }
 
     /** How long a late encoder is waited for before the file is handed over regardless. Like the engine's late finish. */
     const val ENCODER_WAIT_MS = 60_000L
@@ -42,6 +42,11 @@ object OwnCaptureHandOver {
         fun scheduleRescue()
         /** The file is in waiting storage: finish it there. */
         fun finishWaiting(file: File, name: String, mimeType: String): Boolean
+        /**
+         * The session wrote straight into the user's folder (no staging file): add that file to the library at once (#403).
+         * False when the library write failed; the folder scan then finds the file later, nothing is deleted either way.
+         */
+        fun catalogueDirect(output: DirectOutput): Boolean = false
         /** The text form: only for an Env that has not taken [recordLine] (a test fake); the phone side (MicOpAutoHeal) overrides [recordLine] instead. */
         fun record(line: String) {}
 
@@ -52,10 +57,23 @@ object OwnCaptureHandOver {
         fun recordLine(line: SafeLine) = record(line.render())
     }
 
-    fun handOver(env: Env, file: File?, lateEncoder: Thread?, waitMs: Long = ENCODER_WAIT_MS): Result {
+    /** The session's own file in the user's folder, when it had no staging file (the receiver's [com.baba.callvault.services.recording.handoff.HandoffReceiver.DirectOutput]). */
+    typealias DirectOutput = com.baba.callvault.services.recording.handoff.HandoffReceiver.DirectOutput
+
+    fun handOver(env: Env, file: File?, lateEncoder: Thread?, waitMs: Long = ENCODER_WAIT_MS, direct: DirectOutput? = null): Result {
         if (file == null) {
-            env.recordLine(SafeLine.of(CallLines.OWN_NO_FILE))
-            return Result.NO_FILE
+            if (direct == null) {
+                env.recordLine(SafeLine.of(CallLines.OWN_NO_FILE))
+                return Result.NO_FILE
+            }
+            // The file is in the user's folder already; the encoder ends it (bounded as below), then it is catalogued.
+            if (lateEncoder != null && lateEncoder.isAlive) {
+                runCatching { lateEncoder.join(waitMs) }
+                if (lateEncoder.isAlive) env.recordLine(SafeLine.of(CallLines.OWN_ENCODER_STILL_WRITING, Arg.recording(direct.displayName), Arg.seconds(waitMs / 1000)))
+            }
+            val ok = runCatching { env.catalogueDirect(direct) }.getOrDefault(false)
+            env.recordLine(SafeLine.of(CallLines.OWN_DIRECT_CATALOGUED, Arg.recording(direct.displayName), Arg.flag(ok)))
+            return Result.CATALOGUED_DIRECT
         }
         val name = Arg.recording(file.name)
         // The encoder still writes the file: it is registered as live (the rescue leaves it alone) until the encoder ends, for

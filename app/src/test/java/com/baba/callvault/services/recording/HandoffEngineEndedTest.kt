@@ -275,4 +275,31 @@ class HandoffEngineEndedTest {
         com.baba.callvault.system.storage.LiveStagingFiles.release(staged)
         staged.delete()
     }
+
+    private fun stagedWithNote(): java.io.File = java.io.File.createTempFile("rec_stage_", ".tmp").also {
+        it.writeBytes(ByteArray(64) { 1 })
+        com.baba.callvault.system.storage.SafHelper.writeStagingNote(it, "content://tree/f", "call.m4a", "audio/mp4a-latm", nowMs = 1_000_000L)
+    }
+
+    @Test
+    fun `a session the heal stopped and marked for the rescue is not discarded or published by the release (#403)`() {
+        val staged = stagedWithNote()
+        com.baba.callvault.system.storage.StagingNote.markOrphanStop(staged, com.baba.callvault.system.storage.OrphanStop.CALL_ENDED, 10, durable = false)
+        val engine = liveEngine()
+        engine.setStagingFileForTest(staged)
+        engine.release(discard = true)
+        assertTrue("the rescue's file is still there", staged.exists())
+        assertTrue("and so is its note", com.baba.callvault.system.storage.StagingNote.fileFor(staged).exists())
+        staged.delete(); com.baba.callvault.system.storage.StagingNote.fileFor(staged).delete()
+    }
+
+    @Test
+    fun `an unmarked staged file is still discarded by a discarding release`() {
+        val staged = stagedWithNote()
+        val engine = liveEngine()
+        engine.setStagingFileForTest(staged)
+        engine.release(discard = true)
+        assertFalse("the ordinary discard is unchanged", staged.exists())
+        com.baba.callvault.system.storage.StagingNote.fileFor(staged).delete()
+    }
 }

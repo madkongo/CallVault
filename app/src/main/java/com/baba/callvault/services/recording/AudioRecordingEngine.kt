@@ -1456,6 +1456,11 @@ class AudioRecordingEngine {
                 captureSessionId = captureSessionId,
             ),
             stagingFile = stagingFile,
+            direct = if (stagingFile == null && !isWaitingOutput) {
+                val uri = currentRecordingUri
+                val name = pendingFileName
+                if (uri != null && name != null) HandoffReceiver.DirectOutput(uri, name, System.currentTimeMillis()) else null
+            } else null,
             // How the receiver rebuilds a capture the platform tore down mid-call. It asks for exactly
             // what was asked for originally, so the replacement matches the recording already in
             // progress; the daemon releases the dead track before creating the new one.
@@ -1738,8 +1743,26 @@ class AudioRecordingEngine {
     private fun finishRelease(discard: Boolean): Boolean {
         // The recorder's session is stopped (or never was ours): it no longer belongs to this process.
         releaseSession()
-        if (discard) discardStaging() else finalizeStagingIfNeeded()
+        when {
+            // #403: the stuck-mic heal or the orphan check stopped this session and marked its file for the rescue, which publishes
+            // it. Publishing it here too would copy and delete the file under the rescue; discarding it would lose the call.
+            stagingFile?.let(StagingNote::isRescueOwned) == true -> leaveStagingToRescue()
+            discard -> discardStaging()
+            else -> finalizeStagingIfNeeded()
+        }
         return true
+    }
+
+    /** The staged file is the rescue's now: forget it here without touching the file or its note (#403). */
+    private fun leaveStagingToRescue() {
+        val temp = stagingFile ?: return
+        AppLogger.i(TAG, "The staged capture was stopped and marked for the rescue; the rescue publishes it, not this release")
+        stagingFile = null
+        pendingFolderUri = null
+        pendingFileName = null
+        pendingMimeType = null
+        if (isWaitingOutput) isWaitingOutput = false
+        LiveStagingFiles.release(temp)
     }
 
     /**
