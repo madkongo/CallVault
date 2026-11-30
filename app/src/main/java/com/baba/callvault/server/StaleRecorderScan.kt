@@ -11,6 +11,7 @@ package com.baba.callvault.server
 
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.BuildConfig
 import java.io.File
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -26,9 +27,14 @@ import com.baba.callvault.utils.safelog.ListSep
  * (2000 for our daemon and a non-root Shizuku, 0 for root Shizuku or Sui), the same groups and the same SELinux domain,
  * and `pgrep` read the very same files.
  *
- * - **Which processes:** a command line holding our daemon's class, or a process named `com.baba.callvault…:recorder`
- *   (our Shizuku-hosted recorder, any build suffix). Another app's `:recorder` is NOT ours and is never a target (the old
- *   `pgrep -f :recorder` matched it). Then [RecorderProcessFilter] drops the adb launcher shell and a `--selfcheck` process.
+ * - **Which processes (W3-G13 §4.1, N2-045):** a process is looked at when its command line holds our daemon's class, or it
+ *   is named `com.baba.callvault…:recorder`; it is KILLED only when [RecorderProcessFilter.classify] says OURS for this
+ *   build's application id: argv0 exactly `<appId>:recorder`, or `app_process` running the daemon class from an install
+ *   directory named `<appId>-…`. Another build's recorder (`.instrtest`), another app's `:recorder`, the adb launcher shell and
+ *   a `--selfcheck` process are left alone (the former counted as `others`). An unreadable command line is skipped and counted.
+ * - **Scrcpy servers (§4.2):** a `com.genymobile.scrcpy.Server` process is killed only when its own `CLASSPATH`
+ *   ([OwnScrcpyServer]) names a jar CallVault put there. An environment that cannot be read is NOT killed and is counted
+ *   as unreadable (a root-owned orphan seen by a shell host: the root host kills its own).
  * - **Bounded:** the walk runs under [BoundedCall] with [SCAN_CAP_MS]. A walk that times out, is busy or throws is
  *   UNKNOWN and kills nothing.
  * - **Unreadable entries** (the process ended mid-walk, or the read was refused) are skipped and counted, with one line
@@ -52,16 +58,30 @@ internal class StaleRecorderScan(
     private val capMs: Long = SCAN_CAP_MS,
     private val betweenWalkAndKillsForTest: () -> Unit = {},
     private val readText: (File) -> String = { it.readText() },
+    /** The application id this build answers for: what "ours" means (W3-G13 §4.1). */
+    private val appId: String = BuildConfig.APPLICATION_ID,
 ) {
 
+    /** What one scan covers: everything we run, or only our scrcpy servers (the start of a scrcpy capture). */
+    private enum class Scope { ALL, SCRCPY_ONLY }
+
     /** One of our processes as the walk saw it: what the kill re-checks. */
-    data class Seen(val pid: Int, val cmdline: String, val startTicks: String, val uid: Int, val description: SafeLine)
+    data class Seen(
+        val pid: Int,
+        val cmdline: String,
+        val startTicks: String,
+        val uid: Int,
+        val description: SafeLine,
+        /** A scrcpy server's own `CLASSPATH` as the walk read it: the kill re-reads it. Null for a recorder host. */
+        val classpath: String? = null,
+    )
 
     /** One walk's findings. */
     data class Found(
         val victims: List<Seen>,
         val launchers: List<Seen>,
         val foreignUid: List<Seen>,
+        val others: List<Seen>,
         val unreadable: Int,
         val myParent: String,
     )
@@ -85,6 +105,8 @@ internal class StaleRecorderScan(
             private set
         var unreadable = 0
             private set
+        var others = 0
+            private set
 
         /** Runs [kill] and counts it, unless the caller already gave up. False when it gave up (nothing was run). */
         fun killIfGoing(kill: () -> Boolean): Boolean = synchronized(lock) {
@@ -94,6 +116,8 @@ internal class StaleRecorderScan(
         }
 
         fun addUnreadable(n: Int) = synchronized(lock) { unreadable += n }
+
+        fun addOthers(n: Int) = synchronized(lock) { others += n }
 
         /** Gives up and returns the counts as they stand: no kill can follow. */
         fun giveUp(): Triple<Int, Int, Int> = synchronized(lock) { gaveUp = true; Triple(cleared, failed, unreadable) }
@@ -105,9 +129,17 @@ internal class StaleRecorderScan(
      * Walks, re-checks and kills, all on one bounded worker ([capMs]), so a /proc read that parks can never hold the
      * caller (the recorder's binder thread). Returns the [DUMP_KEY] answer, also kept in [last].
      */
-    fun clear(): String {
+    fun clear(): String = run(Scope.ALL).also { last = it }
+
+    /**
+     * Ends only OUR leftover scrcpy servers, under the same bound and the same re-check before each kill (W3-G13 §4.2). Run at the
+     * start and stop of a scrcpy capture, where the old code ended every scrcpy server by name. Does not touch [last].
+     */
+    fun clearScrcpy(): String = run(Scope.SCRCPY_ONLY)
+
+    private fun run(scope: Scope): String {
         val progress = Progress()
-        val r = BoundedCall.run(BoundedName.STALE_SCAN, capMs, log = warn, onTimeout = { progress.giveUp() }) { walkAndKill(progress) }
+        val r = BoundedCall.run(BoundedName.STALE_SCAN, capMs, log = warn, onTimeout = { progress.giveUp() }) { walkAndKill(progress, scope) }
         val answer = when (r) {
             is BoundedResult.Done -> r.value
             BoundedResult.TimedOut -> unknown("timeout", SafeLine.of(RecorderLines.RS_SRS_TIMED_OUT, Arg.ms(capMs)), progress)
@@ -115,7 +147,6 @@ internal class StaleRecorderScan(
             is BoundedResult.Threw -> unknown("threw", SafeLine.of(RecorderLines.RS_SRS_THREW, Arg.cls(r.error)), progress)
             BoundedResult.NoValue -> unknown("none", SafeLine.of(RecorderLines.RS_SRS_NO_RESULT), progress)
         }
-        last = answer
         return answer
     }
 
@@ -128,9 +159,13 @@ internal class StaleRecorderScan(
         return if (cleared + failed + unreadable == 0) "unknown:$code" else "unknown:$code;cleared=$cleared;failed=$failed;unreadable=$unreadable"
     }
 
-    private fun walkAndKill(progress: Progress): String {
-        val found = walk()
+    private fun walkAndKill(progress: Progress, scope: Scope): String {
+        val found = walk(scope)
         progress.addUnreadable(found.unreadable)
+        progress.addOthers(found.others.size)
+        if (found.others.isNotEmpty()) {
+            log(SafeLine.of(RecorderLines.RS_SRS_OTHERS, Arg.count(found.others.size), Arg.list(found.others.map { Arg.line(it.description) }, ListSep.COMMA)))
+        }
         if (found.unreadable > 0) log(SafeLine.of(RecorderLines.RS_SRS_SKIPPED, Arg.count(found.unreadable)))
         if (found.launchers.isNotEmpty()) {
             log(SafeLine.of(RecorderLines.RS_SRS_LAUNCHERS, Arg.count(found.launchers.size), Arg.list(found.launchers.map { Arg.line(it.description) }, ListSep.COMMA), Arg.pid(myPid)))
@@ -168,22 +203,33 @@ internal class StaleRecorderScan(
         return answer(progress)
     }
 
-    private fun answer(progress: Progress) = "v1;cleared=${progress.cleared};failed=${progress.failed};unreadable=${progress.unreadable}"
+    /** `others` (processes left alone because they are not ours) is added only when there were some, so a clean answer reads as before. */
+    private fun answer(progress: Progress) =
+        "v1;cleared=${progress.cleared};failed=${progress.failed};unreadable=${progress.unreadable}" +
+            if (progress.others > 0) ";others=${progress.others}" else ""
 
     /** True when [seen.pid] is still the process the walk saw; false when it changed; null when it could not be read. */
     private fun stillTheSame(seen: Seen): Boolean? {
         val cmdline = readCmdline(seen.pid) ?: return null
         val start = statFields(seen.pid)?.getOrNull(START_FIELD) ?: return null
         val uid = readUid(seen.pid) ?: return null
+        // A scrcpy server is ours by its CLASSPATH: read again right before the kill, and it must be the same and still ours.
+        if (seen.classpath != null) {
+            val classpath = readEnviron(seen.pid)?.let { OwnScrcpyServer.classpathOf(it) } ?: return null
+            if (classpath != seen.classpath || !OwnScrcpyServer.isOurs(classpath, appId)) return false
+        }
         return cmdline == seen.cmdline && start == seen.startTicks && uid == seen.uid
     }
 
     /** The walk itself: pure reads of [procRoot]. */
-    internal fun walk(): Found {
+    internal fun walk(): Found = walk(Scope.ALL)
+
+    private fun walk(scope: Scope): Found {
         val pids = procRoot.list()?.mapNotNull { it.toIntOrNull() }?.sorted() ?: error("cannot list $procRoot")
         val victims = ArrayList<Seen>()
         val launchers = ArrayList<Seen>()
         val foreign = ArrayList<Seen>()
+        val others = ArrayList<Seen>()
         var unreadable = 0
         for (pid in pids) {
             if (Thread.currentThread().isInterrupted) throw InterruptedException("scan given up")
@@ -193,8 +239,10 @@ internal class StaleRecorderScan(
                 unreadable++
                 continue
             }
-            if (!isOurs(cmdline)) continue
-            // Ours by its command line: what the kill must find unchanged. An unreadable start time or uid is unknown.
+            val isHost = scope == Scope.ALL && isRecorderCandidate(cmdline)
+            val isScrcpy = !isHost && cmdline.contains(OwnScrcpyServer.SERVER_CLASS)
+            if (!isHost && !isScrcpy) continue
+            // A candidate by its command line: what the kill must find unchanged. An unreadable start time or uid is unknown.
             val fields = statFields(pid)
             val start = fields?.getOrNull(START_FIELD)
             val uid = readUid(pid)
@@ -202,14 +250,37 @@ internal class StaleRecorderScan(
                 unreadable++
                 continue
             }
-            val seen = Seen(pid, cmdline, start, uid, describe(pid, cmdline, fields))
-            when {
-                uid !in RECORDER_UIDS -> foreign += seen
-                RecorderProcessFilter.isRecorderHost(cmdline) -> victims += seen
-                else -> launchers += seen
+            val description = describe(pid, cmdline, fields)
+            if (isScrcpy) {
+                // Ours only by its own CLASSPATH. An environment we cannot read is unknown: not killed, counted.
+                val environ = readEnviron(pid)
+                val classpath = environ?.let { OwnScrcpyServer.classpathOf(it) }
+                val seen = Seen(pid, cmdline, start, uid, description, classpath)
+                when {
+                    environ == null -> unreadable++
+                    !OwnScrcpyServer.isOurs(classpath, appId) -> others += seen
+                    uid !in RECORDER_UIDS -> foreign += seen
+                    else -> victims += seen
+                }
+                continue
+            }
+            val seen = Seen(pid, cmdline, start, uid, description)
+            when (RecorderProcessFilter.classify(cmdline, appId)) {
+                RecorderProcessFilter.Class.OURS -> if (uid !in RECORDER_UIDS) foreign += seen else victims += seen
+                RecorderProcessFilter.Class.UNREADABLE -> unreadable++
+                RecorderProcessFilter.Class.NOT_OURS ->
+                    // The launcher shell and a self-check only mention the class; another build's or app's recorder is "others".
+                    if (RecorderProcessFilter.looksLikeRecorder(cmdline.substringBefore('\u0000')) && !isSelfCheck(cmdline)) others += seen else launchers += seen
             }
         }
-        return Found(victims, launchers, foreign, unreadable, statFields(myPid)?.getOrNull(1) ?: "?")
+        return Found(victims, launchers, foreign, others, unreadable, statFields(myPid)?.getOrNull(1) ?: "?")
+    }
+
+    /** `/proc/<pid>/environ` (NUL-separated), or null when it cannot be read (a root-owned process seen by a shell host). */
+    private fun readEnviron(pid: Int): String? = try {
+        readText(File(procRoot, "$pid/environ"))
+    } catch (_: Exception) {
+        null
     }
 
     private fun readCmdline(pid: Int): String? = try {
@@ -253,18 +324,20 @@ internal class StaleRecorderScan(
 
         /** The uids a CallVault recorder runs as: shell (our daemon, non-root Shizuku) and root (root Shizuku, Sui). */
         private val RECORDER_UIDS = setOf(2000, 0)
-        private const val DAEMON_CLASS = "com.baba.callvault.server.RecorderServer"
+        private const val DAEMON_CLASS = RecorderProcessFilter.DAEMON_CLASS
         private const val PACKAGE_PREFIX = "com.baba.callvault"
 
         /**
-         * One of OUR recorder processes by its command line (NUL-separated): our daemon's class anywhere on it (as
-         * `pgrep -f` matched), or a process named `com.baba.callvault…:recorder`. Another app's `:recorder` is not.
+         * A process worth LOOKING at by its command line (NUL-separated): our daemon's class anywhere on it, or a process named
+         * `com.baba.callvault…:recorder`. Whether it is OURS to kill is [RecorderProcessFilter.classify]'s call, never this one's.
          */
-        fun isOurs(cmdline: String): Boolean {
+        fun isRecorderCandidate(cmdline: String): Boolean {
             if (cmdline.isEmpty()) return false
             if (cmdline.replace('\u0000', ' ').contains(DAEMON_CLASS)) return true
             val argv0 = cmdline.substringBefore('\u0000').trim()
             return argv0.startsWith(PACKAGE_PREFIX) && argv0.endsWith(":recorder")
         }
+
+        private fun isSelfCheck(cmdline: String) = cmdline.split('\u0000', ' ').any { it.trim() == RecorderProcessFilter.SELF_CHECK_ARG }
     }
 }

@@ -107,4 +107,12 @@ class RecorderProcessReportTest {
         """.trimIndent()
         assertEquals(2, RecorderProcessReport.parse(ps).size)
     }
+
+    @Test
+    fun `the report calls a daemon ours by the same rule the clearing step uses (W3-G13 4_1)`() {
+        val fq = "com.baba.callvault.server.RecorderServer"
+        assertEquals("app_process (CallVault's recorder)", RecorderProcessReport.shownName("app_process / $fq /data/app/~~r/com.baba.callvault-AbC==/base.apk"))
+        // Another build's daemon carries the same class name but is not this app's: said so, and not cleared by this app.
+        assertEquals("app_process (not CallVault's)", RecorderProcessReport.shownName("app_process / $fq /data/app/~~r/com.baba.callvault.instrtest-xyz==/base.apk"))
+    }
 }

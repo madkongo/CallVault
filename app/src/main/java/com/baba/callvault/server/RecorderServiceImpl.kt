@@ -839,7 +839,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         val scrcpyRate = StereoBitRate.requestedRate(codec, bitRate, if (stereo) StereoBitRate.STEREO else StereoBitRate.MONO)
         // The scrcpy fallback gets the journal only if the direct attempt wrote nothing into it; otherwise its records would not match.
         val scrcpyJournal = if ((journal as? com.baba.callvault.media.journal.StreamJournalSink)?.started == true) { journal.close(); com.baba.callvault.media.journal.JournalSink.None } else journal
-        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId, journal = scrcpyJournal)
+        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId, journal = scrcpyJournal, clearStaleServers = { staleScan.clearScrcpy() })
         try {
             scrcpy.start()
         } catch (t: Throwable) {

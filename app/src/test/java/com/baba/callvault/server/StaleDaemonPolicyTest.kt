@@ -16,7 +16,7 @@ import org.junit.Test
 
 class StaleDaemonPolicyTest {
 
-    private val host = "27774 app_process / com.baba.callvault.server.RecorderServer /data/app/x/base.apk "
+    private val host = "27774 app_process / com.baba.callvault.server.RecorderServer /data/app/~~r4nd==/com.baba.callvault-AbC==/base.apk "
     private val launcherShell = "27770 sh -c setsid sh -c 'exec app_process / com.baba.callvault.server.RecorderServer' & sleep 3 "
 
     @Test
@@ -35,6 +35,14 @@ class StaleDaemonPolicyTest {
     fun `a daemon host is listed and its adb launcher shell is not`() {
         val probe = StaleDaemonPolicy.parseProbe("$host\n$launcherShell\ncv-end\n")
         assertEquals(Probe.Hosts(listOf(27774)), probe)
+    }
+
+    @Test
+    fun `another build's daemon is not a host and an unreadable command line still is (W3-G13 4_1)`() {
+        val instr = "27775 app_process / com.baba.callvault.server.RecorderServer /data/app/~~r4nd==/com.baba.callvault.instrtest-xyz==/base.apk "
+        val unreadable = "27776 "
+        assertEquals(Probe.Hosts(listOf(27774, 27776)), StaleDaemonPolicy.parseProbe("$host\n$instr\n$unreadable\ncv-end\n"))
+        assertEquals(Probe.Hosts(listOf(27775)), StaleDaemonPolicy.parseProbe("$host\n$instr\ncv-end\n", appId = "com.baba.callvault.instrtest"))
     }
 
     @Test

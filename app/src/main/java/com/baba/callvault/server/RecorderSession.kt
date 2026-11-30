@@ -48,6 +48,8 @@ internal class RecorderSession(
     private val finishId: Long = 0L,
     /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
     private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
+    /** Ends OUR leftover scrcpy servers (W3-G13 §4.2): the host's bounded in-process clear, never a kill by name. */
+    private val clearStaleServers: () -> Unit = {},
 ) : RecordingSession {
 
     /** Set by [stop] once it has decided (BabApps #432, §2e): null while not stopped or still undecided. */
@@ -61,13 +63,7 @@ internal class RecorderSession(
     override fun captureDiagnostics(): String = finishLine()
 
     private companion object {
-    /** Absolute path, so the binary cannot be picked from a PATH we do not control. */
-    private const val PKILL = "/system/bin/pkill"
-
         private const val TAG = "CV:RecorderServer"
-
-        /** scrcpy-server main-class needle, used to pkill stale servers locally (NOT over ADB). */
-        private const val SERVER_MAIN_CLASS_NEEDLE = "com.genymobile.scrcpy.Server"
 
         /** Grace given to the scrcpy child to flush its final audio frame after destroy(). */
         private const val PROCESS_STOP_GRACE_MS = 2000L
@@ -182,7 +178,7 @@ internal class RecorderSession(
      * Tears the session down. Order mirrors `ShellService.stopRecording` / `AudioCaptureDaemon.onShutdown`
      * / `AudioRecordingEngine.release`: stop the client → destroy the scrcpy child with grace → wait the
      * read thread briefly for late bytes → close the muxer (writes the container trailer) → close the
-     * socket → close the daemon's received outFd copy → pkill stale. Best-effort throughout. Idempotent
+     * socket → close the daemon's received outFd copy → clear our stale servers. Best-effort throughout. Idempotent
      * (the caller's AtomicBoolean ensures one invocation; each step is independently guarded anyway).
      */
     override fun stop() {
@@ -251,17 +247,12 @@ internal class RecorderSession(
     }
 
     /**
-     * Kills stale scrcpy-server processes LOCALLY via [Runtime.exec] (we are already shell uid, so no
-     * ADB needed). Mirrors `ScrcpyLauncher.killStaleServers` semantics. Best-effort.
+     * Ends OUR leftover scrcpy servers (W3-G13 §4.2, N2-045): the host's in-process, bounded clear
+     * ([StaleRecorderScan.clearScrcpy]) reads each server's own `CLASSPATH` and ends only one whose jar we put there. It never
+     * ends a desktop-style scrcpy the user started. Best-effort: a clear that cannot run leaves the next start as it was.
      */
     private fun killStaleServersLocally() {
-        runCatching {
-            // Absolute path so the lookup cannot go through PATH. This whole call is best-effort
-            // (wrapped in runCatching), so a ROM without it degrades exactly as one without pkill
-            // on PATH already does: stale-server cleanup no-ops.
-            val p = ChildEnv.of(ProcessBuilder(PKILL, "-f", SERVER_MAIN_CLASS_NEEDLE)).start()
-            p.waitFor(2, TimeUnit.SECONDS)
-            AppLogger.d(TAG, "pkill stale scrcpy-server done (exit=${runCatching { p.exitValue() }.getOrNull()})")
-        }.onFailure { AppLogger.w(TAG, "killStaleServersLocally failed: ${it.message}") }
+        runCatching { clearStaleServers() }
+            .onFailure { AppLogger.w(TAG, "killStaleServersLocally failed: ${it.javaClass.simpleName}") }
     }
 }

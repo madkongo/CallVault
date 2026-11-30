@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The scrcpy-server children this recorder started. A child that outlives its session holds the microphone as the shell
- * uid; [RecorderSession.stop] only asks it to end (and pkills by name), so a stuck one is remembered here to be killed
+ * uid; [RecorderSession.stop] only asks it to end (and clears our own leftover servers by their CLASSPATH), so a stuck one is remembered here to be killed
  * by force when a stuck microphone is being cleared (GitHub #92).
  */
 internal object ScrcpyChildren {

@@ -38,14 +38,15 @@ object StaleDaemonPolicy {
     }
 
     /** Reads the scan output: `<pid> <argv...>` per line, then [END_MARKER]. Without the marker the result is unknown. */
-    fun parseProbe(output: String?): Probe {
+    fun parseProbe(output: String?, appId: String = com.baba.callvault.BuildConfig.APPLICATION_ID): Probe {
         if (output == null) return Probe.Unknown
         val lines = output.lines().map { it.trim() }
         if (END_MARKER !in lines) return Probe.Unknown
         val pids = lines.mapNotNull { line ->
             val pid = line.substringBefore(' ').toIntOrNull() ?: return@mapNotNull null
             val cmdline = line.substringAfter(' ', "").trim().replace(' ', '\u0000')
-            pid.takeIf { RecorderProcessFilter.isRecorderHost(cmdline) }
+            // Ours, or unreadable (an empty command line is spared as before); never another build's daemon or a launcher shell.
+            pid.takeIf { RecorderProcessFilter.classify(cmdline, appId) != RecorderProcessFilter.Class.NOT_OURS }
         }
         return Probe.Hosts(pids)
     }

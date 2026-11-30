@@ -48,14 +48,15 @@ object RecorderProcessReport {
 
     /**
      * A recorder host is judged by its argv[0] (what `ps` prints first in ARGS), through the same
-     * [RecorderProcessFilter] the daemon's own clearing step uses: `app_process` (our daemon, a scrcpy
+     * [RecorderProcessFilter] the daemon's own clearing step uses (its SHAPE only: the report prints, it never kills; whose it is
+     * is [shownName]'s call, by [RecorderProcessFilter.classify]): `app_process` (our daemon, a scrcpy
      * server) or `<package>:recorder` (the Shizuku-hosted one, BabApps #417: the old `app_process`
      * substring match never saw it, so every Shizuku user read "None running"). The app's own process
      * (`com.baba.callvault`), a launcher shell and a grep that merely mention these are not hosts.
      */
     private fun isRecorderArgs(args: String): Boolean {
         val argv0 = args.trim().substringBefore(' ')
-        return argv0.isNotEmpty() && RecorderProcessFilter.isRecorderHost(argv0)
+        return argv0.isNotEmpty() && RecorderProcessFilter.looksLikeRecorder(argv0)
     }
 
     private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
@@ -88,7 +89,8 @@ object RecorderProcessReport {
         if (base !in KNOWN_NAMES) return "[other]"
         if (!base.startsWith("app_process")) return base
         val rest = argv.drop(1)
-        if (rest.any { it.startsWith(OUR_PACKAGE) }) return "$base (CallVault's recorder)"
+        // W3-G13 §4.1: ours by the same rule the clearing step uses (exact name, or the daemon class not run from another install).
+        if (RecorderProcessFilter.classify(argv.joinToString("\u0000"), OUR_PACKAGE) == RecorderProcessFilter.Class.OURS) return "$base (CallVault's recorder)"
         val privileged = user == null || user == "shell" || user == "root" || user == "2000" || user == "0"
         if (SCRCPY_MAIN_CLASS in rest && SCRCPY_AUDIO_ONLY.all { it in rest } && privileged) {
             // Round 3: told by its arguments (the jar path is not visible), so said as such; with no recorder of ours
