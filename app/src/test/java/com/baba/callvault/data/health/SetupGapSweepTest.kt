@@ -12,6 +12,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.system.storage.repair.ClockChangeLog
 import com.baba.callvault.utils.safelog.SafeLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,6 +46,11 @@ class SetupGapSweepTest {
     private val on = ExpectState(master = true, carrier = true, autoIn = true, autoOut = true)
     private val off = on.copy(master = false)
     private var live = on
+    private var clockLog: () -> List<ClockChangeLog.Line>? = { null }
+
+    /** The sweep's own reading: the boot it reports, and the point where its elapsed clock started (wall minus elapsed, steady inside a boot). */
+    private var bootNow = 5
+    private var zeroOfBootNow = BASE_MS - 1_000L
 
     @Before
     fun setUp() {
@@ -53,6 +59,9 @@ class SetupGapSweepTest {
         flaky = FlakyPrefs(real)
         logged.clear()
         live = on
+        clockLog = { null }
+        bootNow = 5
+        zeroOfBootNow = BASE_MS - 1_000L
     }
 
     /** Real epoch times: the log prints a stamp only when it is one (a small number prints as unknown). */
@@ -62,7 +71,7 @@ class SetupGapSweepTest {
         val history = ExpectationHistory(flaky)
         return SetupGapSweep(
             history = history, unchecked = UncheckedCalls(real), liveState = { live },
-            takeReading = { kind -> reading(s(100_000), kind) }, clockLog = { null },
+            takeReading = { kind -> ClockReading(s(100_000), s(100_000) - zeroOfBootNow, bootNow, kind) }, clockLog = { clockLog() },
             log = { logged += it.render() }, nowMs = { s(100_000) },
         )
     }
@@ -163,5 +172,94 @@ class SetupGapSweepTest {
         sweep().run(listOf(call(s(3_000)), call(s(5_000) + 10_000)), facts(), windowStart = s(1_000))
         val all = logged.joinToString("\n")
         assertTrue(all, Regex("""\d{13}""").findAll(all).all { all.substring(maxOf(0, it.range.first - 7), it.range.first) == "callAt=" })
+    }
+
+    // ---- The clock evidence reaching the verdict through the whole sweep (round 1, finding 3) ----
+
+    /** Boot 5 steps into boot 6 with the wall clock two hours back: a call stamped in the doubly covered range is not judged. */
+    private fun rebootWithClockTwoHoursBack() {
+        seed(s(5_000) to off)
+        val history = ExpectationHistory(real)
+        history.addReading(reading(s(6_000), ReadingKind.SHUTDOWN))
+        val wall6 = s(6_000) - 7_200_000L
+        history.addReading(ClockReading(wall6, 5_000L, 6, ReadingKind.START))
+        bootNow = 6
+        zeroOfBootNow = wall6 - 5_000L
+    }
+
+    @Test
+    fun `a reboot with the clock two hours back leaves the call in the doubly covered range not judged`() {
+        rebootWithClockTwoHoursBack()
+        val result = sweep().run(listOf(call(s(5_500))), facts(), windowStart = s(1_000))
+        assertEquals(listOf(NotJudgedWhy.AMBIGUOUS), result.notJudged.map { it.why })
+        assertTrue(result.gaps.isEmpty())
+        assertEquals(s(5_500), result.newWatermark)
+        assertEquals(1, UncheckedCalls(real).count(s(100_000)))
+    }
+
+    @Test
+    fun `the same call without that reboot is judged by the settings of its time`() {
+        seed(s(5_000) to off)
+        val result = sweep().run(listOf(call(s(5_500))), facts(), windowStart = s(1_000))
+        assertTrue(result.notJudged.isEmpty())
+        assertEquals(1, result.notExpectedCount)
+        assertEquals(0, UncheckedCalls(real).count(s(100_000)))
+    }
+
+    @Test
+    fun `a boot that ended with no shutdown reading holds a call near a disagreeing change`() {
+        seed(s(5_000) to off)
+        val history = ExpectationHistory(real)
+        val wall6 = s(5_100)
+        history.addReading(ClockReading(wall6, 5_000L, 6, ReadingKind.START))
+        bootNow = 6
+        zeroOfBootNow = wall6 - 5_000L
+        val result = sweep().run(listOf(call(s(5_100))), facts(), windowStart = s(1_000))
+        assertEquals(listOf(NotJudgedWhy.BOOT_NO_SHUTDOWN_READING), result.notJudged.map { it.why })
+        assertTrue(result.gaps.isEmpty())
+        assertEquals(s(5_100), result.newWatermark)
+        assertEquals(1, UncheckedCalls(real).count(s(100_000)))
+    }
+
+    @Test
+    fun `a clock log that throws leaves the app's own readings in charge`() {
+        rebootWithClockTwoHoursBack()
+        clockLog = { throw IllegalStateException("unreadable") }
+        val result = sweep().run(listOf(call(s(5_500))), facts(), windowStart = s(1_000))
+        assertEquals(listOf(NotJudgedWhy.AMBIGUOUS), result.notJudged.map { it.why })
+        assertEquals(s(5_500), result.newWatermark)
+    }
+
+    @Test
+    fun `a torn clock line adds nothing`() {
+        seed(s(5_000) to off)
+        clockLog = { listOf(ClockChangeLog.Line(elapsedMs = 50_000_000L, wallMs = BASE_MS + 1_000_000L, bootCount = -1)) }
+        val result = sweep().run(listOf(call(s(6_000))), facts(), windowStart = s(1_000))
+        assertTrue(result.notJudged.isEmpty())
+        assertEquals(1, result.notExpectedCount)
+    }
+
+    @Test
+    fun `a time changed line from the clock log is a reading that exposes a step the app did not see`() {
+        seed(s(5_000) to off)
+        // Elapsed 50 000 s into the boot, the wall clock one hour back of where the steady clock puts it.
+        val elapsed = 50_000_000L
+        val wall = zeroOfBootNow + elapsed - 3_600_000L
+        clockLog = { listOf(ClockChangeLog.Line(elapsedMs = elapsed, wallMs = wall, bootCount = 5)) }
+        val result = sweep().run(listOf(call(s(6_000))), facts(), windowStart = s(1_000))
+        assertEquals(listOf(NotJudgedWhy.AMBIGUOUS), result.notJudged.map { it.why })
+        assertTrue(result.gaps.isEmpty())
+    }
+
+    @Test
+    fun `a call log whose id order goes backwards is told as the call log going back`() {
+        seed(s(10_020) to off)
+        val newerFirst = call(s(10_000), row = 1L)
+        val olderLater = call(s(9_900), row = 2L)
+        val result = sweep().run(listOf(newerFirst, olderLater), facts(), windowStart = s(1_000))
+        assertEquals(listOf(NotJudgedWhy.CALL_LOG_WENT_BACK), result.notJudged.map { it.why })
+        assertEquals("the call before the range is judged by its own settings and is a gap", listOf(s(9_900)), result.gaps.map { it.startedAt })
+        assertEquals(s(10_000), result.newWatermark)
+        assertEquals(1, UncheckedCalls(real).count(s(100_000)))
     }
 }
