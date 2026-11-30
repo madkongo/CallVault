@@ -18,6 +18,7 @@ import com.baba.callvault.data.voip.VoipCallApps
 import com.baba.callvault.data.voip.VoipTelecomDeclared
 import com.baba.callvault.services.recording.VoipCallAppFilter
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 
 /**
  * One app in the per-app list. [isProtected]: used for calls on this phone or registered for calls (kept out of "Turn all off").
@@ -102,22 +103,22 @@ object VoipAppList {
      */
     suspend fun load(context: Context): AppListResult {
         val pm = context.packageManager
-        val infos = runCatching {
+        val infos = runCatchingSuspend {
             @Suppress("DEPRECATION")
             pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
         }.onFailure { AppLogger.w(TAG, "Could not list installed packages: ${it.javaClass.simpleName}") }.getOrNull()
             ?: return AppListResult(emptyList(), emptyList(), dropped = 0)
         var dropped = 0
-        val connectionServices = runCatching {
+        val connectionServices = runCatchingSuspend {
             @Suppress("DEPRECATION")
             pm.queryIntentServices(Intent(VoipTelecomDeclared.CONNECTION_SERVICE_ACTION), 0).mapNotNull { it.serviceInfo?.packageName }.toSet()
         }.getOrDefault(emptySet())
         val facts = infos.filter { it.packageName != context.packageName }.mapNotNull { info ->
-            runCatching { factsOf(pm, info, connectionServices) }.getOrElse { dropped++; null }
+            runCatchingSuspend { factsOf(pm, info, connectionServices) }.getOrElse { dropped++; null }
         }
         val installedNames = infos.map { it.packageName }.toSet()
-        runCatching { VoipCallApps.pruneGone(context) { it in installedNames } }
-        runCatching { seedOnce(context, facts) }
+        runCatchingSuspend { VoipCallApps.pruneGone(context) { it in installedNames } }
+        try { seedOnce(context, facts) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { AppLogger.w(TAG, "The per-app seed was not saved: ${e.javaClass.simpleName}") }
         val marked = AppPreferences(context).getVoipUserCallApps()
         val voiceSeen = VoipCallApps.pairsSeen(context).associateBy { it.pkg }
         return classify(facts, marked, VoipCallApps.seen(context), VoipCallApps.seeds(context), voiceSeen).copy(dropped = dropped)

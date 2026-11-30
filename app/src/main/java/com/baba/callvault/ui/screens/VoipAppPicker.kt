@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -158,30 +157,11 @@ internal fun VoipAppPicker(prefs: AppPreferences) {
     }
 
     confirmOff?.let { group ->
-        val targets = VoipAppList.turnOffTargets(group, excluded)
-        val staysOn = VoipAppList.staysOn(group, excluded)
-        AlertDialog(
-            onDismissRequest = { confirmOff = null },
-            title = { Text(stringResource(R.string.g03c_turn_all_off_title)) },
-            text = {
-                // By name, every app that will be switched off, and (neutrally) the ones that stay on.
-                Text(
-                    buildString {
-                        append(targets.joinToString("\n") { it.label })
-                        if (staysOn.isNotEmpty()) {
-                            if (isNotEmpty()) append("\n\n")
-                            append(stringResource(R.string.g03c_turn_all_off_protected, staysOn.joinToString(", ") { it.label }))
-                        }
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = targets.isNotEmpty(),
-                    onClick = { setRecording(targets.map { it.packageName }, false); confirmOff = null },
-                ) { Text(stringResource(R.string.g03c_turn_all_off_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmOff = null }) { Text(stringResource(android.R.string.cancel)) } },
+        VoipTurnOffDialog(
+            targets = VoipAppList.turnOffTargets(group, excluded),
+            staysOn = VoipAppList.staysOn(group, excluded),
+            onConfirm = { targets -> setRecording(targets.map { it.packageName }, false); confirmOff = null },
+            onDismiss = { confirmOff = null },
         )
     }
 }
