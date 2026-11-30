@@ -396,6 +396,10 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         reading.joinWithin(app)
     }
 
+    private fun timelineEvent(app: Context, line: SafeLine) {
+        runCatching { TransportTimeline.event(app, line) }
+    }
+
     /** A shutdown reading in flight: the budget starts at [startedNs] and is shared with the hook that ran meanwhile. */
     private class ReadingInFlight(private val done: java.util.concurrent.CountDownLatch, private val startedNs: Long) {
         fun joinWithin(@Suppress("UNUSED_PARAMETER") app: Context) {
@@ -420,7 +424,7 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         // The bounded call blocks its caller, so a pool thread waits on it: the receiver's own thread goes straight to the hook.
         ProcessScope.scope.launch(Dispatchers.IO) {
             try {
-                BoundedCall.run(BoundedName.SHUTDOWN_READING, readingBudgetMs, log = { runCatching { TransportTimeline.event(app, it) } }) {
+                BoundedCall.run(BoundedName.SHUTDOWN_READING, readingBudgetMs, log = { line -> timelineEvent(app, line) }) {
                     val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(app)
                     readingWriter(app, com.baba.callvault.data.health.ClockReading(wall, elapsed, boot, com.baba.callvault.data.health.ReadingKind.SHUTDOWN))
                 }
