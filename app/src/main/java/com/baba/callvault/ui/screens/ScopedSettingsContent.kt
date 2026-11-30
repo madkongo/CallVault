@@ -170,6 +170,10 @@ fun ScopedSettingsContent(
                 )
             }
             if (searchRows != null) {
+                // The mode row is drawn above the groups, so a match on it shows first (N2-081).
+                if (SettingsSearchIndex.MODE_ROW in searchRows) {
+                    item(key = "mode-hit") { PrivilegedModeSubSection(onModeChanged = { actions.refreshSettings() }) }
+                }
                 settingsSearchResults(searchRows, searchQuery, preferences, updateTrigger, actions, callbacks)
                 return@LazyColumn
             }
@@ -262,7 +266,7 @@ private fun iconOf(group: SettingsGroup): ImageVector = when (group) {
 
 /**
  * The search view: every group of all Settings with a matching row, opened and narrowed to those rows; then the
- * groups with none, dimmed. The mode row and the footer links step aside while a search is on.
+ * groups with none, dimmed. The footer links step aside while a search is on; the mode row shows first when it matches.
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.settingsSearchResults(
     rows: Set<String>,
@@ -274,7 +278,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settingsSearchResults
 ) {
     val all = SettingsGroups.forScope(SettingsScope.ALL)
     val (hits, misses) = all.partition { g -> SettingsGroups.rowsOf(g).any { it in rows } }
-    if (hits.isEmpty()) {
+    if (hits.isEmpty() && SettingsSearchIndex.MODE_ROW !in rows) {
         item(key = "search-none") {
             androidx.compose.material3.Text(
                 text = stringResource(R.string.settings_search_none, query.trim()),
