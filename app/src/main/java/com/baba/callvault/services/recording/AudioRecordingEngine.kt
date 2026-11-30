@@ -235,6 +235,7 @@ class AudioRecordingEngine {
 
     /** After [release]: the staged recording held no audio, so nothing was published (review C37). */
     var capturedNothing = false
+        private set
 
     /**
      * #403: this call's staged file was marked for the cut-off rescue, which publishes it, so the release neither published nor
