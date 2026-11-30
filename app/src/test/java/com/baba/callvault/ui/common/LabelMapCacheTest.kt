@@ -63,7 +63,7 @@ class LabelMapCacheTest {
         assertEquals(3, builds)
     }
 
-    @Test fun `a build that throws is not cached as empty: it logs the class and retries after the backoff (G11-B r1 #3)`() {
+    @Test fun `a build that throws is not cached as empty, it logs the class and retries after the backoff (G11-B r1 #3)`() {
         val failures = mutableListOf<Throwable>()
         var attempts = 0
         fun ask(label: String) = cache.packageFor(

@@ -63,6 +63,9 @@ class HomeViewModelListingWiringTest {
     @Before fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         ListingThreadProbe.sawMainThread = false
+        // An empty catalog starts a seed on the first list load, and "seeding" holds a listing back from judging a filter. These tests are
+        // about a settled catalog, so the seed is already done; the seeding test below sets it back.
+        runBlocking { CatalogSeed.write(RecordingDatabase.get(app), CatalogSeed.State.DONE) }
         prefs.registerChangeListener(listener)
     }
 
