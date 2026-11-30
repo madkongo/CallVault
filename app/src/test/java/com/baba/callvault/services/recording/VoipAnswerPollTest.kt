@@ -60,7 +60,13 @@ class VoipAnswerPollTest {
     fun `a poll that outlives its cap is UNKNOWN timed out, and one still in the binder makes the next BUSY`() {
         val hold = CountDownLatch(1)
         try {
-            val first = VoipAnswerPoll.bounded(capMs = 30, nowMs = { 0L }) { hold.await(10, TimeUnit.SECONDS); VOIP_ANSWERED }
+            // A binder call cannot be interrupted: this work ignores the interrupt the cap's expiry sends, as the real one does.
+            val stuck = {
+                var released = false
+                while (!released) released = try { hold.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
+                VOIP_ANSWERED
+            }
+            val first = VoipAnswerPoll.bounded(capMs = 30, nowMs = { 0L }, ask = stuck)
             assertEquals(UnknownKind.TIMED_OUT, (first as Unknown).kind)
             val second = VoipAnswerPoll.bounded(capMs = 30, nowMs = { 0L }) { VOIP_ANSWERED }
             assertEquals(UnknownKind.BUSY, (second as Unknown).kind)
