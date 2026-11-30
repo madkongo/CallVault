@@ -75,6 +75,14 @@ class OwnScrcpyKillTest {
     }
 
     @Test
+    fun a_name_that_starts_right_but_climbs_into_a_folder_is_not_ended() {
+        // The glob alone would match these (prefix, anything, suffix); only the "no slash in the file name" check refuses them.
+        server(401, "/data/local/tmp/cv-scrcpy-dir/evil.bin")
+        server(402, "$appDir/scrcpy-a/b-server.jar")
+        assertEquals(emptyList<Int>(), run(listOf(401, 402)))
+    }
+
+    @Test
     fun nothing_found_ends_nothing_and_the_command_still_finishes() {
         assertEquals(emptyList<Int>(), run(emptyList()))
     }

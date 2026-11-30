@@ -40,6 +40,9 @@ class OwnScrcpyServerTest {
     @Test
     fun a_list_of_entries_or_no_classpath_is_not_ours() {
         assertFalse(ours("/data/local/tmp/cv-scrcpy.bin:/data/local/tmp/evil.jar"))
+        // The app-folder rule reads only the last directory, so these two are caught by the entry-list and `..` checks alone.
+        assertFalse(ours("/data/local/tmp/evil.jar:/storage/emulated/0/Android/data/com.baba.callvault/files/scrcpy-3.3.4-server.jar"))
+        assertFalse(ours("/storage/emulated/0/Android/data/com.baba.callvault/files/../files/scrcpy-3.3.4-server.jar"))
         assertFalse(ours(null))
         assertFalse(ours(""))
         assertFalse(ours("   "))
