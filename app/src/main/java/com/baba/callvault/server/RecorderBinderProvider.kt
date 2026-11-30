@@ -272,6 +272,9 @@ class RecorderBinderProvider : ContentProvider() {
         runCatching {
             binder.linkToDeath(RecorderConnection.deathRecipientFor(callingPid), 0)
         }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_LINK_FAILED, Arg.failure(it))) }
+        context?.let { ctx ->
+            settleFallbackRecord(ctx, extras.getString(EXTRA_INSTALL_SECRET), extras.getString(EXTRA_RESPAWN_NONCE), callingPid, extras.getLong(EXTRA_START_TICKS, -1L).takeIf { it >= 0 })
+        }
         return true
     }
 
@@ -302,12 +305,15 @@ class RecorderBinderProvider : ContentProvider() {
                 heldElsewhere = RecorderConnection.heldAliveFromOtherPid(callingPid),
             ),
         )
-        if (verdict is TrustVerdict.Accept) afterAcceptedProof(ctx, extraSecret, nonce, callingPid, startTicks)
         return verdict
     }
 
-    /** An equal-secret delivery ends the fallback record; a fallback daemon's successor takes it over (§17.1, §17.2). */
-    private fun afterAcceptedProof(ctx: android.content.Context, extraSecret: String?, nonce: String?, callingPid: Int, startTicks: Long?) {
+    /**
+     * An equal-secret delivery ends the fallback record; a fallback daemon's successor takes it over (§17.1, §17.2). Runs ONLY once the recorder is armed
+     * and linked: judging has no side effect, so a delivery that a later step refuses (a start in progress, the old recorder not ended, a consumed nonce)
+     * leaves the record as it was and the still-held fallback recorder keeps matching it (round 1, findings 3 and 7).
+     */
+    private fun settleFallbackRecord(ctx: android.content.Context, extraSecret: String?, nonce: String?, callingPid: Int, startTicks: Long?) {
         val rec = RecorderTrustStore.channelFailed(ctx) ?: return
         if (extraSecret != null) {
             RecorderTrustStore.clearChannelFailed(ctx)

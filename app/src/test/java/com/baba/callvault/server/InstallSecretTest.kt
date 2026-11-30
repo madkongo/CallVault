@@ -172,6 +172,37 @@ class InstallSecretTest {
         assertNotEquals(100, rec.pid)
     }
 
+    /** A start holds the swap gate from another thread (the gate's lock is reentrant, so a refusal can only be provoked from a second thread). */
+    private fun <T> whileAStartHoldsTheGate(block: () -> T): T {
+        val inStart = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+        val starter = Thread { SwapStartGate.start(recorder(), held = { null }) { inStart.countDown(); release.await(); 1 } }
+        starter.start(); assertTrue(inStart.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        try { return block() } finally { release.countDown(); starter.join(2000) }
+    }
+
+    @Test fun `a fallback successor refused because a start is running leaves the old record valid and the old recorder redeliverable`() {
+        val record = ChannelFailedRecord(100, 777L, 5, System.currentTimeMillis())
+        RecorderTrustStore.writeChannelFailed(app, record)
+        val nonce = "0123456789abcdef0123456789abcdef"
+        RespawnHandshake.shared.expect(nonce)
+        val accepted = whileAStartHoldsTheGate { deliver(recorder(), pid = 400, extraSecret = null, ticks = 888L, nonce = nonce) }
+        assertFalse("refused busy", accepted)
+        assertEquals("the record still names the old recorder, not the dead successor", record, RecorderTrustStore.channelFailed(app))
+        // The old recorder A redelivers after an app restart: it still matches its record and is taken.
+        assertTrue(deliver(recorder(), pid = 100, extraSecret = null, ticks = 777L))
+        assertEquals(100, RecorderConnection.hostPid())
+    }
+
+    @Test fun `an equal-secret delivery that a later step refuses does not clear the fallback record`() {
+        val record = ChannelFailedRecord(100, 777L, 5, System.currentTimeMillis())
+        RecorderTrustStore.writeChannelFailed(app, record)
+        val nonce = "0123456789abcdef0123456789abcdef"
+        RespawnHandshake.shared.expect(nonce)
+        val accepted = whileAStartHoldsTheGate { deliver(recorder(), pid = 400, nonce = nonce) }
+        assertFalse(accepted)
+        assertEquals(record, RecorderTrustStore.channelFailed(app))
+    }
+
     @Test fun `M1 a keyless delivery waits for the launch record instead of being refused first`() {
         FallbackLaunchWindow.open()
         val saver = Thread {
@@ -182,6 +213,18 @@ class InstallSecretTest {
         saver.start()
         assertTrue(deliver(recorder(), pid = 100, extraSecret = null, ticks = 777L))
         saver.join()
+    }
+
+    @Test fun `a Wi-Fi join line from a pid that is not the held recorder is refused and told, also while a swap holds the gate`() {
+        assertTrue(deliver(recorder(), pid = 100))
+        ShadowBinder.setCallingUid(2000); ShadowBinder.setCallingPid(999)
+        assertEquals(0L, TrustNotices.state.value.blockedAtMs)
+        whileAStartHoldsTheGate {
+            provider.call(RecorderBinderProvider.METHOD_WIFI_JOIN_EVENTS, null, Bundle())
+            val handoff = provider.call(RecorderBinderProvider.METHOD_SEND_HANDOFF, null, Bundle())
+            assertFalse("a handoff during a start is refused for a foreign pid", handoff.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, true))
+        }
+        assertTrue("told", TrustNotices.state.value.blockedAtMs > 0)
     }
 
     @Test fun `a handoff from a pid that is not the held recorder is refused, and from the held pid is not`() {
