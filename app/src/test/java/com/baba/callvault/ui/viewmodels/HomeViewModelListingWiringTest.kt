@@ -40,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * G11-B r1 #5: the view model's own wiring of the listing, through the real [HomeViewModel] (the pure [HomeListing] tests cannot see it).
@@ -79,7 +80,8 @@ class HomeViewModelListingWiringTest {
     private fun <T> within(block: suspend () -> T): T = runBlocking { withTimeout(60_000) { block() } }
 
     private suspend fun until(what: String, cond: () -> Boolean) {
-        withTimeout(60_000) { while (!cond()) delay(20) }
+        // Robolectric hands a preference change to its listeners on the main looper, which a test must run itself.
+        withTimeout(60_000) { while (true) { ShadowLooper.idleMainLooper(); if (cond()) return@withTimeout; delay(20) } }
     }
 
     @Test fun `a remembered filter that no longer exists is read, applied, then cleared with its own line and its stored value`() = within {
@@ -92,13 +94,16 @@ class HomeViewModelListingWiringTest {
         vm.uiState.first { it.hasLoaded }
 
         assertNull(vm.uiState.value.appFilter)
-        assertEquals("the clear is the only write: the load itself writes nothing", listOf<String?>(null), writes)
+        // The view model's own start-up refresh has already stored "no filter", so the clear can be a no-op write (no change event):
+        // what must never happen is the load storing a filter.
+        assertTrue("the load itself writes no filter, only ever the removal", writes.all { it == null })
         until("the clear is logged") { ShadowLog.getLogs().any { it.msg.contains(UiLines.HOME_APP_FILTER_CLEARED.text) } }
     }
 
     @Test fun `with nothing remembered the load writes nothing, and a user's choice is written as chosen`() = within {
         val vm = HomeViewModel(app)
         vm.uiState.first { it.hasLoaded }
+        ShadowLooper.idleMainLooper()
         assertTrue("nothing written by the load", writes.isEmpty())
 
         vm.setAppFilter("imported")
@@ -166,7 +171,7 @@ class HomeViewModelListingWiringTest {
 
         vm.setContactQuery("boom")
 
-        until("the failure is logged") { ShadowLog.getLogs().any { it.msg.contains(UiLines.HOME_LISTING_BUILD_FAILED.text) } }
+        until("the failure is logged") { ShadowLog.getLogs().any { it.msg.contains(UiLines.HOME_LISTING_BUILD_FAILED.text.substringBefore("{}").trim()) } }
         assertSame("the listing the screen shows is the last good one", before, vm.listing.value)
 
         ListingFaultProbe.failWhen = null
