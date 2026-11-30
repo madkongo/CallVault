@@ -147,6 +147,14 @@ object UpdateManager {
             return false
         }
 
+        // #116 (a): built-in mode, no Wi-Fi now and no armed off-Wi-Fi listener: the recorder could not come back after the install.
+        // The second tap on the same release goes ahead. Asked before anything is shown or marked, so a hold leaves no half state.
+        if (OffWifiUpdateHold.evaluate(context, release.tag) == OffWifiUpdateHold.Verdict.HOLD) {
+            AppLogger.i(TAG, "Update install held: no Wi-Fi and no armed off-Wi-Fi listener")
+            UpdateNotifications.cancelProgress(context)
+            UpdateNotifications.showUpdateHeldOffWifi(context, release.tag)
+            return false
+        }
         UpdateNotifications.showInstalling(context)
         preferences.setPendingUpdateTag(release.tag)
         return when (UpdateInstaller.installSilentlyViaShell(context, apk)) {

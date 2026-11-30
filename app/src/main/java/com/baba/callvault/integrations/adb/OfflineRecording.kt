@@ -12,8 +12,6 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderBackend
-import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
@@ -54,10 +52,11 @@ object OfflineRecording {
         // While the opt-in is on the policy drops it ([PendingDisarmPolicy]), and a failed enable puts the opt-in back off.
         // Arming restarts adbd, and a restart ends the call being recorded (C35). Only this button asks here;
         // the recorder launcher re-arms through AdbShell directly and is never refused.
-        if (!OfflineToggleGuard.mayRestartAdbd(isRecordingLive())) {
+        val blocked = CallBlockReason.now(context)
+        if (!OfflineToggleGuard.mayRestartAdbd(recordingLive = blocked != null)) {
             TransportTimeline.event(context, SafeLine.of(AdbLines.OFFLINE_NOT_SWITCHED_ON))
             SetupLog.i(LOG, SafeLine.of(SetupLines.OFFLINE_NOT_ARMING_RECORDING))
-            return LoopbackArm.BUSY_RECORDING
+            return blocked?.toBusyArm() ?: LoopbackArm.BUSY_RECORDING
         }
         // It cannot work without USB debugging: the listener lives inside adbd, and Android stops adbd off
         // Wi-Fi when USB debugging is off. Arming anyway would also restart adbd for nothing, which kills a
@@ -78,7 +77,8 @@ object OfflineRecording {
             arm = {
                 // The user pressed the button, so Wireless debugging may be switched on for it even if they
                 // had turned it off.
-                AdbShell.asUserRequest { AdbShell.armLoopbackIfNeededWithReason(context) }
+                // Asked again inside the lock, right before `tcpip:` restarts adbd (N2-011): the check above can be seconds old.
+                AdbShell.asUserRequest { AdbShell.armLoopbackIfNeededWithReason(context, mayProceed = { CallBlockReason.nowInLock(context) }) }
             },
         )
         if (result == LoopbackArm.ARMED) {
@@ -100,13 +100,16 @@ object OfflineRecording {
     fun disable(context: Context): Boolean = transitionLock.withLock { disableLocked(context) }
 
     private fun disableLocked(context: Context): Boolean {
-        val mayDisarm = OfflineToggleGuard.mayRestartAdbd(isRecordingLive())
+        val mayDisarm = OfflineToggleGuard.mayRestartAdbd(recordingLive = CallBlockReason.now(context) != null)
+        var vetoedInLock = false
         val listenerOpen = !mayDisarm && AdbShell.isOwnLoopbackListenerOpen(context)
         disableInOrder(
             mayDisarm = mayDisarm,
             disarm = {
-                // Under the lease, like arming: disarming needs the connection alive to send `usb:`.
-                runCatching { AdbShell.asAdbUser(context, "disabling offline recording") { AdbShell.disarmLoopback(context) } }
+                // Under the lease, like arming: disarming needs the connection alive to send `usb:`. Asked again inside the lock (N2-011):
+                // a call that began since the check above turns this into the pending close, below.
+                val veto = { CallBlockReason.nowInLock(context).also { if (it != null) vetoedInLock = true } }
+                runCatching { AdbShell.asAdbUser(context, "disabling offline recording") { AdbShell.disarmLoopback(context, veto) } }
                     .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_DISARM_FAILED, Arg.failure(it))) }
             },
             skipped = {
@@ -116,7 +119,8 @@ object OfflineRecording {
             },
             clearOptIn = { AppPreferences(context).setOfflineRecordingEnabled(false) },
         )
-        val leftOpen = isLeftOpen(mayDisarm, listenerOpen)
+        // A refusal inside the lock is the same as a refusal here: the listener is still open and the close waits for the call.
+        val leftOpen = leftOpenAfterDisable(mayDisarm, listenerOpen, vetoedInLock) { AdbShell.isOwnLoopbackListenerOpen(context) }
         // Not forgotten: closed when the call ends, and it survives an app restart (audit #15, UI-2).
         if (leftOpen) PendingDisarmStore(context).set()
         return !leftOpen
@@ -130,16 +134,20 @@ object OfflineRecording {
         store: PendingDisarmStore, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
         screenOff: Boolean, msSinceCallEnded: Long?,
         disarm: (veto: () -> CallBlock?) -> Boolean, veto: () -> CallBlock?, afterClose: () -> Unit, log: (SafeLine) -> Unit,
+        generationChanged: Boolean = false,
     ): PendingDisarmPolicy.Action {
         // One at a time across the tick and the call-ended path: two closes would restart adbd twice.
         if (!pendingDisarmRunning.compareAndSet(false, true)) return PendingDisarmPolicy.Action.NONE
         try {
-            val action = PendingDisarmPolicy.decide(store.isPending, callUp, optInOn, listenerOpen, screenOff, msSinceCallEnded)
+            val action = PendingDisarmPolicy.decide(store.isPending, callUp, optInOn, listenerOpen, screenOff, msSinceCallEnded, generationChanged)
             when (action) {
                 PendingDisarmPolicy.Action.NONE -> Unit
                 PendingDisarmPolicy.Action.DROP -> {
                     store.clear()
-                    log(SafeLine.of(if (optInOn) AdbLines.OFFLINE_PD_DROPPED_ON else AdbLines.OFFLINE_PD_DROPPED_CLOSED))
+                    // The mode was switched since the close was asked for (G04-D): the listener stays open until the phone restarts. The
+                    // user was told at the switch itself (the mode-switch dialog's open-listener note, N2-071).
+                    val forGeneration = generationChanged && !optInOn && listenerOpen
+                    log(SafeLine.of(if (forGeneration) AdbLines.OFFLINE_PD_GENERATION else if (optInOn) AdbLines.OFFLINE_PD_DROPPED_ON else AdbLines.OFFLINE_PD_DROPPED_CLOSED))
                 }
                 PendingDisarmPolicy.Action.DISARM -> {
                     log(SafeLine.of(AdbLines.OFFLINE_PD_CLOSING))
@@ -166,12 +174,14 @@ object OfflineRecording {
     /** Held by [enable] and by the pending close, so arming and closing the listener never overlap. */
     private val transitionLock = java.util.concurrent.locks.ReentrantLock()
 
-    /** Why the listener must not be closed right now: a recorded call, a call or ring, or a recording on the local fallback. */
-    private fun callBlockReason(context: Context): CallBlock? = when {
-        isRecordingLive() -> CallBlock.RECORDING_LIVE
-        runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(false) -> CallBlock.CALL_UP
-        com.baba.callvault.services.recording.LocalFallbackLease.shared.active -> CallBlock.LOCAL_FALLBACK
-        else -> null
+    /**
+     * The last look before `usb:` (inside AdbShell's lock): a mode switch since the request, or a mode that is not built-in, ends the
+     * close the same way a call does. Cheap: two prefs reads. [CallBlock.MODE_CHANGED] never closes; the next look drops the request.
+     */
+    internal fun modeBlock(context: Context, store: PendingDisarmStore): CallBlock? {
+        val mode = com.baba.callvault.server.savedMode(context)
+        if (mode == null || mode.needsShizuku) return CallBlock.MODE_CHANGED
+        return if (store.isFromOlderGeneration(TransportGenerationStore(context).current())) CallBlock.MODE_CHANGED else null
     }
 
     /**
@@ -201,12 +211,12 @@ object OfflineRecording {
             val sinceEnd = (nowWall - endedAt).coerceAtLeast(0L)
             runPendingDisarm(
                 store,
-                callUp = callBlockReason(context) != null,
+                callUp = CallBlockReason.now(context) != null,
                 optInOn = AppPreferences(context).isOfflineRecordingEnabled(),
                 listenerOpen = AdbShell.isOwnLoopbackListenerOpen(context),
                 screenOff = runCatching { context.getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull() == false,
                 msSinceCallEnded = sinceEnd,
-                veto = { callBlockReason(context) },
+                veto = { modeBlock(context, store) ?: CallBlockReason.nowInLock(context) },
                 disarm = { veto -> AdbShell.asAdbUser(context, "closing the off-Wi-Fi listener after the call") { AdbShell.disarmLoopback(context, veto) } },
                 afterClose = {
                     // Closing restarted adbd and the recorder went with it: ask for the ordinary relaunch, which brings it back over
@@ -219,6 +229,7 @@ object OfflineRecording {
                     }
                 },
                 log = log,
+                generationChanged = store.isFromOlderGeneration(TransportGenerationStore(context).current()),
             )
         } finally {
             transitionLock.unlock()
@@ -278,6 +289,10 @@ object OfflineRecording {
     @androidx.annotation.VisibleForTesting
     internal fun resetForTest() = heldLineWritten.set(false)
 
+    /** After a disable: left open when the UI guard skipped the close, or when the in-lock veto refused it and a listener of ours is still open. */
+    internal inline fun leftOpenAfterDisable(mayDisarm: Boolean, listenerOpen: Boolean, vetoedInLock: Boolean, ownListenerOpenNow: () -> Boolean): Boolean =
+        isLeftOpen(mayDisarm, listenerOpen) || (vetoedInLock && ownListenerOpenNow())
+
     /** UI-2: the listener stays open when the disarm was skipped for a call and a listener of ours is really open. */
     internal fun isLeftOpen(mayDisarm: Boolean, ownListenerOpen: Boolean): Boolean = !mayDisarm && ownListenerOpen
 
@@ -307,11 +322,6 @@ object OfflineRecording {
         }
         return mayDisarm
     }
-
-    /** A call is being recorded: the daemon says so, or a recording owns the shared notification (VoIP or carrier). */
-    private fun isRecordingLive(): Boolean =
-        runCatching { RecorderConnection.service?.isRecording == true }.getOrDefault(false) ||
-            SharedStatusNotice.isHeldByRecording
 
 }
 

@@ -82,6 +82,24 @@ object UpdateNotifications {
     }
 
     /**
+     * #116 (a): the install was held because there is no Wi-Fi now and no off-Wi-Fi listener is armed, so the recorder could not come
+     * back after the update. Same id and tap path as "available"; the user's second tap installs anyway.
+     */
+    fun showUpdateHeldOffWifi(context: Context, tag: String) {
+        val openApp = PendingIntent.getActivity(
+            context, NotificationDestination.Update.requestCode,
+            openAppIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        post(
+            context, AVAILABLE_NOTIFICATION_ID,
+            title = LocalizedContext.of(context).getString(R.string.update_notif_ready_title, tag.removePrefix("v")),
+            text = LocalizedContext.of(context).getString(R.string.update_notif_held_off_wifi_text),
+            contentIntent = openApp
+        )
+    }
+
+    /**
      * Ongoing "Downloading update… N%" notification — the only feedback the user has once the app's
      * own UI is torn down by the install, so it's posted for BOTH the auto and manual paths.
      */

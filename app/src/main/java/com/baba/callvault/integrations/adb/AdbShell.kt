@@ -1362,12 +1362,17 @@ object AdbShell {
      * It also takes the ADB lease for the duration. Arming was the one path that did not, so any other
      * ADB user finishing mid-arm could switch Wireless debugging off underneath it.
      */
-    fun armLoopbackIfNeededWithReason(context: Context): LoopbackArm =
+    fun armLoopbackIfNeededWithReason(context: Context, mayProceed: () -> CallBlock? = { null }): LoopbackArm =
         asAdbUser(context, "arming the loopback listener") {
-            armLoopbackLocked(context)
+            armLoopbackLocked(context, mayProceed)
         }
 
-    private fun armLoopbackLocked(context: Context): LoopbackArm = heavyAdbLock.withLockBlocking("arming the loopback listener") {
+    /**
+     * [mayProceed] is asked last, inside [heavyAdbLock] and the lease, right before `tcpip:` restarts adbd (N2-011): only the Settings
+     * toggle passes one. The recorder launcher re-arms with the default and is never refused, because a call that needs the recorder is
+     * exactly when it does.
+     */
+    private fun armLoopbackLocked(context: Context, mayProceed: () -> CallBlock?): LoopbackArm = heavyAdbLock.withLockBlocking("arming the loopback listener") {
         if (connectLoopback(context)) {
             SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_ALREADY_ARMED))
             return@withLockBlocking LoopbackArm.ARMED
@@ -1401,45 +1406,75 @@ object AdbShell {
             }
         }
 
-        val port = AppPreferences(context).getLoopbackAdbPort()
-        val mgr = AdbConnectionManager.getInstance(context)
-        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARMING_TCPIP, Arg.port(port)))
-        // The restart below kills any Shizuku server on the phone (measured on the OP9: adbd 7921 → 15968,
-        // Shizuku gone and never restarted). It still goes ahead — a missed call cannot be recovered and a
-        // Shizuku server can be started again — but the user is told which of their apps it cost. The
-        // dialog that turns off-Wi-Fi recording on warns first, and marks itself with [asUserRequest].
-        AdbdChurnNotice.around(context, "arming off-Wi-Fi recording", underDialog = userRequest.get() == true) {
-            // Fire the tcpip: arm WITHOUT blocking. adbd restarts on receiving the OPEN and kills this very
-            // connection, so reading the stream's response can stall forever (the read never gets an EOF when
-            // the socket dies mid-flight). Opening the stream is what arms adbd; do it on a daemon thread with
-            // a hard cap so a stalled open/close can never hang the caller.
-            markOwnAdbdRestart()
-            armFireThread(mgr, port)
+        // N2-011: the last look, after every wait above (Wireless debugging, the connection): a call that began meanwhile keeps its recorder.
+        armBehindVeto(context, mayProceed) {
+            val port = AppPreferences(context).getLoopbackAdbPort()
+            val mgr = AdbConnectionManager.getInstance(context)
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARMING_TCPIP, Arg.port(port)))
+            // The restart below kills any Shizuku server on the phone (measured on the OP9: adbd 7921 → 15968,
+            // Shizuku gone and never restarted). It still goes ahead — a missed call cannot be recovered and a
+            // Shizuku server can be started again — but the user is told which of their apps it cost. The
+            // dialog that turns off-Wi-Fi recording on warns first, and marks itself with [asUserRequest].
+            AdbdChurnNotice.around(context, "arming off-Wi-Fi recording", underDialog = userRequest.get() == true) {
+                // Fire the tcpip: arm WITHOUT blocking. adbd restarts on receiving the OPEN and kills this very
+                // connection, so reading the stream's response can stall forever (the read never gets an EOF when
+                // the socket dies mid-flight). Opening the stream is what arms adbd; do it on a daemon thread with
+                // a hard cap so a stalled open/close can never hang the caller.
+                markOwnAdbdRestart()
+                armFireThread(mgr, port)
 
-            Thread.sleep(TCPIP_RESTART_WAIT_MS)
-            runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_ARM_DISCONNECT_IGNORED, Arg.failure(it))) }
-            Thread.sleep(POST_DISCONNECT_WAIT_MS)
+                Thread.sleep(TCPIP_RESTART_WAIT_MS)
+                runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_ARM_DISCONNECT_IGNORED, Arg.failure(it))) }
+                Thread.sleep(POST_DISCONNECT_WAIT_MS)
+            }
+
+            // Wait for the listener rather than taking one look at it. adbd needs longer to come back on a
+            // phone that is still booting than on an idle one, and a single refused attempt used to write the
+            // whole round off -- which sent the next round through a 12 s mDNS timeout and borrowed Wireless
+            // debugging all over again. Measured on the OP12: three wasted rounds, 73 s, five or six visible
+            // Wireless-debugging cycles. See [LoopbackArmWait].
+            val startedAt = SystemClock.elapsedRealtime()
+            val armed = LoopbackArmWait.awaitListener(
+                budgetMs = LOOPBACK_SELFHEAL_MS,
+                graceMs = LOOPBACK_ARM_GRACE_MS,
+                intervalMs = LOOPBACK_RETRY_INTERVAL_MS,
+                now = { SystemClock.elapsedRealtime() },
+                sleep = { Thread.sleep(it) },
+                isArmed = { isLoopbackArmed(context) },
+                connect = { connectLoopback(context) },
+            )
+            val waitedMs = SystemClock.elapsedRealtime() - startedAt
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_RESULT, Arg.port(port), Arg.flag(armed), Arg.ms(waitedMs)))
+            if (armed) LoopbackArm.ARMED else LoopbackArm.PORT_DID_NOT_COME_UP
         }
-
-        // Wait for the listener rather than taking one look at it. adbd needs longer to come back on a
-        // phone that is still booting than on an idle one, and a single refused attempt used to write the
-        // whole round off -- which sent the next round through a 12 s mDNS timeout and borrowed Wireless
-        // debugging all over again. Measured on the OP12: three wasted rounds, 73 s, five or six visible
-        // Wireless-debugging cycles. See [LoopbackArmWait].
-        val startedAt = SystemClock.elapsedRealtime()
-        val armed = LoopbackArmWait.awaitListener(
-            budgetMs = LOOPBACK_SELFHEAL_MS,
-            graceMs = LOOPBACK_ARM_GRACE_MS,
-            intervalMs = LOOPBACK_RETRY_INTERVAL_MS,
-            now = { SystemClock.elapsedRealtime() },
-            sleep = { Thread.sleep(it) },
-            isArmed = { isLoopbackArmed(context) },
-            connect = { connectLoopback(context) },
-        )
-        val waitedMs = SystemClock.elapsedRealtime() - startedAt
-        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_RESULT, Arg.port(port), Arg.flag(armed), Arg.ms(waitedMs)))
-        if (armed) LoopbackArm.ARMED else LoopbackArm.PORT_DID_NOT_COME_UP
     }
+
+    /**
+     * The in-lock veto of the arm (N2-011), a seam so the race is tested: [mayProceed] is asked first, and a refusal (or a throw, read as
+     * [CallBlock.UNREADABLE]) returns the busy answer WITHOUT running [arm], the part that sends `tcpip:` and restarts adbd.
+     */
+    internal inline fun armBehindVeto(context: Context, mayProceed: () -> CallBlock?, arm: () -> LoopbackArm): LoopbackArm {
+        val why = askVeto(mayProceed)
+        if (why == null) return arm()
+        val whyArg = Arg.line(SafeLine.of(why.word))
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_NOT_ARMING_BUSY, whyArg))
+        runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_ARMED_BUSY, whyArg)) }
+        return why.toBusyArm()
+    }
+
+    /** The in-lock veto of the close (audit #15), a seam like [armBehindVeto]: a refusal returns false and [close] (`usb:`) never runs. */
+    internal inline fun closeBehindVeto(context: Context, mayProceed: () -> CallBlock?, close: () -> Boolean): Boolean {
+        val why = askVeto(mayProceed)
+        if (why == null) return close()
+        val whyArg = Arg.line(SafeLine.of(why.word))
+        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NOT_CLOSING, whyArg))
+        runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, whyArg)) }
+        return false
+    }
+
+    /** A veto that throws is an unreadable state, and an unreadable state never allows an adbd restart. */
+    internal inline fun askVeto(mayProceed: () -> CallBlock?): CallBlock? =
+        try { mayProceed() } catch (e: Exception) { CallBlock.UNREADABLE }
 
     /**
      * Opens `tcpip:<port>` to arm adbd, on a bounded daemon thread. The open triggers adbd's restart;
@@ -1482,27 +1517,23 @@ object AdbShell {
         }
         // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
         // while this waited for the connection must not lose its recorder (audit #15).
-        mayProceed()?.let { why ->
-            val whyArg = Arg.line(SafeLine.of(why.word))
-            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NOT_CLOSING, whyArg))
-            runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, whyArg)) }
-            return@withLockBlocking false
+        closeBehindVeto(context, mayProceed) {
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARMING))
+            // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
+            // same way. Turning off-Wi-Fi recording OFF has no warning dialog, so this one is always told after.
+            AdbdChurnNotice.around(context, "closing the off-Wi-Fi listener") {
+                markOwnAdbdRestart()
+                val t = Thread {
+                    runCatching { mgr.openStream("usb:").close() }
+                        .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.USB_REVERT_ENDED, Arg.failure(it))) }
+                }.apply { isDaemon = true; name = "cv-disarm-tcpip" }
+                t.start()
+                t.join(ARM_FIRE_CAP_MS)
+                Thread.sleep(TCPIP_RESTART_WAIT_MS)
+                runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_DISARM_DISCONNECT_IGNORED, Arg.failure(it))) }
+            }
+            true
         }
-        SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARMING))
-        // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
-        // same way. Turning off-Wi-Fi recording OFF has no warning dialog, so this one is always told after.
-        AdbdChurnNotice.around(context, "closing the off-Wi-Fi listener") {
-            markOwnAdbdRestart()
-            val t = Thread {
-                runCatching { mgr.openStream("usb:").close() }
-                    .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.USB_REVERT_ENDED, Arg.failure(it))) }
-            }.apply { isDaemon = true; name = "cv-disarm-tcpip" }
-            t.start()
-            t.join(ARM_FIRE_CAP_MS)
-            Thread.sleep(TCPIP_RESTART_WAIT_MS)
-            runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_DISARM_DISCONNECT_IGNORED, Arg.failure(it))) }
-        }
-        true
     }
 
     // ---- Wireless-debugging helpers ----

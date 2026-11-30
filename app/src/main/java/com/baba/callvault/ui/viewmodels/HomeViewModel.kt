@@ -1397,10 +1397,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * The named cause the recorder is down for, using the notification's own rule ([ReadinessNoticeText.current]),
      * so the card never says "Ready" under a notification that says "Calls aren't being recorded" (review C97).
-     * Both modes: Shizuku mode's causes come from the same rule (G07-B §3.2). A live recorder is never flagged.
+     * Both modes: Shizuku mode's causes come from the same rule (G07-B §3.2). A live recorder is flagged only when the same rule says
+     * NEEDS_WIFI over it: connected, but Wi-Fi gone with USB debugging off, so it cannot outlive adbd (#115, G04-D).
      */
     private fun recorderDownStatus(): HomeStatus? = runCatching {
-        if (RecorderConnection.isConnected) return@runCatching null
+        if (RecorderConnection.isConnected) {
+            return@runCatching if (ReadinessNoticeText.current(appContext, ready = true) == ReadinessNotice.NEEDS_WIFI) HomeStatus.NEEDS_WIFI else null
+        }
         val notice = ReadinessNoticeText.current(appContext, ready = false)
         // A possible Auto Blocker (message only) names the generic "stuck" card; every named cause keeps its own (BabApps #418).
         val maybeAutoBlocker = notice == ReadinessNotice.STUCK &&

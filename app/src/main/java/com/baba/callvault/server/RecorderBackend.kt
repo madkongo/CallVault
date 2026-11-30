@@ -793,6 +793,8 @@ object RecorderBackend {
      */
     private fun writeMode(context: Context, from: PrivilegedMode, to: PrivilegedMode, trigger: String, restoreId: Long? = null) {
         AppPreferences(context).setPrivilegedMode(to)
+        // G04-D (§5): a pending close of the off-Wi-Fi listener asked for under the old mode is dropped, never run, in the new one.
+        com.baba.callvault.integrations.adb.TransportGenerationStore(context).bump()
         // Who changed the mode and when, in the always-on setup journal (BabApps item 92: the reporter's log
         // showed Shizuku mode on 10-22 and standalone by 11-15, with nothing saying how it got there).
         SetupLog.i(

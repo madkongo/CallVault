@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-D (rf/g04-d) strings, in a group-owned file: a call that is up or ringing refuses the off-Wi-Fi switch (N2-011); an update held off Wi-Fi (#116). -->
+<resources>
+    <string name="offline_failed_call">A call is on or ringing right now. Switching this on restarts Android\'s debugging service and could end it. Try again after the call.</string>
+    <string name="update_notif_held_off_wifi_text">Install when you\'re on Wi-Fi, or calls can\'t be recorded until you are. Tap Update again to install now.</string>
+</resources>

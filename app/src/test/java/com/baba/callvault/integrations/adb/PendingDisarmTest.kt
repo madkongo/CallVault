@@ -149,6 +149,10 @@ class PendingDisarmTest {
         "src/main/java/com/baba/callvault/integrations/adb/OfflineRecording.kt",
         "app/src/main/java/com/baba/callvault/integrations/adb/OfflineRecording.kt",
     ).map(::File).first { it.exists() }.readText()
+    private val callBlockReasonSource: String = listOf(
+        "src/main/java/com/baba/callvault/integrations/adb/CallBlockReason.kt",
+        "app/src/main/java/com/baba/callvault/integrations/adb/CallBlockReason.kt",
+    ).map(::File).first { it.exists() }.readText()
     private val keepAlive: String = listOf(
         "src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
         "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
@@ -199,7 +203,7 @@ class PendingDisarmTest {
         val shell = listOf("src/main/java/com/baba/callvault/integrations/adb/AdbShell.kt", "app/src/main/java/com/baba/callvault/integrations/adb/AdbShell.kt")
             .map(::File).first { it.exists() }.readText()
         val d = shell.substring(shell.indexOf("fun disarmLoopback("))
-        val veto = d.indexOf("mayProceed()")
+        val veto = d.indexOf("closeBehindVeto(context, mayProceed)")
         val usb = d.indexOf("openStream(\"usb:\")")
         assertTrue("veto must come before usb: is sent: $veto $usb", veto in 0 until usb)
         assertTrue(offline.contains("transitionLock"))
@@ -207,8 +211,9 @@ class PendingDisarmTest {
         assertTrue(enable.contains("transitionLock"))
         val due = offline.substring(offline.indexOf("fun runPendingDisarmIfDue"))
         assertTrue(due.contains("transitionLock"))
-        assertTrue(offline.contains("LocalFallbackLease.shared.active"))
-        assertTrue(due.contains("callBlockReason("))
+        // G04-D: the reasons moved to CallBlockReason.kt (the same three, plus a failed read); the due path asks it, with the mode last.
+        assertTrue(callBlockReasonSource.contains("LocalFallbackLease.shared.active"))
+        assertTrue(due.contains("CallBlockReason.now("))
         assertTrue(keepAlive.contains("callJustEnded = true"))
     }
 

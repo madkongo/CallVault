@@ -40,4 +40,7 @@ enum class LoopbackArm {
 
     /** A call is being recorded; arming restarts adbd, which would end it. Nothing was changed (C35). */
     BUSY_RECORDING,
+
+    /** A call is up or ringing (or could not be ruled out) but is not being recorded; the restart could still cost its recording (G04-D, N2-011). */
+    BUSY_CALL,
 }
