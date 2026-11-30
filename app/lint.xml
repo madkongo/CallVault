@@ -6,12 +6,6 @@
   a blanket switch-off of an issue.
 -->
 <lint>
-    <issue id="NewApi">
-        <!-- Reason: AttributionSource.myAttributionSource() is API 33 but is called inside @RequiresApi(S). It runs in the
-             recorder (shell uid), where Android 12 may still allow the hidden method. NOT checked on a device.
-             Owner group: G02 must test it on a cv-a12 AVD; if it throws there, fix it in G02. -->
-        <ignore path="**/server/BypassedAudioRecord.kt" regexp="myAttributionSource" />
-    </issue>
     <issue id="SoonBlockedPrivateApi">
         <!-- Reason: reflective TRANSACTION_onUidActive runs in the recorder process only, is wrapped in runCatching with a
              logged fallback, and only matters when targetSdk reaches 36. Re-check when targetSdk is raised.

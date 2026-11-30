@@ -98,7 +98,8 @@ internal object HostAudioRecord {
         val bypassed = runCatching(bypass)
         bypassed.getOrNull()?.let {
             AppLogger.i(TAG, "$what: built without the vendor constructor")
-            recovery.note(what, "$steps > rebuilt(${runCatching(layout).getOrDefault("layout unknown")})")
+            val attribution = BypassedAudioRecord.lastAttributionPath?.let { " > attribution(${it.word})" }.orEmpty()
+            recovery.note(what, "$steps > rebuilt(${runCatching(layout).getOrDefault("layout unknown")})$attribution")
             return it
         }
         val bypassError = bypassed.exceptionOrNull()!!

@@ -85,6 +85,8 @@ internal object RecorderRecoveryText {
     private val PLAIN: Map<String, V> = mapOf(
         "normal" to V.RT_RECOVERY_NORMAL, "shellApp install failed" to V.RT_STEP_INSTALL_FAILED, "shellApp installed" to V.RT_STEP_INSTALLED,
         "retry ok" to V.RT_STEP_RETRY_OK, "started" to V.RT_STEP_STARTED,
+        "attribution(direct)" to V.RT_STEP_ATTR_DIRECT, "attribution(reflected)" to V.RT_STEP_ATTR_REFLECTED,
+        "attribution(builder)" to V.RT_STEP_ATTR_BUILDER,
     )
     private val REASON_STEP: Map<String, V> = mapOf(
         "ctor failed" to V.RT_STEP_CTOR_FAILED, "ctor crashed" to V.RT_STEP_CTOR_CRASHED, "rebuild failed" to V.RT_STEP_REBUILD_FAILED,
