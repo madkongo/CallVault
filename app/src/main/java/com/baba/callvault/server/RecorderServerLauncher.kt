@@ -569,7 +569,7 @@ object RecorderServerLauncher {
         val pid = filter.pid ?: return
         if (!FallbackLaunchWindow.isOpen()) return
         val saved = RecorderTrustStore.writeChannelFailed(context, ChannelFailedRecord(pid.pid, pid.startTicks, RecorderTrustStore.bootCount(context), System.currentTimeMillis()))
-        TransportTimeline.event(context, SafeLine.of(if (saved) SetupLines.TR_FALLBACK_RECORDED else SetupLines.TR_FALLBACK_NOT_SAVED))
+        com.baba.callvault.system.diagnostics.TrustLog.event(context, SafeLine.of(if (saved) SetupLines.TR_FALLBACK_RECORDED else SetupLines.TR_FALLBACK_NOT_SAVED))
         FallbackLaunchWindow.close()
     }
 

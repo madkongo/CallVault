@@ -10,7 +10,6 @@ package com.baba.callvault.server
 
 import android.content.pm.PackageManager
 import com.baba.callvault.utils.AppLogger
-import java.io.File
 
 /**
  * W3-G13 §3.3: before the recorder hands a binder, a capture or a log line to the app's provider, it checks WHO owns the provider: our
@@ -84,7 +83,7 @@ internal object DeliveryGuard {
         val pm = SystemContextProvider.get()?.packageManager
         val receiver = if (pm == null) DeliveryPackageCheck.Receiver(null, null, null) else readReceiver(pm, authority)
         val apk = apkPath
-        val apkExists = apk?.let { runCatching { File(it).exists() }.getOrNull() }
+        val apkExists = apk?.let { runCatching { java.nio.file.Files.exists(java.nio.file.Paths.get(it)) }.getOrNull() }
         val expected = DaemonTrust.current.certHash
         val archive = if (expected == null && pm != null && apk != null && receiver.signerHashes != null) archiveCert(pm, apk) else null
         val decision = DeliveryPackageCheck.decide(receiver, com.baba.callvault.BuildConfig.APPLICATION_ID, expected, apkExists, archive)

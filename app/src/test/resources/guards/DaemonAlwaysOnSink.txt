@@ -1,6 +1,6 @@
 # K-M3: a file under server/ calls CallEndLog / TransportTimeline / UsbDebuggingEvents / SetupJournal.
 # Format: path count # reason. See docs/dev-notes/guard-baselines.md.
 server/RecorderBackend.kt 1 # app-side: it orchestrates the recorder connection from the app process; every always-on line (stale-clear counts and process list from diagnosticDump, joins, mode change, the Shizuku start) goes through its one timeline() helper (G06-B)
-server/RecorderBinderProvider.kt 6 # app-side: the provider that receives the daemon's binder inside the app process (it uses the app Context)
+server/RecorderBinderProvider.kt 3 # app-side: the provider that receives the daemon's binder inside the app process (it uses the app Context)
 server/RecorderConnection.kt 1 # app-side: holds the daemon's binder in the app process and marks the setup journal
-server/RecorderServerLauncher.kt 2 # app-side: starts the daemon from the app over ADB and logs the launch in the app's always-on timeline
+server/RecorderServerLauncher.kt 1 # app-side: starts the daemon from the app over ADB and logs the launch in the app's always-on timeline

@@ -17,7 +17,6 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.Process
-import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.services.recording.WifiJoinEvents
 import com.baba.callvault.services.recording.WifiJoinWatch
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
@@ -65,7 +64,7 @@ class RecorderBinderProvider : ContentProvider() {
         RecorderConnection.onPidDied = { pid ->
             context?.let { ctx ->
                 if (RecorderTrustStore.clearChannelFailedIfPid(ctx, pid)) {
-                    TransportTimeline.event(ctx, SafeLine.of(SetupLines.TR_RECORD_CLEARED))
+                    com.baba.callvault.system.diagnostics.TrustLog.event(ctx, SafeLine.of(SetupLines.TR_RECORD_CLEARED))
                     TrustNotices.onKeyChannelCleared(ctx)
                 }
             }
@@ -327,7 +326,7 @@ class RecorderBinderProvider : ContentProvider() {
 
     private fun refuseDelivery(cause: DeliveryCause): Boolean {
         context?.let { ctx ->
-            TransportTimeline.event(ctx, SafeLine.of(SetupLines.TR_DELIVERY_REFUSED, Arg.code(cause)))
+            com.baba.callvault.system.diagnostics.TrustLog.event(ctx, SafeLine.of(SetupLines.TR_DELIVERY_REFUSED, Arg.code(cause)))
             TrustNotices.onRefused(ctx, cause)
         }
         return false
@@ -336,7 +335,7 @@ class RecorderBinderProvider : ContentProvider() {
     private fun noteDelivery(cause: DeliveryCause) {
         val ctx = context ?: return
         val template = if (cause == DeliveryCause.STALE_SPARED) SetupLines.TR_DELIVERY_SPARED else SetupLines.TR_DELIVERY_PROOF
-        TransportTimeline.event(ctx, SafeLine.of(template, Arg.code(cause)))
+        com.baba.callvault.system.diagnostics.TrustLog.event(ctx, SafeLine.of(template, Arg.code(cause)))
         if (cause == DeliveryCause.KEY_CHANNEL_FAILED) TrustNotices.onKeyChannelFailed(ctx)
     }
 
