@@ -32,7 +32,7 @@ import com.baba.callvault.utils.safelog.ListSep
  *   build's application id: argv0 exactly `<appId>:recorder`, or `app_process` running the daemon class from an install
  *   directory named `<appId>-…`. Another build's recorder (`.instrtest`), another app's `:recorder`, the adb launcher shell and
  *   a `--selfcheck` process are left alone (the former counted as `others`). An unreadable command line is skipped and counted.
- * - **Scrcpy servers (§4.2):** a `com.genymobile.scrcpy.Server` process is killed only when its own `CLASSPATH`
+ * - **Scrcpy servers (§4.2):** only [clearScrcpy] looks at them, never [clear]. A `com.genymobile.scrcpy.Server` process is killed only when its own `CLASSPATH`
  *   ([OwnScrcpyServer]) names a jar CallVault put there. An environment that cannot be read is NOT killed and is counted
  *   as unreadable (a root-owned orphan seen by a shell host: the root host kills its own).
  * - **Bounded:** the walk runs under [BoundedCall] with [SCAN_CAP_MS]. A walk that times out, is busy or throws is
@@ -62,7 +62,11 @@ internal class StaleRecorderScan(
     private val appId: String = BuildConfig.APPLICATION_ID,
 ) {
 
-    /** What one scan covers: everything we run, or only our scrcpy servers (the start of a scrcpy capture). */
+    /**
+     * What one scan covers: [ALL] is our recorder hosts only (a host start's clear), [SCRCPY_ONLY] is our scrcpy servers only
+     * (the start and stop of a scrcpy capture). A host's clear never touches a scrcpy server: one may be a live child of a host
+     * that is mid-call on the scrcpy fallback (G13-D1 r1).
+     */
     private enum class Scope { ALL, SCRCPY_ONLY }
 
     /** One of our processes as the walk saw it: what the kill re-checks. */
@@ -240,7 +244,7 @@ internal class StaleRecorderScan(
                 continue
             }
             val isHost = scope == Scope.ALL && isRecorderCandidate(cmdline)
-            val isScrcpy = !isHost && cmdline.contains(OwnScrcpyServer.SERVER_CLASS)
+            val isScrcpy = scope == Scope.SCRCPY_ONLY && cmdline.contains(OwnScrcpyServer.SERVER_CLASS)
             if (!isHost && !isScrcpy) continue
             // A candidate by its command line: what the kill must find unchanged. An unreadable start time or uid is unknown.
             val fields = statFields(pid)

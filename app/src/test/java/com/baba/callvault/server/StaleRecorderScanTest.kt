@@ -310,7 +310,7 @@ class StaleRecorderScanTest {
         scrcpy(202, "/data/local/tmp/scrcpy-server.jar")
         scrcpy(203, "/storage/emulated/0/Android/data/com.baba.callvault/files/scrcpy-3.3.4-server.jar")
         scrcpy(204, null)
-        val answer = scan().clear()
+        val answer = scan().clearScrcpy()
         assertEquals(listOf(201, 203), killed.sorted())
         assertEquals("v1;cleared=2;failed=0;unreadable=0;others=2", answer)
     }
@@ -318,7 +318,7 @@ class StaleRecorderScanTest {
     @Test
     fun `a scrcpy server whose environment cannot be read is not killed and is counted unreadable`() {
         scrcpy(201, ourJar, readable = false)
-        val answer = scan().clear()
+        val answer = scan().clearScrcpy()
         assertTrue(killed.isEmpty())
         assertEquals("v1;cleared=0;failed=0;unreadable=1", answer)
     }
@@ -326,14 +326,14 @@ class StaleRecorderScanTest {
     @Test
     fun `a scrcpy server under an app uid is never ours`() {
         scrcpy(201, ourJar, uid = 10123)
-        scan().clear()
+        scan().clearScrcpy()
         assertTrue(killed.isEmpty())
     }
 
     @Test
     fun `a scrcpy server whose classpath changed before the kill is not killed`() {
         scrcpy(201, ourJar)
-        scan(betweenWalkAndKills = { scrcpy(201, "/data/local/tmp/scrcpy-server.jar") }).clear()
+        scan(betweenWalkAndKills = { scrcpy(201, "/data/local/tmp/scrcpy-server.jar") }).clearScrcpy()
         assertTrue("a reused pid with another jar is not ours", killed.isEmpty())
         assertTrue(lines.toString(), lines.any { it.contains("pid changed or unreadable") })
     }
@@ -341,9 +341,19 @@ class StaleRecorderScanTest {
     @Test
     fun `a scrcpy server whose environment became unreadable before the kill is not killed`() {
         scrcpy(201, ourJar)
-        val answer = scan(betweenWalkAndKills = { File(proc, "201/environ").delete() }).clear()
+        val answer = scan(betweenWalkAndKills = { File(proc, "201/environ").delete() }).clearScrcpy()
         assertTrue(killed.isEmpty())
         assertEquals("v1;cleared=0;failed=0;unreadable=1", answer)
+    }
+
+    @Test
+    fun `the host clear leaves a live scrcpy server of ours alone and only the scrcpy clear ends it`() {
+        process(201, *daemon)
+        scrcpy(202, ourJar, start = 5555)
+        val answer = scan().clear()
+        assertEquals("a mid-call scrcpy child of this host must survive a bring-up clear", listOf(201), killed)
+        assertEquals("v1;cleared=1;failed=0;unreadable=0", answer)
+        assertTrue(lines.toString(), lines.none { it.contains("scrcpy") && it.contains("202") })
     }
 
     @Test
