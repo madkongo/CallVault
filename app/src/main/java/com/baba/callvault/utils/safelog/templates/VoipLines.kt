@@ -287,7 +287,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     RT_QUIET_LONG("VoIP near quiet runs: {} runs over 10 s with Android saying not silenced and no re-take (a dead mic would look the same)"),
     RT_NEAR_QUIET_ENDED("VoIP near mic quiet after the call audio ended (mode left call mode at {}ms): no re-take"),
     RT_RETAKES_SKIPPED("VoIP near re-takes skipped: {} quiet runs ({} while another app captured, {} while other captures were unreadable); the call app keeps its mic; last other capture: {}"),
-    RT_RETAKES_LAST_OTHER("uid {} source {}"),
+    RT_RETAKES_LAST_OTHER("uid {} audio source {}"),
     RT_RETAKES_LAST_NONE("none read"),
     RT_SYNC("VoIP sync summary file={}s wall={}s offset first={} last={} min={} max={} (+ = far party late, - = early) {} {} firstSecondPeak near={} far={} nearSpeechMs={}"),
     RT_OFFSET_PLUS("+{}ms"),

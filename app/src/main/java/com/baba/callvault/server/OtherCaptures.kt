@@ -26,26 +26,14 @@ internal object OtherCaptures {
         /** Read, and no app uid other than ours captures. */
         object None : Reading()
 
-        /** Read, and an app other than us captures: [uid] with [source] (the first such capture). Silenced or not makes no difference. */
-        data class Live(val uid: Int, val source: Source) : Reading()
+        /**
+         * Read, and an app other than us captures: [uid] with its audio [source] number (the first such capture; a line prints the
+         * number, which names no case it cannot, 1 = MIC, 7 = voice communication). Silenced or not makes no difference.
+         */
+        data class Live(val uid: Int, val source: Int) : Reading()
 
         /** Not read: failed, timed out, busy, anonymised or no list. */
         object Unread : Reading()
-    }
-
-    /** The capture sources a line names, a closed set; every other source number is [OTHER]. */
-    enum class Source { VC, MIC, DEFAULT, CAMCORDER, UNPROCESSED, PERFORMANCE, RECOGNITION, SUBMIX, OTHER }
-
-    fun sourceOf(source: Int): Source = when (source) {
-        VoipCallCandidates.SOURCE_VOICE_COMMUNICATION -> Source.VC
-        VoipCallCandidates.SOURCE_MIC -> Source.MIC
-        VoipCallCandidates.SOURCE_DEFAULT -> Source.DEFAULT
-        VoipCallCandidates.SOURCE_CAMCORDER -> Source.CAMCORDER
-        VoipCallCandidates.SOURCE_UNPROCESSED -> Source.UNPROCESSED
-        VoipCallCandidates.SOURCE_VOICE_PERFORMANCE -> Source.PERFORMANCE
-        VoipCallCandidates.SOURCE_VOICE_RECOGNITION -> Source.RECOGNITION
-        VoipCallCandidates.SOURCE_REMOTE_SUBMIX -> Source.SUBMIX
-        else -> Source.OTHER
     }
 
     /** The two sources that never count: a hotword detector and the echo reference are not a call app's capture (N1). */
@@ -62,7 +50,7 @@ internal object OtherCaptures {
         if (captures.any { it.uid < 0 }) return Reading.Unread
         val other = captures.firstOrNull { it.uid != ownUid && it.uid >= APP_UID_START && !isIgnoredSource(it.source) }
             ?: return Reading.None
-        return Reading.Live(other.uid, sourceOf(other.source))
+        return Reading.Live(other.uid, other.source)
     }
 
     /** What the quiet mic does once its streak is full (§5.3's table). */
@@ -119,8 +107,8 @@ internal object OtherCaptures {
      */
     fun fromFault(value: String?): Reading? = when (value?.trim()) {
         "absent" -> Reading.None
-        "live_vc", "silenced" -> Reading.Live(FAULT_UID, Source.VC)
-        "live_mic" -> Reading.Live(FAULT_UID, Source.MIC)
+        "live_vc", "silenced" -> Reading.Live(FAULT_UID, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION)
+        "live_mic" -> Reading.Live(FAULT_UID, VoipCallCandidates.SOURCE_MIC)
         "unread" -> Reading.Unread
         else -> null
     }

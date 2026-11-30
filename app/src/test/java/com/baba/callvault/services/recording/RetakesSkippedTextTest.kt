@@ -19,7 +19,7 @@ import org.junit.Test
 class RetakesSkippedTextTest {
 
     private val recorderLine = "VoIP near re-takes skipped: 3 quiet runs (2 while another app captured, 1 while other captures were unreadable); " +
-        "the call app keeps its mic; last other capture: uid 10304 source MIC"
+        "the call app keeps its mic; last other capture: uid 10304 audio source 1"
 
     @Test
     fun `the recorder line parses to a typed line that prints the same bytes`() {
@@ -29,14 +29,8 @@ class RetakesSkippedTextTest {
 
     @Test
     fun `the none-read form parses too`() {
-        val line = recorderLine.replace("uid 10304 source MIC", "none read")
+        val line = recorderLine.replace("uid 10304 audio source 1", "none read")
         assertEquals(line, RecorderHealthText.quiet(line)!!.render())
-    }
-
-    @Test
-    fun `a source this build does not know prints as OTHER, never as read`() {
-        val parsed = RecorderHealthText.quiet(recorderLine.replace("MIC", "SECRETWORD"))!!.render()
-        assertEquals(recorderLine.replace("MIC", "OTHER"), parsed)
     }
 
     @Test

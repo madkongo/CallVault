@@ -69,7 +69,7 @@ class NearCaptureRetakeGateTest {
     @Test
     fun `another app capturing the plain MIC is never re-taken from, whatever Android says of our record`() {
         for (flag in listOf(true, false, null)) {
-            val rec = start(); silenced = flag; others = Reading.Live(10304, OtherCaptures.Source.MIC)
+            val rec = start(); silenced = flag; others = Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
             val before = opened
             assertTrue("flag $flag", zeros(rec, 100, 90).all { it.kind == NearCapture.Kind.IDLE })
             assertEquals("flag $flag", before, opened)
@@ -100,7 +100,7 @@ class NearCaptureRetakeGateTest {
 
     @Test
     fun `a long zero run counts and says one run, not one per streak (the Samsung A17 shape)`() {
-        val rec = start(); silenced = null; others = Reading.Live(10304, OtherCaptures.Source.MIC)
+        val rec = start(); silenced = null; others = Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
         zeros(rec, 100, 15 * 20)
         assertEquals(1, near.retakeSkipRuns)
         assertEquals(1, lines.count { it.contains("re-take skipped") })
@@ -110,7 +110,7 @@ class NearCaptureRetakeGateTest {
 
     @Test
     fun `a new zero run after sound is a new run`() {
-        val rec = start(); silenced = null; others = Reading.Live(10304, OtherCaptures.Source.MIC)
+        val rec = start(); silenced = null; others = Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
         zeros(rec, 100, 30)
         chunk(rec, 1_000, allZero = false)
         zeros(rec, 1_100, 30)
@@ -124,12 +124,12 @@ class NearCaptureRetakeGateTest {
         others = Reading.Unread
         zeros(rec, 100, 15)
         chunk(rec, 1_000, allZero = false)
-        others = Reading.Live(10304, OtherCaptures.Source.MIC)
+        others = Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
         zeros(rec, 1_100, 15)
         val note = near.retakeSkipNote()
         assertEquals(
             "VoIP near re-takes skipped: 2 quiet runs (1 while another app captured, 1 while other captures were unreadable); " +
-                "the call app keeps its mic; last other capture: uid 10304 source MIC",
+                "the call app keeps its mic; last other capture: uid 10304 audio source 1",
             note,
         )
     }
@@ -146,14 +146,14 @@ class NearCaptureRetakeGateTest {
         // The #412 stale-mute rescue needs the call app's own capture live; under N1 that is exactly "another app holds the mic".
         muteState = true
         muteWatch.sample(0)
-        val rec = start(); silenced = true; others = Reading.Live(10304, OtherCaptures.Source.VC)
+        val rec = start(); silenced = true; others = Reading.Live(10304, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION)
         assertTrue(zeros(rec, 100, 60).all { it.kind == NearCapture.Kind.IDLE })
         assertEquals(0, opened)
     }
 
     @Test
     fun `the call app ending its capture mid-run lets the next streak re-take`() {
-        val rec = start(); silenced = true; others = Reading.Live(10304, OtherCaptures.Source.MIC)
+        val rec = start(); silenced = true; others = Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
         zeros(rec, 100, 15)
         assertEquals(0, opened)
         others = Reading.None

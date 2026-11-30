@@ -18,6 +18,7 @@ import com.baba.callvault.services.recording.VoipAnswerPoll.UnknownKind
 import com.baba.callvault.utils.safelog.SafeLine
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -168,7 +169,7 @@ class VoipAnswerPollTest {
     fun `the listener memory alone ends the wait within a slice`() = runTest {
         val signal = RingAnswerSignal()
         var answered = false
-        val waiter = kotlinx.coroutines.async { signal.await(500, { answered }) }
+        val waiter = async { signal.await(500, { answered }) }
         delay(250); answered = true
         assertTrue(waiter.await())
         assertTrue("released within one slice of the answer", currentTime <= 250 + RingAnswerSignal.SLICE_MS)

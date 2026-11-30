@@ -50,31 +50,25 @@ class OtherCapturesTest {
 
     @Test
     fun `any other source of another app counts, the plain MIC of Samsung WhatsApp included (N1)`() {
-        val sources = mapOf(
-            VoipCallCandidates.SOURCE_VOICE_COMMUNICATION to OtherCaptures.Source.VC,
-            VoipCallCandidates.SOURCE_MIC to OtherCaptures.Source.MIC,
-            VoipCallCandidates.SOURCE_DEFAULT to OtherCaptures.Source.DEFAULT,
-            VoipCallCandidates.SOURCE_CAMCORDER to OtherCaptures.Source.CAMCORDER,
-            VoipCallCandidates.SOURCE_UNPROCESSED to OtherCaptures.Source.UNPROCESSED,
-            VoipCallCandidates.SOURCE_VOICE_PERFORMANCE to OtherCaptures.Source.PERFORMANCE,
-            VoipCallCandidates.SOURCE_VOICE_RECOGNITION to OtherCaptures.Source.RECOGNITION,
-            VoipCallCandidates.SOURCE_REMOTE_SUBMIX to OtherCaptures.Source.SUBMIX,
-            42 to OtherCaptures.Source.OTHER,
+        val sources = listOf(
+            VoipCallCandidates.SOURCE_VOICE_COMMUNICATION, VoipCallCandidates.SOURCE_MIC, VoipCallCandidates.SOURCE_DEFAULT,
+            VoipCallCandidates.SOURCE_CAMCORDER, VoipCallCandidates.SOURCE_UNPROCESSED, VoipCallCandidates.SOURCE_VOICE_PERFORMANCE,
+            VoipCallCandidates.SOURCE_VOICE_RECOGNITION, VoipCallCandidates.SOURCE_REMOTE_SUBMIX, 42,
         )
-        for ((raw, named) in sources) {
-            assertEquals("source $raw", Reading.Live(10304, named), OtherCaptures.read(listOf(cap(10304, raw)), own))
+        for (raw in sources) {
+            assertEquals("source $raw", Reading.Live(10304, raw), OtherCaptures.read(listOf(cap(10304, raw)), own))
         }
     }
 
     @Test
     fun `a capture another app has had silenced still counts as live`() {
-        assertEquals(Reading.Live(10304, OtherCaptures.Source.MIC), OtherCaptures.read(listOf(cap(10304, 1, silenced = true)), own))
+        assertEquals(Reading.Live(10304, VoipCallCandidates.SOURCE_MIC), OtherCaptures.read(listOf(cap(10304, 1, silenced = true)), own))
     }
 
     @Test
     fun `a live app capture among ignored ones is found`() {
         val list = listOf(cap(own, 1), cap(10111, VoipCallCandidates.SOURCE_HOTWORD), cap(10400, 7))
-        assertEquals(Reading.Live(10400, OtherCaptures.Source.VC), OtherCaptures.read(list, own))
+        assertEquals(Reading.Live(10400, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION), OtherCaptures.read(list, own))
     }
 
     @Test
@@ -85,15 +79,15 @@ class OtherCapturesTest {
         assertEquals(Retake.PAUSE, OtherCaptures.decide(Reading.None, false))
         // Another app's capture, any source, silenced flag of ours whatever it says: never.
         for (silenced in listOf(true, false, null)) {
-            assertEquals(Retake.OTHER_LIVE, OtherCaptures.decide(Reading.Live(10304, OtherCaptures.Source.MIC), silenced))
-            assertEquals(Retake.OTHER_LIVE, OtherCaptures.decide(Reading.Live(10304, OtherCaptures.Source.VC), silenced))
+            assertEquals(Retake.OTHER_LIVE, OtherCaptures.decide(Reading.Live(10304, VoipCallCandidates.SOURCE_MIC), silenced))
+            assertEquals(Retake.OTHER_LIVE, OtherCaptures.decide(Reading.Live(10304, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION), silenced))
             assertEquals(Retake.OTHER_UNREAD, OtherCaptures.decide(Reading.Unread, silenced))
         }
     }
 
     @Test
     fun `no row with another app live or unread ever re-takes`() {
-        val others = listOf(Reading.Unread, Reading.Live(10001, OtherCaptures.Source.VC), Reading.Live(10001, OtherCaptures.Source.MIC))
+        val others = listOf(Reading.Unread, Reading.Live(10001, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION), Reading.Live(10001, VoipCallCandidates.SOURCE_MIC))
         for (o in others) for (silenced in listOf(true, false, null)) {
             assertEquals(false, OtherCaptures.decide(o, silenced) == Retake.RETAKE)
         }
@@ -102,9 +96,9 @@ class OtherCapturesTest {
     @Test
     fun `the debug hook forces the reading and a real read runs without it`() {
         assertSame(Reading.None, OtherCaptures.fromFault("absent"))
-        assertEquals(Reading.Live(10_999, OtherCaptures.Source.VC), OtherCaptures.fromFault("live_vc"))
-        assertEquals(Reading.Live(10_999, OtherCaptures.Source.VC), OtherCaptures.fromFault("silenced"))
-        assertEquals(Reading.Live(10_999, OtherCaptures.Source.MIC), OtherCaptures.fromFault("live_mic"))
+        assertEquals(Reading.Live(10_999, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION), OtherCaptures.fromFault("live_vc"))
+        assertEquals(Reading.Live(10_999, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION), OtherCaptures.fromFault("silenced"))
+        assertEquals(Reading.Live(10_999, VoipCallCandidates.SOURCE_MIC), OtherCaptures.fromFault("live_mic"))
         assertSame(Reading.Unread, OtherCaptures.fromFault("unread"))
         assertNull(OtherCaptures.fromFault(null))
         assertNull(OtherCaptures.fromFault("garbage"))
@@ -133,7 +127,7 @@ class OtherCapturesTest {
         var answer: Reading = Reading.None
         val probe = OtherCaptures.Probe(others = { reads++; answer }, nowMs = { now })
         assertSame(Reading.None, probe.reading())
-        answer = Reading.Live(10304, OtherCaptures.Source.MIC)
+        answer = Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
         now = 1
         assertEquals(answer, probe.reading())
         assertEquals(2, reads)

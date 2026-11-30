@@ -64,11 +64,10 @@ internal class NearCapture<T : Any>(
      */
     fun retakeSkipNote(): String {
         if (retakeSkipRuns == 0) return ""
-        val last = lastOther
-        val lastArg = if (last == null) Arg.line(SafeLine.of(RecorderLines.RS_NC_LAST_NONE))
-        else Arg.line(SafeLine.of(RecorderLines.RS_NC_LAST_OTHER, Arg.uid(last.uid), Arg.code(last.source)))
-        return SafeLine.of(RecorderLines.RS_NC_RETAKES_SKIPPED, Arg.count(retakeSkipRuns), Arg.count(skipRunsLive), Arg.count(skipRunsUnread), lastArg).render()
+        return SafeLine.of(RecorderLines.RS_NC_RETAKES_SKIPPED, Arg.count(retakeSkipRuns), Arg.count(skipRunsLive), Arg.count(skipRunsUnread), lastOtherArg(lastOther)).render()
     }
+
+    private fun lastOtherArg(last: OtherCaptures.Reading.Live?): Arg = Arg.line(if (last == null) SafeLine.of(RecorderLines.RS_NC_LAST_NONE) else SafeLine.of(RecorderLines.RS_NC_LAST_OTHER, Arg.uid(last.uid), Arg.status(last.source)))
 
     fun onChunk(
         current: T, allZero: Boolean, paused: Boolean, nowMs: Long,
@@ -127,7 +126,7 @@ internal class NearCapture<T : Any>(
         retakeSkipRuns++
         if (others is OtherCaptures.Reading.Live) {
             skipRunsLive++
-            log(SafeLine.of(RecorderLines.RS_NC_SKIPPED_LIVE, Arg.uid(others.uid), Arg.code(others.source)))
+            log(SafeLine.of(RecorderLines.RS_NC_SKIPPED_LIVE, Arg.uid(others.uid), Arg.status(others.source)))
         } else {
             skipRunsUnread++
             log(SafeLine.of(RecorderLines.RS_NC_SKIPPED_UNREAD))
