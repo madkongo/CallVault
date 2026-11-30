@@ -56,7 +56,8 @@ import com.baba.callvault.utils.safelog.templates.SystemLines
 object SilentFailureNotifier {
 
     private const val TAG = "CV:SilentFailure"
-    private const val CHANNEL_ID = "health_warnings"
+    /** The loud health channel; also read by [ChannelState] (a blocked one is a risk, G12-C). */
+    const val CHANNEL_ID = "health_warnings"
 
     /** Good news and information: quiet, so the loud channel above is kept for "nothing is being recorded" (review R31). */
     private const val INFO_CHANNEL_ID = "health_info"

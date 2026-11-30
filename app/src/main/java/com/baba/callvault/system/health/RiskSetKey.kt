@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.system.health
 
+import com.baba.callvault.system.health.RiskReason.ALERTS_OFF
 import com.baba.callvault.system.health.RiskReason.APP_HIBERNATION
 import com.baba.callvault.system.health.RiskReason.BACKGROUND_RESTRICTED
 import com.baba.callvault.system.health.RiskReason.BATTERY_LIMITS
@@ -25,6 +26,11 @@ enum class RiskSetKey(private vararg val members: RiskReason) {
     BATTERY_HIBERNATION(BATTERY_LIMITS, APP_HIBERNATION),
     BACKGROUND_HIBERNATION(BACKGROUND_RESTRICTED, APP_HIBERNATION),
     ALL_THREE(BATTERY_LIMITS, BACKGROUND_RESTRICTED, APP_HIBERNATION),
+    ONLY_ALERTS(ALERTS_OFF),
+    BATTERY_ALERTS(BATTERY_LIMITS, ALERTS_OFF),
+    BACKGROUND_ALERTS(BACKGROUND_RESTRICTED, ALERTS_OFF),
+    BATTERY_BACKGROUND_ALERTS(BATTERY_LIMITS, BACKGROUND_RESTRICTED, ALERTS_OFF),
+    ALL_FOUR(BATTERY_LIMITS, BACKGROUND_RESTRICTED, APP_HIBERNATION, ALERTS_OFF),
     OTHER;
 
     override fun toString(): String = when (this) {

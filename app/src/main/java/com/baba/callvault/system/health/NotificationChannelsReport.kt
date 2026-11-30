@@ -29,6 +29,8 @@ object NotificationChannelsReport {
         DaemonKeepAliveService.CHANNEL_ID,
         RecordingNotificationHelper.CHANNEL_ID_SERVICE,
         RecordingNotificationHelper.CHANNEL_ID_ERROR,
+        RecordingNotificationHelper.CHANNEL_ID_QUIET,
+        SilentFailureNotifier.CHANNEL_ID,
     )
 
     /** Pure formatting. [appNotificationsEnabled] is null when it could not be read. */
