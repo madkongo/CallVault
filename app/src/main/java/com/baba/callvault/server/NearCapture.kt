@@ -86,15 +86,21 @@ internal class NearCapture<T : Any>(
             if (!silencedRead) { silenced = runCatching { isSilenced(current) }.getOrNull(); silencedRead = true }
             return silenced
         }
+        // The gate's reading is taken once per chunk and shared: the stale-mute rescue asks it BEFORE it claims a re-take or spends
+        // its budget (a re-take the gate would refuse is never claimed), and the gate below uses the same answer.
+        var othersRead: OtherCaptures.Reading? = null
+        fun othersNow(): OtherCaptures.Reading =
+            othersRead ?: runCatching(otherCaptures).getOrDefault(OtherCaptures.Reading.Unread).also { othersRead = it }
+        fun retakeAllowed(): Boolean = OtherCaptures.decide(othersNow(), silencedNow()) == OtherCaptures.Retake.RETAKE
         if (!quiet.onChunk(
                 allZero, paused, muted, blocked,
-                silencedWhileMuted = { silencedNow() == true || staleMuteRescue(callAppLive) },
+                silencedWhileMuted = { silencedNow() == true || staleMuteRescue(callAppLive, ::retakeAllowed) },
                 silencedOnRun = { silencedNow() },
             )) return Result(Kind.IDLE)
         val platformSilenced = silencedNow()
         // §5.3: never take the mic back while another app may be capturing it (or while that cannot be told): a re-take can silence
         // the call app's own capture, which mutes the user. The near side is then lost and reported, never rescued by muting.
-        val others = runCatching(otherCaptures).getOrDefault(OtherCaptures.Reading.Unread)
+        val others = othersNow()
         when (OtherCaptures.decide(others, platformSilenced)) {
             OtherCaptures.Retake.RETAKE -> Unit
             OtherCaptures.Retake.PAUSE -> return Result(Kind.IDLE)
@@ -146,13 +152,18 @@ internal class NearCapture<T : Any>(
      * stale. The re-take happens only when the system's mute flag reads NOT muted at this very moment (a flag that is still set, or
      * cannot be read, is a mute we cannot tell the owner of: no re-take, and the line says so).
      */
-    private fun staleMuteRescue(callAppLive: () -> Boolean?): Boolean {
+    private fun staleMuteRescue(callAppLive: () -> Boolean?, retakeAllowed: () -> Boolean): Boolean {
         if (!mute.spellAtCaptureStart) {
             noteMidCallMute(callAppLive)
             return false
         }
         if (staleRescues >= MAX_STALE_RESCUES) {
             mute.noteStaleVerdict("VoIP stale mute: $MAX_STALE_RESCUES re-takes already made and the mic is still zero; no more re-takes under this mute")
+            return false
+        }
+        // The gate (§5.3) decides first: a re-take it would refuse is neither claimed in the log nor counted against the budget.
+        if (!retakeAllowed()) {
+            mute.noteStaleVerdict(V.RT_MUTE_STALE_NO_RETAKE.text)
             return false
         }
         val live = liveForSpell(callAppLive)

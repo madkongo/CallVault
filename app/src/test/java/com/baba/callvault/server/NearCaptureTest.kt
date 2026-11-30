@@ -1,5 +1,6 @@
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.templates.VoipLines as V
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -42,7 +43,11 @@ class NearCaptureTest {
     private var flagRead: ((Int) -> Boolean?)? = null
     private val muteWatch = MicMuteWatch({ muteReads++; val f = flagRead; if (f != null) f(muteReads) else muteState }, pollMs = 20)
     private val modeWatch = CallModeWatch({ mode }, pollMs = 20)
-    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() }, otherCaptures = { others })
+    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() }, otherCaptures = { if (others === OtherCaptures.Reading.None) freshReadNext = true; others })
+
+    /** Set by the gate's read of a nobody-else answer: the very next flag read is the rescue's own fresh one (it follows the gate's read). */
+    private var freshReadNext = false
+    private val freshReadClears: (Int) -> Boolean? = { if (freshReadNext) { freshReadNext = false; false } else true }
 
     private var opened = 0
     private var onOpen: () -> Unit = {}
@@ -285,6 +290,38 @@ class NearCaptureTest {
         val results = feedZero(rec, 100, 15 * 10)
         assertEquals(1, NearCapture.MAX_STALE_RESCUES)
         assertEquals(NearCapture.MAX_STALE_RESCUES, results.count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `a stale mute refused by the gate writes no re-taking verdict and spends no rescue (a Live other capture)`() {
+        val rec = startMutedAtBegin(); callAppLive = true; flagRead = freshReadClears
+        others = OtherCaptures.Reading.Live(10304, VoipCallCandidates.SOURCE_VOICE_COMMUNICATION)
+        assertEquals(0, feedZero(rec, 100, 60).count { it.kind == NearCapture.Kind.RETOOK })
+        assertEquals(0, opened)
+        val diag = muteWatch.diagnostics(0)
+        assertFalse(diag, diag.contains("re-taking"))
+        assertFalse(diag, diag.contains("already made"))
+        assertTrue(diag, diag.contains(V.RT_MUTE_STALE_NO_RETAKE.text))
+    }
+
+    @Test
+    fun `a refused rescue leaves the budget whole, so the first allowed streak still re-takes`() {
+        val rec = startMutedAtBegin(); callAppLive = true; flagRead = freshReadClears
+        others = OtherCaptures.Reading.Live(10304, VoipCallCandidates.SOURCE_MIC)
+        assertEquals(0, feedZero(rec, 100, 45).count { it.kind == NearCapture.Kind.RETOOK })
+        others = OtherCaptures.Reading.None
+        assertEquals(1, feedZero(rec, 2_000, 45).count { it.kind == NearCapture.Kind.RETOOK })
+        val diag = muteWatch.diagnostics(0)
+        assertTrue(diag, diag.contains("re-taking"))
+    }
+
+    @Test
+    fun `a stale mute whose own record Android says is not silenced claims no re-take the gate would then refuse`() {
+        val rec = startMutedAtBegin(); callAppLive = true; silenced = false
+        flagRead = { n -> n != 17 } // the rescue's own fresh read (after 15 polls) would say cleared
+        assertEquals(0, feedZero(rec, 100, 60).count { it.kind == NearCapture.Kind.RETOOK })
+        val diag = muteWatch.diagnostics(0)
+        assertFalse(diag, diag.contains("re-taking"))
     }
 
     @Test
