@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.common
 
+import com.baba.callvault.data.recordings.CallOrigin
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource
 
@@ -41,12 +42,15 @@ object RecordingCardLogic {
     fun showsLogoBadge(voipApp: String?): Boolean = voipApp != null
 
     /**
-     * The app label under the name: the app's name for an app call, [phoneLabel] for a carrier call,
-     * else [fallback] (an import or an unclassified row has nothing honest to say, so it says nothing
-     * unless the "All calls" list supplied its own wording).
+     * The app label under the name: the app's name for an app call, [phoneLabel] for a carrier call, else [fallback] (an import or an
+     * app call that names no app has nothing honest to say, so it says nothing unless the "All calls" list supplied its own wording).
+     * The [origin] is the one [CallOrigin.of] answer, so the label, the badge and the app filter never disagree (N2-141).
      */
-    fun appLabel(voipApp: String?, isCarrierCall: Boolean, phoneLabel: String, fallback: String?): String? =
-        voipApp ?: if (isCarrierCall) phoneLabel else fallback
+    fun appLabel(origin: CallOrigin, phoneLabel: String, fallback: String?): String? = when (origin) {
+        is CallOrigin.App -> origin.label
+        CallOrigin.Phone -> phoneLabel
+        CallOrigin.UnnamedApp, CallOrigin.Imported -> fallback
+    }
 
     /** Which direction label to draw, or null (no label at all) when the direction is unknown. */
     enum class DirectionMark { IN, OUT }

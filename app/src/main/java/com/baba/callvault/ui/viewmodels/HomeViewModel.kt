@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.templates.UiLines
 import com.baba.callvault.utils.safelog.Arg
 import android.app.Application
@@ -87,7 +88,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -291,6 +296,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val tagFilter: String? = null,
         /** True when the list is narrowed to starred recordings only. */
         val favouritesOnly: Boolean = false,
+        /** The [com.baba.callvault.data.recordings.CallOrigin.key] the list is narrowed to (G11-B, #428 part 4), or null for every origin. */
+        val appFilter: String? = null,
         /** How the filtered list is ordered; see [RecordingSort]. */
         val sortOrder: RecordingSort = RecordingSort.NEWEST,
         /** True while the Recordings page shows "All calls" (the call log lined up with recordings). */
@@ -380,211 +387,81 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val importRefusal: AudioImport.Reason? = null,
     ) {
         /**
-         * The names the search line offers to complete [contactQuery] with: the contacts that have
-         * recordings and contain what was typed, A→Z, at most [MAX_CONTACT_SUGGESTIONS]. Nothing for
-         * an empty query, and nothing once the query IS a name — the list is already there.
-         *
-         * Deliberately from the recordings and not from the phone's contact book: a name with no
-         * recording behind it would complete to an empty list. And names only, not the number or
-         * file name a nameless recording is listed under — seen on the OP9, the menu was a column
-         * of `20260730_175604…voip-WhatsApp.ogg`. Typing still finds those; they are not offered.
-         *
-         * A name is whatever the row is titled with that is not a phone number: the recorder writes
-         * the caller's NAME into the file where it has no number (`…_out_פרוזה.ogg` on the OP9), so
-         * it arrives in [RecordingItem.number] with no contact behind it, and is a name all the same.
+         * Whether any chip filter (not the search line) is narrowing the list. The list itself, its empty card, the dates and tags on offer,
+         * the suggestions and the "All calls" rows are no longer derived here on read: [HomeListing] builds them off the main thread.
          */
-        val contactSuggestions: List<String>
-            get() {
-                val typed = contactQuery.trim()
-                if (typed.isEmpty()) return emptyList()
-                val names = recordings.mapNotNull { suggestionName(it) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-                val matching = names.filter { it.contains(typed, ignoreCase = true) }
-                if (matching.size == 1 && matching[0].equals(typed, ignoreCase = true)) return emptyList()
-                return matching.take(MAX_CONTACT_SUGGESTIONS)
-            }
-
-        /** What [item] is titled with when that is a name: the contact, else a number slot holding a name. */
-        private fun suggestionName(item: RecordingItem): String? =
-            item.contactName ?: item.number?.takeUnless { it.isBlank() || isPhoneNumber(it) }
-
-        /** Digits with the punctuation a dialler accepts and nothing else. */
-        private fun isPhoneNumber(text: String): Boolean =
-            text.all { it.isDigit() || it in "+-() .*#" }
-
-        /** Whether [item]'s contact key contains what is typed; every recording for nothing typed. */
-        private fun matchesContact(item: RecordingItem): Boolean {
-            val typed = contactQuery.trim()
-            return typed.isEmpty() || contactKey(item).contains(typed, ignoreCase = true) || numberMatches(item.number, typed)
-        }
-
-        /**
-         * The stored number as a second way in once a contact has a name (the key is then the name only). Dialler
-         * punctuation in what was typed is ignored; punctuation alone matches nothing.
-         */
-        private fun numberMatches(number: String?, typed: String): Boolean {
-            if (number.isNullOrBlank()) return false
-            if (number.contains(typed, ignoreCase = true)) return true
-            // Both sides as ASCII digits, so a number typed or stored in Persian or Arabic-Indic digits still matches (N2-138).
-            val typedDigits = com.baba.callvault.utils.PhoneNumberManager.asciiDigits(typed)
-            return typedDigits.isNotEmpty() && typed.all { it.isDigit() || it in "+-() ." } &&
-                com.baba.callvault.utils.PhoneNumberManager.asciiDigits(number).contains(typedDigits)
-        }
-
-        /**
-         * The distinct day keys present in [recordings], newest day first. Derived via
-         * [RecordingsRepository.dayKey]; ordering follows the recordings' newest-first order
-         * (first occurrence wins), so the most recent day appears at the top.
-         */
-        val availableDates: List<String>
-            get() = recordings.map { RecordingsRepository.dayKey(it) }.distinct()
-
-        /**
-         * Every tag in use, most-used first then alphabetically.
-         *
-         * Ordered by use because the filter row is read constantly and a tag applied to one call
-         * years ago should not sit in front of the one applied to forty.
-         *
-         * Deliberately derived from every assignment rather than only from the *listed* recordings:
-         * narrowing the offered tags as other facets narrow the list would make a tag vanish from
-         * the row at the moment somebody went looking for it.
-         */
-        val availableTags: List<String>
-            get() = tagsByRecording.values.flatten()
-                .groupingBy { it }.eachCount()
-                .entries
-                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }
-                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.key })
-                .map { it.key }
-
-        /**
-         * The recordings to render: [recordings] narrowed by all facets (AND), then ordered by
-         * [sortOrder]. Derived on read so it always reflects the current filters and sort without a
-         * repo reload. NEWEST preserves the repository's own newest-first order rather than re-sorting
-         * it, so the default path is unchanged.
-         */
-        /**
-         * The "All calls" rows: the call log lined up with [recordings], narrowed by [callFilter] and the
-         * search line (name, number or cached name). Derived on read, like [filteredRecordings].
-         */
-        val callHistory: List<CallHistory.Entry>
-            get() {
-                val all = CallHistory.build(
-                    phoneCalls, recordings,
-                    startOf = { it.startedAtMillis },
-                    isPhoneCall = { RecordingsRepository.isCarrierCall(it.displayName) },
-                )
-                val q = contactQuery.trim().lowercase()
-                return CallHistory.filter(all, callFilter).filter { entry ->
-                    if (q.isEmpty()) return@filter true
-                    val words = when (entry) {
-                        is CallHistory.Entry.NotRecorded -> listOfNotNull(entry.call.cachedName, entry.call.number)
-                        is CallHistory.Entry.Recorded<*> -> (entry.recording as? RecordingItem).let {
-                            listOfNotNull(it?.contactName, it?.number, it?.voipApp, entry.call?.cachedName)
-                        }
-                    }
-                    words.any { it.lowercase().contains(q) }
-                }
-            }
-
-        /**
-         * Computed once per state (review C166): every list row and the empty card read these, and each read
-         * used to filter, sort and rank the whole library again. A new state (copy) computes its own.
-         */
-        val filteredRecordings: List<RecordingItem> by lazy { searchResults.map { it.first } }
-
-        /** Whether any chip filter (not the search line) is narrowing the list. */
         val hasActiveFilters: Boolean
             get() = sourceFilter != SourceFilter.ALL || directionFilter != DirectionFilter.ALL ||
-                dateFilter != null || tagFilter != null || favouritesOnly
-
-        /** Which card to show when the list has no rows; see [RecordingsEmptyState]. */
-        val emptyState: RecordingsEmptyState by lazy {
-            RecordingsEmptyState.of(
-                totalRecordings = recordings.size,
-                listedRecordings = filteredRecordings.size,
-                searchTyped = contactQuery.isNotBlank(),
-                filtersActive = hasActiveFilters,
-            )
-        }
-
-        /**
-         * Why each listed recording matches the search line (name, tag, summary or transcript), by
-         * display name; empty while nothing is typed. The row draws it under its title.
-         */
-        val searchReasons: Map<String, RecordingSearch.Why> by lazy {
-            if (contactQuery.isBlank()) emptyMap()
-            else searchResults.associate { (item, why) -> item.displayName to why!! }
-        }
-
-        /**
-         * The listed recordings with the reason each matched the search line. With nothing typed
-         * the reason is null and this is just the facet-filtered, sorted list. With a query, the
-         * recordings are the ones matching by name or number, by tag, or by the summary/transcript
-         * indexes ([contentHits]), ranked in that order; the chosen [sortOrder] still orders the
-         * recordings inside each rank. Every recording is in it once, under its best reason.
-         */
-        private val searchResults: List<Pair<RecordingItem, RecordingSearch.Why?>> by lazy { rankListing() }
-
-        private fun rankListing(): List<Pair<RecordingItem, RecordingSearch.Why?>> {
-            val filtered = recordings.filter { item ->
-                matchesSource(item) &&
-                    matchesDirection(item) &&
-                    (dateFilter == null || RecordingsRepository.dayKey(item) == dateFilter) &&
-                    (tagFilter == null || tagsByRecording[item.displayName]?.contains(tagFilter) == true) &&
-                    (!favouritesOnly || item.displayName in favourites)
-            }
-            val sorted = when (sortOrder) {
-                RecordingSort.NEWEST -> filtered
-                RecordingSort.OLDEST -> filtered.sortedBy { it.startedAtMillis ?: it.lastModified }
-                RecordingSort.NAME ->
-                    filtered.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { sortName(it) })
-                // Unknown length (null) sorts last, not as zero.
-                RecordingSort.LONGEST ->
-                    filtered.sortedByDescending { it.durationSeconds ?: -1L }
-            }
-            if (contactQuery.isBlank()) return sorted.map { it to null }
-            return RecordingSearch.ranked(sorted) { item ->
-                RecordingSearch.classify(
-                    query = contactQuery,
-                    nameMatches = matchesContact(item),
-                    tags = tagsByRecording[item.displayName],
-                    content = contentHits[item.displayName],
-                )
-            }
-        }
-
-        /** What a NAME sort orders by: the contact, else the number/name slot, else the file name. */
-        private fun sortName(item: RecordingItem): String =
-            item.contactName ?: item.number?.takeUnless { it.isBlank() } ?: item.displayName
-
-        private fun matchesSource(item: RecordingItem): Boolean = when (sourceFilter) {
-            SourceFilter.ALL -> true
-            SourceFilter.LOCAL ->
-                item.source == RecordingSource.LOCAL || item.source == RecordingSource.BOTH
-            SourceFilter.DRIVE ->
-                item.source == RecordingSource.DRIVE || item.source == RecordingSource.BOTH
-        }
-
-        private fun matchesDirection(item: RecordingItem): Boolean = when (directionFilter) {
-            DirectionFilter.ALL -> true
-            DirectionFilter.INCOMING -> item.direction == RecordingDirection.INCOMING
-            DirectionFilter.OUTGOING -> item.direction == RecordingDirection.OUTGOING
-        }
-
-        companion object {
-            /** How many names the search line offers at once; more is a list to scroll, not a completion. */
-            const val MAX_CONTACT_SUGGESTIONS = 8
-
-            /** The single display key used for a recording's contact facet (name, else number, else file). */
-            fun contactKey(item: RecordingItem): String =
-                item.contactName ?: item.number ?: item.displayName
-        }
+                dateFilter != null || tagFilter != null || favouritesOnly || appFilter != null
     }
 
     private val _uiState = MutableStateFlow(HomeUiState())
 
     /** Observable Home UI state (status + recordings). */
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /** The per-recording keys of the last list, published whole and swapped whole (G11 §3.1); only [listing]'s builds touch it. */
+    private val keysCache = RecordingKeysCache()
+
+    /**
+     * Home's list, empty card, filter options and "All calls" rows as one immutable value, derived off the main thread (N2-126).
+     * [HomeListing.LOADING] until the first build, so the first, most expensive build never shows "no recordings yet". A newer
+     * input cancels the build in flight ([mapLatest]), which stops within one chunk of rows.
+     */
+    @Volatile private var lastListing: HomeListing = HomeListing.LOADING
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val listing: StateFlow<HomeListing> = combine(_uiState, com.baba.callvault.data.recordings.CatalogSeed.seeding) { state, seeding ->
+        ListingInputs.of(state, seeding, com.baba.callvault.utils.NumberDataWarmup.cachedRegion())
+    }
+        .distinctUntilChanged()
+        .mapLatest { inputs ->
+            HomeListing.buildKeeping(lastListing, note = { line -> CallEndLog.record(appContext, line) }) {
+                withContext(Dispatchers.Default) { buildListing(inputs) }
+            }.also { lastListing = it }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, HomeListing.LOADING)
+
+    /** Off the main thread. The number library is touched only when the line holds a number, so a name search never builds it. */
+    private suspend fun buildListing(inputs: ListingInputs): HomeListing {
+        ListingFaultProbe.check(inputs)
+        val util = if (com.baba.callvault.data.search.NumberSearch.isNumberQuery(inputs.contactQuery.trim())) {
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.utils.PhoneNumberManager.getInstance(appContext).phoneUtil }.getOrNull()
+        } else null
+        return HomeListing.build(
+            inputs = inputs,
+            keys = keysCache.keysFor(inputs.recordings),
+            search = com.baba.callvault.data.search.NumberSearch.contextFor(util, inputs.region),
+            note = { line -> CallEndLog.record(appContext, line) },
+        )
+    }
+
+    /** The remembered app filter, read once on IO (G11 §3.4); the first list pass waits for it so the filter is there with the first list. */
+    private val rememberedAppFilter = viewModelScope.async(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { preferences.getHomeAppFilter() }.getOrNull() }
+    private var rememberedAppFilterApplied = false
+
+    /**
+     * A Loaded, settled listing that reports a date or an app that no longer exists clears that filter, so the user is never stuck on an
+     * empty, un-clearable list (the check used to run per recording on the main thread). Only the exact filter reported is cleared: a
+     * newer choice made meanwhile stays.
+     */
+    private fun observeListingFilters() {
+        viewModelScope.launch {
+            listing.collect { built ->
+                built.invalidDateFilter?.let { bad -> _uiState.update { if (it.dateFilter == bad) it.copy(dateFilter = null) else it } }
+                built.invalidAppFilter?.let { bad ->
+                    var cleared = false
+                    _uiState.update { if (it.appFilter == bad) { cleared = true; it.copy(appFilter = null) } else it }
+                    if (cleared) {
+                        withContext(Dispatchers.IO) {
+                            com.baba.callvault.utils.runCatchingSuspend { preferences.setHomeAppFilter(null) }
+                            CallEndLog.record(appContext, SafeLine.of(UiLines.HOME_APP_FILTER_CLEARED))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /**
      * What the last delete could not remove (a copy the provider refused), or null when it was complete (N2-064, BabApps
@@ -657,6 +534,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         observePlaybackErrors()
         observeTags()
         observeFavourites()
+        observeListingFilters()
         preferences.registerChangeListener(prefsListener)
         observeRecoveryState()
         observeReadiness()
@@ -1152,19 +1030,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // of the dozen places that read the list.
             val (recordings, transcribeOnly) =
                 listed.partition { !ImportedRecording.isTranscribeOnly(it.displayName) }
+            val remembered = rememberedAppFilter.await()
             _uiState.update { state ->
-                // Drop a date selection that no longer exists in the reloaded set so the user can
-                // never get stuck on an empty, un-clearable filter. The contact query is typed text
-                // and clears with its own × button, so it stays.
-                val days = recordings.map { RecordingsRepository.dayKey(it) }.toSet()
+                // A date or an app that no longer exists is cleared by the listing's own check, off the main thread
+                // ([observeListingFilters]), so the user is never stuck on an empty, un-clearable filter. The contact query is
+                // typed text and clears with its own x button, so it stays.
                 state.copy(
                     recordings = recordings,
                     transcribeOnly = transcribeOnly,
                     isLoading = false,
                     hasLoaded = true,
-                    dateFilter = state.dateFilter?.takeIf { it in days }
+                    appFilter = if (rememberedAppFilterApplied) state.appFilter else state.appFilter ?: remembered,
                 )
             }
+            rememberedAppFilterApplied = true
             if (_uiState.value.callsView) loadCalls()
             precomputeWaveforms(recordings)
             // What each recording is called, for the library pages to title a row before this list
@@ -1319,7 +1198,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Turns every chip filter off (source, direction, date, tag, starred); the search line is left alone. */
+    /** Turns every chip filter off (source, direction, date, tag, starred, app); the search line is left alone. */
     fun clearFilters() {
         _uiState.update {
             it.copy(
@@ -1328,8 +1207,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 dateFilter = null,
                 tagFilter = null,
                 favouritesOnly = false,
+                appFilter = null,
             )
         }
+        rememberAppFilter(null)
+    }
+
+    /** Narrows the list to one origin ([com.baba.callvault.data.recordings.CallOrigin.key]) or, with null, to every origin; remembered on this phone. */
+    fun setAppFilter(key: String?) {
+        _uiState.update { it.copy(appFilter = key) }
+        rememberAppFilter(key)
+    }
+
+    /** `apply()` on an IO thread: the user's own choice, never written by a build. */
+    private fun rememberAppFilter(key: String?) {
+        viewModelScope.launch(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { preferences.setHomeAppFilter(key) } }
     }
 
     /** Selects a specific day key to filter to, or null for "all dates". */

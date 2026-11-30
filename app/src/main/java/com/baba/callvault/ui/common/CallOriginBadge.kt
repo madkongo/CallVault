@@ -23,7 +23,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingDirection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 
 /**
@@ -98,11 +101,15 @@ private fun BoxScope.BadgeShell(corner: Alignment = Alignment.BottomEnd, content
 @Composable
 private fun BoxScope.VoipAppBadge(appLabel: String) {
     val context = LocalContext.current
-    val icon = remember(appLabel) { VoipAppIcons.iconFor(context, appLabel) }
+    // Off the main thread (N2-119): the icon is looked up on IO, and the neutral glyph shows until it lands. A decoded one is reused at once.
+    val icon by produceState(initialValue = VoipAppIcons.peek(appLabel), appLabel) {
+        value = withContext(Dispatchers.IO) { VoipAppIcons.iconFor(context, appLabel) }
+    }
+    val shown = icon
     BadgeShell {
-        if (icon != null) {
+        if (shown != null) {
             Image(
-                bitmap = icon,
+                bitmap = shown,
                 contentDescription = appLabel,
                 modifier = Modifier.size(13.dp).clip(CircleShape),
             )

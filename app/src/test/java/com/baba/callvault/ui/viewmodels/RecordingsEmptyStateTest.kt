@@ -54,7 +54,7 @@ class RecordingsEmptyStateTest {
             RecordingsEmptyState.NO_SEARCH_MATCH,
             HomeUiState(contactQuery = "zzz", recordings = listOf()).let {
                 // No recordings in this state, so the library card; the wiring is proven below.
-                assertEquals(RecordingsEmptyState.LIBRARY_EMPTY, it.emptyState)
+                assertEquals(RecordingsEmptyState.LIBRARY_EMPTY, listingOf(it).emptyState)
                 of(total = 3, listed = 0, search = it.contactQuery.isNotBlank(), filters = it.hasActiveFilters)
             }
         )

@@ -440,7 +440,7 @@ private fun LazyListScope.waitingRows(
         val item = byName[displayName]
         LibraryNameRow(
             title = item?.let { RecordingLabel.of(it) } ?: RecordingLabel.forName(displayName),
-            subtitle = item?.displayDate,
+            subtitle = item?.let { com.baba.callvault.ui.common.RecordingWhen.label(androidx.compose.ui.platform.LocalContext.current, it) },
             // Always Imported, never Text only: this group IS the files still waiting on the phone,
             // so their audio is by definition there — that is what there is to transcribe.
             badge = TranscriptAudio.RowBadge.Imported,
@@ -509,8 +509,8 @@ private fun LazyListScope.transcriptRows(
             subtitle = failureCauseLabelOf(entry)?.let { cause ->
                 // The one argument a cause may take is the place in Settings to act (the http OK); the others ignore it.
                 val place = com.baba.callvault.ui.common.HttpOkPlace.path(androidx.compose.ui.platform.LocalContext.current::getString)
-                listOfNotNull(libraryRowSubtitle(item, labels[entry.displayName]), stringResource(cause, place)).joinToString(" · ")
-            } ?: libraryRowSubtitle(item, labels[entry.displayName]),
+                listOfNotNull(libraryRowSubtitle(androidx.compose.ui.platform.LocalContext.current, item, labels[entry.displayName]), stringResource(cause, place)).joinToString(" · ")
+            } ?: libraryRowSubtitle(androidx.compose.ui.platform.LocalContext.current, item, labels[entry.displayName]),
             // A missing row is the audio being gone, which is what the badge says first: it changes
             // what the row can do. Where the audio IS there, "imported" is read from the NAME rather
             // than from the row, because saying nothing would make an import read as a call whose

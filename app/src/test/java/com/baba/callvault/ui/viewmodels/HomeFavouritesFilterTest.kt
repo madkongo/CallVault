@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The starred facet of [HomeViewModel.HomeUiState.filteredRecordings].
+ * The starred facet of [HomeListing.rows].
  *
  * Robolectric only because [RecordingItem] carries a [Uri]; the filter itself is a pure function of
  * state, which is the whole reason the starred set is held in the state rather than queried.
@@ -35,14 +35,14 @@ class HomeFavouritesFilterTest {
     fun `shows every recording when the starred filter is off`() {
         val state = stateWith(favouritesOnly = false, favourites = setOf("b.m4a"))
 
-        assertEquals(listOf("a.m4a", "b.m4a", "c.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("a.m4a", "b.m4a", "c.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
     fun `shows only starred recordings when the filter is on`() {
         val state = stateWith(favouritesOnly = true, favourites = setOf("a.m4a", "c.m4a"))
 
-        assertEquals(listOf("a.m4a", "c.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("a.m4a", "c.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
@@ -56,7 +56,7 @@ class HomeFavouritesFilterTest {
             tagsByRecording = mapOf("b.m4a" to setOf("work"), "c.m4a" to setOf("work"))
         )
 
-        assertEquals(listOf("b.m4a"), state.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("b.m4a"), listingOf(state).rows.map { it.displayName })
     }
 
     @Test
@@ -65,7 +65,7 @@ class HomeFavouritesFilterTest {
         // by clearing the filter when the last star goes, which is tested where that logic lives.
         val state = stateWith(favouritesOnly = true, favourites = emptySet())
 
-        assertEquals(emptyList<String>(), state.filteredRecordings.map { it.displayName })
+        assertEquals(emptyList<String>(), listingOf(state).rows.map { it.displayName })
     }
 
     private fun stateWith(

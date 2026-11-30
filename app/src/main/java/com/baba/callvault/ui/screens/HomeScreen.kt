@@ -273,6 +273,8 @@ import com.baba.callvault.ui.common.LibrarySelectionStateSaver
 import com.baba.callvault.ui.navigation.HomeSection
 import com.baba.callvault.ui.navigation.LibrarySelection
 import com.baba.callvault.ui.theme.LocalCvBrand
+import com.baba.callvault.ui.viewmodels.AppFilterOption
+import com.baba.callvault.ui.viewmodels.HomeListing
 import com.baba.callvault.ui.viewmodels.HomeViewModel
 import com.baba.callvault.ui.viewmodels.HomeViewModel.DirectionFilter
 import com.baba.callvault.ui.viewmodels.HomeViewModel.RecordingSort
@@ -355,6 +357,8 @@ fun HomeScreen(
     val preferences = remember(context) { AppPreferences(context) }
     var communityTucked by rememberSaveable { mutableStateOf(preferences.isCommunityTucked()) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The list, its empty card, the filter options and the "All calls" rows: built off the main thread, read here as plain values (N2-126).
+    val listing by viewModel.listing.collectAsStateWithLifecycle()
 
     /**
      * Every file the app can resolve a name to, including the transcribe-only imports the recordings
@@ -413,7 +417,7 @@ fun HomeScreen(
 
     // Transcript state for the rows currently listed — scoped to those names rather than the whole
     // table, because Home lists years of calls and only a handful of icons are ever on screen.
-    val listedNames = uiState.filteredRecordings.map { it.displayName }
+    val listedNames = listing.rows.map { it.displayName }
     val transcriptStatuses by remember(listedNames) {
         TranscriptRepository.statusesFor(context, listedNames)
     }.collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -489,7 +493,7 @@ fun HomeScreen(
     // fresh composition starts from the current key, so only a real change scrolls.
     val listingKey = listOf(
         uiState.contactQuery, uiState.sourceFilter, uiState.directionFilter, uiState.dateFilter,
-        uiState.tagFilter, uiState.favouritesOnly, uiState.sortOrder,
+        uiState.tagFilter, uiState.favouritesOnly, uiState.sortOrder, uiState.appFilter,
     )
     val lastListingKey = remember { mutableStateOf(listingKey) }
     LaunchedEffect(listingKey) {
@@ -1575,7 +1579,7 @@ fun HomeScreen(
         val recordingRow: @Composable (RecordingItem, String?) -> Unit = { item, originLabel ->
             RecordingRow(
                 originLabel = originLabel,
-                searchReason = uiState.searchReasons[item.displayName],
+                searchReason = listing.reasons[item.displayName],
                 item = item,
                 playback = playback,
                 deleting = item.uri in uiState.deletingUris,
@@ -1687,7 +1691,7 @@ fun HomeScreen(
                 query = uiState.contactQuery,
                 onQueryChange = { viewModel.setContactQuery(it) },
                 placeholder = stringResource(R.string.home_search_contacts_hint),
-                suggestions = uiState.contactSuggestions,
+                suggestions = listing.suggestions,
             )
             CallsViewSwitch(callsView = uiState.callsView, onChange = { viewModel.setCallsView(it) })
         }
@@ -1712,11 +1716,11 @@ fun HomeScreen(
                 // app rather than about this list, the notifications that raise them now route to the
                 // hub, and drawing them in both places would make each of them two things to dismiss.
 
-                val recordings = uiState.filteredRecordings
+                val recordings = listing.rows
 
                 if (uiState.callsView) {
                     item { CallFilterChips(selected = uiState.callFilter, onSelect = { viewModel.setCallFilter(it) }) }
-                    val entries = uiState.callHistory
+                    val entries = listing.callHistory.orEmpty()
                     if (entries.isEmpty()) {
                         if (uiState.callsLoaded) item { EmptyCalls(hasPermission = PermissionChecks.hasCallLogPermission(context)) }
                     } else {
@@ -1761,9 +1765,12 @@ fun HomeScreen(
                             sourceFilter = uiState.sourceFilter,
                             directionFilter = uiState.directionFilter,
                             dateFilter = uiState.dateFilter,
-                            availableDates = uiState.availableDates,
+                            availableDates = listing.dates,
                             tagFilter = uiState.tagFilter,
-                            availableTags = uiState.availableTags,
+                            availableTags = listing.tags,
+                            appFilter = uiState.appFilter,
+                            appOptions = listing.appFilters,
+                            onAppFilterChange = { viewModel.setAppFilter(it) },
                             onTagFilterChange = { viewModel.setTagFilter(it) },
                             favouritesOnly = uiState.favouritesOnly,
                             hasFavourites = uiState.favourites.isNotEmpty(),
@@ -1781,8 +1788,9 @@ fun HomeScreen(
                     // Only once the list has actually been read. Before that the list is *unknown*, and
                     // announcing "no recordings yet" to someone with sixty of them — for the half second
                     // it takes to read the folder — is simply wrong.
-                    if (uiState.hasLoaded) item {
-                        when (uiState.emptyState) {
+                    if (listing.basis == HomeListing.Basis.Loaded) item {
+                        when (listing.emptyState) {
+                            RecordingsEmptyState.FINDING -> FindingRecordingsCard()
                             RecordingsEmptyState.NO_SEARCH_MATCH -> NoMatchesCard(
                                 title = stringResource(R.string.home_search_empty_title, uiState.contactQuery.trim()),
                                 hint = stringResource(R.string.home_search_empty_hint),
@@ -2043,7 +2051,7 @@ fun HomeScreen(
         val headerSubtitle = row?.let { r ->
             listOfNotNull(
                 r.number?.takeIf { it.isNotBlank() && r.contactName != null },
-                r.displayDate,
+                com.baba.callvault.ui.common.RecordingWhen.label(context, r),
             ).joinToString(" · ").ifBlank { null }
         }
 
@@ -2084,7 +2092,7 @@ fun HomeScreen(
             val (before, after) = TranscriptNeighbours.around(readingOrder, displayName)
             fun describe(name: String?): TranscriptNeighbour? = name?.let { n ->
                 val r = libraryRecordings.firstOrNull { it.displayName == n }
-                TranscriptNeighbour(n, RecordingLabel.of(r) ?: RecordingLabel.forName(n), r?.displayDate)
+                TranscriptNeighbour(n, RecordingLabel.of(r) ?: RecordingLabel.forName(n), r?.let { com.baba.callvault.ui.common.RecordingWhen.label(context, it) })
             }
             describe(before) to describe(after)
         }
@@ -3223,6 +3231,9 @@ private fun RecordingFilterBar(
     availableDates: List<String>,
     tagFilter: String?,
     availableTags: List<String>,
+    appFilter: String?,
+    appOptions: List<AppFilterOption>,
+    onAppFilterChange: (String?) -> Unit,
     onTagFilterChange: (String?) -> Unit,
     favouritesOnly: Boolean,
     hasFavourites: Boolean,
@@ -3319,6 +3330,17 @@ private fun RecordingFilterBar(
                 options = tagOptions,
                 selected = tagFilter,
                 onSelected = onTagFilterChange
+            )
+        }
+        // Only once at least two kinds of call are present: with one kind the chip could only ever do nothing (G11 §3.4, #428 part 4).
+        if (appOptions.size > 1 || appFilter != null) {
+            val appChoices = appFilterChoices(appOptions, appFilter)
+            FilterChip(
+                text = stringResource(R.string.home_filter_app_chip, appChoices.valueLabel),
+                active = appFilter != null,
+                options = appChoices.options.map { FilterOption(it.key, it.label) },
+                selected = appFilter,
+                onSelected = onAppFilterChange
             )
         }
         FilterChip(
@@ -4161,8 +4183,7 @@ private fun RecordingRow(
     }
     val phoneLabel = stringResource(R.string.home_call_origin_phone)
     val appLabel = RecordingCardLogic.appLabel(
-        voipApp = item.voipApp,
-        isCarrierCall = item.voipApp == null && RecordingsRepository.isCarrierCall(item.displayName),
+        origin = com.baba.callvault.data.recordings.CallOrigin.of(item),
         phoneLabel = phoneLabel,
         fallback = originLabel
     )

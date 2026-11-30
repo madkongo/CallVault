@@ -551,6 +551,10 @@ class AppPreferences(context: Context) {
         // BabApps item 133: the section the app opens on (a HomeSection key). Absent means the hub.
         START_PAGE("start_page"),
 
+        // G11-B (#428 part 4): the Home "filter by app" choice, a CallOrigin key. Device-only, deliberately NOT in EXPORTABLE_KEYS:
+        // it names apps installed on THIS phone. Absent means every origin.
+        HOME_APP_FILTER("home_app_filter"),
+
         // The language chosen in Settings > Language as a BCP-47 tag, mirrored here because below Android 13
         // AppCompat knows it only after an activity has loaded it (review C143). Absent = follow the phone.
         // Device-only (not in EXPORTABLE_KEYS): the system, not this copy, is the truth on Android 13+.
@@ -2048,6 +2052,13 @@ class AppPreferences(context: Context) {
     /** Mirrors the chosen app language; an empty tag clears it ("follow system"). */
     fun setAppLanguageTag(tag: String) =
         if (tag.isEmpty()) prefs.edit().remove(Key.APP_LANGUAGE_TAG.id).apply() else setString(Key.APP_LANGUAGE_TAG, tag)
+
+    /** The remembered Home app filter ([com.baba.callvault.data.recordings.CallOrigin.key]), or null for every origin. */
+    fun getHomeAppFilter(): String? = getString(Key.HOME_APP_FILTER)?.takeIf { it.isNotEmpty() }
+
+    /** Remembers the Home app filter; null clears it. */
+    fun setHomeAppFilter(key: String?) =
+        if (key == null) prefs.edit().remove(Key.HOME_APP_FILTER.id).apply() else setString(Key.HOME_APP_FILTER, key)
 
     /** Sets the page the app opens on. */
     fun setStartPage(section: HomeSection) = setString(Key.START_PAGE, section.key)

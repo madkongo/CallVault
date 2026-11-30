@@ -47,27 +47,50 @@ object CallHistory {
         startOf: (R) -> Long?,
         isPhoneCall: (R) -> Boolean,
     ): List<Entry> {
-        val unmatched = recordings.filter { isPhoneCall(it) && startOf(it) != null }.toMutableList()
+        // The phone-call recordings by start time. Each start holds the recordings' list positions in list order, so the nearest
+        // match, and the earlier-listed one of two equally near, is the one the old linear scan picked (G11 §3.1: O((C + N) log N)).
+        val remaining = java.util.TreeMap<Long, java.util.ArrayDeque<Int>>()
+        recordings.forEachIndexed { i, r ->
+            val start = startOf(r)
+            if (start != null && isPhoneCall(r)) remaining.getOrPut(start) { java.util.ArrayDeque() }.addLast(i)
+        }
+        val matchedIndexes = HashSet<Int>()
         val entries = ArrayList<Entry>(calls.size + recordings.size)
         // Newest call first; each recording can stand for one call only.
         for (call in calls.sortedByDescending { it.startedAt }) {
             val answered = call.kind == CallKind.INCOMING || call.kind == CallKind.OUTGOING
-            val match = if (!answered) null else unmatched
-                .map { it to kotlin.math.abs(startOf(it)!! - call.startedAt) }
-                .filter { it.second <= PhoneCallMatch.TOLERANCE_MS }
-                .minByOrNull { it.second }?.first
+            val match = if (!answered) null else nearest(remaining, call.startedAt)
             if (match != null) {
-                unmatched.remove(match)
-                entries += Entry.Recorded(match, startOf(match)!!, call)
+                matchedIndexes += match
+                entries += Entry.Recorded(recordings[match], startOf(recordings[match])!!, call)
             } else {
                 entries += Entry.NotRecorded(call)
             }
         }
-        val matched = entries.filterIsInstance<Entry.Recorded<*>>().map { it.recording }.toSet()
-        recordings.filter { it !in matched }.forEach { rec ->
-            entries += Entry.Recorded(rec, startOf(rec) ?: 0L, null)
+        recordings.forEachIndexed { i, rec ->
+            if (i !in matchedIndexes) entries += Entry.Recorded(rec, startOf(rec) ?: 0L, null)
         }
         return entries.sortedByDescending { it.at }
+    }
+
+    /** Takes out and returns the list position of the recording nearest [at] within [PhoneCallMatch.TOLERANCE_MS], or null. */
+    private fun nearest(remaining: java.util.TreeMap<Long, java.util.ArrayDeque<Int>>, at: Long): Int? {
+        val below = remaining.floorEntry(at)
+        val above = remaining.ceilingEntry(at)
+        val belowGap = below?.let { at - it.key }
+        val aboveGap = above?.let { it.key - at }
+        val pick = when {
+            below == null && above == null -> null
+            below == null -> above
+            above == null -> below
+            belowGap!! < aboveGap!! -> below
+            aboveGap < belowGap -> above
+            else -> if (below.value.peekFirst() <= above.value.peekFirst()) below else above
+        } ?: return null
+        if (kotlin.math.abs(pick.key - at) > PhoneCallMatch.TOLERANCE_MS) return null
+        val index = pick.value.pollFirst()
+        if (pick.value.isEmpty()) remaining.remove(pick.key)
+        return index
     }
 
     /** Applies a filter chip. */
