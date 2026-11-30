@@ -388,6 +388,8 @@ object AppLogger {
             // another process, and holding the logger's lock across it would stall every thread trying
             // to log while we wait on a process that may be wedged.
             val daemonEntries = drainDaemonDiagnostics()
+            // The app-call list's counts for the settings block (#442): read here, where a suspending read is allowed; never throws.
+            val appList = com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.ui.screens.VoipAppList.countsForReport(context) }.getOrNull()
 
             // Snapshot the live log under the writer's lock so the copy is consistent. Taken before the battery
             // read, which counts recorder launches in it.
@@ -399,7 +401,7 @@ object AppLogger {
 
             report.outputStream().use { out ->
                 val writer = PrintWriter(OutputStreamWriter(out, Charsets.UTF_8))
-                writeReportHeader(writer, context)
+                writeReportHeader(writer, context, appList)
                 if (daemonEntries.isEmpty()) {
                     writer.println("Recorder host lines: none (see the note at the end of this file)")
                 } else {
@@ -417,6 +419,9 @@ object AppLogger {
                 // First of the always-on log sections (G12-A1, design §2.1): every call's decision and outcome, in event order (the file's
                 // reader sorts by each line's epoch time, round 2 L5).
                 writeDecisionsSection(writer, context)
+                // The settings history and the clock evidence the gap sweep judged by (G12-A2, design §3.2): always on, and they outlive the decisions file.
+                recleanForReport(com.baba.callvault.system.diagnostics.ReportSettingsHistory.lines(context).joinToString("\n")).let { writer.println(it) }
+                writer.println()
 
                 // The setup journal goes FIRST and unconditionally. It is the only part of this report
                 // that exists on a phone where logging was never switched on — which is every phone
@@ -591,7 +596,7 @@ object AppLogger {
     }.getOrDefault(emptyList())
 
     /** Writes the common report metadata header (app/device/runtime info) to [writer]. */
-    private fun writeReportHeader(writer: PrintWriter, context: Context) {
+    private fun writeReportHeader(writer: PrintWriter, context: Context, appList: com.baba.callvault.system.diagnostics.ReportSettingsBlock.AppListCounts?) {
         writer.println("=== CallVault AppLogger Export ===")
         writer.println("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())}")
         writer.println("App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
@@ -615,7 +620,7 @@ object AppLogger {
         // Before any always-on section is read (and so flushed): what was still queued at export (G12-A1, review R2-M5).
         writer.println(com.baba.callvault.system.diagnostics.AlwaysOnWriter.headerLine())
         writer.println(com.baba.callvault.system.diagnostics.AlwaysOnFile.sizesLine(context))
-        writeConfiguration(writer, context)
+        writeConfiguration(writer, context, appList)
     }
 
     /**
@@ -633,7 +638,7 @@ object AppLogger {
      * wireless debugging, and under Shizuku neither of those exists and what matters is whether
      * Shizuku is installed, running and permitted.
      */
-    private fun writeConfiguration(writer: PrintWriter, context: Context) {
+    private fun writeConfiguration(writer: PrintWriter, context: Context, appList: com.baba.callvault.system.diagnostics.ReportSettingsBlock.AppListCounts?) {
         val p = runCatching { AppPreferences(context) }.getOrNull()
         if (p == null) {
             writer.println("Configuration: unavailable")
@@ -669,6 +674,12 @@ object AppLogger {
         writer.println("Ignore cross-country in/out: " +
             "${p.yesNo { isIgnoreCrossCountryIncomingEnabled() }}/${p.yesNo { isIgnoreCrossCountryOutgoingEnabled() }}")
         writer.println("Storage target: ${runCatching { p.getStorageTarget().name }.getOrDefault("?")}")
+        // The settings that skip, discard or delete calls (G12-A2, N2-091, #442): switches, words and counts, never a name or a path.
+        com.baba.callvault.system.diagnostics.ReportSettingsBlock.lines(
+            p, context.packageName, appList,
+            runCatching { com.baba.callvault.data.voip.IdentityReadability.streak(context) }.getOrNull(),
+            wdPlan = { AdbShell.wirelessDebuggingPlan(context).name },
+        ).forEach { writer.println(it) }
 
         writer.println("--- Phone power ---")
         // A phone that pauses the app mid-call loses calls on the handoff path (Honor, 2026-11-05).
