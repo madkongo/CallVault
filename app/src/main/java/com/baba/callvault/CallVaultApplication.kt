@@ -12,9 +12,11 @@ package com.baba.callvault
 
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import android.app.Application
@@ -190,8 +192,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // G09-A: a stored setting of the wrong type is named (typed lines), an unambiguous one is written back once, and a lift the
         // review owed is finished. Off the main thread; each step on its own so one failing never skips the other.
         ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // A failure is named by its class in the always-on log: a silent failure would repeat at every start with no trace.
             com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.settings.StoredSettingsStart.run(applicationContext) }
-            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.settings.FreezeLift.finishIfOwed(applicationContext) }
+                .onFailure { CallEndLog.record(applicationContext, SafeLine.of(LibraryLines.SETTINGS_CHECK_FAILED, Arg.cls(it))) }
+            // FreezeLift.finishIfOwed logs its own failures (one call, or the whole lift) and never throws.
+            com.baba.callvault.data.settings.FreezeLift.finishIfOwed(applicationContext)
         }
 
         // Two maintainer test switches were removed (BabApps item 126): clear what a phone stored for them.

@@ -11,6 +11,7 @@ import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.SupersededOriginals
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
@@ -45,22 +46,59 @@ object FreezeLift {
             CallEndLog.record(context, SafeLine.of(LibraryLines.FREEZE_LIFT_CATALOG_UNREAD))
             return null
         }
+        return try {
+            lift(context, prefs, entries, since)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            CallEndLog.record(context, SafeLine.of(LibraryLines.FREEZE_LIFT_FAILED, Arg.cls(e)))
+            null
+        }
+    }
+
+    /** Seam for tests: what the lift does with the entries once the catalog was read. */
+    internal suspend fun lift(
+        context: Context,
+        prefs: AppPreferences,
+        entries: List<RecordingEntry>,
+        since: Long,
+        handOff: (Context, String, Uri, String) -> Unit = AfterCallDecision::runHeldHandOffs,
+        afterHandOffs: suspend (Context) -> Unit = ::rescheduleAfterHandOffs,
+    ): Int? {
         val held = AfterCallDecisions.pendingNames(context)
         var handedOn = 0
+        var failed = 0
         for (entry in entries) {
             val local = entry.localUri ?: continue
             if (entry.lastModified < since || entry.displayName in held) continue
             val mime = if (entry.displayName.endsWith(".m4a", ignoreCase = true)) "audio/mp4" else "audio/ogg"
-            AfterCallDecision.runHeldHandOffs(context, entry.displayName, Uri.parse(local), mime)
-            handedOn++
+            // One call that throws never costs the others their hand-off; it is named by class only and left for the next start.
+            try {
+                handOff(context, entry.displayName, Uri.parse(local), mime)
+                handedOn++
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                failed++
+                CallEndLog.record(context, SafeLine.of(LibraryLines.FREEZE_LIFT_ENTRY_FAILED, Arg.cls(e)))
+            }
         }
+        if (failed > 0) {
+            // Not done: the window stays, so the next start runs the (idempotent) lift again for the calls that did not go.
+            CallEndLog.record(context, SafeLine.of(LibraryLines.FREEZE_LIFT_INCOMPLETE, Arg.count(failed), Arg.count(handedOn)))
+            return null
+        }
+        afterHandOffs(context)
+        prefs.writeFreezeWindow(DistributionFreeze.clearedWindow())
+        CallEndLog.record(context, SafeLine.of(LibraryLines.FREEZE_LIFT_DONE, Arg.count(handedOn)))
+        return handedOn
+    }
+
+    private suspend fun rescheduleAfterHandOffs(context: Context) {
         runCatchingSuspend { SyncScheduler.apply(context) }
         val now = System.currentTimeMillis()
         AfterCallDecisions.all(context).forEach {
             AfterCallWork.scheduleUnansweredCheck(context, it.displayName, AfterCallPolicy.remainingUnansweredDelayMs(it.askedAt, now), replace = true)
         }
-        prefs.writeFreezeWindow(DistributionFreeze.clearedWindow())
-        CallEndLog.record(context, SafeLine.of(LibraryLines.FREEZE_LIFT_DONE, Arg.count(handedOn)))
-        return handedOn
     }
 }
