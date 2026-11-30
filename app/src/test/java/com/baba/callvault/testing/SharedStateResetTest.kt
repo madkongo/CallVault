@@ -119,4 +119,26 @@ class SharedStateResetTest {
         app.getSharedPreferences("cv_error_notice", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         assertEquals(null, com.baba.callvault.services.recording.ErrorNoticeRuns.current(app, com.baba.callvault.services.recording.NoticeRoute.PHONE))
     }
+
+    @Test
+    fun `resetAll forgets the maker-screen verdict and lets the probe and tip lines be said again (G08-C)`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        SharedStateReset.resetAll()
+        assertEquals(null, com.baba.callvault.system.phone.MakerBackgroundScreens.resolve(app))
+        val info = android.content.pm.ActivityInfo().apply {
+            val id = com.baba.callvault.system.phone.MakerBackgroundScreens.Id.entries[0]
+            packageName = id.packageName
+            name = id.className
+            exported = true
+            enabled = true
+            nonLocalizedLabel = "Autostart"
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = id.packageName }
+        }
+        org.robolectric.Shadows.shadowOf(app.packageManager).addOrUpdateActivity(info)
+        assertEquals("the verdict is per process", null, com.baba.callvault.system.phone.MakerBackgroundScreens.resolve(app))
+
+        SharedStateReset.resetAll()
+
+        assertEquals("Autostart", com.baba.callvault.system.phone.MakerBackgroundScreens.resolve(app)?.label?.toString())
+    }
 }

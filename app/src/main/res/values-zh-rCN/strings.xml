@@ -270,7 +270,6 @@
     <string name="permission_adb_setup">授权</string>
     <string name="permission_battery_description">需要此权限允许应用自启动、常驻后台，从而避免因系统优化设置导致录音失败。</string>
     <string name="permission_battery_label">电池优化策略</string>
-    <string name="permission_battery_oem_hint">电池优化豁免已设置。现在在此应用信息页面，点按“电池”，然后选择“允许后台活动”（无限制）——这是录音在后台保持运行所必需的（适用于 OnePlus/OxygenOS）。</string>
     <string name="permission_call_log_description">需要此权限才能获取到真实的通话号码，从而将录音保存到正确的文件名。</string>
     <string name="permission_call_log_label">允许读取通话记录</string>
     <string name="permission_contacts_description">联系人权限用于读取联系人列表从而过滤您设置的自动录音规则。</string>
@@ -983,18 +982,6 @@
     <string name="offline_failed_recording">目前正在录制通话。开启此项会重启 Android 的调试服务，并会中断通话。请在通话结束后再试。</string>
     <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束。之后 CallVault 会自动将其关闭。其他所有内容均已关闭。</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">已设置电池豁免。在此应用信息页打开“省电策略”，选择“无限制”。同时为 CallVault 开启“自启动”（安全中心 › 权限 › 自启动），使其能在后台启动。更多信息：dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">已设置电池豁免。在此应用信息页点按“电池”，选择“不受限制”。同时请将 CallVault 从“休眠应用”和“深度休眠应用”中移除（设置 › 电池 › 后台使用限制）。更多信息：dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">已设置电池豁免。打开 设置 › 应用 › 应用启动管理，找到 CallVault，切换为“手动管理”，并允许自启动、关联启动和后台活动。操作期间请勿打开开发者选项。更多信息：dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">已设置电池豁免。在此应用信息页点按“电池”，选择“允许后台活动”（或“无限制”）。同时在“自启动”和“后台高耗电”中允许 CallVault。更多信息：dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">已设置电池豁免。在此应用信息页点按“耗电管理”，选择“允许后台活动”，然后再开启“允许自动启动”。更多信息：dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">已设置电池豁免。在此应用信息页打开电池设置，选择“不受限制”或“允许后台活动”。如果手机有“自启动”或“休眠应用”，也请在那里允许 CallVault。更多信息：dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">正在录制这通电话</string>

@@ -271,7 +271,6 @@
     <string name="permission_adb_setup">Autorizza</string>
     <string name="permission_battery_description">Mantiene l’app attiva quando necessario e permette di superare eventuali limitazioni di avvio in background.</string>
     <string name="permission_battery_label">Ottimizzazione batteria</string>
-    <string name="permission_battery_oem_hint">Esenzione batteria impostata. Ora, in questa pagina Informazioni app, tocchi \"Batteria\", poi scelga \"Consenti attività in background\" (Senza restrizioni) — necessario affinché la registrazione continui in background su OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Necessario per ricevere il numero di telefono non oscurato negli eventi di stato del telefono.</string>
     <string name="permission_call_log_label">Log chiamate</string>
     <string name="permission_contacts_description">Utilizzato per filtrare i contatti noti nelle regole di esclusione.</string>
@@ -987,18 +986,6 @@
     <string name="offline_failed_recording">È in corso la registrazione di una chiamata. Attivare questa opzione riavvia il servizio di debug di Android e la interromperebbe. Riprova dopo la chiamata.</string>
     <string name="offline_left_open_recording">È in corso la registrazione di una chiamata, quindi la connessione senza Wi-Fi resta aperta fino al termine della chiamata. Poi CallVault la chiude da solo. Tutto il resto è disattivato.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Esenzione batteria impostata. In questa pagina info app apri “Risparmio batteria” e scegli “Nessuna restrizione”. Attiva anche “Avvio automatico” per CallVault (app Sicurezza › Autorizzazioni › Avvio automatico) così può partire in background. Altro: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Esenzione batteria impostata. In questa pagina info app tocca “Batteria” e scegli “Senza restrizioni”. Rimuovi anche CallVault da “App in stop” e “App in stop profondo” (Impostazioni › Batteria › Limiti di utilizzo in background). Altro: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Esenzione batteria impostata. Apri Impostazioni › App › Avvio app, trova CallVault, impostalo su “Gestisci manualmente” e consenti avvio automatico, avvio secondario ed esecuzione in background. Non aprire le Opzioni sviluppatore mentre lo fai. Altro: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Esenzione batteria impostata. In questa pagina info app tocca “Batteria” e scegli “Consenti attività in background” (o “Nessuna restrizione”). Consenti CallVault anche in “Avvio automatico” e “Alto consumo in background”. Altro: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Esenzione batteria impostata. In questa pagina info app tocca “Utilizzo batteria” e scegli “Consenti attività in background”, poi attiva anche “Consenti avvio automatico”. Altro: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Esenzione batteria impostata. In questa pagina info app apri l’impostazione della batteria e scegli “Senza restrizioni” o “Consenti attività in background”. Se il telefono ha “Avvio automatico” o “App in stop”, consenti CallVault anche lì. Altro: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Questa chiamata è in registrazione</string>

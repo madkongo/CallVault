@@ -271,7 +271,6 @@
     <string name="permission_adb_setup">Engedélyezés</string>
     <string name="permission_battery_description">Aktív állapotban tartja az alkalmazást és lehetővé teszi az esetleges háttérindítási korlátozások megkerülését.</string>
     <string name="permission_battery_label">Akkumulátor optimalizáció</string>
-    <string name="permission_battery_oem_hint">Az akkumulátor-kivétel beállítva. Most ezen az Alkalmazásadatok oldalon koppintson az „Akkumulátor” elemre, majd válassza a „Háttértevékenység engedélyezése” (Korlátlan) lehetőséget — erre azért van szükség, hogy a rögzítés a háttérben is működjön OnePlus/OxygenOS rendszeren.</string>
     <string name="permission_call_log_description">Szükséges ahhoz, hogy a telefonállapot-eseményeknél a teljes telefonszámot megkaphassuk.</string>
     <string name="permission_call_log_label">Híváslista</string>
     <string name="permission_contacts_description">Az ismert névjegyek szűrésére szolgál a szűrési szabályokhoz.</string>
@@ -985,18 +984,6 @@
     <string name="offline_failed_recording">Éppen hívást rögzít. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, és megszakítaná a hívást. Próbálja újra a hívás után.</string>
     <string name="offline_left_open_recording">Éppen hívást rögzít, ezért a Wi-Fi nélküli kapcsolat a hívás végéig nyitva marad. Utána a CallVault magától bezárja. Minden más ki van kapcsolva.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Akkumulátor-kivétel beállítva. Ezen az alkalmazásinfó oldalon nyisd meg az „Akkumulátorkímélő” részt, és válaszd a „Nincs korlátozás” lehetőséget. Kapcsold be az „Automatikus indítás” opciót is a CallVaulthoz (Biztonság alkalmazás › Engedélyek › Automatikus indítás), hogy a háttérben is elindulhasson. Továbbiak: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Akkumulátor-kivétel beállítva. Ezen az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, és válaszd a „Korlátlan” lehetőséget. Vedd ki a CallVaultot az „Alvó alkalmazások” és a „Mélyalvó alkalmazások” közül is (Beállítások › Akkumulátor › Háttérhasználati korlátok). Továbbiak: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Akkumulátor-kivétel beállítva. Nyisd meg a Beállítások › Alkalmazások › Alkalmazásindítás részt, keresd meg a CallVaultot, állítsd „Kézi kezelés” módra, és engedélyezd az automatikus indítást, a másodlagos indítást és a háttérben futást. Eközben ne nyisd meg a fejlesztői beállításokat. Továbbiak: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Akkumulátor-kivétel beállítva. Ezen az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, és válaszd a „Háttértevékenység engedélyezése” (vagy „Nincs korlátozás”) lehetőséget. Engedélyezd a CallVaultot az „Automatikus indítás” és a „Magas háttér-energiafogyasztás” alatt is. Továbbiak: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Akkumulátor-kivétel beállítva. Ezen az alkalmazásinfó oldalon koppints az „Akkumulátorhasználat” elemre, és válaszd a „Háttértevékenység engedélyezése” lehetőséget, majd kapcsold be az „Automatikus indítás engedélyezése” opciót is. Továbbiak: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Akkumulátor-kivétel beállítva. Ezen az alkalmazásinfó oldalon nyisd meg az akkumulátor-beállítást, és válaszd a „Korlátlan” vagy a „Háttértevékenység engedélyezése” lehetőséget. Ha a telefonodon van „Automatikus indítás” vagy „Alvó alkalmazások”, a CallVaultot ott is engedélyezd. Továbbiak: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Ez a hívás rögzítés alatt van</string>

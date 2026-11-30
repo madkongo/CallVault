@@ -14,7 +14,8 @@ import com.baba.callvault.R
 /**
  * Which battery-saver wording a phone gets (review R6). The setting that lets a background app live has a
  * different name and extra steps per maker; the OnePlus wording sent everyone else to a setting that does not exist.
- * Text only: the screen it is shown on is unchanged. Pure: the caller passes Build.MANUFACTURER (and the brand).
+ * Words only (G08-C): the brand picks which text a user reads, never whether a button or tip is offered; that is the probe in
+ * [MakerBackgroundScreens]. A phone found only by the probe reads the generic text. Pure: the caller passes Build.MANUFACTURER (and the brand).
  */
 object BatteryAdvice {
 
@@ -33,14 +34,15 @@ object BatteryAdvice {
         }
     }
 
+    /** The steps text for [maker] (G08-C): the words only; whether a screen button is offered is the probe's call ([MakerBackgroundScreens]). */
     @StringRes
-    fun hintRes(maker: Maker): Int = when (maker) {
-        Maker.ONEPLUS -> R.string.permission_battery_oem_hint
-        Maker.XIAOMI -> R.string.permission_battery_hint_xiaomi
-        Maker.SAMSUNG -> R.string.permission_battery_hint_samsung
-        Maker.HUAWEI_HONOR -> R.string.permission_battery_hint_huawei_honor
-        Maker.VIVO -> R.string.permission_battery_hint_vivo
-        Maker.OPPO_REALME -> R.string.permission_battery_hint_oppo_realme
-        Maker.OTHER -> R.string.permission_battery_hint_other
+    fun stepsRes(maker: Maker): Int = when (maker) {
+        Maker.ONEPLUS -> R.string.maker_steps_oneplus
+        Maker.XIAOMI -> R.string.maker_steps_xiaomi
+        Maker.SAMSUNG -> R.string.maker_steps_samsung
+        Maker.HUAWEI_HONOR -> R.string.maker_steps_huawei_honor
+        Maker.VIVO -> R.string.maker_steps_vivo
+        Maker.OPPO_REALME -> R.string.maker_steps_oppo_realme
+        Maker.OTHER -> R.string.maker_steps_other
     }
 }

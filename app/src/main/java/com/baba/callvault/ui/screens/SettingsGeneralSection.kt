@@ -258,6 +258,9 @@ internal fun ConnectionRows() {
     UsbDefaultConfigRow()
     PairAgainRow()
     KeepPairedToggle()
+    // G08-C (#365): the maker's background steps, always here; the Home tip can be dismissed, this row cannot go.
+    SettingsDivider()
+    MakerStepsRow()
 }
 
 /** A branded, collapsible section: a tappable [CvSectionHeader] (with a rotating chevron) above a

@@ -271,7 +271,6 @@
     <string name="permission_adb_setup">Autorisieren</string>
     <string name="permission_battery_description">Hält die App aktiv, wenn dies erforderlich ist, und ermöglicht es, mögliche Beschränkungen für den Hintergrundstart zu umgehen.</string>
     <string name="permission_battery_label">Akkuoptimierung</string>
-    <string name="permission_battery_oem_hint">Akku-Ausnahme festgelegt. Tippen Sie nun auf dieser App-Info-Seite auf „Akku“ und wählen Sie dann „Hintergrundaktivität zulassen“ (Uneingeschränkt) — erforderlich, damit die Aufnahme auf OnePlus/OxygenOS im Hintergrund weiterläuft.</string>
     <string name="permission_call_log_description">Erforderlich, damit wir die ungeschwärzte Telefonnummer bei Telefonstatusereignissen abrufen dürfen.</string>
     <string name="permission_call_log_label">Anrufverlauf</string>
     <string name="permission_contacts_description">Wird zum Filtern bekannter Kontakte für Ignorierregeln verwendet.</string>
@@ -985,18 +984,6 @@
     <string name="offline_failed_recording">Gerade wird ein Anruf aufgezeichnet. Das Einschalten startet den Debugging-Dienst von Android neu und würde den Anruf beenden. Versuchen Sie es nach dem Anruf erneut.</string>
     <string name="offline_left_open_recording">Gerade wird ein Anruf aufgezeichnet. Die Verbindung ohne WLAN bleibt deshalb offen, bis der Anruf beendet ist. Danach schließt CallVault sie selbstständig. Alles andere ist ausgeschaltet.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Akku-Ausnahme gesetzt. Öffnen Sie auf dieser App-Info-Seite „Energiesparmodus“ und wählen Sie „Keine Einschränkungen“. Aktivieren Sie außerdem „Autostart“ für CallVault (App „Sicherheit“ › Berechtigungen › Autostart), damit es im Hintergrund starten kann. Mehr: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Akku-Ausnahme gesetzt. Tippen Sie auf dieser App-Info-Seite auf „Akku“ und wählen Sie „Uneingeschränkt“. Entfernen Sie CallVault außerdem aus „Ruhende Apps“ und „Tief ruhende Apps“ (Einstellungen › Akku › Hintergrundnutzungsgrenzen). Mehr: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Akku-Ausnahme gesetzt. Öffnen Sie Einstellungen › Apps › App-Start, suchen Sie CallVault, stellen Sie es auf „Manuell verwalten“ und erlauben Sie Autostart, Sekundärstart und Ausführung im Hintergrund. Öffnen Sie dabei nicht die Entwickleroptionen. Mehr: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Akku-Ausnahme gesetzt. Tippen Sie auf dieser App-Info-Seite auf „Akku“ und wählen Sie „Hintergrundaktivität zulassen“ (oder „Keine Einschränkung“). Erlauben Sie CallVault außerdem unter „Autostart“ und „Hoher Hintergrund-Stromverbrauch“. Mehr: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Akku-Ausnahme gesetzt. Tippen Sie auf dieser App-Info-Seite auf „Akkunutzung“ und wählen Sie „Hintergrundaktivität zulassen“. Aktivieren Sie außerdem „Automatischen Start zulassen“. Mehr: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Akku-Ausnahme gesetzt. Öffnen Sie auf dieser App-Info-Seite die Akku-Einstellung und wählen Sie „Uneingeschränkt“ oder „Hintergrundaktivität zulassen“. Hat Ihr Telefon „Autostart“ oder „Ruhende Apps“, erlauben Sie CallVault auch dort. Mehr: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Dieser Anruf wird aufgenommen</string>

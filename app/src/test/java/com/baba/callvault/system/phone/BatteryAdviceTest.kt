@@ -23,8 +23,15 @@ class BatteryAdviceTest {
             "Google" to Maker.OTHER,
         )
         cases.forEach { (m, expected) -> assertEquals(m, expected, BatteryAdvice.makerOf(m)) }
-        assertNotEquals(R.string.permission_battery_oem_hint, BatteryAdvice.hintRes(Maker.XIAOMI))
-        assertNotEquals(R.string.permission_battery_oem_hint, BatteryAdvice.hintRes(Maker.OTHER))
+        assertNotEquals(R.string.maker_steps_oneplus, BatteryAdvice.stepsRes(Maker.XIAOMI))
+        assertNotEquals(R.string.maker_steps_oneplus, BatteryAdvice.stepsRes(Maker.OTHER))
+    }
+
+    @Test
+    fun `every maker has its own text and a phone found only by the probe reads the generic one`() {
+        val all = Maker.entries.map { BatteryAdvice.stepsRes(it) }
+        assertEquals(Maker.entries.size, all.toSet().size)
+        assertEquals(R.string.maker_steps_other, BatteryAdvice.stepsRes(BatteryAdvice.makerOf("Unlisted Maker")))
     }
 
     @Test

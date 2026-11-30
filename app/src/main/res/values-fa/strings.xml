@@ -364,7 +364,6 @@
     <string name="permission_adb_setup">اجازه دادن</string>
     <string name="permission_battery_description">برنامه را در مواقع لازم زنده نگه می‌دارد و اجازه می‌دهد محدودیت‌های احتمالی اجرای پس‌زمینه دور زده شود. در برخی گوشی‌ها (مثلاً OnePlus/OxygenOS) حالت باتری این برنامه را نیز روی \"اجازه فعالیت در پس‌زمینه\" بگذارید.</string>
     <string name="permission_battery_label">بهینه‌سازی باتری</string>
-    <string name="permission_battery_oem_hint">معافیت باتری تنظیم شد. اکنون در همین صفحه اطلاعات برنامه، روی \"باتری\" بزنید، سپس \"اجازه فعالیت در پس‌زمینه\" (بدون محدودیت) را انتخاب کنید — این برای زنده ماندن ضبط در پس‌زمینه روی OnePlus/OxygenOS لازم است.</string>
     <string name="permission_call_log_description">لازم است تا در رویدادهای وضعیت تلفن، شماره تلفن بدون سانسور را دریافت کنیم.</string>
     <string name="permission_call_log_label">گزارش تماس</string>
     <string name="permission_contacts_description">برای فیلتر کردن مخاطبین شناخته‌شده در قوانین نادیده‌گرفتن استفاده می‌شود.</string>
@@ -1078,18 +1077,6 @@
     <string name="offline_failed_recording">همین الان یک تماس در حال ضبط است. روشن کردن این گزینه سرویس اشکال‌زدایی اندروید را دوباره راه‌اندازی می‌کند و تماس را قطع می‌کند. بعد از پایان تماس دوباره امتحان کنید.</string>
     <string name="offline_left_open_recording">در حال ضبط یک تماس هستیم، بنابراین اتصال بدون Wi-Fi تا پایان تماس باز می‌ماند. پس از آن CallVault خودش آن را می‌بندد. بقیه موارد خاموش شده‌اند.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، «صرفه‌جویی باتری» را باز کنید و «بدون محدودیت» را انتخاب کنید. همچنین «راه‌اندازی خودکار» را برای CallVault روشن کنید (برنامه امنیت › مجوزها › راه‌اندازی خودکار) تا بتواند در پس‌زمینه شروع شود. بیشتر: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، روی «باتری» بزنید و «بدون محدودیت» را انتخاب کنید. همچنین CallVault را از «برنامه‌های خواب» و «برنامه‌های خواب عمیق» حذف کنید (تنظیمات › باتری › محدودیت‌های استفاده در پس‌زمینه). بیشتر: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">استثنای باتری تنظیم شد. به تنظیمات › برنامه‌ها › راه‌اندازی برنامه بروید، CallVault را پیدا کنید، آن را روی «مدیریت دستی» بگذارید و راه‌اندازی خودکار، راه‌اندازی ثانویه و اجرا در پس‌زمینه را مجاز کنید. در این مدت گزینه‌های توسعه‌دهنده را باز نکنید. بیشتر: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، روی «باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» (یا «بدون محدودیت») را انتخاب کنید. CallVault را در «راه‌اندازی خودکار» و «مصرف انرژی بالا در پس‌زمینه» هم مجاز کنید. بیشتر: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، روی «مصرف باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید، سپس «مجاز کردن راه‌اندازی خودکار» را هم روشن کنید. بیشتر: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، تنظیم باتری را باز کنید و «بدون محدودیت» یا «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید. اگر گوشی شما «راه‌اندازی خودکار» یا «برنامه‌های خواب» دارد، CallVault را آنجا هم مجاز کنید. بیشتر: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">این تماس در حال ضبط است</string>

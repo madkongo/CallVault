@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-C (rf/g08-c) strings, in a group-owned file: the maker's background steps in a permanent Settings row and a Home tip (#365, N2-021). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_title">Mantieni CallVault attivo in background</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_open_app_info">Apri Informazioni app</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_open_screen">Apri %1$s</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Ora, in questa pagina Informazioni app, tocchi \"Batteria\", poi scelga \"Consenti attività in background\" (Senza restrizioni) — necessario affinché la registrazione continui in background su OnePlus/OxygenOS.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">In questa pagina info app apri “Risparmio batteria” e scegli “Nessuna restrizione”. Attiva anche “Avvio automatico” per CallVault (app Sicurezza › Autorizzazioni › Avvio automatico) così può partire in background. Altro: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_samsung">In questa pagina info app tocca “Batteria” e scegli “Senza restrizioni”. Rimuovi anche CallVault da “App in stop” e “App in stop profondo” (Impostazioni › Batteria › Limiti di utilizzo in background). Altro: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_huawei_honor">Apri Impostazioni › App › Avvio app, trova CallVault, impostalo su “Gestisci manualmente” e consenti avvio automatico, avvio secondario ed esecuzione in background. Non aprire le Opzioni sviluppatore mentre lo fai. Altro: dontkillmyapp.com/huawei</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_vivo">In questa pagina info app tocca “Batteria” e scegli “Consenti attività in background” (o “Nessuna restrizione”). Consenti CallVault anche in “Avvio automatico” e “Alto consumo in background”. Altro: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">In questa pagina info app tocca “Utilizzo batteria” e scegli “Consenti attività in background”, poi attiva anche “Consenti avvio automatico”. Altro: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_other">In questa pagina info app apri l’impostazione della batteria e scegli “Senza restrizioni” o “Consenti attività in background”. Se il telefono ha “Avvio automatico” o “App in stop”, consenti CallVault anche lì. Altro: dontkillmyapp.com</string>
+</resources>

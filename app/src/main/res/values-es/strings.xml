@@ -271,7 +271,6 @@
     <string name="permission_adb_setup">Autorizar</string>
     <string name="permission_battery_description">Mantiene la aplicación activa cuando es necesario y permite evitar posibles limitaciones de inicio en segundo plano.</string>
     <string name="permission_battery_label">Optimización de la batería</string>
-    <string name="permission_battery_oem_hint">Exención de batería establecida. Ahora, en esta página de información de la app, toque \"Batería\" y luego elija \"Permitir actividad en segundo plano\" (Sin restricciones) — necesario para que la grabación siga funcionando en segundo plano en OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Necesario para recibir el número de teléfono sin ocultar en los eventos de estado del teléfono.</string>
     <string name="permission_call_log_label">Registro de llamadas</string>
     <string name="permission_contacts_description">Se utiliza para filtrar los contactos conocidos según las reglas de ignorar.</string>
@@ -986,18 +985,6 @@
     <string name="offline_failed_recording">Se está grabando una llamada ahora mismo. Activar esto reinicia el servicio de depuración de Android y la cortaría. Inténtalo de nuevo después de la llamada.</string>
     <string name="offline_left_open_recording">Se está grabando una llamada, así que la conexión sin Wi-Fi sigue abierta hasta que termine la llamada. Después, CallVault la cierra por sí solo. Todo lo demás está desactivado.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Exención de batería aplicada. En esta página de información de la app, abre «Ahorro de batería» y elige «Sin restricciones». Activa también «Inicio automático» para CallVault (app Seguridad › Permisos › Inicio automático) para que pueda arrancar en segundo plano. Más: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Exención de batería aplicada. En esta página de información de la app, toca «Batería» y elige «Sin restricciones». Quita también CallVault de «Apps en suspensión» y «Apps en suspensión profunda» (Ajustes › Batería › Límites de uso en segundo plano). Más: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Exención de batería aplicada. Abre Ajustes › Aplicaciones › Inicio de aplicaciones, busca CallVault, cámbialo a «Administrar manualmente» y permite el inicio automático, el inicio secundario y la ejecución en segundo plano. No abras las opciones de desarrollador mientras lo haces. Más: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Exención de batería aplicada. En esta página de información de la app, toca «Batería» y elige «Permitir actividad en segundo plano» (o «Sin restricción»). Permite también CallVault en «Inicio automático» y «Alto consumo en segundo plano». Más: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Exención de batería aplicada. En esta página de información de la app, toca «Uso de batería» y elige «Permitir actividad en segundo plano»; activa también «Permitir inicio automático». Más: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Exención de batería aplicada. En esta página de información de la app, abre el ajuste de batería y elige «Sin restricciones» o «Permitir actividad en segundo plano». Si tu teléfono tiene «Inicio automático» o «Apps en suspensión», permite también ahí a CallVault. Más: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Esta llamada se está grabando</string>

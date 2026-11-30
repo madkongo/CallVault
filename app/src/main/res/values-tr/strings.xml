@@ -63,7 +63,6 @@
     <string name="permission_usb_debugging_description">Önerilir. Wi-Fi’den uzakta da kaydın çalışmasını sağlar ve CallVault’un kurulumdan sonra Kablosuz hata ayıklamayı kapatmasına izin verir. Kablo gerekmez.</string>
     <string name="permission_battery_label">Pil optimizasyonu</string>
     <string name="permission_battery_description">Uygulamayı gerektiğinde canlı tutar ve olası arka plan başlatma kısıtlamalarını aşmasına izin verir. Bazı telefonlarda (ör. OnePlus/OxygenOS) bu uygulamanın pil modunu ayrıca “Arka plan etkinliğine izin ver” olarak ayarlayın.</string>
-    <string name="permission_battery_oem_hint">Pil muafiyeti ayarlandı. Şimdi bu Uygulama bilgisi sayfasında “Pil”e dokunun, ardından “Arka plan etkinliğine izin ver”i (Kısıtlamasız) seçin — OnePlus/OxygenOS’ta kaydın arka planda hayatta kalması için gereklidir.</string>
 
     <!-- Same label as settings_recording_folder_label -->
     <string name="permission_storage_description">Kayıtların nereye kaydedileceğini seçin.</string>
@@ -1081,18 +1080,6 @@
     <string name="offline_failed_recording">Şu anda bir görüşme kaydediliyor. Bunu açmak Android hata ayıklama hizmetini yeniden başlatır ve görüşmeyi keserdi. Görüşmeden sonra tekrar deneyin.</string>
     <string name="offline_left_open_recording">Şu anda bir görüşme kaydediliyor, bu yüzden Wi-Fi dışı bağlantı görüşme bitene kadar açık kalır. Ardından CallVault bağlantıyı kendiliğinden kapatır. Diğer her şey kapatıldı.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Pil muafiyeti ayarlandı. Bu Uygulama bilgisi sayfasında “Pil tasarrufu”nu açın ve “Kısıtlama yok”u seçin. Arka planda başlayabilmesi için CallVault’ta “Otomatik başlat”ı da açın (Güvenlik uygulaması › İzinler › Otomatik başlat). Daha fazlası: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Pil muafiyeti ayarlandı. Bu Uygulama bilgisi sayfasında “Pil”e dokunun ve “Kısıtlanmamış”ı seçin. Ayrıca CallVault’u “Uyuyan uygulamalar” ve “Derin uyuyan uygulamalar”dan çıkarın (Ayarlar › Pil › Arka plan kullanım sınırları). Daha fazlası: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Pil muafiyeti ayarlandı. Ayarlar › Uygulamalar › Uygulama başlatma bölümünü açın, CallVault’u bulun, “Manuel yönet” olarak değiştirin ve Otomatik başlatma, İkincil başlatma ve Arka planda çalıştırma izinlerini verin. Bunu yaparken Geliştirici seçeneklerini açmayın. Daha fazlası: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Pil muafiyeti ayarlandı. Bu Uygulama bilgisi sayfasında “Pil”e dokunun ve “Arka plan etkinliğine izin ver”i (veya “Kısıtlama yok”u) seçin. CallVault’a ayrıca “Otomatik başlat” ve “Yüksek arka plan güç tüketimi” altında izin verin. Daha fazlası: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Pil muafiyeti ayarlandı. Bu Uygulama bilgisi sayfasında “Pil kullanımı”na dokunun ve “Arka plan etkinliğine izin ver”i seçin, ardından “Otomatik başlatmaya izin ver”i de açın. Daha fazlası: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Pil muafiyeti ayarlandı. Bu Uygulama bilgisi sayfasında pil ayarını açın ve “Kısıtlanmamış” ya da “Arka plan etkinliğine izin ver”i seçin. Telefonunuzda “Otomatik başlat” veya “Uyuyan uygulamalar” varsa CallVault’a orada da izin verin. Daha fazlası: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Bu arama kaydediliyor</string>
