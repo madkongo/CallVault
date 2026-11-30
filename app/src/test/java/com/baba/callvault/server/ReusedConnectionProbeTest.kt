@@ -72,36 +72,27 @@ class ReusedConnectionProbeTest {
     fun `a dead reused connection reconnects in the same attempt after one capped probe`() {
         val s = dead()
         assertEquals(ReusedConnectionProbe.Next.WAIT_FOR_SHELL, s.run(reused = true))
-        assertEquals(listOf("probe", "probe", "say", "reconnect"), s.order)
-        assertEquals("the pinned worst case: two capped probes plus the settle", 2 * CAP_MS + SETTLE_MS, s.now)
-        assertEquals(5_500L, s.now)
+        assertEquals(listOf("probe", "say", "reconnect"), s.order)
+        assertEquals("the pinned worst case: one capped probe plus the settle", CAP_MS + SETTLE_MS, s.now)
+        assertEquals(4_000L, s.now)
     }
 
     @Test
-    fun `a slow link that answers the second probe inside its cap is kept`() {
-        // Misses the first 1.5 s probe, answers 1.4 s into the second: fails if the second probe's cap is cut below 1.4 s.
+    fun `a link that misses the one 1_5 s probe is reconnected, with no second probe`() {
+        // Would answer 1.4 s into a second probe; the design (W3-G06 3.1) makes one probe only, so it is reconnected now.
         val s = Sim(listOf(NEVER, 1_400L))
-        assertEquals(ReusedConnectionProbe.Next.SHELL_READY, s.run(reused = true))
-        assertEquals(0, s.reconnects)
-        assertEquals(0, s.deadSaid)
-        assertEquals(ReusedConnectionProbe.FIRST_PROBE_CAP_MS + 1_400L, s.now)
-    }
-
-    @Test
-    fun `a link slower than the two probes is reconnected, the accepted narrow regression against the old 6 s wait`() {
-        // Answers 1.6 s into the second probe (3.1 s in all, well inside the OLD 6 s wait): reconnected now. Fails if the second cap grows.
-        val s = Sim(listOf(NEVER, 1_600L))
         assertEquals(ReusedConnectionProbe.Next.WAIT_FOR_SHELL, s.run(reused = true))
+        assertEquals(1, s.probes)
         assertEquals(1, s.reconnects)
         assertEquals(1, s.deadSaid)
-        assertEquals(2 * 1_500L + SETTLE_MS, s.now)
-        assertEquals(true, 3_100L < OLD_SHELL_WAIT_MS)
+        assertEquals(CAP_MS + SETTLE_MS, s.now)
+        assertEquals(true, CAP_MS + 1_400L < OLD_SHELL_WAIT_MS)
     }
 
     @Test
     fun `no path sleeps - the best of three runs of each path returns far inside any sleep that would be a regression`() {
         // Mutation-checked: a Thread.sleep of 500 ms or 2500 ms on any path makes every run slow, so the best run fails the bound.
-        val paths = listOf(live(), Sim(listOf(NEVER, OK_MS)), dead(), dead(stopped = true))
+        val paths = listOf(live(), dead(), dead(stopped = true))
         for (template in paths) {
             val best = (1..3).minOf {
                 val s = Sim(template.latencies, stopped = template.stopped)
@@ -114,10 +105,11 @@ class ReusedConnectionProbeTest {
     }
 
     @Test
-    fun `a stop after the first dead probe skips the second probe`() {
+    fun `a stop after the dead probe skips the reconnect`() {
         val s = dead(stopped = true)
         s.run(reused = true)
         assertEquals(1, s.probes)
+        assertEquals(0, s.reconnects)
     }
 
     @Test
@@ -127,7 +119,7 @@ class ReusedConnectionProbeTest {
         val s = dead()
         s.run(reused = true)
         assertEquals(true, s.now < before)
-        assertEquals("saves the shell wait less two probes", OLD_SHELL_WAIT_MS - 2 * CAP_MS, before - s.now)
+        assertEquals("saves the shell wait less one probe", OLD_SHELL_WAIT_MS - CAP_MS, before - s.now)
     }
 
     @Test

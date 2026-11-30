@@ -1191,16 +1191,15 @@ object AdbShell {
         return false
     }
 
-    /**
-     * One shell round-trip, HARD-CAPPED at [SHELL_PROBE_CAP_MS]. Runs the exec on a throwaway daemon
-     * thread and joins with a timeout: if adbd is mid-restart the connection can half-open so the read
-     * never sees EOF — we then close the stream (unblocking the read) and report "not ready" instead of
-     * hanging the caller. This is the fix for the stall the un-bounded version caused on unplug.
-     */
     /** True when the library still holds a live connection. The launcher asks this BEFORE connecting, to know a reused one (#212). */
     fun hasLiveConnection(context: Context): Boolean = AdbConnectionManager.getInstance(context).isConnected
 
-    /** One shell round trip, hard-capped at [capMs]; the launcher's probe of a reused connection (#212). */
+    /**
+     * One shell round-trip, HARD-CAPPED at [capMs] (the launcher's probe of a reused connection, #212). Runs the exec on a throwaway
+     * daemon thread and joins with a timeout: if adbd is mid-restart the connection can half-open so the read never sees EOF, so we
+     * close the stream (unblocking the read) and report "not ready" instead of hanging the caller. This is the fix for the stall the
+     * un-bounded version caused on unplug.
+     */
     fun probeShell(context: Context, capMs: Long): Boolean {
         val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)

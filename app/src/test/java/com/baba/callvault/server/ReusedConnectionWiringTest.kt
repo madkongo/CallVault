@@ -86,7 +86,6 @@ class ReusedConnectionWiringTest {
         verifyOrder {
             AdbShell.ensureConnected(any())
             AdbShell.probeShell(any(), any())
-            AdbShell.probeShell(any(), any())
             AdbShell.forceReconnect(any())
             AdbShell.waitForShellReady(any(), any())
         }
@@ -94,14 +93,13 @@ class ReusedConnectionWiringTest {
     }
 
     @Test
-    fun `a slow live link that answers the re-probe is kept, with no reconnect`() {
+    fun `a link that misses the one probe is reconnected, with no second probe`() {
         every { AdbShell.hasLiveConnection(any()) } returns true
         var n = 0
         every { AdbShell.probeShell(any(), any()) } answers { ++n >= 2 }
         locked(LaunchContext(BringUpCaller.OTHER), atFirstLaunch)
-        verify(exactly = 2) { AdbShell.probeShell(any(), any()) }
-        verify(exactly = 0) { AdbShell.forceReconnect(any()) }
-        verify(exactly = 0) { AdbShell.waitForShellReady(any(), any()) }
+        verify(exactly = 1) { AdbShell.probeShell(any(), any()) }
+        verify(exactly = 1) { AdbShell.forceReconnect(any()) }
     }
 
     /**
@@ -132,34 +130,24 @@ class ReusedConnectionWiringTest {
     }
 
     @Test
-    fun `a slow-then-live link adds no sleep - two probes, no reconnect, no shell wait`() {
-        every { AdbShell.hasLiveConnection(any()) } returns true
-        var n = 0
-        every { AdbShell.probeShell(any(), any()) } answers { n++ % 2 == 1 }
-        val ms = bestMs()
-        assertTrue("added wait before the launch was $ms ms", ms < NO_SLEEP_BOUND_MS)
-        verify(exactly = 0) { AdbShell.forceReconnect(any()) }
-    }
-
-    @Test
-    fun `a dead link adds no sleep of its own - two probes and one reconnect, the settle lives inside the reconnect`() {
+    fun `a dead link adds no sleep of its own - one probe and one reconnect, the settle lives inside the reconnect`() {
         every { AdbShell.hasLiveConnection(any()) } returns true
         every { AdbShell.probeShell(any(), any()) } returns false
         val ms = bestMs()
         assertTrue("added wait before the launch was $ms ms", ms < NO_SLEEP_BOUND_MS)
-        verify(exactly = 2 * RUNS) { AdbShell.probeShell(any(), any()) }
+        verify(exactly = RUNS) { AdbShell.probeShell(any(), any()) }
         verify(exactly = RUNS) { AdbShell.forceReconnect(any()) }
         // no second attempt was started: the launch command of attempt 1 is where the run ends
         assertTrue(LaunchProgress.lastStep == "attempt 1: launch command sent")
     }
 
     @Test
-    fun `the probes are capped at the pinned first and second caps`() {
+    fun `the one probe is capped at the pinned first cap`() {
         every { AdbShell.hasLiveConnection(any()) } returns true
         val caps = mutableListOf<Long>()
         every { AdbShell.probeShell(any(), any()) } answers { caps += secondArg<Long>(); false }
         locked(LaunchContext(BringUpCaller.OTHER), atFirstLaunch)
-        assertTrue(caps == listOf(ReusedConnectionProbe.FIRST_PROBE_CAP_MS, ReusedConnectionProbe.SECOND_PROBE_CAP_MS))
+        assertTrue(caps == listOf(ReusedConnectionProbe.FIRST_PROBE_CAP_MS))
     }
 
     @Test
