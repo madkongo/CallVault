@@ -278,7 +278,7 @@ object VoipRingListenerAccess {
         }
     }
 
-    private class RealPort(private val context: Context) : Port {
+    internal class RealPort(private val context: Context) : Port {
         private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         private val component = ComponentName(context, VoipRingListenerService::class.java)
         private val userId = Process.myUserHandle().hashCode()
