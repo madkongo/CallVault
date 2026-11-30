@@ -54,15 +54,15 @@ class RunnerDriveOnlyLineTest {
 
     private fun runner() = TranscriptionRunner(context) { _, _, _, _, _, _, _ -> error("must not decode") }
 
-    private suspend fun run(runner: TranscriptionRunner = runner()) =
-        runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.TAP)) to runner
+    private suspend fun run(runner: TranscriptionRunner = runner(), kind: RunKind = RunKind.TAP) =
+        runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(kind)) to runner
 
     @Test
-    fun `a Drive-only recording is skipped with the Drive-only line`() = runBlocking {
+    fun `an unattended run on a Drive-only recording is skipped with the Drive-only line (G10-F2, only a tap downloads)`() = runBlocking {
         RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         RenameForwarding.catalogContains = { _, _ -> true }
 
-        val (stored, runner) = run()
+        val (stored, runner) = run(kind = RunKind.AFTER_CALL)
 
         assertFalse(stored)
         assertFalse("a Drive-only skip is not a resumable stop", runner.systemStopped)
@@ -73,7 +73,7 @@ class RunnerDriveOnlyLineTest {
     }
 
     @Test
-    fun `a tap on a Drive-only recording ends FAILED with the Drive-only cause and is announced (G10-F r2 G-M3)`() = runBlocking {
+    fun `a tap on a Drive-only recording whose download fails ends FAILED with the download cause and is announced (G10-F r2 G-M3, G10-F2)`() = runBlocking {
         RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         RenameForwarding.catalogContains = { _, _ -> true }
         val told = mutableListOf<TranscriptNotice.Outcome>()
@@ -83,7 +83,7 @@ class RunnerDriveOnlyLineTest {
 
         val row = TranscriptDatabase.get(context).transcriptDao().findTranscript(NAME)
         assertEquals("a tap on a Drive-only call failed silently", TranscriptState.FAILED, row?.state)
-        assertEquals(RunnerSkipLines.FAILED_DRIVE_ONLY, row?.errorMessage)
+        assertEquals(RunnerSkipLines.FAILED_DRIVE_DOWNLOAD, row?.errorMessage)
         assertEquals(listOf(TranscriptNotice.Outcome.Failed), told)
     }
 
@@ -93,7 +93,7 @@ class RunnerDriveOnlyLineTest {
         RenameForwarding.catalogContains = { _, _ -> true }
         val told = mutableListOf<TranscriptNotice.Outcome>()
         val runner = TranscriptionRunner(context, onFinished = { _, outcome -> told += outcome }) { _, _, _, _, _, _, _ -> error("must not decode") }
-        runner.driveOnlyMark = { _, _, _ -> throw IllegalStateException("disk I/O error") }
+        runner.driveDownloadMark = { _, _, _ -> throw IllegalStateException("disk I/O error") }
 
         assertFalse(runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.TAP)))
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">Arama Drive\'dan indirilemedi</string>
+    <string name="drive_only_transcribe_title">Drive\'dan yazıya dökülsün mü?</string>
+    <string name="drive_only_transcribe_message">Bu arama yalnızca Drive\'da. Yazıya dökme, bu çalıştırma için onu indirir (%1$s) ve sonra indirilen dosyayı kaldırır.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Bu arama yalnızca Drive\'da. Yazıya dökme, bu çalıştırma için onu indirir ve sonra indirilen dosyayı kaldırır.</string>
+    <string name="drive_only_transcribe_cloud">Ardından %1$s hizmetine gönderilir.</string>
+</resources>
