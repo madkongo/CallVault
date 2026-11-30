@@ -938,15 +938,14 @@ class VoipCallDetector(private val context: Context) {
         val now = android.os.SystemClock.elapsedRealtime()
         val stillBoth = snap.voiceCallPlayers > 0 && snap.voiceCommRecorders > 0
         val heldMs = if (normalCandidateSince == 0L || !stillBoth) 0L else now - normalCandidateSince
-        val verdict = VoipNormalModePolicy.decide(
+        val verdict = VoipNormalModePolicy.judge(
             mode = snap.mode,
             carrierCallUp = !VoipTelephonyGate.mayStartNow(context),
             callActive = callActive,
             vcPlayerPackages = players,
             vcRecorderPackages = recorders,
             heldMs = heldMs,
-            standing = evidence?.standing ?: VoipNormalModeEvidence.NO_STANDING,
-            telecom = evidence?.telecom ?: VoipNormalModePolicy.TelecomReading.NotNeeded,
+            evidence = evidence,
         )
         AppLogger.i(TAG, "normal-mode voice audio verdict: $verdict (held ${heldMs}ms, try $normalJudgeTries)")
         afterJudge(null, verdict, appSeesPair = stillBoth && snap.mode == AudioManager.MODE_NORMAL)

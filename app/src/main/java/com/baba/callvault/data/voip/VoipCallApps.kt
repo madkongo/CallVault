@@ -99,6 +99,12 @@ object VoipCallApps {
 
     fun seeded(context: Context): Boolean = prefs(context).getBoolean(KEY_SEEDED, false)
 
+    /**
+     * The package to note as seen for a call just recorded (design W2-G03 §4.1 rule 2): its CONFIRMED identity, and only for an
+     * IN_COMMUNICATION call. A normal-mode call is never noted (it comes from the audio pair, which is no proof of a calling app).
+     */
+    fun seenCandidate(viaNormalMode: Boolean, confirmed: Boolean, pkg: String?): String? = pkg?.takeIf { confirmed && !viaNormalMode }
+
     /** [pkg] was the CONFIRMED identity of a recorded IN_COMMUNICATION call. False when the write failed. */
     @Synchronized
     fun noteSeen(context: Context, pkg: String): Boolean {

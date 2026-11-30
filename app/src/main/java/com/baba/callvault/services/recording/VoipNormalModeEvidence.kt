@@ -60,7 +60,17 @@ class VoipNormalModeEvidence(val standing: (String) -> Standing, val telecom: Vo
                     }
                 }
             }
-            val telecom = if (judge && VoipNormalModePolicy.needsTelecomRead(pair, standing)) VoipIdentityReader.readTelecom(context, service)
+            return assemble(pair, standing, judge) { VoipIdentityReader.readTelecom(context, service) }
+        }
+
+        /** Telecom is asked ([readTelecom]) only by a judge, and only when a proven owner needs it; otherwise it is NotNeeded. */
+        fun assemble(
+            pair: Set<String>,
+            standing: (String) -> Standing,
+            judge: Boolean,
+            readTelecom: () -> VoipNormalModePolicy.TelecomReading,
+        ): VoipNormalModeEvidence {
+            val telecom = if (judge && VoipNormalModePolicy.needsTelecomRead(pair, standing)) readTelecom()
             else VoipNormalModePolicy.TelecomReading.NotNeeded
             return VoipNormalModeEvidence(standing, telecom)
         }

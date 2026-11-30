@@ -51,6 +51,22 @@ object VoipAnswerHold {
     fun applies(recordFromAnswer: Boolean, callPackage: String?, viaNormalMode: Boolean, answerSignalProven: Boolean = false): Boolean =
         recordFromAnswer && callPackage != null && (!viaNormalMode || answerSignalProven)
 
+    enum class Plan { HOLD, LEARN, NONE }
+
+    /**
+     * What the coordinator does with the answer for a call that just started (G03-C, #178): the one place that reads the package's
+     * proof ([com.baba.callvault.data.voip.VoipAnswerSignal.proven]) and turns it into [applies] / [learnsAnswerSignal], so the
+     * hold choice is a behaviour a test can drive and not a call site to read.
+     */
+    fun plan(context: android.content.Context, recordFromAnswer: Boolean, callPackage: String?, viaNormalMode: Boolean): Plan {
+        val proven = callPackage != null && com.baba.callvault.data.voip.VoipAnswerSignal.proven(context, callPackage)
+        return when {
+            applies(recordFromAnswer, callPackage, viaNormalMode, proven) -> Plan.HOLD
+            learnsAnswerSignal(recordFromAnswer, callPackage, viaNormalMode, proven) -> Plan.LEARN
+            else -> Plan.NONE
+        }
+    }
+
     /**
      * Whether an unheld normal-mode call is polled for learning only: the setting is on, the app is known, the call came from the
      * audio pair, and its package has no proof yet. The poll never holds, releases or announces anything.

@@ -119,6 +119,24 @@ object VoipNormalModePolicy {
     }
 
     /**
+     * The detector's judge (G03-C): [decide] on what the owners lookup read. No [evidence] (the lookup failed or never ran) means no
+     * owner is a proven calling app and no Telecom word, so a verdict never rests on evidence that was dropped on the way.
+     */
+    fun judge(
+        mode: Int,
+        carrierCallUp: Boolean,
+        callActive: Boolean,
+        vcPlayerPackages: Set<String>,
+        vcRecorderPackages: Set<String>,
+        heldMs: Long,
+        evidence: VoipNormalModeEvidence?,
+    ): Verdict = decide(
+        mode, carrierCallUp, callActive, vcPlayerPackages, vcRecorderPackages, heldMs,
+        standing = evidence?.standing ?: VoipNormalModeEvidence.NO_STANDING,
+        telecom = evidence?.telecom ?: TelecomReading.NotNeeded,
+    )
+
+    /**
      * The Telecom gate of rule 1. Any owner admitted without it (LINE, a user mark) passes. Otherwise the reading decides:
      * a live call of one of these owners passes; Telecom unread (or not read at all) passes too, because the unknown leads to
      * a recording; a read with no call of theirs does not.

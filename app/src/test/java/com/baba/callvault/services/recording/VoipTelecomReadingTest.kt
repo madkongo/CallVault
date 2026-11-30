@@ -66,12 +66,4 @@ class VoipTelecomReadingTest {
         assertTrue(detector.contains("duringCall = callActive"))
         assertTrue(detector.contains("VoipNormalModeEvidence.read("))
     }
-
-    @Test fun `the coordinator holds a normal-mode call only on a proven signal and watches an unproven one`() {
-        val coordinator = source("VoipRecordingCoordinator.kt")
-        assertTrue(coordinator.contains("VoipAnswerSignal.proven(context, callPackage)"))
-        assertTrue(coordinator.contains("VoipAnswerHold.applies(prefs.isRecordFromAnswerEnabled(), callPackage, viaNormalMode, answerSignalProven)"))
-        assertTrue(coordinator.contains("VoipAnswerHold.learnsAnswerSignal("))
-        assertTrue(coordinator.contains("VoipAnswerHoldLoop(host, startedViaNormalMode).learn()"))
-    }
 }
