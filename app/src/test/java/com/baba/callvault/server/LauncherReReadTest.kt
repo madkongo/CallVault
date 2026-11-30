@@ -104,8 +104,10 @@ class LauncherReReadTest {
     // ---- round 2 (rv-g05b-r1 general L1): the arm itself checks the mode at the last moment ----
 
     private fun armLocked(): com.baba.callvault.integrations.adb.LoopbackArm {
-        val m = AdbShell::class.java.getDeclaredMethod("armLoopbackLocked", Context::class.java).apply { isAccessible = true }
-        return m.invoke(AdbShell, app) as com.baba.callvault.integrations.adb.LoopbackArm
+        // G04-D added the in-lock call re-check (mayProceed); null = no call block, as before.
+        val m = AdbShell::class.java.getDeclaredMethod("armLoopbackLocked", Context::class.java, Function0::class.java).apply { isAccessible = true }
+        val noCallBlock: () -> Any? = { null }
+        return m.invoke(AdbShell, app, noCallBlock) as com.baba.callvault.integrations.adb.LoopbackArm
     }
 
     private fun armReachesTheRestart(mode: PrivilegedMode) {
