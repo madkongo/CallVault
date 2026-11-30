@@ -16,9 +16,11 @@ import com.baba.callvault.data.recordings.CatalogSeed
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.utils.safelog.templates.UiLines
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -44,9 +46,12 @@ import org.robolectric.shadows.ShadowLooper
 /**
  * G11-B r1 #5: the view model's own wiring of the listing, through the real [HomeViewModel] (the pure [HomeListing] tests cannot see it).
  * The library is empty here, so any remembered app filter is one that "no longer exists".
+ *
+ * A remembered filter is applied and cleared again within milliseconds of the view model's construction, so a test that subscribes to
+ * the state AFTER constructing it can miss the chip altogether (r3 finding: on a loaded machine the test thread is descheduled between
+ * the two, which is what the old retry loop was hiding; nothing writes "no filter" before the remembered one is read). Tests therefore
+ * prove "the remembered filter was applied" by what it leaves behind: its own clear line and the removed stored value.
  */
-private const val MAX_RACE_TRIES = 8
-
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -58,6 +63,10 @@ class HomeViewModelListingWiringTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val prefs = AppPreferences(app)
     private val writes = mutableListOf<String?>()
+    private val made = mutableListOf<HomeViewModel>()
+
+    /** Every view model is stopped in [tearDown]: a leftover one would go on clearing or writing the shared preference under the next test. */
+    private fun newVm(): HomeViewModel = HomeViewModel(app).also { made += it }
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "home_app_filter") writes += prefs.getHomeAppFilter()
     }
@@ -73,6 +82,8 @@ class HomeViewModelListingWiringTest {
 
     @After fun tearDown() {
         prefs.unregisterChangeListener(listener)
+        made.forEach { it.viewModelScope.cancel() }
+        made.clear()
         prefs.setHomeAppFilter(null)
         ListingFaultProbe.failWhen = null
         Dispatchers.resetMain()
@@ -85,24 +96,33 @@ class HomeViewModelListingWiringTest {
         withTimeout(60_000) { while (true) { ShadowLooper.idleMainLooper(); if (cond()) return@withTimeout; delay(20) } }
     }
 
-    @Test fun `a remembered filter that no longer exists is read, applied, then cleared with its own line and its stored value`() = within {
-        prefs.setHomeAppFilter("app:signal")
+    private fun clearLines() = ShadowLog.getLogs().count { it.msg.contains(UiLines.HOME_APP_FILTER_CLEARED.text) }
+
+    /** The stored filter, with its own change event already delivered, so a test counts only the writes the view model makes. */
+    private fun remember(key: String) {
+        prefs.setHomeAppFilter(key)
+        ShadowLooper.idleMainLooper()
         writes.clear()
         ShadowLog.clear()
+    }
 
-        val vm = HomeViewModel(app)
+    @Test fun `a remembered filter that no longer exists is read, applied, then cleared with its own line and its stored value`() = within {
+        remember("app:signal")
+
+        val vm = newVm()
+        // The clear line is only ever written for a chip that was in the state: it is the proof that the remembered filter was applied.
+        until("the clear is logged") { clearLines() == 1 }
         until("the stored filter is cleared") { prefs.getHomeAppFilter() == null }
         vm.uiState.first { it.hasLoaded }
+        ShadowLooper.idleMainLooper()
 
         assertNull(vm.uiState.value.appFilter)
-        // The view model's own start-up refresh has already stored "no filter", so the clear can be a no-op write (no change event):
-        // what must never happen is the load storing a filter.
-        assertTrue("the load itself writes no filter, only ever the removal", writes.all { it == null })
-        until("the clear is logged") { ShadowLog.getLogs().any { it.msg.contains(UiLines.HOME_APP_FILTER_CLEARED.text) } }
+        // Exactly one write ever reached the preference: the removal. Not vacuous: the list is non-empty and null is its only element.
+        assertEquals("the load writes only the removal of the stale filter", listOf<String?>(null), writes)
     }
 
     @Test fun `with nothing remembered the load writes nothing, and a user's choice is written as chosen`() = within {
-        val vm = HomeViewModel(app)
+        val vm = newVm()
         vm.uiState.first { it.hasLoaded }
         ShadowLooper.idleMainLooper()
         assertTrue("nothing written by the load", writes.none { it != null })
@@ -116,7 +136,7 @@ class HomeViewModelListingWiringTest {
     }
 
     @Test fun `the listing is built and the day keys are made off the main thread`() = within {
-        val vm = HomeViewModel(app)
+        val vm = newVm()
         vm.uiState.first { it.hasLoaded }
         vm.listing.first { it.basis == HomeListing.Basis.Loaded }
 
@@ -125,7 +145,7 @@ class HomeViewModelListingWiringTest {
 
 
     @Test fun `a date filter whose day no longer exists is cleared by the listing check`() = within {
-        val vm = HomeViewModel(app)
+        val vm = newVm()
         vm.listing.first { it.basis == HomeListing.Basis.Loaded }
 
         vm.setDateFilter("1999-01-01")
@@ -134,38 +154,32 @@ class HomeViewModelListingWiringTest {
     }
 
     @Test fun `the remembered filter is applied once, never again on a later reload`() = within {
-        val sightings = mutableListOf<String?>()
-        var vm: HomeViewModel? = null
-        var watcher: kotlinx.coroutines.Job? = null
-        // The view model's start-up refresh stores "no filter" while the remembered one is being read, so on a lost race there is nothing
-        // to apply (a defect reported in the r2 report); the test tries again until the read wins, and fails if it never does.
-        repeat(MAX_RACE_TRIES) {
-            if (sightings.contains("app:signal")) return@repeat
-            watcher?.cancel()
-            sightings.clear()
-            prefs.setHomeAppFilter("app:signal")
-            val attempt = HomeViewModel(app)
-            vm = attempt
-            watcher = CoroutineScope(Dispatchers.Unconfined).launch { attempt.uiState.collect { synchronized(sightings) { sightings += it.appFilter } } }
-            until("the first load is done") { attempt.uiState.value.hasLoaded && !attempt.uiState.value.isLoading }
-            until("a stale chip is cleared") { attempt.uiState.value.appFilter == null }
+        remember("app:signal")
+        val vm = newVm()
+        until("the first load applied the remembered filter and cleared it") {
+            clearLines() == 1 && vm.uiState.value.hasLoaded && !vm.uiState.value.isLoading && vm.uiState.value.appFilter == null
         }
-        assertTrue("the first load applied the remembered filter", sightings.contains("app:signal"))
-        val current = vm!!
-        sightings.clear()
 
-        current.refresh()
-        until("the second load is done") { !current.uiState.value.isLoading && current.uiState.value.hasLoaded }
-        delay(300)
+        // Subscribed before the second load, so a chip that came back could not slip past unseen; the clear count catches a conflated one.
+        val sightings = java.util.concurrent.CopyOnWriteArrayList<String?>()
+        val watcher = CoroutineScope(Dispatchers.Unconfined).launch { vm.uiState.collect { sightings += it.appFilter } }
+        try {
+            vm.refresh()
+            until("the second load is done") { !vm.uiState.value.isLoading && vm.uiState.value.hasLoaded }
+            delay(300)
 
-        watcher!!.cancel()
-        assertEquals("the second load must not bring the remembered chip back", emptyList<String?>(), sightings.filterNotNull())
+            assertEquals("the second load must not bring the remembered chip back", emptyList<String?>(), sightings.filterNotNull())
+            assertEquals("a chip brought back would have been cleared (and logged) a second time", 1, clearLines())
+            assertNull(prefs.getHomeAppFilter())
+        } finally {
+            watcher.cancel()
+        }
     }
 
     @Test fun `a stale chip is kept while the catalog is seeding and cleared once it settles`() = within {
         CatalogSeed.write(RecordingDatabase.get(app), CatalogSeed.State.STARTED)
         prefs.setHomeAppFilter("app:signal")
-        val vm = HomeViewModel(app)
+        val vm = newVm()
         vm.listing.first { it.basis == HomeListing.Basis.Loaded }
         delay(500)
 
@@ -179,7 +193,7 @@ class HomeViewModelListingWiringTest {
     }
 
     @Test fun `a throw inside the build keeps the previous listing, logs it, and the next input builds again`() = within {
-        val vm = HomeViewModel(app)
+        val vm = newVm()
         val before = vm.listing.first { it.basis == HomeListing.Basis.Loaded }
         ShadowLog.clear()
         val queriesBuilt = java.util.concurrent.CopyOnWriteArrayList<String>()
