@@ -267,7 +267,7 @@ object RecorderServerLauncher {
         // W3-G13 §17.1, M1: attempts whose launch stream never passed the start key. After MAX-1 of them the last attempt starts the
         // fallback recorder (no key, accepted only by its launch-pid record); a phone that failed this way in this boot and app
         // version goes straight to the fallback, so the 25-30 s of retries is not paid on every launch.
-        var keyFailures = if (KeyChannelMemory.failedHere(context)) MAX_LAUNCH_ATTEMPTS - 1 else 0
+        var keyFailures = KeyAttempts.initial(KeyChannelMemory.failedHere(context), MAX_LAUNCH_ATTEMPTS)
         repeat(MAX_LAUNCH_ATTEMPTS) { attempt ->
             val n = attempt + 1
             // General M1: the call's STOP ends the launch: no further attempt (each one reconnects, relaunches and clears).
@@ -362,7 +362,7 @@ object RecorderServerLauncher {
             }
             LaunchProgress.stamp(ProgressStep.SHELL_READY, n)
 
-            val fallback = keyFailures >= MAX_LAUNCH_ATTEMPTS - 1
+            val fallback = KeyAttempts.useFallback(keyFailures, MAX_LAUNCH_ATTEMPTS)
             val keyState = LaunchKeyState()
             val step = launchOnce(context, apk, n, fallback, keyState)
             LaunchProgress.stamp(ProgressStep.LAUNCH_COMMAND_SENT, n)
@@ -388,10 +388,12 @@ object RecorderServerLauncher {
                 Poll.NONE -> Unit
             }
             SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_NOT_DELIVERED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS), Arg.ms(perAttemptMs)))
-            if (!fallback && keyState.keyNotPassed()) {
-                keyFailures++
+            if (keyState.pidLinePrinted()) SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_PID_NO_BINDER, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+            val failuresBefore = keyFailures
+            keyFailures = KeyAttempts.afterAttempt(keyFailures, fallback, keyState)
+            if (keyFailures > failuresBefore) {
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_NO_KEY_ATTEMPT, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
-                if (keyFailures >= MAX_LAUNCH_ATTEMPTS - 1) KeyChannelMemory.markFailedHere(context)
+                if (KeyAttempts.remember(keyFailures, MAX_LAUNCH_ATTEMPTS)) KeyChannelMemory.markFailedHere(context)
             }
         }
 
@@ -525,12 +527,13 @@ object RecorderServerLauncher {
                                 if (read < 0) break
                                 if (read > 0) {
                                     val passed = filter.feed(buf, read)
-                                    if (recordNeeded) saveFallbackRecord(context, filter)
+                                    keyState.observe(filter.pid != null, filter.noSecret)
+                                    if (recordNeeded) FallbackRecord.save(context, filter)
                                     if (passed.isNotEmpty()) reader.feed(passed, passed.size).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                                 }
                             }
                             val tail = filter.finish()
-                            if (recordNeeded) saveFallbackRecord(context, filter)
+                            if (recordNeeded) FallbackRecord.save(context, filter)
                             if (tail.isNotEmpty()) reader.feed(tail, tail.size).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                             reader.finish().forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                         }
@@ -559,19 +562,6 @@ object RecorderServerLauncher {
 
     /** What [launchOnce] did. */
     private enum class LaunchStep { ISSUED, BINDER_ALREADY_HERE, SPARED_RECORDING_DAEMON }
-
-    /**
-     * M1: the moment the fallback daemon's pid line is read, its record (pid, start time, boot, now) is committed, and only then is the
-     * window closed that holds back a keyless delivery. Done once per launch; a record that cannot be saved ends the launch's chance
-     * of being accepted, so it is told (the daemon is not stopped here: the existing retry handles the missing binder).
-     */
-    private fun saveFallbackRecord(context: Context, filter: LaunchStreamFilter) {
-        val pid = filter.pid ?: return
-        if (!FallbackLaunchWindow.isOpen()) return
-        val saved = RecorderTrustStore.writeChannelFailed(context, ChannelFailedRecord(pid.pid, pid.startTicks, RecorderTrustStore.bootCount(context), System.currentTimeMillis()))
-        com.baba.callvault.system.diagnostics.TrustLog.event(context, SafeLine.of(if (saved) SetupLines.TR_FALLBACK_RECORDED else SetupLines.TR_FALLBACK_NOT_SAVED))
-        FallbackLaunchWindow.close()
-    }
 
     /**
      * Best-effort: kill any already-running [RecorderServer] daemon over the embedded ADB shell so a

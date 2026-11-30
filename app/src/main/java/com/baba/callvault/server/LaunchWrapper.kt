@@ -105,6 +105,15 @@ internal class LaunchKeyState {
 
     fun opened() { opened = true }
 
+    /** What the stream showed so far (called while it drains): lets a poll that gave up say whether a recorder process was started. */
+    fun observe(sawPid: Boolean, sawNoSecret: Boolean) {
+        this.sawPid = sawPid
+        this.sawNoSecret = sawNoSecret
+    }
+
+    /** True once the daemon's `cv:pid` line was read: a recorder process started, whatever happened to its binder. */
+    fun pidLinePrinted(): Boolean = sawPid
+
     fun drainEnded(sawPid: Boolean, sawNoSecret: Boolean) {
         this.sawPid = sawPid
         this.sawNoSecret = sawNoSecret
@@ -112,10 +121,11 @@ internal class LaunchKeyState {
     }
 
     /**
-     * The start key did not reach the launch: the stream opened and ended, and it either said so (`cv:nosecret`) or never printed the daemon's pid
-     * line (which the wrapper prints the moment it has read the key). A stream that never opened, or is still draining, says nothing about the key.
+     * The start key did not reach the launch: the stream opened and ended AND said so with the explicit `cv:nosecret` marker (the wrapper prints it when
+     * its `read` got nothing). A stream that ended with no marker at all (a dropped command, adbd restarting when the screen goes off) is a transient
+     * failure, not a key failure: it retries the normal launch and never counts toward the keyless fallback (carry M1, round 1 finding 6).
      */
-    fun keyNotPassed(): Boolean = opened && ended && (sawNoSecret || !sawPid)
+    fun keyNotPassed(): Boolean = opened && ended && sawNoSecret
 }
 
 /**
@@ -137,4 +147,31 @@ internal object KeyChannelMemory {
     }
 
     private fun stamp(context: android.content.Context): String = "${com.baba.callvault.BuildConfig.VERSION_CODE}:${RecorderTrustStore.bootCount(context)}"
+}
+
+/** The pure choices of the attempt loop (M1): when the next attempt is the keyless fallback, what an attempt adds, and when the phone is remembered. */
+internal object KeyAttempts {
+    fun initial(failedHere: Boolean, max: Int): Int = if (failedHere) max - 1 else 0
+
+    fun useFallback(keyFailures: Int, max: Int): Boolean = keyFailures >= max - 1
+
+    fun afterAttempt(keyFailures: Int, wasFallback: Boolean, state: LaunchKeyState): Int =
+        if (!wasFallback && state.keyNotPassed()) keyFailures + 1 else keyFailures
+
+    fun remember(keyFailures: Int, max: Int): Boolean = keyFailures >= max - 1
+}
+
+/**
+ * M1: the moment the fallback daemon's pid line is read, its record (pid, start time, boot, now) is committed, and only then is the window closed
+ * that holds back a keyless delivery. True when saved.
+ */
+internal object FallbackRecord {
+    fun save(context: android.content.Context, filter: LaunchStreamFilter): Boolean {
+        val pid = filter.pid ?: return false
+        if (!FallbackLaunchWindow.isOpen()) return false
+        val saved = RecorderTrustStore.writeChannelFailed(context, ChannelFailedRecord(pid.pid, pid.startTicks, RecorderTrustStore.bootCount(context), System.currentTimeMillis()))
+        com.baba.callvault.system.diagnostics.TrustLog.event(context, com.baba.callvault.utils.safelog.SafeLine.of(if (saved) com.baba.callvault.utils.safelog.templates.SetupLines.TR_FALLBACK_RECORDED else com.baba.callvault.utils.safelog.templates.SetupLines.TR_FALLBACK_NOT_SAVED))
+        FallbackLaunchWindow.close()
+        return saved
+    }
 }
