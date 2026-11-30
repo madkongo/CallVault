@@ -785,10 +785,12 @@ class VoipCallDetector(private val context: Context) {
         // Log once per change (callActive or not): who owns it, what it is, whether the allow-list matched. Not while
         // a candidate waits for its judge (C9): that descriptive lookup is what made the judge find one running, and
         // the judge logs the owners itself.
-        val key = "${snap.voiceCallPlayers}/${snap.voiceCommRecorders}/${snap.playerKinds}"
+        // The key holds the two counts only (G03-C, #325): the player KINDS flip with every media sound beside the pair, and each
+        // flip cost a recorder `dumpsys audio` and an always-on line. A pair is looked at once, by its judge.
+        val key = VoipNormalModePolicy.voiceKey(snap.voiceCallPlayers, snap.voiceCommRecorders)
         if (key != lastNormalVoiceKey) {
             lastNormalVoiceKey = key
-            if (callActive || !both) lookUpOwners(snap, judge = false)
+            if (VoipNormalModePolicy.lookUpOnKeyChange(callActive, both)) lookUpOwners(snap, judge = false)
         }
         if (callActive || !both) {
             clearNormalCandidate()
@@ -878,6 +880,7 @@ class VoipCallDetector(private val context: Context) {
             if (judge) afterJudge(VoipNormalModePolicy.JudgeFailure.LOOKUP_BUSY, null, pairLiveNow())
             return
         }
+        val callWasActive = callActive   // main thread: the lookup thread must not read the live field
         Thread {
             val dump = runCatching { service.diagnosticDump("voip_owners", null) }.getOrNull()
             val pm = context.packageManager
@@ -887,14 +890,16 @@ class VoipCallDetector(private val context: Context) {
             val recorders = owners?.let {
                 VoipNormalModePolicy.recorderPackagesOrPlayers(it, packagesFor, snap.voiceCommRecorders > 0, players)
             }.orEmpty()
+            // G03-C: who may start, and (only when needed) Telecom's word, both read here, never on the main thread.
+            val evidence = if (owners == null) null else VoipNormalModeEvidence.read(context, pm, players, recorders, judge, service, callWasActive)
             handler.post {
                 ownersLookupBusy.set(false)
                 val line = if (owners == null) SafeLine.of(VoipLines.DET_OWNERS_UNKNOWN)
-                else VoipNormalModePolicy.ownersLine(owners, players, recorders)
-                recordOwnersLine(judge, SafeLine.of(VoipLines.DET_VOICE_AUDIO, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive), Arg.line(line)))
+                else VoipNormalModePolicy.ownersLine(owners, players, recorders, evidence?.standing ?: VoipNormalModeEvidence.NO_STANDING)
+                recordOwnersLine(judge, SafeLine.of(VoipLines.DET_VOICE_AUDIO, Arg.line(VoipEndProbe.line(snap)), Arg.flag(callActive), Arg.line(line)), duringCall = callActive)
                 when {
                     judge && owners == null -> afterJudge(VoipNormalModePolicy.JudgeFailure.NO_ANSWER, null, pairLiveNow())
-                    judge -> judgeNormalCandidate(players, recorders)
+                    judge -> judgeNormalCandidate(players, recorders, evidence)
                     normalJudgePending -> {
                         // A judge waited for this lookup (C9): run it now, if its candidate is still there.
                         normalJudgePending = false
@@ -909,14 +914,21 @@ class VoipCallDetector(private val context: Context) {
         }.apply { isDaemon = true; name = "cv-voip-owners" }.start()
     }
 
-    /** A judge's owners line goes through the candidate's [judgeLogGate]; a descriptive one (once per change) does not. */
-    private fun recordOwnersLine(judge: Boolean, line: SafeLine) {
+    /**
+     * A judge's owners line goes through the candidate's [judgeLogGate]; a descriptive one (once per change) does not. A change
+     * while a call is being recorded goes to the debug log only (G03-C, #325): the call's own lines already say who it is.
+     */
+    private fun recordOwnersLine(judge: Boolean, line: SafeLine, duringCall: Boolean = false) {
+        if (!judge && duringCall) {
+            AppLogger.d(TAG, line.render())
+            return
+        }
         val admitted = if (judge) judgeLogGate.admit(line) else line
         if (admitted != null) CallEndLog.record(context, admitted) else AppLogger.d(TAG, line.render())
     }
 
     /** Main thread: the policy's verdict, on the audio as it is now. */
-    private fun judgeNormalCandidate(players: Set<String>, recorders: Set<String>) {
+    private fun judgeNormalCandidate(players: Set<String>, recorders: Set<String>, evidence: VoipNormalModeEvidence?) {
         val am = audioManager ?: return
         val snap = runCatching { VoipEndProbe.capture(am) }.getOrNull()
         if (snap == null) {
@@ -933,6 +945,8 @@ class VoipCallDetector(private val context: Context) {
             vcPlayerPackages = players,
             vcRecorderPackages = recorders,
             heldMs = heldMs,
+            standing = evidence?.standing ?: VoipNormalModeEvidence.NO_STANDING,
+            telecom = evidence?.telecom ?: VoipNormalModePolicy.TelecomReading.NotNeeded,
         )
         AppLogger.i(TAG, "normal-mode voice audio verdict: $verdict (held ${heldMs}ms, try $normalJudgeTries)")
         afterJudge(null, verdict, appSeesPair = stillBoth && snap.mode == AudioManager.MODE_NORMAL)
@@ -998,6 +1012,7 @@ class VoipCallDetector(private val context: Context) {
                 VoipNormalModePolicy.Verdict.NO_VOICE_PLAYER -> VoipLines.DET_WHY_NO_VOICE_PLAYER
                 VoipNormalModePolicy.Verdict.NO_VOICE_RECORDING -> VoipLines.DET_WHY_NO_VOICE_RECORDING
                 VoipNormalModePolicy.Verdict.NOT_ON_ALLOW_LIST -> VoipLines.DET_WHY_NOT_ON_ALLOW_LIST
+                VoipNormalModePolicy.Verdict.NO_TELECOM_CALL -> VoipLines.DET_WHY_NO_TELECOM_CALL
             }
             else -> VoipLines.DET_WHY_NONE
         },

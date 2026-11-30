@@ -223,7 +223,7 @@ class RecorderTextParsersTest {
             players = listOf(VoipNormalModePolicy.Player(10123, "USAGE_VOICE_COMMUNICATION", "CONTENT_TYPE_SPEECH"), VoipNormalModePolicy.Player(10124, "USAGE_MEDIA", "CONTENT_TYPE_MUSIC")),
             recorders = listOf(VoipNormalModePolicy.Recorder(10123, "com.whatsapp", "VOICE_COMMUNICATION")),
         )
-        val line = VoipNormalModePolicy.ownersLine(owners, setOf("com.whatsapp"), setOf("com.whatsapp")).render()
+        val line = VoipNormalModePolicy.ownersLine(owners, setOf("com.whatsapp"), setOf("com.whatsapp")) { com.baba.callvault.data.voip.VoipCallApps.Standing.NONE }.render()
         assertTrue(line, line.contains("VOICE_COMMUNICATION/SPEECH,MEDIA/MUSIC") && line.contains("VOICE_COMMUNICATION"))
         assertTrue(line, !line.contains("<word>"))
     }

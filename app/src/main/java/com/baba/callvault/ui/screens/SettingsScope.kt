@@ -158,7 +158,7 @@ object SettingsGroups {
      */
     fun settingKeysOf(group: SettingsGroup): List<String> = when (group) {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
-            "carrier_recording_enabled", "voip_recording_enabled", "voip_recording", "voip_excluded_packages",
+            "carrier_recording_enabled", "voip_recording_enabled", "voip_recording", "voip_excluded_packages", "voip_user_call_apps",
             "auto_record_incoming", "auto_record_outgoing", "record_from_answer", "voip_auto_start",
             "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_unanswered",
         )

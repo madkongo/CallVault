@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">Apps tratados como apps de chamada</string>
+    <string name="g03c_search_apps">Buscar apps</string>
+    <string name="g03c_search_none">Nenhum app corresponde à sua busca</string>
+    <string name="g03c_group_calling_apps">Apps de chamada</string>
+    <string name="g03c_group_other_apps">Outros apps que podem usar o microfone</string>
+    <string name="g03c_turn_all_on">Ativar todos</string>
+    <string name="g03c_turn_all_off">Desativar todos</string>
+    <string name="g03c_turn_all_off_title">Desativar estes apps?</string>
+    <string name="g03c_turn_all_off_confirm">Desativar</string>
+    <string name="g03c_turn_all_off_protected">Estes continuam ativos porque foram usados em chamadas neste telefone ou estão registrados para chamadas: %1$s. Desative-os um por um.</string>
+    <string name="g03c_mark_calling_app">Tratar como app de chamada</string>
+    <string name="g03c_unmark_calling_app">Deixar de tratar como app de chamada</string>
+    <string name="g03c_voice_seen">Áudio de voz detectado, não gravado como chamada · %1$s</string>
+</resources>

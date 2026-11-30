@@ -9,6 +9,8 @@
 package com.baba.callvault.services.recording
 
 import android.media.AudioManager
+import com.baba.callvault.data.voip.VoipCallApps
+import com.baba.callvault.data.voip.VoipCallApps.Standing
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
@@ -24,13 +26,21 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  * (which does not change for any other app) and free of Android so it can be tested.
  *
  * Narrow on purpose. A call-voice player together with a call-voice recording, with the mode NORMAL, also
- * happens in a browser meeting or a game's voice chat. Only a package on [NORMAL_MODE_CALL_APPS] may start
- * a recording this way, and the player and the recording must both belong to it.
+ * happens in a browser meeting or a game's voice chat. Only a proven calling app ([VoipCallApps.standing]: it declares
+ * Telecom, it is on [VoipCallApps.MEASURED_NORMAL_MODE_APPS], or the user marked it) may start a recording this way, and
+ * the player and the recording must both belong to it. An app that only declares Telecom also needs a live Telecom call of
+ * its own (G03-C, design §4.1 R3-3): a declaration says the app CAN place Telecom calls, not that a voice room is one.
  */
 object VoipNormalModePolicy {
 
-    /** Apps known to run calls without leaving MODE_NORMAL. Everything else keeps the mode-driven start. */
-    val NORMAL_MODE_CALL_APPS: Set<String> = setOf("jp.naver.line.android")
+    /** The lookup key of a voice-audio change: the two counts, never the player kinds (G03-C, #325). */
+    fun voiceKey(voiceCallPlayers: Int, voiceCommRecorders: Int): String = "$voiceCallPlayers/$voiceCommRecorders"
+
+    /**
+     * Whether a change of the voice-audio key runs a descriptive owners lookup (a recorder `dumpsys audio`). Not for a live pair
+     * with no call yet: that pair's own judge looks, once per try, and logs its owners (G03-C, #325).
+     */
+    fun lookUpOnKeyChange(callActive: Boolean, bothLive: Boolean): Boolean = callActive || !bothLive
 
     /** How long both must be live, without a gap, before this starts a recording. */
     const val HOLD_MS = 2_000L
@@ -48,6 +58,37 @@ object VoipNormalModePolicy {
         NO_VOICE_PLAYER,
         NO_VOICE_RECORDING,
         NOT_ON_ALLOW_LIST,
+
+        /** A Telecom-declaring app held a voice pair, and Telecom was read and had no call of its own: a voice room, not a call. */
+        NO_TELECOM_CALL,
+    }
+
+    /** What reading Telecom said, for a package admitted by its declaration alone (rule 1). */
+    sealed interface TelecomReading {
+        /** Not read: no package needed it. */
+        object NotNeeded : TelecomReading
+
+        /** Failed, timed out, busy, cut short, old recorder or an unknown format: the unknown leads to a start. */
+        object Unread : TelecomReading
+
+        /** Read, no live call. */
+        object Empty : TelecomReading
+
+        /** Read: these packages own a live Telecom call. */
+        data class Live(val packages: Set<String>) : TelecomReading
+    }
+
+    /** The packages that own both the call-voice player and the call-voice recording. */
+    fun pairOwners(vcPlayerPackages: Set<String>, vcRecorderPackages: Set<String>): Set<String> =
+        vcPlayerPackages intersect vcRecorderPackages
+
+    /** The pair's owners that are proven calling apps, by [standing]. */
+    fun provenOwners(pair: Set<String>, standing: (String) -> Standing): Set<String> = pair.filter { standing(it) != Standing.NONE }.toSet()
+
+    /** Whether the judge must read Telecom: a proven owner exists, and none of them is admitted without a Telecom call. */
+    fun needsTelecomRead(pair: Set<String>, standing: (String) -> Standing): Boolean {
+        val proven = provenOwners(pair, standing)
+        return proven.isNotEmpty() && proven.none { standing(it) == Standing.UNGATED }
     }
 
     /**
@@ -63,15 +104,33 @@ object VoipNormalModePolicy {
         vcPlayerPackages: Set<String>,
         vcRecorderPackages: Set<String>,
         heldMs: Long,
+        standing: (String) -> Standing,
+        telecom: TelecomReading = TelecomReading.NotNeeded,
     ): Verdict = when {
         mode != AudioManager.MODE_NORMAL -> Verdict.MODE_IS_NOT_NORMAL
         carrierCallUp -> Verdict.CARRIER_CALL
         callActive -> Verdict.CALL_ALREADY_ACTIVE
         vcPlayerPackages.isEmpty() -> Verdict.NO_VOICE_PLAYER
         vcRecorderPackages.isEmpty() -> Verdict.NO_VOICE_RECORDING
-        (vcPlayerPackages intersect vcRecorderPackages intersect NORMAL_MODE_CALL_APPS).isEmpty() -> Verdict.NOT_ON_ALLOW_LIST
+        provenOwners(pairOwners(vcPlayerPackages, vcRecorderPackages), standing).isEmpty() -> Verdict.NOT_ON_ALLOW_LIST
+        !hasTelecomCall(pairOwners(vcPlayerPackages, vcRecorderPackages), standing, telecom) -> Verdict.NO_TELECOM_CALL
         heldMs < HOLD_MS -> Verdict.NOT_YET
         else -> Verdict.START
+    }
+
+    /**
+     * The Telecom gate of rule 1. Any owner admitted without it (LINE, a user mark) passes. Otherwise the reading decides:
+     * a live call of one of these owners passes; Telecom unread (or not read at all) passes too, because the unknown leads to
+     * a recording; a read with no call of theirs does not.
+     */
+    private fun hasTelecomCall(pair: Set<String>, standing: (String) -> Standing, telecom: TelecomReading): Boolean {
+        val proven = provenOwners(pair, standing)
+        if (proven.any { standing(it) == Standing.UNGATED }) return true
+        return when (telecom) {
+            TelecomReading.NotNeeded, TelecomReading.Unread -> true
+            TelecomReading.Empty -> false
+            is TelecomReading.Live -> proven.any { it in telecom.packages }
+        }
     }
 
     // ---- review C9: the judge is retried, never dropped ----
@@ -196,6 +255,10 @@ object VoipNormalModePolicy {
                 Verdict.START -> return JudgeNext.STARTED
                 Verdict.NOT_ON_ALLOW_LIST, Verdict.CARRIER_CALL, Verdict.CALL_ALREADY_ACTIVE, Verdict.MODE_IS_NOT_NORMAL ->
                     return JudgeNext.FINAL
+                // Telecom follows the audio by a moment, so a missing call is judged again for the fast tries only. A voice
+                // room of a Telecom-declaring app must not cost a `dumpsys audio` every 10 s for as long as it lives.
+                Verdict.NO_TELECOM_CALL ->
+                    return if (triesUsed >= MAX_FAST_JUDGE_TRIES) JudgeNext.FINAL else JudgeNext.RETRY_LATER
                 Verdict.NO_VOICE_PLAYER, Verdict.NO_VOICE_RECORDING, Verdict.NOT_YET, null ->
                     if (!appSeesPair) return JudgeNext.FINAL
             }
@@ -300,8 +363,8 @@ object VoipNormalModePolicy {
      * [describe] as a typed line. The players' usage/content type and the recordings' source come from the host's dump (framework
      * constants), so they are read through the closed tables of [RecorderTextNames] (`UNRECOGNISED` for a name not in them); the packages are [Arg.pkg] (a known calling app by name, any other one as a salted key).
      */
-    fun ownersLine(owners: Owners, playerPackages: Set<String>, recorderPackages: Set<String>): SafeLine {
-        val matched = (playerPackages intersect recorderPackages intersect NORMAL_MODE_CALL_APPS)
+    fun ownersLine(owners: Owners, playerPackages: Set<String>, recorderPackages: Set<String>, standing: (String) -> Standing): SafeLine {
+        val matched = provenOwners(pairOwners(playerPackages, recorderPackages), standing)
         fun pkgs(set: Set<String>) = Arg.list(set.sorted().map { Arg.pkg(it) }, ListSep.COMMA)
         val allow = if (matched.isEmpty()) SafeLine.of(VoipLines.OWNERS_NO_MATCH) else SafeLine.of(VoipLines.OWNERS_MATCH, pkgs(matched))
         return SafeLine.of(
@@ -319,8 +382,9 @@ object VoipNormalModePolicy {
         owners: Owners,
         playerPackages: Set<String>,
         recorderPackages: Set<String>,
+        standing: (String) -> Standing,
     ): String {
-        val matched = (playerPackages intersect recorderPackages intersect NORMAL_MODE_CALL_APPS)
+        val matched = provenOwners(pairOwners(playerPackages, recorderPackages), standing)
         val players = owners.players.joinToString(",", "[", "]") { "${it.usage.removePrefix("USAGE_")}/${it.contentType.removePrefix("CONTENT_TYPE_")}" }
         val recorders = owners.recorders.joinToString(",", "[", "]") { it.source }
         return "players=$players owners=${playerPackages.sorted()} recordings=$recorders owners=${recorderPackages.sorted()} " +
