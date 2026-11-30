@@ -233,6 +233,9 @@ class AdbMdns(
         private const val NOTHING_FOUND_LOG_INTERVAL_MS = 5 * 60_000L
         private val nothingFound = java.util.concurrent.ConcurrentHashMap<String, RepeatedWarning>()
 
+        /** Tests only: the "nothing found" warnings are said at most every 5 minutes, and Robolectric's clock never passes them. */
+        internal fun forgetForTest() = nothingFound.clear()
+
         /**
          * Blocks (up to [timeoutMs]) until an mDNS service of [service] is found,
          * returning its port or null on timeout. Must be called off the main thread.

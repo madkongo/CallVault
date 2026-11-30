@@ -497,6 +497,9 @@ class AdbPairingService : Service() {
         /** True while an instance is alive: its notice (4712) is the service's own and is not taken down under it (N2-130). */
         @Volatile internal var active = false
 
+        /** Tests only: a test that left the service "alive" must not keep a later test's notice 4712 from being taken down. */
+        internal fun forgetForTest() { active = false }
+
         /** The discovery of the pairing service with Wireless debugging on gets the same cap as the wait for it (N2-070). */
         private const val DISCOVERY_CAP_MS = 5 * 60 * 1000L
 

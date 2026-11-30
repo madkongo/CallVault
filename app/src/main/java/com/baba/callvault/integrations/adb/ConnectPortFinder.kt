@@ -169,6 +169,15 @@ internal object ConnectPortFinder {
     /** How many times the failure gate was reset by a change of the switch; for tests. */
     internal val gateResets = java.util.concurrent.atomic.AtomicInteger()
 
+    /** Tests only: a failed search, its gates, its resume point and the last outcome belong to one "process", and a test JVM runs many. */
+    internal fun forgetForTest() {
+        gate.reset()
+        lookGate.reset()
+        resume.reset()
+        gateResets.set(0)
+        lastOutcome = SafeLine.of(AdbLines.CP_NOT_RUN)
+    }
+
     /** A cut-short search's unasked ports, carried to the next attempt (BabApps item 143). */
     private val resume = ConnectPortScanResume()
 
