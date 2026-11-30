@@ -30,6 +30,9 @@ import com.baba.callvault.system.openWirelessDebugging
 import java.io.File
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.WifiJoinWatch
+import com.baba.callvault.services.recording.AppPauseWatch
+import com.baba.callvault.services.recording.HandoffNotUsed
+import com.baba.callvault.services.recording.HandoffPolicy
 import com.baba.callvault.services.recording.VoipCaptureController
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +103,22 @@ internal fun HandoffPersistToggle() {
             prefs.setHandoffPersistEnabled(turnOn)
         },
     )
+    // N2-080: the switch keeps showing the user's choice; this says when the engine will not use it.
+    if (supported) {
+        val notUsed = remember(enabled) {
+            HandoffPolicy.notUsedBecause(
+                enabled = enabled,
+                storedSourceKey = prefs.getAudioSource(),
+                sdk = android.os.Build.VERSION.SDK_INT,
+                appGetsPaused = AppPauseWatch.preferRecorderCapture(context),
+            )
+        }
+        when (notUsed) {
+            HandoffNotUsed.SOURCE -> SettingsHint(stringResource(R.string.g09_handoff_not_used_source))
+            HandoffNotUsed.APP_PAUSED -> SettingsHint(stringResource(R.string.g09_handoff_not_used_paused))
+            null -> Unit
+        }
+    }
 }
 
 
