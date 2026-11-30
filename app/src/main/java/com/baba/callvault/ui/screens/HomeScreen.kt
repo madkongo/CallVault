@@ -558,18 +558,21 @@ fun HomeScreen(
             calls = calls,
             start = request.start,
             onDismiss = { shareRequest = null },
-            onShare = { ticks ->
+            onShare = { ticks, count ->
                 val picked = calls ?: return@CallShareSheet
                 shareRequest = null
+                // Over the budget only the first N go; the rest stay selected, so "then the rest" is one more tap (N2-106).
+                if (count < picked.size) request.keepSelected(picked.drop(count).map { it.displayName }.toSet())
                 transcriptScope.launch {
-                    shareCalls(context, picked, ticks, request.subject, shareWords, librarySpeakerLabels, libraryExportLabels)
+                    shareCalls(context, picked.take(count), ticks, request.subject, shareWords, librarySpeakerLabels, libraryExportLabels)
                 }
             },
         )
     }
-    val openShare: (List<String>, SharePart, String) -> Unit = { names, start, subject ->
-        if (names.isNotEmpty()) shareRequest = CallShareRequest(names, start, subject)
+    val openShareKeeping: (List<String>, SharePart, String, (Set<String>) -> Unit) -> Unit = { names, start, subject, keepSelected ->
+        if (names.isNotEmpty()) shareRequest = CallShareRequest(names, start, subject, keepSelected)
     }
+    val openShare: (List<String>, SharePart, String) -> Unit = { names, start, subject -> openShareKeeping(names, start, subject) { } }
 
     /** The summary whose delete is awaiting confirmation, raised from a Summaries row's menu. */
     var deleteSummaryFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -662,7 +665,10 @@ fun HomeScreen(
                     // to a page still holding a selection with a delete button over it is the worse
                     // of the two ways to be wrong.
                     librarySelection = LibrarySelection.EMPTY
-                    openShare(picked, page.sharePart, sectionTitle)
+                    val pageSection = section
+                    openShareKeeping(picked, page.sharePart, sectionTitle) { rest ->
+                        librarySelection = LibrarySelection(section = pageSection, names = rest)
+                    }
                 },
                 onDelete = { showLibraryBulkDelete = true },
                 onTranscribeAgain = if (page == LibraryRowActions.Page.Transcripts) {
@@ -1005,6 +1011,9 @@ fun HomeScreen(
         ) viewModel.stopPlayback()
     }
 
+    // A page's own waveform draw stops when the user leaves that page (not on a rotation: the view model holds the names).
+    LaunchedEffect(playbackFor, clipFor) { viewModel.pageDrawsShowing(setOfNotNull(playbackFor, clipFor)) }
+
     // While a track is playing, tick the player position so the slider tracks playback.
     LaunchedEffect(playback.phase) {
         while (playback.phase == RecordingPlaybackController.Phase.PLAYING) {
@@ -1042,7 +1051,7 @@ fun HomeScreen(
                     value = drawn
                     if (drawn.isEmpty() && !queued) {
                         queued = true
-                        WaveformDrawWorker.enqueue(context, displayName, openItem.uri)
+                        WaveformDrawWorker.enqueuePage(context, displayName, openItem.uri, openItem.sizeBytes, openItem.lastModified)
                     }
                 }
             }
@@ -1108,7 +1117,7 @@ fun HomeScreen(
                 onPlay = { viewModel.play(openItem.uri) },
                 onPause = { viewModel.pausePlayback() },
                 onResume = { viewModel.resumePlayback() },
-                onSeek = { viewModel.seekTo(it) },
+                onSeek = { viewModel.seekOrStart(openItem.uri, it) },
                 onSkip = { viewModel.skipPlayback(it) },
                 onCycleSpeed = { viewModel.cyclePlaybackSpeed() },
                 onOpenTranscript = {
@@ -1149,7 +1158,7 @@ fun HomeScreen(
                     // Opened from the list, the shape may never have been drawn; queue it as the page does.
                     if (drawn.isEmpty() && !queued) {
                         queued = true
-                        WaveformDrawWorker.enqueue(context, displayName, clipItem.uri)
+                        WaveformDrawWorker.enqueuePage(context, displayName, clipItem.uri, clipItem.sizeBytes, clipItem.lastModified)
                     }
                 }
             }
@@ -1568,7 +1577,10 @@ fun HomeScreen(
                 IconButton(
                     enabled = hasPicked,
                     onClick = {
-                        openShare(selectedItems.map { it.displayName }, SharePart.RECORDING, recordingsTitle)
+                        val shared = selectedItems
+                        openShareKeeping(shared.map { it.displayName }, SharePart.RECORDING, recordingsTitle) { rest ->
+                            selection = shared.filter { it.displayName in rest }.map { it.uri }.toSet()
+                        }
                         clearSelection()
                     },
                 ) {
@@ -2185,27 +2197,32 @@ fun HomeScreen(
             onPlay = { row?.uri?.let { viewModel.play(it) } },
             onPause = { viewModel.pausePlayback() },
             onResume = { viewModel.resumePlayback() },
-            onSeek = { viewModel.seekTo(it) },
+            onSeek = { ms -> row?.uri?.let { viewModel.seekOrStart(it, ms) } },
             onSkip = { viewModel.skipPlayback(it) },
             onCopy = { text -> context.copyToClipboard(displayName, text) },
             onShare = { _ -> openShare(listOf(displayName), SharePart.TRANSCRIPT, libraryTitleOf(displayName)) },
             onExport = { format, document ->
-                val file = TranscriptExportFile.write(
-                    context = context,
-                    fileName = TranscriptExport.fileName(format, displayName),
-                    content = TranscriptExport.render(format, document, exportLabels)
-                )
-                // A failed write is reported rather than passed over: the user tapped a format and
-                // is waiting for a chooser, so silence would read as the tap not registering and
-                // invite them to try again into the same full cache.
-                if (file == null) {
-                    Toast.makeText(
-                        context,
-                        R.string.transcript_export_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    context.shareTranscriptFile(file, format.mimeType)
+                // The write is off the main thread (G11-C, N2-106 L12): it is the same file the Share sheet writes, and the tap waits on a chooser.
+                transcriptScope.launch {
+                    val file = withContext(Dispatchers.IO) {
+                        TranscriptExportFile.write(
+                            context = context,
+                            fileName = TranscriptExport.fileName(format, displayName),
+                            content = TranscriptExport.render(format, document, exportLabels)
+                        )
+                    }
+                    // A failed write is reported rather than passed over: the user tapped a format and
+                    // is waiting for a chooser, so silence would read as the tap not registering and
+                    // invite them to try again into the same full cache.
+                    if (file == null) {
+                        Toast.makeText(
+                            context,
+                            R.string.transcript_export_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        context.shareTranscriptFile(file, format.mimeType)
+                    }
                 }
             },
             onDelete = {
@@ -4860,7 +4877,13 @@ private fun formatMillis(millis: Int): String {
 }
 
 /** An open Share sheet: which calls, which part the page is about, and what a selection is called. */
-private data class CallShareRequest(val names: List<String>, val start: SharePart, val subject: String)
+private data class CallShareRequest(
+    val names: List<String>,
+    val start: SharePart,
+    val subject: String,
+    /** Puts the calls a "first N" share left out back into the page's selection (the selection is cleared when Share is tapped). */
+    val keepSelected: (Set<String>) -> Unit = {},
+)
 
 
 /** How many per-row dialogs are open (they live in row composables HomeScreen cannot see into). */

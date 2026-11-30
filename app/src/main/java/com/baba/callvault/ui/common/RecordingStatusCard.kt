@@ -38,13 +38,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -90,6 +93,10 @@ fun RecordingStatusCard(
     // timer text alone, not the whole card.
     val elapsedState = recordingElapsedMs(running = status == HomeStatus.RECORDING)
     val title = stringResource(status.titleResId)
+    // Spoken in whole minutes (N2-147): the description changes once a minute, so TalkBack does not re-read a focused card every second.
+    val spokenMinutes by remember(elapsedState) { derivedStateOf { SpokenElapsed.wholeMinutes(elapsedState.value) } }
+    val spokenTime = if (spokenMinutes == 0) stringResource(R.string.recording_card_spoken_under_minute)
+        else pluralStringResource(R.plurals.recording_card_spoken_minutes, spokenMinutes, spokenMinutes)
     // Paused: just the frozen time under the title; the long "nothing is being saved" sentence wrapped.
     val subtitlePrefix = if (status == HomeStatus.RECORDING) stringResource(status.suggestionResId) + " · " else ""
 
@@ -100,7 +107,7 @@ fun RecordingStatusCard(
     ) {
         // The description covers the header only, so the Stop control below keeps its own semantics.
         Row(
-            Modifier.semantics(mergeDescendants = true) { contentDescription = "$title, ${formatRecordingElapsed(elapsedState.value)}" },
+            Modifier.semantics(mergeDescendants = true) { contentDescription = "$title, $spokenTime" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

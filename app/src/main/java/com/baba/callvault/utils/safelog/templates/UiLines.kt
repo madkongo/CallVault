@@ -30,6 +30,14 @@ enum class UiLines(override val text: String) : LogTemplate {
     HOME_APP_FILTER_CLEARED("home app filter cleared: no recordings"),
     HOME_LISTING_BUILD_FAILED("home: the list could not be built ({}); keeping the last list"),
     VOIP_ICON_LABELS_FAILED("app icons: the installed apps could not be listed ({}); badges show the plain glyph, retrying later"),
+    WAVEFORM_PAGE_DRAW_ALREADY_FAILED("waveform: page draw already failed this run"),
+    WAVEFORM_BACKGROUND_STEPPED_ASIDE("waveform: a background draw stepped aside for a page the user opened; it tries again later"),
+    WAVEFORM_PAGE_QUEUE_FAILED("waveform: the page draw could not be queued ({})"),
+    WAVEFORM_PAGE_CANCEL_FAILED("waveform: the page draw could not be cancelled ({})"),
+    PLAYBACK_OPEN_TIMED_OUT("playback: open timed out (drive={})"),
+    PLAYBACK_OPEN_FAILED("playback: open failed ({})"),
+    SHARE_CHOOSER_FAILED("share: chooser failed ({}, n={})"),
+    SHARE_OVER_BUDGET("share: the files' addresses do not fit one share ({} files); nothing was sent"),
     ;
     override val area get() = "UI"
 }

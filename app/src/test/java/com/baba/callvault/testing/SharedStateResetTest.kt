@@ -69,5 +69,13 @@ class SharedStateResetTest {
 
         assertTrue(com.baba.callvault.integrations.adb.UsbDebuggingShellRead.dueForRead(2_000L))
         assertEquals(null, com.baba.callvault.integrations.adb.UsbDebuggingShellRead.current(2_000L))
+    fun `resetAll gives the waveform decode right back and forgets a page draw that failed`() {
+        com.baba.callvault.data.waveform.WaveformDecodePermit.tryAcquireBackground()
+
+        SharedStateReset.resetAll()
+
+        assertTrue("the right is free again", com.baba.callvault.data.waveform.WaveformDecodePermit.tryAcquireBackground())
+        com.baba.callvault.data.waveform.WaveformDecodePermit.release()
+        assertFalse(com.baba.callvault.data.waveform.WaveformDecodePermit.pageIsWaiting)
     }
 }

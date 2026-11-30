@@ -47,5 +47,8 @@ object SharedStateReset {
         com.baba.callvault.services.recording.IdleStrayCheck.resetForTest()
         // G07-E: the stored USB-debugging reading, its last-attempt stamp and generation.
         com.baba.callvault.integrations.adb.UsbDebuggingShellRead.forgetForTest()
+        // G11-C: the process-wide waveform decode right and the page draws that failed this run.
+        com.baba.callvault.data.waveform.WaveformDecodePermit.forgetForTest()
+        com.baba.callvault.data.waveform.RecordingExtrasRepository.forgetPageDrawFailuresForTest()
     }
 }

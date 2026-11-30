@@ -8,6 +8,10 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import android.net.Uri
+import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.Phase
+import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.PlaybackState
+
 /**
  * The arithmetic behind the transport controls, kept out of the player so it can be tested.
  *
@@ -38,4 +42,19 @@ object PlaybackControls {
         if (index < 0) return SPEEDS.first()
         return SPEEDS[(index + 1) % SPEEDS.size]
     }
+
+    /** What a tap on the waveform asks of the player. */
+    enum class SeekPlan { SEEK_LOADED, START_THERE }
+
+    /**
+     * A tap on the waveform of [uri]'s page (N2-136): move the track when it is the one loaded (playing, paused, or still loading,
+     * where the seek is held until it is prepared), otherwise start it there. `seekTo` alone does nothing on an idle player or on
+     * another recording's track, so before play the bars answered no tap at all. An ERROR track reloads, through the start branch.
+     */
+    fun seekOrStart(state: PlaybackState, uri: Uri): SeekPlan =
+        if (state.activeUri == uri && (state.phase == Phase.PLAYING || state.phase == Phase.PAUSED || state.phase == Phase.LOADING)) {
+            SeekPlan.SEEK_LOADED
+        } else {
+            SeekPlan.START_THERE
+        }
 }
