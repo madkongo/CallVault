@@ -78,5 +78,7 @@ object SharedStateReset {
         com.baba.callvault.server.RespawnHandshake.shared.cancel()
         com.baba.callvault.server.RecorderConnection.forgetHostPidForTest()
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
+        // G08-D: the once-per-process line of an unreadable grant observation.
+        com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
     }
 }
