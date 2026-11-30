@@ -43,6 +43,12 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     private var unreadableNote: String? = null
     private val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
 
+    /**
+     * The system's mute flag read right now, without moving the watch's state or poll clock; null when unreadable (a throw counts as
+     * unreadable). The stale-mute rescue asks this at the moment it would re-take, because the polled [muted] can be seconds old (#412 G3).
+     */
+    fun readNow(): Boolean? = try { read() } catch (_: Throwable) { null }
+
     /** The mute state at [nowMs] (ms since the capture started); reads the system at most once per poll interval. */
     fun sample(nowMs: Long): Boolean {
         lastSampleMs = nowMs
@@ -101,7 +107,7 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     }
 
     companion object {
-        private val VERDICT_PREFIXES = listOf("VoIP stale mute", "VoIP mute began during the call")
+        private val VERDICT_PREFIXES = listOf("VoIP stale mute", "VoIP mute began during the call", "VoIP near capture silenced at call start")
 
         private val MUTED_AT = Regex("""VoIP mic muted by the call app at (\d+)ms""")
         private val UNMUTED_AT = Regex("""VoIP mic unmuted at (\d+)ms""")
@@ -138,6 +144,6 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
         /** Spells listed one by one; the summary counts all of them. */
         private const val MAX_SPELL_LINES = 4
         const val MAX_LISTED_LINES = MAX_SPELL_LINES * 2 + 1
-        const val MAX_VERDICT_LINES = 3
+        const val MAX_VERDICT_LINES = 4
     }
 }

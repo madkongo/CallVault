@@ -52,6 +52,9 @@ object HandoffReceiver {
     private const val ABANDON_FLUSH_OFFSET = 4
 
     /** Output target the engine hands over (via [begin]) before starting the handoff. */
+    /** A session's file written straight into the user's folder (no staging file): what the stuck-mic heal catalogues after it stopped the session (#403). */
+    data class DirectOutput(val uri: android.net.Uri, val displayName: String, val startedAtMillis: Long)
+
     data class Target(
         val outputFd: FileDescriptor,
         val mime: String,
@@ -270,6 +273,7 @@ object HandoffReceiver {
         onCaptureEnded: ((SafeLine) -> Unit)? = null,
         callUp: (() -> Boolean?)? = null,
         stagingFile: java.io.File? = null,
+        direct: DirectOutput? = null,
     ) {
         synchronized(stateLock) {
             sessionId++
@@ -279,6 +283,7 @@ object HandoffReceiver {
             drainStarted.removeIf { it < sessionId - 2 }
             // The session's own file, kept with its id: whoever stops this session later hands over exactly this file.
             sessionFile = stagingFile
+            sessionDirect = direct
             sessionFileOwner = sessionId
         }
         awaitingRearm = false // a drain of the previous session may still be waiting; its delivery is not ours
@@ -312,12 +317,14 @@ object HandoffReceiver {
         val seenSession: Long
         val seenBinder: IBinder?
         val seenFile: java.io.File?
+        val seenDirect: DirectOutput?
         val holds: Boolean
         val decision: HandoffLeftover.Decision
         synchronized(stateLock) {
             seenSession = sessionId
             seenBinder = held
             seenFile = if (sessionFileOwner == sessionId) sessionFile else null
+            seenDirect = if (sessionFileOwner == sessionId) sessionDirect else null
             holds = held != null || cblk != null
             decision = HandoffLeftover.decide(holds, isLive, isStopping, pending != null, callActive)
         }
@@ -367,7 +374,7 @@ object HandoffReceiver {
         return if (finalised && gone) {
             LeftoverResult(
                 "app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false,
-                stoppedStaleLive = true, file = seenFile,
+                stoppedStaleLive = true, file = seenFile, direct = seenDirect,
                 noteLine = SafeLine.of(M.AS_STOPPED, sessionArg, ageArg),
             )
         } else {
@@ -377,6 +384,7 @@ object HandoffReceiver {
                 true,
                 stoppedStaleLive = true,
                 file = seenFile,
+                direct = seenDirect,
                 noteLine = SafeLine.of(M.AS_STILL_RUNNING, sessionArg, Arg.flag(!finalised), Arg.flag(held != null), Arg.flag(isLive)),
             )
         }
@@ -389,12 +397,15 @@ object HandoffReceiver {
         val stoppedStaleLive: Boolean = false,
         /** The stopped session's own staging file (only with [stoppedStaleLive]); null when the session had none. */
         val file: java.io.File? = null,
+        /** The stopped session's file written straight into the user's folder (only with [stoppedStaleLive]); null when it had a staging file. */
+        val direct: DirectOutput? = null,
         /** [note] as a typed line, built where the String is (BabApps #484 R3B): the heal logs this one; [note] stays for its other readers. */
         val noteLine: SafeLine? = null,
     )
 
     /** The staging file of session [sessionFileOwner], or null; read and written under [stateLock]. */
     private var sessionFile: java.io.File? = null
+    private var sessionDirect: DirectOutput? = null
     private var sessionFileOwner: Long = -1L
 
     /** Taken wherever the held binder, cblk or session change, so [releaseLeftover] can compare and clear. */
@@ -412,7 +423,7 @@ object HandoffReceiver {
         held = binder; heldSinceMs = sinceMs; isLive = live
         // The receiver is process-wide state other tests also move: start from a session that was not told to stop.
         stoppedUpTo = -1L; pending = null
-        if (!keepSession) synchronized(stateLock) { sessionFile = null; sessionFileOwner = -1L }
+        if (!keepSession) synchronized(stateLock) { sessionFile = null; sessionDirect = null; sessionFileOwner = -1L }
     }
 
     /** Clears a pending/failed handoff without a live capture (used when establishment fails → fall back). */

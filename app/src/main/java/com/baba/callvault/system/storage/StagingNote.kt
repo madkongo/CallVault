@@ -151,6 +151,16 @@ data class StagingNote(
         }
 
         /**
+         * True only when the note beside [staged] is readable and carries an orphan-stop mark: the orphan check or the stuck-mic heal
+         * stopped that session and handed the file to the cut-off rescue, which publishes it (#403). Unreadable or absent is false
+         * (the engine's own publish then runs as it always did).
+         */
+        fun isRescueOwned(staged: File): Boolean {
+            val note = fileFor(staged).takeIf { it.exists() } ?: return false
+            return runCatching { decode(note.readText()) }.getOrNull()?.let { it.orphanStop != OrphanStop.NONE } == true
+        }
+
+        /**
          * Writes [stop] into the note beside [staged]. Returns false when there is no readable note (nothing is written).
          * The mark travels with the file, whichever worker publishes it, even after it moved into waiting storage.
          */

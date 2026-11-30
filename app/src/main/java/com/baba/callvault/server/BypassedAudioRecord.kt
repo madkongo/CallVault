@@ -79,6 +79,7 @@ internal object BypassedAudioRecord {
         encoding: Int,
         bufferSizeInBytes: Int,
     ): AudioRecord {
+        lastAttributionPath = null
         val cls = AudioRecord::class.java
         val record = cls.getDeclaredConstructor(Long::class.javaPrimitiveType).apply { isAccessible = true }
             .newInstance(0L)
@@ -175,9 +176,7 @@ internal object BypassedAudioRecord {
         val l = Long::class.javaPrimitiveType
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             // Android 11: (this, attributes, rate[], mask, indexMask, format, bytes, session[], opPackageName, nativePtr)
-            val opPackage = runCatching {
-                Class.forName("android.app.ActivityThread").getMethod("currentOpPackageName").invoke(null) as String?
-            }.getOrNull()
+            val opPackage = currentOpPackageName()
             return cls.getDeclaredMethod("native_setup", Any::class.java, Any::class.java, IntArray::class.java, i, i, i, i,
                 IntArray::class.java, String::class.java, l).apply { isAccessible = true }
                 .invoke(record, WeakReference(record), attributes, rates, channels as Int, 0, format, bufferBytes, session, opPackage, 0L) as Int
@@ -203,24 +202,62 @@ internal object BypassedAudioRecord {
         }
     }
 
+    /** Which attribution the last rebuild used (for the recorder's recovery summary); null before any rebuild on Android 12+. */
+    @Volatile internal var lastAttributionPath: AttributionChoice.Path? = null
+        private set
+
     /**
      * Runs [setup] with the attribution the public constructor itself passes when it has no Context (Android 12+):
-     * `AttributionSource.myAttributionSource()`, renamed `uid:<uid>` when it has no package (Android 13 and later).
+     * `AttributionSource.myAttributionSource()`, renamed `uid:<uid>` when it has no package (Android 13 and later). On
+     * Android 12 that method is hidden, so it is reflected and falls back to the public 31 builder ([AttributionChoice]).
      */
     @RequiresApi(Build.VERSION_CODES.S)
     private fun withAttributionParcel(setup: (Parcel) -> Int): Int {
-        var source = AttributionSource.myAttributionSource()
-        if (source.packageName == null) {
-            source = runCatching {
-                AttributionSource::class.java.getMethod("withPackageName", String::class.java)
-                    .invoke(source, "uid:" + Binder.getCallingUid()) as AttributionSource
-            }.getOrDefault(source)
-        }
+        val chosen = AttributionChoice.choose(
+            isTiramisuOrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+            forceFallback = DebugFaults.current().has(DebugFaults.Fault.ATTR_A12_FALLBACK),
+            direct = {
+                // Only reached on Android 13+ (AttributionChoice); the explicit check is what lint reads, so no lint ignore is needed.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) myAttributionSourceDirect()
+                else error("the public attribution call is Android 13+")
+            },
+            reflected = {
+                AttributionSource::class.java.getMethod("myAttributionSource").invoke(null) as AttributionSource?
+            },
+            hasPackage = { it.packageName != null },
+            builder = { builderSource() },
+        )
+        lastAttributionPath = chosen.path
         val state = AttributionSource::class.java.getDeclaredMethod("asScopedParcelState").apply { isAccessible = true }
-            .invoke(source) as AutoCloseable
+            .invoke(chosen.source) as AutoCloseable
         return state.use {
             val parcel = it.javaClass.getDeclaredMethod("getParcel").apply { isAccessible = true }.invoke(it) as Parcel
             setup(parcel)
         }
     }
+
+    /** Android 13+: the public call, renamed `uid:<uid>` when it has no package. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun myAttributionSourceDirect(): AttributionSource {
+        val source = AttributionSource.myAttributionSource()
+        if (source.packageName != null) return source
+        return runCatching {
+            AttributionSource::class.java.getMethod("withPackageName", String::class.java)
+                .invoke(source, "uid:" + Binder.getCallingUid()) as AttributionSource
+        }.getOrDefault(source)
+    }
+
+    /** The public 31 builder: this process's uid and the shell package. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun builderSource(): AttributionSource {
+        val pkg = currentOpPackageName() ?: SHELL_PACKAGE
+        return AttributionSource.Builder(android.os.Process.myUid()).setPackageName(pkg).build()
+    }
+
+    /** The package this process records as (hidden `ActivityThread.currentOpPackageName`), or null when it cannot be read. */
+    private fun currentOpPackageName(): String? = runCatching {
+        Class.forName("android.app.ActivityThread").getMethod("currentOpPackageName").invoke(null) as String?
+    }.getOrNull()
+
+    private const val SHELL_PACKAGE = "com.android.shell"
 }

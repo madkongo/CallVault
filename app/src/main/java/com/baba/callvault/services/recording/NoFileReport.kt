@@ -15,15 +15,20 @@ package com.baba.callvault.services.recording
  */
 object NoFileReport {
 
-    data class Plan(val notify: Boolean, val recordHealth: Boolean)
+    data class Plan(val notify: Boolean, val recordHealth: Boolean, val rescueOwns: Boolean = false)
 
     /**
      * @param capturedNothing the engine finished with a staged recording that held no audio.
      * @param captureNeverStartedNotified the "capture never started" notice already told the user, so a second one
      *   (same notification id) would only replace it.
      * @param capturedMs how long the capture ran before the stop.
+     * @param rescueHasFile the engine left the staged file to the cut-off rescue (#403): the call has a file that is about to be
+     *   published, so nothing is announced and no health entry is made.
      */
-    fun plan(capturedNothing: Boolean, captureNeverStartedNotified: Boolean, capturedMs: Long = MIN_REPORTABLE_MS): Plan {
+    fun plan(
+        capturedNothing: Boolean, captureNeverStartedNotified: Boolean, capturedMs: Long = MIN_REPORTABLE_MS, rescueHasFile: Boolean = false,
+    ): Plan {
+        if (rescueHasFile) return Plan(notify = false, recordHealth = false, rescueOwns = true)
         val reportable = capturedNothing && capturedMs >= MIN_REPORTABLE_MS
         return Plan(notify = reportable && !captureNeverStartedNotified, recordHealth = reportable)
     }

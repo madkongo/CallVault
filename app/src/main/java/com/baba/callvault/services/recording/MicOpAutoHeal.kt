@@ -96,6 +96,7 @@ object MicOpAutoHeal {
         backoffRestored = false
         lastHealAtMs = null
         pending.clear()
+        IdleStrayCheck.resetForTest()
     }
 
     /** One check at a time: a carrier and a VoIP recording ending together need one look, not two. */
@@ -117,6 +118,42 @@ object MicOpAutoHeal {
         val what = pending.take(SystemClock.elapsedRealtime()) ?: return
         AppLogger.i(TAG, "re-checking the microphone after $what: $trigger")
         schedule(context.applicationContext, what, if (trigger == MicOpHealPolicy.Trigger.SCREEN_ON) 1_000L else RECHECK_SETTLE_MS)
+    }
+
+    /**
+     * The no-call look for a stray (BabApps #396): on the keep-alive idle tick, never during a call, at most once per
+     * [IdleStrayCheck.MIN_GAP_MS]. It only SAYS what it found, in one always-on line naming the holder; it releases, heals and restarts nothing
+     * (the heal policy is unchanged). Runs on the caller's worker thread, never the main looper; an unreadable answer says nothing.
+     */
+    internal fun checkIdle(context: Context) {
+        if (callOrRecordingActive(context) || scheduled.get()) return
+        if (!IdleStrayCheck.claimRead(SystemClock.elapsedRealtime())) return
+        val held = recorderMicOps()
+        val captures = readHeldCaptures()
+        val proxyHeld = HandoffReceiver.holdsCapture()
+        // Asked again after the reads: a call that began meanwhile makes this look stale, so it says nothing.
+        val verdict = IdleStrayCheck.decide(
+            callOrRecordingActive = callOrRecordingActive(context), healCheckScheduled = scheduled.get(),
+            opsHeld = held?.size, captures = captures, appProxyHeld = proxyHeld,
+        )
+        val holders = held.orEmpty().map { Arg.pkg(it.pack) }
+        val finding: SafeLine? = when (verdict) {
+            IdleStrayCheck.Verdict.OP_WITHOUT_OUR_CAPTURE ->
+                SafeLine.of(M.ID_OP_ALONE, Arg.count(held!!.size), Arg.list(holders, com.baba.callvault.utils.safelog.ListSep.COMMA))
+            IdleStrayCheck.Verdict.CAPTURE_WITHOUT_OP ->
+                SafeLine.of(M.ID_CAPTURE_ALONE, Arg.line(captures!!.line()), Arg.flag(proxyHeld))
+            IdleStrayCheck.Verdict.OP_AND_CAPTURE ->
+                SafeLine.of(M.ID_BOTH, Arg.count(held!!.size), Arg.line(captures!!.line()), Arg.flag(proxyHeld))
+            else -> null
+        }
+        // The same finding is said once; a clean look forgets it, so the same stray appearing again is said again. An unknown or not-idle look changes nothing.
+        val key = when (verdict) {
+            IdleStrayCheck.Verdict.CLEAN -> null
+            IdleStrayCheck.Verdict.OP_WITHOUT_OUR_CAPTURE, IdleStrayCheck.Verdict.CAPTURE_WITHOUT_OP, IdleStrayCheck.Verdict.OP_AND_CAPTURE ->
+                verdict.name + ":" + held.orEmpty().joinToString(",") { it.pack + "@" + it.startedAt } + ":" + (captures?.encode() ?: "")
+            else -> return
+        }
+        if (IdleStrayCheck.shouldLog(key) && finding != null) record(context, finding)
     }
 
     /** Looks for a stuck indicator shortly after [what] ended, on a background thread. */
@@ -267,7 +304,7 @@ object MicOpAutoHeal {
             // The heal stopped the app's own session, which the engine's release never reaches: its file goes to the rescue.
             if (out.stoppedStaleLive) {
                 val late = com.baba.callvault.services.recording.handoff.HandoffReceiver.takeLateEncoder()
-                runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late) }
+                runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late, direct = out.direct) }
                     .onFailure { record(context, SafeLine.of(M.PT_HANDOVER_FAILED, Arg.failure(it))) }
             }
             return AppSideOutcome(out.noteLine, out.captureStillRunning)
@@ -401,6 +438,17 @@ object MicOpAutoHeal {
         override fun scheduleRescue() = orphan.scheduleRescue()
         override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
             com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, com.baba.callvault.system.storage.WaitingRecordings.Kind.PHONE_CALL)
+        /**
+         * The own-publish ledger, then its drain: no blocking call on the heal thread, and the drain reads the document's own name, size
+         * and time (an unreadable one stays queued, a gone one is dropped). The file is never touched here.
+         */
+        override fun catalogueDirect(output: OwnCaptureHandOver.DirectOutput): Boolean {
+            val queued = com.baba.callvault.data.recordings.OwnPublishLedger.append(
+                context, output.displayName, com.baba.callvault.data.recordings.db.RecordingOrigin.RESCUED, output.uri.toString(),
+            )
+            if (queued) com.baba.callvault.data.recordings.OwnPublishDrain.schedule(context)
+            return queued
+        }
         override fun recordLine(line: SafeLine) = record(context, line)
     }
 }

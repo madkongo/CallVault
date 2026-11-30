@@ -201,6 +201,23 @@ class RecorderTextParsersTest {
     }
 
     @Test
+    fun `the attribution step of an Android 12 rebuild is a known word and is not a skeleton`() {
+        for (path in com.baba.callvault.server.AttributionChoice.Path.entries) {
+            val text = "VoIP far-party sink=ctor crashed(NullPointerException) > rebuilt(old layout) > attribution(${path.word})"
+            val out = RecorderRecoveryText.summary("sink=ctor crashed(NullPointerException) > rebuilt(old layout) > attribution(${path.word})").render()
+            assertTrue(text + " -> " + out, out.endsWith("attribution(${path.word})"))
+        }
+    }
+
+    @Test
+    fun `the G3 and G7 mute verdict lines are known words and are found in the health text for the always-on log`() {
+        for (v in listOf(VoipLines.RT_MUTE_STALE_UNTOLD, VoipLines.RT_NEAR_SILENCED_AT_START)) {
+            assertEquals(v.text, RecorderHealthText.mute(v.text)?.render())
+            assertEquals(listOf(v.text), com.baba.callvault.server.MicMuteWatch.verdictLinesIn("x\n${v.text}\ny"))
+        }
+    }
+
+    @Test
     fun `a missing-fields reason keeps the field names`() {
         val reason = CaptureRecoveryLog.reason(com.baba.callvault.server.ChannelFieldsMissing(listOf("mChannelMasks", "mChannelCount"), "x").also { it.stackTrace = emptyArray() })
         assertEquals("ChannelFieldsMissing: missing: mChannelMasks, mChannelCount", reason)

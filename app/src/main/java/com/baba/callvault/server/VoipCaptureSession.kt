@@ -278,6 +278,10 @@ internal class VoipCaptureSession(
         if (muteWatch.sample(0)) AppLogger.w(TAG, "VoIP mic already muted at capture start (suspect: a stale mute); no re-take for zeros unless Android says the record is silenced")
         HostAudioRecord.start("VoIP far", far)
         HostAudioRecord.start("VoIP near", near)
+        // #412 G7: one look, once per call, at whether Android already silenced the mic record it just handed us (an unread answer says nothing).
+        if (runCatching { near.activeRecordingConfiguration?.isClientSilenced }.getOrNull() == true) {
+            muteWatch.noteStaleVerdict(com.baba.callvault.utils.safelog.templates.VoipLines.RT_NEAR_SILENCED_AT_START.text)
+        }
         AppLogger.i(TAG, "VoIP capture started: codec=${codec.cliKey} rate=$SAMPLE_RATE bitRate=$bitRate encodeCh=$encodeChannels")
         AppLogger.i(
             TAG,

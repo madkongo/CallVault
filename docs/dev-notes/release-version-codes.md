@@ -25,6 +25,13 @@ Two files and one default hold the version code. Their meaning:
    `<published code> <published versionName>` (it stays higher if a later test build already raised it). Test builds update it from
    the BabApps ledger with their own code and versionName.
 
+## Release checklist, targetSdk part (BabApps #412, G12)
+5. Before any `targetSdk` raise: at **37** Android makes `ACCESS_LOCAL_NETWORK` a runtime permission that gates NsdManager, mDNS and every
+   local socket (wireless-debugging discovery and the loopback ADB connection). Declare it, request it at runtime before the first
+   discovery or connect, and run the pairing and the loopback-connect paths on an Android 17 device with the permission denied and granted.
+   Details: `docs/dev-notes/2026-09-19-android-17-adb-detection-issue-40.md` (line "ACCESS_LOCAL_NETWORK becomes mandatory at targetSdk 37")
+   and `docs/dev-notes/backlog.md` ("targetSdk 37 prep"). `app/build.gradle.kts` `targetSdk` is 36 today.
+
 ## Database floors (no downgrade)
 
 - transcripts.db v15 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431, #441. The database has no destructive

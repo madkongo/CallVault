@@ -55,6 +55,9 @@ class OwnCaptureHandOverTest {
         override fun scheduleRescue() { events += "quietRescue" }
         override fun finishWaiting(file: File, name: String, mimeType: String): Boolean { events += "waitingFinish"; return true }
         override fun record(line: String) { lines += line }
+        val catalogued = mutableListOf<OwnCaptureHandOver.DirectOutput>()
+        var catalogueResult = true
+        override fun catalogueDirect(output: OwnCaptureHandOver.DirectOutput): Boolean { catalogued += output; return catalogueResult }
     }
 
     @Before fun clean() { LiveStagingFiles.clearForTest(); HandoffReceiver.setHeldForTest(null, 0, false) }
@@ -63,10 +66,11 @@ class OwnCaptureHandOverTest {
     private fun noteOf(f: File) = StagingNote.decode(StagingNote.fileFor(f).readText())!!
 
     /** The real path: a session begins with its staging file, is stale, and the heal's stop returns that file. */
-    private fun stopStaleSessionOf(file: File?): HandoffReceiver.LeftoverResult {
+    private fun stopStaleSessionOf(file: File?, direct: HandoffReceiver.DirectOutput? = null): HandoffReceiver.LeftoverResult {
         HandoffReceiver.begin(
             HandoffReceiver.Target(FileDescriptor(), "audio/webm", 0, 32_000, true),
             stagingFile = file,
+            direct = direct,
         )
         HandoffReceiver.setHeldForTest(mockk(relaxed = true), sinceMs = 1_000, live = true, keepSession = true)
         return HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000, stopJoinMs = 50, stopGraceMs = 50)
@@ -164,5 +168,49 @@ class OwnCaptureHandOverTest {
         assertFalse(LiveStagingFiles.isLive(file))
         assertTrue(env.lines.toString(), env.lines.any { it.contains("still writing") })
         never.countDown()
+    }
+
+    private val directOutput = HandoffReceiver.DirectOutput(android.net.Uri.parse("content://tree/f/call.webm"), "call.webm", startedAt)
+
+    @Test
+    fun a_session_written_straight_into_the_folder_is_catalogued_from_the_receivers_own_record() {
+        val env = Env()
+        val out = stopStaleSessionOf(null, directOutput)
+        assertNull(out.file)
+        assertEquals("the receiver hands back the session's own direct output", directOutput, out.direct)
+        assertEquals(Result.CATALOGUED_DIRECT, OwnCaptureHandOver.handOver(env, out.file, null, direct = out.direct))
+        assertEquals(listOf(directOutput), env.catalogued)
+        assertTrue(env.lines.toString(), env.lines.any { it.contains("queued to be added to the library (ok=true)") })
+    }
+
+    @Test
+    fun a_direct_file_whose_library_write_failed_is_reported_not_deleted_and_not_called_done() {
+        val env = Env().also { it.catalogueResult = false }
+        val out = stopStaleSessionOf(null, directOutput)
+        assertEquals(Result.CATALOGUED_DIRECT, OwnCaptureHandOver.handOver(env, out.file, null, direct = out.direct))
+        assertTrue(env.lines.toString(), env.lines.any { it.contains("(ok=false)") })
+    }
+
+    @Test
+    fun a_staged_session_never_reads_another_sessions_direct_output() {
+        val env = Env()
+        stopStaleSessionOf(null, directOutput)
+        HandoffReceiver.setHeldForTest(null, 0, false)
+        val out = stopStaleSessionOf(stagedFile())
+        assertNull("the new session began without a direct output", out.direct)
+        OwnCaptureHandOver.handOver(env, out.file, null, direct = out.direct)
+        assertEquals(emptyList<OwnCaptureHandOver.DirectOutput>(), env.catalogued)
+    }
+
+    @Test
+    fun a_file_marked_for_the_rescue_is_rescue_owned_and_an_unmarked_or_unreadable_one_is_not() {
+        val marked = stagedFile()
+        assertFalse(StagingNote.isRescueOwned(marked))
+        StagingNote.markOrphanStop(marked, OrphanStop.CALL_ENDED, 10, durable = false)
+        assertTrue(StagingNote.isRescueOwned(marked))
+        assertFalse("no note is not rescue-owned", StagingNote.isRescueOwned(stagedFile(withNote = false)))
+        val broken = stagedFile(withNote = false)
+        StagingNote.fileFor(broken).writeText("not a note")
+        assertFalse("an unreadable note is not rescue-owned", StagingNote.isRescueOwned(broken))
     }
 }

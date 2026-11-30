@@ -74,7 +74,7 @@ internal object RecorderHealthText {
     private val STALE_MAX = Regex("""VoIP stale mute: (\d{1,3}) re-takes already made and the mic is still zero; no more re-takes under this mute""")
 
     private val FIXED_MUTE: Map<String, V> = listOf(
-        V.RT_MUTE_STALE_LIVE, V.RT_MUTE_STALE_NOT_CAPTURING, V.RT_MUTE_STALE_UNKNOWN, V.RT_MUTE_BEGAN_LIVE, V.RT_MUTE_BEGAN_NOT,
+        V.RT_MUTE_STALE_LIVE, V.RT_MUTE_STALE_NOT_CAPTURING, V.RT_MUTE_STALE_UNKNOWN, V.RT_MUTE_STALE_UNTOLD, V.RT_NEAR_SILENCED_AT_START, V.RT_MUTE_BEGAN_LIVE, V.RT_MUTE_BEGAN_NOT,
     ).associateBy { it.text }
 
     fun mute(text: String): Arg? {

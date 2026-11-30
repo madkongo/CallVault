@@ -11,6 +11,7 @@ package com.baba.callvault.server
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RecorderLines
+import com.baba.callvault.utils.safelog.templates.VoipLines as V
 
 /**
  * The near feeder's decision and swap, split from the thread and the AudioRecord so it can be driven with fakes.
@@ -34,8 +35,8 @@ internal class NearCapture<T : Any>(
     private val start: (T) -> Throwable? = { null },
 ) {
     companion object {
-        /** Stale-mute re-takes allowed per call: a mute that really is applied would only churn the mic. */
-        const val MAX_STALE_RESCUES = 3
+        /** Stale-mute re-takes allowed per call (#412 G3): a mute that really is applied would only churn the mic, and whose it is cannot be told. */
+        const val MAX_STALE_RESCUES = 1
     }
 
     enum class Kind { IDLE, OPEN_FAILED, RETOOK, REJECTED }
@@ -90,6 +91,10 @@ internal class NearCapture<T : Any>(
      * read zeros, it is we who are dead, so re-take. A mute flipped during the call is the user's and is never asked
      * about (no change for a normal mute). The call app not capturing, or unknown, leaves it alone. Every verdict is
      * written to the always-on diagnostics; bounded to [MAX_STALE_RESCUES] re-takes per call.
+     *
+     * #412 G3: "the call app's capture is live and not silenced" is true under a REAL global mute too, so it is not proof the mute is
+     * stale. The re-take happens only when the system's mute flag reads NOT muted at this very moment (a flag that is still set, or
+     * cannot be read, is a mute we cannot tell the owner of: no re-take, and the line says so).
      */
     private fun staleMuteRescue(callAppLive: () -> Boolean?): Boolean {
         if (!mute.spellAtCaptureStart) {
@@ -102,7 +107,10 @@ internal class NearCapture<T : Any>(
         }
         val live = liveForSpell(callAppLive)
         return when (live) {
-            true -> {
+            true -> if (mute.readNow() != false) {
+                mute.noteStaleVerdict(V.RT_MUTE_STALE_UNTOLD.text)
+                false
+            } else {
                 staleRescues++
                 mute.noteStaleVerdict("VoIP stale mute verdict: the mute was already on at capture start and the call app's own capture is live and not silenced while ours reads zeros; the mute is not the user's, re-taking")
                 true

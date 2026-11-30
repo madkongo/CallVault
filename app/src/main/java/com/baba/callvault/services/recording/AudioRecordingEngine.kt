@@ -45,6 +45,7 @@ import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -234,6 +235,14 @@ class AudioRecordingEngine {
 
     /** After [release]: the staged recording held no audio, so nothing was published (review C37). */
     var capturedNothing = false
+        private set
+
+    /**
+     * #403: this call's staged file was marked for the cut-off rescue, which publishes it, so the release neither published nor
+     * discarded it. The call has a file, only not a document yet: the service must not report "no file" for it.
+     */
+    @Volatile
+    var rescueHasFile = false
         private set
 
     /**
@@ -1456,6 +1465,11 @@ class AudioRecordingEngine {
                 captureSessionId = captureSessionId,
             ),
             stagingFile = stagingFile,
+            direct = if (stagingFile == null && !isWaitingOutput) {
+                val uri = currentRecordingUri
+                val name = pendingFileName
+                if (uri != null && name != null) HandoffReceiver.DirectOutput(uri, name, System.currentTimeMillis()) else null
+            } else null,
             // How the receiver rebuilds a capture the platform tore down mid-call. It asks for exactly
             // what was asked for originally, so the replacement matches the recording already in
             // progress; the daemon releases the dead track before creating the new one.
@@ -1738,8 +1752,33 @@ class AudioRecordingEngine {
     private fun finishRelease(discard: Boolean): Boolean {
         // The recorder's session is stopped (or never was ours): it no longer belongs to this process.
         releaseSession()
-        if (discard) discardStaging() else finalizeStagingIfNeeded()
+        when {
+            // #403: the stuck-mic heal or the orphan check stopped this session and marked its file for the rescue, which publishes
+            // it. Publishing it here too would copy and delete the file under the rescue; discarding it would lose the call.
+            stagingFile?.let(StagingNote::isRescueOwned) == true -> leaveStagingToRescue()
+            discard -> discardStaging()
+            else -> finalizeStagingIfNeeded()
+        }
         return true
+    }
+
+    /** The staged file is the rescue's now: forget it here without touching the file or its note (#403). */
+    private fun leaveStagingToRescue() {
+        val temp = stagingFile ?: return
+        AppLogger.i(TAG, "The staged capture was stopped and marked for the rescue; the rescue publishes it, not this release")
+        stagingFile = null
+        pendingFolderUri = null
+        pendingFileName = null
+        pendingMimeType = null
+        if (isWaitingOutput) isWaitingOutput = false
+        LiveStagingFiles.release(temp)
+        rescueHasFile = true
+        // The mark proves the hand-over began, not that the rescue was queued (the process can die between the two): queue it here too.
+        // The worker also runs from the boot-time scan, which finds a marked staging file whatever scheduled it.
+        appContext?.let { ctx ->
+            CutOffRescueWorker.schedule(ctx)
+            CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_RESCUE_QUEUED_AT_RELEASE))
+        }
     }
 
     /**
