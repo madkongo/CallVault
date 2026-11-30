@@ -73,6 +73,14 @@ internal class RespawnHandshake(private val nowMs: () -> Long = System::currentT
         return had
     }
 
+    /** True when [nonce] is the expected one and has not expired. Uses nothing up: the trust judge asks before the provider consumes it. */
+    @Synchronized
+    fun peek(nonce: String?): Boolean {
+        val want = expected ?: return false
+        if (nonce == null || nowMs() > expiresAt) return false
+        return java.security.MessageDigest.isEqual(want.toByteArray(), nonce.toByteArray())
+    }
+
     /** True once, for the nonce that was expected and has not expired. A wrong nonce does not use the expectation up. */
     @Synchronized
     fun consume(nonce: String?): Boolean {
@@ -105,7 +113,16 @@ internal object SuccessorArrival {
 
         /** The recorder gave a busy answer that is none of ours (an older or foreign build): said as such, its text is not copied. */
         RECORDER_OWN_REASON(SwitchLines.SW_RW_RECORDER_OWN),
+
+        /** A capture start is in progress: the swap never waits for it (W3-G13 §3.6). */
+        START_IN_PROGRESS(SwitchLines.SW_RW_START_IN_PROGRESS),
+
+        /** The old recorder could not be ended in time and is still alive: the successor must not run beside it. */
+        OLD_NOT_ENDED(SwitchLines.SW_RW_OLD_NOT_ENDED),
     }
+
+    /** Thrown by a `killOthers` that timed out while the old recorder still answers a ping. */
+    class OldRecorderAlive : RuntimeException()
 
     /**
      * True while the old recorder is being ended and the successor armed. The old one's death arrives in the app at the
@@ -138,6 +155,12 @@ internal object SuccessorArrival {
         }
         // Flagged from the moment the nonce is consumed: a caller that times out meanwhile must see a swap in progress.
         swapping = true
+        // W3-G13 §3.6: one try, no wait. A start in progress wins; this successor exits and the mic heal retries later.
+        if (!SwapStartGate.tryBeginSwap()) {
+            swapping = false
+            refuse(RefuseWhy.START_IN_PROGRESS)
+            return Verdict.REFUSED_BUSY
+        }
         try {
             // Asked immediately before the kill, never earlier: a ring, an audio mode change or a handoff can begin at any
             // moment. Only a running recording makes the old recorder busy ([RecorderBusy]); the call signals do the rest.
@@ -148,8 +171,16 @@ internal object SuccessorArrival {
             }
             // Production kills first, so two recorders never both hold the VoIP capture policy. The other order exists only
             // for a debug-build measurement of whether a call's far side survives an overlap (see [ArmFirst]).
-            if (armFirst) { arm(); runCatching(killOthers) } else { runCatching(killOthers); arm() }
+            if (armFirst) { arm(); runCatching(killOthers) } else {
+                // An old recorder that could not be ended in time and still answers must not be armed beside (it stays held; this successor exits).
+                if (runCatching(killOthers).exceptionOrNull() is OldRecorderAlive) {
+                    refuse(RefuseWhy.OLD_NOT_ENDED)
+                    return Verdict.REFUSED_BUSY
+                }
+                arm()
+            }
         } finally {
+            SwapStartGate.endSwap()
             swapping = false
         }
         return Verdict.ACCEPTED

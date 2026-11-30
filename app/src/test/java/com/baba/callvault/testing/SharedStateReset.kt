@@ -67,5 +67,16 @@ object SharedStateReset {
         com.baba.callvault.data.health.HistoryWrites.forgetForTest()
         com.baba.callvault.integrations.adb.ShutdownWdReceiver.readingBudgetMs = com.baba.callvault.integrations.adb.ShutdownWdReceiver.READING_BUDGET_MS
         com.baba.callvault.integrations.adb.ShutdownWdReceiver.resetReadingWriter()
+        // G13-C: the recorder's trust: the cached install secret, the fallback launch window, the told state, this process's view of its own
+        // launch, the recorder's refusal counters, the swap gate's lock, the successor nonce and the held pid with its death hook.
+        com.baba.callvault.server.RecorderTrustStore.forgetForTest()
+        com.baba.callvault.server.FallbackLaunchWindow.forgetForTest()
+        com.baba.callvault.server.TrustNotices.forgetForTest()
+        com.baba.callvault.server.DaemonTrust.forgetForTest()
+        com.baba.callvault.server.SecurityLast.forgetForTest()
+        com.baba.callvault.server.SwapStartGate.endSwap()
+        com.baba.callvault.server.RespawnHandshake.shared.cancel()
+        com.baba.callvault.server.RecorderConnection.forgetHostPidForTest()
+        com.baba.callvault.server.DeliveryGuard.forgetForTest()
     }
 }

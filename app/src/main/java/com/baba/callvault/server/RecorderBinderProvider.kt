@@ -49,11 +49,26 @@ import com.baba.callvault.utils.safelog.templates.SwitchLines
  * INTERACT_ACROSS_USERS_FULL in the manifest (W3-G13 §2.4): shell holds it, root bypasses it, our own uid always
  * passes, and any other app is refused by Android before our process is started. [call] still asks
  * [RecorderCallerPolicy] first, for any caller that holds the permission without being one we trust.
+ *
+ * W3-G13 §3.1, §17.2: a shell caller is not enough for `sendBinder`. The delivery must carry the install secret ([RecorderTrustStore]) of the app
+ * that launched the recorder, or be the one fallback recorder whose launch pid, start time and boot were recorded before it could deliver, or a
+ * successor whose one-time nonce this app made. Residual limit (stated, not removed): a uid-2000 process that copied the secret from our recorder's
+ * `/proc/<pid>/environ` can deliver while NO recorder is held. It cannot displace a live recorder and cannot use an absent secret at all. Pid reuse
+ * cannot revive a fallback record: it needs the fallback recorder dead, and its death clears the record by pid (M2), and the start time must match too.
  */
 class RecorderBinderProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
         SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_ON_CREATE, Arg.pid(Process.myPid()), Arg.uid(Process.myUid())))
+        // M2: the fallback record is cleared only by the death of the recorder whose pid it holds, never by another's.
+        RecorderConnection.onPidDied = { pid ->
+            context?.let { ctx ->
+                if (RecorderTrustStore.clearChannelFailedIfPid(ctx, pid)) {
+                    com.baba.callvault.system.diagnostics.TrustLog.event(ctx, SafeLine.of(SetupLines.TR_RECORD_CLEARED))
+                    TrustNotices.onKeyChannelCleared(ctx)
+                }
+            }
+        }
         RecorderConnection.onSuccessorGone = {
             context?.let { ctx ->
                 com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, SafeLine.of(SwitchLines.SW_MH_DIED_SOON))
@@ -73,6 +88,13 @@ class RecorderBinderProvider : ContentProvider() {
         val callingUid = Binder.getCallingUid()
         if (!RecorderCallerPolicy.isTrusted(callingUid)) return refuse(callingUid, method)
         if (extras == null) { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NULL_EXTRAS)); return Bundle() }
+        // W3-G13 §3.4: a handoff or a Wi-Fi line comes only from the recorder we hold. A known pid that is not the caller's is a refusal
+        // (a refused handoff falls back to the daemon path); an unknown pid keeps today's uid rule. wifiJoinApprovalConfig keeps the uid
+        // rule: it returns only the user's own setting, and a recorder asking before it is held must still get an answer.
+        if ((method == METHOD_SEND_HANDOFF || method == METHOD_WIFI_JOIN_EVENTS) && notTheHeldRecorder()) {
+            refuseDelivery(DeliveryCause.NOT_HELD_PID)
+            return if (method == METHOD_SEND_HANDOFF) Bundle().apply { putBoolean(EXTRA_ACCEPTED, false) } else Bundle()
+        }
         when (method) {
             METHOD_SEND_BINDER -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendBinder(extras)) }
             // Sweep M4: the reply says whether the app took the capture, so the recorder lets go of one nobody drains.
@@ -176,9 +198,25 @@ class RecorderBinderProvider : ContentProvider() {
             return false
         }
 
+        // W3-G13 §17.2: is this delivery from a recorder THIS app started? Judged before anything is called on the binder.
+        val callingPid = Binder.getCallingPid()
+        val redelivery = extras.getBoolean(EXTRA_REDELIVERY, false)
+        val hostApk = extras.getString(EXTRA_HOST_APK)
+        val verdict0 = judgeDelivery(extras, callingPid, redelivery, hostApk)
+        when (verdict0) {
+            is TrustVerdict.Refuse -> return refuseDelivery(verdict0.cause)
+            TrustVerdict.Spare -> {
+                // Today's STALE_APK reading: never armed; logged by the redelivery judge. The old recorder finishes the call it may be on.
+                noteDelivery(TrustVerdict.Spare.cause)
+                acceptRedelivery(binder, hostApk)
+                return false
+            }
+            is TrustVerdict.Accept -> verdict0.cause?.let { noteDelivery(it) }
+        }
+
         // A daemon that was already running handed its binder over because our process started (BabApps item 115).
         // Take it only when it is the right recorder for this phone; otherwise leave it, and the launcher replaces it.
-        if (extras.getBoolean(EXTRA_REDELIVERY, false) && !acceptRedelivery(binder, extras.getString(EXTRA_HOST_APK))) return false
+        if (redelivery && !acceptRedelivery(binder, hostApk)) return false
 
         val service = IRecorderService.Stub.asInterface(binder)
         // A successor the old recorder started (GitHub #92) ends every other recorder BEFORE it is armed, so two recorders
@@ -188,11 +226,29 @@ class RecorderBinderProvider : ContentProvider() {
             consume = RespawnHandshake.shared::consume,
             busyReason = {
                 if (context?.let { com.baba.callvault.services.recording.CallActivity.isActive(it) } == true) SuccessorArrival.RefuseWhy.CALL_SIGNAL_ACTIVE
-                else runCatching { RecorderConnection.service?.diagnosticDump(RecorderBusy.DUMP_KEY, null) }.getOrNull()?.takeIf { it.isNotBlank() }
-                    ?.let { if (it == RecorderBusy.RECORDING_TEXT) SuccessorArrival.RefuseWhy.RECORDING_RUNNING else SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON }
+                else {
+                    // Capped at 500 ms inside the write lock (W3-G13 §3.6): no answer is treated as busy, never as "free".
+                    val answer = SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
+                        runCatching { RecorderConnection.service?.diagnosticDump(RecorderBusy.DUMP_KEY, null).orEmpty() }.getOrElse { BUSY_UNREADABLE }
+                    }
+                    when {
+                        answer == null -> SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON
+                        answer.isBlank() -> null
+                        answer == RecorderBusy.RECORDING_TEXT -> SuccessorArrival.RefuseWhy.RECORDING_RUNNING
+                        else -> SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON
+                    }
+                }
             },
-            killOthers = { service.killStaleRecorders() },
-            arm = { RecorderConnection.onBinderReceived(service) },
+            killOthers = {
+                // Capped at 2 s inside the write lock. A timeout with the old recorder still alive refuses this successor (it stays held).
+                val old = RecorderConnection.service
+                val done = SwapStartGate.bounded(SwapStartGate.KILL_CAP_MS) { service.killStaleRecorders(); true }
+                if (done == null && old != null && runCatching { old.asBinder().pingBinder() }.getOrDefault(false)) {
+                    SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.TR_SWAP_OLD_NOT_ENDED))
+                    throw SuccessorArrival.OldRecorderAlive()
+                }
+            },
+            arm = { RecorderConnection.onBinderReceived(service, callingPid.takeIf { it > 0 }) },
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
                 SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
@@ -214,9 +270,79 @@ class RecorderBinderProvider : ContentProvider() {
 
         // Clear the holder if the daemon dies so callers see a dead channel instead of an exception.
         runCatching {
-            binder.linkToDeath(RecorderConnection.deathRecipient, 0)
+            binder.linkToDeath(RecorderConnection.deathRecipientFor(callingPid), 0)
         }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_LINK_FAILED, Arg.failure(it))) }
+        context?.let { ctx ->
+            settleFallbackRecord(ctx, extras.getString(EXTRA_INSTALL_SECRET), extras.getString(EXTRA_RESPAWN_NONCE), callingPid, extras.getLong(EXTRA_START_TICKS, -1L).takeIf { it >= 0 })
+        }
         return true
+    }
+
+
+    /** The §17.2 table for one delivery. Waits (bounded) for the fallback launch record when a keyless delivery arrives mid-launch (M1). */
+    private fun judgeDelivery(extras: Bundle, callingPid: Int, redelivery: Boolean, hostApk: String?): TrustVerdict {
+        val ctx = context ?: return TrustVerdict.Accept(DeliveryCause.SECRET_UNREADABLE)
+        val extraSecret = extras.getString(EXTRA_INSTALL_SECRET)
+        val nonce = extras.getString(EXTRA_RESPAWN_NONCE)
+        val ownSecret = RecorderTrustStore.secretOrCreate(ctx)
+        val startTicks = extras.getLong(EXTRA_START_TICKS, -1L).takeIf { it >= 0 }
+        var recordMatches = false
+        if (extraSecret == null && ownSecret != null) {
+            // M1: the launcher saves the fallback record from the launch stream; a delivery can beat that read by milliseconds.
+            if (FallbackLaunchWindow.isOpen() && !FallbackLaunchWindow.await(FALLBACK_RECORD_WAIT_MS)) {
+                SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.TR_FALLBACK_WAIT_TIMEOUT))
+            }
+            val rec = RecorderTrustStore.channelFailed(ctx)
+            recordMatches = rec != null && rec.matches(callingPid, startTicks, RecorderTrustStore.bootCount(ctx), System.currentTimeMillis())
+        }
+        val verdict = DeliveryJudge.judge(
+            DeliveryFacts(
+                extraSecret = extraSecret,
+                ownSecret = ownSecret,
+                staleRedelivery = redelivery && hostApk != null && hostApk != ctx.applicationInfo.sourceDir,
+                successorNonceValid = RespawnHandshake.shared.peek(nonce),
+                channelFailedMatches = recordMatches,
+                heldElsewhere = RecorderConnection.heldAliveFromOtherPid(callingPid),
+            ),
+        )
+        return verdict
+    }
+
+    /**
+     * An equal-secret delivery ends the fallback record; a fallback daemon's successor takes it over (§17.1, §17.2). Runs ONLY once the recorder is armed
+     * and linked: judging has no side effect, so a delivery that a later step refuses (a start in progress, the old recorder not ended, a consumed nonce)
+     * leaves the record as it was and the still-held fallback recorder keeps matching it (round 1, findings 3 and 7).
+     */
+    private fun settleFallbackRecord(ctx: android.content.Context, extraSecret: String?, nonce: String?, callingPid: Int, startTicks: Long?) {
+        val rec = RecorderTrustStore.channelFailed(ctx) ?: return
+        if (extraSecret != null) {
+            RecorderTrustStore.clearChannelFailed(ctx)
+            return
+        }
+        if (nonce != null && startTicks != null && !rec.matches(callingPid, startTicks, RecorderTrustStore.bootCount(ctx), System.currentTimeMillis())) {
+            RecorderTrustStore.replaceChannelFailed(ctx, ChannelFailedRecord(callingPid, startTicks, rec.bootCount, System.currentTimeMillis()))
+        }
+    }
+
+    /** The held recorder's pid is known and is not this caller's. */
+    private fun notTheHeldRecorder(): Boolean {
+        val pid = RecorderConnection.hostPid() ?: return false
+        return pid != Binder.getCallingPid()
+    }
+
+    private fun refuseDelivery(cause: DeliveryCause): Boolean {
+        context?.let { ctx ->
+            com.baba.callvault.system.diagnostics.TrustLog.event(ctx, SafeLine.of(SetupLines.TR_DELIVERY_REFUSED, Arg.code(cause)))
+            TrustNotices.onRefused(ctx, cause)
+        }
+        return false
+    }
+
+    private fun noteDelivery(cause: DeliveryCause) {
+        val ctx = context ?: return
+        val template = if (cause == DeliveryCause.STALE_SPARED) SetupLines.TR_DELIVERY_SPARED else SetupLines.TR_DELIVERY_PROOF
+        com.baba.callvault.system.diagnostics.TrustLog.event(ctx, SafeLine.of(template, Arg.code(cause)))
+        if (cause == DeliveryCause.KEY_CHANNEL_FAILED) TrustNotices.onKeyChannelFailed(ctx)
     }
 
     private fun isForCurrentMode(): Boolean {
@@ -275,6 +401,12 @@ class RecorderBinderProvider : ContentProvider() {
     ): Int = 0
 
     companion object {
+        /** What a busy read that threw says: not blank and not the recording text, so it reads as "the recorder gave a reason of its own". */
+        private const val BUSY_UNREADABLE = "unreadable"
+
+        /** How long a keyless delivery waits for the fallback launch record to be saved by the launch stream's reader (M1). */
+        private const val FALLBACK_RECORD_WAIT_MS = 2_000L
+
         /** Provider authority registered in the manifest; the daemon resolves "<authority>". */
         const val AUTHORITY = "com.baba.callvault.recorder"
 
@@ -304,6 +436,12 @@ class RecorderBinderProvider : ContentProvider() {
 
         /** The APK the sending daemon runs from, so the app can tell a current daemon from one left by an old build. */
         const val EXTRA_HOST_APK = "com.baba.callvault.recorder.extra.HOST_APK"
+
+        /** The install secret the recorder was launched with (W3-G13 §3.1). Absent from a fallback launch and from a recorder of an older build. */
+        const val EXTRA_INSTALL_SECRET = "com.baba.callvault.recorder.extra.INSTALL_SECRET"
+
+        /** The sending recorder's own process start time, in clock ticks: the second proof of the fallback launch-pid record (R4-L1). */
+        const val EXTRA_START_TICKS = "com.baba.callvault.recorder.extra.START_TICKS"
 
         /** In the reply to sendBinder: whether the app took the recorder. A successor that was not taken must exit. */
         const val EXTRA_ACCEPTED = "com.baba.callvault.recorder.extra.ACCEPTED"

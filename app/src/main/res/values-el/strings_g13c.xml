@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-C (rf/g13-c) strings: what Home tells about the recorder's trust checks (W3-G13 §17.3). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_blocked_recorder_notice">Μια εγγραφή που δεν ξεκίνησε το CallVault προσπάθησε να συνδεθεί και αποκλείστηκε.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_key_channel_failed_row">Ο καταγραφέας ξεκίνησε χωρίς το κλειδί εκκίνησής του, επειδή το ADB σε αυτό το τηλέφωνο δεν το πέρασε. Η εγγραφή λειτουργεί· το CallVault δέχεται μόνο τον καταγραφέα που μόλις ξεκίνησε.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_identity_timeout_notice">Ο καταγραφέας δεν μπόρεσε να επιβεβαιώσει αυτή την εφαρμογή εγκαίρως, γι\' αυτό η εγγραφή δεν ξεκίνησε.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_recorder_refused_caller">Ο καταγραφέας του CallVault δεν αναγνώρισε αυτή την εφαρμογή. Απενεργοποιήστε και ενεργοποιήστε ξανά την εγγραφή για να τον επανεκκινήσετε.</string>
+</resources>

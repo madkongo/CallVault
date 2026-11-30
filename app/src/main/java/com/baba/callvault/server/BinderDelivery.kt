@@ -56,6 +56,7 @@ internal object BinderDelivery {
         deliver(authority, METHOD_SEND_BINDER, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
             if (successorNonce != null) putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, successorNonce)
+            putTrustExtras()
         })
 
     /**
@@ -66,6 +67,7 @@ internal object BinderDelivery {
         call(authority, METHOD_SEND_BINDER, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
             putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, nonce)
+            putTrustExtras()
         })?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false) == true
 
     /**
@@ -77,7 +79,19 @@ internal object BinderDelivery {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
             putBoolean(RecorderBinderProvider.EXTRA_REDELIVERY, true)
             putString(RecorderBinderProvider.EXTRA_HOST_APK, hostApk)
+            putTrustExtras()
         })
+
+    /**
+     * W3-G13 §3.1, §17.2: the install secret this recorder was launched with, and its own process start time (the fallback record's
+     * second proof), on every sendBinder. A recorder launched without a secret (the fallback) sends none: the app then judges it by
+     * the launch-pid record. The secret is never logged here or anywhere else.
+     */
+    private fun Bundle.putTrustExtras() {
+        val launch = DaemonTrust.current
+        launch.secret?.let { putString(RecorderBinderProvider.EXTRA_INSTALL_SECRET, it) }
+        DaemonTrust.ownStartTicks()?.let { putLong(RecorderBinderProvider.EXTRA_START_TICKS, it) }
+    }
 
     /** What the app said about a handed-over capture (sweep M4). */
     enum class HandoffReply {
@@ -146,7 +160,7 @@ internal object BinderDelivery {
      * provider binder was obtained.
      */
     fun touchProvider(authority: String): Boolean = try {
-        viaExternalProvider(authority) { provider -> (provider as? android.os.IInterface)?.asBinder() != null }
+        if (!DeliveryGuard.mayDeliver(authority)) false else viaExternalProvider(authority) { provider -> (provider as? android.os.IInterface)?.asBinder() != null }
     } catch (t: Throwable) {
         AppLogger.w(TAG, "touching the app's provider failed: ${t.message}")
         false
@@ -157,6 +171,8 @@ internal object BinderDelivery {
 
     /** The provider's reply to [method], or null when neither path reached it. */
     private fun call(authority: String, method: String, bundle: Bundle): Bundle? {
+        // W3-G13 §3.3: only a provider owned by our package, signed by our key, is ever called.
+        if (!DeliveryGuard.mayDeliver(authority)) return null
         // G13-A PIN-3 (debug builds only, no effect in release): `binder_path2` forces the system-context path below.
         val forcePath2 = DebugFaults.current().has(DebugFaults.Fault.BINDER_PATH2)
         AppLogger.i(TAG, "Delivering ($method): trying getContentProviderExternal path (authority=$authority) forcePath2=$forcePath2")
@@ -281,22 +297,54 @@ internal object BinderDelivery {
     }.getOrNull()
 
     /**
-     * FALLBACK delivery — system-context ContentResolver:
-     *   ActivityThread at = ActivityThread.systemMain();
-     *   Context ctx = at.getSystemContext();
-     *   ctx.getContentResolver().call(Uri "content://<authority>", "sendBinder", null, bundle)
-     * Reflection used for the two hidden ActivityThread methods; the rest is public API.
+     * FALLBACK delivery — through the system context's ActivityThread, acquired AS the shell package (BabApps #486).
+     *
+     * The first form of this path called `ContentResolver.call` on the system context. That context's op package is "android", and
+     * the activity manager refuses it for this uid: "Given calling package android does not match caller's uid 2000" (measured on
+     * A11, A13, A16, A17, G13-A PIN-3). So the provider is acquired through [ShellPackageContext], whose package is the one this
+     * uid owns, and called with the same attribution as the primary path. Reflection throughout (hidden APIs). If this path still
+     * fails, the primary path's retry is what connects the recorder, as before.
      */
+    private fun activityThreadClass(): Class<*> = Class.forName("android.app.ActivityThread")
+
     private fun deliverViaSystemContext(authority: String, bundle: Bundle, method: String): Bundle? {
-        val activityThreadClass = Class.forName("android.app.ActivityThread")
+        val activityThreadClass = activityThreadClass()
         val at = activityThreadClass.getMethod("systemMain").invoke(null)
             ?: throw IllegalStateException("ActivityThread.systemMain() returned null")
-        val context = activityThreadClass.getMethod("getSystemContext").invoke(at) as? android.content.Context
+        val system = activityThreadClass.getMethod("getSystemContext").invoke(at) as? android.content.Context
             ?: throw IllegalStateException("getSystemContext() returned null")
+        val shell = ShellPackageContext(system)
 
-        val uri = android.net.Uri.parse("content://$authority")
-        val reply = context.contentResolver.call(uri, method, null, bundle)
-        AppLogger.i(TAG, "system-context call reply=$reply (null=${reply == null})")
-        return reply
+        val acquire = activityThreadClass.methods.firstOrNull {
+            it.name == "acquireProvider" && it.parameterTypes.size == 4 && it.parameterTypes[1] == String::class.java
+        } ?: throw NoSuchMethodException("ActivityThread.acquireProvider(Context,String,int,boolean)")
+        val provider = acquire.invoke(at, shell, authority, USER_0, true)
+            ?: throw IllegalStateException("acquireProvider returned no provider for the authority")
+        try {
+            val reply = callProvider(provider, authority, method, bundle)
+            AppLogger.i(TAG, "system-context call reply=$reply (null=${reply == null})")
+            return reply
+        } finally {
+            runCatching {
+                activityThreadClass.methods.firstOrNull { it.name == "releaseProvider" && it.parameterTypes.size == 2 }
+                    ?.invoke(at, provider, true)
+            }.onFailure { AppLogger.w(TAG, "releaseProvider failed: ${it.message}") }
+        }
+    }
+}
+
+/**
+ * A context that says it is the shell package, so the activity manager accepts this recorder's uid when it acquires the app's
+ * provider (BabApps #486). Only `getPackageName` and the hidden `getOpPackageName` (which the framework reads by name) answer; every
+ * other call goes to the system context.
+ */
+internal class ShellPackageContext(base: android.content.Context) : android.content.ContextWrapper(base) {
+    override fun getPackageName(): String = SHELL_PACKAGE
+
+    /** The package name the activity manager checks against the caller's uid (hidden API on [android.content.Context]). */
+    override fun getOpPackageName(): String = SHELL_PACKAGE
+
+    companion object {
+        const val SHELL_PACKAGE = "com.android.shell"
     }
 }

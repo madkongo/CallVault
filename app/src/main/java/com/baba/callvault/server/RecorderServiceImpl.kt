@@ -44,6 +44,15 @@ import kotlin.system.exitProcess
 @Keep
 open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.Stub() {
 
+    /**
+     * Who may call this recorder (W3-G13 §3.2). The app id is learned from a delivery proven ours, from the Shizuku host's Context, or per
+     * caller through the system PackageManager ([systemPackagesForUid]); until then an unreadable answer serves our app.
+     */
+    internal val clientPolicy = RecorderClientPolicy(com.baba.callvault.BuildConfig.APPLICATION_ID, ::systemPackagesForUid)
+
+    /** The packages a uid owns, through the system's IPackageManager binder, never an ActivityThread (null when unreadable). A Shizuku host with a Context overrides it. */
+    protected open fun systemPackagesForUid(uid: Int): Array<String>? = SystemPackageReads.packagesForUid(uid)
+
     /** Guards single-session recording (binder threads + worker may race). */
     private val recordingActive = AtomicBoolean(false)
 
@@ -137,6 +146,21 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             AppLogger.i(TAG, "Shizuku asked this user service to stop")
             destroy()
             return true
+        }
+        // W3-G13 §3.2: only our app (or root) may use the AIDL methods; a refusal is a SecurityException the app reads, never a silent drop.
+        // System codes (interface, dump, shell command) pass as before.
+        if (RecorderTransactionRange.isAidl(code)) {
+            when (clientPolicy.decide(android.os.Binder.getCallingUid(), servesOnTimeout = code == IRecorderService.Stub.TRANSACTION_stopRecording)) {
+                RecorderClientPolicy.Decision.DISPATCH -> Unit
+                RecorderClientPolicy.Decision.NOT_CALLVAULT -> {
+                    SecurityLast.noteRefusedTransaction()
+                    throw SecurityException(RecorderClientPolicy.REFUSED_MESSAGE)
+                }
+                RecorderClientPolicy.Decision.TIMED_OUT -> {
+                    SecurityLast.noteTimedOutTransaction()
+                    throw SecurityException(RecorderClientPolicy.TIMED_OUT_MESSAGE)
+                }
+            }
         }
         // Any call from the app proves it holds this binder (the re-delivery after its death can stop asking).
         AppStartBinderSender.noteClientCall()
@@ -389,8 +413,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun voipCallFacts(packageName: String?): String =
         packageName?.let { VoipCallerName.callFacts(it) }?.encode().orEmpty()
 
-    override fun notificationListenerAccess(component: String?, allow: Boolean, userId: Int): String =
-        component?.let { PrivilegedGrants.setNotificationListener(it, allow, userId) } ?: "refused: no component"
+    override fun notificationListenerAccess(component: String?, allow: Boolean, userId: Int): String {
+        // W3-G13 §3.2: only our own listener may be switched (the one component the app ever asks for).
+        if (component == null) return "refused: no component"
+        if (component != OUR_LISTENER) return "refused: not CallVault's listener"
+        return PrivilegedGrants.setNotificationListener(component, allow, userId)
+    }
 
     override fun voipFarPartyHeard(): Boolean = lastVoipSession?.farPartyHeard ?: false
 
@@ -522,12 +550,21 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             AppLogger.e(TAG, "grantAppOp: null arg (package=$packageName op=$opName)")
             return false
         }
+        // W3-G13 §3.2: the app grants only itself; no AIDL caller can ask the recorder to grant another package.
+        if (packageName != com.baba.callvault.BuildConfig.APPLICATION_ID) {
+            AppLogger.w(TAG, "grantAppOp: refused (not CallVault's package)")
+            return false
+        }
         return PrivilegedGrants.grantAppOp(packageName, opName, userId)
     }
 
     override fun grantRole(roleName: String?, packageName: String?, userId: Int): Boolean {
         if (roleName.isNullOrBlank() || packageName.isNullOrBlank()) {
             AppLogger.e(TAG, "grantRole: null arg (role=$roleName package=$packageName)")
+            return false
+        }
+        if (packageName != com.baba.callvault.BuildConfig.APPLICATION_ID) {
+            AppLogger.w(TAG, "grantRole: refused (not CallVault's package)")
             return false
         }
         return PrivilegedGrants.grantRole(roleName, packageName, userId)
@@ -643,6 +680,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG) { stopOp -> leakCaptureForTest(stopOp) }
         }
         if (key == StaleRecorderScan.DUMP_KEY) return staleScan.last
+        if (key == SecurityLast.DUMP_KEY) return SecurityLast.encode(clientPolicy)
+        if (key == SecurityLast.HOST_PID_KEY) return android.os.Process.myPid().toString()
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
@@ -687,7 +726,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         val strays = runCatching { ScrcpyChildren.killAll() }.getOrDefault(0)
         if (strays > 0) AppLogger.w(TAG, "respawnSuccessor: killed $strays stray scrcpy child(ren)")
         return runCatching {
-            ProcessBuilder(SuccessorSpawn.command(apkPath, deliveryAuthority, nonce!!)).redirectErrorStream(true).start()
+            ChildEnv.forSuccessor(ProcessBuilder(SuccessorSpawn.command(apkPath, deliveryAuthority, nonce!!)), DaemonTrust.current).redirectErrorStream(true).start()
             AppLogger.i(TAG, "respawnSuccessor: started a successor from pid=${android.os.Process.myPid()}")
             "started from pid=${android.os.Process.myPid()}"
         }.getOrElse {
@@ -807,6 +846,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     private val LATE_START_READ_MS = 300L
 
     companion object {
+        /** The one notification listener the app asks this recorder to switch (W3-G13 §3.2). */
+        private val OUR_LISTENER: String =
+            com.baba.callvault.BuildConfig.APPLICATION_ID + "/" + com.baba.callvault.services.recording.VoipRingListenerService::class.java.name
+
         /** What [recorderApiLevel] answers (G02-E §2c): 1 = startRecording2 / startVoipRecording2 exist. */
         const val RECORDER_API_LEVEL = 1
 

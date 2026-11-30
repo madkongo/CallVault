@@ -66,3 +66,4 @@ system/phone/PhoneProfileReader.kt	Class.forName("android.os.SystemProperties")	
 utils/DeviceInfo.kt	Class.forName("android.os.SystemProperties")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 utils/safelog/ArgText.kt	Class.forName("android.os." + "Build")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 utils/safelog/SafeWire.kt	Class.forName(name, false, WireClasses::class.java.classLoader)	pre-existing: name is not a literal framework class; the batch that owns this file decides
+server/SystemPackageReads.kt	Class.forName("android.app.AppGlobals")	foreign:hidden-framework-class: no public type, reached by name (privileged host); the package manager binder without an ActivityThread

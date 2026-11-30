@@ -59,16 +59,6 @@ object RecorderServerLauncher {
     private const val LAUNCH_KEEPALIVE_SEC = 3
 
     /**
-     * PRIMARY detached launch format — identical detach technique to the proven spike: setsid into a
-     * fresh session/process-group, stdio -> /dev/null so a closing adb pipe cannot SIGHUP/EOF us, and
-     * backgrounded, then a trailing `sleep` keeps the launching shell alive while the daemon starts.
-     * `%1$s` is the app APK path, used twice: as the CLASSPATH for app_process AND as the daemon's first
-     * positional arg (`apkPath`, used by [RecorderServer] to self-extract scrcpy).
-     */
-    private const val PRIMARY_CMD_FORMAT =
-        "setsid sh -c 'CLASSPATH=%1\$s exec app_process / $DAEMON_FQCN %1\$s' >/dev/null 2>&1 </dev/null & sleep $LAUNCH_KEEPALIVE_SEC"
-
-    /**
      * How long to block-drain the launching shell. Must exceed [LAUNCH_KEEPALIVE_SEC] so we hold the
      * stream open for the whole keep-alive window (the read returns EOF when the shell's sleep ends).
      */
@@ -274,6 +264,10 @@ object RecorderServerLauncher {
 
     private fun launchWithAttempts(context: Context, launch: LaunchContext, apk: String, perAttemptMs: Long): Boolean {
 
+        // W3-G13 §17.1, M1: attempts whose launch stream never passed the start key. After MAX-1 of them the last attempt starts the
+        // fallback recorder (no key, accepted only by its launch-pid record); a phone that failed this way in this boot and app
+        // version goes straight to the fallback, so the 25-30 s of retries is not paid on every launch.
+        var keyFailures = KeyAttempts.initial(KeyChannelMemory.failedHere(context), MAX_LAUNCH_ATTEMPTS)
         repeat(MAX_LAUNCH_ATTEMPTS) { attempt ->
             val n = attempt + 1
             // General M1: the call's STOP ends the launch: no further attempt (each one reconnects, relaunches and clears).
@@ -368,7 +362,9 @@ object RecorderServerLauncher {
             }
             LaunchProgress.stamp(ProgressStep.SHELL_READY, n)
 
-            val step = launchOnce(context, apk, n)
+            val fallback = KeyAttempts.useFallback(keyFailures, MAX_LAUNCH_ATTEMPTS)
+            val keyState = LaunchKeyState()
+            val step = launchOnce(context, apk, n, fallback, keyState)
             LaunchProgress.stamp(ProgressStep.LAUNCH_COMMAND_SENT, n)
             if (step == LaunchStep.SPARED_RECORDING_DAEMON) {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another
@@ -392,6 +388,18 @@ object RecorderServerLauncher {
                 Poll.NONE -> Unit
             }
             SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_NOT_DELIVERED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS), Arg.ms(perAttemptMs)))
+            if (keyState.pidLinePrinted()) {
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_PID_NO_BINDER, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+                // Round 2, finding 2: a recorder that held or refused its delivery says why through its pid-named file; the app has no binder to ask.
+                HeldCause.afterNoBinder(keyState.pid()) { cmd -> runShell(context, BoundedName.LAUNCHER_SCAN, cmd) }
+                    ?.let { word -> com.baba.callvault.system.diagnostics.TrustLog.launchHeld(context, word) }
+            }
+            val failuresBefore = keyFailures
+            keyFailures = KeyAttempts.afterAttempt(keyFailures, fallback, keyState)
+            if (keyFailures > failuresBefore) {
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_NO_KEY_ATTEMPT, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+                if (KeyAttempts.remember(keyFailures, MAX_LAUNCH_ATTEMPTS)) KeyChannelMemory.markFailedHere(context)
+            }
         }
 
         val ok = RecorderConnection.isConnected
@@ -476,7 +484,7 @@ object RecorderServerLauncher {
      * A "Stream closed" on the drain thread is expected (the `&`-backgrounded launcher shell exits at
      * once and the daemon's own stdio is /dev/null), so failures are logged at debug, not error.
      */
-    private fun launchOnce(context: Context, apk: String, attempt: Int): LaunchStep {
+    private fun launchOnce(context: Context, apk: String, attempt: Int, fallback: Boolean, keyState: LaunchKeyState): LaunchStep {
         // A daemon from an earlier attempt (or a slow cold start) may have delivered its binder while this attempt was
         // connecting. Killing "stale" daemons now would kill that one, and the launch below would start a second (C39).
         if (RecorderConnection.isConnected) {
@@ -492,28 +500,56 @@ object RecorderServerLauncher {
         } else {
             SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_RECENT_BOOT, Arg.ms(RECENT_BOOT_GRACE_MS)))
         }
-        val command = String.format(PRIMARY_CMD_FORMAT, apk)
+        // W3-G13 §17.1: the start key goes on the launch stream (`exec:`, no PTY), never into the command. No key to send (the prefs cannot be
+        // read) or the fallback launch: the command without the read, and for a fallback the pid record is saved BEFORE the daemon can deliver.
+        val secret = if (fallback) null else RecorderTrustStore.secretOrCreate(context)
+        val unproven = fallback || secret == null
+        if (!fallback && secret == null) SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_SECRET_UNAVAILABLE))
+        if (fallback) SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_FALLBACK_LAUNCH))
+        val command = if (unproven) LaunchWrapper.fallback(apk) else LaunchWrapper.primary(apk)
+        val stdinLine = secret?.let { LaunchWrapper.stdinLine(it, SigningCert.ownHash(context)) }
+        // The record is needed only when the app can judge (it has a secret to compare with); an unreadable store accepts as today.
+        val recordNeeded = fallback && RecorderTrustStore.secretIfPresent(context) != null
+        if (recordNeeded) FallbackLaunchWindow.open()
         SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LAUNCH_ATTEMPT, Arg.seq(attempt), ApkKindWord.of(apk, apk)))
 
         // Background thread: send the command and hold the shell's stream open for the keep-alive
         // window so the daemon detaches. Owns the shell's whole lifetime; outlives this method if the
         // binder arrives first (harmless — it just finishes draining and closes).
         Thread {
-            runCatching {
-                AdbShell.openShell(context, command).use { shell ->
-                    val deadline = System.currentTimeMillis() + DRAIN_BUDGET_MS
-                    shell.openInputStream().use { input ->
-                        val buf = ByteArray(256)
-                        val reader = LaunchOutputReader()
-                        while (System.currentTimeMillis() < deadline) {
-                            val read = input.read(buf)
-                            if (read < 0) break
-                            if (read > 0) reader.feed(buf, read).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
+            val filter = LaunchStreamFilter(secret)
+            try {
+                runCatching {
+                    AdbShell.openExec(context, command).use { shell ->
+                        keyState.opened()
+                        if (stdinLine != null) shell.openOutputStream().apply { write(stdinLine.toByteArray(Charsets.UTF_8)); flush() }
+                        val deadline = System.currentTimeMillis() + DRAIN_BUDGET_MS
+                        shell.openInputStream().use { input ->
+                            val buf = ByteArray(256)
+                            val reader = LaunchOutputReader()
+                            while (System.currentTimeMillis() < deadline) {
+                                val read = input.read(buf)
+                                if (read < 0) break
+                                if (read > 0) {
+                                    val passed = filter.feed(buf, read)
+                                    keyState.observe(filter.pid != null, filter.noSecret, filter.pid)
+                                    if (recordNeeded) FallbackRecord.save(context, filter)
+                                    if (passed.isNotEmpty()) reader.feed(passed, passed.size).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
+                                }
+                            }
+                            val tail = filter.finish()
+                            if (recordNeeded) FallbackRecord.save(context, filter)
+                            if (tail.isNotEmpty()) reader.feed(tail, tail.size).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
+                            reader.finish().forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                         }
-                        reader.finish().forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                     }
-                }
-            }.onFailure { SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_DRAIN_ENDED, Arg.seq(attempt), Arg.failure(it))) }
+                }.onFailure { SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_DRAIN_ENDED, Arg.seq(attempt), Arg.failure(it))) }
+            } finally {
+                keyState.drainEnded(sawPid = filter.pid != null, sawNoSecret = filter.noSecret, pid = filter.pid)
+                if (filter.dropped > 0) SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_LINE_DROPPED, Arg.count(filter.dropped)))
+                // A launch that ended without a pid line leaves no record: release any delivery waiting for one.
+                if (recordNeeded) FallbackLaunchWindow.close()
+            }
         }.apply { isDaemon = true; name = "recorder-launch-drain-$attempt" }.start()
 
         // Return the moment the binder lands; otherwise wait out the keep-alive window (the launch

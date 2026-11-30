@@ -315,7 +315,7 @@ object WirelessDebuggingApproval {
      * its output cannot hold the caller (the Wi-Fi watch's one thread) past the timeout. Exit code and output, or null.
      */
     private fun execute(command: Array<String>, timeoutMs: Long): Pair<Int, String>? = runCatching {
-        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+        val process = ChildEnv.of(ProcessBuilder(*command)).redirectErrorStream(true).start()
         val output = AtomicReference<String?>(null)
         val reader = Thread {
             runCatching { output.set(process.inputStream.bufferedReader().use { it.readText() }) }

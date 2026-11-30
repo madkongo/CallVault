@@ -64,7 +64,11 @@ class RecorderBinderProviderRefusalTest {
         unmockkAll()
     }
 
-    private fun binderExtras() = Bundle().apply { putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(daemon)) }
+    // G13-C: a trusted caller's delivery carries the install secret (an absent one is refused, W3-G13 §17.2).
+    private fun binderExtras() = Bundle().apply {
+        putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(daemon))
+        putString(RecorderBinderProvider.EXTRA_INSTALL_SECRET, RecorderTrustStore.secretOrCreate(app))
+    }
 
     private fun callAs(uid: Int, method: String, extras: Bundle?): Bundle {
         ShadowBinder.setCallingUid(uid)

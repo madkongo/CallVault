@@ -127,6 +127,8 @@ enum class SwitchLines(override val text: String) : LogTemplate {
     SW_RW_CALL_SIGNAL("a call signal is active (ring, audio mode, telecom or an app call)"),
     SW_RW_RECORDING("a recording is running"),
     SW_RW_RECORDER_OWN("the recorder gave a reason of its own"),
+    SW_RW_START_IN_PROGRESS("a capture start is in progress"),
+    SW_RW_OLD_NOT_ENDED("the old recorder could not be ended in time"),
     SW_TC_WITHDRAWN("the nonce was withdrawn; any late successor was cleared"),
     SW_TC_CONSUMED("the nonce was already consumed; waited for the swap to finish instead of clearing recorders"),
     SW_MH_DIED_SOON("mic heal: the successor recorder died soon after it was armed (its delivery reply was probably lost, or it crashed); the normal relaunch follows"),

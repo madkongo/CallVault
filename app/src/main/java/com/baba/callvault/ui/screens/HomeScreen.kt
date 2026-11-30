@@ -1388,6 +1388,8 @@ fun HomeScreen(
                     FolderPausedCard()
                     // App calls not recorded on purpose: a switched-off app, or a phone that cannot tell the app (G03-A, #433).
                     SkippedAppCallsCard()
+                    // What the recorder's trust checks refused or held back (W3-G13 §17.3).
+                    TrustNoticesCard()
                     // The maker's own background steps, only where a probe found the maker's screen (G08-C, #365).
                     MakerStepsCard()
                     uiState.availableUpdateTag?.let { tag ->

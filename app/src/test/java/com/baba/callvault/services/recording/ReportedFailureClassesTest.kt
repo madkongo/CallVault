@@ -86,7 +86,8 @@ class ReportedFailureClassesTest {
         // The scan must find something in each source, or a moved file or a regex drift would pass this test silently.
         assertTrue("the throw scan found nothing in the route files", thrown.isNotEmpty())
         assertTrue("the declared-exception scan found nothing under server/", declared.isNotEmpty())
-        val missing = (thrown + declared + implied).distinct().filter { it !in ReportedFailureClasses.table.keys }
+        // A nested class is keyed with its outer class (`SuccessorArrival$OldRecorderAlive`); the scan sees only its own name.
+        val missing = (thrown + declared + implied).distinct().filter { name -> ReportedFailureClasses.table.keys.none { it == name || it.endsWith("$" + name) } }
         assertTrue("recorder-side classes the table lacks: $missing", missing.isEmpty())
     }
 
