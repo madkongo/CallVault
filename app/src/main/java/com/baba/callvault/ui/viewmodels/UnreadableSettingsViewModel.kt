@@ -47,6 +47,14 @@ class UnreadableSettingsViewModel(application: Application) : AndroidViewModel(a
 
     init { refresh() }
 
+    /** Re-reads the stored values now and returns what the card derives from them (the dialog host decides on it before it opens). */
+    suspend fun refreshNow(): SettingsCardActions.State = withContext(Dispatchers.IO) {
+        val fresh = runCatchingSuspend { SettingsCardActions.read(AppPreferences(getApplication()).rawValues(), Build.VERSION.SDK_INT) }
+            .getOrDefault(_state.value)
+        _state.value = fresh
+        fresh
+    }
+
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
             _state.value = runCatchingSuspend { SettingsCardActions.read(AppPreferences(getApplication()).rawValues(), Build.VERSION.SDK_INT) }
@@ -81,7 +89,7 @@ class UnreadableSettingsViewModel(application: Application) : AndroidViewModel(a
         viewModelScope.launch {
             val prefs = AppPreferences(getApplication())
             _writeFailed.value = !withContext(Dispatchers.Main.immediate) { attempt(prefs, write) }
-            if (lift) withContext(Dispatchers.IO) { runCatchingSuspend { FreezeLift.finishIfOwed(getApplication()) } }
+            if (lift) withContext(Dispatchers.IO) { FreezeLift.finishIfOwed(getApplication()) }
             refresh()
         }
     }

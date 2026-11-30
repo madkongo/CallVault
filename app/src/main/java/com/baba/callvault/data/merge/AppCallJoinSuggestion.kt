@@ -286,7 +286,8 @@ class AppCallJoinWorker(context: Context, params: WorkerParameters) : CoroutineW
         val then = inputData.getString(KEY_THEN) ?: return Result.success()
         val outcome = AppCallJoin.join(applicationContext, first, then)
         val held = outcome is MergeService.Outcome.Refused && outcome.failure == MergeFailure.FROZEN
-        if (outcome !is MergeService.Outcome.Merged && !held) AppCallJoinNotifier.postFailed(applicationContext, first, then)
+        if (held) AppCallJoinNotifier.postPaused(applicationContext, first)
+        else if (outcome !is MergeService.Outcome.Merged) AppCallJoinNotifier.postFailed(applicationContext, first, then)
         return Result.success()
     }
 

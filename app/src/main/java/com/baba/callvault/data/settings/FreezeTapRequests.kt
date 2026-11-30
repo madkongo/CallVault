@@ -7,6 +7,8 @@
  */
 package com.baba.callvault.data.settings
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -27,5 +29,10 @@ object FreezeTapRequests {
     fun offer(consumer: FrozenConsumer): Boolean {
         if (flow.subscriptionCount.value == 0) return false
         return flow.tryEmit(consumer)
+    }
+
+    /** The dialog host's listening: while [lifecycle] is RESUMED only, so a tap that arrives with the app in the background is not "heard". */
+    suspend fun collectWhileResumed(lifecycle: Lifecycle, onTap: suspend (FrozenConsumer) -> Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { requests.collect { onTap(it) } }
     }
 }

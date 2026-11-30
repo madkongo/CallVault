@@ -112,4 +112,17 @@ object DeletingSettings {
         val keys = if (unansweredChanges) setOf(AFTER_CALL_UNANSWERED) else setOf(AFTER_CALL_MODE)
         return Line(Id.ASK_AND_DELETE, keys, null, null)
     }
+
+    /** The line the card shows before a deleting value is used: `<setting>: <safe> -> <stored reading>`; null when the key deletes nothing by itself. */
+    fun useLine(key: String, reading: Any?): Line? {
+        val id = when (key) {
+            RETENTION_LOCAL -> Id.KEEP_LOCAL
+            RETENTION_DRIVE -> Id.KEEP_DRIVE
+            STORAGE_CAP -> Id.SPACE_LIMIT
+            MIN_DURATION -> Id.MIN_LENGTH
+            else -> return null
+        }
+        if (reading !is Int && reading !is Long) return null
+        return Line(id, setOf(key), StoredSettingsCheck.keepValue(key), reading)
+    }
 }

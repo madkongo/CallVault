@@ -81,6 +81,20 @@ internal object AppCallJoinNotifier {
         notify(context, idFor(first), notification)
     }
 
+    /** A Join tap that found the backups paused: nothing was merged, and the notification says so instead of staying silent. */
+    fun postPaused(base: Context, first: String) {
+        val context = LocalizedContext.of(base)
+        if (!PermissionChecks.hasNotificationPermission(context)) return
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentText(context.getString(R.string.g09_frozen_toast))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setAutoCancel(true)
+            .build()
+        notify(context, idFor(first), notification)
+    }
+
     fun cancel(context: Context, first: String) {
         runCatching { NotificationManagerCompat.from(context).cancel(idFor(first)) }
     }

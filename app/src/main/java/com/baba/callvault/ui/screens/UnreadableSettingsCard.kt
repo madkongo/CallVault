@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,12 +26,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
+import com.baba.callvault.data.settings.DeletingSettings
 import com.baba.callvault.data.settings.FreezeTapRequests
 import com.baba.callvault.data.settings.FreezeWindowJudge
 import com.baba.callvault.data.settings.SettingsCardActions
@@ -52,6 +56,7 @@ internal fun UnreadableSettingsCard(
     val judgement by model.judgement.collectAsStateWithLifecycle()
     val failed by model.writeFailed.collectAsStateWithLifecycle()
     val freeze = state.freeze
+    val context = LocalContext.current
     LaunchedEffect(freeze, recordings) {
         if (freeze is SettingsCardActions.Freeze.Unreviewed) model.judge(freeze.sinceMs, freeze.untilMs)
     }
@@ -64,8 +69,12 @@ internal fun UnreadableSettingsCard(
                 Text(stringResource(R.string.g09_unreadable_title), style = MaterialTheme.typography.titleSmall)
                 state.unreadable.forEach { item ->
                     Text(stringResource(R.string.g09_unreadable_row, labelOf(item.key)), style = MaterialTheme.typography.bodyMedium)
+                    // A deleting value is shown before it can be used: "<setting>: <safe> -> <stored value>" (design 3.4).
+                    val line = DeletingSettings.useLine(item.key, item.reading)
+                    if (line != null) Text(deletingLineText(context, line), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (item.reading != null) {
+                        // Only a value that deletes by itself (with its line) or a harmless one gets "Use"; the link deletes nothing and has none.
+                        if (item.reading != null && (!item.deleting || line != null)) {
                             TextButton(onClick = { if (item.deleting) confirmingKey = item.key else model.use(item) }) {
                                 Text(stringResource(R.string.g09_unreadable_use))
                             }
@@ -80,7 +89,12 @@ internal fun UnreadableSettingsCard(
     state.unreadable.firstOrNull { it.key == confirmingKey }?.let { item ->
         AlertDialog(
             onDismissRequest = { confirmingKey = null },
-            text = { Text(stringResource(R.string.g09_unreadable_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DeletingSettings.useLine(item.key, item.reading)?.let { Text(deletingLineText(context, it)) }
+                    Text(stringResource(R.string.g09_unreadable_confirm))
+                }
+            },
             confirmButton = { TextButton(onClick = { confirmingKey = null; model.use(item) }) { Text(stringResource(R.string.g09_unreadable_use)) } },
             dismissButton = { TextButton(onClick = { confirmingKey = null }) { Text(stringResource(R.string.g09_unreadable_keep)) } },
         )
@@ -102,10 +116,14 @@ internal fun FreezeDialogHost(
     val state by model.state.collectAsStateWithLifecycle()
     val judgement by model.judgement.collectAsStateWithLifecycle()
     val failed by model.writeFailed.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        FreezeTapRequests.requests.collect {
-            model.refresh()
-            open = true
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Listens only while RESUMED: a tap with the app in the background is not "heard", so its caller shows the toast. A tap that
+    // is heard but finds nothing to ask (the state is stale) shows the same toast, never a silent nothing.
+    LaunchedEffect(lifecycle) {
+        FreezeTapRequests.collectWhileResumed(lifecycle) {
+            if (model.refreshNow().freeze != null) open = true
+            else Toast.makeText(context.applicationContext, R.string.g09_frozen_toast, Toast.LENGTH_LONG).show()
         }
     }
     val freeze = state.freeze
