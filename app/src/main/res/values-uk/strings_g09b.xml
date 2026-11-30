@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-B (rf/g09-b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_shorten_title">Видаляти записи раніше?</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_lower_cap_title">Зменшити ліміт місця?</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_title">Видаляти дзвінки без відповіді?</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_message">Якщо ввімкнено «Запитувати» і вибрано «Видалити через 24 години», дзвінок, на який ви не відповіли протягом 24 годин, видаляється з цього телефона. Це не можна скасувати.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_change_confirm">Так, змінити</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <plurals name="g09_retention_days">
+        <item quantity="one">%d день</item>
+        <item quantity="few">%d дні</item>
+        <item quantity="many">%d днів</item>
+        <item quantity="other">%d дня</item>
+    </plurals>
+</resources>

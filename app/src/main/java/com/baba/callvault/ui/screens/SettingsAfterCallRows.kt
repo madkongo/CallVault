@@ -124,6 +124,9 @@ internal fun AfterCallModeRow(onAskChange: (Boolean) -> Unit) {
         onAskChange(m == AfterCallMode.ASK)
     }
     val enabler = rememberAfterCallAskEnabler(onAllowed = { choose(AfterCallMode.ASK) })
+    // Ask turned on while "delete if I don't answer" is stored makes the pair delete: asked BEFORE the permission step,
+    // and Cancel leaves Keep (G09-B, design 3.2, r2 M2).
+    var pending by rememberSaveable { mutableStateOf<PendingDeletingChange?>(null) }
     val options = listOf(
         OptionItem(AfterCallMode.KEEP.key, stringResource(R.string.settings_after_call_mode_keep)),
         OptionItem(AfterCallMode.ASK.key, stringResource(R.string.settings_after_call_mode_ask)),
@@ -140,7 +143,13 @@ internal fun AfterCallModeRow(onAskChange: (Boolean) -> Unit) {
                 options = options,
                 onOptionSelected = { picked ->
                     when (AfterCallMode.fromKey(picked.key)) {
-                        AfterCallMode.ASK -> enabler.request()
+                        AfterCallMode.ASK -> {
+                            val change = DeletingChangeRules.askOn(
+                                modeIsKeep = prefs.getAfterCallMode() == AfterCallMode.KEEP,
+                                unansweredDeletes = prefs.getAfterCallUnanswered() == AfterCallUnanswered.DELETE_AFTER_24H,
+                            )
+                            if (change != null) pending = change else enabler.request()
+                        }
                         AfterCallMode.KEEP -> {
                             enabler.cancel()
                             choose(AfterCallMode.KEEP)
@@ -151,6 +160,17 @@ internal fun AfterCallModeRow(onAskChange: (Boolean) -> Unit) {
         }
     }
     if (enabler.isWaiting && mode != AfterCallMode.ASK) SettingsHint(stringResource(R.string.settings_after_call_needs_notifications))
+    pending?.let { change ->
+        DeletingChangeDialog(
+            change = change,
+            onConfirm = {
+                // The pair it was asked about must still be Keep + delete; otherwise close and apply nothing.
+                if (DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot.read(prefs))) enabler.request()
+                pending = null
+            },
+            onDismiss = { pending = null },
+        )
+    }
 }
 
 /**
@@ -207,6 +227,9 @@ internal fun AfterCallUnansweredRow() {
     val context = LocalContext.current
     val prefs = remember { AppPreferences(context) }
     var choice by remember { mutableStateOf(prefs.getAfterCallUnanswered()) }
+    // Delete-if-unanswered while the mode is Ask makes the pair delete: asked first (G09-B, design 3.2). While the mode is
+    // Keep it is applied; the question comes when Ask is turned on.
+    var pending by rememberSaveable { mutableStateOf<PendingDeletingChange?>(null) }
     val options = listOf(
         OptionItem(AfterCallUnanswered.KEEP.key, stringResource(R.string.settings_after_call_unanswered_keep)),
         OptionItem(AfterCallUnanswered.DELETE_AFTER_24H.key, stringResource(R.string.settings_after_call_unanswered_delete)),
@@ -226,10 +249,33 @@ internal fun AfterCallUnansweredRow() {
                 options = options,
                 onOptionSelected = { picked ->
                     val c = AfterCallUnanswered.fromKey(picked.key)
-                    prefs.setAfterCallUnanswered(c)
-                    choice = c
+                    val change = if (c == AfterCallUnanswered.DELETE_AFTER_24H) {
+                        DeletingChangeRules.unansweredDelete(
+                            modeIsAsk = prefs.getAfterCallMode() == AfterCallMode.ASK,
+                            wasDelete = prefs.getAfterCallUnanswered() == AfterCallUnanswered.DELETE_AFTER_24H,
+                        )
+                    } else null
+                    if (change != null) {
+                        pending = change
+                    } else {
+                        prefs.setAfterCallUnanswered(c)
+                        choice = c
+                    }
                 },
             )
         }
+    }
+    pending?.let { change ->
+        DeletingChangeDialog(
+            change = change,
+            onConfirm = {
+                if (DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot.read(prefs))) {
+                    prefs.setAfterCallUnanswered(AfterCallUnanswered.DELETE_AFTER_24H)
+                    choice = AfterCallUnanswered.DELETE_AFTER_24H
+                }
+                pending = null
+            },
+            onDismiss = { pending = null },
+        )
     }
 }

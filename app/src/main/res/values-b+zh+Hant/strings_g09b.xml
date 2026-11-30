@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-B (rf/g09-b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_shorten_title">要更早刪除錄音嗎？</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_lower_cap_title">要降低空間上限嗎？</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_title">要刪除未回應的通話嗎？</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_message">開啟「詢問我」並選擇「24 小時後刪除」後，24 小時內未回應的通話將從本手機刪除。此操作無法復原。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_change_confirm">是，變更</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <plurals name="g09_retention_days">
+        <item quantity="one">%d 天</item>
+        <item quantity="other">%d 天</item>
+    </plurals>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-B (rf/g09-b) strings, in a group-owned file. -->
+<resources>
+    <string name="g09_shorten_title">Delete recordings sooner?</string>
+    <string name="g09_lower_cap_title">Lower the space limit?</string>
+    <string name="g09_unanswered_delete_title">Delete calls you do not answer?</string>
+    <string name="g09_unanswered_delete_message">With \"Ask me\" on and \"Delete it after 24 hours\" chosen, a call you do not answer within 24 hours is deleted from this phone. This can\'t be undone.</string>
+    <string name="g09_change_confirm">Yes, change</string>
+    <plurals name="g09_retention_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+</resources>
