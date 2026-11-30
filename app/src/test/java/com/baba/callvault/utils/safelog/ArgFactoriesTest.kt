@@ -147,7 +147,7 @@ class ArgFactoriesTest {
         assertEquals("main", Arg.threadName(Thread("main")).render())
         assertEquals("DefaultDispatcher-worker-3", Arg.threadName(Thread("DefaultDispatcher-worker-3")).render())
         assertEquals("<thread>", Arg.threadName(Thread("Dana Cohen")).render())
-        assertEquals("cv-timeline", Arg.threadName(Thread("cv-timeline")).render())
+        assertEquals("cv-keepalive-io", Arg.threadName(Thread("cv-keepalive-io")).render())
         // F0a r2 (security L2, general L3): a closed list, and a name kept as a String takes the same check.
         assertEquals("cv-port-scan-12", Arg.threadName("cv-port-scan-12").render())
         assertEquals("cv-repair-list-3", Arg.threadName("cv-repair-list-3").render())
