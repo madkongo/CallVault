@@ -20,7 +20,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
  *   successor is refused as busy and exits; the mic heal retries later. No writer is ever queued, so a start never waits behind a queued writer. Inside
  *   the lock the work is capped ([bounded]): the busy read 500 ms, the kill of the others 2 s.
  * - **Start side** ([start]): takes the read lock for at most [START_WAIT_MS] around "read the held recorder, make the start call", and uses the recorder
- *   it holds AFTER acquiring (a binder that died in a swap is replaced by the live held one). On the now pathological timeout it waits up to
+ *   it holds AFTER acquiring (the held recorder replaces the passed one whenever it is a different recorder that answers a ping). On the now pathological timeout it waits up to
  *   [SWAP_GRACE_MS] more while a swap is in progress, re-reads, and proceeds: a start is never refused because of the gate.
  * - Rule: an `arm` hook never waits on another thread's start. The swap thread holds the write lock when it arms, and the write lock holder may also
  *   take the read lock (a downgrade is allowed), so a hook that starts a capture on the swap thread cannot deadlock.
@@ -80,7 +80,9 @@ internal object SwapStartGate {
     internal fun current(passed: IRecorderService, held: () -> IRecorderService?): IRecorderService {
         val now = held() ?: return passed
         if (now.asBinder() === passed.asBinder()) return passed
-        return if (runCatching { passed.asBinder().isBinderAlive }.getOrDefault(false)) passed else now
+        // The held recorder REPLACES the passed one whenever it is another recorder that answers (design 3.6): after an accepted swap the old
+        // recorder is only signalled, so for a few ms it can still be alive. The passed one is kept only when the held one does not answer.
+        return if (runCatching { now.asBinder().pingBinder() }.getOrDefault(false)) now else passed
     }
 
     private const val POLL_MS = 50L

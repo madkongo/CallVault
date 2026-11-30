@@ -27,7 +27,8 @@ import java.util.concurrent.TimeoutException
  * | unknown | owns our package | dispatch, and the app id is learned |
  * | unknown | owns other packages only | refuse: [Decision.NOT_CALLVAULT] (proof: cached) |
  * | unknown | unreadable (null, empty, throws, answered within the bound) | dispatch, said once; NOT cached |
- * | unknown | no answer within [READ_BOUND_MS] | refuse: [Decision.TIMED_OUT]; the read keeps running and caches its proof when it lands |
+ * | unknown | no answer within [READ_BOUND_MS] | refuse: [Decision.TIMED_OUT] (a stop is dispatched instead: `servesOnTimeout`); the read keeps running and caches its proof when it lands |
+ * | unknown | a second call while that uid's read is running | waits on the same read (one read per uid in flight) |
  *
  * "Closed on unknown" is a refusal and needs proof that the caller is foreign: an unreadable answer serves our own app (never refuses it).
  * Only proofs are cached, per uid, for the life of this recorder process.
@@ -47,6 +48,9 @@ internal class RecorderClientPolicy(
     /** Per uid, a PROOF: true = owns our package, false = readable and does not. */
     private val proofs = ConcurrentHashMap<Int, Boolean>()
 
+    /** The read in flight per uid: a second call of the same uid waits on it instead of queueing another, so a foreign caller cannot fill the worker. */
+    private val pending = ConcurrentHashMap<Int, java.util.concurrent.Future<Boolean?>>()
+
     /** Said once: an unreadable answer served the caller. */
     @Volatile
     var unreadableAllowed: Boolean = false
@@ -56,15 +60,16 @@ internal class RecorderClientPolicy(
         if (appId >= 0 && knownAppId == null) knownAppId = appId
     }
 
-    fun decide(callingUid: Int): Decision {
+    fun decide(callingUid: Int, servesOnTimeout: Boolean = false): Decision {
         if (callingUid == ROOT_UID) return Decision.DISPATCH
         knownAppId?.let { return if (callingUid % PER_USER == it) Decision.DISPATCH else Decision.NOT_CALLVAULT }
         proofs[callingUid]?.let { return fromProof(callingUid, it) }
-        val task = executor().submit<Boolean?> { read(callingUid) }
+        val task = pending.computeIfAbsent(callingUid) { uid -> executor().submit<Boolean?> { try { read(uid) } finally { pending.remove(uid) } } }
         val proof = try {
             task.get(readBoundMs, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
-            return Decision.TIMED_OUT
+            // A stop is served: refusing it would leave the mic recording after the call, and a stop only ever ends a recording.
+            return if (servesOnTimeout) Decision.DISPATCH else Decision.TIMED_OUT
         } catch (_: Exception) {
             null
         }
@@ -102,7 +107,7 @@ internal class RecorderClientPolicy(
 
         private fun defaultExecutor(): ExecutorService = shared
 
-        /** One read on the same worker, bounded; null on a timeout or a throw (unknown, never "no"). */
+        /** One read on the identity worker, bounded; null on a timeout or a throw (unknown, never "no"). The delivery check has its own worker ([DeliveryReadWorker]). */
         fun <T : Any> bounded(ms: Long, block: () -> T?): T? = try {
             shared.submit<T?> { block() }.get(ms, TimeUnit.MILLISECONDS)
         } catch (_: Exception) {

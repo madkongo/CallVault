@@ -75,6 +75,38 @@ class RecorderClientPolicyTest {
         assertEquals("the pending read landed, so the retry is served", RecorderClientPolicy.Decision.DISPATCH, p.decide(10234))
     }
 
+    @Test fun `a second call of the same uid while its read is pending shares that read, so a foreign caller cannot fill the queue`() {
+        val gate = CountDownLatch(1)
+        val submitted = java.util.concurrent.atomic.AtomicInteger()
+        val counting = object : java.util.concurrent.AbstractExecutorService() {
+            override fun execute(command: Runnable) { submitted.incrementAndGet(); pool.execute(command) }
+            override fun shutdown() = pool.shutdown()
+            override fun shutdownNow(): MutableList<Runnable> = pool.shutdownNow()
+            override fun isShutdown() = pool.isShutdown
+            override fun isTerminated() = pool.isTerminated
+            override fun awaitTermination(timeout: Long, unit: java.util.concurrent.TimeUnit) = pool.awaitTermination(timeout, unit)
+        }
+        val p = RecorderClientPolicy(app, { gate.await(); arrayOf(app) }, { counting }, 30)
+        repeat(5) { assertEquals(RecorderClientPolicy.Decision.TIMED_OUT, p.decide(10234)) }
+        assertEquals("one queued read for the uid, however many calls", 1, submitted.get())
+        assertEquals("another uid has its own", RecorderClientPolicy.Decision.TIMED_OUT, p.decide(10235))
+        assertEquals(2, submitted.get())
+        gate.countDown()
+    }
+
+    @Test fun `a stop is served when the identity read timed out, any other call is still refused (a mic must never keep recording after the call)`() {
+        val gate = CountDownLatch(1)
+        val p = policy(30) { gate.await(); arrayOf(app) }
+        assertEquals(RecorderClientPolicy.Decision.DISPATCH, p.decide(10234, servesOnTimeout = true))
+        assertEquals(RecorderClientPolicy.Decision.TIMED_OUT, p.decide(10234))
+        gate.countDown()
+    }
+
+    @Test fun `a stop of a uid that is proven foreign is still refused`() {
+        val p = policy { arrayOf("com.other") }
+        assertEquals(RecorderClientPolicy.Decision.NOT_CALLVAULT, p.decide(10300, servesOnTimeout = true))
+    }
+
     @Test fun `only the AIDL transaction codes are checked`() {
         assertTrue(RecorderTransactionRange.isAidl(1))
         assertTrue(RecorderTransactionRange.isAidl(0x00ffffff))

@@ -27,6 +27,7 @@ class SwapStartGateTest {
     private fun recorder(alive: Boolean): IRecorderService {
         val binder = mockk<android.os.IBinder>(relaxed = true)
         every { binder.isBinderAlive } returns alive
+        every { binder.pingBinder() } returns alive
         return mockk<IRecorderService>(relaxed = true).also { every { it.asBinder() } returns binder }
     }
 
@@ -77,8 +78,19 @@ class SwapStartGateTest {
     @Test fun `the start uses the held recorder when its own binder died in a swap`() {
         val dead = recorder(false); val live = recorder(true); val alsoLive = recorder(true)
         assertSame(live, SwapStartGate.current(dead, held = { live }))
-        assertSame("a live passed binder is kept", alsoLive, SwapStartGate.current(alsoLive, held = { live }))
+        assertSame("the same binder is kept", alsoLive, SwapStartGate.current(alsoLive, held = { alsoLive }))
         assertSame(dead, SwapStartGate.current(dead, held = { null }))
+    }
+
+    @Test fun `a start that waited out a swap runs on the successor even while the old binder still answers (design 3-6)`() {
+        // After an accepted swap the old recorder is only signalled, so for a few ms it can still be alive: the held, replacing recorder must win.
+        val oldStillAlive = recorder(true); val successor = recorder(true)
+        assertSame(successor, SwapStartGate.current(oldStillAlive, held = { successor }))
+    }
+
+    @Test fun `a held recorder that does not answer is not preferred over a passed one that does`() {
+        val passed = recorder(true); val heldDead = recorder(false)
+        assertSame(passed, SwapStartGate.current(passed, held = { heldDead }))
     }
 
     @Test fun `a bounded read that does not finish is unknown, not done`() {

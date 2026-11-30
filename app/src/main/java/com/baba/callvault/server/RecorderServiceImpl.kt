@@ -50,8 +50,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     internal val clientPolicy = RecorderClientPolicy(com.baba.callvault.BuildConfig.APPLICATION_ID, ::systemPackagesForUid)
 
-    /** The packages a uid owns, through the system-context PackageManager (null when unreadable). A Shizuku host with a Context overrides it. */
-    protected open fun systemPackagesForUid(uid: Int): Array<String>? = SystemContextProvider.get()?.packageManager?.getPackagesForUid(uid)
+    /** The packages a uid owns, through the system's IPackageManager binder, never an ActivityThread (null when unreadable). A Shizuku host with a Context overrides it. */
+    protected open fun systemPackagesForUid(uid: Int): Array<String>? = SystemPackageReads.packagesForUid(uid)
 
     /** Guards single-session recording (binder threads + worker may race). */
     private val recordingActive = AtomicBoolean(false)
@@ -150,7 +150,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // W3-G13 §3.2: only our app (or root) may use the AIDL methods; a refusal is a SecurityException the app reads, never a silent drop.
         // System codes (interface, dump, shell command) pass as before.
         if (RecorderTransactionRange.isAidl(code)) {
-            when (clientPolicy.decide(android.os.Binder.getCallingUid())) {
+            when (clientPolicy.decide(android.os.Binder.getCallingUid(), servesOnTimeout = code == IRecorderService.Stub.TRANSACTION_stopRecording)) {
                 RecorderClientPolicy.Decision.DISPATCH -> Unit
                 RecorderClientPolicy.Decision.NOT_CALLVAULT -> {
                     SecurityLast.noteRefusedTransaction()
