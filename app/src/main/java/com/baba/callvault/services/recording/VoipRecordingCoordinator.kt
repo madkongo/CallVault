@@ -345,7 +345,11 @@ object VoipRecordingCoordinator {
             logOutcome(context, VoipOutcome.Reason.ENDED_BEFORE_START)
             return StartResult.NOT_STARTED
         }
-        CallKeys.begin(NoticeRoute.APP) // the alert budget's key for this call (W3-G12 §4.1); replaces one a crash left
+        // The alert budget's key for this call (W3-G12 §4.1); replaces one a crash left. Every return that does not start a recording
+        // drops it again (nothing else would end it: a stale key would make every later free-space or folder alert silent).
+        val key = CallKeys.begin(NoticeRoute.APP)
+        var accepted = false
+        try {
         // A not-ready record of an earlier call whose end never came must never decide this one (N18).
         val notReadyEnv = NotReadyEnv(context.applicationContext)
         notReadyMiss.forgetOtherCalls(callEnds, notReadyEnv)
@@ -596,8 +600,16 @@ object VoipRecordingCoordinator {
                 answerHoldJob = learnAnswerSignal(context, callPackage!!)
             }
         }
+        accepted = true
+        appCallKey = key
         return StartResult.STARTED
+        } finally { // (the try body keeps the function's indent so this change stays reviewable)
+            if (!accepted) CallKeys.end(NoticeRoute.APP, key)
+        }
     }
+
+    /** The key of the app call now recording, so its end can drop exactly that key. */
+    @Volatile private var appCallKey: Long? = null
 
     /** The route/latency report of the call in flight — see [reportAudioRoute]. */
     private var routeJob: Job? = null
@@ -1262,6 +1274,8 @@ object VoipRecordingCoordinator {
             return
         }
         callEnds++
+        val key = appCallKey
+        appCallKey = null
         val liveStaging = pending?.stagingFile
         // C32: the FIRST sign of the ending (the detector stamps it when the audio mode leaves call mode, before the
         // debounce), else now; a recorder death after it (less the grace window) never counts.
@@ -1270,12 +1284,14 @@ object VoipRecordingCoordinator {
         startBinderWatch = null
         var deferred = false
         try {
-            deferred = endRecording(context, neverConnected, startWatch, callEndedAtMs)
+            deferred = endRecording(context, neverConnected, startWatch, callEndedAtMs, key)
         } finally {
             startWatch?.close()
             // Only once the file is published, discarded, or knowingly left to the rescue (C12). A file whose finish is still
             // being waited for (BabApps #432 round 2, B1-1) stays live until that wait has decided; the wait releases it.
             if (!deferred) LiveStagingFiles.release(liveStaging)
+            // A session that ends with no finishCallEnd (the stop threw) must not leave its alert-budget key behind.
+            if (!deferred) endAppCallKey(key)
         }
     }
 
@@ -1335,6 +1351,7 @@ object VoipRecordingCoordinator {
         neverConnected: Boolean,
         startWatch: VoipDaemonContinuity.StartBinderWatch?,
         callEndedAtMs: Long,
+        key: Long?,
     ): Boolean {
         recording = false
         // The app call's recording ended: a transcription held for this call may go now (G10-C r2, M1). Only an enqueue.
@@ -1469,17 +1486,18 @@ object VoipRecordingCoordinator {
                     )
                     val confirmed = RecorderFinish.atRelease(line, expectedId = id).state == FinishState.FINALISED
                     if (!confirmed) CallEndLog.record(context, SafeLine.of(VoipLines.CO_FILE_NOT_CONFIRMED, Arg.seconds(VoipFinishGate.BOUND_MS / 1000)))
-                    finishCallEnd(context, c, line ?: diagnostics, if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED)
+                    finishCallEnd(context, c, line ?: diagnostics, if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED, key)
                 } catch (e: Throwable) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     AppLogger.e(TAG, "Finishing the app call after its file was done failed: ${e.message}", e)
                 } finally {
                     LiveStagingFiles.release(staging)
+                    endAppCallKey(key)
                 }
             }
             return true
         }
-        finishCallEnd(context, c, diagnostics, finish.state)
+        finishCallEnd(context, c, diagnostics, finish.state, key)
         return false
     }
 
@@ -1520,11 +1538,16 @@ object VoipRecordingCoordinator {
      * waited for, else on the IO dispatcher after [VoipFinishGate.await].
      * The call's alert-budget key goes when this ends, with its notices posted (a session that ends with no notice leaves it too).
      */
-    private fun finishCallEnd(context: Context, c: EndCapture, diagnostics: String?, finishState: FinishState) {
+    /** Drops the alert-budget key [key] of an app call that ended (idempotent; a newer call's key is left alone). */
+    private fun endAppCallKey(key: Long?) {
+        if (key != null) CallKeys.end(NoticeRoute.APP, key)
+    }
+
+    private fun finishCallEnd(context: Context, c: EndCapture, diagnostics: String?, finishState: FinishState, key: Long?) {
         try {
             finishCallEndNotices(context, c, diagnostics, finishState)
         } finally {
-            CallKeys.end(NoticeRoute.APP)
+            endAppCallKey(key)
         }
     }
 
