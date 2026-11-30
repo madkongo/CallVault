@@ -42,5 +42,8 @@ object SharedStateReset {
         com.baba.callvault.server.ShizukuRecorderHealth.forgetRetiresForTest()
         // G08-A1: the once-per-process unreadable-input lines of the setup-items reader.
         com.baba.callvault.onboarding.SetupItemsOff.forgetForTest()
+        // G11-C: the process-wide waveform decode right and the page draws that failed this run.
+        com.baba.callvault.data.waveform.WaveformDecodePermit.forgetForTest()
+        com.baba.callvault.data.waveform.RecordingExtrasRepository.forgetPageDrawFailuresForTest()
     }
 }

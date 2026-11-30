@@ -18,8 +18,15 @@ import com.baba.callvault.data.transcripts.onceTranscriptsExist
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.transcription.ChunkPlan
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -104,45 +111,97 @@ object RecordingExtrasRepository {
             cached?.let { Waveform.decode(it) } ?: FloatArray(0)
         }
 
+    /** Who asked for a draw: the Home pre-draw in the background, or the user by opening the recording's page. */
+    enum class DrawRequest { BACKGROUND, PAGE }
+
+    /** How a draw ended. Only [DREW] and [SETTLED] leave nothing to do; [BUSY] and [YIELDED] want another try later. */
+    enum class DrawResult { DREW, SETTLED, BUSY, YIELDED, FAILED, SKIPPED_FAILED_BEFORE }
+
+    /** The file a page draw was asked for, so a draw that failed once this run is not repeated for the same bytes. */
+    data class DrawFile(val size: Long, val modifiedAt: Long)
+
+    /** Thrown by the between-windows check of a background decode when a page wants the decode right. Never leaves [draw]. */
+    private class StepAside : RuntimeException(null, null, false, false)
+
+    /** Page draws that failed in this process, by name, size and mtime (§4.1): the marker's day-long rest does not stop a user's open, this does. */
+    private val pageDrawsFailed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private fun drawKey(name: String, file: DrawFile?) = "$name|${file?.size ?: -1L}|${file?.modifiedAt ?: -1L}"
+
+    /** What decodes the audio, between-windows check included. A seam for tests; always [drawShape] in the app. */
+    internal var drawer: (Context, Uri, () -> Unit) -> FloatArray = { context, uri, checkpoint -> drawShape(context, uri, checkpoint) }
+
+    /** The real decoder, for a test that put its own in [drawer] and must put this one back. */
+    internal fun defaultDrawerForTest(context: Context, uri: Uri, checkpoint: () -> Unit): FloatArray = drawShape(context, uri, checkpoint)
+
+    /** Test seam: forget the failed page draws of an earlier test (SharedStateReset). */
+    internal fun forgetPageDrawFailuresForTest() = pageDrawsFailed.clear()
+
     /**
-     * The recording's drawn shape, computing and caching it the first time.
+     * Draws [displayName]'s shape and caches it, unless it is already cached or this [request] has no business drawing (G11-C §4.1).
      *
-     * Decoding is the expensive part — about twelve seconds for a ninety-minute call — so it happens
-     * once and the result is stored. Returns empty when the audio cannot be read, which the drawing
-     * treats as "no waveform" rather than as an error worth interrupting playback for.
+     * Decoding is the expensive part (about twelve seconds for a ninety-minute call), so it happens once and the result is stored. One
+     * decode runs at a time in the whole process ([WaveformDecodePermit]).
+     *  - [DrawRequest.BACKGROUND] honours the failed-draw marker for a day, takes the right only if it is free, and steps aside
+     *    between windows when a page waits, writing nothing.
+     *  - [DrawRequest.PAGE] ignores the marker (the user opened the recording and wants its bars), waits for the right, and is not
+     *    stopped by anything but cancellation (the user left the page): then it writes nothing, no marker.
+     * A failure leaves the marker; a page draw also remembers the failure for this run, so reopening an unreadable file does not decode it
+     * again and again.
      */
-    suspend fun waveform(context: Context, displayName: String, uri: Uri): FloatArray =
+    suspend fun draw(context: Context, displayName: String, uri: Uri, request: DrawRequest, file: DrawFile? = null): DrawResult =
         withContext(Dispatchers.IO) {
             val dao = dao(context)
-
-            dao.waveform(displayName)?.let { cached ->
-                val peaks = Waveform.decode(cached)
-                if (peaks.isNotEmpty()) return@withContext peaks
+            val cached = dao.waveform(displayName)
+            if (cached != null && cached.isNotBlank() && Waveform.decode(cached).isNotEmpty()) return@withContext DrawResult.SETTLED
+            val key = drawKey(displayName, file)
+            when (request) {
+                DrawRequest.BACKGROUND ->
+                    if (isPredrawSettled(cached, dao.waveformUpdatedAt(displayName), System.currentTimeMillis())) return@withContext DrawResult.SETTLED
+                DrawRequest.PAGE ->
+                    if (key in pageDrawsFailed && isPredrawSettled(cached, dao.waveformUpdatedAt(displayName), System.currentTimeMillis())) {
+                        CallEndLog.record(context, SafeLine.of(UiLines.WAVEFORM_PAGE_DRAW_ALREADY_FAILED))
+                        return@withContext DrawResult.SKIPPED_FAILED_BEFORE
+                    }
             }
 
-            val peaks = runCatching {
-                drawShape(context, uri)
-            }.getOrElse {
-                // runCatching also catches OutOfMemoryError, which is the whole point on a long call:
-                // the streamed path below is meant to keep this from ever firing, but if a device is
-                // genuinely out of memory the drawing degrades to a resting line rather than crashing
-                // playback. Named plainly so a future log reads as a cause, not a mystery.
-                AppLogger.w(TAG, "Could not draw '$displayName': ${it::class.simpleName}: ${it.message}")
-                markDrawFailed(dao, displayName)
-                return@withContext FloatArray(0)
+            when (request) {
+                DrawRequest.PAGE -> WaveformDecodePermit.acquirePage()
+                DrawRequest.BACKGROUND -> if (!WaveformDecodePermit.tryAcquireBackground()) return@withContext DrawResult.BUSY
             }
-
-            runCatching {
-                dao.upsertWaveform(
-                    RecordingWaveformEntry(
-                        displayName = displayName,
-                        peaks = Waveform.encode(peaks),
-                        updatedAt = System.currentTimeMillis()
+            try {
+                val job = currentCoroutineContext()[Job]
+                val checkpoint = {
+                    job?.ensureActive()
+                    if (request == DrawRequest.BACKGROUND && WaveformDecodePermit.pageIsWaiting) throw StepAside()
+                }
+                val peaks = try {
+                    drawer(context, uri, checkpoint)
+                } catch (_: StepAside) {
+                    CallEndLog.record(context, SafeLine.of(UiLines.WAVEFORM_BACKGROUND_STEPPED_ASIDE))
+                    return@withContext DrawResult.YIELDED
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // Throwable on purpose: an OutOfMemoryError on a long call degrades to a resting line rather than crashing playback.
+                    AppLogger.w(TAG, "Could not draw '$displayName': ${e::class.simpleName}: ${e.message}")
+                    markDrawFailed(dao, displayName)
+                    if (request == DrawRequest.PAGE) pageDrawsFailed.add(key)
+                    return@withContext DrawResult.FAILED
+                }
+                runCatching {
+                    dao.upsertWaveform(
+                        RecordingWaveformEntry(
+                            displayName = displayName,
+                            peaks = Waveform.encode(peaks),
+                            updatedAt = System.currentTimeMillis()
+                        )
                     )
-                )
-            }.onFailure { AppLogger.w(TAG, "Could not cache the shape of '$displayName': ${it.message}") }
-
-            peaks
+                }.onFailure { AppLogger.w(TAG, "Could not cache the shape of '$displayName': ${it.message}") }
+                DrawResult.DREW
+            } finally {
+                WaveformDecodePermit.release()
+            }
         }
 
     /**
@@ -158,7 +217,7 @@ object RecordingExtrasRepository {
      * one-shot [Waveform.reduce]. Only short, unknown-length clips lack a duration, so the memory risk
      * the windowing removes does not apply to them.
      */
-    private fun drawShape(context: Context, uri: Uri): FloatArray {
+    private fun drawShape(context: Context, uri: Uri, checkpoint: () -> Unit): FloatArray {
         val length = AudioDecoder.length(context, uri)
         val totalMs = length.ms
         if (totalMs <= 0L) {
@@ -170,6 +229,7 @@ object RecordingExtrasRepository {
             // No declared length: the file cannot be sought, so it is walked once in windows instead of being cut by
             // seeking (C122). Still one window in memory at a time; the length only places the bars.
             AudioDecoder.decodeWindows(context, uri, overlapMs = 0L) { window ->
+                checkpoint()
                 accumulator.add(window.audio, window.audio.size, window.chunk.decodeFromMs, AudioDecoder.TARGET_SAMPLE_RATE)
             }
             return accumulator.peaks()
@@ -178,6 +238,7 @@ object RecordingExtrasRepository {
         // keeps the windows contiguous (a seek-to-sync may still start a shade early, which the
         // time-indexed accumulator folds in harmlessly).
         ChunkPlan.plan(totalMs, overlapMs = 0L).forEach { chunk ->
+            checkpoint()
             val range = AudioDecoder.decodeRange(context, uri, chunk.decodeFromMs, chunk.endMs)
             accumulator.add(range.audio, range.audio.size, range.startMs, AudioDecoder.TARGET_SAMPLE_RATE)
         }
@@ -195,23 +256,27 @@ object RecordingExtrasRepository {
      * ninety-minute call — and doing it here spends that on a phone that has just come off a call
      * rather than on a user who has just tapped a recording and is looking at the screen.
      *
-     * Skips anything already cached, so it costs nothing when called twice.
+     * Skips anything already cached, so it costs nothing when called twice. Says how it ended, so the worker can try again when a
+     * page held the decode.
      */
-    suspend fun precomputeWaveform(context: Context, displayName: String, uri: Uri) {
-        runCatching {
-            val dao = dao(context)
-            if (isPredrawSettled(dao.waveform(displayName), dao.waveformUpdatedAt(displayName), System.currentTimeMillis())) {
-                return
-            }
-            waveform(context, displayName, uri)
-            AppLogger.i(TAG, "Drew '$displayName' ahead of time")
-        }.onFailure { AppLogger.w(TAG, "Could not pre-draw '$displayName': ${it.message}") }
+    suspend fun precomputeWaveform(context: Context, displayName: String, uri: Uri): DrawResult {
+        val result = try {
+            draw(context, displayName, uri, DrawRequest.BACKGROUND)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Could not pre-draw '$displayName': ${e.message}")
+            return DrawResult.FAILED
+        }
+        if (result == DrawResult.DREW) AppLogger.i(TAG, "Drew '$displayName' ahead of time")
+        return result
     }
 
     /**
      * Leaves a failed-draw marker (a row with empty peaks and the time) so the background pre-draw does
-     * not decode the same unreadable or too-long file again on every Home refresh (R39). Only the pre-draw
-     * honours it: opening the recording still tries to draw, and a good draw replaces the marker.
+     * not decode the same unreadable or too-long file again on every Home refresh (R39). The background
+     * pre-draw honours it. Opening the recording draws anyway (a good draw replaces the marker), except for a file whose page draw
+     * already failed in this process (G11-C §4.1).
      */
     private suspend fun markDrawFailed(dao: RecordingNoteDao,displayName: String) {
         runCatching {

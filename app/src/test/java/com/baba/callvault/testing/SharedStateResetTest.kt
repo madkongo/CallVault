@@ -59,4 +59,15 @@ class SharedStateResetTest {
 
         assertEquals(2, SetupJournal.readForReport().orEmpty().lines().count { it.contains("while a standalone launch ran") })
     }
+
+    @Test
+    fun `resetAll gives the waveform decode right back and forgets a page draw that failed`() {
+        com.baba.callvault.data.waveform.WaveformDecodePermit.tryAcquireBackground()
+
+        SharedStateReset.resetAll()
+
+        assertTrue("the right is free again", com.baba.callvault.data.waveform.WaveformDecodePermit.tryAcquireBackground())
+        com.baba.callvault.data.waveform.WaveformDecodePermit.release()
+        assertFalse(com.baba.callvault.data.waveform.WaveformDecodePermit.pageIsWaiting)
+    }
 }

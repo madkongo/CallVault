@@ -1011,6 +1011,9 @@ fun HomeScreen(
             viewModel.syncPlaybackPosition()
             delay(500)
         }
+    // A page's own waveform draw stops when the user leaves that page (not on a rotation: the view model holds the names).
+    LaunchedEffect(playbackFor, clipFor) { viewModel.pageDrawsShowing(setOfNotNull(playbackFor, clipFor)) }
+
     }
 
     // Hidden, not closed, while "Share a part" opened from it is showing: back from the clip returns to it.
@@ -1042,7 +1045,7 @@ fun HomeScreen(
                     value = drawn
                     if (drawn.isEmpty() && !queued) {
                         queued = true
-                        WaveformDrawWorker.enqueue(context, displayName, openItem.uri)
+                        WaveformDrawWorker.enqueuePage(context, displayName, openItem.uri, openItem.sizeBytes, openItem.lastModified)
                     }
                 }
             }
@@ -1149,7 +1152,7 @@ fun HomeScreen(
                     // Opened from the list, the shape may never have been drawn; queue it as the page does.
                     if (drawn.isEmpty() && !queued) {
                         queued = true
-                        WaveformDrawWorker.enqueue(context, displayName, clipItem.uri)
+                        WaveformDrawWorker.enqueuePage(context, displayName, clipItem.uri, clipItem.sizeBytes, clipItem.lastModified)
                     }
                 }
             }

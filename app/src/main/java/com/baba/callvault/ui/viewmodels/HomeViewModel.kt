@@ -412,6 +412,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The per-recording keys of the last list, published whole and swapped whole (G11 §3.1); only [listing]'s builds touch it. */
     private val keysCache = RecordingKeysCache()
+    /** The recordings whose page (or "Share a part") draws their waveform now. Held here, so a rotation does not look like leaving. */
+    private var pageDrawNames: Set<String> = emptySet()
+
 
     /**
      * Home's list, empty card, filter options and "All calls" rows as one immutable value, derived off the main thread (N2-126).
@@ -1655,6 +1658,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             PlaybackJump.LOAD_THEN_SEEK -> playbackController.play(appContext, uri, positionMs)
         }
     }
+    /**
+     * Tells which recordings' pages are showing. A name that was showing and no longer is has been left: its page draw is cancelled
+     * (G11-C §4.1), so opening another recording never waits for a decode nobody is looking at.
+     */
+    fun pageDrawsShowing(names: Set<String>) {
+        val left = pageDrawNames - names
+        pageDrawNames = names
+        left.forEach { WaveformDrawWorker.cancelPage(appContext, it) }
+    }
+
 
     /** Stops playback and unloads the track. Used when leaving the screen that started it. */
     fun stopPlayback() = playbackController.stop()
