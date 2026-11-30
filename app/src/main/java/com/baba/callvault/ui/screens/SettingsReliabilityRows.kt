@@ -204,12 +204,13 @@ internal fun WirelessDebuggingModeRow() {
         mutableStateOf(WirelessDebuggingMode.of(prefs.isWirelessDebuggingEnforced(), prefs.isWirelessDebuggingNeverTurnOff()))
     }
     val supported = capabilityAvailable(ModeCapability.WIRELESS_DEBUGGING_CONTROL)
-    val options = WirelessDebuggingMode.entries.map { m ->
+    val options = WirelessDebuggingMode.offered(current = mode).map { m ->
         OptionItem(m.name, stringResource(
             when (m) {
                 WirelessDebuggingMode.WHEN_NEEDED -> R.string.settings_wd_mode_when_needed
                 WirelessDebuggingMode.KEEP_ON -> R.string.settings_wd_mode_keep_on
                 WirelessDebuggingMode.KEEP_ON_ALWAYS -> R.string.settings_wd_mode_keep_on_always
+                WirelessDebuggingMode.TURN_BACK_ON -> R.string.g09_wd_mode_turn_back_on
             }
         ))
     }
@@ -218,6 +219,8 @@ internal fun WirelessDebuggingModeRow() {
         R.string.settings_wd_mode_when_needed to R.string.settings_wd_mode_when_needed_desc,
         R.string.settings_wd_mode_keep_on to R.string.settings_wd_mode_keep_on_desc,
         R.string.settings_wd_mode_keep_on_always to R.string.settings_wd_mode_keep_on_always_desc,
+        // Only while stored (N2-078): the choice the old "turn back on" switch alone amounted to.
+        *(if (mode == WirelessDebuggingMode.TURN_BACK_ON) arrayOf(R.string.g09_wd_mode_turn_back_on to R.string.g09_wd_mode_turn_back_on_desc) else emptyArray()),
     ).map { (name, desc) -> stringResource(name) + ": " + stringResource(desc) }.joinToString("\n\n")
     DropdownRow {
         WithInfo(stringResource(R.string.settings_wd_mode_label), explanation) {
