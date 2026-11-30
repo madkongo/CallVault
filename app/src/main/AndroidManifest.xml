@@ -364,6 +364,11 @@
         </receiver>
 
         <!-- Boot receiver: re-enables Wireless debugging and reconnects ADB after reboot -->
+        <!-- G12-C: the swipe of a folded not-recorded notice; only its own delete intent reaches it. -->
+        <receiver
+            android:name=".services.recording.NoticeSwipeReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".services.boot.BootReceiver"
             android:enabled="true"

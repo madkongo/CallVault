@@ -24,7 +24,9 @@ class RecordingRiskReadTest {
             override fun getPackageManager(): android.content.pm.PackageManager = throw IllegalStateException("boom")
         }
         val reading = RecordingRiskReasons.readRaw(broken)
-        assertEquals(RecordingRiskReasons.Reading(null, null, null, null), reading)
+        // G12-C: the alert-channel read is unknown too when the services throw; the first-start card reads only preferences, which the
+        // wrapper still serves, so it reads "no card" (false).
+        assertEquals(RecordingRiskReasons.Reading(null, null, null, null, alertsOff = null, httpOkNeeded = false), reading)
         assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(reading))
     }
 

@@ -459,6 +459,7 @@ internal object KnownLogKeys {
         "rows",
         "rows_seen",
         "rss",
+        "run",
         "runAttemptCount",
         "running",
         "sampleRate",

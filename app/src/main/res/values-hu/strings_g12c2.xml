@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-C (rf/g12-c) strings for the first-start http OK card, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_short_http_ok">A szerver a jóváhagyásodat kéri</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_line_http_ok">Az átíró szervered sima http-t használ. Addig nem megy el semmi, amíg nem hagyod jóvá.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-c), needs a native-speaker check -->
+    <string name="risk_fix_http_ok">Jóváhagyás</string>
+</resources>

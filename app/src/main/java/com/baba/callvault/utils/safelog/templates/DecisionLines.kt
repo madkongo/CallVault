@@ -72,6 +72,14 @@ enum class DecisionLines(override val text: String) : LogTemplate {
     VOIP_OUTCOME_NOT_PUBLISHED("app call outcome: FAILED (not_published: could not publish to the recordings folder; kept in staging for the rescue) recorded={} size={}"),
     VOIP_OUTCOME_NOT_STOPPED("app call outcome: FAILED (not_stopped: the recorder did not confirm it stopped; left to the orphan check and the rescue) recorded={} size={}"),
     VOIP_OUTCOME_WAITING_FOR_FOLDER("app call outcome: WAITING (waiting_for_folder: the recordings folder was not usable; kept in CallVault's own storage until a folder is usable) recorded={} size={}"),
+    NOTICE_LOUD("notice: {} {} loud ({}) run={} call began {} ms ago"),
+    NOTICE_SILENT("notice: {} {} silent ({}) run={} call began {} ms ago"),
+    NOTICE_NOT_SHOWN("notice: {} {} NOT SHOWN (channel blocked) ({}) run={} call began {} ms ago"),
+    NOTICE_CLEARED("notice: {} cleared by a verified call"),
+    NOTICE_UNMAPPED("notice: {} a text with no cause in the table was posted; it counts as not recorded"),
+    NOTICE_CHANNEL_MISSING("notice: the alert channel {} is missing; created again"),
+    TEXT_NOTICE_FAILED("notice: the text-file notice could not be shown ({})"),
+    BUZZ_SKIPPED_UNREADABLE("buzz skipped: channel state unreadable ({})"),
     ;
     override val area get() = "DECISION"
 }

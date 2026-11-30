@@ -117,7 +117,7 @@ object FreeSpaceMonitor {
             when (FreeSpacePolicy.decide(free, limit, prefs.getBoolean(KEY_WARNED, false), shownMb)) {
                 FreeSpacePolicy.Action.REFRESH -> {
                     // Same notice, new figure; it only alerts once, so this is silent.
-                    if (postLowNotice(context, freeMb)) prefs.edit().putLong(KEY_SHOWN_MB, freeMb).apply()
+                    if (postLowNotice(context, freeMb, alerts = false)) prefs.edit().putLong(KEY_SHOWN_MB, freeMb).apply()
                 }
                 FreeSpacePolicy.Action.WARN -> {
                     val shown = postLowNotice(context, freeMb)
@@ -153,7 +153,7 @@ object FreeSpaceMonitor {
 
     /** Tells the user the phone is full: [textRes] on the errors channel. Returns whether it was handed to the system. */
     @SuppressLint("MissingPermission")
-    fun postStorageNotice(context: Context, titleRes: Int, text: String): Boolean {
+    fun postStorageNotice(context: Context, titleRes: Int, text: String, alerts: Boolean = true): Boolean {
         if (!PermissionChecks.hasNotificationPermission(context)) return false
         return runCatching {
             val localized = LocalizedContext.of(context)
@@ -176,6 +176,9 @@ object FreeSpaceMonitor {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
+                // One alert per call on the error channel (W3-G12 §4.1): a call that already alerted gets this one silently. A refresh of
+                // a notice already up never alerts and never uses the call's turn.
+                .setSilent(!alerts || !com.baba.callvault.services.recording.CallKeys.tryAlert(null))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .build()
@@ -187,9 +190,9 @@ object FreeSpaceMonitor {
         }
     }
 
-    private fun postLowNotice(context: Context, freeMb: Long): Boolean {
+    private fun postLowNotice(context: Context, freeMb: Long, alerts: Boolean = true): Boolean {
         val localized = LocalizedContext.of(context)
         val text = if (freeMb <= 0L) localized.getString(R.string.storage_low_none_text) else localized.getString(R.string.storage_low_text, freeMb)
-        return postStorageNotice(context, R.string.storage_low_title, text)
+        return postStorageNotice(context, R.string.storage_low_title, text, alerts)
     }
 }

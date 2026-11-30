@@ -34,6 +34,9 @@ object PhoneProfileReader {
         DaemonKeepAliveService.CHANNEL_ID,
         RecordingNotificationHelper.CHANNEL_ID_SERVICE,
         RecordingNotificationHelper.CHANNEL_ID_ERROR,
+        // G12-C: the health channel carries the "alerts are off" notice. The quiet channel stays out on purpose: a blocked one falls back
+        // to the recording channel (QuietStandbyChannel), so it loses nothing and must not read as call loss.
+        com.baba.callvault.system.health.SilentFailureNotifier.CHANNEL_ID,
     )
     private const val HIBERNATION_WAIT_SECONDS = 2L
 

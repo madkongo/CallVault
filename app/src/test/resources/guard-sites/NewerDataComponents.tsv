@@ -27,3 +27,4 @@ androidx.core.content.FileProvider	NO_DB	serves cache/logs files
 androidx.work.impl.foreground.SystemForegroundService	CONTAINED	hosts workers only; NewerDataWorkerFactory skips the database ones
 .services.recording.VoipRingListenerService	NO_DB	ring structure in memory only
 androidx.startup.InitializationProvider	NO_DB	AndroidX startup; WorkManager's initializer is removed from it (G17-C)
+.services.recording.NoticeSwipeReceiver	NO_DB	only the notice run kept in its own small preferences file (cv_error_notice); no database is opened

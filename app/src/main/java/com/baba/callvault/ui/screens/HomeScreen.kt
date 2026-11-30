@@ -4912,6 +4912,7 @@ internal fun textDeleteMessage(context: android.content.Context, result: Library
         if (result.deleted.isNotEmpty()) add(res.getQuantityString(R.plurals.library_text_deleted_result, result.deleted.size, result.deleted.size))
         if (result.failed.isNotEmpty()) add(res.getQuantityString(R.plurals.library_text_not_deleted_result, result.failed.size, result.failed.size))
         if (result.sidecarsPending > 0) add(res.getString(R.string.library_text_sidecars_updating))
+        if (result.deleted.isNotEmpty() && driveKeepsDeletedText(context)) add(res.getString(R.string.library_text_drive_keeps_until_sync))
     }
     return parts.joinToString(" ")
 }
@@ -4919,3 +4920,14 @@ internal fun textDeleteMessage(context: android.content.Context, result: Library
 /** The intent Home's battery card (NEEDED and ADVISED) opens: "allow unrestricted battery use". The 4741 notice's Allow action uses the same one (G08-B, design §3.2). */
 internal fun batteryAllowIntent(context: android.content.Context): android.content.Intent =
     com.baba.callvault.services.call.ForegroundStartGuard.bestBatteryIntent(context)
+
+/**
+ * #476: with the text file on and Drive on a daily or weekly sync, the copy of the `.md` in Drive keeps the deleted words until the next
+ * sync. The design accepts the delay; the user is told. False when any setting cannot be read (nothing is claimed about Drive then).
+ */
+internal fun driveKeepsDeletedText(context: android.content.Context): Boolean = runCatching {
+    val prefs = com.baba.callvault.data.AppPreferences(context)
+    prefs.isWriteTranscriptSidecarEnabled() &&
+        prefs.getStorageTarget() != com.baba.callvault.data.StorageTarget.LOCAL &&
+        prefs.getSyncScheduleMode() != com.baba.callvault.data.SyncScheduleMode.IMMEDIATE
+}.getOrDefault(false)

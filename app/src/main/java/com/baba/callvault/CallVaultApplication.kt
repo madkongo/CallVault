@@ -136,6 +136,13 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // phone that never records a phone call (review N22: a missing channel crashed every app call on a vivo).
         com.baba.callvault.services.recording.RecordingNotificationHelper.ensureChannels(applicationContext)
 
+        // G12-C: the folded not-recorded notices' saved runs, read off the main thread (a swipe on a cold start loads them itself).
+        ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.services.recording.ErrorNoticeRuns.warm(applicationContext) }
+            // The first-start Home card of the http OK (G13-A carry): classifies a saved custom http server once.
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.system.net.HttpOkFirstStart.run(applicationContext) }
+        }
+
         // G03-B r2 (M1): number data and the home country, once per process, on IO (a flag check afterwards).
         com.baba.callvault.utils.NumberDataWarmup.request(applicationContext)
 

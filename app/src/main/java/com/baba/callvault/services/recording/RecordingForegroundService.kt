@@ -776,11 +776,13 @@ class RecordingForegroundService : Service() {
                 // At this point, we should already have the metadata from the intents, if it's missing, there's a logic error to be fixed.
                 if (currentMeta == null) {
                     AppLogger.e(TAG, "Start request received without metadata. Cannot start recording session.")
-                    notificationHelper.showErrorNotification(getString(R.string.recording_unexpected_error))
+                    notificationHelper.showErrorNotice(R.string.recording_unexpected_error, NoticeRoute.PHONE)
                     stopRecordingSessionAndService()
                     return START_NOT_STICKY // We won't reach this anyway.
                 }
 
+                // The call's key for the alert budget (W3-G12 §4.1): taken before anything of this call can post on the error channel.
+                CallKeys.begin(NoticeRoute.PHONE)
                 stopRequested = false
                 // One step with the Active write's check (general L2, B1 L2): a start is accepted and marked Starting together.
                 val budget = synchronized(startLock) {
@@ -817,7 +819,7 @@ class RecordingForegroundService : Service() {
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
                         // the technical detail; specific causes are reported via PipelineInitializationException.
                         ifStillCurrent(budget.serial, StartStep.ERROR_NOTICE_AND_STOP) {
-                            notificationHelper.showErrorNotification(getString(R.string.recording_error_start_failed) + "\n" + e.localizedMessage)
+                            notificationHelper.showErrorNotice(R.string.recording_error_start_failed, NoticeRoute.PHONE)
                             stopRecordingSessionAndService()
                         }
                     } finally {
@@ -957,6 +959,8 @@ class RecordingForegroundService : Service() {
         stopRequested = true
         serials.onStop()
         serviceScope.cancel()
+        // The service ends with its call: its end notice, if any, has been posted by now (W3-G12 §4.1).
+        CallKeys.end(NoticeRoute.PHONE)
         // Inline: the process may be taken right after this callback, so the recorder is stopped here and not on the worker.
         stopRecordingSessionAndService(inline = true)
         // After the stop path: the watch's thread goes and is never made again (G16 §5.2).
@@ -1033,7 +1037,7 @@ class RecordingForegroundService : Service() {
                 isAppMixSession = true
             } else if (wanted == WifiCallRoute.Route.APP_CALL_MIX) {
                 switchedToMix = true // tried once; no loops
-                notificationHelper.showErrorNotification(getString(R.string.wifi_call_switch_failed))
+                notificationHelper.showErrorNotice(R.string.wifi_call_switch_failed, NoticeRoute.PHONE)
             }
             // 3. Success
             captureStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -1102,7 +1106,7 @@ class RecordingForegroundService : Service() {
                     // is a separate error notice, so it cannot touch the new call's Record notice. Nothing else of the old start's
                     // shared clean-up runs. No capture of any kind follows: both sides or nothing.
                     // R3-M1: the notice first; the line then says what happened.
-                    val shown = runCatching { notificationHelper.showErrorNotification(e.userFriendlyMessage) }.isSuccess
+                    val shown = runCatching { notificationHelper.showErrorNotice(e.noticeRes, NoticeRoute.PHONE) }.isSuccess
                     val standbyLine: SafeLine = SafeLine.of(
                         if (shown) CallLines.FGS_START_ENDED_BY_STANDBY_SHOWN else CallLines.FGS_START_ENDED_BY_STANDBY_NOT_POSTED,
                         CallWords.serial(budget.serial),
@@ -1110,7 +1114,7 @@ class RecordingForegroundService : Service() {
                     CallEndLog.record(applicationContext, standbyLine)
                     testEvents?.invoke(TEST_EVENT_ENDED_NOTICE)
                 } else {
-                    ifStillCurrent(budget.serial, StartStep.ERROR_NOTICE) { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
+                    ifStillCurrent(budget.serial, StartStep.ERROR_NOTICE) { notificationHelper.showErrorNotice(e.noticeRes, NoticeRoute.PHONE) }
                 }
             }
             // Ensure partial resources are cleaned up: this start's own engine, always (R3-M1).
@@ -1135,14 +1139,14 @@ class RecordingForegroundService : Service() {
             daemonLossNotified = true
             // The recorder died: nothing is being recorded, whatever the engine state still says (UI-1).
             SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
-            notificationHelper.showErrorNotification(getString(R.string.recording_error_daemon_died))
+            notificationHelper.showErrorNotice(R.string.recording_error_daemon_died, NoticeRoute.PHONE)
         }
         // Resilient recording that ended early mid-call (review C33): the call may still be up and nothing more is being
         // recorded. Counted like the recorder dying, so the short file is not judged Verified, and said at once.
         onHandoffCaptureEnded = {
             daemonLossNotified = true
             SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
-            notificationHelper.showErrorNotification(getString(R.string.recording_error_handoff_ended))
+            notificationHelper.showErrorNotice(R.string.recording_error_handoff_ended, NoticeRoute.PHONE)
         }
         // A live daemon that never started a capture — typically a codec or bit rate the device
         // refuses. Not routed through daemonLossNotified, because the daemon is alive and the two
@@ -1155,7 +1159,7 @@ class RecordingForegroundService : Service() {
                 folderOnPhoneStorage = FreeSpaceMonitor.folderOnPhoneStorage(applicationContext),
             )
             val message = if (storageFull) R.string.storage_full_empty_text else R.string.recording_error_capture_never_started
-            notificationHelper.showErrorNotification(getString(message))
+            notificationHelper.showErrorNotice(message, NoticeRoute.PHONE)
         }
     }
 
@@ -1329,7 +1333,7 @@ class RecordingForegroundService : Service() {
         } catch (e: Throwable) {
             // Throwable, not Exception: an Error from native handoff code must not crash the app mid-call.
             AppLogger.e(WifiCallRoute.TAG, "switch failed unexpectedly: ${e.message}", e)
-            notificationHelper.showErrorNotification(getString(R.string.wifi_call_switch_aborted))
+            notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             // An Active state still holding the old engine is fine: release() is idempotent and
             // publishes whatever it kept at the end of the call.
         } finally {
@@ -1369,7 +1373,7 @@ class RecordingForegroundService : Service() {
             // old engine stays the session untouched; the call-end stop asks it to stop again and
             // finalises one file (the part before the failed stop, or the whole call if it kept going).
             AppLogger.w(WifiCallRoute.TAG, "switch from=$from abandoned: the first capture did not confirm it stopped; it stays the session")
-            notificationHelper.showErrorNotification(getString(R.string.wifi_call_switch_aborted))
+            notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             return
         }
         // Turns measured by the discarded capture must not label the new file. The clock and the
@@ -1387,12 +1391,12 @@ class RecordingForegroundService : Service() {
         AppLogger.i(WifiCallRoute.TAG, "switch from=$from reason=$reason discarded=${discardedMs}ms startVoip=$mix restarted=${fresh != null}")
         isAppMixSession = mix
         if (fresh == null) {
-            if (!stopRequested) notificationHelper.showErrorNotification(getString(R.string.wifi_call_switch_aborted))
+            if (!stopRequested) notificationHelper.showErrorNotice(R.string.wifi_call_switch_aborted, NoticeRoute.PHONE)
             currentState = RecordingServiceState.Standby(active.metadata)
             stopRequested = true
             return
         }
-        if (!mix) notificationHelper.showErrorNotification(getString(R.string.wifi_call_switch_failed))
+        if (!mix) notificationHelper.showErrorNotice(R.string.wifi_call_switch_failed, NoticeRoute.PHONE)
         currentState = RecordingServiceState.Active(fresh, false, active.metadata)
     }
 
@@ -1608,7 +1612,7 @@ class RecordingForegroundService : Service() {
                     // kept (never deleted). Said at once and counted as a failed call.
                     AppLogger.e(TAG, "The late handoff file does not open; the raw audio is kept and the call counts as failed")
                     CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_COUNTED_FAILED))
-                    notificationHelper.showErrorNotification(getString(R.string.recording_error_late_finish_failed))
+                    notificationHelper.showErrorNotice(R.string.recording_error_late_finish_failed, NoticeRoute.PHONE)
                     recordHealth(0L, "the unfinished recording", mix, mix.callAtMs)
                     return@afterRelease
                 }
@@ -2133,7 +2137,7 @@ class RecordingForegroundService : Service() {
             ),
         )
         if (cause == FreeSpacePolicy.EmptyCause.STORAGE_FULL) {
-            if (!lost) notificationHelper.showErrorNotification(getString(R.string.storage_full_empty_text))
+            if (!lost) notificationHelper.showErrorNotice(R.string.storage_full_empty_text, NoticeRoute.PHONE)
             return
         }
         if (!lost) {
@@ -2146,7 +2150,7 @@ class RecordingForegroundService : Service() {
                 } else {
                     R.string.recording_error_empty_file
                 }
-            notificationHelper.showErrorNotification(getString(emptyFileMessage))
+            notificationHelper.showErrorNotice(emptyFileMessage, NoticeRoute.PHONE)
         }
     }
 
@@ -2159,7 +2163,7 @@ class RecordingForegroundService : Service() {
         if (!FreeSpacePolicy.mayHaveBeenCutShort(free)) return
         val shownName = Arg.recording(name)
         CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CUT_SHORT, Arg.count((free / (1024 * 1024)).toInt()), shownName))
-        if (!lost) notificationHelper.showErrorNotification(getString(R.string.storage_full_cut_short_text))
+        if (!lost) notificationHelper.showErrorNotice(R.string.storage_full_cut_short_text, NoticeRoute.PHONE)
     }
 
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
@@ -2168,11 +2172,11 @@ class RecordingForegroundService : Service() {
         // The file is kept, as an app call that came out one-sided is, and the health card records it as one-sided.
         if (mix.appCallMix && mix.farHeard == false) {
             AppLogger.e(WifiCallRoute.TAG, "Wi-Fi call '$name': the other side was not heard — only the user's side is on it")
-            notificationHelper.showErrorNotification(getString(R.string.wifi_call_one_sided))
+            notificationHelper.showErrorNotice(R.string.wifi_call_one_sided, NoticeRoute.PHONE)
         } else if (mix.appCallMix && mix.farHeard == null) {
             // Unknown is not a success. A lost recorder has already said so, more usefully.
             AppLogger.e(WifiCallRoute.TAG, "Wi-Fi call '$name': could not check that the other side was heard")
-            if (!mix.lost(daemonLossNotified)) notificationHelper.showErrorNotification(getString(R.string.wifi_call_far_unknown))
+            if (!mix.lost(daemonLossNotified)) notificationHelper.showErrorNotice(R.string.wifi_call_far_unknown, NoticeRoute.PHONE)
         }
     }
 
@@ -2207,7 +2211,7 @@ class RecordingForegroundService : Service() {
         CallEndLog.record(applicationContext, levelsLine)
         if (mix.lost(daemonLossNotified)) return
         // The notice is the verdict's, the same one the Home card is built from (BabApps #432).
-        VerdictNotice.noticeRes(judged.outcome)?.let { notificationHelper.showErrorNotification(getString(it)) }
+        VerdictNotice.noticeRes(judged.outcome)?.let { notificationHelper.showErrorNotice(it, NoticeRoute.PHONE) }
     }
 
     private val noSoundReasons = setOf(
@@ -2363,6 +2367,7 @@ class RecordingForegroundService : Service() {
             lateFinishScope.launch { noteDeadChannel(dead) }
             SetupHealthStore(applicationContext)
                 .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs)
+            NoticeClearing.afterOutcome(applicationContext, NoticeRoute.PHONE, judged.outcome)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
 

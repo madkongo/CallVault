@@ -9,8 +9,8 @@ class RiskSetKeyTest {
     @Test
     fun `every notice-eligible reason has a place in the key, and the full set names them all`() {
         val eligible = RiskReason.values().filter { it.inNotice }
-        assertEquals("add the new reason to RiskSetKey", RiskSetKey.ALL_THREE.toString(), eligible.joinToString(",") { it.name })
-        assertEquals(RiskSetKey.ALL_THREE, RiskSetKey.of(eligible))
+        assertEquals("add the new reason to RiskSetKey", RiskSetKey.ALL_FOUR.toString(), eligible.joinToString(",") { it.name })
+        assertEquals(RiskSetKey.ALL_FOUR, RiskSetKey.of(eligible))
     }
 
     @Test

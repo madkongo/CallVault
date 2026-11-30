@@ -44,6 +44,12 @@ enum class RiskReason(
     APP_HIBERNATION(true, R.string.risk_short_hibernation, R.string.risk_line_hibernation, R.string.risk_fix_hibernation),
     NOTIFICATIONS_OFF(false, R.string.risk_short_notifications, R.string.risk_line_notifications, R.string.risk_fix_notifications),
 
+    /** The error or health-warning channel, or the group they sit in, is blocked: a call that is not recorded would not be announced (N2-089). */
+    ALERTS_OFF(true, R.string.risk_short_alerts_off, R.string.risk_line_alerts_off, R.string.risk_fix_alerts_off),
+
+    /** A saved custom http server waits for the user's OK on this network; transcripts are not sent until it is given (G13-A, first start). Home only. */
+    HTTP_OK_NEEDED(false, R.string.risk_short_http_ok, R.string.risk_line_http_ok, R.string.risk_fix_http_ok),
+
     /** The microphone indicator is held by another process (stuck-mic heal, GitHub #92). Its own notification is separate. */
     MIC_HELD_BY_OTHER(false, R.string.risk_short_mic_held, R.string.risk_line_mic_held, R.string.risk_fix_mic_check),
 
@@ -70,6 +76,10 @@ object RecordingRiskReasons {
         val notificationsOff: Boolean?,
         /** What the stuck-microphone heal last failed at, as far as the user is shown it. */
         val micProblem: MicProblemRead = MicProblemRead.Known(null),
+        /** An alert channel is blocked (G12-C); a default of "not blocked" keeps a reading that does not know the field as it was. */
+        val alertsOff: Boolean? = false,
+        /** A saved custom http server needs the user's OK (the first-start card); null when its state could not be read. */
+        val httpOkNeeded: Boolean? = false,
     )
 
     /** The stuck-microphone problem as read: a value (possibly none), or unreadable (never the same as none). */
@@ -98,10 +108,11 @@ object RecordingRiskReasons {
         if (reading.batteryLimited == null) add(RiskReason.BATTERY_LIMITS)
         if (reading.backgroundRestricted == null) add(RiskReason.BACKGROUND_RESTRICTED)
         if (COUNT_HIBERNATION && reading.hibernation == null) add(RiskReason.APP_HIBERNATION)
+        if (reading.alertsOff == null) add(RiskReason.ALERTS_OFF)
     }
 
     /** Which read failed, as a constant (an always-on line carries the name, never text). */
-    enum class RiskRead { BATTERY_EXEMPTION, BACKGROUND_RESTRICTION, APP_HIBERNATION, NOTIFICATIONS, MIC_PROBLEM }
+    enum class RiskRead { BATTERY_EXEMPTION, BACKGROUND_RESTRICTION, APP_HIBERNATION, NOTIFICATIONS, MIC_PROBLEM, ALERT_CHANNELS }
 
     /** The class of the last failure logged for each read; a read that works again forgets it, so a new failure logs again. */
     private val loggedFailures = java.util.concurrent.ConcurrentHashMap<RiskRead, String>()
@@ -127,6 +138,8 @@ object RecordingRiskReasons {
         RiskReason.BACKGROUND_RESTRICTED.takeIf { reading.backgroundRestricted == true },
         RiskReason.APP_HIBERNATION.takeIf { COUNT_HIBERNATION && reading.hibernation == true },
         RiskReason.NOTIFICATIONS_OFF.takeIf { reading.notificationsOff == true },
+        RiskReason.ALERTS_OFF.takeIf { reading.alertsOff == true },
+        RiskReason.HTTP_OK_NEEDED.takeIf { reading.httpOkNeeded == true },
         when ((reading.micProblem as? MicProblemRead.Known)?.shown) {
             com.baba.callvault.services.recording.MicHealProblem.Shown.HELD_BY_OTHER -> RiskReason.MIC_HELD_BY_OTHER
             com.baba.callvault.services.recording.MicHealProblem.Shown.RESTART_FAILED -> RiskReason.MIC_RESTART_FAILED
@@ -165,6 +178,8 @@ object RecordingRiskReasons {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) !context.packageManager.isAutoRevokeWhitelisted else null
         },
         notificationsOff = safeRead(context, RiskRead.NOTIFICATIONS) { !NotificationManagerCompat.from(context).areNotificationsEnabled() },
+        alertsOff = readAlertChannels(context),
+        httpOkNeeded = com.baba.callvault.system.net.HttpOkFirstStart.shown(context),
         micProblem = try {
             MicProblemRead.Known(
                 com.baba.callvault.services.recording.MicHealProblem.shown(
@@ -176,6 +191,20 @@ object RecordingRiskReasons {
             MicProblemRead.Unreadable
         },
     )
+
+    /** The alert-channel read as a tri-state; a failed read is unknown, said once per change like every other read. */
+    private fun readAlertChannels(context: Context): Boolean? {
+        val read = ChannelState.read(context)
+        return when (read.alertsOff) {
+            ChannelState.AlertsOff.HOLDS -> true.also { loggedFailures.remove(RiskRead.ALERT_CHANNELS) }
+            ChannelState.AlertsOff.NOT_HOLDING -> false.also { loggedFailures.remove(RiskRead.ALERT_CHANNELS) }
+            ChannelState.AlertsOff.UNKNOWN -> {
+                AppLogger.w(TAG, "Could not read the alert channels, treated as unknown: ${read.failure?.javaClass?.simpleName}")
+                read.failure?.let { readFailed(context, RiskRead.ALERT_CHANNELS, it) }
+                null
+            }
+        }
+    }
 
     private fun safeRead(context: Context, what: RiskRead, read: () -> Boolean?): Boolean? = try {
         read().also { loggedFailures.remove(what) }
@@ -202,6 +231,29 @@ object RecordingRiskReasons {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        RiskReason.ALERTS_OFF -> alertsFixIntent(context)
+        // The same place the not-transcribed notice opens: Settings at the transcription group, where the OK is given.
+        RiskReason.HTTP_OK_NEEDED ->
+            Intent(context, com.baba.callvault.MainActivity::class.java).setPackage(context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(com.baba.callvault.ui.navigation.NotificationDestination.EXTRA, com.baba.callvault.ui.navigation.NotificationDestination.HttpOk.key)
+    }
+
+    /** The blocked channel's own settings page, or the app's notification settings when only the group is blocked. */
+    private fun alertsFixIntent(context: Context): Intent {
+        val appPage = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val s = ChannelState.read(context).snapshot ?: return appPage
+        val blocked = when {
+            s.errorImportance == android.app.NotificationManager.IMPORTANCE_NONE -> com.baba.callvault.services.recording.RecordingNotificationHelper.CHANNEL_ID_ERROR
+            s.healthImportance == android.app.NotificationManager.IMPORTANCE_NONE -> SilentFailureNotifier.CHANNEL_ID
+            else -> return appPage
+        }
+        return Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, blocked)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     /** Opens the fix, falling back to the app's own settings page. A failure is logged, never thrown. */

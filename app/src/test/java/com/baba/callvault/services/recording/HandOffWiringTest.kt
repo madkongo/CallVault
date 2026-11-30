@@ -115,7 +115,8 @@ class HandOffWiringTest {
     private fun missedNotices(): List<Notification> {
         val text = app.getString(R.string.voip_missed_handoff_not_taken)
         return shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
-            .filter { it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == text }
+            // G12-C: the notice's text is the cause's own words, then the call's time on its own line.
+            .filter { it.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.startsWith(text) == true }
     }
 
     /** The call's IDLE through the real call-session manager; its delayed after-call check is cancelled (test isolation). */

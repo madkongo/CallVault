@@ -98,4 +98,25 @@ class SharedStateResetTest {
             com.baba.callvault.server.DebugFaults.readForTest = null
         }
     }
+
+    @Test
+    fun `resetAll forgets the live call keys, the loaded notice runs and the channel and buzz test seams (G12-C)`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        com.baba.callvault.services.recording.CallKeys.begin(com.baba.callvault.services.recording.NoticeRoute.PHONE)
+        com.baba.callvault.services.recording.ErrorNoticeRuns.post(
+            app, com.baba.callvault.services.recording.NoticeRoute.PHONE, com.baba.callvault.services.recording.NoticeCause.START_FAILED, 5L, 1_000L,
+        )
+        com.baba.callvault.system.health.ChannelState.readerOverride = { com.baba.callvault.system.health.ChannelState.Reading(com.baba.callvault.system.health.ChannelState.AlertsOff.HOLDS, null, emptyList()) }
+        com.baba.callvault.services.recording.BuzzGate.readerOverride = { _, _ -> com.baba.callvault.services.recording.BuzzGate.Verdict.Buzz }
+
+        SharedStateReset.resetAll()
+
+        assertEquals(null, com.baba.callvault.services.recording.CallKeys.current(com.baba.callvault.services.recording.NoticeRoute.PHONE))
+        assertEquals(null, com.baba.callvault.system.health.ChannelState.readerOverride)
+        assertEquals(null, com.baba.callvault.services.recording.BuzzGate.readerOverride)
+        // The loaded run is forgotten: the next read comes from the (now empty) file, not from memory. The commit is on the writer's queue.
+        kotlinx.coroutines.runBlocking { com.baba.callvault.services.recording.ErrorNoticeRuns.lastWriteForTest()?.join() }
+        app.getSharedPreferences("cv_error_notice", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        assertEquals(null, com.baba.callvault.services.recording.ErrorNoticeRuns.current(app, com.baba.callvault.services.recording.NoticeRoute.PHONE))
+    }
 }
