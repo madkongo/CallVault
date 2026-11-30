@@ -9,6 +9,9 @@
 package com.baba.callvault.services.recording
 
 import java.util.ArrayDeque
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,11 +71,31 @@ class KeepAliveIoTest {
     }
 
     @Test
-    fun `a heartbeat mark is posted every time, one per tick, never absorbed`() {
+    fun `a latest-wins mark waiting behind a stalled run is one run, not one per tick`() {
         var marks = 0
-        repeat(3) { io.always { marks++ } }
+        repeat(5) { io.latest("mark") { marks++ } }
         drain()
-        assertEquals(3, marks)
+        assertEquals(1, marks)
+    }
+
+    @Test
+    fun `a mark on its own worker is delivered while another worker's run is blocked`() {
+        val slow = Executors.newSingleThreadExecutor()
+        val fast = Executors.newSingleThreadExecutor()
+        try {
+            val release = CountDownLatch(1)
+            val started = CountDownLatch(1)
+            val ioSlow = KeepAliveIo { slow.execute(it); true }
+            val ioMark = KeepAliveIo { fast.execute(it); true }
+            ioSlow.usbRead("tick") { started.countDown(); release.await() }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val delivered = CountDownLatch(1)
+            ioMark.latest("mark") { delivered.countDown() }
+            assertTrue("the mark waited behind the blocked read", delivered.await(5, TimeUnit.SECONDS))
+            release.countDown()
+        } finally {
+            slow.shutdownNow(); fast.shutdownNow()
+        }
     }
 
     @Test

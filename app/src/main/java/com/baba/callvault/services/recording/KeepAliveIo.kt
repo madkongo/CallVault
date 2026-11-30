@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap
  * USB-debugging read (about 2,900 thread creations a day on an awake phone).
  *
  * Only the snapshot (per kind) and the USB read are coalesced: a request while an equal one still waits is absorbed, because its run would see the same
- * state. [always] is never coalesced: G04-A's per-tick "the watch is alive" mark and the reboot decision's retry are judged against every tick's heartbeat.
+ * state. G04-A's per-tick "the watch is alive" mark and the reboot decision's retry are [latest] on workers of their own, so a slow snapshot or USB read never delays
+ * the heartbeat the reboot is judged against; one mark is as good as five for a judgement that reads the newest.
  * A request made while its own run is under way is kept (the key is released before the work starts). A run that throws is logged by class and never
  * stops the worker or leaves its key held.
  */
@@ -33,8 +34,11 @@ internal class KeepAliveIo(private val post: (Runnable) -> Boolean) {
     /** The USB-debugging read, coalesced per [kind] (a tick's due-check must not absorb an event's read-at-once). False when the worker is stopped. */
     fun usbRead(kind: String, work: () -> Unit): Boolean = coalesced("usb-read/$kind", work)
 
-    /** Posted every time, never absorbed. False when the worker is stopped. */
-    fun always(work: () -> Unit): Boolean = post(Runnable { run(work) })
+    /**
+     * Latest-wins: a request while an equal one still waits is absorbed, so a worker stalled behind a slow run holds at most one of [key]
+     * (the heartbeat mark and the reboot retry each run on a worker of their own, G07-E r2). False when the worker is stopped.
+     */
+    fun latest(key: String, work: () -> Unit): Boolean = coalesced("latest/$key", work)
 
     private fun coalesced(key: String, work: () -> Unit): Boolean {
         if (!pending.add(key)) return true

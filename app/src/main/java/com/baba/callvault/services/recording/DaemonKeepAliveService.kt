@@ -141,6 +141,12 @@ class DaemonKeepAliveService : Service() {
     private val keepAliveIoThread = WdWatchThread("cv-keepalive-io")
     private val keepAliveIo = KeepAliveIo { keepAliveIoThread.post(it) }
 
+    /** The heartbeat mark and the reboot retry, each on a worker of its own: a stalled USB read or snapshot must not hold them (G07-E r2). */
+    private val markThread = WdWatchThread("cv-keepalive-mark")
+    private val retryThread = WdWatchThread("cv-keepalive-retry")
+    private val markIo = KeepAliveIo { markThread.post(it) }
+    private val retryIo = KeepAliveIo { retryThread.post(it) }
+
     /** Whether the last notification built carried the "tap Allow" notice; only changes are journalled. */
     private var lastNoticeWasAllowPrompt = false
 
@@ -625,7 +631,7 @@ class DaemonKeepAliveService : Service() {
 
     /**
      * One line of the always-on timeline, off the main thread (it reads several settings). On the keep-alive's one worker: the snapshot is
-     * coalesced per word; the heartbeat mark and the reboot decision's retry are their own posts, one each per tick, never absorbed.
+     * coalesced per word; the heartbeat mark and the reboot decision's retry are latest-wins on their own workers.
      */
     private fun timelineSnapshot(alive: Boolean, why: SnapshotWhy, writeSnapshot: Boolean = true) {
         keepAliveIo.snapshot("${why.word}/$alive/$writeSnapshot") {
@@ -635,9 +641,9 @@ class DaemonKeepAliveService : Service() {
         }
         if (why != SnapshotWhy.TICK || !watchersForAdb) return
         // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
-        keepAliveIo.always { runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) } }
+        markIo.latest("mark") { runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) } }
         // A reboot decision waiting for the recorder's records tries again (cheap: nothing runs unless it is waiting).
-        keepAliveIo.always {
+        retryIo.latest("retry") {
             if (com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
                 runCatching { ShutdownWdHook.retryWaiting(applicationContext, WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 1, pauseMs = 0)) }
             }
@@ -2044,6 +2050,8 @@ class DaemonKeepAliveService : Service() {
         downDiagnosisThread.stop()
         hostProbeThread.stop()
         keepAliveIoThread.stop()
+        markThread.stop()
+        retryThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.destroy() }   // G03-A: its start worker is never created again after this
         watchdogHandler.removeCallbacks(watchdog)
