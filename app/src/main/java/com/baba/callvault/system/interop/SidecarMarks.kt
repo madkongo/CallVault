@@ -293,9 +293,14 @@ class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : Coroutine
     companion object {
         const val WORK_NAME = "cv_text_sidecar_mark_check"
 
-        /** Tells the user (a Toast from the process). A seam for tests; always [com.baba.callvault.data.UserWrites.tell]. */
+        /** Tells the user (a notification, R5-L2). A seam for tests. */
         @androidx.annotation.VisibleForTesting
-        internal var teller: (Context, Int) -> Unit = { context, text -> com.baba.callvault.data.UserWrites.tell(context, text) }
+        internal var teller: (Context, Int) -> Unit = { context, text ->
+            // R5-L2: a notification, not a toast. The first run can wait for the network and fire with the screen off, where a toast is missed.
+            com.baba.callvault.services.recording.RecordingNotificationHelper(context)
+                .showTextNotice(com.baba.callvault.R.string.library_text_file_kept_title, text, TEXT_KEPT_TAG)
+        }
+        private const val TEXT_KEPT_TAG = "text-file-kept"
         private const val MAX_PASSES = 3
     }
 }
