@@ -48,10 +48,14 @@ object StoredSettingsStart {
         openWindowForUpgradedFilter(context, prefs)
     }
 
-    /** Main.immediate: re-reads the raw value and writes only if it is unchanged, so a user's tap in between is never overwritten. */
-    private suspend fun writeBack(prefs: AppPreferences, item: StoredSettingsCheck.Unreadable): Boolean =
+    /**
+     * Main.immediate: writes only while the stored value is still the one the check SAW ([StoredSettingsCheck.Unreadable.shown]),
+     * so a user's tap between the check and the write is never overwritten by the older reading. (Comparing with a value read
+     * inside the hop would compare the value with itself.)
+     */
+    internal suspend fun writeBack(prefs: AppPreferences, item: StoredSettingsCheck.Unreadable): Boolean =
         runCatchingSuspend {
-            withContext(Dispatchers.Main.immediate) { prefs.writeBackIfUnchanged(item.key, prefs.rawValues()[item.key], item.reading!!) }
+            withContext(Dispatchers.Main.immediate) { prefs.writeBackIfUnchanged(item.key, item.shown, item.reading!!) }
         }.getOrDefault(false)
 
     /** 2.5.1 data carried over an upgrade: the filter is already unreadable, so the window opens at the update time, once. */
