@@ -68,7 +68,7 @@ class SetupSj2ClosedWordsCoverageTest {
     @Test
     fun `no drop reason template is a free word`() {
         val drops = SetupLines.entries.filter { it.name.startsWith("DR_") }
-        assertEquals(9, drops.size)
+        assertEquals(10, drops.size)
         assertTrue(drops.none { it.name.contains("UNLISTED") || it.name.contains("OTHER") })
     }
 

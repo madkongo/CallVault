@@ -21,6 +21,7 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.services.recording.CallActivity
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupLog
@@ -64,7 +65,7 @@ object RecorderBackend {
      * How long to wait for a torn-down recorder's binder to actually die before starting the next one.
      * Generous: getting this wrong reports the wrong backend as ready, which is worse than a slow switch.
      */
-    private const val TEARDOWN_TIMEOUT_MS = 5_000L
+    internal const val TEARDOWN_TIMEOUT_MS = 5_000L
 
     /**
      * How long a caller waits for another thread's retire-and-rebind before giving up. Longer than the
@@ -404,6 +405,52 @@ object RecorderBackend {
             retireShizukuServiceLocked(reason, timeoutMs, host)
         }
 
+    /**
+     * Retires the Shizuku recorder the health probe found not answering (W3-G05 §15.3, G05-D). Everything is decided again under
+     * [shizukuLock], after any wait for it, right before the act:
+     *  - [probed] must still be the held recorder, or it was replaced and is left alone;
+     *  - the mode must still be Shizuku;
+     *  - no call may be up ([CallActivity.isActive]; unreadable counts as up);
+     *  - a bounded `isRecording()` that ANSWERS is a host that works: true means recording, false means it answers again; neither retires.
+     *    Only a throw or a timeout goes on;
+     *  - [beforeDestroy] then saves the retire count (false: nothing is destroyed), and only after that the bounded `destroy()`.
+     * The teardown clears only [probed] ([RecorderConnection.clearIfCurrent]), never a successor. Not on main: it waits for a lock.
+     */
+    internal fun retireProbedHost(
+        context: Context,
+        probed: IRecorderService,
+        teardownMs: Long = TEARDOWN_TIMEOUT_MS,
+        beforeDestroy: () -> Boolean,
+    ): ProbeRetire =
+        underShizukuLock(SetupLines.RB_LOCK_RETIRE_PROBED, otherwise = ProbeRetire.LOCK_BUSY) {
+            retireProbedHostLocked(context, probed, teardownMs, beforeDestroy)
+        }
+
+    private fun retireProbedHostLocked(
+        context: Context,
+        probed: IRecorderService,
+        teardownMs: Long,
+        beforeDestroy: () -> Boolean,
+    ): ProbeRetire {
+        if (RecorderConnection.service?.asBinder() !== probed.asBinder()) return ProbeRetire.REPLACED
+        val mode = runCatching { AppPreferences(context).getPrivilegedMode() }.getOrNull()
+        if (mode == null || !mode.needsShizuku) return ProbeRetire.MODE_CHANGED
+        if (runCatching { CallActivity.isActive(context) }.getOrDefault(true)) return ProbeRetire.CALL_UP
+        val answered = when (val r = BoundedCall.run(BoundedName.PROBE_ISREC, ModeSwitchGate.IS_RECORDING_CAP_MS) { probed.isRecording }) {
+            is BoundedResult.Done -> r.value
+            else -> null
+        }
+        if (answered == true) return ProbeRetire.RECORDING_AT_LOCK
+        if (answered == false) return ProbeRetire.ANSWERED_AT_LOCK
+        if (!beforeDestroy()) return ProbeRetire.REFUSED
+        // A destroy that does not answer is still followed by the stop below: the host is not answering anything.
+        destroyBounded(probed)
+        runCatching { ShizukuBackend.stop(remove = true) }
+            .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_STOP_SHIZUKU_FAILED, Arg.failure(it))) }
+        awaitTeardown(DropReasons.hostDoesNotAnswer(), teardownMs, only = probed)
+        return ProbeRetire.RETIRED
+    }
+
     private fun retireShizukuServiceLocked(
         reason: SafeLine,
         timeoutMs: Long,
@@ -482,12 +529,14 @@ object RecorderBackend {
      * and declared the switch ready — about the very daemon it had just killed. Shizuku was never
      * bound. The death landed 17ms after that, far too late to matter.
      */
-    private fun awaitTeardown(reason: SafeLine, timeoutMs: Long = TEARDOWN_TIMEOUT_MS) {
+    private fun awaitTeardown(reason: SafeLine, timeoutMs: Long = TEARDOWN_TIMEOUT_MS, only: IRecorderService? = null) {
+        // [only]: a caller that retired one recorder waits for THAT one to go (a successor delivered meanwhile is not its concern).
+        val stillHeld = { if (only == null) RecorderConnection.isConnected else RecorderConnection.service?.asBinder() === only.asBinder() }
         val clearedBy = SystemClock.elapsedRealtime() + timeoutMs
-        while (RecorderConnection.isConnected && SystemClock.elapsedRealtime() < clearedBy) {
+        while (stillHeld() && SystemClock.elapsedRealtime() < clearedBy) {
             Thread.sleep(POLL_MS)
         }
-        if (!RecorderConnection.isConnected) {
+        if (!stillHeld()) {
             SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_PREVIOUS_GONE))
             return
         }
@@ -496,7 +545,7 @@ object RecorderBackend {
         // "Ready — using CallVault", with handoff, VoIP arming and speaker attribution all silently
         // absent. Dropping it makes the next ensureRunning start the right backend, or fail honestly.
         SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_PREVIOUS_STILL_CONNECTED, Arg.ms(timeoutMs)))
-        RecorderConnection.forceClear(reason)
+        if (only == null) RecorderConnection.forceClear(reason) else RecorderConnection.clearIfCurrent(only, reason)
     }
 
     /**

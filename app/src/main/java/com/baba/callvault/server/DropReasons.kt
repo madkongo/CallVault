@@ -26,6 +26,7 @@ internal object DropReasons {
     fun apkReplaced(): SafeLine = SafeLine.of(SetupLines.DR_APK_REPLACED)
     fun userStopped(): SafeLine = SafeLine.of(SetupLines.DR_USER_STOPPED)
     fun micStayedOn(): SafeLine = SafeLine.of(SetupLines.DR_MIC_STAYED_ON)
+    fun hostDoesNotAnswer(): SafeLine = SafeLine.of(SetupLines.DR_HOST_DOES_NOT_ANSWER)
 
     /** The switch's teardown reason: the mode left and the mode entered. */
     fun belongsTo(from: PrivilegedMode, to: PrivilegedMode): SafeLine = SafeLine.of(SetupLines.DR_BELONGS_TO, Arg.code(from), Arg.code(to))

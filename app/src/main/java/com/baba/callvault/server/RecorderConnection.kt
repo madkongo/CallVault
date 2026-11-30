@@ -35,9 +35,11 @@ import kotlinx.coroutines.flow.asStateFlow
 object RecorderConnection {
 
     /** The daemon-side interface, set by the provider on `sendBinder`, cleared on binder death. */
-    @Volatile
-    var service: IRecorderService? = null
-        private set
+    private val holder = java.util.concurrent.atomic.AtomicReference<IRecorderService?>(null)
+
+    /** Backed by an [java.util.concurrent.atomic.AtomicReference]: every writer swaps through it, so [clearIfCurrent] is a real compare-and-set. */
+    val service: IRecorderService?
+        get() = holder.get()
 
     /** True once a binder has been received and is (was) alive. Cleared by [onBinderDied]. */
     val isConnected: Boolean
@@ -64,7 +66,7 @@ object RecorderConnection {
 
     /** Set by the provider after wrapping the received binder. */
     fun onBinderReceived(service: IRecorderService) {
-        this.service = service
+        holder.set(service)
         _connected.value = true
         SpareMemory.shared.reset()
         SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_RECEIVED_BINDER))
@@ -125,7 +127,8 @@ object RecorderConnection {
             SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_SUCCESSOR_ARRIVING))
             return
         }
-        val current = service?.asBinder()
+        val heldService = holder.get()
+        val current = heldService?.asBinder()
         if (current != null && runCatching { current.isBinderAlive }.getOrDefault(false)) {
             SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_KEEPING_CURRENT))
             return
@@ -140,7 +143,9 @@ object RecorderConnection {
         // running daemon's hand-over and let the launcher kill a daemon that was recording a call (2026-11-22).
         if (current != null) sawRecorderDie = true
         else SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_DEATH_NOT_HELD))
-        this.service = null
+        // Only the recorder that was read above is dropped: one delivered meanwhile stays (compare-and-set, not a plain write).
+        if (!holder.compareAndSet(heldService, null)) return
+        if (current != null) lastDroppedBinder = current
         _connected.value = false
         runCatching { onDeath?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_DEATH_FAILED, Arg.failure(it))) }
     }
@@ -170,10 +175,37 @@ object RecorderConnection {
      */
     /** [reason] is one of [DropReasons]: the line says it through a closed template (BabApps #484 SJ2). */
     fun forceClear(reason: SafeLine) {
-        if (service == null) return
+        val held = holder.getAndSet(null) ?: return
         SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_DROPPING, Arg.line(reason)))
-        this.service = null
+        lastDroppedBinder = held.asBinder()
         _connected.value = false
         runCatching { onDeath?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_DEATH_FAILED, Arg.failure(it))) }
     }
+
+    /**
+     * The binder most recently dropped, by a death or a clear (W3-G05 §16.1): the keep-alive's death hook reads it to tell the probe's own
+     * retire from a real death. Only a marker for that comparison; nothing is done with it.
+     */
+    @Volatile
+    var lastDroppedBinder: IBinder? = null
+        private set
+
+    /**
+     * [forceClear] for ONE recorder (W3-G05 §14.6, §15.4 R2-M2): clears only if [expected] is still the held one, as a single
+     * compare-and-set on the holder, so a probe result for a replaced recorder never drops its successor. The death hook runs only
+     * on success. False, with a line, when the held recorder is another one or none.
+     */
+    fun clearIfCurrent(expected: IRecorderService, reason: SafeLine): Boolean {
+        val held = holder.get()
+        if (held == null || held.asBinder() !== expected.asBinder() || !holder.compareAndSet(held, null)) {
+            SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_CLEAR_IF_CURRENT_REPLACED))
+            return false
+        }
+        SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_DROPPING, Arg.line(reason)))
+        lastDroppedBinder = held.asBinder()
+        _connected.value = false
+        runCatching { onDeath?.invoke() }.onFailure { SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_ON_DEATH_FAILED, Arg.failure(it))) }
+        return true
+    }
+
 }

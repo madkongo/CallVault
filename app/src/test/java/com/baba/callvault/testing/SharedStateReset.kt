@@ -19,6 +19,7 @@ package com.baba.callvault.testing
  *   fork sat inside the 60 s revert window and an off after our on was put down to Android (WdAttributionWiringTest, G12B2 r1).
  * - G04-C's pairing / connect-port statics, the BoundedCall slots (a hung worker keeps its slot for the whole fork) and the first own
  *   switch-on write: see the block in resetAll.
+ * - G05-D: the Shizuku host probe's back-off and stamps, and the retire count its readiness row follows (both process-wide, a test JVM runs many "processes").
  * - The setup journal's file: it is one object for the whole sandbox, so a leftover thread of an earlier class could write a whole,
  *   valid line into the next test's journal (SetupJournalSealedByOldSuccessTest, 2026-11-28). Tests that use it call init() first.
  */
@@ -37,5 +38,7 @@ object SharedStateReset {
         com.baba.callvault.utils.SetupJournal.forgetForTest()
         // G17-C: the schema guard's verdicts are once per process; a test JVM runs many "processes".
         com.baba.callvault.data.SchemaGuard.resetForTest()
+        com.baba.callvault.server.ShizukuHostProbe.shared.resetForTest()
+        com.baba.callvault.server.ShizukuRecorderHealth.forgetRetiresForTest()
     }
 }

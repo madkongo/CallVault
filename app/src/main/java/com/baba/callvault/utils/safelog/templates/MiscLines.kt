@@ -64,6 +64,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_STAGING_REGISTER_WRITE("staging-register-write"),
     BC_BATTERY_ALLOWLIST("cv-battery-allowlist"),
     BC_CALL_HOLD_READ("cv-call-hold-read"),
+    BC_PROBE_ISREC("cv-probe-isrec"),
     BC_VOIP_START_RETRY("cv-voip-start-retry"),
     BC_VOIP_CANDIDATES("voip-candidates"),
     BC_VOIP_CANDIDATES_JOB("voip-candidates-job"),

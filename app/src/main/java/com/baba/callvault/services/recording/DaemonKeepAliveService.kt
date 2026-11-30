@@ -234,6 +234,8 @@ class DaemonKeepAliveService : Service() {
             runCatching { autoBlockerTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
             if (alive) requestMicPrivacyCheck()
+            // G05-D: Shizuku mode, the host pings: one bounded isRecording() round trip on the probe's worker, at most one in flight.
+            if (alive && !usesAdb()) probeShizukuHost()
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, SnapshotWhy.TICK)
             // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
@@ -306,6 +308,10 @@ class DaemonKeepAliveService : Service() {
 
     /** The worker's own owned HandlerThread (started on first use, stopped in onDestroy), never the main looper. */
     private val autoBlockerThread = WdWatchThread("cv-auto-blocker")
+
+    /** Its own worker for the Shizuku host probe (G05-D): a bounded binder call and, rarely, a retire that waits for a lock. Never main. */
+    private val hostProbeThread = WdWatchThread("cv-host-probe")
+    private val hostProbeInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** Coalesced: any number of requests before the worker runs are one run. */
     private fun requestAutoBlockerCheck() {
@@ -1427,14 +1433,42 @@ class DaemonKeepAliveService : Service() {
         return EarlyLookFacts(ping.alive, recordingOff, relaunch)
     }
 
+    /**
+     * The health probe of the Shizuku recorder host (BabApps N2-103, W3-G05 §14.6): on the worker, never at call start, never on Home.
+     * A retire is followed by exactly one rebind of this service's own ([maybeRewarm], un-forced, so [rewarmGate] paces it).
+     */
+    private fun probeShizukuHost() {
+        val host = RecorderConnection.service ?: return
+        if (!hostProbeInFlight.compareAndSet(false, true)) return
+        val posted = hostProbeThread.post {
+            try {
+                val env = ShizukuProbeEnv(applicationContext, rewarm = { watchdogHandler.post { if (!serviceDestroyed) maybeRewarm(force = false) } })
+                com.baba.callvault.server.ShizukuHostProbe.shared.probeOnce(env, host)
+            } catch (t: Throwable) {
+                AppLogger.w(TAG, "keep-alive: the host probe failed: ${t.javaClass.simpleName}")
+            } finally {
+                hostProbeInFlight.set(false)
+            }
+        }
+        if (!posted) hostProbeInFlight.set(false)
+    }
+
     private fun onDaemonDiedImmediate() {
+        // Read now, on the death's own thread: the binder this death is about, before anything else is dropped (G05-D §16.1).
+        val droppedBinder = RecorderConnection.lastDroppedBinder
+        val diedAtMs = SystemClock.elapsedRealtime()
         watchdogHandler.post {
+            val ownRetire = !usesAdb() && com.baba.callvault.server.ShizukuHostProbe.shared.isOwnRetireDeath(droppedBinder, diedAtMs)
             AppLogger.i(TAG, "keep-alive: binder-death signal — ${RecorderLogMarkers.RELAUNCH} immediately")
             // In every mode, and always on: what the phone says about adbd and the USB gadget right now (GH #89).
             runCatching { TransportTimeline.recorderDied(applicationContext, SafeLine.of(AdbLines.DEATH_LABEL_DIED)) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not write the death line: ${it.message}") }
             downPeriodLogged.shouldWrite(down = true) // the tick must not repeat this period's line
-            if (!usesAdb()) com.baba.callvault.server.ShizukuRecorderHealth.onRecorderDied(SystemClock.elapsedRealtime())
+            if (!usesAdb()) {
+                // The probe's own retire is not "this phone stopped the recorder" (§15.3): not a death after a bind.
+                if (ownRetire) com.baba.callvault.server.ShizukuRecorderHealth.onRecorderRetiredByProbe()
+                else com.baba.callvault.server.ShizukuRecorderHealth.onRecorderDied(SystemClock.elapsedRealtime())
+            }
             if (usesAdb()) {
                 TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RECORDER_DIED))
                 timelineSnapshot(false, SnapshotWhy.DEATH)
@@ -1448,6 +1482,14 @@ class DaemonKeepAliveService : Service() {
             // The throttle exists to avoid HAMMERING a failed relaunch, NOT to delay a genuine recovery:
             // on OnePlus the daemon dies on every screen transition, so a death shortly after a prior
             // relaunch was being throttled — the cause of a long "starting up" window a call would race.
+            if (ownRetire) {
+                // The retire binds its own replacement once (after its teardown); a second, forced relaunch here would be two (§16.1).
+                com.baba.callvault.utils.SetupLog.i(
+                    com.baba.callvault.utils.SetupTag.RECORDER_BACKEND,
+                    SafeLine.of(com.baba.callvault.utils.safelog.templates.SetupLines.PROBE_DEATH_OWN_RETIRE),
+                )
+                return@post
+            }
             maybeRewarm(force = true)
         }
     }
@@ -1961,6 +2003,7 @@ class DaemonKeepAliveService : Service() {
         autoBlockerThread.stop()
         micPrivacyThread.stop()
         downDiagnosisThread.stop()
+        hostProbeThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.destroy() }   // G03-A: its start worker is never created again after this
         watchdogHandler.removeCallbacks(watchdog)
