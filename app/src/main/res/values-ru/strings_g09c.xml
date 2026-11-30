@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Выбрать все показанные</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Снять выбор со всех показанных</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Это было включено. Оно было выключено при переходе на Shizuku и теперь работает в режиме Shizuku. Включите, чтобы использовать.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Включать снова, если я выключу</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault снова включает отладку по Wi-Fi, если вы её выключите, чтобы звонки продолжали записываться. Он может сам выключить её, когда она не нужна. Пока она включена, порт отладки открыт в вашей сети Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Не используется с вашим источником звука: звонки записываются обычным способом.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Пока не используется: этот телефон недавно приостанавливал CallVault, поэтому звонки захватывает процесс записи.</string>
+</resources>

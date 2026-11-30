@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">انتخاب همه موارد نمایش‌داده‌شده</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">لغو انتخاب همه موارد نمایش‌داده‌شده</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">این را روشن کرده بودید. هنگام رفتن به Shizuku خاموش شد و اکنون در حالت Shizuku کار می‌کند. برای استفاده روشنش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">اگر خاموش کنم دوباره روشن شود</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">اگر اشکال‌زدایی بی‌سیم را خاموش کنید، CallVault دوباره آن را روشن می‌کند تا ضبط تماس‌ها ادامه یابد. وقتی لازم نباشد ممکن است خودش آن را خاموش کند. تا زمانی که روشن است، درگاه اشکال‌زدایی روی Wi-Fi شما باز است.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">با منبع صدای شما استفاده نمی‌شود: تماس‌ها به روش معمول ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">فعلاً استفاده نمی‌شود: این گوشی اخیراً CallVault را متوقف کرده، بنابراین فرایند ضبط تماس‌ها را ضبط می‌کند.</string>
+</resources>

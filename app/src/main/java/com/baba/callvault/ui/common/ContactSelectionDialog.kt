@@ -118,13 +118,7 @@ fun ContactSelectionContent(
     val searchQuery = edits.query
     val selectedNumbers = edits.ticks
 
-    val filteredContacts = remember(searchQuery, contacts) {
-        if (searchQuery.isBlank()) contacts
-        else contacts.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.number.contains(searchQuery)
-        }
-    }
+    val filteredContacts = remember(searchQuery, contacts) { PickerBulk.shown(contacts, searchQuery) }
 
     Surface(
         modifier = modifier
@@ -191,21 +185,22 @@ fun ContactSelectionContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val isAllSelected = contacts.isNotEmpty() && contacts.all { selectedNumbers.contains(it.number) }
+                // N2-025: the button acts on the contacts the search shows, never on the hidden ones.
+                val shownNumbers = remember(filteredContacts) { filteredContacts.map { it.number } }
+                val isAllSelected = PickerBulk.allShownSelected(selectedNumbers, shownNumbers)
+                val searching = searchQuery.isNotBlank()
                 TextButton(
-                    onClick = {
-                        if (isAllSelected) {
-                            selectedNumbers.clear()
-                        } else {
-                            selectedNumbers.clear()
-                            selectedNumbers.addAll(contacts.map { it.number })
-                        }
-                    }
+                    enabled = PickerBulk.canToggle(shownNumbers),
+                    onClick = { edits.toggleShown(shownNumbers) }
                 ) {
                     Text(
                         stringResource(
-                            if (isAllSelected) R.string.contact_unselect_all
-                            else R.string.contact_select_all
+                            when {
+                                searching && isAllSelected -> R.string.g09_contact_unselect_shown
+                                searching -> R.string.g09_contact_select_shown
+                                isAllSelected -> R.string.contact_unselect_all
+                                else -> R.string.contact_select_all
+                            }
                         )
                     )
                 }

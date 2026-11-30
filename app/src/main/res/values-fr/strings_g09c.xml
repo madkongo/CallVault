@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Tout sélectionner (affichés)</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Tout désélectionner (affichés)</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Vous aviez activé ceci. Il a été désactivé lors du passage à Shizuku et fonctionne maintenant en mode Shizuku. Activez-le pour l’utiliser.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Le réactiver si je le désactive</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault réactive le débogage sans fil si vous le désactivez, pour que les appels continuent d’être enregistrés. Il peut le désactiver lui-même quand il n’est pas nécessaire. Le port de débogage est ouvert sur votre Wi-Fi tant qu’il est activé.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Non utilisé avec votre source audio : les appels sont enregistrés de la manière habituelle.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Non utilisé pour le moment : ce téléphone a récemment mis CallVault en pause, donc le processus enregistreur capture les appels.</string>
+</resources>

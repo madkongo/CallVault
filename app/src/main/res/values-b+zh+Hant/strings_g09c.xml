@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">全選目前顯示的</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">取消全選目前顯示的</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">你之前開啟了此項。切換到 Shizuku 時它被關閉，現在它在 Shizuku 模式下可用。開啟即可使用。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">我關閉後自動重新開啟</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">如果你關閉無線偵錯，CallVault 會將其重新開啟，讓通話繼續錄音。不需要時它也可能自行關閉。開啟期間，偵錯連接埠會在你的 Wi-Fi 上保持開放。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">不適用於你的音訊來源：通話將以一般方式錄音。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">暫時不使用：此手機最近暫停過 CallVault，因此由錄音程序來擷取通話。</string>
+</resources>
