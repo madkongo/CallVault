@@ -16,6 +16,8 @@ import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.AdbdState
 import com.baba.callvault.integrations.adb.DeveloperOptions
+import com.baba.callvault.integrations.adb.WdState
+import com.baba.callvault.integrations.adb.WirelessDebuggingReading
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.storage.FolderCheckPolicy
 import com.baba.callvault.system.storage.FolderCheckState
@@ -79,6 +81,12 @@ object SetupPrerequisites {
         val preferences = AppPreferences(context)
         val mode = preferences.getPrivilegedMode()
         val folderUri = preferences.getRecordingFolderUri()
+        val hasGrant = AdbShell.hasWriteSecureSettings(context)
+        val daemonConnected = RecorderConnection.isConnected
+        // Wireless debugging is judged only when the grant is missing and the recorder is down (W3-G08 §5.2, R6): with the app's read hidden
+        // (Android 17 QPR3) and no shell answer, "it is off" is not known, so no claim is made and Home reaches the recorder-down status.
+        val judgesGrant = !mode.needsShizuku && !hasGrant && !daemonConnected
+        val wd = if (judgesGrant) WirelessDebuggingReading.stateWithoutBlocking(context) else null
         return firstMissing(
             mode = mode,
             hasFolder = folderUri != null,
@@ -91,16 +99,17 @@ object SetupPrerequisites {
             // isExplicitlyDisabled (not !isEnabled): an absent/unreadable global must not read as
             // missing on a ROM that doesn't expose the setting — see DeveloperOptions' own doc comment.
             devOptionsDisabled = DeveloperOptions.isExplicitlyDisabled(context),
-            hasSecureSettings = AdbShell.hasWriteSecureSettings(context),
-            daemonConnected = RecorderConnection.isConnected,
+            hasSecureSettings = hasGrant,
+            daemonConnected = daemonConnected,
             // Only consulted in Shizuku mode, and cheap: three local checks, no I/O.
             shizuku = if (mode.needsShizuku) RecorderBackend.shizukuStatus(context) else ShizukuStatus.READY,
             // Cheap reads (a setting and two system properties); only matters when the grant is missing.
-            canRelaunchWithoutGrant = !mode.needsShizuku && canRelaunchWithoutGrant(
-                wirelessDebuggingOn = AdbShell.isWirelessDebuggingEnabled(context),
+            canRelaunchWithoutGrant = judgesGrant && canRelaunchWithoutGrant(
+                wirelessDebuggingOn = wd == WdState.ON,
                 loopbackArmed = AdbShell.isLoopbackArmed(context),
                 adbd = AdbShell.adbdState(),
             ),
+            wdReadable = wd == null || wdReadable(wd),
         )
     }
 
@@ -121,13 +130,14 @@ object SetupPrerequisites {
         daemonConnected: Boolean,
         shizuku: ShizukuStatus,
         canRelaunchWithoutGrant: Boolean = false,
+        wdReadable: Boolean = true,
         folderUri: String? = null,
         folderMeasurement: FolderCheckState? = null,
         now: Long = System.currentTimeMillis(),
     ): Prerequisite? {
         // Asked first in both modes: it is about where recordings go, not about privileges.
         if (!hasFolder) return Prerequisite.RECORDING_FOLDER
-        privilegeMissing(mode, isPaired, devOptionsDisabled, hasSecureSettings, daemonConnected, shizuku, canRelaunchWithoutGrant)
+        privilegeMissing(mode, isPaired, devOptionsDisabled, hasSecureSettings, daemonConnected, shizuku, canRelaunchWithoutGrant, wdReadable)
             ?.let { return it }
         // "Configured" is not "usable" (review C98). Only a confirmed, recent measurement of this same folder counts,
         // so a phone whose folder works, or was never measured, reads exactly as before. Asked AFTER the privileges
@@ -146,6 +156,7 @@ object SetupPrerequisites {
         daemonConnected: Boolean,
         shizuku: ShizukuStatus,
         canRelaunchWithoutGrant: Boolean,
+        wdReadable: Boolean,
     ): Prerequisite? {
         if (mode.needsShizuku) {
             // A recorder that is already connected outranks anything Shizuku says now: the user
@@ -167,7 +178,9 @@ object SetupPrerequisites {
         // Wireless debugging already on, or an armed off-Wi-Fi listener, the recorder restarts without it —
         // A tester's OnePlus refuses the grant outright and recorded all day on the listener, while Home told
         // him after every app kill to turn Wireless debugging on, which cannot restore a refused grant.
-        if (!hasSecureSettings && !daemonConnected && !canRelaunchWithoutGrant) return Prerequisite.SECURE_SETTINGS_GRANT
+        //
+        // And only when Wireless debugging could be read (W3-G08 §5.2): an unreadable switch is no claim.
+        if (!hasSecureSettings && !daemonConnected && !canRelaunchWithoutGrant && wdReadable) return Prerequisite.SECURE_SETTINGS_GRANT
         return null
     }
 
@@ -177,6 +190,9 @@ object SetupPrerequisites {
      */
     fun leavesCallUnrecorded(missing: Prerequisite?): Boolean =
         missing != null && missing != Prerequisite.FOLDER_UNAVAILABLE
+
+    /** Whether Wireless debugging could be read at all: only an on or an off is a reading. */
+    fun wdReadable(state: WdState): Boolean = state == WdState.ON || state == WdState.OFF
 
     /** Whether the recorder can be restarted without the grant: see [firstMissing]. */
     fun canRelaunchWithoutGrant(wirelessDebuggingOn: Boolean, loopbackArmed: Boolean, adbd: AdbdState): Boolean =
