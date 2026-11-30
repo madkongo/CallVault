@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-D (rf/g04-d) strings, in a group-owned file: a call that is up or ringing refuses the off-Wi-Fi switch (N2-011); an update held off Wi-Fi (#116). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-d), needs a native-speaker check -->
+    <string name="offline_failed_call">Şu anda bir çağrı sürüyor ya da çalıyor. Bunu açmak Android\'in hata ayıklama hizmetini yeniden başlatır ve çağrıyı sonlandırabilir. Çağrıdan sonra tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-d), needs a native-speaker check -->
+    <string name="update_notif_held_off_wifi_text">Wi-Fi\'a bağlıyken yükleyin; aksi halde bağlanana kadar çağrılar kaydedilemez. Şimdi yüklemek için Güncelle\'ye yeniden dokunun.</string>
+</resources>

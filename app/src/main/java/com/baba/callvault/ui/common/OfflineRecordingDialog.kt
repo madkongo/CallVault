@@ -137,4 +137,5 @@ private fun LoopbackArm.messageRes(): Int = when (this) {
     LoopbackArm.WIRELESS_DEBUGGING_REFUSED -> R.string.offline_failed_wd_refused
     LoopbackArm.PORT_DID_NOT_COME_UP -> R.string.offline_failed_port
     LoopbackArm.BUSY_RECORDING -> R.string.offline_failed_recording
+    LoopbackArm.BUSY_CALL -> R.string.offline_failed_call
 }

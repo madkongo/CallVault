@@ -15,4 +15,13 @@ enum class CallBlock(val word: AdbLines) {
     RECORDING_LIVE(AdbLines.CB_RECORDING_LIVE),
     CALL_UP(AdbLines.CB_CALL_UP),
     LOCAL_FALLBACK(AdbLines.CB_LOCAL_FALLBACK),
+
+    /** A read of the call state failed (G04-D): unknown is never "no call". */
+    UNREADABLE(AdbLines.CB_UNREADABLE),
+
+    /** The recorder mode was switched since the close was asked for, or is not built-in: `usb:` would stop a Shizuku server (G04-D). */
+    MODE_CHANGED(AdbLines.CB_MODE_CHANGED),
 }
+
+/** What the Settings toggle says when [this] refuses an arm: a live recording keeps its own words, every other reason is a call (G04-D). */
+internal fun CallBlock.toBusyArm(): LoopbackArm = if (this == CallBlock.RECORDING_LIVE) LoopbackArm.BUSY_RECORDING else LoopbackArm.BUSY_CALL

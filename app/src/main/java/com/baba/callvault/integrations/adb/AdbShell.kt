@@ -1362,12 +1362,17 @@ object AdbShell {
      * It also takes the ADB lease for the duration. Arming was the one path that did not, so any other
      * ADB user finishing mid-arm could switch Wireless debugging off underneath it.
      */
-    fun armLoopbackIfNeededWithReason(context: Context): LoopbackArm =
+    fun armLoopbackIfNeededWithReason(context: Context, mayProceed: () -> CallBlock? = { null }): LoopbackArm =
         asAdbUser(context, "arming the loopback listener") {
-            armLoopbackLocked(context)
+            armLoopbackLocked(context, mayProceed)
         }
 
-    private fun armLoopbackLocked(context: Context): LoopbackArm = heavyAdbLock.withLockBlocking("arming the loopback listener") {
+    /**
+     * [mayProceed] is asked last, inside [heavyAdbLock] and the lease, right before `tcpip:` restarts adbd (N2-011): only the Settings
+     * toggle passes one. The recorder launcher re-arms with the default and is never refused, because a call that needs the recorder is
+     * exactly when it does.
+     */
+    private fun armLoopbackLocked(context: Context, mayProceed: () -> CallBlock?): LoopbackArm = heavyAdbLock.withLockBlocking("arming the loopback listener") {
         if (connectLoopback(context)) {
             SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_ALREADY_ARMED))
             return@withLockBlocking LoopbackArm.ARMED
@@ -1401,6 +1406,13 @@ object AdbShell {
             }
         }
 
+        // N2-011: the last look, after every wait above (Wireless debugging, the connection): a call that began meanwhile keeps its recorder.
+        mayProceed()?.let { why ->
+            val whyArg = Arg.line(SafeLine.of(why.word))
+            SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_NOT_ARMING_BUSY, whyArg))
+            runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_ARMED_BUSY, whyArg)) }
+            return@withLockBlocking why.toBusyArm()
+        }
         val port = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
         SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARMING_TCPIP, Arg.port(port)))
