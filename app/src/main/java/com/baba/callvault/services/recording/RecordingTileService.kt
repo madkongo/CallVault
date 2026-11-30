@@ -50,7 +50,7 @@ class RecordingTileService : TileService() {
     }
 
     /** Re-reads the switch after the unlock and applies only a change that is still the opposite of the tap's meaning. */
-    private fun applyIfUnchanged(next: RecordingState) {
+    internal fun applyIfUnchanged(next: RecordingState) {
         if (!TilePolicy.stillApplies(AppPreferences(this).getRecordingState(), next)) {
             AppLogger.i(TAG, SafeLine.of(UiLines.LOCK_TILE_UNCHANGED).render())
             render(AppPreferences(this).getRecordingState())

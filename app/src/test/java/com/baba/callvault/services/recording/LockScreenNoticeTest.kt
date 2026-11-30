@@ -64,17 +64,28 @@ internal object LockScreenNoticeProbe {
     fun all(): List<Notification> = listOf(carrier(), carrierPaused(), voip(), voip(paused = true))
 }
 
+/**
+ * Every Stop, Pause and Resume button the four notices carry: carrier running (Pause, Stop), carrier paused (Resume, Stop),
+ * app call running (Pause, Stop), app call paused (Resume, Stop). Eight buttons, all six actions; a duplicate or a missing one fails.
+ */
+private val EXPECTED_BUTTONS: List<String> = listOf(
+    RecordingForegroundService.ACTION_PAUSE_RECORDING, RecordingForegroundService.ACTION_STOP_RECORDING,
+    RecordingForegroundService.ACTION_RESUME_RECORDING, RecordingForegroundService.ACTION_STOP_RECORDING,
+    DaemonKeepAliveService.ACTION_VOIP_PAUSE, DaemonKeepAliveService.ACTION_VOIP_STOP,
+    DaemonKeepAliveService.ACTION_VOIP_RESUME, DaemonKeepAliveService.ACTION_VOIP_STOP,
+)
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
 class LockScreenNoticeApi30Test {
 
     @Test
     fun `on API 30 the six buttons open the unlock step and never reach a service directly`() {
-        var seen = 0
+        val seen = mutableListOf<String?>()
         LockScreenNoticeProbe.all().flatMap { it.actions.toList() }.forEach { a ->
             val action = LockScreenNoticeProbe.carriedAction(a)
             if (LockScreenActions.requiresUnlock(action)) {
-                seen++
+                seen += action
                 assertTrue("$action must open the unlock step", LockScreenNoticeProbe.isTrampoline(a))
                 val saved = shadowOf(a.actionIntent).savedIntent
                 assertEquals(null, saved.action)
@@ -82,8 +93,7 @@ class LockScreenNoticeApi30Test {
                 assertTrue(saved.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
             }
         }
-        // Carrier stop, pause, resume + voip stop, pause, resume.
-        assertTrue("saw $seen of the six", seen >= 6)
+        assertEquals(EXPECTED_BUTTONS.sorted(), seen.sortedBy { it })
     }
 
     @Test
@@ -114,13 +124,13 @@ class LockScreenNoticeApi33Test {
 
     @Test
     fun `on API 33 the six buttons target their service and ask Android for the unlock`() {
-        var seen = 0
+        val seen = mutableListOf<String?>()
         LockScreenNoticeProbe.all().flatMap { it.actions.toList() }.forEach { a ->
             val action = LockScreenNoticeProbe.carriedAction(a)
             val needs = LockScreenActions.requiresUnlock(action)
             assertEquals("$action authentication flag", needs, a.isAuthenticationRequired)
             if (needs) {
-                seen++
+                seen += action
                 assertFalse(LockScreenNoticeProbe.isTrampoline(a))
                 val saved = shadowOf(a.actionIntent).savedIntent
                 assertEquals(LockScreenActions.serviceOf(action)?.name, saved.component?.className)
@@ -128,7 +138,7 @@ class LockScreenNoticeApi33Test {
                 assertFalse(saved.hasExtra(LockScreenActions.EXTRA_VIA_UNLOCK))
             }
         }
-        assertTrue("saw $seen of the six", seen >= 6)
+        assertEquals(EXPECTED_BUTTONS.sorted(), seen.sortedBy { it })
     }
 
     @Test

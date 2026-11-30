@@ -46,41 +46,65 @@ class LockedActionRefusalTest {
 
     private fun lines(): List<String> = ShadowLog.getLogs().filter { it.tag == "CV:RecordingForegroundService" }.map { it.msg }
 
-    private fun send(extra: (Intent) -> Unit) {
+    private fun deliver(extra: (Intent) -> Unit): RecordingForegroundService {
         val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
-        val intent = Intent(RecordingForegroundService.ACTION_STOP_RECORDING).also(extra)
-        service.onStartCommand(intent, 0, 1)
+        service.onStartCommand(Intent(RecordingForegroundService.ACTION_STOP_RECORDING).also(extra), 0, 1)
+        return service
+    }
+
+    private fun send(extra: (Intent) -> Unit) {
+        deliver(extra)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
     }
 
     private fun refused() = lines().any { it.contains("STOP refused") }
     private fun settled() = lines().any { it.contains("STOP applied") }
 
+    /** The Stop really ran: with no session behind it, the carrier's stop path says it is leaving standby. */
+    private fun applied() = lines().any { it.contains("exiting standby state") }
+
     @Test
-    fun `a notification stop while locked is refused after the settle`() {
+    fun `a notification stop while locked is refused after the settle and the stop is not applied`() {
         send { it.putExtra(LockScreenActions.EXTRA_FROM_NOTIFICATION, true) }
         assertTrue(lines().toString(), refused())
+        assertFalse(lines().toString(), applied())
+        assertFalse(settled())
     }
 
     @Test
-    fun `a notification stop through the unlock step is never refused, even if the lock still reads locked`() {
-        send {
-            it.putExtra(LockScreenActions.EXTRA_VIA_UNLOCK, true)
-        }
+    fun `a notification stop through the unlock step is applied and never refused, even if the lock still reads locked`() {
+        send { it.putExtra(LockScreenActions.EXTRA_VIA_UNLOCK, true) }
+        assertTrue(lines().toString(), applied())
         assertFalse(lines().toString(), refused())
+        assertFalse(settled())
     }
 
     @Test
-    fun `a stop with no notification extra, the hang-up stop, is never refused while locked`() {
+    fun `a stop with no notification extra, the hang-up stop, is applied while locked`() {
         send { }
+        assertTrue(lines().toString(), applied())
         assertFalse(lines().toString(), refused())
     }
 
     @Test
-    fun `a notification stop that reads unlocked is not held`() {
+    fun `a notification stop that reads unlocked is applied at once with no settle`() {
         lock(false)
         send { it.putExtra(LockScreenActions.EXTRA_FROM_NOTIFICATION, true) }
+        assertTrue(lines().toString(), applied())
         assertFalse(refused())
         assertFalse(settled())
+    }
+
+    @Test
+    fun `a notification stop that reads locked and is unlocked 60 ms later is applied after the settle`() {
+        deliver { it.putExtra(LockScreenActions.EXTRA_FROM_NOTIFICATION, true) }
+        assertFalse("held until the lock settles", applied())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(60))
+        lock(false)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+        assertTrue(lines().toString(), settled())
+        assertTrue(lines().toString(), applied())
+        assertFalse(refused())
     }
 }
