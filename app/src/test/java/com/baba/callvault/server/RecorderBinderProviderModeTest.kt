@@ -60,7 +60,11 @@ class RecorderBinderProviderModeTest {
     }
 
     private fun deliver() {
-        val extras = Bundle().apply { putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(daemon)) }
+        // G13-C: a delivery carries the install secret of the app that launched the recorder (an absent one is refused, W3-G13 §17.2).
+        val extras = Bundle().apply {
+            putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(daemon))
+            putString(RecorderBinderProvider.EXTRA_INSTALL_SECRET, RecorderTrustStore.secretOrCreate(app))
+        }
         provider.call(RecorderBinderProvider.METHOD_SEND_BINDER, null, extras)
     }
 

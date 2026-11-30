@@ -66,11 +66,16 @@ object RecorderStart {
         log: (SafeLine) -> Unit,
     ) {
         try {
-            if (journalFd != null && RecorderApiLevel.of(service, log) >= 1) {
-                service.startRecording2(source, codec, bitRate, outFd, journalFd)
-            } else {
-                if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
-                service.startRecording(source, codec, bitRate, outFd)
+            // W3-G13 §3.6: no successor swap runs while this start reads the held recorder and makes the call; §17.4: one retry on an identity timeout.
+            SwapStartGate.start(service, held = { RecorderConnection.service }) { svc ->
+                RecorderIdentityRetry.call {
+                    if (journalFd != null && RecorderApiLevel.of(svc, log) >= 1) {
+                        svc.startRecording2(source, codec, bitRate, outFd, journalFd)
+                    } else {
+                        if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
+                        svc.startRecording(source, codec, bitRate, outFd)
+                    }
+                }
             }
         } finally {
             runCatching { journalFd?.close() }
@@ -82,15 +87,39 @@ object RecorderStart {
         service: IRecorderService, codec: String, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?, log: (SafeLine) -> Unit,
     ): Boolean {
         try {
-            return if (journalFd != null && RecorderApiLevel.of(service, log) >= 1) {
-                service.startVoipRecording2(codec, bitRate, outFd, journalFd)
-            } else {
-                if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
-                service.startVoipRecording(codec, bitRate, outFd)
+            return SwapStartGate.start(service, held = { RecorderConnection.service }) { svc ->
+                RecorderIdentityRetry.call {
+                    if (journalFd != null && RecorderApiLevel.of(svc, log) >= 1) {
+                        svc.startVoipRecording2(codec, bitRate, outFd, journalFd)
+                    } else {
+                        if (journalFd != null) log(SafeLine.of(RecorderLines.RS_JOURNAL_OFF_OLD))
+                        svc.startVoipRecording(codec, bitRate, outFd)
+                    }
+                }
             }
         } finally {
             runCatching { journalFd?.close() }
         }
     }
 
+}
+
+/**
+ * W3-G13 §17.4: the recorder answers "identity check timed out" when its package read did not return in time (the read keeps running and caches its
+ * proof). The app asks once more; a second timeout fails that start and is told as IDENTITY_CHECK_TIMEOUT by the caller's existing failure path.
+ */
+internal object RecorderIdentityRetry {
+    fun isTimeout(t: Throwable): Boolean = t is SecurityException && t.message == RecorderClientPolicy.TIMED_OUT_MESSAGE
+
+    fun <T> call(pauseMs: Long = RETRY_PAUSE_MS, sleep: (Long) -> Unit = { Thread.sleep(it) }, block: () -> T): T {
+        try {
+            return block()
+        } catch (e: SecurityException) {
+            if (!isTimeout(e)) throw e
+        }
+        sleep(pauseMs)
+        return block()
+    }
+
+    private const val RETRY_PAUSE_MS = 250L
 }

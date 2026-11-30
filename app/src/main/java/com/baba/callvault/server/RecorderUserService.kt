@@ -52,11 +52,21 @@ class RecorderUserService : RecorderServiceImpl {
     @Keep
     constructor(context: Context) : super(context.applicationInfo.sourceDir) {
         AppLogger.i(TAG, "Started by Shizuku (with Context) ${identity()}")
+        // W3-G13 §3.2 step 2: this Context is built for OUR package, so its uid is the app's (the same app id in every user and profile).
+        clientPolicy.learn(context.applicationInfo.uid % RecorderClientPolicy.PER_USER)
+        hostContext = context
         ShellAttribution.detachFromApp()
         watchOwner()
     }
 
     override val canRespawn: Boolean get() = false
+
+    /** The Context Shizuku handed over, when it did: its PackageManager answers the per-caller identity read of an unknown app id. */
+    @Volatile
+    private var hostContext: Context? = null
+
+    override fun systemPackagesForUid(uid: Int): Array<String>? =
+        hostContext?.packageManager?.getPackagesForUid(uid) ?: super.systemPackagesForUid(uid)
 
     /**
      * W3-G05 §4.1 (#397): the owner watch the standalone host has always had. A recording this host holds when the app dies is finished
@@ -64,6 +74,9 @@ class RecorderUserService : RecorderServiceImpl {
      * a host that cannot watch is the host of today.
      */
     private fun watchOwner() {
+        // W3-G13 §3.3: this host's deliveries are checked like the standalone daemon's, against its own APK (Shizuku passes no launch hash).
+        DeliveryGuard.install(hostApkPath())
+        DeliveryGuard.onAppId = clientPolicy::learn
         AppStartBinderSender.registerShizukuHost(asBinder(), RecorderBinderProvider.AUTHORITY, hostApkPath(), ::isRecording, ::stopRecording)
     }
 

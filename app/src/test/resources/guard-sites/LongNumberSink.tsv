@@ -939,3 +939,5 @@ LIBRARY.SCHEMA_RESTORED#1	F-end: the position is a DataReasonArg word (a fixed s
 LIBRARY.SCHEMA_RESTORE_REFUSED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
 LIBRARY.SCHEMA_SETTLED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
 LIBRARY.DR_JOURNAL_WITH#0	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
+SETUP.TR_DELIVERY_PROOF#0	not numeric: only ever a DeliveryCause word (Arg.code of a closed enum)
+SETUP.TR_DELIVERY_SPARED#0	not numeric: only ever a DeliveryCause word (Arg.code of a closed enum)

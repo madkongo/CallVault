@@ -123,7 +123,7 @@ internal class RecorderSession(
         launchCommand.addAll(serverArgs)
         AppLogger.i(TAG, "Launching scrcpy child: CLASSPATH=$scrcpyJarPath ${launchCommand.joinToString(" ")}")
 
-        val process = ProcessBuilder(launchCommand).apply {
+        val process = ChildEnv.of(ProcessBuilder(launchCommand)).apply {
             environment()["CLASSPATH"] = scrcpyJarPath
             redirectErrorStream(true)
         }.start()
@@ -259,7 +259,7 @@ internal class RecorderSession(
             // Absolute path so the lookup cannot go through PATH. This whole call is best-effort
             // (wrapped in runCatching), so a ROM without it degrades exactly as one without pkill
             // on PATH already does: stale-server cleanup no-ops.
-            val p = Runtime.getRuntime().exec(arrayOf(PKILL, "-f", SERVER_MAIN_CLASS_NEEDLE))
+            val p = ChildEnv.of(ProcessBuilder(PKILL, "-f", SERVER_MAIN_CLASS_NEEDLE)).start()
             p.waitFor(2, TimeUnit.SECONDS)
             AppLogger.d(TAG, "pkill stale scrcpy-server done (exit=${runCatching { p.exitValue() }.getOrNull()})")
         }.onFailure { AppLogger.w(TAG, "killStaleServersLocally failed: ${it.message}") }

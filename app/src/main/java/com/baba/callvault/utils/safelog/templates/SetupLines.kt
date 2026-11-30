@@ -380,6 +380,18 @@ enum class SetupLines(override val text: String) : LogTemplate {
     LA_BINDER_ARRIVED_DURING("Attempt {}: binder arrived during launch; not waiting out keep-alive"),
     LA_AUDIO_MODE("audio mode at launch: {}"),
     LA_AUDIO_MODE_FAILED("Could not read the audio mode: {}"),
+    TR_DELIVERY_REFUSED("recorder: delivery refused, cause={}; nothing was called on that binder"),
+    TR_DELIVERY_PROOF("recorder: delivery taken on a fallback proof, cause={}; it is judged by its launch record"),
+    TR_DELIVERY_SPARED("recorder: an older recorder's hand-over was spared and not armed, cause={}; it finishes its call and is replaced"),
+    TR_NO_KEY_ATTEMPT("recorder: the start key did not reach the launch on attempt {} of {}"),
+    TR_FALLBACK_LAUNCH("recorder: starting without the start key after the key channel failed"),
+    TR_FALLBACK_NOT_SAVED("recorder: the fallback launch record could not be saved; no recorder without the key was started"),
+    TR_FALLBACK_RECORDED("recorder: the fallback recorder's launch record was saved before its delivery"),
+    TR_FALLBACK_WAIT_TIMEOUT("recorder: a delivery without the key found the launch record not saved yet; judging without it"),
+    TR_RECORD_CLEARED("recorder: the fallback record was cleared by the death of its recorder"),
+    TR_LAUNCH_LINE_DROPPED("[launch] {} line(s) holding the key were dropped"),
+    TR_SWAP_OLD_NOT_ENDED("swap: the old recorder could not be ended in time and still answers; the successor was refused"),
+    TR_SECRET_UNAVAILABLE("recorder: the install secret could not be read or created; launching as before"),
     ;
     override val area get() = "SETUP"
 }

@@ -74,6 +74,8 @@ class AppPreferences(context: Context) {
          * not in [Key] at all) is left out, so a new setting is NOT exported until someone decides it is
          * safe to carry to another device. A unit test checks every id here is a real [Key] id.
          */
+        // W3-G13: the recorder trust file `cv_recorder_trust` (install secret, fallback record) is a DIFFERENT prefs file and must never join
+        // this set or any transfer: a secret that travelled to another phone would trust nothing there, and it must reset with the install.
         internal val EXPORTABLE_KEYS: Set<String> = setOf(
             // Recording automation
             "carrier_recording_enabled", "auto_record_incoming", "auto_record_outgoing", "record_from_answer",

@@ -41,7 +41,7 @@ object BoundedProcess {
     }
 
     fun <T> run(command: Array<String>, timeoutMs: Long, read: (InputStream) -> T): Outcome<T> {
-        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
+        val process = ChildEnv.of(ProcessBuilder(*command)).redirectErrorStream(true).start()
         val result = AtomicReference<Result<T>?>(null)
         val reader = Thread({ result.set(runCatching { process.inputStream.use(read) }) }, "cv-dump-reader")
             .apply { isDaemon = true; start() }

@@ -35,6 +35,7 @@ internal object KnownLogKeys {
         "alwaysAllow",
         "anonIn",
         "answerSeen",
+        "api",
         "apk",
         "app",
         "appCallMix",

@@ -453,6 +453,15 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
  * application can wire the same hook without running the rest of [CallVaultApplication.onCreate] (N27).
  */
 internal fun onDaemonReady(applicationContext: android.content.Context) {
+    // W3-G13 §3.4, §17.4: the first transaction on a fresh binder is the host pid read. It warms the recorder's caller-identity proof for our uid
+    // (off the call path, once per binder) and gives a Shizuku-hosted recorder's pid (a standalone one was recorded by the delivery).
+    RecorderConnection.service?.let { svc ->
+        com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, com.baba.callvault.server.RecorderApiLevel.PREFETCH_CAP_MS, { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }) {
+            runCatching {
+                com.baba.callvault.server.RecorderIdentityRetry.call { svc.diagnosticDump(com.baba.callvault.server.SecurityLast.HOST_PID_KEY, null) }
+            }.getOrNull()?.toIntOrNull()?.takeIf { it > 0 }?.also { RecorderConnection.noteHostPid(svc, it) } ?: 0
+        }
+    }
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)

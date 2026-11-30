@@ -114,6 +114,11 @@ class ReusedConnectionWiringTest {
             if (openedAt == 0L) openedAt = System.nanoTime()
             throw IllegalStateException("no shell in this test")
         }
+        // G13-C: the launch command now travels over exec: (the start key goes on its stdin).
+        every { AdbShell.openExec(any(), any()) } answers {
+            if (openedAt == 0L) openedAt = System.nanoTime()
+            throw IllegalStateException("no shell in this test")
+        }
         val t0 = System.nanoTime()
         locked(LaunchContext(BringUpCaller.OTHER), atFirstLaunch)
         assertTrue("the launch command was never opened", openedAt != 0L)

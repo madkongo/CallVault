@@ -159,4 +159,25 @@ class SharedStateResetTest {
         assertEquals("no listener is left to schedule another flush", 1, queued)
         assertEquals("the history lane forgot its last write", null, com.baba.callvault.data.health.HistoryWrites.lastForTest())
     }
+
+    /** G13-C: every process-wide static of the recorder's trust is cleared by [SharedStateReset.resetAll], and the swap gate is free again. */
+    @Test
+    fun `resetAll clears the recorder trust state`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        com.baba.callvault.server.RecorderTrustStore.secretOrCreate(app)
+        com.baba.callvault.server.FallbackLaunchWindow.open()
+        com.baba.callvault.server.TrustNotices.onKeyChannelFailed(app)
+        com.baba.callvault.server.DaemonTrust.install(com.baba.callvault.server.DaemonTrust.Launch("0123456789abcdef0123456789abcdef", null, false))
+        com.baba.callvault.server.SwapStartGate.tryBeginSwap()
+        com.baba.callvault.server.RespawnHandshake.shared.expect("0123456789abcdef0123456789abcdef")
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertFalse(com.baba.callvault.server.FallbackLaunchWindow.isOpen())
+        org.junit.Assert.assertFalse(com.baba.callvault.server.TrustNotices.state.value.keyChannelFailed)
+        org.junit.Assert.assertNull(com.baba.callvault.server.DaemonTrust.current.secret)
+        org.junit.Assert.assertFalse(com.baba.callvault.server.RespawnHandshake.shared.peek("0123456789abcdef0123456789abcdef"))
+        org.junit.Assert.assertTrue("the swap gate is free", com.baba.callvault.server.SwapStartGate.tryBeginSwap())
+        com.baba.callvault.server.SwapStartGate.endSwap()
+    }
 }

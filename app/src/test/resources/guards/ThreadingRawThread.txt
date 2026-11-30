@@ -55,3 +55,5 @@ transcription/TranscriptionEngine.kt 1 # 1 raw Thread/HandlerThread/Executor sta
 server/RecorderWdWatchHost.kt 1 # the Wireless debugging watch's own looper thread (BabApps #454, G04-A r7): never the shared recorder-worker
 server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
 system/diagnostics/AlwaysOnWriter.kt 1 # cv-always-on: the always-on files' one writer thread (a single-thread executor, process lifetime, owned by AlwaysOnWriter; G12-A1, BabApps #442; threading-policy.md)
+server/SwapStartGate.kt 1 # cv-swap-bound: the single worker that caps the swap's busy read (500 ms) and kill (2 s) inside the write lock (W3-G13 §3.6); process lifetime, daemon thread
+server/RecorderClientPolicy.kt 1 # cv-identity-read: the single worker for the recorder's bounded package reads (1 s per caller read, W3-G13 §3.2, §17.4); process lifetime, daemon thread

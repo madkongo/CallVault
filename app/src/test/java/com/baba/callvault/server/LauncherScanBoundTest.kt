@@ -151,6 +151,13 @@ class LauncherScanBoundTest {
         every { AdbShell.ensureConnected(any()) } returns true
         every { AdbShell.waitForShellReady(any(), any()) } returns true
         val killStream = ParkedInput()
+        // G13-C: the launch command now travels over exec: (the start key goes on its stdin), so the launch is served here.
+        every { AdbShell.openExec(any(), any()) } answers {
+            
+            val binder: IBinder = mockk(relaxed = true) { every { isBinderAlive } returns true }
+            RecorderConnection.onBinderReceived(mockk(relaxed = true) { every { asBinder() } returns binder })
+            mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(ParkedInput()) }
+        }
         every { AdbShell.openShell(any(), any()) } answers {
             val command = secondArg<String>()
             if (command.contains("kill")) {
@@ -197,6 +204,13 @@ class LauncherScanBoundTest {
         every { AdbShell.waitForShellReady(any(), any()) } returns true
         val opened = java.util.Collections.synchronizedList(mutableListOf<String>())
         val scanStream = ParkedInput()
+        // G13-C: the launch command now travels over exec: (the start key goes on its stdin), so the launch is served here.
+        every { AdbShell.openExec(any(), any()) } answers {
+            opened += "launch"
+            val binder: IBinder = mockk(relaxed = true) { every { isBinderAlive } returns true }
+            RecorderConnection.onBinderReceived(mockk(relaxed = true) { every { asBinder() } returns binder })
+            mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(ParkedInput()) }
+        }
         every { AdbShell.openShell(any(), any()) } answers {
             val command = secondArg<String>()
             when {

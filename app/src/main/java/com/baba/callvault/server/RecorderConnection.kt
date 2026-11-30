@@ -64,9 +64,58 @@ object RecorderConnection {
         onBinderDied()
     }
 
+    /** The pid that delivered a binder, kept with that binder (W3-G13 §3.4): valid only while the held binder is the same one. */
+    private class HostPid(val binder: IBinder, val pid: Int)
+
+    private val hostPidRef = java.util.concurrent.atomic.AtomicReference<HostPid?>(null)
+
+    /**
+     * The pid of the held recorder, or null when unknown (a Shizuku host not asked yet, an older delivery) or when the held binder is not
+     * the one the pid was recorded for. Cleared with the binder: a binder dropped by [forceClear], [clearIfCurrent] or a death no longer
+     * matches [holder], so a stale pid is never read (W3-G13 §17.0 "forceClear drops Held.hostPid together with the binder").
+     */
+    fun hostPid(): Int? {
+        val held = holder.get()?.asBinder() ?: return null
+        val rec = hostPidRef.get() ?: return null
+        return rec.pid.takeIf { rec.binder === held }
+    }
+
+    /** True when a recorder is held, answers a ping, and was delivered by a process other than [callingPid] (the held-pid rule, §17.2). */
+    fun heldAliveFromOtherPid(callingPid: Int): Boolean {
+        val held = holder.get()?.asBinder() ?: return false
+        if (!runCatching { held.pingBinder() }.getOrDefault(false)) return false
+        val pid = hostPid() ?: return false
+        return pid != callingPid
+    }
+
+    /** Records the pid of the Shizuku-hosted recorder, asked of it by the bounded pre-probe (§3.4). Ignored when [service] is not held. */
+    fun noteHostPid(service: IRecorderService, pid: Int) {
+        val binder = service.asBinder()
+        // A delivery already recorded the calling pid of a standalone recorder; the dump only fills the unknown (a Shizuku host).
+        if (holder.get()?.asBinder() === binder && hostPidRef.get()?.binder !== binder) hostPidRef.set(HostPid(binder, pid))
+    }
+
+    /**
+     * A death recipient for ONE delivered binder, remembering its pid (M2). The shared [deathRecipient] cannot say which recorder
+     * died, so the fallback record is cleared only by the recipient whose pid IS the recorded one.
+     */
+    fun deathRecipientFor(pid: Int): IBinder.DeathRecipient = IBinder.DeathRecipient {
+        deathRecipient.binderDied()
+        runCatching { onPidDied?.invoke(pid) }
+    }
+
+    internal fun forgetHostPidForTest() {
+        hostPidRef.set(null)
+    }
+
+    /** Told the pid of a delivered recorder that died; set by the provider, which has a context ([RecorderTrustStore.clearChannelFailedIfPid]). */
+    @Volatile
+    var onPidDied: ((Int) -> Unit)? = null
+
     /** Set by the provider after wrapping the received binder. */
-    fun onBinderReceived(service: IRecorderService) {
+    fun onBinderReceived(service: IRecorderService, hostPid: Int? = null) {
         holder.set(service)
+        hostPidRef.set(hostPid?.let { HostPid(service.asBinder(), it) })
         _connected.value = true
         SpareMemory.shared.reset()
         SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_RECEIVED_BINDER))
