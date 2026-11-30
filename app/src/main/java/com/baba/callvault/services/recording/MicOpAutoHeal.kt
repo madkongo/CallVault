@@ -137,14 +137,13 @@ object MicOpAutoHeal {
             opsHeld = held?.size, captures = captures, appProxyHeld = proxyHeld,
         )
         val holders = held.orEmpty().map { Arg.pkg(it.pack) }
-        val since = if (held.isNullOrEmpty()) empty() else line(M.CK_SINCE, MicHealText.sinceList(held.map { it.startedAt }))
         val finding: SafeLine? = when (verdict) {
             IdleStrayCheck.Verdict.OP_WITHOUT_OUR_CAPTURE ->
-                SafeLine.of(M.ID_OP_ALONE, Arg.count(held!!.size), Arg.list(holders, com.baba.callvault.utils.safelog.ListSep.COMMA), since)
+                SafeLine.of(M.ID_OP_ALONE, Arg.count(held!!.size), Arg.list(holders, com.baba.callvault.utils.safelog.ListSep.COMMA))
             IdleStrayCheck.Verdict.CAPTURE_WITHOUT_OP ->
                 SafeLine.of(M.ID_CAPTURE_ALONE, Arg.line(captures!!.line()), Arg.flag(proxyHeld))
             IdleStrayCheck.Verdict.OP_AND_CAPTURE ->
-                SafeLine.of(M.ID_BOTH, Arg.count(held!!.size), since, Arg.line(captures!!.line()), Arg.flag(proxyHeld))
+                SafeLine.of(M.ID_BOTH, Arg.count(held!!.size), Arg.line(captures!!.line()), Arg.flag(proxyHeld))
             else -> null
         }
         // The same finding is said once; a clean look forgets it, so the same stray appearing again is said again. An unknown or not-idle look changes nothing.
@@ -439,19 +438,16 @@ object MicOpAutoHeal {
         override fun scheduleRescue() = orphan.scheduleRescue()
         override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
             com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, com.baba.callvault.system.storage.WaitingRecordings.Kind.PHONE_CALL)
+        /**
+         * The own-publish ledger, then its drain: no blocking call on the heal thread, and the drain reads the document's own name, size
+         * and time (an unreadable one stays queued, a gone one is dropped). The file is never touched here.
+         */
         override fun catalogueDirect(output: OwnCaptureHandOver.DirectOutput): Boolean {
-            val size = runCatching {
-                context.contentResolver.query(output.uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
-                    if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
-                }
-            }.getOrNull() ?: return false // an unreadable size is UNKNOWN: the folder scan adds the file later
-            if (size <= 0L) return false
-            return kotlinx.coroutines.runBlocking {
-                com.baba.callvault.data.recordings.RecordingCatalog.recordLocalReporting(
-                    context, output.displayName, output.uri, size, output.startedAtMillis,
-                    com.baba.callvault.data.recordings.db.RecordingOrigin.RESCUED,
-                ) == null
-            }
+            val queued = com.baba.callvault.data.recordings.OwnPublishLedger.append(
+                context, output.displayName, com.baba.callvault.data.recordings.db.RecordingOrigin.RESCUED, output.uri.toString(),
+            )
+            if (queued) com.baba.callvault.data.recordings.OwnPublishDrain.schedule(context)
+            return queued
         }
         override fun recordLine(line: SafeLine) = record(context, line)
     }

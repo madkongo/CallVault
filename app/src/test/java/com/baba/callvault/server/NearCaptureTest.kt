@@ -36,10 +36,9 @@ class NearCaptureTest {
 
     private val slot = RecordSlot<Rec> { it.release() }
     private val quiet = QuietMicStreak(15)
-    /** #412 G3: the system's flag as read AFTER this many reads (the rescue's own fresh read comes after the polls); null: always [muteState]. */
-    private var flagReadsFalseAfter: Int? = null
-    private var flagAtRescue: Boolean? = null
-    private val muteWatch = MicMuteWatch({ muteReads++; if (flagReadsFalseAfter?.let { muteReads > it } == true) flagAtRescue else muteState }, pollMs = 20)
+    /** #412 G3: the system's flag as read on the n-th read (1-based, polls and the rescue's own fresh read alike); null: always [muteState]. */
+    private var flagRead: ((Int) -> Boolean?)? = null
+    private val muteWatch = MicMuteWatch({ muteReads++; val f = flagRead; if (f != null) f(muteReads) else muteState }, pollMs = 20)
     private val modeWatch = CallModeWatch({ mode }, pollMs = 20)
     private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() })
 
@@ -217,7 +216,7 @@ class NearCaptureTest {
     fun `a stale mute whose flag reads not muted at the moment of the re-take is re-taken and the verdict is logged`() {
         val rec = startMutedAtBegin(); callAppLive = true
         // 15 polls (reads 2..16) say muted; the rescue's own fresh read (the 17th) says the flag is cleared.
-        flagReadsFalseAfter = 16; flagAtRescue = false
+        flagRead = { n -> n != 17 }
         assertEquals(1, feedZero(rec, 100, 15).count { it.kind == NearCapture.Kind.RETOOK })
         assertTrue(muteWatch.diagnostics(0).contains("stale"))
     }
@@ -236,7 +235,7 @@ class NearCaptureTest {
     @Test
     fun `a flag that cannot be read at the moment of the re-take is not a licence to re-take (G3)`() {
         val rec = startMutedAtBegin(); callAppLive = true
-        flagReadsFalseAfter = 16; flagAtRescue = null
+        flagRead = { n -> if (n == 17) null else true }
         assertEquals(0, feedZero(rec, 100, 15).count { it.kind == NearCapture.Kind.RETOOK })
         assertTrue(muteWatch.diagnostics(0).contains("could not tell whose mute"))
     }
@@ -279,7 +278,8 @@ class NearCaptureTest {
     @Test
     fun `stale-mute rescues are bounded per call to one`() {
         val rec = startMutedAtBegin(); callAppLive = true
-        flagReadsFalseAfter = 16; flagAtRescue = false
+        // Every 16th read is the rescue's own fresh read (it follows 15 polls); it always says cleared. The polls say muted.
+        flagRead = { n -> !(n > 1 && (n - 1) % 16 == 0) }
         val results = feedZero(rec, 100, 15 * 10)
         assertEquals(1, NearCapture.MAX_STALE_RESCUES)
         assertEquals(NearCapture.MAX_STALE_RESCUES, results.count { it.kind == NearCapture.Kind.RETOOK })

@@ -176,9 +176,7 @@ internal object BypassedAudioRecord {
         val l = Long::class.javaPrimitiveType
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             // Android 11: (this, attributes, rate[], mask, indexMask, format, bytes, session[], opPackageName, nativePtr)
-            val opPackage = runCatching {
-                Class.forName("android.app.ActivityThread").getMethod("currentOpPackageName").invoke(null) as String?
-            }.getOrNull()
+            val opPackage = currentOpPackageName()
             return cls.getDeclaredMethod("native_setup", Any::class.java, Any::class.java, IntArray::class.java, i, i, i, i,
                 IntArray::class.java, String::class.java, l).apply { isAccessible = true }
                 .invoke(record, WeakReference(record), attributes, rates, channels as Int, 0, format, bufferBytes, session, opPackage, 0L) as Int
@@ -248,11 +246,14 @@ internal object BypassedAudioRecord {
     /** The public 31 builder: this process's uid and the shell package. */
     @RequiresApi(Build.VERSION_CODES.S)
     private fun builderSource(): AttributionSource {
-        val pkg = runCatching {
-            Class.forName("android.app.ActivityThread").getMethod("currentOpPackageName").invoke(null) as String?
-        }.getOrNull() ?: SHELL_PACKAGE
+        val pkg = currentOpPackageName() ?: SHELL_PACKAGE
         return AttributionSource.Builder(android.os.Process.myUid()).setPackageName(pkg).build()
     }
+
+    /** The package this process records as (hidden `ActivityThread.currentOpPackageName`), or null when it cannot be read. */
+    private fun currentOpPackageName(): String? = runCatching {
+        Class.forName("android.app.ActivityThread").getMethod("currentOpPackageName").invoke(null) as String?
+    }.getOrNull()
 
     private const val SHELL_PACKAGE = "com.android.shell"
 }

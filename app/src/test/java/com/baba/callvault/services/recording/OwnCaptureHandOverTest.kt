@@ -180,7 +180,7 @@ class OwnCaptureHandOverTest {
         assertEquals("the receiver hands back the session's own direct output", directOutput, out.direct)
         assertEquals(Result.CATALOGUED_DIRECT, OwnCaptureHandOver.handOver(env, out.file, null, direct = out.direct))
         assertEquals(listOf(directOutput), env.catalogued)
-        assertTrue(env.lines.toString(), env.lines.any { it.contains("added to the library (ok=true)") })
+        assertTrue(env.lines.toString(), env.lines.any { it.contains("queued to be added to the library (ok=true)") })
     }
 
     @Test

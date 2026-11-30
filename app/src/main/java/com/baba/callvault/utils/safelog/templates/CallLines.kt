@@ -177,7 +177,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     FGS_LEVELS_NO_SOUND_TAIL(" other_recorders={} {}"),
     FGS_RECORDERS_NOT_READ("not read"),
     FGS_MIC_OFF_QUICK_SETTINGS("OFF in quick settings"),
-    OWN_DIRECT_CATALOGUED("mic heal: own capture stopped; its file {} was written straight into the folder and was added to the library (ok={})"),
+    OWN_DIRECT_CATALOGUED("mic heal: own capture stopped; its file {} was written straight into the folder; it is queued to be added to the library (ok={})"),
     OWN_NO_FILE("mic heal: own capture stopped; no session file is known for it, so nothing was marked"),
     OWN_ENCODER_STILL_WRITING("mic heal: own capture stopped; its encoder is still writing {} after {} s; handed over regardless, the rescue waits until the file is quiet"),
     OWN_NO_NOTE("mic heal: own capture stopped; {} has no readable note, so it was left alone (it is not marked, and no rescue is queued for it)"),
