@@ -425,7 +425,6 @@
     <string name="permission_adb_setup">Εξουσιοδότηση</string>
     <string name="permission_battery_description">Κρατά την εφαρμογή ενεργή όταν χρειάζεται και επιτρέπει την παράκαμψη πιθανών περιορισμών εκκίνησης στο παρασκήνιο. Σε ορισμένα τηλέφωνα (π.χ. OnePlus/OxygenOS) ορίστε επίσης τη λειτουργία μπαταρίας αυτής της εφαρμογής σε \"Να επιτρέπεται η δραστηριότητα στο παρασκήνιο\".</string>
     <string name="permission_battery_label">Βελτιστοποίηση μπαταρίας</string>
-    <string name="permission_battery_oem_hint">Η εξαίρεση μπαταρίας ορίστηκε. Τώρα σε αυτή τη σελίδα πληροφοριών εφαρμογής, πατήστε \"Μπαταρία\" και μετά επιλέξτε \"Να επιτρέπεται η δραστηριότητα στο παρασκήνιο\" (Χωρίς περιορισμούς) — απαιτείται ώστε η εγγραφή να επιβιώνει στο παρασκήνιο σε OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Απαιτείται ώστε να λαμβάνουμε τον πλήρη αριθμό τηλεφώνου στα συμβάντα κατάστασης τηλεφώνου.</string>
     <string name="permission_call_log_label">Ιστορικό κλήσεων</string>
     <string name="permission_contacts_description">Χρησιμοποιούνται για το φιλτράρισμα γνωστών επαφών στους κανόνες παράβλεψης.</string>
@@ -1139,18 +1138,6 @@
     <string name="offline_failed_recording">Αυτή τη στιγμή καταγράφεται μια κλήση. Η ενεργοποίηση αυτής της επιλογής επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android και θα τερμάτιζε την κλήση. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="offline_left_open_recording">Αυτή τη στιγμή καταγράφεται μια κλήση, γι\' αυτό η σύνδεση εκτός Wi-Fi παραμένει ανοιχτή μέχρι να τελειώσει η κλήση. Στη συνέχεια το CallVault την κλείνει αυτόματα. Όλα τα υπόλοιπα έχουν απενεργοποιηθεί.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής ανοίξτε την «Εξοικονόμηση μπαταρίας» και επιλέξτε «Χωρίς περιορισμούς». Ενεργοποιήστε επίσης την «Αυτόματη εκκίνηση» για το CallVault (εφαρμογή Ασφάλεια › Άδειες › Αυτόματη εκκίνηση) ώστε να ξεκινά στο παρασκήνιο. Περισσότερα: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής πατήστε «Μπαταρία» και επιλέξτε «Χωρίς περιορισμούς». Αφαιρέστε επίσης το CallVault από τις «Εφαρμογές σε αναστολή» και τις «Εφαρμογές σε βαθιά αναστολή» (Ρυθμίσεις › Μπαταρία › Όρια χρήσης στο παρασκήνιο). Περισσότερα: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Ορίστηκε εξαίρεση μπαταρίας. Ανοίξτε Ρυθμίσεις › Εφαρμογές › Εκκίνηση εφαρμογών, βρείτε το CallVault, ορίστε το σε «Μη αυτόματη διαχείριση» και επιτρέψτε την Αυτόματη εκκίνηση, τη Δευτερεύουσα εκκίνηση και την Εκτέλεση στο παρασκήνιο. Μην ανοίξετε τις Επιλογές προγραμματιστή όσο το κάνετε. Περισσότερα: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής πατήστε «Μπαταρία» και επιλέξτε «Να επιτρέπεται η δραστηριότητα στο παρασκήνιο» (ή «Χωρίς περιορισμό»). Επιτρέψτε το CallVault και στην «Αυτόματη εκκίνηση» και στην «Υψηλή κατανάλωση στο παρασκήνιο». Περισσότερα: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής πατήστε «Χρήση μπαταρίας» και επιλέξτε «Να επιτρέπεται η δραστηριότητα στο παρασκήνιο», και ενεργοποιήστε επίσης το «Να επιτρέπεται η αυτόματη εκκίνηση». Περισσότερα: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής ανοίξτε τη ρύθμιση μπαταρίας και επιλέξτε «Χωρίς περιορισμούς» ή «Να επιτρέπεται η δραστηριότητα στο παρασκήνιο». Αν το τηλέφωνό σας έχει «Αυτόματη εκκίνηση» ή «Εφαρμογές σε αναστολή», επιτρέψτε εκεί και το CallVault. Περισσότερα: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Αυτή η κλήση καταγράφεται</string>

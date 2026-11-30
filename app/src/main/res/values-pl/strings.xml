@@ -292,7 +292,6 @@
     <string name="permission_adb_setup">Autoryzuj</string>
     <string name="permission_battery_description">Utrzymuje aplikację w stanie aktywności, gdy jest to konieczne, i pozwala ominąć ewentualne ograniczenia dotyczące uruchamiania w tle.</string>
     <string name="permission_battery_label">Optymalizacja Baterii</string>
-    <string name="permission_battery_oem_hint">Wyjątek baterii ustawiony. Teraz na tej stronie informacji o aplikacji dotknij „Bateria”, a następnie wybierz „Zezwól na działanie w tle” (Bez ograniczeń) — wymagane, aby nagrywanie działało w tle na OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Jest to wymagane, abyśmy otrzymywali nieocenzurowany numer telefonu w zdarzeniach dotyczących stanu telefonu.</string>
     <string name="permission_call_log_label">Lista połączeń</string>
     <string name="permission_contacts_description">Używane do filtrowania znanych kontaktów pod kątem reguł ignorowania.</string>
@@ -1011,18 +1010,6 @@
     <string name="offline_failed_recording">Trwa właśnie nagrywanie rozmowy. Włączenie tej opcji uruchomi ponownie usługę debugowania Androida i przerwałoby rozmowę. Spróbuj ponownie po zakończeniu rozmowy.</string>
     <string name="offline_left_open_recording">Trwa nagrywanie rozmowy, więc połączenie bez Wi-Fi pozostaje otwarte do końca rozmowy. Potem CallVault zamknie je samodzielnie. Wszystko inne jest wyłączone.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Wyłączenie z ograniczeń baterii ustawione. Na tej stronie informacji o aplikacji otwórz „Oszczędzanie baterii” i wybierz „Bez ograniczeń”. Włącz też „Autostart” dla CallVault (aplikacja Zabezpieczenia › Uprawnienia › Autostart), aby mógł startować w tle. Więcej: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Wyłączenie z ograniczeń baterii ustawione. Na tej stronie informacji o aplikacji dotknij „Bateria” i wybierz „Bez ograniczeń”. Usuń też CallVault z „Uśpionych aplikacji” i „Głęboko uśpionych aplikacji” (Ustawienia › Bateria › Limity użycia w tle). Więcej: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Wyłączenie z ograniczeń baterii ustawione. Otwórz Ustawienia › Aplikacje › Uruchamianie aplikacji, znajdź CallVault, przełącz na „Zarządzaj ręcznie” i zezwól na autostart, uruchamianie dodatkowe oraz pracę w tle. Nie otwieraj przy tym opcji programisty. Więcej: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Wyłączenie z ograniczeń baterii ustawione. Na tej stronie informacji o aplikacji dotknij „Bateria” i wybierz „Zezwalaj na aktywność w tle” (lub „Bez ograniczeń”). Zezwól CallVault także w „Autostart” i „Wysokie zużycie energii w tle”. Więcej: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Wyłączenie z ograniczeń baterii ustawione. Na tej stronie informacji o aplikacji dotknij „Użycie baterii” i wybierz „Zezwalaj na aktywność w tle”, a potem włącz też „Zezwalaj na automatyczne uruchamianie”. Więcej: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Wyłączenie z ograniczeń baterii ustawione. Na tej stronie informacji o aplikacji otwórz ustawienie baterii i wybierz „Bez ograniczeń” lub „Zezwalaj na aktywność w tle”. Jeśli telefon ma „Autostart” lub „Uśpione aplikacje”, zezwól tam również CallVault. Więcej: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Ta rozmowa jest nagrywana</string>

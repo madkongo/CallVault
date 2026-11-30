@@ -291,7 +291,6 @@
     <string name="permission_adb_setup">Авторизовать</string>
     <string name="permission_battery_description">Сохраняет активность приложения, когда это необходимо, и даёт возможность преодолеть возможные ограничения запуска в фоновом режиме.</string>
     <string name="permission_battery_label">Оптимизация батареи</string>
-    <string name="permission_battery_oem_hint">Исключение для батареи задано. Теперь на этой странице «О приложении» нажмите «Батарея», затем выберите «Разрешить работу в фоне» (Без ограничений) — это нужно, чтобы запись продолжалась в фоне на OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Требуется, чтобы получить неотредактированный телефонный номер из списка вызовов.</string>
     <string name="permission_call_log_label">Список вызовов</string>
     <string name="permission_contacts_description">Используется, чтобы фильтровать контакты для правил игнорирования.</string>
@@ -1009,18 +1008,6 @@
     <string name="offline_failed_recording">Сейчас записывается звонок. Включение этой функции перезапускает службу отладки Android и прервало бы звонок. Попробуйте ещё раз после звонка.</string>
     <string name="offline_left_open_recording">Сейчас записывается звонок, поэтому соединение без Wi-Fi остаётся открытым до конца звонка. После этого CallVault закроет его сам. Всё остальное выключено.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Исключение из ограничений батареи задано. На этой странице сведений о приложении откройте «Экономия заряда» и выберите «Без ограничений». Включите также «Автозапуск» для CallVault (приложение «Безопасность» › Разрешения › Автозапуск), чтобы он мог запускаться в фоне. Подробнее: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Исключение из ограничений батареи задано. На этой странице сведений о приложении нажмите «Батарея» и выберите «Без ограничений». Также уберите CallVault из «Спящих приложений» и «Приложений в глубоком сне» (Настройки › Батарея › Ограничения работы в фоне). Подробнее: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Исключение из ограничений батареи задано. Откройте Настройки › Приложения › Запуск приложений, найдите CallVault, переключите на «Управлять вручную» и разрешите автозапуск, вторичный запуск и работу в фоне. Не открывайте при этом параметры разработчика. Подробнее: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Исключение из ограничений батареи задано. На этой странице сведений о приложении нажмите «Батарея» и выберите «Разрешить фоновую активность» (или «Без ограничений»). Разрешите CallVault также в «Автозапуске» и «Высоком расходе в фоне». Подробнее: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Исключение из ограничений батареи задано. На этой странице сведений о приложении нажмите «Использование батареи» и выберите «Разрешить фоновую активность», затем включите ещё «Разрешить автозапуск». Подробнее: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Исключение из ограничений батареи задано. На этой странице сведений о приложении откройте настройку батареи и выберите «Без ограничений» или «Разрешить фоновую активность». Если на телефоне есть «Автозапуск» или «Спящие приложения», разрешите CallVault и там. Подробнее: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Этот звонок записывается</string>

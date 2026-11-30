@@ -10,7 +10,6 @@
 package com.baba.callvault.ui.screens
 
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -165,21 +164,9 @@ fun PermissionsScreen(
     // user back to CallVault when they're done so the UI refreshes (vs. a fire-and-forget startActivity).
     val batteryScope = androidx.compose.runtime.rememberCoroutineScope()
     val batteryExemptionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        // The Doze modal grants the standard battery-optimization exemption (what `batteryExempted`
-        // detects). On OEMs like OxygenOS that is NOT enough — the per-app battery mode stays
-        // "Intelligent/Smart", which still throttles the background daemon — and no public API can set
-        // it to "Allow background activity / Unrestricted". So guide the user to App Info (where OnePlus
-        // exposes that mode) with a one-time hint. Best-effort; harmless if the OEM lacks the setting.
-        //
-        // Open App Info FIRST, THEN refresh the onboarding state: this way the step advancing happens
-        // hidden BEHIND the App Info page, so the user lands on App Info (not on a wizard step that
-        // visibly jumped ahead before the settings page appeared).
-        runCatching {
-            // Wording by maker (review R6): the OnePlus steps do not exist on other phones. Unknown maker = generic advice.
-            val maker = com.baba.callvault.system.phone.BatteryAdvice.makerOf(Build.MANUFACTURER, Build.BRAND)
-            Toast.makeText(activityContext, com.baba.callvault.system.phone.BatteryAdvice.hintRes(maker), Toast.LENGTH_LONG).show()
-            activityContext.openAppSettings()
-        }
+        // The Doze modal grants the standard battery-optimization exemption (what `batteryExempted` detects). The maker's own
+        // steps (OnePlus "Allow background activity" and its kin) are no longer a Toast and a jump to App info here (G08-C, #365):
+        // they live in a permanent Settings row and, where a probe finds the maker's screen, a Home tip.
         // The user's own answer, remembered so the recorder never overrides a decline (BabApps #421). Off Main: it commits.
         batteryScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             com.baba.callvault.system.battery.BatteryAllowList.noteSetupResult(activityContext)

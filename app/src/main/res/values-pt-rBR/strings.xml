@@ -274,7 +274,6 @@
     <string name="permission_adb_setup">Autorizar</string>
     <string name="permission_battery_description">Mantém o app ativo quando ele precisa e permite contornar possíveis limitações de inicialização em segundo plano. Em alguns celulares (por exemplo, OnePlus/OxygenOS), defina também o modo de bateria deste app como \"Permitir atividade em segundo plano\".</string>
     <string name="permission_battery_label">Otimização de bateria</string>
-    <string name="permission_battery_oem_hint">Isenção de bateria definida. Agora, nesta página de informações do app, toque em \"Bateria\" e escolha \"Permitir atividade em segundo plano\" (Sem restrições) — necessário para a gravação sobreviver em segundo plano em aparelhos OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Necessária para recebermos o número de telefone sem máscara nos eventos de estado da chamada.</string>
     <string name="permission_call_log_label">Registro de chamadas</string>
     <string name="permission_contacts_description">Usada para filtrar contatos conhecidos nas regras de exclusão.</string>
@@ -989,18 +988,6 @@
     <string name="offline_failed_recording">Uma chamada está sendo gravada agora. Ativar isto reinicia o serviço de depuração do Android e encerraria a chamada. Tente novamente depois da chamada.</string>
     <string name="offline_left_open_recording">Uma chamada está sendo gravada, então a conexão fora do Wi-Fi continua aberta até a chamada terminar. Depois, o CallVault a fecha sozinho. Todo o resto está desativado.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Isenção de bateria definida. Nesta página de informações do app, abra “Economia de bateria” e escolha “Sem restrições”. Ative também “Início automático” para o CallVault (app Segurança › Permissões › Início automático) para que ele possa iniciar em segundo plano. Mais: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Isenção de bateria definida. Nesta página de informações do app, toque em “Bateria” e escolha “Sem restrições”. Remova também o CallVault de “Apps em suspensão” e “Apps em suspensão profunda” (Configurações › Bateria › Limites de uso em segundo plano). Mais: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Isenção de bateria definida. Abra Configurações › Apps › Início de apps, encontre o CallVault, mude para “Gerenciar manualmente” e permita Início automático, Início secundário e Execução em segundo plano. Não abra as Opções do desenvolvedor enquanto faz isso. Mais: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Isenção de bateria definida. Nesta página de informações do app, toque em “Bateria” e escolha “Permitir atividade em segundo plano” (ou “Sem restrição”). Permita o CallVault também em “Início automático” e “Alto consumo em segundo plano”. Mais: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Isenção de bateria definida. Nesta página de informações do app, toque em “Uso da bateria” e escolha “Permitir atividade em segundo plano”; ative também “Permitir início automático”. Mais: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Isenção de bateria definida. Nesta página de informações do app, abra a configuração de bateria e escolha “Sem restrições” ou “Permitir atividade em segundo plano”. Se o celular tiver “Início automático” ou “Apps em suspensão”, permita o CallVault lá também. Mais: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Esta chamada está sendo gravada</string>

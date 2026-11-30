@@ -309,7 +309,6 @@
     <string name="permission_adb_setup">تخويل</string>
     <string name="permission_battery_description">يضمن بقاء التطبيق قيد التشغيل عند الحاجة وتجاوز قيود قتل التطبيقات في الخلفية. على هواتف OnePlus و OxygenOS، يرجى ضبط وضع البطارية على "السماح بالنشاط في الخلفية (غير مقيد)".</string>
     <string name="permission_battery_label">تحسين استهلاك البطارية</string>
-    <string name="permission_battery_oem_hint">تم تعيين إعفاء البطارية. الآن في صفحة معلومات التطبيق هذه، انقر على "البطارية"، ثم اختر "السماح بالنشاط في الخلفية" (غير مقيد)؛ مطلوب لكي يستمر التسجيل في الخلفية على OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">مطلوب للحصول على رقم الهاتف الدقيق غير المشفر عند وقوع أحداث المكالمات.</string>
     <string name="permission_call_log_label">سجل المكالمات</string>
     <string name="permission_contacts_description">يستخدم لتصفية جهات الاتصال المعروفة لقواعد التجاهل.</string>
@@ -1027,18 +1026,6 @@
     <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
     <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة. بعد ذلك يغلقه CallVault تلقائيًا. كل ما عدا ذلك تم إيقافه.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">تم ضبط استثناء البطارية. في صفحة معلومات التطبيق هذه، افتح «توفير البطارية» واختر «بدون قيود». فعّل أيضًا «التشغيل التلقائي» لـ CallVault (تطبيق الأمان › الأذونات › التشغيل التلقائي) ليتمكن من العمل في الخلفية. المزيد: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">تم ضبط استثناء البطارية. في صفحة معلومات التطبيق هذه، اضغط على «البطارية» واختر «غير مقيّد». أزل CallVault أيضًا من «التطبيقات النائمة» و«التطبيقات في السكون العميق» (الإعدادات › البطارية › حدود الاستخدام في الخلفية). المزيد: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">تم ضبط استثناء البطارية. افتح الإعدادات › التطبيقات › تشغيل التطبيقات، وابحث عن CallVault، وحوّله إلى «إدارة يدوية» وفعّل التشغيل التلقائي والتشغيل الثانوي والتشغيل في الخلفية. لا تفتح خيارات المطوّر أثناء ذلك. المزيد: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">تم ضبط استثناء البطارية. في صفحة معلومات التطبيق هذه، اضغط على «البطارية» واختر «السماح بالنشاط في الخلفية» (أو «بدون قيود»). اسمح لـ CallVault أيضًا ضمن «التشغيل التلقائي» و«استهلاك الطاقة العالي في الخلفية». المزيد: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">تم ضبط استثناء البطارية. في صفحة معلومات التطبيق هذه، اضغط على «استخدام البطارية» واختر «السماح بالنشاط في الخلفية»، ثم فعّل أيضًا «السماح بالتشغيل التلقائي». المزيد: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">تم ضبط استثناء البطارية. في صفحة معلومات التطبيق هذه، افتح إعداد البطارية واختر «غير مقيّد» أو «السماح بالنشاط في الخلفية». إذا كان في هاتفك «التشغيل التلقائي» أو «التطبيقات النائمة»، فاسمح لـ CallVault هناك أيضًا. المزيد: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">يجري تسجيل هذه المكالمة</string>

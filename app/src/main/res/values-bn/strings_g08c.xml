@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-C (rf/g08-c) strings, in a group-owned file: the maker's background steps in a permanent Settings row and a Home tip (#365, N2-021). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_title">CallVault-কে ব্যাকগ্রাউন্ডে চালু রাখুন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_open_app_info">App info খুলুন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_open_screen">%1$s খুলুন</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">এখন এই App info পাতায় \"Battery\" ট্যাপ করুন, তারপর \"Allow background activity\" (Unrestricted) বেছে নিন — OnePlus/OxygenOS-এ ব্যাকগ্রাউন্ডে রেকর্ডিং চালু রাখতে এটি দরকার।</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">এই অ্যাপ তথ্য পেজে “ব্যাটারি সেভার” খুলে “কোনো বিধিনিষেধ নেই” বেছে নিন। ব্যাকগ্রাউন্ডে চালু হতে CallVault-এর জন্য “অটোস্টার্ট”ও চালু করুন (সিকিউরিটি অ্যাপ › অনুমতি › অটোস্টার্ট)। আরও: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_samsung">এই অ্যাপ তথ্য পেজে “ব্যাটারি” চেপে “সীমাহীন” বেছে নিন। এছাড়া CallVault-কে “স্লিপিং অ্যাপ” ও “ডিপ স্লিপিং অ্যাপ” থেকে সরান (সেটিংস › ব্যাটারি › ব্যাকগ্রাউন্ড ব্যবহারের সীমা)। আরও: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_huawei_honor">সেটিংস › অ্যাপ › অ্যাপ লঞ্চ খুলে CallVault খুঁজুন, “ম্যানুয়ালি পরিচালনা” করুন এবং অটো-লঞ্চ, সেকেন্ডারি লঞ্চ ও ব্যাকগ্রাউন্ডে চলার অনুমতি দিন। এ সময় ডেভেলপার অপশন খুলবেন না। আরও: dontkillmyapp.com/huawei</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_vivo">এই অ্যাপ তথ্য পেজে “ব্যাটারি” চেপে “ব্যাকগ্রাউন্ড কার্যকলাপের অনুমতি দিন” (বা “কোনো বিধিনিষেধ নেই”) বেছে নিন। “অটোস্টার্ট” ও “উচ্চ ব্যাকগ্রাউন্ড বিদ্যুৎ ব্যবহার”-এও CallVault-কে অনুমতি দিন। আরও: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">এই অ্যাপ তথ্য পেজে “ব্যাটারি ব্যবহার” চাপুন এবং “ব্যাকগ্রাউন্ড কার্যকলাপের অনুমতি দিন” বেছে নিন, তারপর “অটো লঞ্চের অনুমতি দিন”ও চালু করুন। আরও: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
+    <string name="maker_steps_other">এই অ্যাপ তথ্য পেজে ব্যাটারি সেটিং খুলে “সীমাহীন” বা “ব্যাকগ্রাউন্ড কার্যকলাপের অনুমতি দিন” বেছে নিন। ফোনে “অটোস্টার্ট” বা “স্লিপিং অ্যাপ” থাকলে সেখানেও CallVault-কে অনুমতি দিন। আরও: dontkillmyapp.com</string>
+</resources>

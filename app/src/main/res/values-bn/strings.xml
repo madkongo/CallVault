@@ -46,7 +46,6 @@
     <string name="permission_usb_debugging_description">প্রস্তাবিত। Wi-Fi ছাড়াও রেকর্ডিং চালু রাখে, এবং সেটআপের পরে CallVault-কে ওয়্যারলেস ডিবাগিং (Wireless debugging) বন্ধ করতে দেয়। কোনো কেবল লাগে না।</string>
     <string name="permission_battery_label">ব্যাটারি অপ্টিমাইজেশন</string>
     <string name="permission_battery_description">প্রয়োজনের সময় অ্যাপটিকে চালু রাখে এবং ব্যাকগ্রাউন্ডে চালু হওয়ার সীমাবদ্ধতা এড়াতে দেয়। কিছু ফোনে (যেমন OnePlus/OxygenOS) এই অ্যাপের ব্যাটারি মোড \"Allow background activity\" (ব্যাকগ্রাউন্ড কার্যকলাপ অনুমতি দিন)-এ সেট করুন।</string>
-    <string name="permission_battery_oem_hint">ব্যাটারি ছাড় দেওয়া হয়েছে। এখন এই App info পাতায় \"Battery\" ট্যাপ করুন, তারপর \"Allow background activity\" (Unrestricted) বেছে নিন — OnePlus/OxygenOS-এ ব্যাকগ্রাউন্ডে রেকর্ডিং চালু রাখতে এটি দরকার।</string>
 
     <string name="permission_storage_description">রেকর্ডিং কোথায় সেভ হবে তা বেছে নিন।</string>
 
@@ -1004,18 +1003,6 @@
     <string name="offline_failed_recording">এই মুহূর্তে একটি কল রেকর্ড হচ্ছে। এটি চালু করলে Android-এর ডিবাগিং সার্ভিস রিস্টার্ট হবে এবং কলটি শেষ হয়ে যাবে। কলের পরে আবার চেষ্টা করুন।</string>
     <string name="offline_left_open_recording">এখন একটি কল রেকর্ড হচ্ছে, তাই Wi-Fi ছাড়া সংযোগটি কল শেষ হওয়া পর্যন্ত খোলা থাকবে। তারপর CallVault নিজেই সেটি বন্ধ করে দেবে। বাকি সবকিছু বন্ধ করা হয়েছে।</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">ব্যাটারি ছাড় সেট করা হয়েছে। এই অ্যাপ তথ্য পেজে “ব্যাটারি সেভার” খুলে “কোনো বিধিনিষেধ নেই” বেছে নিন। ব্যাকগ্রাউন্ডে চালু হতে CallVault-এর জন্য “অটোস্টার্ট”ও চালু করুন (সিকিউরিটি অ্যাপ › অনুমতি › অটোস্টার্ট)। আরও: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">ব্যাটারি ছাড় সেট করা হয়েছে। এই অ্যাপ তথ্য পেজে “ব্যাটারি” চেপে “সীমাহীন” বেছে নিন। এছাড়া CallVault-কে “স্লিপিং অ্যাপ” ও “ডিপ স্লিপিং অ্যাপ” থেকে সরান (সেটিংস › ব্যাটারি › ব্যাকগ্রাউন্ড ব্যবহারের সীমা)। আরও: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">ব্যাটারি ছাড় সেট করা হয়েছে। সেটিংস › অ্যাপ › অ্যাপ লঞ্চ খুলে CallVault খুঁজুন, “ম্যানুয়ালি পরিচালনা” করুন এবং অটো-লঞ্চ, সেকেন্ডারি লঞ্চ ও ব্যাকগ্রাউন্ডে চলার অনুমতি দিন। এ সময় ডেভেলপার অপশন খুলবেন না। আরও: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">ব্যাটারি ছাড় সেট করা হয়েছে। এই অ্যাপ তথ্য পেজে “ব্যাটারি” চেপে “ব্যাকগ্রাউন্ড কার্যকলাপের অনুমতি দিন” (বা “কোনো বিধিনিষেধ নেই”) বেছে নিন। “অটোস্টার্ট” ও “উচ্চ ব্যাকগ্রাউন্ড বিদ্যুৎ ব্যবহার”-এও CallVault-কে অনুমতি দিন। আরও: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">ব্যাটারি ছাড় সেট করা হয়েছে। এই অ্যাপ তথ্য পেজে “ব্যাটারি ব্যবহার” চাপুন এবং “ব্যাকগ্রাউন্ড কার্যকলাপের অনুমতি দিন” বেছে নিন, তারপর “অটো লঞ্চের অনুমতি দিন”ও চালু করুন। আরও: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">ব্যাটারি ছাড় সেট করা হয়েছে। এই অ্যাপ তথ্য পেজে ব্যাটারি সেটিং খুলে “সীমাহীন” বা “ব্যাকগ্রাউন্ড কার্যকলাপের অনুমতি দিন” বেছে নিন। ফোনে “অটোস্টার্ট” বা “স্লিপিং অ্যাপ” থাকলে সেখানেও CallVault-কে অনুমতি দিন। আরও: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">এই কলটি রেকর্ড করা হচ্ছে</string>

@@ -271,7 +271,6 @@
     <string name="permission_adb_setup">Autoriser</string>
     <string name="permission_battery_description">Permet de maintenir l\'application active lorsque cela est nécessaire et de contourner les éventuelles limitations de démarrage en arrière-plan.</string>
     <string name="permission_battery_label">Optimisation de la batterie</string>
-    <string name="permission_battery_oem_hint">Exemption de batterie définie. Sur cette page Infos sur l\'appli, touchez maintenant « Batterie », puis choisissez « Autoriser l\'activité en arrière-plan » (Sans restriction) — nécessaire pour que l\'enregistrement continue en arrière-plan sur OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">Nécessaire pour que nous recevions le numéro de téléphone non censurée lors des événements liés à l\'état du téléphone.</string>
     <string name="permission_call_log_label">Journal des appels</string>
     <string name="permission_contacts_description">Utilisé pour filtrer les contacts selon les règles d\'exclusion.</string>
@@ -986,18 +985,6 @@
     <string name="offline_failed_recording">Un appel est en cours d\'enregistrement. Activer cette option redémarre le service de débogage d\'Android et y mettrait fin. Réessayez après l\'appel.</string>
     <string name="offline_left_open_recording">Un appel est en cours d\'enregistrement : la connexion hors Wi-Fi reste donc ouverte jusqu\'à la fin de l\'appel. CallVault la ferme ensuite tout seul. Tout le reste est désactivé.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Exemption de batterie accordée. Sur cette page d’informations de l’appli, ouvrez « Économiseur de batterie » et choisissez « Aucune restriction ». Activez aussi « Démarrage automatique » pour CallVault (appli Sécurité › Autorisations › Démarrage automatique) pour qu’il puisse démarrer en arrière-plan. Plus d’infos : dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Exemption de batterie accordée. Sur cette page d’informations de l’appli, touchez « Batterie » et choisissez « Sans restriction ». Retirez aussi CallVault de « Applis en veille » et « Applis en veille prolongée » (Paramètres › Batterie › Limites d’utilisation en arrière-plan). Plus d’infos : dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Exemption de batterie accordée. Ouvrez Paramètres › Applications › Lancement d’applications, trouvez CallVault, passez-le en « Gérer manuellement » et autorisez le lancement automatique, le lancement secondaire et l’exécution en arrière-plan. N’ouvrez pas les options pour les développeurs pendant ce temps. Plus d’infos : dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Exemption de batterie accordée. Sur cette page d’informations de l’appli, touchez « Batterie » et choisissez « Autoriser l’activité en arrière-plan » (ou « Aucune restriction »). Autorisez aussi CallVault dans « Démarrage automatique » et « Forte consommation en arrière-plan ». Plus d’infos : dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Exemption de batterie accordée. Sur cette page d’informations de l’appli, touchez « Utilisation de la batterie » et choisissez « Autoriser l’activité en arrière-plan », puis activez aussi « Autoriser le lancement automatique ». Plus d’infos : dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Exemption de batterie accordée. Sur cette page d’informations de l’appli, ouvrez le réglage de la batterie et choisissez « Sans restriction » ou « Autoriser l’activité en arrière-plan ». Si votre téléphone propose « Démarrage automatique » ou « Applications en veille », autorisez aussi CallVault à cet endroit. Plus d’infos : dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Cet appel est en cours d’enregistrement</string>

@@ -281,7 +281,6 @@
     <string name="permission_adb_setup">Авторизувати</string>
     <string name="permission_battery_description">Дозволяє програмі працювати у фоні без обмежень енергозбереження. На деяких телефонах потрібно окремо дозволити фонову активність.</string>
     <string name="permission_battery_label">Оптимізація батареї</string>
-    <string name="permission_battery_oem_hint">Оптимізацію батареї вимкнено. На сторінці програми відкрийте «Батарея» й виберіть необмежену фонову активність.</string>
     <string name="permission_call_log_description">Дозволяє визначати номер абонента під час дзвінка.</string>
     <string name="permission_call_log_label">Журнал викликів</string>
     <string name="permission_contacts_description">Потрібні для правил запису та виключень за контактами.</string>
@@ -999,18 +998,6 @@
     <string name="offline_failed_recording">Зараз записується дзвінок. Увімкнення цієї функції перезапускає службу налагодження Android і перервало б дзвінок. Спробуйте ще раз після дзвінка.</string>
     <string name="offline_left_open_recording">Зараз записується дзвінок, тому з\'єднання без Wi-Fi лишається відкритим до завершення дзвінка. Після цього CallVault закриє його сам. Усе інше вимкнено.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_xiaomi">Виняток для батареї задано. На цій сторінці відомостей про застосунок відкрийте «Економія заряду» й виберіть «Без обмежень». Також увімкніть «Автозапуск» для CallVault (застосунок «Безпека» › Дозволи › Автозапуск), щоб він міг запускатися у фоні. Докладніше: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_samsung">Виняток для батареї задано. На цій сторінці відомостей про застосунок торкніться «Батарея» й виберіть «Без обмежень». Також приберіть CallVault зі «Сплячих застосунків» і «Глибоко сплячих застосунків» (Налаштування › Батарея › Обмеження роботи у фоні). Докладніше: dontkillmyapp.com/samsung</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_huawei_honor">Виняток для батареї задано. Відкрийте Налаштування › Застосунки › Запуск застосунків, знайдіть CallVault, перемкніть на «Керувати вручну» й дозвольте автозапуск, додатковий запуск і роботу у фоні. Не відкривайте при цьому параметри розробника. Докладніше: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_vivo">Виняток для батареї задано. На цій сторінці відомостей про застосунок торкніться «Батарея» й виберіть «Дозволити фонову активність» (або «Без обмежень»). Дозвольте CallVault також в «Автозапуску» та «Високому споживанні у фоні». Докладніше: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_oppo_realme">Виняток для батареї задано. На цій сторінці відомостей про застосунок торкніться «Використання батареї» й виберіть «Дозволити фонову активність», потім також увімкніть «Дозволити автозапуск». Докладніше: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
-    <string name="permission_battery_hint_other">Виняток для батареї задано. На цій сторінці відомостей про застосунок відкрийте налаштування батареї та виберіть «Без обмежень» або «Дозволити фонову активність». Якщо на телефоні є «Автозапуск» або «Сплячі застосунки», дозвольте CallVault і там. Докладніше: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="recording_notification_recording">Цей дзвінок записується</string>

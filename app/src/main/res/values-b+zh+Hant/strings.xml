@@ -254,7 +254,6 @@
     <string name="permission_adb_setup">授權</string>
     <string name="permission_battery_description">需要此權限允許 App 自啟動、常駐背景，從而避免因系統最佳化設定導致錄音失敗。</string>
     <string name="permission_battery_label">電池最佳化策略</string>
-    <string name="permission_battery_oem_hint">電池最佳化豁免已設定。現在在此 App 資訊頁面，輕觸「電池」，然後選擇「允許背景活動」（無限制）——這是錄音在背景保持執行所必需的（適用於 OnePlus/OxygenOS）。</string>
     <string name="permission_call_log_description">需要此權限才能取得到真實的通話號碼，從而將錄音儲存到正確的檔名。</string>
     <string name="permission_call_log_label">允許讀取通話紀錄</string>
     <string name="permission_contacts_description">聯絡人權限用於讀取聯絡人清單從而過濾您設定的自動錄音規則。</string>
@@ -973,12 +972,6 @@
     <string name="carrier_call_other_side_lost">對方在整通通話中都是靜音，只錄到了你這一方。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">這通通話有一部分是靜音，因為快速設定中的麥克風權限已關閉。</string>
-    <string name="permission_battery_hint_xiaomi">電池最佳化豁免已設定。在此 App 資訊頁面，開啟「省電策略」並選擇「無限制」。另外請為 CallVault 開啟「自啟動」（安全中心 ▸ 權限 ▸ 自啟動），讓它能在背景啟動。更多資訊：dontkillmyapp.com/xiaomi</string>
-    <string name="permission_battery_hint_samsung">電池最佳化豁免已設定。在此 App 資訊頁面，輕觸「電池」並選擇「不受限制」。另外請將 CallVault 從「休眠中的應用程式」和「深度休眠中的應用程式」中移除（設定 ▸ 電池 ▸ 背景使用限制）。更多資訊：dontkillmyapp.com/samsung</string>
-    <string name="permission_battery_hint_huawei_honor">電池最佳化豁免已設定。開啟 設定 ▸ 應用程式 ▸ 應用程式啟動管理，找到 CallVault，切換為「手動管理」，並允許自動啟動、關聯啟動和背景活動。進行這些操作時請勿開啟開發人員選項。更多資訊：dontkillmyapp.com/huawei</string>
-    <string name="permission_battery_hint_vivo">電池最佳化豁免已設定。在此 App 資訊頁面，輕觸「電池」並選擇「允許背景活動」（或「無限制」）。另外請在「自啟動」和「背景高耗電」中允許 CallVault。更多資訊：dontkillmyapp.com/vivo</string>
-    <string name="permission_battery_hint_oppo_realme">電池最佳化豁免已設定。在此 App 資訊頁面，輕觸「耗電量」並選擇「允許背景活動」，然後再開啟「允許自動啟動」。更多資訊：dontkillmyapp.com/oppo</string>
-    <string name="permission_battery_hint_other">電池最佳化豁免已設定。在此 App 資訊頁面，開啟電池設定並選擇「不受限制」或「允許背景活動」。如果你的手機有「自啟動」或「休眠中的應用程式」，也請在那裡允許 CallVault。更多資訊：dontkillmyapp.com</string>
     <string name="recording_notification_recording">正在錄製這通電話</string>
     <string name="notif_cut_off_saved_text_public">開啟 CallVault 查看已儲存的內容。</string>
     <string name="risk_card_title">已就緒，但有風險</string>
