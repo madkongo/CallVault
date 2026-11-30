@@ -50,7 +50,11 @@ pin3|pin3-path2)
     echo "NOTE: no daemon binder after relaunch; restarting the daemon once (emulator step)"
     sh pkill -f com.baba.callvault.server.RecorderServer; sleep 1
     APKP=$(sh pm path "$PKG" | head -1 | cut -d: -f2 | tr -d '\r')
-    sh "setsid env CLASSPATH=$APKP app_process / com.baba.callvault.server.RecorderServer $APKP >/data/local/tmp/daemon.log 2>&1 </dev/null &"
+    # W3-G13: a daemon without the app's start key exits ("install secret missing"). Pass the app's install secret (a debug build: run-as can
+    # read it); without it the daemon would deliver nothing the app accepts, so say so instead of failing silently.
+    SECRET=$(A shell "run-as $PKG cat shared_prefs/cv_recorder_trust.xml" 2>/dev/null | tr -d '\r' | sed -n 's/.*name="install_secret">\([0-9a-f]*\)<.*/\1/p' | head -1)
+    if [ -z "$SECRET" ]; then fail "cannot read the install secret (run-as needs a debug build with the app started once)"; fi
+    sh "setsid env CLASSPATH=$APKP CV_IS=$SECRET app_process / com.baba.callvault.server.RecorderServer $APKP >/data/local/tmp/daemon.log 2>&1 </dev/null &"
     sleep 10
   fi
   # The app logs the received binder (debug log on); the daemon logs which path delivered.
