@@ -111,14 +111,32 @@ object RecorderStart {
 internal object RecorderIdentityRetry {
     fun isTimeout(t: Throwable): Boolean = t is SecurityException && t.message == RecorderClientPolicy.TIMED_OUT_MESSAGE
 
-    fun <T> call(pauseMs: Long = RETRY_PAUSE_MS, sleep: (Long) -> Unit = { Thread.sleep(it) }, block: () -> T): T {
+    fun isRefused(t: Throwable): Boolean = t is SecurityException && t.message == RecorderClientPolicy.REFUSED_MESSAGE
+
+    /** A start that failed for a trust reason is told on Home (§17.3); one that worked clears it ([tell] false: a probe, not a start). The failure still propagates. */
+    fun <T> call(pauseMs: Long = RETRY_PAUSE_MS, sleep: (Long) -> Unit = { Thread.sleep(it) }, tell: Boolean = true, block: () -> T): T {
         try {
-            return block()
+            return told(tell, block)
         } catch (e: SecurityException) {
             if (!isTimeout(e)) throw e
         }
         sleep(pauseMs)
-        return block()
+        return told(tell, block)
+    }
+
+    private fun <T> told(tell: Boolean, block: () -> T): T {
+        if (!tell) return block()
+        val out = try {
+            block()
+        } catch (e: SecurityException) {
+            when {
+                isRefused(e) -> TrustNotices.onNotRecorded(TrustNotices.NotRecorded.RECORDER_REFUSED_CALLER)
+                isTimeout(e) -> TrustNotices.onNotRecorded(TrustNotices.NotRecorded.IDENTITY_CHECK_TIMEOUT)
+            }
+            throw e
+        }
+        TrustNotices.onStartWorked()
+        return out
     }
 
     private const val RETRY_PAUSE_MS = 250L

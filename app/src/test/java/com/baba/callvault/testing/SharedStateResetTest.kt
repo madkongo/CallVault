@@ -167,6 +167,8 @@ class SharedStateResetTest {
         com.baba.callvault.server.RecorderTrustStore.secretOrCreate(app)
         com.baba.callvault.server.FallbackLaunchWindow.open()
         com.baba.callvault.server.TrustNotices.onKeyChannelFailed(app)
+        com.baba.callvault.server.TrustNotices.onNotRecorded(com.baba.callvault.server.TrustNotices.NotRecorded.IDENTITY_CHECK_TIMEOUT)
+        com.baba.callvault.server.TrustNotices.dismissBlocked()
         com.baba.callvault.server.DaemonTrust.install(com.baba.callvault.server.DaemonTrust.Launch("0123456789abcdef0123456789abcdef", null, false))
         com.baba.callvault.server.SwapStartGate.tryBeginSwap()
         com.baba.callvault.server.RespawnHandshake.shared.expect("0123456789abcdef0123456789abcdef")
@@ -175,6 +177,7 @@ class SharedStateResetTest {
 
         org.junit.Assert.assertFalse(com.baba.callvault.server.FallbackLaunchWindow.isOpen())
         org.junit.Assert.assertFalse(com.baba.callvault.server.TrustNotices.state.value.keyChannelFailed)
+        org.junit.Assert.assertEquals(com.baba.callvault.server.TrustNotices.State(), com.baba.callvault.server.TrustNotices.state.value)
         org.junit.Assert.assertNull(com.baba.callvault.server.DaemonTrust.current.secret)
         org.junit.Assert.assertFalse(com.baba.callvault.server.RespawnHandshake.shared.peek("0123456789abcdef0123456789abcdef"))
         org.junit.Assert.assertTrue("the swap gate is free", com.baba.callvault.server.SwapStartGate.tryBeginSwap())

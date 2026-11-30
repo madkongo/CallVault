@@ -458,7 +458,7 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     RecorderConnection.service?.let { svc ->
         com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RECORDER_LEVEL, com.baba.callvault.server.RecorderApiLevel.PREFETCH_CAP_MS, { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }) {
             runCatching {
-                com.baba.callvault.server.RecorderIdentityRetry.call { svc.diagnosticDump(com.baba.callvault.server.SecurityLast.HOST_PID_KEY, null) }
+                com.baba.callvault.server.RecorderIdentityRetry.call(tell = false) { svc.diagnosticDump(com.baba.callvault.server.SecurityLast.HOST_PID_KEY, null) }
             }.getOrNull()?.toIntOrNull()?.takeIf { it > 0 }?.also { RecorderConnection.noteHostPid(svc, it) } ?: 0
         }
     }

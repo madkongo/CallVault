@@ -12,6 +12,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * What the user is told about the recorder's trust (W3-G13 §17.3): every refusal is named in the log AND shown.
@@ -25,7 +26,18 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object TrustNotices {
 
-    data class State(val blockedAtMs: Long = 0L, val keyChannelFailed: Boolean = false)
+    /** Why the last start did not go ahead for a trust reason (§17.3 "not-recorded notice"); [NONE] after a start that worked. */
+    enum class NotRecorded { NONE, IDENTITY_CHECK_TIMEOUT, RECORDER_REFUSED_CALLER }
+
+    /** One thing Home tells the user about the recorder's trust. */
+    enum class Row { BLOCKED_RECORDER, KEY_CHANNEL_FAILED, IDENTITY_CHECK_TIMEOUT, RECORDER_REFUSED_CALLER }
+
+    data class State(
+        val blockedAtMs: Long = 0L,
+        val blockedDismissed: Boolean = false,
+        val keyChannelFailed: Boolean = false,
+        val notRecorded: NotRecorded = NotRecorded.NONE,
+    )
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -38,19 +50,44 @@ object TrustNotices {
         fun mayNotice(lastMs: Long, nowMs: Long): Boolean = lastMs <= 0L || nowMs - lastMs !in 0 until MS
     }
 
+    /** The rows Home shows for [s] at [nowMs]: the blocked notice for a day after it was raised unless dismissed, the key row while it lasts. */
+    fun rows(s: State, nowMs: Long): List<Row> = buildList {
+        if (s.blockedAtMs > 0L && !s.blockedDismissed && nowMs - s.blockedAtMs in 0 until RefusalDay.MS) add(Row.BLOCKED_RECORDER)
+        if (s.keyChannelFailed) add(Row.KEY_CHANNEL_FAILED)
+        when (s.notRecorded) {
+            NotRecorded.IDENTITY_CHECK_TIMEOUT -> add(Row.IDENTITY_CHECK_TIMEOUT)
+            NotRecorded.RECORDER_REFUSED_CALLER -> add(Row.RECORDER_REFUSED_CALLER)
+            NotRecorded.NONE -> Unit
+        }
+    }
+
     fun onRefused(@Suppress("UNUSED_PARAMETER") context: Context, cause: DeliveryCause, nowMs: Long = System.currentTimeMillis()) {
         if (!cause.refusal) return
-        _state.value.let { cur ->
-            if (RefusalDay.mayNotice(cur.blockedAtMs, nowMs)) _state.value = cur.copy(blockedAtMs = nowMs)
+        _state.update { cur ->
+            if (RefusalDay.mayNotice(cur.blockedAtMs, nowMs)) cur.copy(blockedAtMs = nowMs, blockedDismissed = false) else cur
         }
     }
 
     fun onKeyChannelFailed(@Suppress("UNUSED_PARAMETER") context: Context) {
-        _state.value = _state.value.copy(keyChannelFailed = true)
+        _state.update { it.copy(keyChannelFailed = true) }
     }
 
     fun onKeyChannelCleared(@Suppress("UNUSED_PARAMETER") context: Context) {
-        _state.value = _state.value.copy(keyChannelFailed = false)
+        _state.update { it.copy(keyChannelFailed = false) }
+    }
+
+    /** A start failed because the recorder's identity check timed out twice, or it refused this app on proof. */
+    fun onNotRecorded(cause: NotRecorded) {
+        _state.update { it.copy(notRecorded = cause) }
+    }
+
+    /** A start went through: the not-recorded notice no longer describes the latest start. */
+    fun onStartWorked() {
+        _state.update { if (it.notRecorded == NotRecorded.NONE) it else it.copy(notRecorded = NotRecorded.NONE) }
+    }
+
+    fun dismissBlocked() {
+        _state.update { it.copy(blockedDismissed = true) }
     }
 
     internal fun forgetForTest() {

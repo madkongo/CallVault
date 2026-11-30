@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G13-C (rf/g13-c) strings: what Home tells about the recorder's trust checks (W3-G13 §17.3). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_blocked_recorder_notice">Una grabadora que CallVault no inició intentó conectarse y fue bloqueada.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_key_channel_failed_row">La grabadora se inició sin su clave de inicio, porque ADB en este teléfono no la pasó. La grabación funciona; CallVault solo acepta la grabadora que acaba de iniciar.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_identity_timeout_notice">La grabadora no pudo confirmar esta app a tiempo, así que la grabación no se inició.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g13-c), needs a native-speaker check -->
+    <string name="g13c_recorder_refused_caller">La grabadora de CallVault no reconoció esta app. Desactiva y vuelve a activar la grabación para reiniciarla.</string>
+</resources>
