@@ -32,8 +32,30 @@ class DeliveryCheckerTest {
 
     private var now = 1_000L
 
-    private fun checker(reads: PackageReads, expected: String? = cert, apkThere: Boolean? = true, bounded: (Long, () -> DeliveryPackageCheck.Receiver) -> DeliveryPackageCheck.Receiver? = { _, b -> b() }) =
-        DeliveryChecker(reads, app, { "/data/app/x/base.apk" }, { expected }, { apkThere }, bounded, { now })
+    private fun checker(
+        reads: PackageReads, expected: String? = cert, apkThere: Boolean? = true,
+        archive: (String) -> String? = { null },
+        bounded: (Long, () -> DeliveryPackageCheck.Receiver) -> DeliveryPackageCheck.Receiver? = { _, b -> b() },
+    ) = DeliveryChecker(reads, app, { "/data/app/x/base.apk" }, { expected }, { apkThere }, bounded, { now }, archiveCert = archive)
+
+    @Test fun `a host with no launch hash but a readable archive refuses a foreign signer as the wrong key`() {
+        val d = checker(FakeReads(signers = listOf("b".repeat(64))), expected = null, archive = { cert }).check("auth")
+        assertFalse(d.deliver); assertEquals(DeliveryPackageCheck.Why.WRONG_KEY, d.why)
+    }
+
+    @Test fun `a host with no launch hash and a matching archive signer delivers, and the proof is remembered`() {
+        val reads = FakeReads()
+        val c = checker(reads, expected = null, archive = { cert })
+        repeat(3) { assertTrue(c.check("auth").deliver) }
+        assertEquals(1, reads.ownerReads)
+    }
+
+    @Test fun `a delivery on the APK-presence rule alone compared no signer, so it is not remembered as a proof`() {
+        val reads = FakeReads(signers = listOf("b".repeat(64)))
+        val c = checker(reads, expected = null, archive = { null })
+        repeat(3) { assertTrue(c.check("auth").deliver) }
+        assertEquals("read again every time", 3, reads.ownerReads)
+    }
 
     @Test fun `our package signed by the launch key is delivered to, and the app id is learned`() {
         val d = checker(FakeReads()).check("auth")

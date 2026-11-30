@@ -65,6 +65,12 @@ class RecorderUserService : RecorderServiceImpl {
     @Volatile
     private var hostContext: Context? = null
 
+    /** The certificate of the APK at [apk], read through the Context Shizuku handed over (no ActivityThread); null without one or when unreadable. */
+    private fun hostArchiveCert(apk: String): String? = runCatching {
+        val info = hostContext?.packageManager?.getPackageArchiveInfo(apk, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+        SigningCert.hashesOf(info?.signingInfo?.apkContentsSigners?.map { it.toByteArray() }).firstOrNull()
+    }.getOrNull()
+
     override fun systemPackagesForUid(uid: Int): Array<String>? =
         hostContext?.packageManager?.getPackagesForUid(uid) ?: super.systemPackagesForUid(uid)
 
@@ -75,7 +81,7 @@ class RecorderUserService : RecorderServiceImpl {
      */
     private fun watchOwner() {
         // W3-G13 §3.3: this host's deliveries are checked like the standalone daemon's, against its own APK (Shizuku passes no launch hash).
-        DeliveryGuard.install(hostApkPath())
+        DeliveryGuard.install(hostApkPath(), ::hostArchiveCert)
         DeliveryGuard.onAppId = clientPolicy::learn
         AppStartBinderSender.registerShizukuHost(asBinder(), RecorderBinderProvider.AUTHORITY, hostApkPath(), ::isRecording, ::stopRecording)
     }

@@ -23,9 +23,11 @@ import com.baba.callvault.utils.AppLogger
  * | another package | any | refuse [Why.ANOTHER_PACKAGE] |
  * | unreadable | any | as "ours, unreadable" |
  *
- * The archive read (row 3) needs a Context-bound PackageManager, which the recorder never builds (an ActivityThread makes it claim package "android" and
- * breaks its audio attribution, round 1 finding 1), so [DeliveryChecker] passes no archive certificate: a delivery without a launch hash falls to row 4,
- * the APK-presence rule, as for any unreadable read.
+ * The archive read (row 3) needs a Context-bound PackageManager, which the standalone and root recorders never build (an ActivityThread makes them claim
+ * package "android" and breaks their audio attribution, round 1 finding 1). The Shizuku host HAS a Context (Shizuku builds it, not an ActivityThread), so it
+ * passes an archive reader to [DeliveryGuard.install] and keeps the signer pin (repair round 2, finding 1). DECIDED DEVIATION: a standalone or root launch that
+ * passed no certificate (NO_CERT) has no hash and no reader, so it falls to row 4, the APK-presence rule; such a delivery compared no signer and is never
+ * remembered as a proof.
  *
  * After an update the old daemon's APK path is gone but the certificate is readable and equal, so it still delivers and the app judges it
  * (STALE_APK). A failed read is never "foreign": it delivers on the APK-presence proof, or holds.
@@ -36,8 +38,8 @@ internal object DeliveryPackageCheck {
 
     data class Decision(val deliver: Boolean, val why: Why? = null, val learnedAppId: Int? = null)
 
-    /** What was read of the provider's owner: null package = unreadable; null signers = unreadable. */
-    data class Receiver(val packageName: String?, val signerHashes: List<String>?, val appId: Int?)
+    /** What was read of the provider's owner: null package = unreadable; null signers = unreadable; [archiveCert] is the daemon's own APK's certificate, when a reader exists. */
+    data class Receiver(val packageName: String?, val signerHashes: List<String>?, val appId: Int?, val archiveCert: String? = null)
 
     fun decide(
         receiver: Receiver,
@@ -84,6 +86,8 @@ internal class DeliveryChecker(
     private val bounded: (Long, () -> DeliveryPackageCheck.Receiver) -> DeliveryPackageCheck.Receiver? = DeliveryReadWorker::bounded,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val budgetMs: Long = BUDGET_MS,
+    /** The certificate hash of the APK at the given path, or null when this host cannot read an archive (standalone, root). */
+    private val archiveCert: (String) -> String? = { null },
 ) {
     private val proofs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -94,16 +98,19 @@ internal class DeliveryChecker(
         val receiver = bounded(budgetMs) { readReceiver(authority) } ?: DeliveryPackageCheck.Receiver(null, null, null)
         val apk = apkPath()
         val decision = DeliveryPackageCheck.decide(
-            receiver, applicationId, expectedCert(), apk?.let(apkExists), archiveCert = null,
+            receiver, applicationId, expectedCert(), apk?.let(apkExists), archiveCert = receiver.archiveCert,
         )
-        if (decision.deliver && receiver.packageName != null && receiver.signerHashes != null) proofs[authority] = nowMs() else proofs.remove(authority)
+        // A proof is remembered only when a signer was actually compared: a delivery on the APK-presence rule alone proved nothing about the key.
+        val compared = receiver.signerHashes != null && (expectedCert() != null || receiver.archiveCert != null)
+        if (decision.deliver && receiver.packageName != null && compared) proofs[authority] = nowMs() else proofs.remove(authority)
         return decision
     }
 
     private fun readReceiver(authority: String): DeliveryPackageCheck.Receiver {
         val owner = reads.providerOwner(authority) ?: return DeliveryPackageCheck.Receiver(null, null, null)
         val signers = reads.signerHashes(owner.packageName)
-        return DeliveryPackageCheck.Receiver(owner.packageName, signers, owner.uid % RecorderClientPolicy.PER_USER)
+        val archive = if (expectedCert() == null) apkPath()?.let { runCatching { archiveCert(it) }.getOrNull() } else null
+        return DeliveryPackageCheck.Receiver(owner.packageName, signers, owner.uid % RecorderClientPolicy.PER_USER, archive)
     }
 
     companion object {
@@ -137,15 +144,27 @@ internal object DeliveryGuard {
     @Volatile
     var onAppId: ((Int) -> Unit)? = null
 
-    fun install(apk: String) {
+    @Volatile
+    private var archiveCert: (String) -> String? = { null }
+
+    /** [archiveCert]: the Shizuku host's reader of an APK's certificate (it has a Context); the standalone and root recorders have none. */
+    fun install(apk: String, archiveCert: (String) -> String? = { null }) {
         apkPath = apk
-        checker = DeliveryChecker(SystemPackageReads, com.baba.callvault.BuildConfig.APPLICATION_ID, { apkPath }, { DaemonTrust.current.certHash })
+        this.archiveCert = archiveCert
+        checker = newChecker()
     }
+
+    private fun newChecker() =
+        DeliveryChecker(SystemPackageReads, com.baba.callvault.BuildConfig.APPLICATION_ID, { apkPath }, { DaemonTrust.current.certHash }, archiveCert = archiveCert)
 
     /** True when the delivery to [authority] may go ahead; a refusal or a hold is counted for `security_last` and said in the recorder's log. */
     fun mayDeliver(authority: String): Boolean {
-        val check = checker ?: DeliveryChecker(SystemPackageReads, com.baba.callvault.BuildConfig.APPLICATION_ID, { apkPath }, { DaemonTrust.current.certHash }).also { checker = it }
-        val decision = check.check(authority)
+        val check = checker ?: newChecker().also { checker = it }
+        return apply(check.check(authority))
+    }
+
+    /** Counts, says and leaves the cause word for [decision] (see [HeldCause]); returns whether the delivery may go ahead. */
+    internal fun apply(decision: DeliveryPackageCheck.Decision): Boolean {
         decision.learnedAppId?.let { id -> runCatching { onAppId?.invoke(id) } }
         when (decision.why) {
             null -> Unit
@@ -166,7 +185,7 @@ internal object DeliveryGuard {
     }
 
     internal fun forgetForTest() {
-        apkPath = null; checker = null; onAppId = null
+        apkPath = null; checker = null; onAppId = null; archiveCert = { null }
     }
 
     internal fun isInstalledForTest(): Boolean = apkPath != null || checker != null || onAppId != null
