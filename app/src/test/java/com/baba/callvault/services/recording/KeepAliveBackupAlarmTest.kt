@@ -364,10 +364,21 @@ class KeepAliveBackupAlarmTest {
     @Test
     fun `the risk-notice check rides the alarm and says backup`() {
         context.getSharedPreferences("cv_risk_notice", 0).edit().clear().commit()
-        BackupChecks.checks.single().run(context)
-        val state = context.getSharedPreferences("cv_risk_notice", 0)
-        // The check ran the evaluation (it moved the last-check stamp), as the backup trigger and not the tick.
-        assertTrue(state.getLong("check_at", 0L) > 0L)
+        com.baba.callvault.system.health.RecordingRiskReasons.readerOverride = {
+            com.baba.callvault.system.health.RecordingRiskReasons.Reading(
+                batteryLimited = false, backgroundRestricted = false, hibernation = false, notificationsOff = false,
+            )
+        }
+        try {
+            KeepAliveBackupAlarm.onDelivered(context)
+            KeepAliveBackupAlarm.onDelivered(context)
+        } finally {
+            com.baba.callvault.system.health.RecordingRiskReasons.readerOverride = null
+        }
+        val lines = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().lines()
+        // Exactly one evaluation ran as BACKUP (the second delivery the same minute is not due), and no tick line.
+        assertEquals(lines.toString(), 1, lines.count { it.contains("risk notice (backup)") })
+        assertEquals(0, lines.count { it.contains("risk notice (tick)") })
     }
 
     @Test

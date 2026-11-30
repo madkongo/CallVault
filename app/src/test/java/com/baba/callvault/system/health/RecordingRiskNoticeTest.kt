@@ -202,9 +202,39 @@ class RecordingRiskNoticeTest {
 
     @Test
     fun `an unreadable phone permission posts nothing and does not make the check due again`() {
-        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(null))
-        assertTrue(shown().isEmpty())
+        // Judged as lost first, so a fall-back real read (false in Robolectric) WOULD look like a change and make the check due.
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
         val next = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(null))
         assertTrue(next, next.startsWith("not due"))
+        assertEquals(1, shown().size)
+    }
+
+    private fun fullEvaluates(trigger: RecordingRiskNotice.Trigger, ticks: Int, reading: RecordingRiskReasons.Reading, startMin: Int = 0): Int =
+        (startMin until startMin + ticks).count { RecordingRiskNotice.evaluate(app, trigger, 10 * day + it * 60_000L, reading).let { out -> !out.startsWith("not due") } }
+
+    @Test
+    fun `a stopped recording with a lost permission is judged once over 100 ticks`() {
+        com.baba.callvault.data.AppPreferences(app).setRecordingState(com.baba.callvault.data.RecordingState.STOPPED)
+        assertEquals(1, fullEvaluates(RecordingRiskNotice.Trigger.TICK, 100, phoneOff(true)))
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    fun `a notice that cannot be shown is judged once over 100 ticks`() {
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertEquals(1, fullEvaluates(RecordingRiskNotice.Trigger.TICK, 100, phoneOff(true)))
+    }
+
+    @Test
+    fun `an unknown reading is read once per back-off window, not every tick`() {
+        val unknown = holding().copy(batteryLimited = null)
+        assertEquals(1, fullEvaluates(RecordingRiskNotice.Trigger.TICK, 10, unknown))
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    fun `an unreadable phone permission stays unjudged over 100 backup ticks`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(false))
+        assertEquals(0, fullEvaluates(RecordingRiskNotice.Trigger.BACKUP, 100, phoneOff(null), startMin = 1))
     }
 }

@@ -139,7 +139,9 @@ object RecordingRiskNotice {
         when (trigger) {
             Trigger.TICK, Trigger.BACKUP -> {
                 // The urgent part is one cheap read, so a lost Phone permission is judged on the next tick, not a day later (N2).
-                val urgentNow = urgentPart(given?.phonePermissionOff ?: RecordingRiskReasons.readPhonePermissionOff(context))
+                // A reading the caller passed is used as it is (its unreadable field stays unknown); only no reading means "read it now".
+                // With recording switched off the urgent part is empty, as the full decision judges it, so a lost permission is not "changed" every tick.
+                val urgentNow = if (isRecordingOff(context)) emptySet() else urgentPart(if (given != null) given.phonePermissionOff else RecordingRiskReasons.readPhonePermissionOff(context))
                 val urgentChanged = urgentNow != null && urgentNow != state.lastJudgedUrgent
                 if (!urgentChanged && backedOff(context, now)) return Result("not due: backing off after an unreadable reading", Kind.NOT_DUE)
                 if (!RecordingRiskNoticePolicy.isCheckDue(state, now, atBoot = false, urgentNow = urgentNow)) return Result("not due: checked less than a day ago", Kind.NOT_DUE)
@@ -150,7 +152,7 @@ object RecordingRiskNotice {
         val reading = given ?: RecordingRiskReasons.readRaw(context)
         val eligible = RecordingRiskReasons.forNotice(RecordingRiskReasons.fromReading(reading))
         val unknown = RecordingRiskReasons.unknownForNotice(reading)
-        val recordingOff = runCatching { AppPreferences(context).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
+        val recordingOff = isRecordingOff(context)
         val decision = RecordingRiskNoticePolicy.decide(state, now, eligible, unknown, recordingOff, noticeShowing = { SilentFailureNotifier.recordingAtRiskShowing(context) })
         val urgentNow = RecordingRiskNoticePolicy.urgentNow(eligible, unknown, recordingOff)
         // Home only takes a stale notice down; anything else it leaves to the daily check.
@@ -182,6 +184,9 @@ object RecordingRiskNotice {
             }
         }
     }
+
+    private fun isRecordingOff(context: Context): Boolean =
+        runCatching { AppPreferences(context).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
 
     /** The urgent part of a Phone-permission read: the reason when it is off, empty when it is not, null when unreadable. */
     private fun urgentPart(phonePermissionOff: Boolean?): Set<RiskReason>? = when (phonePermissionOff) {
