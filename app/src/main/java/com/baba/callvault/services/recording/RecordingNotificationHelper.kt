@@ -494,14 +494,14 @@ class RecordingNotificationHelper(base: Context) {
     fun showErrorNotice(@StringRes res: Int, route: NoticeRoute) {
         val known = NoticeCause.of(res)
         if (known == null) CallEndLog.decision(context, SafeLine.of(DecisionLines.NOTICE_UNMAPPED, Arg.code(route)))
-        val cause = known ?: NoticeCause.OTHER
+        val cause = known ?: NoticeCause.NOT_IN_TABLE
         if (route == NoticeRoute.NONE) postPlain(cause, res) else postFolded(route, cause)
     }
 
     /** A notice about no call: its own slot per cause, today's quiet-repeat rule for the few that did not cost a recording. */
     private fun postPlain(cause: NoticeCause, res: Int) {
         val message = context.getString(res)
-        val tag = "error:" + (if (cause == NoticeCause.OTHER) "other:$res" else cause.name)
+        val tag = "error:" + (if (cause == NoticeCause.NOT_IN_TABLE) "other:$res" else cause.name)
         val now = (clockForTest ?: System::currentTimeMillis)()
         val minor = cause.quietRepeat
         val last = lastPosted[tag]
@@ -603,12 +603,17 @@ class RecordingNotificationHelper(base: Context) {
         }
 
         val callAt = run.callKey.takeIf { it > 0 } ?: now
-        val template = when {
-            blocked -> DecisionLines.NOTICE_NOT_SHOWN
-            loud && !osQuiet -> DecisionLines.NOTICE_LOUD
-            else -> DecisionLines.NOTICE_SILENT
+        val routeArg = Arg.code(route)
+        val causeArg = Arg.code(cause)
+        val whyArg = Arg.code(why)
+        val runArg = Arg.count(run.count)
+        val callAtArg = Arg.epochMs(callAt)
+        val line = when {
+            blocked -> SafeLine.of(DecisionLines.NOTICE_NOT_SHOWN, routeArg, causeArg, whyArg, runArg, callAtArg)
+            loud && !osQuiet -> SafeLine.of(DecisionLines.NOTICE_LOUD, routeArg, causeArg, whyArg, runArg, callAtArg)
+            else -> SafeLine.of(DecisionLines.NOTICE_SILENT, routeArg, causeArg, whyArg, runArg, callAtArg)
         }
-        CallEndLog.decision(context, SafeLine.of(template, Arg.code(route), Arg.code(cause), Arg.code(why), Arg.count(run.count), Arg.epochMs(callAt)))
+        CallEndLog.decision(context, line)
         if (blocked) announceBlockedChannels()
         if (gate == BuzzGate.Verdict.Buzz) buzz(ERROR_VIBRATION, BuzzKind.ERROR)
         if (gate is BuzzGate.Verdict.Unreadable) noteBuzzUnreadable(gate.failure)
@@ -634,7 +639,7 @@ class RecordingNotificationHelper(base: Context) {
     private fun announceBlockedChannels() {
         if (!blockedAnnounced.compareAndSet(false, true)) return
         ProcessScope.scope.launch {
-            runCatching { RecordingRiskNotice.evaluate(context, RecordingRiskNotice.Trigger.BOOT) }
+            com.baba.callvault.utils.runCatchingSuspend { RecordingRiskNotice.evaluate(context, RecordingRiskNotice.Trigger.BOOT) }
         }
     }
 

@@ -23,7 +23,7 @@ enum class NoticeSeverity { MINOR, UNVERIFIED, PART_LOST, NOT_RECORDED }
  * The enum name is the cause key kept in the run state and written to the always-on line (a closed constant, never text).
  *
  * [quietRepeat] is today's `mayRepeatQuietly` list: a notice about something that did not cost the recording, which clears on a tap and
- * after a day. [OTHER] is only for a text this table does not know; it counts as the worst case, so it alerts.
+ * after a day. [NOT_IN_TABLE] is only for a text this table does not know; it counts as the worst case, so it alerts.
  */
 enum class NoticeCause(@param:StringRes val res: Int, val severity: NoticeSeverity, val quietRepeat: Boolean = false) {
     // NOT_RECORDED: the call has no recording, or it is empty.
@@ -76,7 +76,7 @@ enum class NoticeCause(@param:StringRes val res: Int, val severity: NoticeSeveri
     REPAIRED_PARTIAL(R.string.recording_repaired_partial, NoticeSeverity.MINOR),
 
     /** A text the table does not know. Never produced by a listed caller (NoticeCauseTableTest). */
-    OTHER(0, NoticeSeverity.NOT_RECORDED),
+    NOT_IN_TABLE(0, NoticeSeverity.NOT_RECORDED),
     ;
 
     companion object {
