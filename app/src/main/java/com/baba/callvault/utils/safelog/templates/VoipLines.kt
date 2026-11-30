@@ -274,6 +274,8 @@ enum class VoipLines(override val text: String) : LogTemplate {
     RT_MUTE_STALE_LIVE("VoIP stale mute verdict: the mute was already on at capture start and the call app's own capture is live and not silenced while ours reads zeros; the mute is not the user's, re-taking"),
     RT_MUTE_STALE_NOT_CAPTURING("VoIP stale mute verdict: the call app is not capturing either; treated as the user's mute, no re-take"),
     RT_MUTE_STALE_UNKNOWN("VoIP stale mute verdict: the call app's capture state is not known yet or cannot be read; no re-take this time"),
+    RT_MUTE_STALE_UNTOLD("VoIP stale mute verdict: could not tell whose mute it is (the system still says muted, or the answer is not readable); no re-take"),
+    RT_NEAR_SILENCED_AT_START("VoIP near capture silenced at call start: Android reports our microphone record silenced right after it started"),
     RT_MUTE_BEGAN_LIVE("VoIP mute began during the call and our mic reads zeros while the call app capturing is live and not silenced: could be a stale mute from another app, treated as the user's mute, no re-take"),
     RT_MUTE_BEGAN_NOT("VoIP mute began during the call and the call app is not capturing either: the user's mute, no re-take"),
     RT_QUIET_RUNS("VoIP near quiet runs: {} quiet runs ({} checks), Android says not silenced: no re-take; longest {}ms ({} checks)"),
