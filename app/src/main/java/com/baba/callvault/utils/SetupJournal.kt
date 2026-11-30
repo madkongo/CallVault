@@ -155,6 +155,7 @@ object SetupJournal {
         file = null
         bytesWritten = 0L
         closed = false
+        gate.forgetForTest()
     }
 
     /** The journal's size on disk, for the Debug screen. Zero when there is none. */

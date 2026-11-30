@@ -4,6 +4,7 @@ import com.baba.callvault.integrations.adb.AdbPairingService
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.integrations.adb.ConnectPortFinder
+import com.baba.callvault.utils.SetupJournal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,5 +43,20 @@ class SharedStateResetTest {
         } finally {
             release.set(true)
         }
+    }
+
+    @Test
+    fun `resetAll forgets the setup journal's repeat gate, so an identical line of an earlier test is not swallowed`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        java.io.File(app.filesDir, "setup-journal.log").delete()
+        SetupJournal.init(app)
+        val line = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.SetupLines.RB_MODE_CHANGED_MID_LAUNCH)
+        SetupJournal.write(com.baba.callvault.utils.SetupTag.RECORDER_BACKEND, 'W', line)
+
+        SharedStateReset.resetAll()
+        SetupJournal.init(app)
+        SetupJournal.write(com.baba.callvault.utils.SetupTag.RECORDER_BACKEND, 'W', line)
+
+        assertEquals(2, SetupJournal.readForReport().orEmpty().lines().count { it.contains("while a standalone launch ran") })
     }
 }
