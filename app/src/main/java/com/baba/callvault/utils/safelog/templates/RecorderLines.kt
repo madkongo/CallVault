@@ -61,6 +61,8 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_EP_CANNOT_READ("Cannot read the call signal '{}'; an app call judged by this count reads cut off"),
     RS_EP_BEGAN("Call episode {} began at +{}s into the recording"),
     RS_EP_NOT_STARTED("Could not start the call-episode sampler ({}); an app call reads cut off"),
+    RS_SET_READ_THREW("in-process settings read failed ({}); using the settings command, at most {} a day"),
+    RS_SET_READ_TIMED_OUT("in-process settings read did not answer in time; using the settings command, at most {} a day"),
     RS_SIG_AUDIO_MODE("audio mode"),
     RS_SIG_PLAYBACK("voice-communication playback"),
     RS_SIG_ALL("call signals"),
