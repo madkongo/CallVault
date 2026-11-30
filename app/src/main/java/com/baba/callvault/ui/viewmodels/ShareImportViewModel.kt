@@ -293,14 +293,14 @@ class ShareImportViewModel(application: Application) : AndroidViewModel(applicat
     /**
      * Whether the app has finished its one-time setup.
      *
-     * The same two gates the router climbs — every prerequisite granted, then the wizard finished —
-     * asked of the same [OnboardingStatus], so the share target and `MainActivity` cannot disagree
-     * about whether this app is set up. If they could, a share would be accepted here and then land
-     * the user in the wizard when they tapped Open.
+     * The router's own answer ([OnboardingStatus.Status.isAppSetUp], Home), asked of the same [OnboardingStatus], so the share target
+     * and `MainActivity` cannot disagree about whether this app is set up. If they could, a share would be accepted here and then
+     * land the user in the wizard when they tapped Open. Called on IO (the caller's `withContext`), and the status read no longer
+     * queries the recording folder (N2-131), so no provider call is left in it.
      */
     private fun isAppSetUp(context: Context): Boolean {
         val status = OnboardingStatus.getStatus(context, AppPreferences(context))
-        return status.isComplete() && status.wizardCompleted
+        return status.isAppSetUp()
     }
 
     private companion object {

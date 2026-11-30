@@ -12,7 +12,6 @@ package com.baba.callvault.onboarding
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.permissions.PermissionChecks
-import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.ui.viewmodels.AppNavigationViewModel
 
 /**
@@ -21,6 +20,9 @@ import com.baba.callvault.ui.viewmodels.AppNavigationViewModel
  * Used by [AppNavigationViewModel] to decide which screen to show
  */
 object OnboardingStatus {
+
+    /** The router's four places; `AppNavigationScreen.resolveScreen` maps each to its screen. */
+    enum class Route { DISCLAIMER, PERMISSIONS, WIZARD, HOME }
 
     /**
      * An object that contains the state of every prerequisite (permissions) the app requires to work.
@@ -31,7 +33,6 @@ object OnboardingStatus {
      * @param phoneStateGranted         True if READ_PHONE_STATE is granted.
      * @param callLogGranted            True if the app has permission to access the call log.
      * @param batteryExempted           True if the app is on the battery-optimisation whitelist.
-     * @param storageSelected           True if a valid SAF recording folder has been chosen.
      * @param adbConnected              True if CallVault's embedded ADB connection is established
      *                                  (paired once + connected). Replaces the old privileged-helper gate.
      * @param wizardCompleted           True if the one-time post-onboarding setup wizard has been finished.
@@ -45,17 +46,30 @@ object OnboardingStatus {
         val phoneStateGranted: Boolean,
         val callLogGranted: Boolean,
         val batteryExempted: Boolean,
-        val storageSelected: Boolean,
         val adbConnected: Boolean,
         val wizardCompleted: Boolean
     ) {
         /**
-         * Returns true only when every prerequisite is satisfied, including the disclaimer.
+         * Where the user belongs (design W3-G08 §3.1, N2-075). After setup (wizard done) a permission taken away no longer locks the user
+         * out: Home shows it, in the tone of what it breaks. Only the transport (pairing), without which nothing records and which Home
+         * cannot fix, sends the user back to the setup list, which is then the repair form.
+         */
+        fun route(): Route = when {
+            !disclaimerAccepted -> Route.DISCLAIMER
+            wizardCompleted -> if (adbConnected) Route.HOME else Route.PERMISSIONS
+            !isComplete() -> Route.PERMISSIONS
+            else -> Route.WIZARD
+        }
+
+        /** The share target's question: the router's own answer is Home. */
+        fun isAppSetUp(): Boolean = route() == Route.HOME
+
+        /**
+         * Returns true only when every prerequisite is satisfied, including the disclaimer. First setup climbs this; after setup, see [route].
          */
         fun isComplete(): Boolean {
-            // NOTE: storageSelected is intentionally NOT required here — recording-folder selection
-            // moved out of onboarding into the in-app settings wizard. It remains in [Status] so the
-            // wizard/UI can still surface it.
+            // Recording-folder selection moved out of onboarding into the in-app settings wizard, and its SAF query
+            // is gone from this main-thread read (N2-131).
             return disclaimerAccepted &&
                 notificationsGranted &&
                 contactsGranted &&
@@ -74,7 +88,6 @@ object OnboardingStatus {
      * @return A fully populated [Status] reflecting the current device state.
      */
     fun getStatus(context: Context, preferences: AppPreferences): Status {
-        val storageUri = preferences.getRecordingFolderUri()
         return Status(
             disclaimerAccepted       = preferences.isDisclaimerAccepted(),
             notificationsGranted     = PermissionChecks.hasNotificationPermission(context),
@@ -82,7 +95,6 @@ object OnboardingStatus {
             phoneStateGranted        = PermissionChecks.hasPhoneStatePermission(context),
             callLogGranted           = PermissionChecks.hasCallLogPermission(context),
             batteryExempted          = PermissionChecks.hasBatteryExemption(context),
-            storageSelected          = SafHelper.isFolderValid(context, storageUri),
             // Embedded-ADB is the privileged transport. Onboarding is satisfied once the user has paired (a
             // persisted flag) — not only while a live connection exists, since a connection is
             // per-process and would otherwise force re-onboarding on every launch. The live

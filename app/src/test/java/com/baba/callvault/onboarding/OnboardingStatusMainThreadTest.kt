@@ -52,4 +52,16 @@ class OnboardingStatusMainThreadTest {
         preferences.setAdbPaired(true)
         assertTrue(OnboardingStatus.getStatus(context, preferences).adbConnected)
     }
+
+    /** N2-131 (G08-B): the status read runs on the main thread at every resume, so it must not query the recording folder's provider. */
+    @Test
+    fun `status never queries the recording folder`() {
+        val source = listOf(
+            "src/main/java/com/baba/callvault/onboarding/OnboardingStatus.kt",
+            "app/src/main/java/com/baba/callvault/onboarding/OnboardingStatus.kt",
+        ).map(::File).first { it.isFile }.readText()
+
+        assertFalse("getStatus must not use SafHelper (a provider query on the main thread)", source.contains("SafHelper"))
+        assertFalse("the status holds no storage field any more", source.contains("storageSelected"))
+    }
 }

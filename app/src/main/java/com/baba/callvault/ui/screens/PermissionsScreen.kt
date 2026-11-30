@@ -730,7 +730,6 @@ private fun PermissionsScreenPreview() {
                 phoneStateGranted        = false,
                 callLogGranted           = false,
                 batteryExempted          = false,
-                storageSelected          = false,
                 adbConnected             = false,
                 wizardCompleted          = false
             ),
