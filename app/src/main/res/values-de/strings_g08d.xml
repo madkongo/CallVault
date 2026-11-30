@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-D (rf/g08-d) strings, in a group-owned file: the honest cause of a lost grant and the ring-listener row (#405, N2-076). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="home_status_grant_missing_suggestion">CallVault fehlt eine Berechtigung, die zum Neustarten der Aufnahme nötig ist. Es funktioniert vielleicht noch – tippe hier und aktiviere das WLAN-Debugging einmal, um sie wiederherzustellen. Kein Neuinstallieren nötig.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_label">Erkennung von App-Anrufen ist aus</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-d), needs a native-speaker check -->
+    <string name="voip_ring_left_off_value">Du hast den Benachrichtigungszugriff von CallVault ausgeschaltet, deshalb erkennt es App-Anrufe nicht am Klingeln. Tippe, um ihn wieder zu erlauben.</string>
+</resources>
