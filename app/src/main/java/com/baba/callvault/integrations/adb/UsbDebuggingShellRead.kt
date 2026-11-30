@@ -61,11 +61,11 @@ object UsbDebuggingShellRead {
     fun generation(): Long = generation
 
     /**
-     * True when the tick should ask the recorder: nothing was tried since the last switch change, or the last try (a stored value, R1's proof or a
-     * failed read) is [READ_EVERY_MS] old. Events (a switch change, the screen coming on, the recorder reconnecting) skip this and read at once.
+     * True when the tick should ask the recorder: nothing was tried since the last switch change, or the last read try (stored or failed; R1's proof is not one) is [READ_EVERY_MS] old. Events (a switch change, the screen coming on, the recorder reconnecting) skip this and read at once.
      */
     fun dueForRead(now: Long = System.currentTimeMillis()): Boolean {
-        val last = maxOf(lastAttemptMs, reading?.atMs ?: 0L)
+        // R1's proof is not an attempt: it renews every tick while adbd is up, and would hide a read the moment the need turns into READ.
+        val last = lastAttemptMs
         return last == 0L || now - last >= READ_EVERY_MS
     }
 

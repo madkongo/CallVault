@@ -69,4 +69,18 @@ class ShellUsbReadGateTest {
         assertNotNull(stopped)
         assertEquals(false, started == stopped)
     }
+
+    @Test
+    fun `a need that turns into READ after R1 decided is flagged, so the read is forced at once`() {
+        val gate = ShellUsbReadGate()
+        assertEquals(false, gate.decide(usbOnWdOff).becameRead)
+        assertEquals(true, gate.decide(wdOn).becameRead)
+    }
+
+    @Test
+    fun `a need that stays READ is not flagged again`() {
+        val gate = ShellUsbReadGate()
+        assertEquals(true, gate.decide(wdOn).becameRead)
+        assertEquals(false, gate.decide(wdOn).becameRead)
+    }
 }

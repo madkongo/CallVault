@@ -606,7 +606,7 @@ class DaemonKeepAliveService : Service() {
             val step = shellUsbReadGate.decide(AdbShell.usbDebuggingShellReadNeed(applicationContext))
             step.log?.let { AppLogger.i(TAG, it) }
             when (step.need) {
-                ShellReadNeed.READ -> if (force || UsbDebuggingShellRead.dueForRead()) readShellUsb()
+                ShellReadNeed.READ -> if (force || step.becameRead || UsbDebuggingShellRead.dueForRead()) readShellUsb()
                 ShellReadNeed.R1_DECIDES -> UsbDebuggingShellRead.noteProvenOnByR1(startedIn)
                 ShellReadNeed.SETTING_DECIDES -> UsbDebuggingShellRead.markNotNeeded()
             }

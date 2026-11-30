@@ -171,8 +171,15 @@ class UsbDebuggingShellReadTest {
     }
 
     @Test
-    fun `R1's proof counts as a value for the interval`() {
+    fun `R1's proof does not count as a read attempt, so a later READ need is due after the interval from the real read`() {
+        UsbDebuggingShellRead.refreshWith(t0) { null }
+        UsbDebuggingShellRead.noteProvenOnByR1(UsbDebuggingShellRead.generation(), t0 + 9 * 60_000)
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 10 * 60_000))
+    }
+
+    @Test
+    fun `R1 proof, then the need turns into READ a minute later, then a read is due`() {
         UsbDebuggingShellRead.noteProvenOnByR1(UsbDebuggingShellRead.generation(), t0)
-        assertEquals(false, UsbDebuggingShellRead.dueForRead(t0 + 60_000))
+        assertEquals(true, UsbDebuggingShellRead.dueForRead(t0 + 60_000))
     }
 }
