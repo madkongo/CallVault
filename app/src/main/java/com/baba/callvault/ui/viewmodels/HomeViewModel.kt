@@ -1662,6 +1662,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Tells which recordings' pages are showing. A name that was showing and no longer is has been left: its page draw is cancelled
      * (G11-C §4.1), so opening another recording never waits for a decode nobody is looking at.
      */
+
+    /**
+     * A tap on the waveform: moves the loaded track, or starts [uri] at [positionMs] when it is not loaded (N2-136). See
+     * [PlaybackControls.seekOrStart].
+     */
+    fun seekOrStart(uri: Uri, positionMs: Int) {
+        when (PlaybackControls.seekOrStart(playback.value, uri)) {
+            PlaybackControls.SeekPlan.SEEK_LOADED -> playbackController.seekTo(positionMs)
+            PlaybackControls.SeekPlan.START_THERE -> playbackController.play(appContext, uri, positionMs)
+        }
+    }
+
     fun pageDrawsShowing(names: Set<String>) {
         val left = pageDrawNames - names
         pageDrawNames = names

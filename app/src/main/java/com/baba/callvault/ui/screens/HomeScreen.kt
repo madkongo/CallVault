@@ -1111,7 +1111,7 @@ fun HomeScreen(
                 onPlay = { viewModel.play(openItem.uri) },
                 onPause = { viewModel.pausePlayback() },
                 onResume = { viewModel.resumePlayback() },
-                onSeek = { viewModel.seekTo(it) },
+                onSeek = { viewModel.seekOrStart(openItem.uri, it) },
                 onSkip = { viewModel.skipPlayback(it) },
                 onCycleSpeed = { viewModel.cyclePlaybackSpeed() },
                 onOpenTranscript = {
@@ -2188,7 +2188,7 @@ fun HomeScreen(
             onPlay = { row?.uri?.let { viewModel.play(it) } },
             onPause = { viewModel.pausePlayback() },
             onResume = { viewModel.resumePlayback() },
-            onSeek = { viewModel.seekTo(it) },
+            onSeek = { ms -> row?.uri?.let { viewModel.seekOrStart(it, ms) } },
             onSkip = { viewModel.skipPlayback(it) },
             onCopy = { text -> context.copyToClipboard(displayName, text) },
             onShare = { _ -> openShare(listOf(displayName), SharePart.TRANSCRIPT, libraryTitleOf(displayName)) },
