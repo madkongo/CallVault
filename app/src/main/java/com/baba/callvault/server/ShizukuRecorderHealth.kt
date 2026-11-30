@@ -91,6 +91,20 @@ object ShizukuRecorderHealth {
         }
     }
 
+    @Volatile private var retiresThisBoot = 0
+
+    /** The probe's persisted retire count for this boot (design §16.1, MED-3): never cleared by a connect or a mode change. */
+    fun onRetiresThisBoot(n: Int) { retiresThisBoot = n }
+
+    /** The probe stopped retiring this boot (3 retires): derived from the saved count, not a flag a connect can clear. */
+    fun probeStoodDown(): Boolean = retiresThisBoot >= ShizukuHostProbe.RETIRE_CAP_PER_BOOT
+
+    /** The recorder died of the probe's own retire: not "this phone stopped it" (§15.3). */
+    @Synchronized
+    fun onRecorderRetiredByProbe() { boundAtMs = null }
+
+    internal fun forgetRetiresForTest() { retiresThisBoot = 0 }
+
     @Synchronized
     fun counts(): Counts = Counts(bindTimeouts, deathsAfterBind)
 

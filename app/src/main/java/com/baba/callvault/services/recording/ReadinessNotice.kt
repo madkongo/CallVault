@@ -164,8 +164,11 @@ enum class ReadinessNotice {
             counts: com.baba.callvault.server.ShizukuRecorderHealth.Counts,
             shizukuDied: Boolean,
             recoveryStuck: Boolean,
+            probeStoodDown: Boolean = false,
         ): ReadinessNotice = when {
             ready && micOff -> MIC_OFF
+            // The probe retired the host 3 times this boot (G05-D §16.1): "ready" by ping, but this phone keeps stopping it. Above READY.
+            ready && probeStoodDown -> SHIZUKU_KILLED
             ready -> READY
             // Auto Blocker ends Shizuku too (its server is an adbd child): the same named cause in every mode.
             autoBlocked -> AUTO_BLOCKER
@@ -211,6 +214,7 @@ object ReadinessNoticeText {
                 counts = com.baba.callvault.server.ShizukuRecorderHealth.counts(),
                 shizukuDied = hint == CauseHint.SHIZUKU_DIED,
                 recoveryStuck = stuck,
+                probeStoodDown = com.baba.callvault.server.ShizukuRecorderHealth.probeStoodDown(),
             )
         }
         return ReadinessNotice.of(
