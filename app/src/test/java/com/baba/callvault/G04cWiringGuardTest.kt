@@ -43,6 +43,13 @@ class G04cWiringGuardTest {
         assertTrue("recorderConnected must be RecorderConnection.isConnected", src.substring(at, src.indexOf("\n        )", at)).contains("recorderConnected = RecorderConnection.isConnected"))
     }
 
+    @Test fun `N2-123 the switch observer resets the port search only through the change rule`() {
+        // The rule is run by ConnectPortFinderGateTest; the observer is a keep-alive service handler with no harness. Device step:
+        // change Wireless debugging on, then see the same value reported twice: only the first may reset the port search.
+        val src = text("services/recording/WdChangeHandler.kt")
+        assertTrue("observer must gate the reset on resetsPortSearch", src.contains("if (resetsPortSearch(previouslySeenOn, nowOn)) com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()"))
+    }
+
     @Test fun `N2-070 the service takes every notice text from the mapped rule and offers Try again`() {
         // The mapping is run by PairingNoticesTest; this pins that the service uses it and keeps the action.
         val src = text("integrations/adb/AdbPairingService.kt")

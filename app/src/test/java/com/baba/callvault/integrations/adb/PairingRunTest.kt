@@ -108,7 +108,7 @@ class PairingRunTest {
         try {
             go.countDown()
             threads.forEach { it.join(5_000) }
-            assertTrue("started ${started.get()} handshakes, cap is ${PairingRun.MAX_ABANDONED}", started.get() <= PairingRun.MAX_ABANDONED)
+            assertEquals("exactly the cap's worth of handshakes starts, the rest are Busy", PairingRun.MAX_ABANDONED, started.get())
         } finally {
             release.set(true)
         }
