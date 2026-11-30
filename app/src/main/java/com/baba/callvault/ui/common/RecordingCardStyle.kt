@@ -32,3 +32,13 @@ fun formatRecordingElapsed(elapsedMs: Long): String {
     val s = total % 60
     return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s) else String.format(Locale.US, "%02d:%02d", m, s)
 }
+
+/**
+ * What TalkBack says for the live card's running time (G11-C §4.5, N2-147): whole minutes only. The description used to carry the
+ * seconds, so a focused card re-read it every second over the call. Whole minutes change once a minute, and a paused card's frozen
+ * time gives its frozen minute.
+ */
+object SpokenElapsed {
+    /** 0 means "less than a minute". */
+    fun wholeMinutes(elapsedMs: Long): Int = (elapsedMs.coerceAtLeast(0L) / 60_000L).toInt()
+}
