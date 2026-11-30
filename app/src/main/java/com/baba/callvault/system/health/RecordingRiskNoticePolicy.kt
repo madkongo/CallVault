@@ -20,23 +20,43 @@ object RecordingRiskNoticePolicy {
 
     const val DAY_MS = 24L * 60 * 60 * 1000
 
-    /** What was last done: when it last checked, when it last posted, and the set it posted. */
+    /**
+     * What was last done: when it last checked, when it last posted, and the set it posted. [lastJudgedUrgent] is the urgent part of the
+     * reading the last decision saw (G08-A2, N2): every decision writes it, so a reading that was judged is not "changed" on the next tick,
+     * and an urgent reason that appears is judged at once instead of at the next daily check.
+     */
     data class State(
         val lastCheckAt: Long = 0L,
         val lastPostedAt: Long = 0L,
         val lastPostedSet: Set<RiskReason> = emptySet(),
+        val lastJudgedUrgent: Set<RiskReason> = emptySet(),
     )
 
     sealed interface Decision {
         /** Post, or [updating] the notice that is already up, with these reasons. */
         data class Post(val reasons: List<RiskReason>, val updating: Boolean) : Decision
         data class Cancel(val why: String) : Decision
-        data class Skip(val why: String, val moveCheck: Boolean = true) : Decision
+        /** [adoptSet] is a set that becomes the posted set without a post (an urgent reason went away and no notice is showing to update). */
+        data class Skip(val why: String, val moveCheck: Boolean = true, val adoptSet: Set<RiskReason>? = null) : Decision
     }
 
-    /** Whether a periodic check may run: the first ever, one a day on, after the clock went back, or at boot. */
-    fun isCheckDue(state: State, now: Long, atBoot: Boolean): Boolean {
+    /**
+     * The urgent part of what a reading saw: the urgent reasons that hold, empty when none does or when recording is switched off, and null
+     * when an urgent reason could not be read (an unreadable part is never judged).
+     */
+    fun urgentNow(reasons: List<RiskReason>, unknown: Set<RiskReason>, recordingOff: Boolean): Set<RiskReason>? = when {
+        recordingOff -> emptySet()
+        unknown.any { it.urgent } -> null
+        else -> reasons.filter { it.urgent }.toSet()
+    }
+
+    /**
+     * Whether a periodic check may run: the first ever, one a day on, after the clock went back, at boot, or when the urgent part of the
+     * phone differs from what was last judged ([urgentNow] null means it is not known, so the time rule alone applies).
+     */
+    fun isCheckDue(state: State, now: Long, atBoot: Boolean, urgentNow: Set<RiskReason>? = null): Boolean {
         if (atBoot || state.lastCheckAt == 0L) return true
+        if (urgentNow != null && urgentNow != state.lastJudgedUrgent) return true
         val elapsed = now - state.lastCheckAt
         return elapsed < 0 || elapsed >= DAY_MS
     }
@@ -46,7 +66,15 @@ object RecordingRiskNoticePolicy {
      * failed. An unknown reason that is in the posted set keeps the notice (it is carried into the effective set); an unknown
      * is never a reason to cancel, and a skip caused by one leaves `lastCheckAt` alone, so the next tick reads again (G12-A3).
      */
-    fun decide(state: State, now: Long, reasons: List<RiskReason>, unknown: Set<RiskReason>, recordingOff: Boolean): Decision {
+    fun decide(
+        state: State,
+        now: Long,
+        reasons: List<RiskReason>,
+        unknown: Set<RiskReason>,
+        recordingOff: Boolean,
+        /** Whether the notice is on screen now (null: unreadable). Asked only when an urgent reason went away. */
+        noticeShowing: () -> Boolean? = { null },
+    ): Decision {
         if (recordingOff) return Decision.Cancel("recording is switched off by the user")
         val carried = state.lastPostedSet intersect unknown
         val effective = RiskReason.values().filter { it in reasons || it in carried }
@@ -57,19 +85,39 @@ object RecordingRiskNoticePolicy {
         }
         // A skip that rests on an unknown never moves lastCheckAt, so the next (backed-off) read looks again.
         val keepCheck = carried.isNotEmpty()
+        // An urgent reason that was not in the posted set is told now: the day gate is skipped (design W3-G08 T2).
+        if (effective.any { it.urgent && it !in state.lastPostedSet }) return Decision.Post(effective, updating = state.lastPostedSet.isNotEmpty())
         if (effective.toSet() == state.lastPostedSet) {
             val why = if (reasons.isEmpty()) "readings unknown; notice kept" else "same reasons as the notice already posted"
             return Decision.Skip(why, moveCheck = !keepCheck)
+        }
+        // An urgent reason went away but others stay: update the notice that is up; with none up, only take the new set (never post a notice nobody asked for).
+        if (state.lastPostedSet.any { it.urgent && it !in effective }) {
+            return if (noticeShowing() == true) {
+                Decision.Post(effective, updating = true)
+            } else {
+                Decision.Skip("an urgent reason is gone and no notice is showing", moveCheck = !keepCheck, adoptSet = effective.toSet())
+            }
         }
         val sincePost = now - state.lastPostedAt
         if (state.lastPostedAt != 0L && sincePost in 0 until DAY_MS) return Decision.Skip("a notice was posted less than a day ago", moveCheck = !keepCheck)
         return Decision.Post(effective, updating = state.lastPostedSet.isNotEmpty())
     }
 
-    fun nextState(state: State, decision: Decision, now: Long): State = when (decision) {
-        is Decision.Post -> State(lastCheckAt = now, lastPostedAt = now, lastPostedSet = decision.reasons.toSet())
-        is Decision.Cancel -> state.copy(lastCheckAt = now, lastPostedSet = emptySet())
-        is Decision.Skip -> if (decision.moveCheck) state.copy(lastCheckAt = now) else state
+    /**
+     * The state after [decision]. [urgentNow] is what the decision saw ([urgentNow] function); null (unreadable) leaves the last judged part,
+     * so the next tick does not treat an unknown as a change.
+     */
+    fun nextState(state: State, decision: Decision, now: Long, urgentNow: Set<RiskReason>? = null): State {
+        val judged = urgentNow ?: state.lastJudgedUrgent
+        return when (decision) {
+            is Decision.Post -> State(lastCheckAt = now, lastPostedAt = now, lastPostedSet = decision.reasons.toSet(), lastJudgedUrgent = judged)
+            is Decision.Cancel -> state.copy(lastCheckAt = now, lastPostedSet = emptySet(), lastJudgedUrgent = judged)
+            is Decision.Skip -> {
+                val adopted = decision.adoptSet?.let { state.copy(lastPostedSet = it) } ?: state
+                (if (decision.moveCheck) adopted.copy(lastCheckAt = now) else adopted).copy(lastJudgedUrgent = judged)
+            }
+        }
     }
 
     /** The notice's text: the reason itself when there is one, a bullet list when there are several. */

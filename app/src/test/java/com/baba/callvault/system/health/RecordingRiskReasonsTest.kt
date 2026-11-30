@@ -133,4 +133,47 @@ class RecordingRiskReasonsTest {
         assertEquals(setOf(BATTERY_LIMITS), card.unchecked)
         assertEquals(emptySet<RiskReason>(), RecordingRiskReasons.forCard(reading, posted = emptySet()).unchecked)
     }
+
+    // --- G08-A2 (BabApps #364): the Phone permission as a reason, and the RESTRICTED bucket -----------------------------
+
+    @Test
+    fun `a lost phone permission is the first reason and is eligible for the notice`() {
+        val r = Reading(true, true, false, true, phonePermissionOff = true)
+        assertEquals(RiskReason.PHONE_PERMISSION_OFF, RecordingRiskReasons.fromReading(r).first())
+        assertTrue(RecordingRiskReasons.forNotice(RecordingRiskReasons.fromReading(r)).first() == RiskReason.PHONE_PERMISSION_OFF)
+    }
+
+    @Test
+    fun `a reading that does not know the phone field does not hold it`() {
+        assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(Reading(false, false, false, false)))
+    }
+
+    @Test
+    fun `an unreadable phone permission is unknown for the notice`() {
+        val r = Reading(false, false, false, false, phonePermissionOff = null)
+        assertEquals(setOf(RiskReason.PHONE_PERMISSION_OFF), RecordingRiskReasons.unknownForNotice(r))
+        assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(r))
+    }
+
+    @Test
+    fun `restricted is true if either read says so, false only when both read false, otherwise unknown`() {
+        val f = RecordingRiskReasons::restrictedFrom
+        assertEquals(true, f(true, false))
+        assertEquals(true, f(false, true))
+        assertEquals(true, f(null, true))
+        assertEquals(true, f(true, null))
+        assertEquals(false, f(false, false))
+        assertEquals(null, f(false, null))
+        assertEquals(null, f(null, false))
+        assertEquals(null, f(null, null))
+    }
+
+    @Test
+    fun `the restricted standby bucket is told from the other buckets`() {
+        assertEquals(true, RecordingRiskReasons.isRestrictedBucket(android.app.usage.UsageStatsManager.STANDBY_BUCKET_RESTRICTED))
+        assertEquals(false, RecordingRiskReasons.isRestrictedBucket(android.app.usage.UsageStatsManager.STANDBY_BUCKET_RARE))
+        assertEquals(false, RecordingRiskReasons.isRestrictedBucket(android.app.usage.UsageStatsManager.STANDBY_BUCKET_ACTIVE))
+        // NEVER (50) is "not started by the user yet", not Restricted (PhoneProfile).
+        assertEquals(false, RecordingRiskReasons.isRestrictedBucket(50))
+    }
 }

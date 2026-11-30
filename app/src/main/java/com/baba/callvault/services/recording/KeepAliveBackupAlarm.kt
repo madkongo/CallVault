@@ -375,11 +375,16 @@ fun interface BackupCheck {
     fun run(context: Context)
 }
 
-/** The ordered list of [BackupCheck]s. EMPTY in G07-A: the host only; G08 adds the first check. */
+/**
+ * The ordered list of [BackupCheck]s. One check today: the risk notice (G08-A2, #364), so a phone that stops the keep-alive service still
+ * gets its daily check and its urgent reason told. It gates its own frequency, like the tick, and adds no second periodic job.
+ */
 internal object BackupChecks {
     const val CAP_MS = 2_000L
 
-    val checks: List<BackupCheck> = emptyList()
+    val checks: List<BackupCheck> = listOf(
+        BackupCheck { com.baba.callvault.system.health.RecordingRiskNotice.evaluate(it, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.BACKUP) },
+    )
 
     fun runAll(context: Context, checks: List<BackupCheck>, log: (SafeLine) -> Unit) {
         checks.forEachIndexed { index, check ->

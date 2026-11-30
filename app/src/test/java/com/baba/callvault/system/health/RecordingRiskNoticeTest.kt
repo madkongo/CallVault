@@ -114,4 +114,97 @@ class RecordingRiskNoticeTest {
         assertTrue(SilentFailureNotifier.ALL_IDS.contains(4734))
         assertTrue(!SilentFailureNotifier.ALL_IDS.contains(4720))
     }
+
+    // --- G08-A2 (BabApps #364, N2-020): the backup alarm's check and the urgent reason ---------------------------------------
+
+    private fun phoneOff(phoneOff: Boolean?, vararg held: RiskReason) = holding(*held).copy(phonePermissionOff = phoneOff)
+
+    private fun lastLine(): String = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(app).orEmpty().lines().last { it.contains("risk notice (") }
+
+    @Test
+    fun `the backup trigger is gated like the tick, once a day`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding())
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BACKUP, 10 * day + 60_000, holding(RiskReason.BATTERY_LIMITS))
+        assertTrue(outcome, outcome.startsWith("not due"))
+        assertTrue(shown().isEmpty())
+
+        val later = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BACKUP, 11 * day + 1, holding(RiskReason.BATTERY_LIMITS))
+        assertTrue(later, later.startsWith("posted"))
+        assertEquals(1, shown().size)
+    }
+
+    @Test
+    fun `a backup line says backup`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BACKUP, 10 * day, holding(RiskReason.BATTERY_LIMITS))
+        assertTrue(lastLine(), lastLine().contains("risk notice (backup): posted"))
+    }
+
+    @Test
+    fun `a lost phone permission posts now, even a minute after the last check`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(false))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(true))
+        assertTrue(outcome, outcome.startsWith("posted"))
+        val n = shown().single()
+        assertEquals("Phone calls aren\u2019t being recorded", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
+
+    @Test
+    fun `the same lost permission is judged once, not on every tick`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        val again = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(true))
+        assertTrue(again, again.startsWith("not due"))
+        assertEquals(1, shown().size)
+    }
+
+    @Test
+    fun `a swiped urgent notice is not posted again for the same reading`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        manager.cancelAll()
+        val again = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BACKUP, 10 * day + 2 * 60_000, phoneOff(true))
+        assertTrue(again, again.startsWith("not due"))
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    fun `a notice that could not be shown is not tried again every minute`() {
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val first = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        assertTrue(first, first.startsWith("skipped"))
+        val next = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(true))
+        assertTrue(next, next.startsWith("not due"))
+    }
+
+    @Test
+    fun `a returned permission takes the notice down`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(false))
+        assertTrue(outcome, outcome.startsWith("cancelled"))
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    fun `a returned permission beside another reason updates the notice in place when it is showing`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true, RiskReason.BATTERY_LIMITS))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(false, RiskReason.BATTERY_LIMITS))
+        assertTrue(outcome, outcome.startsWith("updated"))
+        assertEquals("Battery limits are on", shown().single().extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
+
+    @Test
+    fun `a returned permission beside another reason posts nothing when the notice was swiped`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true, RiskReason.BATTERY_LIMITS))
+        manager.cancelAll()
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(false, RiskReason.BATTERY_LIMITS))
+        assertTrue(outcome, outcome.startsWith("skipped"))
+        assertTrue(shown().isEmpty())
+        assertEquals(setOf(RiskReason.BATTERY_LIMITS), RecordingRiskNotice.postedSet(app))
+    }
+
+    @Test
+    fun `an unreadable phone permission posts nothing and does not make the check due again`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(null))
+        assertTrue(shown().isEmpty())
+        val next = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 10 * day + 60_000, phoneOff(null))
+        assertTrue(next, next.startsWith("not due"))
+    }
 }

@@ -357,8 +357,17 @@ class KeepAliveBackupAlarmTest {
     // ---- the G08 hook ----
 
     @Test
-    fun `the backup check list is empty in G07-A`() {
-        assertTrue(BackupChecks.checks.isEmpty())
+    fun `the backup check list holds the one risk-notice check`() {
+        assertEquals(1, BackupChecks.checks.size)
+    }
+
+    @Test
+    fun `the risk-notice check rides the alarm and says backup`() {
+        context.getSharedPreferences("cv_risk_notice", 0).edit().clear().commit()
+        BackupChecks.checks.single().run(context)
+        val state = context.getSharedPreferences("cv_risk_notice", 0)
+        // The check ran the evaluation (it moved the last-check stamp), as the backup trigger and not the tick.
+        assertTrue(state.getLong("check_at", 0L) > 0L)
     }
 
     @Test

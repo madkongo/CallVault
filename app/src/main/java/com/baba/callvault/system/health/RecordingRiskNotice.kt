@@ -37,6 +37,7 @@ object RecordingRiskNotice {
     private const val KEY_SET = "posted_set"
     private const val KEY_LAST_LINE = "last_line"
     private const val KEY_RETRY_AT = "retry_at"
+    private const val KEY_JUDGED_URGENT = "judged_urgent"
 
     enum class Trigger : LogKeyed {
         /** The keep-alive tick: acts at most once a day. */
@@ -47,6 +48,9 @@ object RecordingRiskNotice {
 
         /** Home was opened: only takes a notice down that no longer applies, never posts. */
         HOME,
+
+        /** The backup alarm (G08-A2, #364): gated exactly like [TICK], so the check still runs when the keep-alive service is not. */
+        BACKUP,
         ;
 
         /** Prints as the lower-case name, the way the always-on line shows it. */
@@ -96,7 +100,7 @@ object RecordingRiskNotice {
      */
     private fun logOutcome(context: Context, trigger: Trigger, kind: Kind, reasons: Collection<RiskReason>, unknown: Collection<RiskReason>) {
         val group = if (kind == Kind.IDLE || kind == Kind.SKIPPED) "kept" else kind.name
-        if (!changedSinceLastLine(context, "$group|${RiskSetKey.of(reasons)}|${RiskSetKey.of(unknown)}")) return
+        if (!changedSinceLastLine(context, "$group|${setKey(reasons)}|${setKey(unknown)}")) return
         val line = SafeLine.of(KeepAliveLines.RISK_NOTICE, Arg.code(trigger), Arg.code(kind), reasonsArg(reasons), reasonsArg(unknown))
         runCatching { TransportTimeline.event(context, line) }
         runCatching { AppLogger.i(TAG, line.render()) }
@@ -115,6 +119,10 @@ object RecordingRiskNotice {
         return Arg.list(if (ordered.isEmpty()) listOf(Arg.code(NoReasons.NONE)) else ordered.map { Arg.code(it) }, ListSep.COMMA_TIGHT)
     }
 
+    /** A set as the exact names in priority order, or `none`: the key that tells "the same decision again" from a change (stored, never logged). */
+    private fun setKey(set: Collection<RiskReason>): String =
+        RecordingRiskNoticePolicy.formatSet(RiskReason.values().filter { it in set }.toSet()).ifEmpty { "none" }
+
     /** The word `none` for an empty set, as a log key. */
     private enum class NoReasons(override val logKey: String) : LogKeyed { NONE("none") }
 
@@ -129,9 +137,12 @@ object RecordingRiskNotice {
     private fun run(context: Context, trigger: Trigger, now: Long, given: RecordingRiskReasons.Reading?): Result {
         val state = load(context)
         when (trigger) {
-            Trigger.TICK -> {
-                if (backedOff(context, now)) return Result("not due: backing off after an unreadable reading", Kind.NOT_DUE)
-                if (!RecordingRiskNoticePolicy.isCheckDue(state, now, atBoot = false)) return Result("not due: checked less than a day ago", Kind.NOT_DUE)
+            Trigger.TICK, Trigger.BACKUP -> {
+                // The urgent part is one cheap read, so a lost Phone permission is judged on the next tick, not a day later (N2).
+                val urgentNow = urgentPart(given?.phonePermissionOff ?: RecordingRiskReasons.readPhonePermissionOff(context))
+                val urgentChanged = urgentNow != null && urgentNow != state.lastJudgedUrgent
+                if (!urgentChanged && backedOff(context, now)) return Result("not due: backing off after an unreadable reading", Kind.NOT_DUE)
+                if (!RecordingRiskNoticePolicy.isCheckDue(state, now, atBoot = false, urgentNow = urgentNow)) return Result("not due: checked less than a day ago", Kind.NOT_DUE)
             }
             Trigger.HOME -> if (state.lastPostedSet.isEmpty()) return Result("idle: no notice is up", Kind.IDLE)
             Trigger.BOOT -> Unit
@@ -140,7 +151,8 @@ object RecordingRiskNotice {
         val eligible = RecordingRiskReasons.forNotice(RecordingRiskReasons.fromReading(reading))
         val unknown = RecordingRiskReasons.unknownForNotice(reading)
         val recordingOff = runCatching { AppPreferences(context).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
-        val decision = RecordingRiskNoticePolicy.decide(state, now, eligible, unknown, recordingOff)
+        val decision = RecordingRiskNoticePolicy.decide(state, now, eligible, unknown, recordingOff, noticeShowing = { SilentFailureNotifier.recordingAtRiskShowing(context) })
+        val urgentNow = RecordingRiskNoticePolicy.urgentNow(eligible, unknown, recordingOff)
         // Home only takes a stale notice down; anything else it leaves to the daily check.
         if (trigger == Trigger.HOME && decision !is RecordingRiskNoticePolicy.Decision.Cancel) {
             return Result("idle: notice still applies", Kind.IDLE, eligible, unknown)
@@ -151,24 +163,31 @@ object RecordingRiskNotice {
             is RecordingRiskNoticePolicy.Decision.Post -> {
                 val shown = post(context, decision.reasons)
                 if (!shown) {
-                    save(context, RecordingRiskNoticePolicy.nextState(state, RecordingRiskNoticePolicy.Decision.Skip("not shown"), now))
+                    save(context, RecordingRiskNoticePolicy.nextState(state, RecordingRiskNoticePolicy.Decision.Skip("not shown"), now, urgentNow))
                     Result("skipped: could not be shown, will try at the next check (reasons=$names)", Kind.NOT_SHOWN, eligible, unknown)
                 } else {
-                    save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
+                    save(context, RecordingRiskNoticePolicy.nextState(state, decision, now, urgentNow))
                     val kind = if (decision.updating) Kind.UPDATED else Kind.POSTED
                     Result("$kind (reasons=$names)", kind, eligible, unknown)
                 }
             }
             is RecordingRiskNoticePolicy.Decision.Cancel -> {
                 SilentFailureNotifier.clearRecordingAtRisk(context)
-                save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
+                save(context, RecordingRiskNoticePolicy.nextState(state, decision, now, urgentNow))
                 Result("cancelled: ${decision.why} (reasons=$names)", Kind.CANCELLED, eligible, unknown)
             }
             is RecordingRiskNoticePolicy.Decision.Skip -> {
-                save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
+                save(context, RecordingRiskNoticePolicy.nextState(state, decision, now, urgentNow))
                 Result("skipped: ${decision.why} (reasons=$names)", Kind.SKIPPED, eligible, unknown)
             }
         }
+    }
+
+    /** The urgent part of a Phone-permission read: the reason when it is off, empty when it is not, null when unreadable. */
+    private fun urgentPart(phonePermissionOff: Boolean?): Set<RiskReason>? = when (phonePermissionOff) {
+        true -> setOf(RiskReason.PHONE_PERMISSION_OFF)
+        false -> emptySet()
+        null -> null
     }
 
     /** True while the next read of an unreadable reason is not yet due. A clock that went back (retry too far ahead) does not hold it. */
@@ -197,6 +216,7 @@ object RecordingRiskNotice {
             lastCheckAt = p.getLong(KEY_CHECK_AT, 0L),
             lastPostedAt = p.getLong(KEY_POSTED_AT, 0L),
             lastPostedSet = RecordingRiskNoticePolicy.parseSet(p.getString(KEY_SET, null)),
+            lastJudgedUrgent = RecordingRiskNoticePolicy.parseSet(p.getString(KEY_JUDGED_URGENT, null)),
         )
     }
 
@@ -205,6 +225,7 @@ object RecordingRiskNotice {
             .putLong(KEY_CHECK_AT, state.lastCheckAt)
             .putLong(KEY_POSTED_AT, state.lastPostedAt)
             .putString(KEY_SET, RecordingRiskNoticePolicy.formatSet(state.lastPostedSet))
+            .putString(KEY_JUDGED_URGENT, RecordingRiskNoticePolicy.formatSet(state.lastJudgedUrgent))
             .apply()
     }
 }
