@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-B (rf/g09-b) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_shorten_title">Usuwać nagrania wcześniej?</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_lower_cap_title">Obniżyć limit miejsca?</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_title">Usuwać połączenia bez odpowiedzi?</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_unanswered_delete_message">Gdy włączone jest \"Pytaj mnie\" i wybrano \"Usuń po 24 godzinach\", rozmowa, na którą nie odpowiesz w ciągu 24 godzin, jest usuwana z tego telefonu. Tej operacji nie można cofnąć.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <string name="g09_change_confirm">Tak, zmień</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
+    <plurals name="g09_retention_days">
+        <item quantity="one">%d dzień</item>
+        <item quantity="few">%d dni</item>
+        <item quantity="many">%d dni</item>
+        <item quantity="other">%d dnia</item>
+    </plurals>
+</resources>

@@ -220,4 +220,20 @@ class SettingDecisionsTest {
             }
         }
     }
+
+    @Test
+    fun `every setting that can make the app delete more has a decision row and a deleting rule`() {
+        // G09-B: each of these is asked before it deletes more (DeletingChangeRules). A new one must be added here AND to a Kind.
+        val deleting = mapOf(
+            "retention_local_days" to PendingDeletingChange.Kind.LOCAL,
+            "retention_drive_days" to PendingDeletingChange.Kind.DRIVE,
+            "retention_linked" to PendingDeletingChange.Kind.LINK,
+            "storage_cap_bytes" to PendingDeletingChange.Kind.CAP,
+            "after_call_mode" to PendingDeletingChange.Kind.ASK_PAIR,
+            "after_call_unanswered" to PendingDeletingChange.Kind.ASK_PAIR,
+        )
+        deleting.keys.forEach { assertTrue("$it has no decision row", it in decisions) }
+        val covered = deleting.values.toSet() + PendingDeletingChange.Kind.LINKED_PERIOD // the linked view's one period sets local and drive
+        assertEquals("a Kind with no setting", PendingDeletingChange.Kind.values().toSet(), covered)
+    }
 }

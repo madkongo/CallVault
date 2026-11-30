@@ -25,7 +25,6 @@ import com.baba.callvault.R
 import kotlinx.coroutines.flow.first
 import androidx.annotation.StringRes
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.data.RetentionPeriod
 import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.ui.common.SyncScheduleLabels
 import com.baba.callvault.data.StorageTarget
@@ -244,16 +243,6 @@ internal fun uploadScheduleNoteRes(mode: SyncScheduleMode): Int =
     else R.string.wizard_schedule_subtitle
 
 /**
- * A destructive settings change waiting on the user's confirmation, with the sentence that explains
- * what it will do. Carrying the message with the action is what stops the age period and the size
- * cap — which delete for different reasons — sharing one vague warning.
- */
-private data class PendingDestructiveChange(
-    @androidx.annotation.StringRes val messageRes: Int,
-    val apply: () -> Unit
-)
-
-/**
  * "Skip calls shorter than". First in Retention, because it is the only control there that decides whether a
  * recording is ever kept at all — the rest decide how long a kept one lives. Not confirmed like the periods:
  * it takes nothing that already exists, so the worst a mistaken setting can do is stop capturing short calls
@@ -262,7 +251,7 @@ private data class PendingDestructiveChange(
 @Composable
 internal fun MinDurationRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val minDurationSeconds = remember(updateTrigger) { preferences.getMinDurationSeconds() }
-    val minDurationOptions = MinDurationPolicy.PRESET_SECONDS.map { seconds ->
+    val minDurationBase = MinDurationPolicy.PRESET_SECONDS.map { seconds ->
         OptionItem(
             seconds.toString(),
             when (seconds) {
@@ -272,12 +261,15 @@ internal fun MinDurationRow(preferences: AppPreferences, updateTrigger: Int, act
             }
         )
     }
+    // A stored length that is not a preset is shown as itself: "Off" would hide that short calls are being skipped (N2-023).
+    val minDurationKey = StoredOption.keyOf(minDurationSeconds.toLong())
+    val minDurationOptions = if (minDurationBase.any { it.key == minDurationKey }) minDurationBase
+        else StoredOption.withStored(minDurationBase, minDurationKey, stringResource(R.string.min_duration_seconds, minDurationSeconds))
     WithInfo(stringResource(R.string.min_duration_label), stringResource(R.string.min_duration_caption)) {
         DropdownRow {
             M3DropdownField(
                 label = stringResource(R.string.min_duration_label),
-                selected = minDurationOptions.find { it.key == minDurationSeconds.toString() }
-                    ?: minDurationOptions.first(),
+                selected = StoredOption.selected(minDurationOptions, minDurationKey),
                 options = minDurationOptions,
                 onOptionSelected = { actions.setMinDurationSeconds(it.key.toIntOrNull() ?: 0) }
             )
@@ -304,51 +296,53 @@ internal fun StorageUsageLine(updateTrigger: Int, model: StorageUsageViewModel =
  */
 @Composable
 internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
+    val context = LocalContext.current
     val capBytes = remember(updateTrigger) { preferences.getStorageCapBytes() }
-    val capOptions = StorageCapPolicy.PRESET_BYTES.map { bytes ->
+    val capBase = StorageCapPolicy.PRESET_BYTES.map { bytes ->
         OptionItem(
             bytes.toString(),
             if (bytes == 0L) stringResource(R.string.storage_cap_off)
             else stringResource(R.string.storage_cap_gigabytes, bytes / (1L shl 30))
         )
     }
-    val linked = remember(updateTrigger) { preferences.isRetentionLinked() }
+    // A stored limit that is not a preset is shown as its own size, never as "Off" (N2-023).
+    val capKey = StoredOption.keyOf(capBytes)
+    val capOptions = if (capBase.any { it.key == capKey }) capBase
+        else StoredOption.withStored(capBase, capKey, android.text.format.Formatter.formatShortFileSize(context, capBytes))
+    val linkedStored = remember(updateTrigger) { preferences.isRetentionLinked() }
     val localDays = remember(updateTrigger) { preferences.getRetentionLocalDays() }
     val driveDays = remember(updateTrigger) { preferences.getRetentionDriveDays() }
+    // Linked with two different periods (an import can leave that) is shown as the two selectors, link off, so the row
+    // never claims one period for both. Nothing is written until the user picks (N2-023, r2 M1).
+    val linked = DeletingChangeDecisions.isLinkedShown(linkedStored, localDays, driveDays)
+    val localOptions = retentionPeriodOptions(localDays)
+    val driveOptions = retentionPeriodOptions(driveDays)
 
-    val options = RetentionPeriod.entries.map { OptionItem(it.days.toString(), stringResource(it.labelRes)) }
-    fun optionFor(days: Int) =
-        options.find { it.key == RetentionPeriod.fromDays(days).days.toString() } ?: options.first()
+    fun optionFor(options: List<OptionItem>, days: Int) = StoredOption.selected(options, StoredOption.keyOf(days.toLong()))
 
-    // Turning either destructive setting on from OFF is confirmed first. The message differs: an age
-    // period deletes by age and the cap deletes by size, and one sentence covering both would be
-    // vague exactly where the user is being asked to authorise deleting their own recordings.
-    var pendingConfirm by remember { mutableStateOf<PendingDestructiveChange?>(null) }
-    fun applyOrConfirm(wasOff: Boolean, newDays: Int, apply: () -> Unit) {
-        if (wasOff && newDays > 0) {
-            pendingConfirm = PendingDestructiveChange(R.string.retention_confirm_message, apply)
-        } else {
-            apply()
+    // Any change that deletes MORE is asked first (N2-024): off to on, a shorter period, a lower limit, and linking when it
+    // shortens Drive. The question is kept as numbers so it survives rotation; at Confirm the row reads what it was asked
+    // from again, and a mismatch closes the dialog with nothing applied.
+    var pendingConfirm by rememberSaveable { mutableStateOf<PendingDeletingChange?>(null) }
+    fun run(writes: List<RetentionWrite>) = writes.forEach { w ->
+        when (w) {
+            is RetentionWrite.Linked -> actions.setRetentionLinked(w.on)
+            is RetentionWrite.LocalDays -> actions.setRetentionLocalDays(w.days)
+            is RetentionWrite.DriveDays -> actions.setRetentionDriveDays(w.days)
+            is RetentionWrite.CapBytes -> actions.setStorageCapBytes(w.bytes)
+        }
+    }
+    fun handle(outcome: DeletingOutcome) {
+        when (outcome) {
+            is DeletingOutcome.Ask -> pendingConfirm = outcome.change
+            is DeletingOutcome.Apply -> run(outcome.writes)
         }
     }
 
     SettingsToggleRow(
         label = stringResource(R.string.retention_linked_label),
         checked = linked,
-        onCheckedChange = { nowLinked ->
-            if (nowLinked && RetentionPolicy.linkingShortensDrive(localDays, driveDays)) {
-                // Linking would shorten (or switch on) what Drive deletes: confirmed first, and the switch stays off on
-                // cancel because nothing is applied until then (review C51).
-                pendingConfirm = PendingDestructiveChange(R.string.retention_link_confirm_message) {
-                    actions.setRetentionLinked(true)
-                    actions.setRetentionDriveDays(localDays)
-                }
-            } else {
-                actions.setRetentionLinked(nowLinked)
-                // When linking, unify the Drive period to the device one so they match.
-                if (nowLinked) actions.setRetentionDriveDays(localDays)
-            }
-        }
+        onCheckedChange = { nowLinked -> handle(DeletingChangeDecisions.linkSwitch(nowLinked, localDays, driveDays)) }
     )
 
     SettingsDivider()
@@ -357,14 +351,11 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
         DropdownRow {
             M3DropdownField(
                 label = stringResource(R.string.retention_period_label),
-                selected = optionFor(localDays),
-                options = options,
+                selected = optionFor(localOptions, localDays),
+                options = localOptions,
                 onOptionSelected = { opt ->
                     val days = opt.key.toIntOrNull() ?: 0
-                    applyOrConfirm(wasOff = localDays == 0 && driveDays == 0, newDays = days) {
-                        actions.setRetentionLocalDays(days)
-                        actions.setRetentionDriveDays(days)
-                    }
+                    handle(DeletingChangeDecisions.linkedPeriodPick(localDays, driveDays, days))
                 }
             )
         }
@@ -372,22 +363,22 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
         DropdownRow {
             M3DropdownField(
                 label = stringResource(R.string.retention_local_label),
-                selected = optionFor(localDays),
-                options = options,
+                selected = optionFor(localOptions, localDays),
+                options = localOptions,
                 onOptionSelected = { opt ->
                     val days = opt.key.toIntOrNull() ?: 0
-                    applyOrConfirm(wasOff = localDays == 0, newDays = days) { actions.setRetentionLocalDays(days) }
+                    handle(DeletingChangeDecisions.localPeriodPick(linkedStored, localDays, days))
                 }
             )
         }
         DropdownRow {
             M3DropdownField(
                 label = stringResource(R.string.retention_drive_label),
-                selected = optionFor(driveDays),
-                options = options,
+                selected = optionFor(driveOptions, driveDays),
+                options = driveOptions,
                 onOptionSelected = { opt ->
                     val days = opt.key.toIntOrNull() ?: 0
-                    applyOrConfirm(wasOff = driveDays == 0, newDays = days) { actions.setRetentionDriveDays(days) }
+                    handle(DeletingChangeDecisions.drivePeriodPick(linkedStored, driveDays, days))
                 }
             )
         }
@@ -405,17 +396,11 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
     DropdownRow {
         M3DropdownField(
             label = stringResource(R.string.storage_cap_label),
-            selected = capOptions.find { it.key == capBytes.toString() } ?: capOptions.first(),
+            selected = StoredOption.selected(capOptions, capKey),
             options = capOptions,
             onOptionSelected = { opt ->
                 val bytes = opt.key.toLongOrNull() ?: 0L
-                if (capBytes == 0L && bytes > 0L) {
-                    pendingConfirm = PendingDestructiveChange(R.string.storage_cap_confirm_message) {
-                        actions.setStorageCapBytes(bytes)
-                    }
-                } else {
-                    actions.setStorageCapBytes(bytes)
-                }
+                handle(DeletingChangeDecisions.capPick(capBytes, bytes))
             }
         )
     }
@@ -430,7 +415,9 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
         val hour = remember(updateTrigger) { preferences.getRetentionTimeHour() }
         val minute = remember(updateTrigger) { preferences.getRetentionTimeMinute() }
         val hourOptions = (0..23).map { OptionItem(it.toString(), it.toString().padStart(2, '0')) }
-        val minuteOptions = listOf(0, 15, 30, 45).map { OptionItem(it.toString(), it.toString().padStart(2, '0')) }
+        val minuteBase = listOf(0, 15, 30, 45).map { OptionItem(it.toString(), it.toString().padStart(2, '0')) }
+        // A stored minute that is not a quarter is shown as itself (N2-023).
+        val minuteOptions = StoredOption.withStored(minuteBase, minute.toString(), minute.toString().padStart(2, '0'))
         Text(
             text = stringResource(R.string.retention_time_label),
             style = MaterialTheme.typography.labelMedium,
@@ -448,7 +435,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
         DropdownRow {
             M3DropdownField(
                 label = stringResource(R.string.wizard_schedule_minute_label),
-                selected = minuteOptions.find { it.key == minute.toString() } ?: minuteOptions.first(),
+                selected = StoredOption.selected(minuteOptions, minute.toString()),
                 options = minuteOptions,
                 onOptionSelected = { actions.setRetentionTimeMinute(it.key.toIntOrNull() ?: 0) }
             )
@@ -459,20 +446,14 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
     ExplanationParagraph(stringResource(R.string.retention_description))
 
     pendingConfirm?.let { confirm ->
-        AlertDialog(
-            onDismissRequest = { pendingConfirm = null },
-            title = { Text(stringResource(R.string.retention_confirm_title)) },
-            text = { Text(stringResource(confirm.messageRes)) },
-            confirmButton = {
-                TextButton(onClick = { confirm.apply(); pendingConfirm = null }) {
-                    Text(stringResource(R.string.retention_confirm_enable))
-                }
+        DeletingChangeDialog(
+            change = confirm,
+            onConfirm = {
+                // What it was asked from must still be stored; otherwise close and apply nothing.
+                run(DeletingChangeDecisions.confirmWrites(confirm, DeletingChangeRules.Snapshot.read(preferences), linkedStored))
+                pendingConfirm = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingConfirm = null }) {
-                    Text(stringResource(R.string.general_cancel))
-                }
-            }
+            onDismiss = { pendingConfirm = null },
         )
     }
 }
