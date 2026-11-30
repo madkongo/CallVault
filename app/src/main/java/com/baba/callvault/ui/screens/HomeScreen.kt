@@ -1318,6 +1318,10 @@ fun HomeScreen(
                             HomeViewModel.HomeStatus.MIC_OFF -> {
                                 { com.baba.callvault.system.health.MicPrivacy.openPrivacySettings(context) }
                             }
+                            // The permission is turned back on in CallVault's own App info page; the repair form that lists it arrives with G08-B (N2-020).
+                            HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> {
+                                { runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) } }
+                            }
                             // The recording folder is chosen in Settings (review C98).
                             HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> onOpenSettings
                             // G07-B §3.3: each card opens where its fix is; the mode lives in Settings.
@@ -3050,6 +3054,8 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> CvTone.Error
         // Error: while the toggle is off both sides of every call are silenced.
         HomeViewModel.HomeStatus.MIC_OFF -> CvTone.Error
+        // Error: CallVault cannot see phone calls until the permission is back (N2-020).
+        HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> CvTone.Error
         // Warning: nothing has failed yet; the next call may not be recorded.
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> CvTone.Warning
         // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
@@ -3079,6 +3085,7 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.MIC_OFF -> stringResource(R.string.home_hero_pill_mic_off)
+        HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> stringResource(R.string.home_hero_pill_phone_off)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)
         HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT -> stringResource(R.string.home_hero_pill_wifi_allow)

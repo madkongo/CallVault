@@ -702,7 +702,7 @@ HyperOS 3 / Android 12+ background limits (research only, `hyperos-shizuku-recor
 ### Note (B3 gate review, 2026-11-19): stale "call began" after two consecutive kills
 If CallVault is killed during call A, stays dead until call B goes off-hook, and is then restarted mid-B, the persisted "call began" is still A's. A's orphan is then adopted, B isn't recorded and goes into A's file. PHONE_STATE receivers usually restart the app at a ring or IDLE, so this is rare. Watch for it on phones that block those restarts (Q23 Honor, Q52 OnePlus freeze). Tracked under C2.
 
-## E. Added 2026-11-20 from the real-use review, the tracker and the support KB (Q53-Q76)
+## E. Added 2026-11-20 from the real-use review, the tracker and the support KB (Q53-Q77)
 
 📐 Read from code at `7caf1ccb`; nothing here was run on a phone. Detect codes: D = a setting/API tells us before a call is lost; B = behaviour seen on this phone; I = identity only (wording or an unprobeable case); Rule = always applied; R = report only. Priority P0 = calls lost and the user can fix it, P1 = calls lost and the app handles it, P2 = partial/wrong recordings, P3 = wording/diagnostics. Wording marked 📐 comes from third-party notes and is not checked on that phone.
 
@@ -1044,6 +1044,20 @@ If CallVault is killed during call A, stays dead until call B goes off-hook, and
 | Test | n/a |
 | Priority | P3 |
 
+
+### Q77 — The Phone permission was taken away after setup: phone calls are no longer seen
+| | |
+|---|---|
+| Tracker ref | N2-020 (G08-A1) |
+| Who | Any phone: the user, Android's auto-revoke of unused apps, or a permission manager |
+| Symptom | With phone-call recording on and recording ACTIVE, CallVault cannot see phone calls, so none is recorded |
+| Detect | **D**: `checkSelfPermission(READ_PHONE_STATE)` is DENIED (`onboarding/SetupItemsOff.kt`); the profile line carries `perm=phone:…`; an unreadable answer is UNKNOWN and activates nothing |
+| Current handling | 4720 and the red Home card say "Phone calls aren't being recorded" (`ReadinessNotice.PHONE_PERMISSION_OFF`); a stopped app is left alone |
+| Path | yes (told within one keep-alive tick); the urgent risk notice follows with G08-A2 |
+| Message (plain words) | "CallVault's Phone permission is off, so it cannot see phone calls. Turn it on again in CallVault's app settings." |
+| Action (intent) | `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` (App info) |
+| Test | E (`SetupItemsOffTest`, `ReadinessPhoneOffTest`, `PhoneProfilePermLineTest`) |
+| Priority | P0 |
 
 ## F. Other apps that conflict with CallVault (A1-A19)
 

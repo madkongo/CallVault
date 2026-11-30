@@ -46,7 +46,10 @@ class AlwaysOnWriterTest {
 
     @Test
     fun `600 posts drop 88 - one marker after the kept lines, at the first drop's time`() {
+        // A drain task another test left on its way (past the hold check, or waiting on the drain lock) would write one queued
+        // line into this sink and free a slot: 513 kept. Hold first, then wait it out.
         AlwaysOnWriter.holdForTest = true
+        AlwaysOnWriter.awaitIdleForTest()
         repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, marker(it)) }
         AlwaysOnWriter.flush()
         val lines = written.map { it.line }

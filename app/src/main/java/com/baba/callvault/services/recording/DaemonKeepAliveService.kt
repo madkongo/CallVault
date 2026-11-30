@@ -35,6 +35,7 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.onboarding.SetupItemsOff
 import com.baba.callvault.integrations.adb.ShutdownWdHook
 import com.baba.callvault.integrations.adb.WdState
 import com.baba.callvault.integrations.adb.WirelessDebuggingReading
@@ -194,6 +195,9 @@ class DaemonKeepAliveService : Service() {
                 // rather than leave "starting up" on screen for a recovery that cannot happen (#39).
                 updateNotification(false)
             }
+            // G08-A1: a Phone permission taken away (or given back) changes the ready notice without the recorder changing, so 4720 is rebuilt
+            // on the change itself, not once a day: one cached read per tick, and a post only when the answer moved.
+            refreshForPhonePermission(alive)
             if (alive) {
                 downStreak = 0
                 ShizukuDownDiagnosis.onRecorderUp()
@@ -1877,6 +1881,20 @@ class DaemonKeepAliveService : Service() {
     private enum class LaunchOutcome { CONNECTED, FAILED, TIMED_OUT }
 
     /** Tells the user CallVault undid their Wireless-debugging change, and why. Dismissible, silent. */
+
+    /** What 4720 last said about the Phone permission; only the tick reads and writes it (main looper). */
+    private var phoneOffTold = false
+
+    /**
+     * G08-A1 (design W3-G08 §2.2): one cheap read per tick (`checkSelfPermission` and three cached preference values, no binder, no I/O of ours). The
+     * notice is rebuilt only when the answer moved; [SetupItemsOff.required] never throws and returns null for anything unreadable, which tells nobody.
+     */
+    private fun refreshForPhonePermission(alive: Boolean) {
+        val off = SetupItemsOff.required(applicationContext) == true
+        if (off == phoneOffTold) return
+        phoneOffTold = off
+        updateNotification(alive)
+    }
 
     private fun updateNotification(ready: Boolean) {
         // The boot path posts "CallVault cannot record right now" and, until 2026-09-19, was also the only

@@ -15,6 +15,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.CatalogSeed
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.utils.safelog.templates.UiLines
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,10 @@ class HomeViewModelListingWiringTest {
     @get:Rule
     val isolatedDb = IsolatedDbRule()
 
+    /** HomeViewModel's init watches the install job, so it needs a WorkManager; without one the watcher threw into the next test of the fork. */
+    @get:Rule
+    val workManager = IsolatedWorkManagerRule()
+
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val prefs = AppPreferences(app)
     private val writes = mutableListOf<String?>()
@@ -72,6 +77,8 @@ class HomeViewModelListingWiringTest {
     }
 
     @Before fun setUp() {
+        // Work is accepted but never run: an empty catalog's seed worker would otherwise finish the seeding the "seeding" test holds open.
+        workManager.start(androidx.work.Configuration.Builder().setExecutor { }.build())
         Dispatchers.setMain(Dispatchers.Unconfined)
         ListingThreadProbe.sawMainThread = false
         // An empty catalog starts a seed on the first list load, and "seeding" holds a listing back from judging a filter. These tests are

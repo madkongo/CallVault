@@ -74,6 +74,8 @@ object PhoneRules {
         PhoneRule("Q55", DetectionKind.SETTING, Severity.CALL_LOSS, applies = { it.batteryExempt == Tri.NO }),
         PhoneRule("Q56", DetectionKind.SETTING, Severity.CALL_LOSS, applies = { it.backgroundRestricted == Tri.YES }),
         PhoneRule("Q57", DetectionKind.SETTING, Severity.RISK, applies = { it.standbyBucket == StandbyBucketClass.RESTRICTED }),
+        // CALL_LOSS: the Phone permission was taken away after setup, so phone calls cannot be seen (G08-A1, N2-020). A proven denial only.
+        PhoneRule("Q77", DetectionKind.SETTING, Severity.CALL_LOSS, applies = { it.phoneCallsOn == Tri.YES && it.phonePerm == Tri.NO }),
         identity("Q58"), identity("Q59"), identity("Q60"), identity("Q61"), identity("Q62"),
         probe("Q63"), setting("Q64"), probe("Q65"), probe("Q66"), identity("Q67"), probe("Q68"),
         none("Q69", "Cause unknown (wired headphones on app calls, vivo A17); the report logs the route, nothing to probe yet."),

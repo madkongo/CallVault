@@ -81,7 +81,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     TR_MARKS_UNREAD("text sidecar refresh: marks unread ({}); retried"),
     MD_SIDECAR_UNREADABLE("details file: an existing sidecar could not be read; it was kept and the call is queued to be revisited"),
     PROFILE_CHANGED("profile: {} {}"),
-    PROFILE_LINE("maker={} model={} rom={} ({}) sdk={} mode={} calls={} appcalls={} exempt={} restricted={} bucket={} hib={} notif={} blockedch={} {} usb={} apps={}"),
+    PROFILE_LINE("maker={} model={} rom={} ({}) sdk={} mode={} calls={} appcalls={} exempt={} restricted={} bucket={} hib={} notif={} blockedch={} {} usb={} apps={} perm=phone:{},calllog:{},contacts:{}"),
     WORD_DASH("-"),
     RULES_ON("rules: {} on changedAt={}"),
     RULES_OFF("rules: {} off changedAt={}"),
@@ -89,6 +89,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     MIC_TOGGLE_LINE_WRITE_FAILED("mic privacy: could not write the toggle line ({})"),
     MIC_SETTINGS_OPEN_FAILED("mic privacy: could not open settings ({})"),
     PROFILE_CHECK_FAILED_LOG("phone profile: the check failed ({})"),
+    SETUP_ITEM_READ_FAILED("setup items: the {} read failed ({}); treated as unknown"),
     ;
     override val area get() = "SYSTEM"
 }

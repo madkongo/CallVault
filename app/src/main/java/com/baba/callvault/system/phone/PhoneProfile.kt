@@ -77,6 +77,12 @@ data class PhoneProfile(
     val standbyBucket: StandbyBucketClass,
     val hibernation: Tri,
     val notificationsEnabled: Tri,
+    /** Whether CallVault holds the Phone permission (READ_PHONE_STATE): NO is a proven denial, UNKNOWN a read that failed (G08-A1, Q77). */
+    val phonePerm: Tri,
+    /** The Call log permission, same reading. */
+    val callLogPerm: Tri,
+    /** The Contacts permission, same reading. */
+    val contactsPerm: Tri,
     /** The recording, error and keep-alive notification channels the user blocked, by id. Empty when none or unreadable. */
     val blockedChannels: List<String>,
     /** The Default USB Configuration as last cached by the app (UNKNOWN name when never read). */
@@ -91,7 +97,8 @@ data class PhoneProfile(
             "exempt=${batteryExempt.label} restricted=${backgroundRestricted.label} bucket=${standbyBucket.label} " +
             "hib=${hibernation.label} notif=${notificationsEnabled.label} " +
             "blockedch=${blockedChannels.joinToString(",").ifEmpty { "-" }} usb=${usbDefault} " +
-            "apps=${conflictingApps.joinToString(",").ifEmpty { "-" }}"
+            "apps=${conflictingApps.joinToString(",").ifEmpty { "-" }} " +
+            "perm=phone:${phonePerm.label},calllog:${callLogPerm.label},contacts:${contactsPerm.label}"
 
     /**
      * [logLine] as a typed always-on line (BabApps #484 D2): this phone's maker, model and ROM display, the SDK, the mode and the yes/no
@@ -106,6 +113,7 @@ data class PhoneProfile(
         Arg.code(standbyBucket), Arg.code(hibernation), Arg.code(notificationsEnabled),
         Arg.count(blockedChannels.size), blockedKinds(), Arg.usbFunctions(usbDefault),
         if (conflictingApps.isEmpty()) Arg.line(SafeLine.of(SystemLines.WORD_DASH)) else Arg.list(conflictingApps.map { Arg.knownAppOrKey(it) }, ListSep.COMMA_TIGHT),
+        Arg.code(phonePerm), Arg.code(callLogPerm), Arg.code(contactsPerm),
     )
 
     /** The blocked channels that are ours, by closed word; `-` when none (a channel id this build does not know stays in the count only). */
@@ -122,7 +130,8 @@ data class PhoneProfile(
             maker = "?", model = "?", rom = Rom(RomFamily.UNKNOWN, null), sdk = 0, mode = null,
             phoneCallsOn = Tri.UNKNOWN, appCallsOn = Tri.UNKNOWN, batteryExempt = Tri.UNKNOWN,
             backgroundRestricted = Tri.UNKNOWN, standbyBucket = StandbyBucketClass.UNKNOWN,
-            hibernation = Tri.UNKNOWN, notificationsEnabled = Tri.UNKNOWN, blockedChannels = emptyList(),
+            hibernation = Tri.UNKNOWN, notificationsEnabled = Tri.UNKNOWN,
+            phonePerm = Tri.UNKNOWN, callLogPerm = Tri.UNKNOWN, contactsPerm = Tri.UNKNOWN, blockedChannels = emptyList(),
             usbDefault = "?",
         )
     }

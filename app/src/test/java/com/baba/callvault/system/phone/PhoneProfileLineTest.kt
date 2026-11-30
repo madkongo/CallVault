@@ -77,7 +77,7 @@ class PhoneProfileLineTest {
     fun aProfileWithNoBlockedChannelOrAppReadsDashes() = withBuild {
         val line = base.safeLine().render()
         assertTrue(line, line.contains("blockedch=0 - usb="))
-        assertTrue(line, line.endsWith("apps=-"))
+        assertTrue(line, line.endsWith("apps=- perm=phone:UNKNOWN,calllog:UNKNOWN,contacts:UNKNOWN"))
     }
 
     @Test

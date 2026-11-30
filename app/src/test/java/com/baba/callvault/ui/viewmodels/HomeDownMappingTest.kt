@@ -59,13 +59,14 @@ class HomeDownMappingTest {
         assertEquals(HomeStatus.RECORDER_DOWN, map(ReadinessNotice.STARTING, alerted = true))
     }
     @Test fun `pairing lost and the ready notices map to nothing`() {
-        listOf(ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF)
+        listOf(ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF,
+            ReadinessNotice.PHONE_PERMISSION_OFF)
             .forEach { assertNull(it.name, map(it, alerted = true)) }
     }
 
     @Test
     fun `no notice that names a down cause reads ready, and no new card is ready`() {
-        ReadinessNotice.entries.filter { it !in setOf(ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF, ReadinessNotice.PAIRING_LOST, ReadinessNotice.STUCK) }
+        ReadinessNotice.entries.filter { it !in setOf(ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF, ReadinessNotice.PHONE_PERMISSION_OFF, ReadinessNotice.PAIRING_LOST, ReadinessNotice.STUCK) }
             .forEach { assertTrue(it.name, map(it, alerted = true) != null) }
         listOf(HomeStatus.WIFI_ALLOW_PROMPT, HomeStatus.NO_DEBUGGING, HomeStatus.SHIZUKU_NO_BIND, HomeStatus.SHIZUKU_KILLED, HomeStatus.RECORDER_DOWN)
             .forEach { assertFalse(it.name, it.isReady) }
