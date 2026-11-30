@@ -145,6 +145,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     FGS_HOLDS_EXCLUDED("a call the user's rule excludes"),
     FGS_HOLDS_NONE("no call"),
     FGS_SELF_MANAGED_START("phone-call recording started for what looks like a self-managed app call (Telecom: no managed call, audio mode in-communication, app-call recording off, manual={}); it is probably silent and will be discarded quietly if so"),
+    FGS_SELF_MANAGED_WOULD_HOLD("self-managed call: would hold (Telecom: no managed call, audio mode in-communication, an app's call-voice capture live); logging only, the phone-call recording started at once"),
     FGS_SECOND_START_IGNORED("#469 a second START during this call's hand-off is ignored (same call)"),
     FGS_CARRIER_WAIT_STANDBY("carrier wait #{}: a new call was announced (STANDBY); the wait ends and the standby is applied"),
     FGS_START_DISCARD_NEWER_AFTER("call start #{}: the capture began after a newer start was accepted; discarding it (R3-M1)"),

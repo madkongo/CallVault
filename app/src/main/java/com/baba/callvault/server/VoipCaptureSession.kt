@@ -136,7 +136,7 @@ internal class VoipCaptureSession(
     @Volatile private var captureLevelsLine: String = ""
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, nearCapture.retakeSkipNote(), quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -196,10 +196,19 @@ internal class VoipCaptureSession(
     /** False once the capture is ending or giving the mic up; a record opened after that must not be kept. */
     private fun mayHoldRecords() = !stopRequested.get() && !suspended.get() && !yielded.get()
 
+    /** The debug hooks of the re-take gate (G03 §5.3, run D10); [DebugFaults.NONE] in a release build. Read once per capture. */
+    private val retakeFaults = DebugFaults.current()
+
+    /** Whether another app captures right now, read when a full quiet streak asks for a re-take (§5.3). */
+    private val otherCaptureProbe = OtherCaptures.Probe(others = {
+        VoipCallCandidatesReads.otherCaptures(OtherCaptures.READ_CAP_MS, retakeFaults.text(DebugFaults.Fault.VOIP_CALLAPP_CAPTURE))
+    })
+
     private val nearCapture = NearCapture(
         nearSlot, quietStreak, muteWatch, callModeWatch, ::mayHoldRecords,
         { releaseRecord(it) }, { AppLogger.i(TAG, it.render()) }, { AppLogger.w(TAG, it.render()) },
         { runCatching { HostAudioRecord.start("VoIP mic re-take", it) }.exceptionOrNull() },
+        otherCaptures = otherCaptureProbe::reading,
     )
 
     /** The feeder threads, kept so [stop] can wait for them to leave their read before the records are released. */
@@ -667,7 +676,12 @@ internal class VoipCaptureSession(
                 // without anything being silenced (no re-take); see NearCapture for the order of the checks.
                 val outcome = nearCapture.onChunk(
                     record, allZero, pauseRequested.get(), nowMs,
-                    isSilenced = { it.activeRecordingConfiguration?.isClientSilenced },
+                    isSilenced = {
+                        when (val forced = DebugFaults.ownSilenced(retakeFaults)) {
+                            is DebugFaults.OwnSilenced.Forced -> forced.value
+                            DebugFaults.OwnSilenced.None -> it.activeRecordingConfiguration?.isClientSilenced
+                        }
+                    },
                     openFresh = ::retakeMic,
                     callAppLive = { callAppLiveProbe.request(); callAppLiveProbe.latest() },
                     swapAudit = {

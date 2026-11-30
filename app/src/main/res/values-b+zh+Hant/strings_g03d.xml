@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-D (rf/g03-d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-d), needs a native-speaker check -->
+    <string name="g03d_during_calls_app_calls_note">在此模式下，應用程式通話（WhatsApp、Telegram 等）可能不會被錄音。</string>
+</resources>

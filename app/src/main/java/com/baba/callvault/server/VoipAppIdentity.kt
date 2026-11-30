@@ -206,7 +206,8 @@ internal object VoipAppIdentity {
     internal fun parseModeOwnerUid(dump: String, skip: Set<Int> = emptySet()): Int {
         for (line in dump.lineSequence()) {
             if (!line.contains("mAudioModeOwner")) continue
-            if (!line.contains("mMode=MODE_IN_COMMUNICATION")) continue
+            // Two measured formats (fixtures/g03a, 2026-11-27): SDK 34 prints the name, SDK 37 the number (3 = MODE_IN_COMMUNICATION).
+            if (!MODE_IN_COMMUNICATION.containsMatchIn(line)) continue
             val uid = MODE_OWNER_UID_REGEX.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: continue
             // mUid=0 is the "nobody owns the mode" placeholder; a platform uid means the framework owns
             // the mode rather than the calling app, which is the normal case on One UI.
@@ -217,6 +218,7 @@ internal object VoipAppIdentity {
     }
 
     private val MODE_OWNER_UID_REGEX = Regex("""mUid=(\d+)""")
+    private val MODE_IN_COMMUNICATION = Regex("""mMode=(?:MODE_IN_COMMUNICATION|3)(?![\w])""")
 
     internal fun readAudioDump(shellPath: String = SHELL, timeoutMs: Long = DUMP_TIMEOUT_MS): String? =
         // Absolute path, not "sh": a bare name resolves through PATH, and the daemon should not

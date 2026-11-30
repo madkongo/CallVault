@@ -74,7 +74,7 @@ internal object RecorderHealthText {
     private val STALE_MAX = Regex("""VoIP stale mute: (\d{1,3}) re-takes already made and the mic is still zero; no more re-takes under this mute""")
 
     private val FIXED_MUTE: Map<String, V> = listOf(
-        V.RT_MUTE_STALE_LIVE, V.RT_MUTE_STALE_NOT_CAPTURING, V.RT_MUTE_STALE_UNKNOWN, V.RT_MUTE_STALE_UNTOLD, V.RT_NEAR_SILENCED_AT_START, V.RT_MUTE_BEGAN_LIVE, V.RT_MUTE_BEGAN_NOT,
+        V.RT_MUTE_STALE_LIVE, V.RT_MUTE_STALE_NOT_CAPTURING, V.RT_MUTE_STALE_UNKNOWN, V.RT_MUTE_STALE_UNTOLD, V.RT_MUTE_STALE_NO_RETAKE, V.RT_NEAR_SILENCED_AT_START, V.RT_MUTE_BEGAN_LIVE, V.RT_MUTE_BEGAN_NOT,
     ).associateBy { it.text }
 
     fun mute(text: String): Arg? {
@@ -99,13 +99,23 @@ internal object RecorderHealthText {
 
     private val QUIET_RUNS = Regex("""VoIP near quiet runs: (\d{1,7}) quiet runs \((\d{1,7}) checks\), Android says not silenced: no re-take; longest (\d{1,9})ms \((\d{1,7}) checks\)""")
     private val QUIET_LONG = Regex("""VoIP near quiet runs: (\d{1,7}) runs over 10 s with Android saying not silenced and no re-take \(a dead mic would look the same\)""")
+    private val RETAKES_SKIPPED = Regex(
+        """VoIP near re-takes skipped: (\d{1,7}) quiet runs \((\d{1,7}) while another app captured, (\d{1,7}) while other captures were unreadable\); the call app keeps its mic; last other capture: (uid (\d{1,9}) audio source (\d{1,5})|none read)""",
+    )
     private val QUIET_ENDED = Regex("""VoIP near mic quiet after the call audio ended \(mode left call mode at (-?\d{1,9})ms\): no re-take""")
+
+    /** The "last other capture" part of the re-takes-skipped line: a uid and an audio source number, or "none read". */
+    private fun lastOther(whole: String, uid: String, source: String): Arg = Arg.line(if (whole == "none read") SafeLine.of(V.RT_RETAKES_LAST_NONE) else SafeLine.of(V.RT_RETAKES_LAST_OTHER, Arg.uid(uid.toInt()), Arg.status(source.toInt())))
 
     fun quiet(text: String): Arg? {
         val t = cap(text)
         QUIET_RUNS.matchEntire(t)?.let { return line(V.RT_QUIET_RUNS, count(it.groupValues[1]), count(it.groupValues[2]), ms(it.groupValues[3]), count(it.groupValues[4])) }
         QUIET_LONG.matchEntire(t)?.let { return line(V.RT_QUIET_LONG, count(it.groupValues[1])) }
         QUIET_ENDED.matchEntire(t)?.let { return line(V.RT_NEAR_QUIET_ENDED, ms(it.groupValues[1])) }
+        RETAKES_SKIPPED.matchEntire(t)?.let {
+            val g = it.groupValues
+            return Arg.line(SafeLine.of(V.RT_RETAKES_SKIPPED, Arg.count(g[1].toInt()), Arg.count(g[2].toInt()), Arg.count(g[3].toInt()), lastOther(g[4], g[5], g[6])))
+        }
         return null
     }
 

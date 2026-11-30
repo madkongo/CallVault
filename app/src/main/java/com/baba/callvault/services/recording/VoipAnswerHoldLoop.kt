@@ -12,7 +12,6 @@ import com.baba.callvault.server.RecorderServiceImpl
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines
-import kotlinx.coroutines.delay
 
 /**
  * One app call's "Start when they answer" poll loop; the rules per poll are [VoipAnswerHold.decide].
@@ -34,10 +33,15 @@ class VoipAnswerHoldLoop(
     interface Host {
         /** This loop's call is still the one being recorded. */
         fun isLive(): Boolean
-        /** The host's answer for the call's app ([RecorderServiceImpl.VOIP_ANSWERED] and the rest); null = none. */
-        fun poll(): Int?
+        /** The host's answer for the call's app ([RecorderServiceImpl.VOIP_ANSWERED] and the rest), bounded (G03 §5.2): see [VoipAnswerPoll]. */
+        fun poll(): VoipAnswerPoll.Result
         /** The ring listener saw this call's ringing picked up. */
         fun ringAnswered(): Boolean
+        /**
+         * Waits up to [ms] for the next poll, ending early (true) the moment the ring listener sees the call answered, so a ring
+         * answer releases within one loop turn and not after a whole poll interval (G03 §5.2).
+         */
+        suspend fun awaitRingAnswer(ms: Long): Boolean
         /** Holds or releases the encode. False when this loop's call is over: nothing was changed. */
         fun setHeld(hold: Boolean): Boolean
         /** The recording captures the call from now: "Recording started". False when the call is over: nothing shown. */
@@ -61,9 +65,13 @@ class VoipAnswerHoldLoop(
         var polls = 0
         var seenRinging = false
         var held = false
+        var maxPollMs = 0L
         while (host.isLive()) {
-            val answered = host.poll()
+            val result = host.poll()
+            // An UNKNOWN poll has no answer to give: it reads as none, and releases a hold below, never as "still ringing".
+            val answered = (result as? VoipAnswerPoll.Result.Done)?.answered
             polls++
+            maxPollMs = maxOf(maxPollMs, result.ms)
             if (!host.isLive()) {
                 host.debug("app call answer hold: the call ended during poll $polls; nothing more to hold or release")
                 return
@@ -76,13 +84,17 @@ class VoipAnswerHoldLoop(
                 }
                 if (answered == RecorderServiceImpl.VOIP_RINGING) seenRinging = true
                 if (elapsed >= VoipAnswerHold.MAX_HOLD_MS) return
-                delay(VoipAnswerHold.POLL_MS)
+                host.awaitRingAnswer(VoipAnswerHold.POLL_MS)
                 continue
             }
             if (answered == RecorderServiceImpl.VOIP_RINGING) seenRinging = true
             val ringAnswered = host.ringAnswered()
+            if (result is VoipAnswerPoll.Result.Unknown && !ringAnswered && elapsed < VoipAnswerHold.MAX_HOLD_MS) {
+                release(held, polls, elapsed, maxPollMs, SafeLine.of(VoipLines.HOLD_WHY_POLL_UNKNOWN, Arg.code(result.kind), Arg.ms(result.ms)))
+                return
+            }
             if (VoipAnswerHold.decide(answered, elapsed, seenRinging, ringAnswered) == VoipAnswerHold.Decision.RELEASE) {
-                release(held, polls, elapsed, why(answered, ringAnswered, elapsed))
+                release(held, polls, elapsed, maxPollMs, why(answered, ringAnswered, elapsed))
                 return
             }
             if (!held) {
@@ -93,7 +105,10 @@ class VoipAnswerHoldLoop(
                 held = true
                 host.record(SafeLine.of(VoipLines.HOLD_HELD, Arg.line(answerName(answered)), Arg.flag(normalMode)))
             }
-            delay(VoipAnswerHold.POLL_MS)
+            if (host.awaitRingAnswer(VoipAnswerHold.POLL_MS)) {
+                release(held, polls, now() - startedAt, maxPollMs, why(null, true, now() - startedAt))
+                return
+            }
         }
     }
 
@@ -102,7 +117,7 @@ class VoipAnswerHoldLoop(
      */
     suspend fun learn() = run(learnOnly = true)
 
-    private fun release(held: Boolean, polls: Int, elapsed: Long, why: SafeLine) {
+    private fun release(held: Boolean, polls: Int, elapsed: Long, maxPollMs: Long, why: SafeLine) {
         if (held && !host.setHeld(false)) {
             host.debug("app call answer hold: the call ended before the release (${why.render()})")
             return
@@ -113,7 +128,7 @@ class VoipAnswerHoldLoop(
         }
         // Always on (C31): the first LINE calls with the hold are read from these lines.
         host.record(
-            if (held) SafeLine.of(VoipLines.HOLD_RELEASED, Arg.count(polls), Arg.line(why), Arg.ms(elapsed), Arg.flag(normalMode))
+            if (held) SafeLine.of(VoipLines.HOLD_RELEASED, Arg.count(polls), Arg.line(why), Arg.ms(elapsed), Arg.ms(maxPollMs), Arg.flag(normalMode))
             else SafeLine.of(VoipLines.HOLD_NOT_HELD, Arg.line(why), Arg.flag(normalMode))
         )
     }

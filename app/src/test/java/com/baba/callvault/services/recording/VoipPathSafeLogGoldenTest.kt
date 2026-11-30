@@ -222,8 +222,8 @@ class VoipPathSafeLogGoldenTest {
         assertEquals("answered", SafeLine.of(VoipLines.HOLD_HOST_ANSWERED).render())
         assertEquals("code 7", SafeLine.of(VoipLines.HOLD_HOST_CODE, Arg.status(7)).render())
         assertEquals(
-            "app call answer hold: released after 3 polls: call answered (1500ms, normal-mode=false)",
-            SafeLine.of(VoipLines.HOLD_RELEASED, Arg.count(3), Arg.line(SafeLine.of(VoipLines.HOLD_WHY_ANSWERED)), Arg.ms(1500), Arg.flag(false)).render(),
+            "app call answer hold: released after 3 polls: call answered (1500ms, max poll 340ms, normal-mode=false)",
+            SafeLine.of(VoipLines.HOLD_RELEASED, Arg.count(3), Arg.line(SafeLine.of(VoipLines.HOLD_WHY_ANSWERED)), Arg.ms(1500), Arg.ms(340), Arg.flag(false)).render(),
         )
     }
 

@@ -12,6 +12,7 @@ import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_ANSWERED
 import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_NO_NOTIFICATION
 import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_NO_TIMER
 import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_RINGING
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,13 +34,14 @@ class VoipAnswerHoldLoopTest {
         private var polls = 0
 
         override fun isLive(): Boolean = live
-        override fun poll(): Int? {
+        override fun poll(): VoipAnswerPoll.Result {
             polls++
             if (polls == endsDuringPoll) live = false
-            if (polls > answers.size) { live = false; return answers.last() }
-            return answers[polls - 1]
+            if (polls > answers.size) { live = false; return VoipAnswerPoll.Result.Done(answers.last(), 0) }
+            return VoipAnswerPoll.Result.Done(answers[polls - 1], 0)
         }
         override fun ringAnswered(): Boolean = false
+        override suspend fun awaitRingAnswer(ms: Long): Boolean { delay(ms); return false }
         override fun setHeld(hold: Boolean): Boolean {
             if (!live) return false
             events += "held:$hold"

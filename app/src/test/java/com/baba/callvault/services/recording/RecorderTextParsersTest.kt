@@ -211,7 +211,7 @@ class RecorderTextParsersTest {
 
     @Test
     fun `the G3 and G7 mute verdict lines are known words and are found in the health text for the always-on log`() {
-        for (v in listOf(VoipLines.RT_MUTE_STALE_UNTOLD, VoipLines.RT_NEAR_SILENCED_AT_START)) {
+        for (v in listOf(VoipLines.RT_MUTE_STALE_UNTOLD, VoipLines.RT_MUTE_STALE_NO_RETAKE, VoipLines.RT_NEAR_SILENCED_AT_START)) {
             assertEquals(v.text, RecorderHealthText.mute(v.text)?.render())
             assertEquals(listOf(v.text), com.baba.callvault.server.MicMuteWatch.verdictLinesIn("x\n${v.text}\ny"))
         }

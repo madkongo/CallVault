@@ -622,8 +622,11 @@ class RecordingForegroundService : Service() {
         runCatching {
             val managed = VoipTelephonyGate.managedCallOrNull(this)
             val mode = getSystemService(AudioManager::class.java)?.mode
+            val voipEnabled = AppPreferences(this).isVoipRecordingEnabled()
+            // N2-059 (G03 §5.4): LOGGING ONLY, off the main thread, after the start; says whether a hold WOULD have applied.
+            if (!voipEnabled) com.baba.callvault.services.call.SelfManagedHoldProbe.noteAtOffhook(applicationContext, serviceScope, managed, mode)
             if (RecordingPolicy.startsForSelfManagedCall(
-                    voipEnabled = AppPreferences(this).isVoipRecordingEnabled(),
+                    voipEnabled = voipEnabled,
                     telecomReadable = managed != null,
                     managedCallUp = managed == true,
                     modeIsInCommunication = mode == AudioManager.MODE_IN_COMMUNICATION,

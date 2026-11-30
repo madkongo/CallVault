@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-D (rf/g03-d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-d), needs a native-speaker check -->
+    <string name="g03d_during_calls_app_calls_note">Le chiamate delle app (WhatsApp, Telegram e altre) potrebbero non essere registrate in questa modalità.</string>
+</resources>
