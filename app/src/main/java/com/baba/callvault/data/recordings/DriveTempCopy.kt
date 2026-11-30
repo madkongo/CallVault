@@ -31,7 +31,7 @@ import java.io.InputStream
  *
  * The copy goes on every exit: [delete] in the run's `finally`, [deleteAllFor] with a recording's cascade, [pruneAll] at app start.
  * Every function is blocking file work: off the main thread only. The Drive read is a provider call that can hang, so it runs as a
- * [BoundedCall] with a cap; the copy also checks [download]'s `isInterrupted` between buffers, so a Stop is seen at the next buffer.
+ * [BoundedCall] with a cap; the copy also checks [download]'s `isInterrupted` between buffers, so a Stop is seen at the next buffer. A Stop while the provider gives no bytes needs the caller's thread interrupted (the join then ends and closes the stream).
  */
 object DriveTempCopy {
 
@@ -99,8 +99,9 @@ object DriveTempCopy {
         val outcome = when (result) {
             is BoundedResult.Done -> if (result.value > 0L) Outcome.Ready(dest, result.value) else Outcome.NotReady(Failure.EMPTY)
             BoundedResult.NoValue -> Outcome.Interrupted
-            // Threw (told by the call itself), TimedOut (told: hung) and Busy: no whole copy exists.
-            else -> Outcome.NotReady(Failure.COULD_NOT_READ)
+            // A stop that woke the wait (the caller's thread was interrupted) is a stop, not a provider that failed.
+            else -> if (isInterrupted()) Outcome.Interrupted else Outcome.NotReady(Failure.COULD_NOT_READ)
+            // Threw (told by the call itself), TimedOut (told: hung) and Busy otherwise: no whole copy exists.
         }
         if (outcome !is Outcome.Ready) {
             discard(context, dest)

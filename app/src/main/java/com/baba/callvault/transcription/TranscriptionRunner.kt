@@ -41,7 +41,11 @@ import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -632,6 +636,34 @@ class TranscriptionRunner(
     }
 
     /**
+     * Runs the blocking Drive [fetch] so a stop ends the WAIT, not only the next buffer (r1 M1): the call runs interruptibly on IO,
+     * and a watcher cancels it when the token is interrupted or the worker is told to stop, which interrupts the thread blocked
+     * in the bounded join (it then closes the stream). The caller's own cancellation interrupts it the same way. A fetch
+     * that was cut short this way answers [DriveTempCopy.Outcome.Interrupted].
+     */
+    private suspend fun fetchInterruptibly(
+        token: RunToken,
+        shouldStop: () -> Boolean,
+        fetch: (stop: () -> Boolean) -> DriveTempCopy.Outcome,
+    ): DriveTempCopy.Outcome = kotlinx.coroutines.coroutineScope {
+        val stopped = { token.isInterrupted || shouldStop() }
+        val work = async(Dispatchers.IO) { kotlinx.coroutines.runInterruptible { fetch { stopped() || !isActive } } }
+        val watcher = launch {
+            while (!stopped()) delay(DRIVE_STOP_WATCH_MS)
+            work.cancel()
+        }
+        try {
+            work.await()
+        } catch (e: CancellationException) {
+            // Our own watcher cut the wait short (the scope is still active): a stop. A cancelled caller keeps unwinding.
+            if (!isActive) throw e
+            DriveTempCopy.Outcome.Interrupted
+        } finally {
+            watcher.cancel()
+        }
+    }
+
+    /**
      * The download of a tap on a call that is only in Drive (G10 §7.5, F2). [DriveCopy.NotAsked] for every other run and row.
      * The copy is [DriveTempCopy.fileFor] (token id), removed by [runOne]'s `finally`. A stop while copying is settled here, as
      * the decode's own stop would be, and a cancelled worker still unwinds.
@@ -647,9 +679,8 @@ class TranscriptionRunner(
         val driveUri = row?.driveUri
         if (row == null || row.localUri != null || driveUri == null || token.kind != RunKind.TAP) return DriveCopy.NotAsked
         val dest = DriveTempCopy.fileFor(context, token.name, token.id)
-        val outcome = withContext(Dispatchers.IO) {
-            val job = coroutineContext[kotlinx.coroutines.Job]
-            driveFetch(driveUri.toUri(), dest, row.driveSizeBytes ?: 0L) { token.isInterrupted || shouldStop() || job?.isActive == false }
+        val outcome = fetchInterruptibly(token, shouldStop) { stop ->
+            driveFetch(driveUri.toUri(), dest, row.driveSizeBytes ?: 0L, stop)
         }
         return when (outcome) {
             is DriveTempCopy.Outcome.Ready -> {
@@ -894,6 +925,9 @@ class TranscriptionRunner(
 
         /** How long a WorkManager answer is waited for: past it the answer is UNREAD, which keeps rows. */
         const val WORK_QUERY_SECONDS = 5L
+
+        /** How often a Drive download looks for a stop while it waits on the provider. */
+        const val DRIVE_STOP_WATCH_MS = 250L
 
         /** How much of the recording's start is read to find its loudest sample: bounded, so a long call costs the same. */
         const val PEAK_PROBE_MS = 60_000L
