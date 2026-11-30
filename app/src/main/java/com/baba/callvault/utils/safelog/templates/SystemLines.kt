@@ -90,6 +90,12 @@ enum class SystemLines(override val text: String) : LogTemplate {
     MIC_SETTINGS_OPEN_FAILED("mic privacy: could not open settings ({})"),
     PROFILE_CHECK_FAILED_LOG("phone profile: the check failed ({})"),
     SETUP_ITEM_READ_FAILED("setup items: the {} read failed ({}); treated as unknown"),
+    MAKER_SCREEN_REFUSED("maker steps: screen refused ({}, {}), opened App info"),
+    MAKER_SCREEN_REFUSED_UNLISTED("maker steps: screen refused ({}), opened App info"),
+    MAKER_APPINFO_REFUSED("maker steps: App info refused ({})"),
+    MAKER_PROBE_FAILED("maker steps: screen probe failed ({}); treated as unknown"),
+    MAKER_TIP_UNREADABLE("maker steps: the tip answer could not be read; no tip is shown"),
+    MAKER_TIP_NOT_SAVED("maker steps: the tip answer could not be saved; the tip shows again"),
     ;
     override val area get() = "SYSTEM"
 }

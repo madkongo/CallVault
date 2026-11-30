@@ -59,5 +59,8 @@ object SharedStateReset {
         com.baba.callvault.services.recording.RecordingNotificationHelper.resetErrorHistoryForTest()
         com.baba.callvault.system.health.ChannelState.readerOverride = null
         com.baba.callvault.services.recording.BuzzGate.readerOverride = null
+        // G08-C: the maker-screen probe's per-process verdict and the once-per-process lines of the probe and of the Home tip.
+        com.baba.callvault.system.phone.MakerBackgroundScreens.forgetForTest()
+        com.baba.callvault.system.phone.MakerStepsTip.forgetForTest()
     }
 }
