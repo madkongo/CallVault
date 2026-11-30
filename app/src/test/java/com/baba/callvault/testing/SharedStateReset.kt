@@ -17,6 +17,8 @@ package com.baba.callvault.testing
  *   20-lines-per-window budget never refills and a later class's revival lines were dropped (G04-B round 4, WdRedactedReadWiringTest).
  * - FirstUnlock: BootReceiverTest's real BOOT_COMPLETED notes an unlock at the shadow clock, which never moves, so every later test in the
  *   fork sat inside the 60 s revert window and an off after our on was put down to Android (WdAttributionWiringTest, G12B2 r1).
+ * - G04-C's pairing / connect-port statics, the BoundedCall slots (a hung worker keeps its slot for the whole fork) and the first own
+ *   switch-on write: see the block in resetAll.
  * - The setup journal's file: it is one object for the whole sandbox, so a leftover thread of an earlier class could write a whole,
  *   valid line into the next test's journal (SetupJournalSealedByOldSuccessTest, 2026-11-28). Tests that use it call init() first.
  */
@@ -24,6 +26,14 @@ object SharedStateReset {
     fun resetAll() {
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()
+        // G04-C: the new process-wide state of the pairing and connect-port work. PairingRun.live is left alone on purpose: a reset
+        // under a still-hung handshake worker would let its late release take the count below zero and lift the cap; its own tests
+        // wait for it to drain, and no Robolectric test starts a handshake.
+        com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
+        com.baba.callvault.integrations.adb.AdbShell.forgetFirstOwnOnWriteForTest()
+        com.baba.callvault.integrations.adb.ConnectPortFinder.forgetForTest()
+        com.baba.callvault.integrations.adb.AdbPairingService.forgetForTest()
+        com.baba.callvault.integrations.adb.AdbMdns.forgetForTest()
         com.baba.callvault.utils.SetupJournal.forgetForTest()
         // G17-C: the schema guard's verdicts are once per process; a test JVM runs many "processes".
         com.baba.callvault.data.SchemaGuard.resetForTest()

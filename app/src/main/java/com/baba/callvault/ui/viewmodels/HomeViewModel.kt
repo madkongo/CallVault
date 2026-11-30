@@ -34,6 +34,7 @@ import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
 import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.adb.PairingLoss
+import com.baba.callvault.integrations.adb.PairingProof
 import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.data.transcripts.LibraryLabels
 import com.baba.callvault.data.transcripts.RecordingSearch
@@ -528,6 +529,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var recordingTurnedOnAt: Long = 0L
 
     init {
+        viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
         detectJustUpdated()
         refresh()
         observeInstallWork()
@@ -1288,9 +1290,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // Built-in mode only — Shizuku users never pair with CallVault. See [PairingLoss].
         val pairingDependent = base == HomeStatus.READY || base == HomeStatus.RECOVERY_STUCK ||
             base == HomeStatus.UPDATE_REGRANT_NEEDED
-        return if (pairingDependent && !AppPreferences(appContext).getPrivilegedMode().needsShizuku &&
-            PairingLoss.isLost(appContext)
-        ) HomeStatus.PAIRING_LOST else base
+        // A recorder that is connected outranks a lost-pairing count: the pairing it came through works (G04-C, #399).
+        return withPairingLoss(
+            base = base,
+            pairingDependent = pairingDependent,
+            recorderConnected = RecorderConnection.isConnected,
+            shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku,
+            pairingLost = { PairingLoss.isLost(appContext) },
+        )
     }
 
     private fun baseStatus(): HomeStatus = when (SetupPrerequisites.missing(appContext)) {
@@ -1718,6 +1725,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
             ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF -> null
         }
+
+        /**
+         * PAIRING_LOST over [base] only for a pairing-dependent status, in built-in mode, with no recorder connected (G04-C, #399, N2-102):
+         * a connected recorder proves the pairing works. [pairingLost] is read last, so it is never read when an earlier input rules it out.
+         */
+        internal fun withPairingLoss(
+            base: HomeStatus,
+            pairingDependent: Boolean,
+            recorderConnected: Boolean,
+            shizukuMode: Boolean,
+            pairingLost: () -> Boolean,
+        ): HomeStatus =
+            if (pairingDependent && !recorderConnected && !shizukuMode && pairingLost()) HomeStatus.PAIRING_LOST else base
 
         /** How many call-log entries "All calls" reads: plenty for scrolling back weeks, bounded for a big log. */
         private const val CALL_HISTORY_LIMIT = 500

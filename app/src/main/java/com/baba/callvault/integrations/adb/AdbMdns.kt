@@ -66,11 +66,20 @@ class AdbMdns(
      * needs to show whether discovery failed to start, found nothing, or found and lost something.
      */
     private val label: MdnsLabel? = null,
+    /**
+     * Take a service at one of this phone's own addresses even when nothing listens on 127.0.0.1 for its port (Q10, N2-034): a ROM whose
+     * adbd binds only the Wi-Fi address. [resolvedHost] is then the only way to it, and [loopbackListening] is false. Off by default:
+     * the loopback search still has to be able to run when a lingering advertisement points at a port nobody serves.
+     */
+    private val acceptAddressOnly: Boolean = false,
     private val onPort: (Int) -> Unit,
 ) {
-    private var registered = false
-    private var running = false
+    private val lifecycle = MdnsDiscoveryLifecycle()
     private var serviceName: String? = null
+
+    /** False when the accepted service is only reachable at [resolvedHost], not on loopback. */
+    @Volatile var loopbackListening: Boolean = true
+        private set
 
     /** The address the accepted service resolved to (C115: a connect to it is the fallback when 127.0.0.1 is refused). */
     @Volatile var resolvedHost: String? = null
@@ -79,9 +88,7 @@ class AdbMdns(
     private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
 
     fun start() {
-        if (running) return
-        running = true
-        if (!registered) {
+        if (lifecycle.start() == MdnsDiscoveryLifecycle.Act.DISCOVER) {
             if (label != null) note('i', SetupLines.MDNS_DISCOVER_CALLED, Arg.code(service))
             else if (!quiet) SetupLog.d(TAG, SafeLine.of(SetupLines.MDNS_DISCOVERING, Arg.code(service)))
             nsdManager.discoverServices(service.type, NsdManager.PROTOCOL_DNS_SD, listener)
@@ -106,20 +113,22 @@ class AdbMdns(
     }
 
     fun stop() {
-        if (!running) return
-        running = false
-        if (registered) {
+        if (lifecycle.stop() == MdnsDiscoveryLifecycle.Act.STOP_NOW) {
             runCatching { nsdManager.stopServiceDiscovery(listener) }
         }
     }
 
     private fun onDiscoveryStart() {
-        registered = true
         note('i', SetupLines.MDNS_STARTED, Arg.code(service))
+        // A stop asked for before this arrived is carried out now (N2-122).
+        if (lifecycle.discoveryStarted() == MdnsDiscoveryLifecycle.Act.STOP_NOW) {
+            SetupLog.i(TAG, SafeLine.of(SetupLines.MDNS_LATE_START_STOPPED, Arg.code(service)))
+            runCatching { nsdManager.stopServiceDiscovery(listener) }
+        }
     }
 
     private fun onDiscoveryStop() {
-        registered = false
+        lifecycle.discoveryStopped()
         note('i', SetupLines.MDNS_STOPPED, Arg.code(service))
     }
 
@@ -143,7 +152,7 @@ class AdbMdns(
      */
     @Suppress("DEPRECATION")
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
-        if (!running) return
+        if (!lifecycle.isRunning) return
         val host = resolvedService.host?.hostAddress
         val port = resolvedService.port
         val verdict = MdnsServiceVerdict.of(
@@ -151,7 +160,8 @@ class AdbMdns(
             isOneOfOurAddresses = { isOneOfOurAddresses(host) },
             isLoopbackPortTaken = { isLoopbackPortTaken(port) },
         )
-        if (verdict != MdnsServiceVerdict.ACCEPTED) {
+        val addressOnly = acceptAddressOnly && MdnsServiceVerdict.usableByAddressOnly(verdict)
+        if (verdict != MdnsServiceVerdict.ACCEPTED && !addressOnly) {
             SetupLog.w(
                 TAG,
                 if (host == null) SafeLine.of(SetupLines.MDNS_DROPPED_NO_ADDRESS, Arg.port(port), Arg.code(verdict))
@@ -159,7 +169,8 @@ class AdbMdns(
             )
             return
         }
-        SetupLog.i(TAG, SafeLine.of(SetupLines.MDNS_ACCEPTED, Arg.host(host.orEmpty()), Arg.port(port)))
+        SetupLog.i(TAG, SafeLine.of(if (addressOnly) SetupLines.MDNS_ACCEPTED_ADDRESS_ONLY else SetupLines.MDNS_ACCEPTED, Arg.host(host.orEmpty()), Arg.port(port)))
+        loopbackListening = !addressOnly
         serviceName = resolvedService.serviceName
         resolvedHost = host
         onPort(port)
@@ -222,20 +233,26 @@ class AdbMdns(
         private const val NOTHING_FOUND_LOG_INTERVAL_MS = 5 * 60_000L
         private val nothingFound = java.util.concurrent.ConcurrentHashMap<String, RepeatedWarning>()
 
+        /** Tests only: the "nothing found" warnings are said at most every 5 minutes, and Robolectric's clock never passes them. */
+        internal fun forgetForTest() = nothingFound.clear()
+
         /**
          * Blocks (up to [timeoutMs]) until an mDNS service of [service] is found,
          * returning its port or null on timeout. Must be called off the main thread.
          */
         fun discoverPort(context: Context, service: MdnsService, timeoutMs: Long): Int? =
-            discoverEndpoint(context, service, timeoutMs)?.second
+            discoverEndpoint(context, service, timeoutMs)?.port
+
+        /** What a discovery found: the address it resolved to (null when none), the port, and whether loopback answers for it. */
+        data class Endpoint(val host: String?, val port: Int, val onLoopback: Boolean = true)
 
         /** As [discoverPort], with the address the service resolved to (null when it gave none). */
-        fun discoverEndpoint(context: Context, service: MdnsService, timeoutMs: Long): Pair<String?, Int>? {
+        fun discoverEndpoint(context: Context, service: MdnsService, timeoutMs: Long, acceptAddressOnly: Boolean = false): Endpoint? {
             val portRef = java.util.concurrent.atomic.AtomicInteger(-1)
             val latch = java.util.concurrent.CountDownLatch(1)
             val warning = nothingFound.getOrPut(service.type) { RepeatedWarning(NOTHING_FOUND_LOG_INTERVAL_MS) }
             val quiet = warning.isQuiet(android.os.SystemClock.elapsedRealtime())
-            val mdns = AdbMdns(context, service, quiet) { port ->
+            val mdns = AdbMdns(context, service, quiet, acceptAddressOnly = acceptAddressOnly) { port ->
                 if (port > 0) {
                     portRef.set(port)
                     latch.countDown()
@@ -258,7 +275,7 @@ class AdbMdns(
                     null
                 } else {
                     warning.reset()
-                    portRef.get().takeIf { it > 0 }?.let { mdns.resolvedHost to it }
+                    portRef.get().takeIf { it > 0 }?.let { Endpoint(mdns.resolvedHost, it, mdns.loopbackListening) }
                 }
             } finally {
                 mdns.stop()

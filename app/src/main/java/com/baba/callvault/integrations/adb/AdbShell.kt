@@ -19,6 +19,7 @@ import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
@@ -884,6 +885,16 @@ object AdbShell {
     private fun connectViaWirelessDebugging(context: Context): Boolean =
         connectViaWirelessDebuggingWithReason(context) == BaseConnect.CONNECTED
 
+    /**
+     * A refused Wireless-debugging connect: a pairing refusal is counted only against a pairing that a connect proved, and not while a
+     * recorder runs (G04-C, #399, N2-102); any other refusal is never counted.
+     */
+    internal fun settleConnectRefusal(context: Context, pairingRequired: Boolean, recorderConnected: Boolean): BaseConnect {
+        if (!pairingRequired) return BaseConnect.CONNECT_REFUSED
+        PairingProof.recordRefusal(context, recorderConnected = recorderConnected)
+        return BaseConnect.PAIRING_REQUIRED
+    }
+
     /** Why the Wireless-debugging bootstrap did or did not produce a connection. */
     internal enum class BaseConnect {
         CONNECTED,
@@ -999,13 +1010,7 @@ object AdbShell {
         val ok = connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_WD_PORT, Arg.port(port)), onFailure = { pairingRequired = it is AdbPairingRequiredException }) {
             mgr.connect("127.0.0.1", port)
         }
-        if (!ok) {
-            if (pairingRequired) {
-                PairingLoss.recordRefusal(context)
-                return BaseConnect.PAIRING_REQUIRED
-            }
-            return BaseConnect.CONNECT_REFUSED
-        }
+        if (!ok) return settleConnectRefusal(context, pairingRequired, recorderConnected = RecorderConnection.isConnected)
         ConnectPortFinder.recordSuccess(context, port)
         Thread.sleep(CONNECT_SETTLE_MS)
         PairingLoss.recordConnected(context)
@@ -1055,6 +1060,7 @@ object AdbShell {
             connect = { found ->
                 host = ConnectBeforeEnable.tryHosts(
                     mdnsHost = found.host,
+                    hostOnly = found.hostOnly,
                     port = found.port,
                     totalBudgetMs = connectBudgetMs,
                     now = { SystemClock.elapsedRealtime() },
@@ -1642,6 +1648,8 @@ object AdbShell {
     }
 
     internal fun recordOurEnable(context: Context, prefs: AppPreferences, borrowing: Boolean) {
+        // Only reached by an ON that was really written (not ALREADY_SET): a new Wireless-debugging session, a new adbd port.
+        ConnectPortFinder.onWirelessDebuggingChanged()
         // A join toggle that was cut short with the switch not ours before it: the switch stays the user's (#30).
         if (!JoinToggleMarker(context).treatsSwitchAsUsers()) prefs.setWirelessDebuggingEnabledByUs(true)
         // Only a write that is ours to keep clears the user's choice. Clearing it on a borrow would
@@ -1671,12 +1679,30 @@ object AdbShell {
         }
         decision(context, "wifi-approve", "enable", SafeLine.of(AdbLines.EG_WIFI_ENABLE, Arg.code(gate), Arg.flag(borrowing)))
         markOwnWirelessDebuggingWrite(1)
-        if (!approveNetworkViaRecorder(context, prefs, gate)) {
-            decision(context, "wifi-approve", "failed", SafeLine.of(AdbLines.EG_WIFI_FAILED))
+        return settleNetworkApproval(
+            approved = approveNetworkViaRecorder(context, prefs, gate),
+            recordOurs = {
+                recordOurEnable(context, prefs, borrowing)
+                WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
+            },
+            release = { releaseWirelessDebugging(context, "network approved") },
+            onFailed = { decision(context, "wifi-approve", "failed", SafeLine.of(AdbLines.EG_WIFI_FAILED)) },
+        )
+    }
+
+    /**
+     * What follows the recorder's attempt to approve the network. A failed approval says so and changes nothing. A successful one records
+     * our write, then ends in the ordinary release (N2-114): the approval left Wireless debugging on at every join, for USB-debugging
+     * users too, and with the recorder alive nothing needs it. The same release as after a launch decides, so the ownership rule, the
+     * "never turn it off" setting and adbd's last transport are all kept, and a switch that is not ours is left alone.
+     */
+    internal fun settleNetworkApproval(approved: Boolean, recordOurs: () -> Unit, release: () -> Unit, onFailed: () -> Unit): Boolean {
+        if (!approved) {
+            onFailed()
             return false
         }
-        recordOurEnable(context, prefs, borrowing)
-        WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
+        recordOurs()
+        release()
         return true
     }
 
@@ -2173,8 +2199,8 @@ object AdbShell {
         noteOwnOnWrite(value)
         WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
         WdLedger.current().markOwn(value)
-        // A new Wireless-debugging session means a new adbd port: a failed port search no longer holds.
-        ConnectPortFinder.onWirelessDebuggingChanged()
+        // No port-search reset here (N2-123): a mark is a claim before the write, not a change. The search is reset by a REAL
+        // change: the observer seeing the value differ, or a write that came back written ([recordOurEnable], [confirmOwnWirelessDebuggingWrite]).
     }
 
     /** Marked before a write that may fail or take long; [confirmOwnWirelessDebuggingWrite] once it returned WRITTEN, [unmarkOwnWirelessDebuggingWrite] if not. */
@@ -2182,11 +2208,12 @@ object AdbShell {
         noteOwnOnWrite(value)
         WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
         WdLedger.current().markOwnPending(value)
-        ConnectPortFinder.onWirelessDebuggingChanged()
     }
 
     internal fun confirmOwnWirelessDebuggingWrite(value: Int) {
         WdLedger.current().confirmOwn(value)
+        // Written, so adbd really restarted its Wireless-debugging session: a new port, a failed search no longer holds.
+        ConnectPortFinder.onWirelessDebuggingChanged()
     }
 
     /** True while a join toggle of ours is in its first moments: an off seen now is ours, however late it was read. */
@@ -2303,8 +2330,43 @@ object AdbShell {
         } finally {
             val last = WirelessDebuggingLease.release()
             SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ADB_USER_DONE, AdbWords.cause(reason), Arg.flag(last)))
-            if (last) releaseWirelessDebugging(context, reason)
+            if (last) releaseUnlessRecovering(context, reason)
         }
+    }
+
+    /**
+     * The release at the end of an ADB use, except while our own switch is the way back to a recorder that is down (G04-C, #143):
+     * [RecoveryReleaseHold]. Every reading that says "hold" is a positive one; a thrown or unknown read falls to the ordinary release.
+     */
+    private fun releaseUnlessRecovering(context: Context, reason: String) {
+        if (holdsForRecovery(context)) {
+            decision(context, "release", "held-recovery", SafeLine.of(AdbLines.EG_REL_HELD))
+            return
+        }
+        releaseWirelessDebugging(context, reason)
+    }
+
+    /**
+     * Whether the end-of-use release is held back now (G04-C, #143): the [RecoveryReleaseHold.Situation] built from the prefs, the ledger,
+     * the recorder binder and the Wi-Fi reading. [recorderUp] and [wifi] are injectable so a test can drive every input.
+     * A read that throws gives `false` (the ordinary release).
+     */
+    internal fun holdsForRecovery(
+        context: Context,
+        recorderUp: Boolean = RecorderConnection.isConnected,
+        wifi: () -> WifiState = { WifiState.of(context) },
+    ): Boolean {
+        val situation = runCatching {
+            val prefs = AppPreferences(context)
+            RecoveryReleaseHold.Situation(
+                builtInMode = !prefs.getPrivilegedMode().needsShizuku,
+                recorderUp = recorderUp,
+                recordingOn = prefs.isCarrierRecordingEnabled() || prefs.isVoipRecordingEnabled(),
+                ownOnSwitch = WdLedger.of(context).mayReleaseOwnOn,
+                wifi = wifi(),
+            )
+        }.getOrNull()
+        return situation != null && RecoveryReleaseHold.holds(situation)
     }
 
     /**

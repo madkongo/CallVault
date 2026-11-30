@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">Спарено, але зв\'язку ще немає</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault спарено, але він ще не досягає бездротового налагодження: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">Wi-Fi не підключено</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">бездротове налагодження вимкнено</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">немає відповіді</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">Wi-Fi не підключено. Підключіться до Wi-Fi і повторіть спробу.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">Бездротове налагодження не ввімкнулося вчасно. Увімкніть його й повторіть спробу.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">Вікно спарювання не відкрилося вчасно. Відкрийте «Спарити пристрій за кодом» і повторіть спробу.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">Код не прийнято. Перевірте його й повторіть спробу.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">Спарювання не завершено. Повторіть спробу.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">Повторити</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Попередні спроби сполучення зависли. Повністю закрийте CallVault, відкрийте його знову й повторіть спробу.</string>
+</resources>

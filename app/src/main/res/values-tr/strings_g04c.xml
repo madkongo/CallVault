@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">Eşleşti, ancak henüz bağlanılmadı</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">CallVault eşleşti, ancak kablosuz hata ayıklamaya henüz ulaşamıyor: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">Wi-Fi bağlı değil</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">kablosuz hata ayıklama kapalı</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">yanıt vermedi</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">Wi-Fi bağlı değil. Bir Wi-Fi ağına bağlanıp tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">Kablosuz hata ayıklama zamanında açılmadı. Açıp tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">Eşleştirme penceresi zamanında açılmadı. “Cihazı eşleştirme koduyla eşleştir” seçeneğini açıp tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">Kod kabul edilmedi. Kontrol edip tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">Eşleştirme tamamlanmadı. Tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">Tekrar dene</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Önceki eşleştirme denemeleri takıldı. CallVault\'u tamamen kapatın, yeniden açın ve tekrar deneyin.</string>
+</resources>

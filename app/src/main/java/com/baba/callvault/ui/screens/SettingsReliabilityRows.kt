@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.system.openWirelessDebugging
-import com.baba.callvault.integrations.adb.AdbPairingService
 import java.io.File
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.WifiJoinWatch
@@ -283,8 +282,7 @@ internal fun PairAgainRow() {
         value = stringResource(R.string.settings_pair_again_value),
         supporting = stringResource(R.string.settings_pair_again_hint),
         onClick = {
-            AdbPairingService.start(context)
-            context.openWirelessDebugging()
+            if (com.baba.callvault.integrations.adb.PairAgain.begin(context)) context.openWirelessDebugging()
         },
     )
 }

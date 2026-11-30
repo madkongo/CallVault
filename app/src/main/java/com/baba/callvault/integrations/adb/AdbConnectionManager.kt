@@ -246,6 +246,17 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
          * @param context Any [Context] — applicationContext is used internally.
          * @throws Exception if key/cert generation fails on first call.
          */
+        /**
+         * A short-lived manager for ONE pairing handshake (N2-035). `pair()` takes the library's lock for as long as the handshake
+         * runs, so on the singleton every connect and shell call would queue behind a pairing that never answers. A manager of its own
+         * has a lock of its own, and the same identity (the singleton is made first, so a first run has written the key files).
+         * Never connected, never kept: it is dropped when the pairing ends.
+         */
+        fun forPairing(context: Context): AdbConnectionManager {
+            getInstance(context)
+            return AdbConnectionManager(context)
+        }
+
         fun getInstance(context: Context): AdbConnectionManager =
             instance ?: synchronized(this) {
                 instance ?: AdbConnectionManager(context.applicationContext).also { instance = it }

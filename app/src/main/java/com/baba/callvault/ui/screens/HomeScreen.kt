@@ -46,7 +46,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Surface
-import com.baba.callvault.integrations.adb.AdbPairingService
 import com.baba.callvault.system.openWirelessDebugging
 import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.merge.MergeFailure
@@ -1266,8 +1265,7 @@ fun HomeScreen(
                             // debugging's page is where "Pair device with pairing code" lives (issue #43).
                             HomeViewModel.HomeStatus.PAIRING_LOST -> {
                                 {
-                                    AdbPairingService.start(context)
-                                    context.openWirelessDebugging()
+                                    if (com.baba.callvault.integrations.adb.PairAgain.begin(context)) context.openWirelessDebugging()
                                 }
                             }
                             // "Keep recording off Wi-Fi" lives in Settings; open the panel (BabApps item 115).

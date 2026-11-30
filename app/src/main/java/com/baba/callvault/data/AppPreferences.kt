@@ -457,6 +457,7 @@ class AppPreferences(context: Context) {
 
         // --- ADB ---
         ADB_PAIRED("adb_paired"),
+        ADB_PAIRED_UNPROVEN("adb_paired_unproven"),
         PAIRING_REFUSALS(PAIRING_REFUSALS_KEY),
         LOOPBACK_ADB_PORT("loopback_adb_port"),
         ADB_LAST_CONNECT_PORT("adb_last_connect_port"),
@@ -755,7 +756,16 @@ class AppPreferences(context: Context) {
     fun isAdbPaired() = getBoolean(Key.ADB_PAIRED, DefaultsValue.ADB_PAIRED)
 
     /** Marks the one-time ADB pairing as completed (set after the first successful connection). */
-    fun setAdbPaired(paired: Boolean) = setBoolean(Key.ADB_PAIRED, paired)
+    fun setAdbPaired(paired: Boolean) {
+        setBoolean(Key.ADB_PAIRED, paired)
+        // A connect that worked proves the pairing: whatever was waiting for that proof is settled (BabApps G04-C).
+        if (paired) setBoolean(Key.ADB_PAIRED_UNPROVEN, false)
+    }
+
+    /** `pair()` returned true but no connect has worked since: the pairing is claimed, not proven. See [com.baba.callvault.integrations.adb.PairingProof]. */
+    fun isAdbPairedUnproven() = getBoolean(Key.ADB_PAIRED_UNPROVEN, false)
+
+    fun setAdbPairedUnproven(unproven: Boolean) = setBoolean(Key.ADB_PAIRED_UNPROVEN, unproven)
 
     /** Wireless-debugging pairing refusals in a row; see [com.baba.callvault.integrations.adb.PairingLoss]. */
     fun getPairingRefusals() = getInt(Key.PAIRING_REFUSALS, 0)

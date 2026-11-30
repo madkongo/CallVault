@@ -111,6 +111,9 @@ class RepeatGate(private val windowMs: Long = SetupJournalPolicy.REPEAT_WINDOW_M
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Seen>?) = size > maxKeys
     }
 
+    /** Tests only: forgets every line seen (the window runs on the wall clock, so a test JVM's earlier identical line would swallow this one). */
+    internal fun forgetForTest() = seen.clear()
+
     /** -1: leave this line out. 0 or more: write it, after noting that many identical lines were left out. */
     fun admit(tag: String, message: String, nowMs: Long): Int {
         if (SetupJournalPolicy.isNeverThinned(tag)) return 0

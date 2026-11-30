@@ -48,6 +48,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     JRN_SAMPLE_SLOW("sample_slow"),
     JRN_SAMPLE_SIZE("sample_size"),
     BC_ADB_SETTING_WRITE("cv-adb-setting-write"),
+    BC_PAIR_HANDSHAKE("cv-pair-handshake"),
     BC_MIC_PRIVACY_READ("cv-mic-privacy-read"),
     BC_REPAIR_REFERENCE("cv-repair-reference"),
     BC_REPAIR_FOLDER_CHECK("cv-repair-folder-check"),

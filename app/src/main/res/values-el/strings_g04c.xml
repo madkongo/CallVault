@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-C (rf/g04-c) strings, in a group-owned file: the pairing service says how it ended, with Try again (N2-070), and when it paired but could not connect yet (#405). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_title">Η σύζευξη έγινε, αλλά δεν υπάρχει ακόμη σύνδεση</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_unproven_text">Το CallVault έχει συζευχθεί, αλλά δεν φτάνει ακόμη στον ασύρματο εντοπισμό σφαλμάτων: %1$s.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_no_wifi">το Wi-Fi δεν είναι συνδεδεμένο</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_wd_off">ο ασύρματος εντοπισμός σφαλμάτων είναι απενεργοποιημένος</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_cause_other">δεν απάντησε</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_wifi">Το Wi-Fi δεν είναι συνδεδεμένο. Συνδεθείτε σε Wi-Fi και δοκιμάστε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wd_never_on">Ο ασύρματος εντοπισμός σφαλμάτων δεν ενεργοποιήθηκε εγκαίρως. Ενεργοποιήστε τον και δοκιμάστε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_no_dialog">Το παράθυρο σύζευξης δεν άνοιξε εγκαίρως. Ανοίξτε το «Σύζευξη συσκευής με κωδικό» και δοκιμάστε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_wrong_code">Ο κωδικός δεν έγινε δεκτός. Ελέγξτε τον και δοκιμάστε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_other">Η σύζευξη δεν ολοκληρώθηκε. Δοκιμάστε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_action_try_again">Δοκιμάστε ξανά</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Οι προηγούμενες προσπάθειες σύζευξης έχουν κολλήσει. Κλείστε εντελώς το CallVault, ανοίξτε το ξανά και δοκιμάστε ξανά.</string>
+</resources>
