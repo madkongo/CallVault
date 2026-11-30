@@ -124,7 +124,7 @@ object SettingsSchema {
         rules["storage_cap_bytes"] = longs(0L..Long.MAX_VALUE)
         listOf(
             "ignored_contacts_incoming", "ignored_contacts_outgoing", "record_only_contacts_incoming",
-            "record_only_contacts_outgoing", "voip_excluded_packages",
+            "record_only_contacts_outgoing", "voip_excluded_packages", "voip_user_call_apps",
         ).forEach { rules[it] = stringSet() }
         rules
     }

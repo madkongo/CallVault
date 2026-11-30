@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G03-C (rf/g03-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g03-c), needs a native-speaker check -->
+    <string name="g03c_voip_user_call_apps_label">视为通话应用的应用</string>
+    <string name="g03c_search_apps">搜索应用</string>
+    <string name="g03c_search_none">没有应用与搜索匹配</string>
+    <string name="g03c_group_calling_apps">通话应用</string>
+    <string name="g03c_group_other_apps">其他可使用麦克风的应用</string>
+    <string name="g03c_turn_all_on">全部开启</string>
+    <string name="g03c_turn_all_off">全部关闭</string>
+    <string name="g03c_turn_all_off_title">关闭这些应用？</string>
+    <string name="g03c_turn_all_off_confirm">关闭</string>
+    <string name="g03c_turn_all_off_protected">这些应用保持开启，因为它们在此手机上用于通话或已注册用于通话：%1$s。请逐个关闭。</string>
+    <string name="g03c_mark_calling_app">视为通话应用</string>
+    <string name="g03c_unmark_calling_app">不再视为通话应用</string>
+    <string name="g03c_voice_seen">检测到语音音频，未作为通话录制 · %1$s</string>
+</resources>

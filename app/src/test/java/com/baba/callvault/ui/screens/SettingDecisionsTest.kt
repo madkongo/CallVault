@@ -120,6 +120,7 @@ class SettingDecisionsTest {
         "voip_recording_enabled" to Decision(Wizard(WizardStep.AUTO_RECORD), ModeCapability.VOIP_RECORDING),
         "voip_auto_start" to Decision(Wizard(WizardStep.AUTO_RECORD), ModeCapability.VOIP_RECORDING),
         "voip_excluded_packages" to Decision(SettingsOnly("per-app choice, once app calls are on")),
+        "voip_user_call_apps" to Decision(SettingsOnly("advanced: only matters after a normal-mode voice pair was seen, and the wizard cannot be re-run; mode-independent")),
         // Updates
         "update_check_enabled" to Decision(Wizard(WizardStep.UPDATES)),
         // Device-only gated switches (not exported), by their GatedSwitch id

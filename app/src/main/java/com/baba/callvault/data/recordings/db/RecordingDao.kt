@@ -49,6 +49,10 @@ interface RecordingDao {
     @Query("SELECT displayName FROM recordings WHERE displayName LIKE '%.md' OR displayName LIKE '%.json'")
     suspend fun sidecarNames(): List<String>
 
+    /** Names of app-call recordings (`..._voip-<App>...`), for the one-time seed of the per-app list (G03-C, design §4.1). `_` escaped for LIKE. */
+    @Query("SELECT displayName FROM recordings WHERE displayName LIKE '%\\_voip-%' ESCAPE '\\'")
+    suspend fun voipNames(): List<String>
+
     @Query("SELECT COUNT(*) FROM recordings")
     suspend fun count(): Int
 

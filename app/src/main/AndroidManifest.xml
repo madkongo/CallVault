@@ -72,6 +72,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- G03-C: apps that declare a Telecom ConnectionService (WhatsApp, Telegram, Meet) are calling apps even with no launcher
+             entry; the per-app list and the normal-mode judge find them by this, never by brand. Grants no access to their data. -->
+        <intent>
+            <action android:name="android.telecom.ConnectionService" />
+        </intent>
         <!-- R5 fix buttons check these screens exist with resolveActivity; without the entries Android 11+
              hides them and every fix falls back to the app settings page. -->
         <intent>

@@ -149,6 +149,10 @@ class VoipPathSafeLogGoldenTest {
         }
     }
 
+    private val lineStanding: (String) -> com.baba.callvault.data.voip.VoipCallApps.Standing = {
+        if (it == "jp.naver.line.android") com.baba.callvault.data.voip.VoipCallApps.Standing.UNGATED else com.baba.callvault.data.voip.VoipCallApps.Standing.NONE
+    }
+
     @Test
     fun `the typed owners line equals the String describe for known apps, with and without a match`() {
         val owners = VoipNormalModePolicy.Owners(
@@ -160,8 +164,8 @@ class VoipPathSafeLogGoldenTest {
             setOf("com.whatsapp") to setOf("com.whatsapp", "com.google.android.apps.tachyon"),
             emptySet<String>() to emptySet(),
         )) {
-            val old = VoipNormalModePolicy.describe(owners, players, recorders)
-            val typed = VoipNormalModePolicy.ownersLine(owners, players, recorders).render()
+            val old = VoipNormalModePolicy.describe(owners, players, recorders, lineStanding)
+            val typed = VoipNormalModePolicy.ownersLine(owners, players, recorders, lineStanding).render()
             // The only differences are the placeholders for a usage and a source the install has no vocabulary for.
             assertTrue(old, old.contains("allowList="))
             assertEquals(old.substringAfter("allowList="), typed.substringAfter("allowList="))

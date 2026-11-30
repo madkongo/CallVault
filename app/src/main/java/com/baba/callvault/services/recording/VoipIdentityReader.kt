@@ -90,6 +90,34 @@ internal object VoipIdentityReader {
         return CallAppIdentity.decide(parsed, { uid -> uidApp(pm, uid) }, excluded)
     }
 
+    /**
+     * The normal-mode judge's one Telecom read (G03-C, design §4.1 R3-3): is there a live Telecom call, and whose. Off the main
+     * thread only. TIMEOUT MEANING: a busy slot, a timeout, an old recorder or a format this build does not know is
+     * [VoipNormalModePolicy.TelecomReading.Unread], which leads to a recording (the unknown never skips a detected call).
+     */
+    fun readTelecom(context: Context, service: IRecorderService?, slot: BoundedName = START_SLOT): VoipNormalModePolicy.TelecomReading {
+        val onMain = isMainThreadForTest?.invoke() ?: (Looper.myLooper() == Looper.getMainLooper())
+        if (onMain) {
+            CallEndLog.record(context, SafeLine.of(VoipLines.IDR_MAIN_THREAD_REFUSED))
+            return VoipNormalModePolicy.TelecomReading.Unread
+        }
+        if (service == null) return VoipNormalModePolicy.TelecomReading.Unread
+        val answer = when (val r = BoundedCall.run(slot, READ_CAP_MS, log = { AppLogger.w(TAG, it.render()) }) {
+            service.voipCallCandidates(IntArray(0), true)
+        }) {
+            is BoundedResult.Done -> r.value
+            else -> null
+        }
+        return telecomReadingOf(CallCandidatesAnswer.parse(answer))
+    }
+
+    /** The reading a parsed answer gives: READ lists the owners of live calls, EMPTY is no call, anything else is unread. */
+    internal fun telecomReadingOf(parsed: CallCandidatesAnswer.Parsed): VoipNormalModePolicy.TelecomReading = when (parsed.telState) {
+        CallCandidatesAnswer.State.READ -> VoipNormalModePolicy.TelecomReading.Live(parsed.telPackages.toSet())
+        CallCandidatesAnswer.State.EMPTY -> VoipNormalModePolicy.TelecomReading.Empty
+        CallCandidatesAnswer.State.UNREAD, CallCandidatesAnswer.State.NOT_READ -> VoipNormalModePolicy.TelecomReading.Unread
+    }
+
     private fun decide(answer: String?, pm: PackageManager, excluded: Set<String>): CallAppIdentity.Verdict =
         CallAppIdentity.decide(CallCandidatesAnswer.parse(answer), { uid -> uidApp(pm, uid) }, excluded)
 

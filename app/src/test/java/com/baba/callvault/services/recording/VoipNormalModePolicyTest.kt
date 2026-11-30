@@ -9,6 +9,9 @@
 package com.baba.callvault.services.recording
 
 import android.media.AudioManager
+import com.baba.callvault.data.voip.VoipCallApps
+import com.baba.callvault.data.voip.VoipCallApps.Standing
+import com.baba.callvault.services.recording.VoipNormalModePolicy.TelecomReading
 import com.baba.callvault.services.recording.VoipNormalModePolicy.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +32,13 @@ class VoipNormalModePolicyTest {
         players: Set<String> = setOf(line),
         recorders: Set<String> = setOf(line),
         heldMs: Long = held,
-    ) = VoipNormalModePolicy.decide(mode, carrier, active, players, recorders, heldMs)
+        standing: (String) -> Standing = lineOnly,
+        telecom: TelecomReading = TelecomReading.NotNeeded,
+    ) = VoipNormalModePolicy.decide(mode, carrier, active, players, recorders, heldMs, standing, telecom)
+
+    private val lineOnly: (String) -> Standing = { if (it == line) Standing.UNGATED else Standing.NONE }
+    private val meet = "com.google.android.apps.tachyon"
+    private val declared: (String) -> Standing = { if (it == meet) Standing.TELECOM_ONLY else Standing.NONE }
 
     @Test
     fun `LINE with a call-voice player and a call-voice recording starts`() {
@@ -82,8 +91,85 @@ class VoipNormalModePolicyTest {
     }
 
     @Test
-    fun `the allow list is just LINE`() {
-        assertEquals(setOf("jp.naver.line.android"), VoipNormalModePolicy.NORMAL_MODE_CALL_APPS)
+    fun `the measured normal-mode apps are just LINE`() {
+        assertEquals(setOf("jp.naver.line.android"), VoipCallApps.MEASURED_NORMAL_MODE_APPS)
+    }
+
+    // ---- G03-C: the proven calling apps (design W2-G03 §4.1), one row per case of the verdict table ----
+
+    @Test
+    fun `a fresh install with LINE starts LINE exactly as 2_5_1 did, whatever LINE declares and Telecom says`() {
+        val standing = { pkg: String -> VoipCallApps.standing(pkg, declaresTelecom = false, userMarked = emptySet()) }
+        assertEquals(Standing.UNGATED, standing(line))
+        for (tel in listOf(TelecomReading.NotNeeded, TelecomReading.Unread, TelecomReading.Empty, TelecomReading.Live(setOf("com.other")))) {
+            assertEquals(tel.toString(), Verdict.START, decide(standing = standing, telecom = tel))
+        }
+    }
+
+    @Test
+    fun `a Telecom-declaring app starts only with a live Telecom call of its own`() {
+        val pair = setOf(meet)
+        assertEquals(Verdict.START, decide(players = pair, recorders = pair, standing = declared, telecom = TelecomReading.Live(setOf(meet))))
+        assertEquals(Verdict.NO_TELECOM_CALL, decide(players = pair, recorders = pair, standing = declared, telecom = TelecomReading.Empty))
+        assertEquals(
+            Verdict.NO_TELECOM_CALL,
+            decide(players = pair, recorders = pair, standing = declared, telecom = TelecomReading.Live(setOf("com.android.phone"))),
+        )
+    }
+
+    @Test
+    fun `an unreadable Telecom leads to a recording, never a skip`() {
+        val pair = setOf(meet)
+        assertEquals(Verdict.START, decide(players = pair, recorders = pair, standing = declared, telecom = TelecomReading.Unread))
+        assertEquals(Verdict.START, decide(players = pair, recorders = pair, standing = declared, telecom = TelecomReading.NotNeeded))
+    }
+
+    @Test
+    fun `an app that is only seen or seeded is no proven calling app and gets nothing in normal mode`() {
+        val seenOnly = { _: String -> VoipCallApps.standing("com.openai.chatgpt", declaresTelecom = false, userMarked = emptySet()) }
+        assertEquals(Standing.NONE, seenOnly(""))
+        assertEquals(
+            Verdict.NOT_ON_ALLOW_LIST,
+            decide(players = setOf("com.openai.chatgpt"), recorders = setOf("com.openai.chatgpt"), standing = seenOnly),
+        )
+        assertTrue(VoipCallApps.isProtected(Standing.NONE, "com.openai.chatgpt", seen = setOf("com.openai.chatgpt"), seeds = emptySet()))
+    }
+
+    @Test
+    fun `a user mark is ungated and a package that declares nothing and is not marked is nothing`() {
+        assertEquals(Standing.UNGATED, VoipCallApps.standing("com.hellotalk", declaresTelecom = false, userMarked = setOf("com.hellotalk")))
+        assertEquals(Standing.NONE, VoipCallApps.standing("com.hellotalk", declaresTelecom = false, userMarked = emptySet()))
+        assertEquals(Standing.TELECOM_ONLY, VoipCallApps.standing("com.hellotalk", declaresTelecom = true, userMarked = emptySet()))
+    }
+
+    @Test
+    fun `a split pair is nothing to start whatever the standings are`() {
+        assertEquals(Verdict.NOT_ON_ALLOW_LIST, decide(players = setOf(line), recorders = setOf(meet), standing = { Standing.UNGATED }))
+    }
+
+    @Test
+    fun `Telecom is read only when a proven owner needs it`() {
+        val pair = setOf(meet)
+        assertTrue(VoipNormalModePolicy.needsTelecomRead(pair, declared))
+        assertFalse(VoipNormalModePolicy.needsTelecomRead(setOf(line), lineOnly))
+        assertFalse(VoipNormalModePolicy.needsTelecomRead(setOf(line, meet), { if (it == line) Standing.UNGATED else Standing.TELECOM_ONLY }))
+        assertFalse(VoipNormalModePolicy.needsTelecomRead(setOf("com.x"), lineOnly))
+        assertFalse(VoipNormalModePolicy.needsTelecomRead(emptySet(), declared))
+    }
+
+    @Test
+    fun `a declared app with no Telecom call is judged again for the fast tries only, then final`() {
+        val tries = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES
+        assertEquals(VoipNormalModePolicy.JudgeNext.RETRY_LATER, VoipNormalModePolicy.afterJudge(null, Verdict.NO_TELECOM_CALL, true, 1))
+        assertEquals(VoipNormalModePolicy.JudgeNext.FINAL, VoipNormalModePolicy.afterJudge(null, Verdict.NO_TELECOM_CALL, true, tries))
+    }
+
+    @Test
+    fun `the voice key holds the counts only and a descriptive lookup runs only off a live pair`() {
+        assertEquals(VoipNormalModePolicy.voiceKey(1, 1), VoipNormalModePolicy.voiceKey(1, 1))
+        assertTrue(VoipNormalModePolicy.lookUpOnKeyChange(callActive = true, bothLive = true))
+        assertTrue(VoipNormalModePolicy.lookUpOnKeyChange(callActive = false, bothLive = false))
+        assertFalse(VoipNormalModePolicy.lookUpOnKeyChange(callActive = false, bothLive = true))
     }
 
     @Test

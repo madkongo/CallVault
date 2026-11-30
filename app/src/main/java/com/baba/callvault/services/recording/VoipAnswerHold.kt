@@ -39,16 +39,47 @@ object VoipAnswerHold {
 
     /**
      * Whether "Start when they answer" holds this call's encode: the setting is on, the calling app is known (its
-     * notification is what is read), and the call was recognised by its audio mode.
+     * notification is what is read), and either the call was recognised by its audio mode or its package has a PROVEN
+     * answer signal ([answerSignalProven], [com.baba.callvault.data.voip.VoipAnswerSignal]).
      *
-     * Never a normal-mode call (LINE in MODE_NORMAL, BabApps item 108; review C31 rework). LINE's call notice is
-     * unproven (Q33): an ongoing notice with `showChronometer=false`, which NotificationCompat writes on every
-     * notification, reads RINGING, so the hold would drop the call's audio until an answer that never shows and
-     * then delete the call as unanswered. No ring is heard for such a call either, so nothing else could release
-     * it. Recording an unanswered LINE call's ringback is the price; losing an answered call is not acceptable.
+     * A normal-mode call (LINE in MODE_NORMAL, BabApps item 108; review C31 rework) is held only with that proof (G03-C, design
+     * §4.4, #178). Without it LINE's call notice is an unknown shape: an ongoing notice with `showChronometer=false`, which
+     * NotificationCompat writes on every notification, reads RINGING, so a hold would drop the call's audio until an answer
+     * that never shows. A hold on an unproven signal can lose an answered call; recording the ring loses nothing. So an
+     * unproven normal-mode call is recorded from the ring, and [learnsAnswerSignal] watches it for the proof.
      */
-    fun applies(recordFromAnswer: Boolean, callPackage: String?, viaNormalMode: Boolean): Boolean =
-        recordFromAnswer && callPackage != null && !viaNormalMode
+    fun applies(recordFromAnswer: Boolean, callPackage: String?, viaNormalMode: Boolean, answerSignalProven: Boolean = false): Boolean =
+        recordFromAnswer && callPackage != null && (!viaNormalMode || answerSignalProven)
+
+    enum class Plan { HOLD, LEARN, NONE }
+
+    /**
+     * What the coordinator does with the answer for a call that just started (G03-C, #178): the one place that reads the package's
+     * proof ([com.baba.callvault.data.voip.VoipAnswerSignal.proven]) and turns it into [applies] / [learnsAnswerSignal], so the
+     * hold choice is a behaviour a test can drive and not a call site to read.
+     */
+    fun plan(context: android.content.Context, recordFromAnswer: Boolean, callPackage: String?, viaNormalMode: Boolean): Plan {
+        val proven = callPackage != null && com.baba.callvault.data.voip.VoipAnswerSignal.proven(context, callPackage)
+        return when {
+            applies(recordFromAnswer, callPackage, viaNormalMode, proven) -> Plan.HOLD
+            learnsAnswerSignal(recordFromAnswer, callPackage, viaNormalMode, proven) -> Plan.LEARN
+            else -> Plan.NONE
+        }
+    }
+
+    /**
+     * Whether an unheld normal-mode call is polled for learning only: the setting is on, the app is known, the call came from the
+     * audio pair, and its package has no proof yet. The poll never holds, releases or announces anything.
+     */
+    fun learnsAnswerSignal(recordFromAnswer: Boolean, callPackage: String?, viaNormalMode: Boolean, answerSignalProven: Boolean): Boolean =
+        recordFromAnswer && callPackage != null && viaNormalMode && !answerSignalProven
+
+    /**
+     * Whether a learning poll proves the answer signal: the host read RINGING earlier in this call and now reads ANSWERED. An
+     * answer with no ring before it proves nothing (the call may simply have been answered before the first poll, or be an
+     * outgoing one), and nor does RINGING alone.
+     */
+    fun provesAnswerSignal(answered: Int?, seenRinging: Boolean): Boolean = seenRinging && answered == RecorderServiceImpl.VOIP_ANSWERED
 
     /**
      * Whether a call that ends while its encode is still held is thrown away as unanswered. Only a mode-path call:

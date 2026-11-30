@@ -105,6 +105,8 @@ class AppPreferences(context: Context) {
             "summary_confirm_requirements", "summary_language",
             // App (VoIP) calls policy
             "voip_recording_enabled", "voip_auto_start", "voip_excluded_packages",
+            // G03-C: the apps the user marked "Treat as a calling app" (a user choice, exported like the exclusion set).
+            "voip_user_call_apps",
             // Updates
             "update_check_enabled",
         )
@@ -447,6 +449,7 @@ class AppPreferences(context: Context) {
         FOREIGN_AUDIO_COUNT_AT("foreign_audio_count_at"),
         NOMEDIA_CREATED_BY_US("nomedia_created_by_us"),
         VOIP_EXCLUDED_PACKAGES("voip_excluded_packages"),
+        VOIP_USER_CALL_APPS("voip_user_call_apps"),
         VOIP_APPLY_IGNORED_CONTACTS("voip_apply_ignored_contacts"),
         MIN_DURATION_SECONDS("min_duration_seconds"),
         STORAGE_CAP_BYTES("storage_cap_bytes"),
@@ -1617,6 +1620,10 @@ class AppPreferences(context: Context) {
      * both the safe default and the behaviour before the setting existed.
      */
     fun getVoipExcludedPackages() = getStringSet(Key.VOIP_EXCLUDED_PACKAGES)
+
+    /** G03-C: the packages the user marked "Treat as a calling app" (they may start a normal-mode recording or prompt). */
+    fun getVoipUserCallApps() = getStringSet(Key.VOIP_USER_CALL_APPS)
+    fun setVoipUserCallApps(packages: Set<String>) = setStringSet(Key.VOIP_USER_CALL_APPS, packages)
 
     /** Whether the ignored-contacts lists also apply to app calls, by the caller's name or number (#51). */
     fun isVoipApplyIgnoredContactsEnabled() =
