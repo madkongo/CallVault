@@ -20,6 +20,7 @@ import com.baba.callvault.integrations.adb.LoopbackBorrowPolicy
 import com.baba.callvault.integrations.adb.PairingLoss
 import com.baba.callvault.integrations.adb.UsbDebuggingState
 import com.baba.callvault.integrations.adb.WifiState
+import com.baba.callvault.onboarding.SetupItemsOff
 import com.baba.callvault.system.health.MicPrivacy
 
 /**
@@ -83,6 +84,12 @@ enum class ReadinessNotice {
      */
     MIC_OFF,
 
+    /**
+     * The recorder is up but the Phone permission was taken away after setup, so CallVault cannot see phone calls (design W3-G08 §2.2, N2-020).
+     * Only while the recorder is ready and recording is active, and with phone-call recording on: a ready-variant, never a down cause.
+     */
+    PHONE_PERMISSION_OFF,
+
     /** Recovery keeps failing for a reason these switches do not explain. */
     STUCK,
 
@@ -115,12 +122,15 @@ enum class ReadinessNotice {
             autoBlocked: Boolean = false,
             micOff: Boolean = false,
             adbdStopped: Boolean = false,
+            phonePermissionOff: Boolean,
         ): ReadinessNotice = when {
             // Only a PROVEN "off" pauses off-Wi-Fi recording in the text. On a build that redacts the
             // setting (Android 17), an unreadable state used to read as off and told every off-Wi-Fi
             // user their recording was paused when it was not.
             // The recorder is fine but the phone's own switch silences every call; said first because it is the one thing to fix.
             ready && micOff -> MIC_OFF
+            // The recorder is fine but the Phone permission was taken away after setup: phone calls cannot be seen (G08-A1, N2-020).
+            ready && phonePermissionOff -> PHONE_PERMISSION_OFF
             ready && offlineRecordingOn && usbDebugging.isOff -> READY_OFFLINE_PAUSED
             ready -> READY
             // The deepest cause, and proven: nothing written to the switches holds, so no other notice's advice can work.
@@ -159,6 +169,7 @@ enum class ReadinessNotice {
         fun ofShizuku(
             ready: Boolean,
             micOff: Boolean,
+            phonePermissionOff: Boolean,
             autoBlocked: Boolean,
             status: com.baba.callvault.server.ShizukuStatus?,
             counts: com.baba.callvault.server.ShizukuRecorderHealth.Counts,
@@ -167,6 +178,7 @@ enum class ReadinessNotice {
             probeStoodDown: Boolean = false,
         ): ReadinessNotice = when {
             ready && micOff -> MIC_OFF
+            ready && phonePermissionOff -> PHONE_PERMISSION_OFF
             // The probe retired the host 3 times this boot (G05-D §16.1): "ready" by ping, but this phone keeps stopping it. Above READY.
             ready && probeStoodDown -> SHIZUKU_KILLED
             ready -> READY
@@ -205,10 +217,14 @@ object ReadinessNoticeText {
         val stuck = DaemonKeepAliveService.isRecoveryStuck(shizukuMode = !standalone)
         // The cached reading (no I/O: this runs on the main thread); refreshed by the keep-alive tick, Home and each call start.
         val micOff = MicPrivacy.isBlocked()
+        // The one reader of the lost-permission fact (G08-A1): only a proven denial, while recording is ACTIVE; unknown reads as not off.
+        // Only the ready notices use it, so a recorder that is down keeps its own cause (design §2.2, L3).
+        val phonePermissionOff = ready && SetupItemsOff.required(context) == true
         if (!standalone) {
             return ReadinessNotice.ofShizuku(
                 ready = ready,
                 micOff = micOff,
+                phonePermissionOff = phonePermissionOff,
                 autoBlocked = AutoBlocker.cachedVerdict().blocking,
                 status = com.baba.callvault.server.ShizukuStatusCache.fresh(android.os.SystemClock.elapsedRealtime()),
                 counts = com.baba.callvault.server.ShizukuRecorderHealth.counts(),
@@ -233,6 +249,7 @@ object ReadinessNoticeText {
             autoBlocked = AutoBlocker.cachedVerdict().blocking,
             micOff = micOff,
             adbdStopped = runCatching { AdbShell.adbdState() == com.baba.callvault.integrations.adb.AdbdState.STOPPED }.getOrDefault(false),
+            phonePermissionOff = phonePermissionOff,
         )
     }
 
@@ -265,6 +282,8 @@ object ReadinessNoticeText {
     @StringRes
     fun title(notice: ReadinessNotice): Int = when (notice) {
         ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED -> R.string.notif_readiness_ready_title
+        // True whether or not app calls record, and the one title every surface uses (G08-A1 design §2.2).
+        ReadinessNotice.PHONE_PERMISSION_OFF -> R.string.notif_readiness_phone_off_title
         ReadinessNotice.STARTING -> R.string.notif_readiness_starting_title
         ReadinessNotice.NO_DEBUGGING,
         ReadinessNotice.NEEDS_WIFI,
@@ -300,6 +319,7 @@ object ReadinessNoticeText {
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> R.string.notif_readiness_wifi_allow_text
         ReadinessNotice.AUTO_BLOCKER -> R.string.notif_autoblocker_text
         ReadinessNotice.MIC_OFF -> R.string.notif_readiness_mic_off_text
+        ReadinessNotice.PHONE_PERMISSION_OFF -> R.string.notif_readiness_phone_off_text
         ReadinessNotice.STUCK -> R.string.notif_readiness_stuck_text
         // Texts verbatim from design W3-G07 §3.2; no maker list: the words follow what was measured on this phone.
         ReadinessNotice.SHIZUKU_NOT_RUNNING -> R.string.notif_health_recorder_text_shizuku

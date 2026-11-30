@@ -49,6 +49,7 @@ import com.baba.callvault.data.health.SetupHealthDeriver
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.services.recording.DaemonKeepAliveService
+import com.baba.callvault.onboarding.SetupItemsOff
 import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.services.recording.ReadinessNoticeText
@@ -176,6 +177,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         AUTO_BLOCKER_MAYBE(R.string.notif_autoblocker_maybe_title, R.string.notif_autoblocker_maybe_text),
         /** The quick-settings Microphone access toggle is off: the microphone is switched off for apps (BabApps #409). */
         MIC_OFF(R.string.home_status_mic_off_title, R.string.home_status_mic_off_suggestion),
+        /**
+         * The Phone permission was taken away after setup, with phone-call recording on and recording ACTIVE (N2-020, G08-A1): CallVault cannot see
+         * phone calls. Red. The words are the notification's own ([ReadinessNoticeText]), so 4720 and this card say one sentence.
+         */
+        PHONE_PERMISSION_OFF(
+            ReadinessNoticeText.title(ReadinessNotice.PHONE_PERMISSION_OFF),
+            ReadinessNoticeText.text(ReadinessNotice.PHONE_PERMISSION_OFF),
+        ),
         /**
          * Android refused to start the recording service for a call (review N26): the phone is not exempt from battery
          * optimisation and nothing else lets the app start it from the background. Tapping asks for the exemption.
@@ -1317,6 +1326,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             battery = ::batteryExemptionStatus,
             recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck(shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku) },
             micOff = { if (MicPrivacy.isBlocked()) HomeStatus.MIC_OFF else null },
+            // Same reader as 4720 (G08-A1): a proven lost Phone permission while recording is ACTIVE; unknown shows nothing.
+            phoneOff = { if (SetupItemsOff.required(appContext) == true) HomeStatus.PHONE_PERMISSION_OFF else null },
         )
     }
 
@@ -1682,8 +1693,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             battery: () -> HomeStatus?,
             recoveryStuck: () -> Boolean,
             micOff: () -> HomeStatus? = { null },
+            phoneOff: () -> HomeStatus? = { null },
         ): HomeStatus =
-            recorderDown() ?: micOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
+            recorderDown() ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
 
         /**
          * The card for a live recording (UI-1), or null when none is running and the normal checks decide. Only while the
@@ -1723,7 +1735,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // Before the R1 alert an idle relaunch must not flash red; after it, never Ready under "Calls are not being recorded".
             ReadinessNotice.STARTING -> if (recorderDownAlerted) HomeStatus.RECORDER_DOWN else null
             // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
-            ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF -> null
+            ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF,
+            ReadinessNotice.PHONE_PERMISSION_OFF -> null
         }
 
         /**

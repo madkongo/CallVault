@@ -19,7 +19,7 @@ class HomeStatusNeedsWifiTest {
     ) = ReadinessNotice.of(
         ready = false, recoveryStuck = false, usbDebugging = usb, wirelessDebuggingOn = false, wifi = wifi,
         loopbackArmed = loopbackArmed, hasGrant = true, wirelessDebuggingOffByUser = false, enforced = false,
-        offlineRecordingOn = offlineOn,
+        offlineRecordingOn = offlineOn, phonePermissionOff = false,
     )
 
     @Test

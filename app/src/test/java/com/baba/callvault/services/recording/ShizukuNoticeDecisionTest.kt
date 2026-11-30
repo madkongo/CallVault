@@ -56,10 +56,11 @@ class ShizukuNoticeDecisionTest {
         counts: ShizukuRecorderHealth.Counts = none,
         ready: Boolean = false,
         micOff: Boolean = false,
+        phoneOff: Boolean = false,
         autoBlocked: Boolean = false,
         shizukuDied: Boolean = false,
         stuck: Boolean = false,
-    ) = ReadinessNotice.ofShizuku(ready, micOff, autoBlocked, status, counts, shizukuDied, stuck)
+    ) = ReadinessNotice.ofShizuku(ready, micOff, phoneOff, autoBlocked, status, counts, shizukuDied, stuck)
 
     @Before
     fun setUp() = clean()

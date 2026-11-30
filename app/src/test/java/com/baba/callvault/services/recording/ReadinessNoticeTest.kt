@@ -37,12 +37,14 @@ class ReadinessNoticeTest {
         noService: Boolean = false,
         autoBlocked: Boolean = false,
         micOff: Boolean = false,
+        phoneOff: Boolean = false,
     ) = ReadinessNotice.of(
         ready, stuck,
         // The tests were written when this was a boolean. `true` is a proven ON and `false` a proven OFF,
         // which is exactly what those cases meant; the unreadable third state gets its own tests below.
         if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
         wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService, autoBlocked, micOff,
+        phonePermissionOff = phoneOff,
     )
 
     private fun ofUnknownUsb(
@@ -55,6 +57,7 @@ class ReadinessNoticeTest {
         offlineOn: Boolean = false,
     ) = ReadinessNotice.of(
         ready, false, UsbDebuggingState.UNKNOWN, wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, false, offlineOn,
+        phonePermissionOff = false,
     )
 
     @Test
@@ -309,7 +312,7 @@ class ReadinessNoticeTest {
         fun n(adbdStopped: Boolean, usbOn: Boolean = true, armed: Boolean = true) = ReadinessNotice.of(
             ready = false, recoveryStuck = false, usbDebugging = if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
             wirelessDebuggingOn = false, wifi = WifiState.NOT_CONNECTED, loopbackArmed = armed, hasGrant = true,
-            wirelessDebuggingOffByUser = false, enforced = false, offlineRecordingOn = true, adbdStopped = adbdStopped,
+            wirelessDebuggingOffByUser = false, enforced = false, offlineRecordingOn = true, adbdStopped = adbdStopped, phonePermissionOff = false,
         )
         assertEquals(ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED, n(adbdStopped = true))
         assertEquals("adbd running keeps the old answer", ReadinessNotice.STARTING, n(adbdStopped = false))
