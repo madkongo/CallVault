@@ -103,9 +103,9 @@ object DriveTempCopy {
             else -> Outcome.NotReady(Failure.COULD_NOT_READ)
         }
         if (outcome !is Outcome.Ready) {
-            dest.delete()
+            discard(context, dest)
             // The folder the free-space check made, when nothing else is in it.
-            runCatching { dest.parentFile?.takeIf { it.listFiles()?.isEmpty() == true }?.delete() }
+            dropIfEmpty(dest.parentFile)
         }
         return outcome
     }
@@ -134,7 +134,7 @@ object DriveTempCopy {
     fun fetch(context: Context, driveUri: Uri, dest: File, open: () -> InputStream? = { context.contentResolver.openInputStream(driveUri) }): Boolean {
         open()?.use { input -> dest.outputStream().use { output -> input.copyTo(output) } } ?: return false
         if (dest.length() <= 0L) {
-            dest.delete()
+            discard(context, dest)
             return false
         }
         return true
@@ -143,10 +143,8 @@ object DriveTempCopy {
     /** Removes one run's copy and its folder when that is now empty. Never throws; a copy that stays is told. */
     fun delete(context: Context, name: String, tokenId: Long) {
         val file = fileFor(context, name, tokenId)
-        // deleteIfExists: no file is fine, a file that cannot be removed throws (File.delete() cannot tell the two apart).
-        val removed = runCatching { java.nio.file.Files.deleteIfExists(file.toPath()); true }.getOrDefault(false)
-        if (!removed) tellNotRemoved(context)
-        runCatching { file.parentFile?.takeIf { it.listFiles()?.isEmpty() == true }?.delete() }
+        discard(context, file)
+        dropIfEmpty(file.parentFile)
     }
 
     /** Removes every copy of [names] (a deleted recording's whole folder). Returns how many folders went. */
@@ -166,12 +164,27 @@ object DriveTempCopy {
         for (dir in root(context).listFiles().orEmpty()) {
             for (file in dir.listFiles().orEmpty()) {
                 if (file.name.toLongOrNull() in liveTokenIds) continue
-                if (runCatching { file.delete() }.getOrDefault(false)) removed++ else tellNotRemoved(context)
+                if (discard(context, file)) removed++
             }
-            runCatching { if (dir.listFiles()?.isEmpty() == true) dir.delete() }
+            dropIfEmpty(dir)
         }
         if (removed > 0) AppLogger.i(TAG, "Pruned $removed downloaded Drive cop${if (removed == 1) "y" else "ies"}")
         return removed
+    }
+
+    /**
+     * Removes [file]: true when a file went, false when none was there or it could not be removed (the second is told). Files.deleteIfExists
+     * and not File.delete(), which cannot tell "was not there" from "could not be removed".
+     */
+    private fun discard(context: Context, file: File): Boolean =
+        runCatching { java.nio.file.Files.deleteIfExists(file.toPath()) }
+            .onFailure { tellNotRemoved(context) }
+            .getOrDefault(false)
+
+    /** Removes [dir] when nothing is in it. A folder that stays is only an empty folder: the next prune takes it. */
+    private fun dropIfEmpty(dir: File?) {
+        if (dir == null) return
+        runCatching { if (dir.listFiles()?.isEmpty() == true) java.nio.file.Files.deleteIfExists(dir.toPath()) }
     }
 
     private fun tellNotRemoved(context: Context) {

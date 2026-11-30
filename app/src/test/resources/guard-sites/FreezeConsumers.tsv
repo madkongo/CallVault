@@ -18,12 +18,6 @@ data/recordings/AudioImport.kt	SafHelper.deleteDocument	import	removes the stagi
 data/recordings/CatalogSeedWorker.kt	DriveCopyClient	<none>	reads the Drive listing to learn what is there; copies and deletes nothing
 data/recordings/CatalogSeedWorker.kt	DriveCopyClient	doWork	reads the Drive listing to learn what is there; copies and deletes nothing
 data/recordings/DrivePresenceWorker.kt	DriveCopyClient	doWork	reads the Drive listing to learn what is there; copies and deletes nothing
-data/recordings/DriveTempCopy.kt	File.delete	download	our own log, key, journal, download or cache file; no recording
-data/recordings/DriveTempCopy.kt	File.delete	download	our own log, key, journal, download or cache file; no recording
-data/recordings/DriveTempCopy.kt	File.delete	fetch	our own log, key, journal, download or cache file; no recording
-data/recordings/DriveTempCopy.kt	File.delete	delete	our own log, key, journal, download or cache file; no recording
-data/recordings/DriveTempCopy.kt	File.delete	pruneAll	our own log, key, journal, download or cache file; no recording
-data/recordings/DriveTempCopy.kt	File.delete	pruneAll	our own log, key, journal, download or cache file; no recording
 data/recordings/OwnPublishLedger.kt	File.delete	remove	our own ledger file; no recording
 data/recordings/RecordingCatalog.kt	SafHelper.deleteDocument	markDrive	removes a catalog entry's own stale document; not a recording
 data/recordings/RecordingSidecars.kt	File.delete	deleteFor	the sidecar of a call the user deleted or renamed; local, not distribution
