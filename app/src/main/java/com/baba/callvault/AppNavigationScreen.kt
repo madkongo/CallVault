@@ -239,7 +239,9 @@ fun AppNavigationScreen(
             AppScreen.Permissions -> SetupScreenWithReportLink("Permissions") {
                 PermissionsScreen(
                     status              = onboardingStatus,
-                    onPermissionGranted = { appNavViewModel.refresh() }
+                    onPermissionGranted = { appNavViewModel.refresh() },
+                    // Opened from Home, the repair form can be left (back, or Done); put there by the router (the pairing is lost), it cannot.
+                    onLeaveRepair       = if (manualScreen == AppScreen.Permissions) ({ appNavViewModel.navigateBack() }) else null,
                 )
             }
 
@@ -343,6 +345,7 @@ fun AppNavigationScreen(
                         section = section,
                         isCoveredBySettings = settingsOpen,
                         onSelectSection = goToSection,
+                        onOpenRepairForm = { appNavViewModel.navigateTo(AppScreen.Permissions) },
                         onOpenSettings = {
                             settingsScope = SettingsGroups.scopeFor(section)
                             settingsOpen = true
@@ -379,9 +382,9 @@ fun AppNavigationScreen(
  *
  * The logic is intentionally linear:
  *  1. Disclaimer first — the user must accept before anything else is shown.
- *  2. Permissions next — every required permission must be granted.
+ *  2. Permissions next — every permission granted (first setup), or the transport paired (after setup: the repair form).
  *  3. Wizard next — the one-time setup wizard must be completed.
- *  4. Home last — the default landing screen once everything is set up.
+ *  4. Home last — the default landing screen. After setup a revoked permission never locks the user out of it (N2-075).
  *
  * Settings is intentionally NOT produced here; it is reached only via manual navigation
  * (see [AppNavigationViewModel.navigateTo]).
@@ -393,11 +396,11 @@ fun AppNavigationScreen(
  * @param status The latest snapshot emitted by [AppNavigationViewModel.onboardingStatus].
  * @return The [AppScreen] that matches the user's current setup progress.
  */
-private fun resolveScreen(status: OnboardingStatus.Status): AppScreen {
-    return when {
-        !status.disclaimerAccepted -> AppScreen.Disclaimer
-        !status.isComplete()       -> AppScreen.Permissions
-        !status.wizardCompleted    -> AppScreen.Wizard
-        else                       -> AppScreen.Home
+internal fun resolveScreen(status: OnboardingStatus.Status): AppScreen {
+    return when (status.route()) {
+        OnboardingStatus.Route.DISCLAIMER -> AppScreen.Disclaimer
+        OnboardingStatus.Route.PERMISSIONS -> AppScreen.Permissions
+        OnboardingStatus.Route.WIZARD -> AppScreen.Wizard
+        OnboardingStatus.Route.HOME -> AppScreen.Home
     }
 }

@@ -153,4 +153,13 @@ class SetupItemsOffTest {
     }
 
     @Test fun `a throwing setup flag read gives no reading`() = assertNull(SetupItemsOff.read(context, Throwing(null, failEverything = true)))
+
+    // G08-B: the proven-granted optional items, which the Home card needs to clear a dismissal (design W3-G08 §3.3, T12).
+    @Test fun `granted optional items are listed as granted, unreadable and unasked ones are in neither list`() {
+        assertEquals(setOf(SetupItem.CALL_LOG, SetupItem.CONTACTS), judge()?.optionalGranted)
+        assertEquals(setOf(SetupItem.CONTACTS), judge(callLog = null)?.optionalGranted)
+        assertEquals(setOf(SetupItem.CONTACTS), judge(calls = false)?.optionalGranted)
+        assertEquals(emptySet<SetupItem>(), judge(callLog = false, contacts = false)?.optionalGranted)
+        assertEquals(emptySet<SetupItem>(), judge(setupDone = false)?.optionalGranted)
+    }
 }

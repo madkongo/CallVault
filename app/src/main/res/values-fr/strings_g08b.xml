@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">L’autorisation Journal d’appels est désactivée : CallVault ne voit pas les numéros et ne repère pas les appels manqués.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">L’autorisation Journal d’appels est désactivée : CallVault ne voit pas les numéros et ne repère pas les appels manqués. Vos règles par numéro ne sont pas appliquées, ces appels sont donc enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">L’autorisation Contacts est désactivée : les appels affichent des numéros au lieu des noms.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">L’autorisation Contacts est désactivée : les appels affichent des numéros au lieu des noms. Les contacts que vous avez choisi d’ignorer sont enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">Autoriser</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">Ne plus demander</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">De nouveau nécessaires</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">CallVault a été configuré avec ces autorisations et certaines sont désactivées. Vos enregistrements sont conservés.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">Terminé</string>
+</resources>

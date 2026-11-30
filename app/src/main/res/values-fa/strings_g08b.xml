@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">مجوز «تاریخچه تماس» خاموش است، بنابراین CallVault شماره‌ها را نمی‌بیند و تماس‌های بی‌پاسخ را تشخیص نمی‌دهد.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">مجوز «تاریخچه تماس» خاموش است، بنابراین CallVault شماره‌ها را نمی‌بیند و تماس‌های بی‌پاسخ را تشخیص نمی‌دهد. قوانین شما بر اساس شماره اعمال نمی‌شوند، پس آن تماس‌ها ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">مجوز «مخاطبین» خاموش است، بنابراین تماس‌ها به‌جای نام، شماره را نشان می‌دهند.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">مجوز «مخاطبین» خاموش است، بنابراین تماس‌ها به‌جای نام، شماره را نشان می‌دهند. مخاطبانی که انتخاب کرده بودید نادیده گرفته شوند، ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">اجازه</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">دیگر نپرس</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">دوباره لازم است</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">CallVault با این مجوزها راه‌اندازی شد و برخی اکنون خاموش‌اند. ضبط‌های شما نگه داشته می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">انجام شد</string>
+</resources>

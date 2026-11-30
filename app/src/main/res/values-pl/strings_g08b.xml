@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G08-B (rf/g08-b) strings, in a group-owned file: the optional-permission Home card and the repair form. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log">Uprawnienie Rejestr połączeń jest wyłączone, więc CallVault nie widzi numerów ani nie wykrywa nieodebranych połączeń.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_call_log_rules">Uprawnienie Rejestr połączeń jest wyłączone, więc CallVault nie widzi numerów ani nie wykrywa nieodebranych połączeń. Twoje reguły według numeru nie są stosowane, więc te rozmowy są nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts">Uprawnienie Kontakty jest wyłączone, więc rozmowy pokazują numery zamiast nazw.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_contacts_skip">Uprawnienie Kontakty jest wyłączone, więc rozmowy pokazują numery zamiast nazw. Kontakty, które chcesz pomijać, są nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_allow">Zezwól</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="optional_card_dont_ask">Nie pytaj ponownie</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_title">Znowu potrzebne</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_line">CallVault skonfigurowano z tymi uprawnieniami i niektóre są teraz wyłączone. Twoje nagrania są zachowane.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g08-b), needs a native-speaker check -->
+    <string name="permissions_repair_done">Gotowe</string>
+</resources>

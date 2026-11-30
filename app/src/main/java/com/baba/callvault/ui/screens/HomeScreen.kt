@@ -340,6 +340,8 @@ fun HomeScreen(
     section: HomeSection,
     onSelectSection: (HomeSection) -> Unit,
     onOpenSettings: () -> Unit,
+    /** Opens the repair form: the list of what is off, with Required or Optional on each (G08-B). */
+    onOpenRepairForm: () -> Unit = {},
     /** The Settings page is open over Home: dialogs that are not urgent wait until it closes. */
     isCoveredBySettings: Boolean = false,
     openRecording: String? = null,
@@ -1316,7 +1318,7 @@ fun HomeScreen(
                                         withContext(kotlinx.coroutines.Dispatchers.IO) {
                                             runCatching { com.baba.callvault.system.battery.BatteryAllowList.markUserAsked(context) }
                                         }
-                                        runCatching { context.startActivity(ForegroundStartGuard.bestBatteryIntent(context)) }
+                                        runCatching { context.startActivity(batteryAllowIntent(context)) }
                                             .onFailure {
                                                 runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) }
                                             }
@@ -1327,10 +1329,8 @@ fun HomeScreen(
                             HomeViewModel.HomeStatus.MIC_OFF -> {
                                 { com.baba.callvault.system.health.MicPrivacy.openPrivacySettings(context) }
                             }
-                            // The permission is turned back on in CallVault's own App info page; the repair form that lists it arrives with G08-B (N2-020).
-                            HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> {
-                                { runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) } }
-                            }
+                            // The permission is asked for again in the repair form, which lists what is off and marks Required or Optional (N2-020, N2-132).
+                            HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> onOpenRepairForm
                             // The recording folder is chosen in Settings (review C98).
                             HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> onOpenSettings
                             // G07-B §3.3: each card opens where its fix is; the mode lives in Settings.
@@ -1341,6 +1341,12 @@ fun HomeScreen(
                         },
                         onSetRecordingState = { viewModel.setRecordingState(it) },
                     )
+                    }
+                    // G08-B: an optional permission taken away after setup, amber, only while the status card above is not red (design W3-G08 §3.2).
+                    if (heroTone(uiState.status) != CvTone.Error) {
+                        uiState.optionalCards.forEach { card ->
+                            OptionalPermissionCard(card, onAllow = onOpenRepairForm, onDontAskAgain = { viewModel.dismissOptionalCard(card.item) })
+                        }
                     }
                     if (uiState.waitingCalls > 0) {
                         WaitingCallsCard(uiState.waitingCalls, uiState.waitingBytes, onOpenSettings)
@@ -3010,6 +3016,49 @@ private fun SupportPill(onClick: () -> Unit) {
     }
 }
 
+/** The hero card's tone for a status. Top level so that the optional-permission cards (amber) can stay out of the way of a red card (design W3-G08 §3.2). */
+internal fun heroTone(status: HomeViewModel.HomeStatus): CvTone {
+    return when (status) {
+        HomeViewModel.HomeStatus.READY -> CvTone.Success
+        HomeViewModel.HomeStatus.NOT_PAIRED -> CvTone.Warning
+        HomeViewModel.HomeStatus.NO_FOLDER -> CvTone.Error
+        // Error: calls are kept inside CallVault, and lost if the app is uninstalled before a folder is chosen.
+        HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> CvTone.Error
+        HomeViewModel.HomeStatus.DEV_OPTIONS_OFF -> CvTone.Error
+        HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> CvTone.Warning
+        // Error: with the pairing gone the recorder cannot be restarted, so the next call can be missed.
+        HomeViewModel.HomeStatus.PAIRING_LOST -> CvTone.Error
+        // Error, not Warning: the recorder is down and the next call will be missed.
+        HomeViewModel.HomeStatus.RECOVERY_STUCK -> CvTone.Error
+        // Error: the recorder is down and cannot start without Wi-Fi, so the next call would be missed.
+        HomeViewModel.HomeStatus.NEEDS_WIFI -> CvTone.Error
+        // Error: the recorder is down and nothing can restart it until the switch is back on.
+        HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> CvTone.Error
+        // Error: the recorder is down and Samsung Auto Blocker undoes every attempt to restart it.
+        HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> CvTone.Error
+        // Error: the next call will not be recorded until the exemption is granted.
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> CvTone.Error
+        // Error: while the toggle is off both sides of every call are silenced.
+        HomeViewModel.HomeStatus.MIC_OFF -> CvTone.Error
+        // Error: CallVault cannot see phone calls until the permission is back (N2-020).
+        HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> CvTone.Error
+        // Warning: nothing has failed yet; the next call may not be recorded.
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> CvTone.Warning
+        // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
+        // reboot — this is the state a Shizuku user will meet most often and must not read as cosmetic.
+        HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> CvTone.Error
+        // Error: the recorder is down and the next call will be missed (G07-B §3.3).
+        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.NO_DEBUGGING, HomeViewModel.HomeStatus.SHIZUKU_NO_BIND,
+        HomeViewModel.HomeStatus.SHIZUKU_KILLED, HomeViewModel.HomeStatus.RECORDER_DOWN -> CvTone.Error
+        // The user's own choice, not a problem — a calm, neutral pill.
+        HomeViewModel.HomeStatus.STOPPED -> CvTone.Neutral
+        // Warming up — in progress, neutral while it settles.
+        HomeViewModel.HomeStatus.STARTING -> CvTone.Neutral
+        // A call is being recorded: calm, in progress.
+        HomeViewModel.HomeStatus.RECORDING, HomeViewModel.HomeStatus.RECORDING_PAUSED -> CvTone.Neutral
+    }
+}
+
 /**
  * The flagship hero status banner. READY uses a confident teal-tinted surface with a check;
  * problem states use a warm warning/coral tint with a warning glyph, making the call to action
@@ -3049,45 +3098,7 @@ private fun HeroStatusCard(
         showsProblem -> Icons.Filled.WarningAmber
         else -> Icons.Filled.CheckCircle
     }
-    val tone = when (status) {
-        HomeViewModel.HomeStatus.READY -> CvTone.Success
-        HomeViewModel.HomeStatus.NOT_PAIRED -> CvTone.Warning
-        HomeViewModel.HomeStatus.NO_FOLDER -> CvTone.Error
-        // Error: calls are kept inside CallVault, and lost if the app is uninstalled before a folder is chosen.
-        HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> CvTone.Error
-        HomeViewModel.HomeStatus.DEV_OPTIONS_OFF -> CvTone.Error
-        HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> CvTone.Warning
-        // Error: with the pairing gone the recorder cannot be restarted, so the next call can be missed.
-        HomeViewModel.HomeStatus.PAIRING_LOST -> CvTone.Error
-        // Error, not Warning: the recorder is down and the next call will be missed.
-        HomeViewModel.HomeStatus.RECOVERY_STUCK -> CvTone.Error
-        // Error: the recorder is down and cannot start without Wi-Fi, so the next call would be missed.
-        HomeViewModel.HomeStatus.NEEDS_WIFI -> CvTone.Error
-        // Error: the recorder is down and nothing can restart it until the switch is back on.
-        HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON, HomeViewModel.HomeStatus.WD_OFF_ASKING -> CvTone.Error
-        // Error: the recorder is down and Samsung Auto Blocker undoes every attempt to restart it.
-        HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> CvTone.Error
-        // Error: the next call will not be recorded until the exemption is granted.
-        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> CvTone.Error
-        // Error: while the toggle is off both sides of every call are silenced.
-        HomeViewModel.HomeStatus.MIC_OFF -> CvTone.Error
-        // Error: CallVault cannot see phone calls until the permission is back (N2-020).
-        HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> CvTone.Error
-        // Warning: nothing has failed yet; the next call may not be recorded.
-        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> CvTone.Warning
-        // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
-        // reboot — this is the state a Shizuku user will meet most often and must not read as cosmetic.
-        HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> CvTone.Error
-        // Error: the recorder is down and the next call will be missed (G07-B §3.3).
-        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.NO_DEBUGGING, HomeViewModel.HomeStatus.SHIZUKU_NO_BIND,
-        HomeViewModel.HomeStatus.SHIZUKU_KILLED, HomeViewModel.HomeStatus.RECORDER_DOWN -> CvTone.Error
-        // The user's own choice, not a problem — a calm, neutral pill.
-        HomeViewModel.HomeStatus.STOPPED -> CvTone.Neutral
-        // Warming up — in progress, neutral while it settles.
-        HomeViewModel.HomeStatus.STARTING -> CvTone.Neutral
-        // A call is being recorded: calm, in progress.
-        HomeViewModel.HomeStatus.RECORDING, HomeViewModel.HomeStatus.RECORDING_PAUSED -> CvTone.Neutral
-    }
+    val tone = heroTone(status)
     val pillText = when (status) {
         HomeViewModel.HomeStatus.READY -> stringResource(R.string.home_hero_pill_ready)
         HomeViewModel.HomeStatus.NOT_PAIRED -> stringResource(R.string.home_hero_pill_not_paired)
@@ -4904,3 +4915,7 @@ internal fun textDeleteMessage(context: android.content.Context, result: Library
     }
     return parts.joinToString(" ")
 }
+
+/** The intent Home's battery card (NEEDED and ADVISED) opens: "allow unrestricted battery use". The 4741 notice's Allow action uses the same one (G08-B, design §3.2). */
+internal fun batteryAllowIntent(context: android.content.Context): android.content.Intent =
+    com.baba.callvault.services.call.ForegroundStartGuard.bestBatteryIntent(context)
