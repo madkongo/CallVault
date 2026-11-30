@@ -856,6 +856,11 @@ fun HomeScreen(
         mutableStateOf<TranscribeRequest?>(null)
     }
 
+    /** The Drive-only call whose download the user is being asked about (G10 §7.5, F2), pinned to what was shown; null when none. */
+    var confirmDriveOnly by rememberSaveable(stateSaver = com.baba.callvault.ui.common.DriveOnlyPinnedSaver) {
+        mutableStateOf<com.baba.callvault.transcription.DriveOnlyTap.Pinned?>(null)
+    }
+
     /** The recording awaiting a "which language?" answer, or null. Only ever set when the user has
      *  turned that ask on; see AppPreferences.getTranscriptionAskLanguage. */
     var askLanguageFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -924,13 +929,9 @@ fun HomeScreen(
      * dialogs, since asking someone to choose a language for work that cannot start would be a worse
      * kind of nothing-happens than the one it already guards against.
      */
-    val startTranscription: (String) -> Unit = { displayName ->
+    val proceedTranscription: (String) -> Unit = { displayName ->
         val prefs = AppPreferences(context)
-        // No length limit: a long call is transcribed like any other.
-        if (!TranscriptionRouting.canStart(context)) {
-            // A cloud service (#48) never needs the model; only "on this phone" can be missing one.
-            showModelMissing = true
-        } else if (ImportedRecording.isImported(displayName) || prefs.getTranscriptionAskLanguage()) {
+        if (ImportedRecording.isImported(displayName) || prefs.getTranscriptionAskLanguage()) {
             // An import ALWAYS asks, whatever the setting says. The setting means "my calls are in
             // the language I set", and it is true — a phone's calls are mostly in one language. An
             // imported file is the one thing in the library that is nobody's call: a voice note from
@@ -939,6 +940,25 @@ fun HomeScreen(
             askLanguageFor = displayName
         } else {
             continueTranscription(displayName, null)
+        }
+    }
+
+    /** What a Drive-only call is pinned to: its name, Drive URI and size as the list shows them now; null for any other call. */
+    val driveOnlyPinnedOf: (String) -> com.baba.callvault.transcription.DriveOnlyTap.Pinned? = { name ->
+        libraryRecordings.firstOrNull { it.displayName == name }
+            ?.takeIf { it.source == com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource.DRIVE }
+            ?.let { com.baba.callvault.transcription.DriveOnlyTap.pinnedOf(it.displayName, it.localUri?.toString(), it.driveUri?.toString(), it.driveSizeBytes) }
+    }
+
+    val startTranscription: (String) -> Unit = { displayName ->
+        // No length limit: a long call is transcribed like any other.
+        if (!TranscriptionRouting.canStart(context)) {
+            // A cloud service (#48) never needs the model; only "on this phone" can be missing one.
+            showModelMissing = true
+        } else {
+            // Only in Drive: the tap says what it will download first (G10 §7.5), then goes on exactly as any other tap.
+            val pinned = driveOnlyPinnedOf(displayName)
+            if (pinned != null) confirmDriveOnly = pinned else proceedTranscription(displayName)
         }
     }
 
@@ -2315,6 +2335,33 @@ fun HomeScreen(
                 confirmTranscribe = null
                 enqueueTranscription(displayName, language)
             }
+        )
+    }
+
+    confirmDriveOnly?.let { shown ->
+        val service = remember(shown) { AppPreferences(context).getTranscriptionService() }
+        val customName = stringResource(R.string.transcription_where_custom_service)
+        com.baba.callvault.ui.common.DriveOnlyTranscribeDialog(
+            title = RecordingLabel.forDisplayName(libraryRecordings, shown.name),
+            sizeBytes = shown.sizeBytes,
+            cloudServiceName = if (service.isCloud) (service.preset?.displayName ?: customName) else null,
+            onDismiss = { confirmDriveOnly = null },
+            onConfirm = {
+                // The library may have changed while the dialog was open: the same facts go ahead, new facts ask again.
+                val stillThere = libraryRecordings.any { it.displayName == shown.name }
+                when (val decision = com.baba.callvault.transcription.DriveOnlyTap.decide(shown, driveOnlyPinnedOf(shown.name))) {
+                    com.baba.callvault.transcription.DriveOnlyTap.Decision.Proceed -> {
+                        confirmDriveOnly = null
+                        proceedTranscription(shown.name)
+                    }
+                    is com.baba.callvault.transcription.DriveOnlyTap.Decision.Reask -> confirmDriveOnly = decision.now
+                    com.baba.callvault.transcription.DriveOnlyTap.Decision.NotDriveOnly -> {
+                        confirmDriveOnly = null
+                        // Now on the phone: nothing to download, go on. Gone: nothing to start.
+                        if (stillThere) proceedTranscription(shown.name)
+                    }
+                }
+            },
         )
     }
 
