@@ -199,15 +199,22 @@ class WaveformPageDrawTest {
     @Test
     fun leaving_the_page_cancels_its_decode_and_frees_the_right_with_no_marker() = runBlocking {
         val entered = CountDownLatch(1)
+        val stoppedByTheCheck = java.util.concurrent.atomic.AtomicBoolean(false)
         RecordingExtrasRepository.drawer = { _, _, checkpoint ->
             entered.countDown()
-            spinUntilAsked(checkpoint)
+            try {
+                spinUntilAsked(checkpoint)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                stoppedByTheCheck.set(true) // the between-windows check is what ended it, not the bounded spin running out
+                throw e
+            }
         }
         val page = launch(Dispatchers.Default) { RecordingExtrasRepository.draw(context, "left.ogg", uri, DrawRequest.PAGE, file) }
         entered.await(20, TimeUnit.SECONDS)
 
         page.cancelAndJoin()
 
+        assertTrue("the decode stopped at its next window check", stoppedByTheCheck.get())
         assertNull("a cancelled draw writes no marker", dao.waveform("left.ogg"))
         RecordingExtrasRepository.drawer = { _, _, _ -> peaks }
         assertEquals("the right was given back", DrawResult.DREW, RecordingExtrasRepository.draw(context, "next.ogg", uri, DrawRequest.BACKGROUND))
