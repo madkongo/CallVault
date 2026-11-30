@@ -18,6 +18,7 @@ import com.baba.callvault.utils.safelog.templates.DecisionLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 
 /**
  * The lane of the settings history's durable writes (G12-A2, design W3-G12 §3.2): every write is a prefs commit, run off the main
@@ -31,18 +32,30 @@ object HistoryWrites {
 
     @Volatile private var last: Job? = null
 
+    /** Every posted write that has not finished: a cancel frees the lane even from a write blocked inside a prefs commit. */
+    private val live: MutableSet<Job> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /** Runs [write] on the lane. [write] returns whether its commit landed. */
     fun post(context: Context, write: () -> Boolean) {
         val app = context.applicationContext
-        last = ProcessScope.scope.launch(lane) {
-            runCatchingSuspend { write() }
+        val job = ProcessScope.scope.launch(lane) {
+            // Interruptible: a commit() waiting for a disk write that never runs holds ExpectationHistory.LOCK, and the shutdown reading
+            // needs that lock; a cancel interrupts the wait (the platform's commit stops waiting on an interrupt) so the lock is freed.
+            runCatchingSuspend { runInterruptible { write() } }
                 .onSuccess { if (!it) CallEndLog.decision(app, SafeLine.of(DecisionLines.HISTORY_WRITE_REFUSED)) }
                 .onFailure { CallEndLog.decision(app, SafeLine.of(DecisionLines.HISTORY_WRITE_FAILED, Arg.failure(it))) }
         }
+        live.add(job)
+        job.invokeOnCompletion { live.remove(job) }
+        last = job
     }
 
     /** The newest posted write, for a test to join. */
     internal fun lastForTest(): Job? = last
 
-    internal fun forgetForTest() { last = null }
+    internal fun forgetForTest() {
+        live.toList().forEach { it.cancel() }
+        live.clear()
+        last = null
+    }
 }
