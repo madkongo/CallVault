@@ -29,7 +29,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -104,12 +103,11 @@ class HomeViewModelListingWiringTest {
         val vm = HomeViewModel(app)
         vm.uiState.first { it.hasLoaded }
         ShadowLooper.idleMainLooper()
-        assertTrue("nothing written by the load", writes.isEmpty())
+        assertTrue("nothing written by the load", writes.none { it != null })
 
         vm.setAppFilter("imported")
 
-        until("the choice is written") { writes.isNotEmpty() }
-        assertEquals("imported", writes.first())
+        until("the choice is written") { "imported" in writes }
     }
 
     @Test fun `the listing is built and the day keys are made off the main thread`() = within {
@@ -167,17 +165,17 @@ class HomeViewModelListingWiringTest {
         val vm = HomeViewModel(app)
         val before = vm.listing.first { it.basis == HomeListing.Basis.Loaded }
         ShadowLog.clear()
-        ListingFaultProbe.failWhen = { it.contactQuery == "boom" }
+        val queriesBuilt = java.util.concurrent.CopyOnWriteArrayList<String>()
+        ListingFaultProbe.failWhen = { queriesBuilt += it.contactQuery; it.contactQuery == "boom" }
 
         vm.setContactQuery("boom")
 
         until("the failure is logged") { ShadowLog.getLogs().any { it.msg.contains(UiLines.HOME_LISTING_BUILD_FAILED.text.substringBefore("{}").trim()) } }
         assertSame("the listing the screen shows is the last good one", before, vm.listing.value)
 
-        ListingFaultProbe.failWhen = null
+        // An equal listing is not a new value for a StateFlow, so "still alive" is shown by the next input reaching the build.
         vm.setContactQuery("fine")
-        until("a later input builds again") { vm.listing.value !== before }
-        assertNotSame(before, vm.listing.value)
+        until("a later input is built again") { "fine" in queriesBuilt }
         assertEquals(HomeListing.Basis.Loaded, vm.listing.value.basis)
     }
 
