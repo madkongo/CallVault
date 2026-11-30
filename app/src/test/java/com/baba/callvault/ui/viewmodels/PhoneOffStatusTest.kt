@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.R
 import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.services.recording.ReadinessNoticeText
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.ui.viewmodels.HomeViewModel.HomeStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +33,7 @@ import org.robolectric.annotation.Config
 class PhoneOffStatusTest {
 
     @get:Rule
-    val isolatedDb = com.baba.callvault.testing.IsolatedDbRule()
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private fun pick(
