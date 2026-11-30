@@ -144,7 +144,7 @@ internal fun AfterCallModeRow(onAskChange: (Boolean) -> Unit) {
                 onOptionSelected = { picked ->
                     when (AfterCallMode.fromKey(picked.key)) {
                         AfterCallMode.ASK -> {
-                            val change = DeletingChangeRules.askOn(
+                            val change = DeletingChangeDecisions.askModePick(
                                 modeIsKeep = prefs.getAfterCallMode() == AfterCallMode.KEEP,
                                 unansweredDeletes = prefs.getAfterCallUnanswered() == AfterCallUnanswered.DELETE_AFTER_24H,
                             )
@@ -165,7 +165,7 @@ internal fun AfterCallModeRow(onAskChange: (Boolean) -> Unit) {
             change = change,
             onConfirm = {
                 // The pair it was asked about must still be Keep + delete; otherwise close and apply nothing.
-                if (DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot.read(prefs))) enabler.request()
+                if (DeletingChangeDecisions.mayProceed(change, DeletingChangeRules.Snapshot.read(prefs))) enabler.request()
                 pending = null
             },
             onDismiss = { pending = null },
@@ -249,12 +249,11 @@ internal fun AfterCallUnansweredRow() {
                 options = options,
                 onOptionSelected = { picked ->
                     val c = AfterCallUnanswered.fromKey(picked.key)
-                    val change = if (c == AfterCallUnanswered.DELETE_AFTER_24H) {
-                        DeletingChangeRules.unansweredDelete(
-                            modeIsAsk = prefs.getAfterCallMode() == AfterCallMode.ASK,
-                            wasDelete = prefs.getAfterCallUnanswered() == AfterCallUnanswered.DELETE_AFTER_24H,
-                        )
-                    } else null
+                    val change = DeletingChangeDecisions.unansweredPick(
+                        pickedDelete = c == AfterCallUnanswered.DELETE_AFTER_24H,
+                        modeIsAsk = prefs.getAfterCallMode() == AfterCallMode.ASK,
+                        wasDelete = prefs.getAfterCallUnanswered() == AfterCallUnanswered.DELETE_AFTER_24H,
+                    )
                     if (change != null) {
                         pending = change
                     } else {
@@ -269,7 +268,7 @@ internal fun AfterCallUnansweredRow() {
         DeletingChangeDialog(
             change = change,
             onConfirm = {
-                if (DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot.read(prefs))) {
+                if (DeletingChangeDecisions.mayProceed(change, DeletingChangeRules.Snapshot.read(prefs))) {
                     prefs.setAfterCallUnanswered(AfterCallUnanswered.DELETE_AFTER_24H)
                     choice = AfterCallUnanswered.DELETE_AFTER_24H
                 }

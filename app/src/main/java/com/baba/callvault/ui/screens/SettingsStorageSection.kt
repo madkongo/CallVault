@@ -314,7 +314,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
     val driveDays = remember(updateTrigger) { preferences.getRetentionDriveDays() }
     // Linked with two different periods (an import can leave that) is shown as the two selectors, link off, so the row
     // never claims one period for both. Nothing is written until the user picks (N2-023, r2 M1).
-    val linked = linkedStored && localDays == driveDays
+    val linked = DeletingChangeDecisions.isLinkedShown(linkedStored, localDays, driveDays)
     val localOptions = retentionPeriodOptions(localDays)
     val driveOptions = retentionPeriodOptions(driveDays)
 
@@ -324,49 +324,25 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
     // shortens Drive. The question is kept as numbers so it survives rotation; at Confirm the row reads what it was asked
     // from again, and a mismatch closes the dialog with nothing applied.
     var pendingConfirm by rememberSaveable { mutableStateOf<PendingDeletingChange?>(null) }
-    fun ask(change: PendingDeletingChange?, apply: () -> Unit) {
-        if (change != null) pendingConfirm = change else apply()
+    fun run(writes: List<RetentionWrite>) = writes.forEach { w ->
+        when (w) {
+            is RetentionWrite.Linked -> actions.setRetentionLinked(w.on)
+            is RetentionWrite.LocalDays -> actions.setRetentionLocalDays(w.days)
+            is RetentionWrite.DriveDays -> actions.setRetentionDriveDays(w.days)
+            is RetentionWrite.CapBytes -> actions.setStorageCapBytes(w.bytes)
+        }
     }
-    fun applyPending(change: PendingDeletingChange) {
-        when (change.kind) {
-            PendingDeletingChange.Kind.LOCAL -> {
-                if (linkedStored) actions.setRetentionLinked(false)
-                actions.setRetentionLocalDays(change.to.toInt())
-            }
-            PendingDeletingChange.Kind.DRIVE -> {
-                if (linkedStored) actions.setRetentionLinked(false)
-                actions.setRetentionDriveDays(change.to.toInt())
-            }
-            PendingDeletingChange.Kind.LINKED_PERIOD -> {
-                actions.setRetentionLinked(true)
-                actions.setRetentionLocalDays(change.to.toInt())
-                actions.setRetentionDriveDays(change.to.toInt())
-            }
-            PendingDeletingChange.Kind.LINK -> {
-                actions.setRetentionLinked(true)
-                actions.setRetentionDriveDays(change.to.toInt())
-            }
-            PendingDeletingChange.Kind.CAP -> actions.setStorageCapBytes(change.to)
-            PendingDeletingChange.Kind.ASK_PAIR -> Unit // not a storage row
+    fun handle(outcome: DeletingOutcome) {
+        when (outcome) {
+            is DeletingOutcome.Ask -> pendingConfirm = outcome.change
+            is DeletingOutcome.Apply -> run(outcome.writes)
         }
     }
 
     SettingsToggleRow(
         label = stringResource(R.string.retention_linked_label),
         checked = linked,
-        onCheckedChange = { nowLinked ->
-            if (nowLinked) {
-                // Linking would shorten (or switch on) what Drive deletes: confirmed first, and the switch stays off on
-                // cancel because nothing is applied until then (review C51).
-                ask(DeletingChangeRules.link(localDays, driveDays)) {
-                    actions.setRetentionLinked(true)
-                    // When linking, unify the Drive period to the device one so they match.
-                    actions.setRetentionDriveDays(localDays)
-                }
-            } else {
-                actions.setRetentionLinked(false)
-            }
-        }
+        onCheckedChange = { nowLinked -> handle(DeletingChangeDecisions.linkSwitch(nowLinked, localDays, driveDays)) }
     )
 
     SettingsDivider()
@@ -379,10 +355,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
                 options = localOptions,
                 onOptionSelected = { opt ->
                     val days = opt.key.toIntOrNull() ?: 0
-                    ask(DeletingChangeRules.linkedPeriod(localDays, driveDays, days)) {
-                        actions.setRetentionLocalDays(days)
-                        actions.setRetentionDriveDays(days)
-                    }
+                    handle(DeletingChangeDecisions.linkedPeriodPick(localDays, driveDays, days))
                 }
             )
         }
@@ -394,11 +367,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
                 options = localOptions,
                 onOptionSelected = { opt ->
                     val days = opt.key.toIntOrNull() ?: 0
-                    ask(DeletingChangeRules.localPeriod(localDays, days)) {
-                        // Picking in the two-selector view of a mismatched link settles the stored link to what is shown.
-                        if (linkedStored) actions.setRetentionLinked(false)
-                        actions.setRetentionLocalDays(days)
-                    }
+                    handle(DeletingChangeDecisions.localPeriodPick(linkedStored, localDays, days))
                 }
             )
         }
@@ -409,10 +378,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
                 options = driveOptions,
                 onOptionSelected = { opt ->
                     val days = opt.key.toIntOrNull() ?: 0
-                    ask(DeletingChangeRules.drivePeriod(driveDays, days)) {
-                        if (linkedStored) actions.setRetentionLinked(false)
-                        actions.setRetentionDriveDays(days)
-                    }
+                    handle(DeletingChangeDecisions.drivePeriodPick(linkedStored, driveDays, days))
                 }
             )
         }
@@ -434,7 +400,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
             options = capOptions,
             onOptionSelected = { opt ->
                 val bytes = opt.key.toLongOrNull() ?: 0L
-                ask(DeletingChangeRules.cap(capBytes, bytes)) { actions.setStorageCapBytes(bytes) }
+                handle(DeletingChangeDecisions.capPick(capBytes, bytes))
             }
         )
     }
@@ -484,7 +450,7 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
             change = confirm,
             onConfirm = {
                 // What it was asked from must still be stored; otherwise close and apply nothing.
-                if (DeletingChangeRules.isCurrent(confirm, DeletingChangeRules.Snapshot.read(preferences))) applyPending(confirm)
+                run(DeletingChangeDecisions.confirmWrites(confirm, DeletingChangeRules.Snapshot.read(preferences), linkedStored))
                 pendingConfirm = null
             },
             onDismiss = { pendingConfirm = null },
