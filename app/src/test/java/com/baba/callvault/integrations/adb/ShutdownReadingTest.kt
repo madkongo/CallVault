@@ -24,6 +24,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** G12-A2 (design W3-G12 §3.2, §9 ShutdownReadingTest): the shutdown reading is on disk when the receiver has finished, bounded to two seconds. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +48,7 @@ class ShutdownReadingTest {
     fun tearDown() {
         ShutdownWindow.close(app)
         ShutdownWdReceiver.readingBudgetMs = ShutdownWdReceiver.READING_BUDGET_MS
+        ShutdownWdReceiver.resetReadingWriter()
     }
 
     @Test
@@ -59,6 +63,31 @@ class ShutdownReadingTest {
         shutdown!!
         assertTrue(shutdown.wallMs >= before)
         assertEquals(9, shutdown.bootCount)
+    }
+
+    @Test
+    fun `a hanging reading does not hold the hook, which still saves its record, and the receiver returns by the budget`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        val release = CountDownLatch(1)
+        val hookSawReadingStillHung = AtomicBoolean(false)
+        ShutdownWdReceiver.readingBudgetMs = 3_000L
+        ShutdownWdReceiver.readingWriter = { _, _ -> release.await(10, TimeUnit.SECONDS); true }
+        try {
+            val started = System.nanoTime()
+            val startedWall = System.currentTimeMillis()
+            ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+            val tookMs = (System.nanoTime() - started) / 1_000_000L
+            hookSawReadingStillHung.set(release.count == 1L)
+            val record = ShutdownWdRecord.load(app)
+            assertNotNull("the hook ran and saved its record although the reading hung", record)
+            assertTrue("the hook ran at once, not after the reading's wait: ${record!!.atMs - startedWall} ms", record.atMs - startedWall < 1_500L)
+            assertTrue("the reading was still hung when the hook had finished", hookSawReadingStillHung.get())
+            assertTrue("the receiver waited about the budget, not for ever: $tookMs ms", tookMs < 8_000L)
+            assertTrue(ExpectationHistory.of(app).load().readings.none { it.kind == ReadingKind.SHUTDOWN })
+        } finally {
+            release.countDown()
+        }
     }
 
     @Test

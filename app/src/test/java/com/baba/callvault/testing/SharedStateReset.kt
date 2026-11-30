@@ -63,5 +63,6 @@ object SharedStateReset {
         com.baba.callvault.system.diagnostics.SettingsChangeJournal.forgetForTest()
         com.baba.callvault.data.health.HistoryWrites.forgetForTest()
         com.baba.callvault.integrations.adb.ShutdownWdReceiver.readingBudgetMs = com.baba.callvault.integrations.adb.ShutdownWdReceiver.READING_BUDGET_MS
+        com.baba.callvault.integrations.adb.ShutdownWdReceiver.resetReadingWriter()
     }
 }

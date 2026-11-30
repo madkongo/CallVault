@@ -17,12 +17,15 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.WdWatchRecord
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
@@ -378,7 +381,9 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         // First, before anything that can take time: from here an off of Wireless debugging is the phone shutting down, not the
         // user (BabApps #408). Durable, because the process is killed soon after and the observer's settle step may not get to run.
         ShutdownWindow.open(app)
-        keepShutdownReading(app)
+        // The reading starts first, on its own thread, and is NOT waited for before the hook: the hook is the call-path-relevant
+        // record (BabApps #408), so a slow commit never delays it. The reading is joined after the hook, for what is left of one budget.
+        val reading = startShutdownReading(app)
         // Bounded: ShutdownThread waits for receivers, but not for long.
         val decision = (BoundedCall.run(
             BoundedName.SHUTDOWN_WD, BUDGET_MS,
@@ -388,6 +393,17 @@ class ShutdownWdReceiver : BroadcastReceiver() {
             AppLogger.w(TAG, "The shutdown hook did not finish in ${BUDGET_MS} ms; leaving it")
             runCatching { TransportTimeline.event(app, SafeLine.of(WdLines.WD_SD_HOOK_UNFINISHED, Arg.ms(BUDGET_MS))) }
         }
+        reading.joinWithin(app)
+    }
+
+    /** A shutdown reading in flight: the budget starts at [startedNs] and is shared with the hook that ran meanwhile. */
+    private class ReadingInFlight(private val done: java.util.concurrent.CountDownLatch, private val startedNs: Long) {
+        fun joinWithin(@Suppress("UNUSED_PARAMETER") app: Context) {
+            val leftMs = readingBudgetMs - (System.nanoTime() - startedNs) / NS_PER_MS
+            if (leftMs > 0) {
+                try { done.await(leftMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+            }
+        }
     }
 
     /**
@@ -395,16 +411,24 @@ class ShutdownWdReceiver : BroadcastReceiver() {
      * the phone says it is going down, COMMITTED before the power goes (a bounded call on its own short-lived thread, so the main
      * thread never does the write; it waits at most [READING_BUDGET_MS]). The reading says the boot ended cleanly.
      */
-    private fun keepShutdownReading(app: Context) {
+    private fun startShutdownReading(app: Context): ReadingInFlight {
+        val done = java.util.concurrent.CountDownLatch(1)
+        val startedNs = System.nanoTime()
         val wall = System.currentTimeMillis()
         val elapsed = SystemClock.elapsedRealtime()
         val cachedBoot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
-        BoundedCall.run(BoundedName.SHUTDOWN_READING, readingBudgetMs, log = { runCatching { TransportTimeline.event(app, it) } }) {
-            val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(app)
-            com.baba.callvault.data.health.ExpectationHistory.of(app).addReading(
-                com.baba.callvault.data.health.ClockReading(wall, elapsed, boot, com.baba.callvault.data.health.ReadingKind.SHUTDOWN),
-            )
+        // The bounded call blocks its caller, so a pool thread waits on it: the receiver's own thread goes straight to the hook.
+        ProcessScope.scope.launch(Dispatchers.IO) {
+            try {
+                BoundedCall.run(BoundedName.SHUTDOWN_READING, readingBudgetMs, log = { runCatching { TransportTimeline.event(app, it) } }) {
+                    val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(app)
+                    readingWriter(app, com.baba.callvault.data.health.ClockReading(wall, elapsed, boot, com.baba.callvault.data.health.ReadingKind.SHUTDOWN))
+                }
+            } finally {
+                done.countDown()
+            }
         }
+        return ReadingInFlight(done, startedNs)
     }
 
     companion object {
@@ -414,6 +438,15 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         /** How long the receiver waits for the shutdown reading's commit; a test widens it so a loaded machine cannot cut the wait short. */
         @Volatile internal var readingBudgetMs: Long = READING_BUDGET_MS
         private const val BUDGET_MS = 4_000L
+        private const val NS_PER_MS = 1_000_000L
+
+        /** The commit of a reading; a test replaces it with one that hangs, to show the hook does not wait for it. */
+        @Volatile internal var readingWriter: (Context, com.baba.callvault.data.health.ClockReading) -> Boolean =
+            { app, reading -> com.baba.callvault.data.health.ExpectationHistory.of(app).addReading(reading) }
+        internal fun resetReadingWriter() {
+            readingWriter = { app, reading -> com.baba.callvault.data.health.ExpectationHistory.of(app).addReading(reading) }
+        }
+
         fun filter() = IntentFilter(Intent.ACTION_SHUTDOWN)
     }
 }
