@@ -111,4 +111,28 @@ class ExpectationHistoryTest {
         assertTrue(history.repairAtStart(reading(9_000, ReadingKind.START), on))
         assertEquals(on, history.load().entries.last().boundary.state)
     }
+
+    /** Preferences whose editor refuses apply(): a write that does not commit is a write a dying phone can lose. */
+    private class CommitOnlyPrefs(private val real: SharedPreferences) : SharedPreferences by real {
+        override fun edit(): SharedPreferences.Editor = CommitOnlyEditor(real.edit())
+    }
+
+    private class CommitOnlyEditor(private val inner: SharedPreferences.Editor) : SharedPreferences.Editor by inner {
+        override fun apply() = throw AssertionError("apply() used: the write is not committed")
+        override fun putString(key: String?, value: String?) = apply { inner.putString(key, value) }
+        override fun putLong(key: String?, value: Long) = apply { inner.putLong(key, value) }
+        override fun putInt(key: String?, value: Int) = apply { inner.putInt(key, value) }
+        override fun putBoolean(key: String?, value: Boolean) = apply { inner.putBoolean(key, value) }
+        override fun remove(key: String?) = apply { inner.remove(key) }
+    }
+
+    @Test
+    fun `every write of the history commits and none uses apply`() {
+        val strict = ExpectationHistory(CommitOnlyPrefs(prefs))
+        assertTrue(strict.seedIfAbsent(reading(5_000, ReadingKind.START), on))
+        assertTrue(strict.recordChange(reading(6_000), off))
+        assertTrue(strict.addReading(reading(6_500, ReadingKind.SHUTDOWN)))
+        strict.repairAtStart(reading(9_000, ReadingKind.START, boot = 2), on)
+        assertTrue(history.load().readings.any { it.kind == ReadingKind.SHUTDOWN })
+    }
 }
