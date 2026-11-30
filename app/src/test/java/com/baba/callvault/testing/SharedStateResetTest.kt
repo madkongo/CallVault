@@ -81,4 +81,21 @@ class SharedStateResetTest {
         com.baba.callvault.data.waveform.WaveformDecodePermit.release()
         assertFalse(com.baba.callvault.data.waveform.WaveformDecodePermit.pageIsWaiting)
     }
+
+    @Test
+    fun `resetAll lets the grant skip say its once-per-process line again (G06-C)`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val skip = "Self-grant of WRITE_SECURE_SETTINGS skipped"
+        com.baba.callvault.server.DebugFaults.readForTest = { "grant_blocked" }
+        try {
+            org.robolectric.shadows.ShadowLog.clear()
+            SharedStateReset.resetAll()
+            com.baba.callvault.integrations.adb.AdbShell.grantSecureSettingsIfNeeded(app)
+            SharedStateReset.resetAll()
+            com.baba.callvault.integrations.adb.AdbShell.grantSecureSettingsIfNeeded(app)
+            assertEquals(2, org.robolectric.shadows.ShadowLog.getLogs().count { it.msg.contains(skip) })
+        } finally {
+            com.baba.callvault.server.DebugFaults.readForTest = null
+        }
+    }
 }

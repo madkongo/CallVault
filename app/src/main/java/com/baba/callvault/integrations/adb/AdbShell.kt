@@ -2447,6 +2447,12 @@ object AdbShell {
      * the refusal text or never ended, parking the connect lock (C103). What arrived before a cap or an exception is
      * kept; a stream that never answers gives "" exactly as a failed open always did.
      */
+    /** The once-per-process line of the grant skip (N2-062). */
+    private val grantSkipSaid = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Test hook: a test JVM runs many "processes", each says the skip once. */
+    internal fun forgetGrantSkipForTest() { grantSkipSaid.set(false) }
+
     private fun readGrantOutputBounded(context: Context): String {
         val sink = StringBuffer()
         val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
@@ -2471,7 +2477,7 @@ object AdbShell {
      * While connected, grant ourselves WRITE_SECURE_SETTINGS via our own ADB shell so we can
      * re-enable Wireless debugging on future boots. Idempotent; no-op once already granted.
      */
-    private fun grantSecureSettingsIfNeeded(context: Context) {
+    internal fun grantSecureSettingsIfNeeded(context: Context) {
         if (hasWriteSecureSettings(context)) return
         // READ the command's output, don't just drain it: several OEMs refuse a grant from the shell, and the
         // refusal arrives as a SecurityException on this stream. Without it, a user whose phone blocks the
@@ -2481,6 +2487,16 @@ object AdbShell {
         val held = hasWriteSecureSettings(context)
         val state = ShellGrantGate.fromGrantAttempt(output, held)
         runCatching { AppPreferences(context).setShellGrantState(state.name) }
+        // N2-062 (G06-C): a phone whose OWN property says the shell is blocked can only refuse; skip the round trip (up to 4 s
+        // inside the connect lock on every connect). Only the property decides: every other phone grants inline as before.
+        val oemProperty = if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.GRANT_BLOCKED)) "true"
+        else getSystemProperty(ShellGrantGate.OPPO_PROPERTY)
+        if (ShellGrantGate.skipsGrant(oemProperty)) {
+            if (grantSkipSaid.compareAndSet(false, true)) {
+                SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_SKIPPED_BLOCKED, Arg.code(oemGate(context))))
+            }
+            return
+        }
         when (state) {
             ShellGrantGate.ShellGrantState.ALLOWED ->
                 SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANTED))

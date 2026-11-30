@@ -223,6 +223,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     GRANT_NO_END("Self-grant of WRITE_SECURE_SETTINGS: no end of output after {}ms; going on with what arrived"),
     GRANTED("Self-granted WRITE_SECURE_SETTINGS via ADB shell"),
     GRANT_BLOCKED("This phone refuses grants from the shell ({}) — the user must switch its Developer-options restriction off: {}"),
+    GRANT_SKIPPED_BLOCKED("Self-grant of WRITE_SECURE_SETTINGS skipped: this phone's own switch says the shell is blocked ({}); said once per process"),
     GRANT_SAID_NOTHING("Self-grant of WRITE_SECURE_SETTINGS did not land and said nothing: {}"),
     HEAL_NO_TRANSPORT("WRITE_SECURE_SETTINGS missing but no non-churning transport up; leaving for user WD toggle"),
     HEAL_OVER_LIVE("WRITE_SECURE_SETTINGS missing; healing over live transport (WD/loopback already up)"),

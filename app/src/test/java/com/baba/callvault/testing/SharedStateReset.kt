@@ -50,5 +50,7 @@ object SharedStateReset {
         // G11-C: the process-wide waveform decode right and the page draws that failed this run.
         com.baba.callvault.data.waveform.WaveformDecodePermit.forgetForTest()
         com.baba.callvault.data.waveform.RecordingExtrasRepository.forgetPageDrawFailuresForTest()
+        // G06-C: the once-per-process line of the grant skip (N2-062).
+        com.baba.callvault.integrations.adb.AdbShell.forgetGrantSkipForTest()
     }
 }

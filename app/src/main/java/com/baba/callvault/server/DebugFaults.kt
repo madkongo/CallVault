@@ -41,6 +41,8 @@ import com.baba.callvault.BuildConfig
  *   transcription yield reads for the call signals, the thermal status and Battery Saver (`on` also reads "no charger", so
  *   the SAVER row can be driven on a plugged-in emulator). State machine only; D12 runs the real platform paths.
  * - binder_path2 (G13-A PIN-3, recorder side): the provider delivery uses only its second path (the system context).
+ * - grant_blocked (G06-C, app side): the self-grant sees the OEM property as BLOCKED, so the skip can be watched on a phone
+ *   that does not block the shell.
  */
 object DebugFaults {
     /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
@@ -145,6 +147,10 @@ object DebugFaults {
          * Recorder side (shell uid), debug builds only.
          */
         BINDER_PATH2("binder_path2"),
+
+
+        /** G06-C: the self-grant reads the OEM property as BLOCKED (the skip run on a phone whose shell is not blocked). App side, debug only. */
+        GRANT_BLOCKED("grant_blocked"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {
