@@ -950,12 +950,12 @@ class AudioRecordingEngine {
             },
         ) ?: if (folderUsable) {
             throw PipelineInitializationException(
-                userFriendlyMessage = context.getString(R.string.recording_error_file_creation),
+                noticeRes = R.string.recording_error_file_creation,
                 technicalLogMessage = "Failed to create audio file in SAF storage"
             )
         } else {
             throw PipelineInitializationException(
-                userFriendlyMessage = context.getString(R.string.recording_error_folder_missing),
+                noticeRes = R.string.recording_error_folder_missing,
                 technicalLogMessage = "Cannot start recording: Selected Output folder is missing, invalid, or we do not have permission to write to it"
             )
         }
@@ -1034,7 +1034,7 @@ class AudioRecordingEngine {
             lateStartAfterWait(context, carrierWait, route, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)
                 ?.let { return it }
             throw PipelineInitializationException(
-                userFriendlyMessage = context.getString(R.string.recording_error_start_failed),
+                noticeRes = R.string.recording_error_start_failed,
                 technicalLogMessage = "Neither the recorder daemon nor a direct ADB connection is available" +
                     (lastWaitEnd?.let { "; $it" } ?: ""),
             )
@@ -1046,7 +1046,7 @@ class AudioRecordingEngine {
             ScrcpyLauncher.start(context, audioSourceEnum, codecEnum, bitRate)
         } catch (e: Exception) {
             throw PipelineInitializationException(
-                userFriendlyMessage = e.localizedMessage ?: context.getString(R.string.recording_error_start_failed),
+                noticeRes = R.string.recording_error_start_failed,
                 technicalLogMessage = "ScrcpyLauncher.start failed",
                 cause = e,
             )
@@ -1822,7 +1822,7 @@ class AudioRecordingEngine {
                     "still recording=${outcome.stillRecording ?: "?"}); it would ignore this call's start"
                 CallEndLog.record(context, SafeLine.of(CallLines.ENG_START_BUSY, startWord, Arg.code(outcome.action)))
                 throw PipelineInitializationException(
-                    userFriendlyMessage = context.getString(R.string.recording_error_start_failed),
+                    noticeRes = R.string.recording_error_start_failed,
                     technicalLogMessage = why,
                 )
             }
@@ -1992,7 +1992,8 @@ class AudioRecordingEngine {
  * and a technical log message for debugging when the pipeline initialization fails.
  */
 open class PipelineInitializationException(
-    val userFriendlyMessage: String,
+    /** The notice text the user sees: a string resource, never an exception message (W3-G12 §4.1); 0 for none. */
+    @param:androidx.annotation.StringRes val noticeRes: Int,
     technicalLogMessage: String,
     cause: Throwable? = null
 ) : Exception(technicalLogMessage, cause)
@@ -2003,4 +2004,4 @@ open class PipelineInitializationException(
  * stopped and rescued under its own name when the call ends (review C2). The caller shows no error.
  */
 class OrphanSessionKeptException(technicalLogMessage: String) :
-    PipelineInitializationException(userFriendlyMessage = "", technicalLogMessage = technicalLogMessage)
+    PipelineInitializationException(noticeRes = 0, technicalLogMessage = technicalLogMessage)

@@ -30,11 +30,13 @@ class ErrorNoticeTest {
     private val shown get() = shadowOf(manager).allNotifications
     private var now = 1_000_000L
 
-    private val critical get() = app.getString(R.string.recording_error_daemon_died)
-    private val minor get() = app.getString(R.string.recording_error_drive_copy_failed)
+    private val critical = R.string.recording_error_daemon_died
+    private val minor = R.string.recording_error_drive_copy_failed
 
     @Before
     fun fresh() {
+        ErrorNoticeRuns.forgetForTest()
+        CallKeys.resetForTest()
         manager.cancelAll()
         now = 1_000_000L
         RecordingNotificationHelper.clockForTest = { now }
@@ -53,25 +55,22 @@ class ErrorNoticeTest {
     @Test
     fun `a minor error does not replace this call was not recorded`() {
         val helper = RecordingNotificationHelper(app)
-        helper.showErrorNotification(critical)
-        helper.showErrorNotification(minor)
+        helper.showErrorNotice(critical, NoticeRoute.PHONE)
+        helper.showErrorNotice(minor, NoticeRoute.NONE)
         assertEquals(2, shown.size)
     }
 
     @Test
     fun `the same error repeated updates one notice instead of stacking`() {
         val helper = RecordingNotificationHelper(app)
-        helper.showErrorNotification(critical)
-        helper.showErrorNotification(critical)
+        helper.showErrorNotice(critical, NoticeRoute.PHONE)
+        helper.showErrorNotice(critical, NoticeRoute.PHONE)
         assertEquals(1, shown.size)
     }
 
     @Test
-    fun `a repeat of a not-recorded notice after a recovery still alerts`() {
-        val helper = RecordingNotificationHelper(app)
-        helper.showErrorNotification(critical)
-        now += 30_000 // a good call in between does not clear it; the cause came back inside the quiet window
-        helper.showErrorNotification(critical)
+    fun `the first not-recorded notice of a problem alerts and is not set to alert once`() {
+        RecordingNotificationHelper(app).showErrorNotice(critical, NoticeRoute.PHONE)
 
         val n = shown.single()
         assertFalse("must alert", isQuiet(n))
@@ -80,7 +79,7 @@ class ErrorNoticeTest {
 
     @Test
     fun `tap does not clear a not-recorded notice and it does not expire`() {
-        RecordingNotificationHelper(app).showErrorNotification(critical)
+        RecordingNotificationHelper(app).showErrorNotice(critical, NoticeRoute.PHONE)
 
         val n = shown.single()
         assertNotNull("tap opens Home", n.contentIntent)
@@ -90,7 +89,7 @@ class ErrorNoticeTest {
 
     @Test
     fun `an unknown message is treated as not recorded`() {
-        RecordingNotificationHelper(app).showErrorNotification("something new")
+        RecordingNotificationHelper(app).showErrorNotice(R.string.recording_error_title, NoticeRoute.NONE)
         val n = shown.single()
         assertEquals(0, n.flags and Notification.FLAG_AUTO_CANCEL)
         assertFalse(isQuiet(n))
@@ -99,9 +98,9 @@ class ErrorNoticeTest {
     @Test
     fun `a non-critical repeat within two minutes is quiet`() {
         val helper = RecordingNotificationHelper(app)
-        helper.showErrorNotification(minor)
+        helper.showErrorNotice(minor, NoticeRoute.NONE)
         now += 60_000
-        helper.showErrorNotification(minor)
+        helper.showErrorNotice(minor, NoticeRoute.NONE)
 
         assertTrue(isQuiet(shown.single()))
     }
@@ -109,9 +108,9 @@ class ErrorNoticeTest {
     @Test
     fun `a non-critical repeat after two minutes alerts again`() {
         val helper = RecordingNotificationHelper(app)
-        helper.showErrorNotification(minor)
+        helper.showErrorNotice(minor, NoticeRoute.NONE)
         now += RecordingNotificationHelper.QUIET_REPEAT_MS + 1
-        helper.showErrorNotification(minor)
+        helper.showErrorNotice(minor, NoticeRoute.NONE)
 
         val n = shown.single()
         assertFalse(isQuiet(n))

@@ -20,10 +20,14 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.media.AudioAttributes
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.baba.callvault.MainActivity
 import com.baba.callvault.R
@@ -31,7 +35,14 @@ import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DecisionLines
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.health.ChannelState
+import com.baba.callvault.system.health.RecordingRiskNotice
+import com.baba.callvault.ProcessScope
+import kotlinx.coroutines.launch
 
 /** One button on the ongoing recording notification. */
 private data class NotificationAction(val icon: Int, val text: String, val intentAction: String)
@@ -52,6 +63,9 @@ class RecordingNotificationHelper(base: Context) {
         const val ERROR_NOTIFICATION_ID = 2
         const val BATTERY_EXEMPTION_NOTIFICATION_ID = 4733
 
+        /** The tag of a route's folded notice on [ERROR_NOTIFICATION_ID]. */
+        fun foldedTagOf(route: NoticeRoute): String = if (route == NoticeRoute.PHONE) "call:phone" else "call:app"
+
         /** An error notice expires after a day so a stale one never lingers (R29). */
         const val ERROR_TIMEOUT_MS = 24L * 60 * 60 * 1000
 
@@ -63,7 +77,26 @@ class RecordingNotificationHelper(base: Context) {
         /** Test hook: a fixed clock for the quiet-repeat window. */
         internal var clockForTest: (() -> Long)? = null
 
-        internal fun resetErrorHistoryForTest() = lastPosted.clear()
+        internal fun resetErrorHistoryForTest() {
+            lastPosted.clear()
+            blockedAnnounced.set(false)
+            lastBuzzFailure.set(null)
+        }
+
+        /** The risk notice was asked once for the blocked alert channel; cleared when a post finds it open again. */
+        private val blockedAnnounced = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /** The class of the last buzz-state read failure told, so the line is written once per change. */
+        private val lastBuzzFailure = java.util.concurrent.atomic.AtomicReference<Class<*>?>(null)
+
+        /** The buzz is skipped for these reasons because the phone itself would not alert: the line says the notice was silent. */
+        private val OS_QUIET = setOf(BuzzGate.Skip.CHANNEL_QUIET, BuzzGate.Skip.GROUP_BLOCKED, BuzzGate.Skip.DO_NOT_DISTURB)
+
+        private const val SWIPE_REQUEST_BASE = 7100
+
+        /** The two-pulse buzz of an error notice. */
+        private val ERROR_VIBRATION: VibrationEffect
+            get() = VibrationEffect.createWaveform(longArrayOf(0, 100, 800), intArrayOf(0, 46, 184), -1)
 
         private val channelsEnsured = EnsureOnce()
 
@@ -447,53 +480,34 @@ class RecordingNotificationHelper(base: Context) {
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(BATTERY_EXEMPTION_NOTIFICATION_ID, notification)
-        vibrate(VibrationEffect.createWaveform(longArrayOf(0, 100, 800), intArrayOf(0, 46, 184), -1))
+        vibrate(ERROR_VIBRATION, BuzzKind.ERROR)
     }
 
     /**
-     * True when this [message] is one of the few notices that may repeat quietly. Everything else, including any
-     * text not listed here, is treated as "this call was NOT recorded (or stopped early)" and always alerts.
+     * Posts an error notice (R29, G12-C #374). [res] is the text; its [NoticeCause] gives the severity, so no notice is posted without one.
+     *
+     * A notice about a call ([NoticeRoute.PHONE] or [NoticeRoute.APP]) is folded per route (W3-G12 §4.1): the first one of a problem alerts
+     * and stays until swiped, repeats of the same problem on later calls update it quietly, a worse problem or a swipe alerts again, and
+     * a call alerts at most once on the error channel. A notice about no call ([NoticeRoute.NONE]) keeps today's own slot and quiet-repeat
+     * rule. The text is the cause's own words and the call's time, never an exception message.
      */
-    private fun mayRepeatQuietly(message: String): Boolean = listOf(
-        R.string.recording_error_drive_copy_failed, // the file is safe on the phone
-        R.string.wifi_call_far_unknown, // recorded, only unverified
-        R.string.wifi_call_switch_failed, // recorded the usual way
-    ).any { context.getString(it) == message }
+    fun showErrorNotice(@StringRes res: Int, route: NoticeRoute) {
+        val known = NoticeCause.of(res)
+        if (known == null) CallEndLog.decision(context, SafeLine.of(DecisionLines.NOTICE_UNMAPPED, Arg.code(route)))
+        val cause = known ?: NoticeCause.OTHER
+        if (route == NoticeRoute.NONE) postPlain(cause, res) else postFolded(route, cause)
+    }
 
-    /**
-     * Posts an error notice (R29).
-     *
-     * Each distinct message has its own slot (a tag on the shared id), so a minor error can never replace
-     * "this call is NOT being recorded". Notices that say a call was not recorded always alert, stay until swiped,
-     * and a tap only opens Home. The few non-critical ones clear on tap and after [ERROR_TIMEOUT_MS], and posted
-     * again within [QUIET_REPEAT_MS] of the same notice they update in place without sound or vibration.
-     *
-     * @param message Human-readable error description to show in the notification body.
-     */
-    fun showErrorNotification(message: String) {
-        val tag = errorTag(message)
+    /** A notice about no call: its own slot per cause, today's quiet-repeat rule for the few that did not cost a recording. */
+    private fun postPlain(cause: NoticeCause, res: Int) {
+        val message = context.getString(res)
+        val tag = "error:" + (if (cause == NoticeCause.OTHER) "other:$res" else cause.name)
         val now = (clockForTest ?: System::currentTimeMillis)()
-        val minor = mayRepeatQuietly(message)
+        val minor = cause.quietRepeat
         val last = lastPosted[tag]
         val repeat = minor && last != null && now - last in 0..QUIET_REPEAT_MS
         lastPosted[tag] = now
-        val open = PendingIntent.getActivity(
-            context, NotificationDestination.Status.requestCode,
-            Intent(context, MainActivity::class.java).apply {
-                setPackage(context.packageName)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(NotificationDestination.EXTRA, NotificationDestination.Status.key)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID_ERROR)
-            .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(context.getString(R.string.recording_error_title))
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setContentIntent(open)
-            .setShowWhen(true)
-            .setCategory(NotificationCompat.CATEGORY_ERROR)
+        val builder = errorBuilder(message)
         if (minor) {
             builder.setAutoCancel(true).setTimeoutAfter(ERROR_TIMEOUT_MS).setOnlyAlertOnce(true).setSilent(repeat)
         } else {
@@ -503,29 +517,161 @@ class RecordingNotificationHelper(base: Context) {
         if (repeat) {
             AppLogger.d("CV:ErrorNotice", "Non-critical error notice posted again without sound (within the quiet window)")
         } else {
-            vibrate(VibrationEffect.createWaveform(longArrayOf(0, 100, 800), intArrayOf(0, 46, 184), -1))
+            vibrate(ERROR_VIBRATION, BuzzKind.ERROR)
         }
     }
 
-    private fun errorTag(message: String): String = "error:" + message.hashCode()
+    /**
+     * A notice that is not about a call on the error channel (R5-L2: the text file that kept deleted words, said while the screen may be
+     * off, where a toast is missed). One slot per [tag]; it clears on a tap. Without notification permission it falls back to the toast the
+     * user would have had. Never throws.
+     */
+    fun showTextNotice(@StringRes titleRes: Int, @StringRes textRes: Int, tag: String) {
+        runCatching {
+            if (!com.baba.callvault.system.permissions.PermissionChecks.hasNotificationPermission(context)) {
+                com.baba.callvault.data.UserWrites.tell(context, textRes)
+                return
+            }
+            ensureChannels(context)
+            val message = context.getString(textRes)
+            val builder = errorBuilder(message).setContentTitle(context.getString(titleRes)).setAutoCancel(true).setOnlyAlertOnce(true)
+            context.getSystemService(NotificationManager::class.java).notify(tag, ERROR_NOTIFICATION_ID, builder.build())
+        }.onFailure { CallEndLog.record(context, SafeLine.of(DecisionLines.TEXT_NOTICE_FAILED, Arg.cls(it))) }
+    }
+
+    private fun errorBuilder(message: String): NotificationCompat.Builder {
+        val open = PendingIntent.getActivity(
+            context, NotificationDestination.Status.requestCode,
+            Intent(context, MainActivity::class.java).apply {
+                setPackage(context.packageName)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(NotificationDestination.EXTRA, NotificationDestination.Status.key)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(context, CHANNEL_ID_ERROR)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(context.getString(R.string.recording_error_title))
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(open)
+            .setShowWhen(true)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+    }
+
+    /** A notice about a call: decided by [ErrorNoticeRuns], one alert per call, never on a blocked or silenced channel's buzz. */
+    private fun postFolded(route: NoticeRoute, cause: NoticeCause) {
+        val now = (clockForTest ?: System::currentTimeMillis)()
+        val channels = ChannelState.read(context)
+        val blocked = channels.alertsOff == ChannelState.AlertsOff.HOLDS
+        if (!blocked) blockedAnnounced.set(false)
+        channels.missing.takeIf { it.isNotEmpty() }?.let { missing ->
+            ensureChannels(context, force = true)
+            missing.forEach { CallEndLog.decision(context, SafeLine.of(DecisionLines.NOTICE_CHANNEL_MISSING, Arg.code(it))) }
+        }
+        val posted = ErrorNoticeRuns.post(context, route, cause, CallKeys.current(route), now)
+        val decision = posted.decision
+        val run = decision.next
+        // One alert per call, both ways (review L3): a call that already alerted on this channel posts this one silently.
+        val mayAlert = !decision.loud || CallKeys.tryAlert(route)
+        val loud = decision.loud && mayAlert
+        val gate = if (loud && !blocked) BuzzGate.read(context, BuzzKind.ERROR, AppPreferences(context).isVibrationEnabled()) else null
+        val why = when {
+            decision.loud && !mayAlert -> FoldWhy.CALL_ALERTED
+            gate is BuzzGate.Verdict.Quiet && gate.why in OS_QUIET -> if (gate.why == BuzzGate.Skip.DO_NOT_DISTURB) FoldWhy.DO_NOT_DISTURB else FoldWhy.CHANNEL_SILENCED
+            else -> decision.why
+        }
+        val osQuiet = why == FoldWhy.DO_NOT_DISTURB || why == FoldWhy.CHANNEL_SILENCED
+
+        val builder = errorBuilder(foldedText(run, decision, now))
+        val shown = run.shown
+        if (shown.quietRepeat) builder.setAutoCancel(true).setTimeoutAfter(ERROR_TIMEOUT_MS) else builder.setAutoCancel(false)
+        if (loud) builder.setOnlyAlertOnce(false) else builder.setOnlyAlertOnce(true).setSilent(true)
+        builder.setDeleteIntent(
+            PendingIntent.getBroadcast(
+                context, SWIPE_REQUEST_BASE + route.ordinal,
+                Intent(context, NoticeSwipeReceiver::class.java).setPackage(context.packageName).putExtra(NoticeSwipeReceiver.EXTRA_ROUTE, route.name),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        try {
+            context.getSystemService(NotificationManager::class.java).notify(foldedTagOf(route), ERROR_NOTIFICATION_ID, builder.build())
+        } catch (t: Throwable) {
+            // Not handed to the phone: the run must not say it was told (Q1).
+            ErrorNoticeRuns.rollback(context, route, posted)
+            throw t
+        }
+
+        val callAt = run.callKey.takeIf { it > 0 } ?: now
+        val template = when {
+            blocked -> DecisionLines.NOTICE_NOT_SHOWN
+            loud && !osQuiet -> DecisionLines.NOTICE_LOUD
+            else -> DecisionLines.NOTICE_SILENT
+        }
+        CallEndLog.decision(context, SafeLine.of(template, Arg.code(route), Arg.code(cause), Arg.code(why), Arg.count(run.count), Arg.epochMs(callAt)))
+        if (blocked) announceBlockedChannels()
+        if (gate == BuzzGate.Verdict.Buzz) buzz(ERROR_VIBRATION, BuzzKind.ERROR)
+        if (gate is BuzzGate.Verdict.Unreadable) noteBuzzUnreadable(gate.failure)
+    }
+
+    private fun foldedText(run: RouteRun, decision: FoldDecision, now: Long): String {
+        val callAt = run.callKey.takeIf { it > 0 } ?: now
+        val lines = mutableListOf(context.getString(run.shown.res.takeIf { it != 0 } ?: R.string.recording_unexpected_error))
+        if (run.also.isNotEmpty()) {
+            lines += context.getString(R.string.notice_also, run.also.filter { it.res != 0 }.joinToString("; ") { context.getString(it.res) })
+        }
+        lines += context.getString(R.string.notice_call_at, DateUtils.formatDateTime(context, callAt, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH))
+        if (decision.why == FoldWhy.SAME_CAUSE_QUIET) {
+            lines += context.getString(
+                R.string.notice_same_problem,
+                DateUtils.formatDateTime(context, run.runSince, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH), run.count,
+            )
+        }
+        return lines.joinToString("\n")
+    }
+
+    /** A blocked alert channel is found at a post: the alert-channel risk is announced at once (§4.2), once until it clears. */
+    private fun announceBlockedChannels() {
+        if (!blockedAnnounced.compareAndSet(false, true)) return
+        ProcessScope.scope.launch {
+            runCatching { RecordingRiskNotice.evaluate(context, RecordingRiskNotice.Trigger.BOOT) }
+        }
+    }
+
+    private fun noteBuzzUnreadable(failure: Exception) {
+        if (lastBuzzFailure.getAndSet(failure.javaClass) == failure.javaClass) return
+        CallEndLog.decision(context, SafeLine.of(DecisionLines.BUZZ_SKIPPED_UNREADABLE, Arg.cls(failure)))
+    }
+
 
     /**
-     * Triggers a vibration if enabled in settings.
+     * Triggers a vibration if enabled in settings, and only when the channel the notice belongs to would be heard: a silenced or blocked
+     * channel, a blocked group, notifications off and Do Not Disturb all mean no buzz (W3-G12 §4.3). The usage tells the phone what the
+     * buzz is for, so it is not dropped as a stray one (#394): an error is a notification, a state change a communication request.
      */
-    fun vibrate(effect: VibrationEffect) {
-        if (!AppPreferences(context).isVibrationEnabled()) return
+    fun vibrate(effect: VibrationEffect, kind: BuzzKind = BuzzKind.STATE_CHANGE) {
+        val verdict = BuzzGate.read(context, kind, AppPreferences(context).isVibrationEnabled())
+        if (verdict is BuzzGate.Verdict.Unreadable) {
+            noteBuzzUnreadable(verdict.failure)
+            return
+        }
+        if (verdict != BuzzGate.Verdict.Buzz) return
+        buzz(effect, kind)
+    }
 
-        if (Build.VERSION.SDK_INT >= 31) {
-            val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-            if (manager.defaultVibrator.hasVibrator()) {
-                manager.defaultVibrator.vibrate(effect)
-            }
+    private fun buzz(effect: VibrationEffect, kind: BuzzKind) {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else {
             @Suppress("DEPRECATION")
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (vibrator.hasVibrator()) {
-                vibrator.vibrate(effect)
-            }
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (!vibrator.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= 33) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(BuzzGate.vibrationUsage(kind)))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(BuzzGate.audioUsage(kind)).build())
         }
     }
 }

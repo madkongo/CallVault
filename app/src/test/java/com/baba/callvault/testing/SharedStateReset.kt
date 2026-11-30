@@ -52,5 +52,12 @@ object SharedStateReset {
         com.baba.callvault.data.waveform.RecordingExtrasRepository.forgetPageDrawFailuresForTest()
         // G06-C: the once-per-process line of the grant skip (N2-062).
         com.baba.callvault.integrations.adb.AdbShell.forgetGrantSkipForTest()
+        // G12-C: the folded notices' loaded runs, the live call keys with their alerts, the once-flags of the blocked-channel announcement and the
+        // buzz-state failure line, and the test seams of the channel and buzz readers.
+        com.baba.callvault.services.recording.ErrorNoticeRuns.forgetForTest()
+        com.baba.callvault.services.recording.CallKeys.resetForTest()
+        com.baba.callvault.services.recording.RecordingNotificationHelper.resetErrorHistoryForTest()
+        com.baba.callvault.system.health.ChannelState.readerOverride = null
+        com.baba.callvault.services.recording.BuzzGate.readerOverride = null
     }
 }

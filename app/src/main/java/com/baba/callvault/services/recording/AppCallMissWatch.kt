@@ -185,9 +185,7 @@ object AppCallMissWatch {
     private var callOpen = false
 
     private val postNotice: (Context) -> Unit = { context ->
-        RecordingNotificationHelper(context).showErrorNotification(
-            LocalizedContext.of(context).getString(R.string.voip_missed_handoff_not_taken),
-        )
+        RecordingNotificationHelper(context).showErrorNotice(R.string.voip_missed_handoff_not_taken, NoticeRoute.APP)
     }
 
     /** Posts the notice; replaced in tests only. */

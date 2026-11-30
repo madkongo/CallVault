@@ -267,7 +267,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         } else if (!isSidecar) {
             runCatching {
                 RecordingNotificationHelper(applicationContext)
-                    .showErrorNotification(applicationContext.getString(R.string.recording_error_drive_copy_failed))
+                    .showErrorNotice(R.string.recording_error_drive_copy_failed, com.baba.callvault.services.recording.NoticeRoute.NONE)
             }.onFailure { AppLogger.w(TAG, "Could not warn about the failed Drive copy: ${it.message}") }
         }
         return Result.failure()

@@ -159,15 +159,14 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
         /** The repair's notice (§5e). Never throws. */
         fun postNotice(context: Context, kind: CutOffRepairRunner.Notice) {
-            val text = context.getString(
+            val text =
                 when (kind) {
                     CutOffRepairRunner.Notice.REPAIRED -> R.string.recording_repaired
                     CutOffRepairRunner.Notice.FAILED -> R.string.recording_error_repair_failed
                     CutOffRepairRunner.Notice.UNVERIFIED -> R.string.recording_repaired_unverified
                     CutOffRepairRunner.Notice.PARTIAL -> R.string.recording_repaired_partial
-                },
-            )
-            runCatching { com.baba.callvault.services.recording.RecordingNotificationHelper(context).showErrorNotification(text) }
+                }
+            runCatching { com.baba.callvault.services.recording.RecordingNotificationHelper(context).showErrorNotice(text, com.baba.callvault.services.recording.NoticeRoute.NONE) }
                 .onFailure { AppLogger.w(TAG, "Could not post the repair notice: ${it.message}") }
         }
 

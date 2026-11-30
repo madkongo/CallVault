@@ -345,6 +345,7 @@ object VoipRecordingCoordinator {
             logOutcome(context, VoipOutcome.Reason.ENDED_BEFORE_START)
             return StartResult.NOT_STARTED
         }
+        CallKeys.begin(NoticeRoute.APP) // the alert budget's key for this call (W3-G12 §4.1); replaces one a crash left
         // A not-ready record of an earlier call whose end never came must never decide this one (N18).
         val notReadyEnv = NotReadyEnv(context.applicationContext)
         notReadyMiss.forgetOtherCalls(callEnds, notReadyEnv)
@@ -1097,7 +1098,7 @@ object VoipRecordingCoordinator {
         }
 
         runCatching {
-            RecordingNotificationHelper(context).showErrorNotification(LocalizedContext.of(context).getString(messageRes))
+            RecordingNotificationHelper(context).showErrorNotice(messageRes, NoticeRoute.APP)
         }.onFailure { AppLogger.w(TAG, "Could not warn about the missed VoIP call: ${it.message}") }
 
         // Separately guarded from the notification: one is seen now, the other is still there
@@ -1517,8 +1518,17 @@ object VoipRecordingCoordinator {
      * Everything after the file's finish is final: the end of the session, discards, warnings, and the publish (or ONE raw copy
      * kept in waiting storage when the file is not FINALISED and playable). Runs on the caller's thread when nothing had to be
      * waited for, else on the IO dispatcher after [VoipFinishGate.await].
+     * The call's alert-budget key goes when this ends, with its notices posted (a session that ends with no notice leaves it too).
      */
     private fun finishCallEnd(context: Context, c: EndCapture, diagnostics: String?, finishState: FinishState) {
+        try {
+            finishCallEndNotices(context, c, diagnostics, finishState)
+        } finally {
+            CallKeys.end(NoticeRoute.APP)
+        }
+    }
+
+    private fun finishCallEndNotices(context: Context, c: EndCapture, diagnostics: String?, finishState: FinishState) {
         val saf = c.saf
         val neverConnected = c.neverConnected
         val wallRecordedMs = c.wallRecordedMs
@@ -1567,7 +1577,7 @@ object VoipRecordingCoordinator {
             if (MicYield.wasYielded(micContention)) {
                 runCatching {
                     RecordingNotificationHelper(context)
-                        .showErrorNotification(LocalizedContext.of(context).getString(R.string.voip_mic_yielded_warning))
+                        .showErrorNotice(R.string.voip_mic_yielded_warning, NoticeRoute.APP)
                 }.onFailure { AppLogger.w(TAG, "Could not tell the user the recording stopped to keep them audible: ${it.message}") }
             }
         }
@@ -1611,7 +1621,7 @@ object VoipRecordingCoordinator {
             AppLogger.w(TAG, "The recorder died during the app call; the recording stopped early")
             runCatching {
                 RecordingNotificationHelper(context)
-                    .showErrorNotification(LocalizedContext.of(context).getString(R.string.voip_recorder_died_warning))
+                    .showErrorNotice(R.string.voip_recorder_died_warning, NoticeRoute.APP)
             }.onFailure { AppLogger.w(TAG, "Could not tell the user the recorder closed during the app call: ${it.message}") }
         }
         if (!daemonDied && c.diedAtMs != null) {
@@ -1722,7 +1732,7 @@ object VoipRecordingCoordinator {
             // After a yield (N30) the user was already told the specific reason; two warnings would contradict.
             if (micContention?.let(MicYield::wasYielded) != true) runCatching {
                 RecordingNotificationHelper(context)
-                    .showErrorNotification(LocalizedContext.of(context).getString(warning))
+                    .showErrorNotice(warning, NoticeRoute.APP)
             }.onFailure { AppLogger.w(TAG, "Could not warn about the one-sided recording: ${it.message}") }
         }
 
@@ -1913,6 +1923,7 @@ object VoipRecordingCoordinator {
                                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
                                 )
+                                NoticeClearing.afterOutcome(context, NoticeRoute.APP, outcome)
                                 // Tell the user the app call was recorded, the same way a carrier call
                                 // does. Until now this path said nothing at all: the toast and vibration
                                 // hang off RecordingServiceState, which only RecordingForegroundService
@@ -1976,6 +1987,7 @@ object VoipRecordingCoordinator {
                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
                 )
+                NoticeClearing.afterOutcome(context, NoticeRoute.APP, outcome)
             }.onFailure { AppLogger.w(TAG, "Could not record setup health for the waiting '$name': ${it.message}") }
             WaitingRecordings.ready(
                 context, file, mime, WaitingRecordings.Kind.APP_CALL,
@@ -2036,7 +2048,7 @@ object VoipRecordingCoordinator {
         CallEndLog.record(context, SafeLine.of(VoipLines.CO_VERDICT, Arg.recording(name), Arg.line(CallVerdict.evidence(facts, outcome))))
         if (!daemonDied) {
             VerdictNotice.noticeRes(outcome)?.let { res ->
-                runCatching { RecordingNotificationHelper(context).showErrorNotification(LocalizedContext.of(context).getString(res)) }
+                runCatching { RecordingNotificationHelper(context).showErrorNotice(res, NoticeRoute.APP) }
                     .onFailure { AppLogger.w(TAG, "Could not post the app-call verdict notice: ${it.message}") }
             }
         }

@@ -123,6 +123,8 @@ sealed interface FolderNotice {
                     .setAutoCancel(true)
                     // A new count updates the notice in place without buzzing again; a dismissed one alerts anew.
                     .setOnlyAlertOnce(true)
+                    // One alert per call on the error channel (W3-G12 §4.1).
+                    .setSilent(!com.baba.callvault.services.recording.CallKeys.tryAlert(null))
                     .setPriority(priority)
                     .setCategory(NotificationCompat.CATEGORY_ERROR)
                     .build()
