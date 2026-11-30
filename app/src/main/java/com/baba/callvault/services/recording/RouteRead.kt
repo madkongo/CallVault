@@ -34,6 +34,7 @@ object RouteRead {
     private const val DIRECT = "path=direct"
     private const val UNSUPPORTED = "path=scrcpy (direct capture not supported here)"
     private const val FAILED_HEAD = "path=scrcpy (direct failed: "
+    private const val REFUSED = "path=scrcpy refused (no root-only folder)"
     private val CLASS_NAME = Regex("""[A-Za-z_$][\w$]{0,63}""")
 
     /** What `actual=` says for [diagnostics] (null: no answer, or the binder threw). */
@@ -62,6 +63,7 @@ object RouteRead {
     private fun oneArg(line: String): Arg = when {
         line == DIRECT -> CallWords.word(CallLines.ROUTE_DIRECT)
         line == UNSUPPORTED -> CallWords.word(CallLines.ROUTE_SCRCPY_UNSUPPORTED)
+        line == REFUSED -> CallWords.word(CallLines.ROUTE_SCRCPY_REFUSED)
         line.startsWith(FAILED_HEAD) -> {
             val cls = line.removePrefix(FAILED_HEAD).substringBefore(':').substringBefore(')').trim()
             Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, ReportedFailureClasses.arg(cls)))
@@ -73,6 +75,7 @@ object RouteRead {
     private fun one(line: String): String = when {
         line == DIRECT -> "direct"
         line == UNSUPPORTED -> "scrcpy (direct not supported)"
+        line == REFUSED -> "scrcpy refused (no root-only folder for the root recorder)"
         line.startsWith(FAILED_HEAD) -> {
             // `<Class>: <message>` or `<Class>` alone: the class only; anything that is not a plain class name is not printed.
             val cls = line.removePrefix(FAILED_HEAD).substringBefore(':').substringBefore(')').trim()

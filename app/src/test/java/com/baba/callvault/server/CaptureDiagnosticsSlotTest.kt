@@ -8,6 +8,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.server.encoder.FinishLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
@@ -35,6 +36,25 @@ class CaptureDiagnosticsSlotTest {
         // F0c (design §11 leak 3): the class and place, never the exception's message.
         assertTrue(reason, reason.startsWith("IllegalStateException"))
         assertFalse(reason, reason.contains("far-party sink unavailable"))
+    }
+
+    @Test
+    fun a_failed_start_with_a_route_answers_the_route_beside_the_failed_finish_line() {
+        val slot = CaptureDiagnosticsSlot(CaptureRecoveryLog())
+        slot.startAccepted(9)
+        slot.captureFailed(9, CaptureRoute.scrcpyRefused())
+        slot.sessionEnded(null) // the app's stop finds no session and leaves this answer
+        val answer = slot.value
+        assertTrue(answer, answer.lines().first() == CaptureRoute.scrcpyRefused())
+        assertEquals(FinishLine.State.FAILED, FinishLine.parse(answer, 9)?.state)
+    }
+
+    @Test
+    fun a_failed_start_with_no_route_answers_the_finish_line_alone_as_before() {
+        val slot = CaptureDiagnosticsSlot(CaptureRecoveryLog())
+        slot.startAccepted(4)
+        slot.captureFailed(4)
+        assertEquals(FinishLine.line(4, FinishLine.State.FAILED, null, null), slot.value)
     }
 
     @Test

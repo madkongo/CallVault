@@ -21,6 +21,9 @@ internal object CaptureRoute {
 
     fun scrcpyDirectUnsupported(): String = "path=scrcpy (direct capture not supported here)"
 
+    /** A root recorder with no root-only folder for the scrcpy server: scrcpy did not run (W3-G13 §4.2). */
+    fun scrcpyRefused(): String = "path=scrcpy refused (no root-only folder)"
+
     fun scrcpyAfterDirectFailure(error: Throwable): String =
         "path=scrcpy (direct failed: ${CaptureRecoveryLog.reason(error).take(MAX_REASON)})"
 }

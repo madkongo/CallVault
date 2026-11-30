@@ -126,6 +126,14 @@ class RouteLineWiringTest {
     }
 
     @Test
+    fun `the root scrcpy refusal is told in the route line, from the failed start's answer (W3-G13 4_2)`() {
+        // What the recorder answers after a failed start whose route was refused: the route line beside the FAILED finish line.
+        val answer = CaptureRoute.scrcpyRefused() + "\n" + com.baba.callvault.server.encoder.FinishLine.line(7, com.baba.callvault.server.encoder.FinishLine.State.FAILED, null, null)
+        val line = routeLineFor(answer)
+        assertTrue(line, line.endsWith("actual=scrcpy refused (no root-only folder for the root recorder) (from the recorder's own line)"))
+    }
+
+    @Test
     fun `a direct failure names the class only`() {
         val line = routeLineFor(CaptureRoute.scrcpyAfterDirectFailure(IllegalStateException("AudioRecord for Sara Cohen")))
         assertTrue(line, line.endsWith("actual=scrcpy (direct failed: IllegalStateException) (from the recorder's own line)"))
