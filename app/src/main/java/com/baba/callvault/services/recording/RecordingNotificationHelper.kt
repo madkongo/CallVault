@@ -607,7 +607,8 @@ class RecordingNotificationHelper(base: Context) {
         val causeArg = Arg.code(cause)
         val whyArg = Arg.code(why)
         val runArg = Arg.count(run.count)
-        val callAtArg = Arg.epochMs(callAt)
+        // How long ago the call began, not its epoch: a number after a unit the redactor keeps (the epoch would need its own guard row).
+        val callAtArg = Arg.ms((now - callAt).coerceAtLeast(0L))
         val line = when {
             blocked -> SafeLine.of(DecisionLines.NOTICE_NOT_SHOWN, routeArg, causeArg, whyArg, runArg, callAtArg)
             loud && !osQuiet -> SafeLine.of(DecisionLines.NOTICE_LOUD, routeArg, causeArg, whyArg, runArg, callAtArg)

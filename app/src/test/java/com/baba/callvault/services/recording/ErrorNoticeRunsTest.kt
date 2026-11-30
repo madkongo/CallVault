@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.R
 import com.baba.callvault.data.health.CallOutcome
-import com.baba.callvault.system.diagnostics.AlwaysOnWriter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,8 +47,11 @@ class ErrorNoticeRunsTest {
     @After
     fun restoreClock() {
         RecordingNotificationHelper.clockForTest = null
-        AlwaysOnWriter.flush(5_000L)
+        writesLanded()
     }
+
+    /** The saved run is written by a coroutine on the process scope: wait for the last write before a "restart". */
+    private fun writesLanded() = kotlinx.coroutines.runBlocking { ErrorNoticeRuns.lastWriteForTest()?.join() }
 
     private fun notice(): Notification? = shadowOf(manager).getNotification(phoneTag, RecordingNotificationHelper.ERROR_NOTIFICATION_ID)
 
@@ -121,7 +123,7 @@ class ErrorNoticeRunsTest {
     @Test
     fun `the run survives a process restart - a repeat after it is still silent`() {
         call(R.string.recording_error_daemon_died)
-        assertTrue(AlwaysOnWriter.flush(5_000L))
+        writesLanded()
         ErrorNoticeRuns.forgetForTest() // the process died; nothing is in memory
 
         assertFalse(isLoud(call(R.string.recording_error_daemon_died)))
@@ -130,7 +132,7 @@ class ErrorNoticeRunsTest {
     @Test
     fun `a swipe on a cold start makes the next failure alert, and warm-up does not undo it`() {
         call(R.string.recording_error_daemon_died)
-        assertTrue(AlwaysOnWriter.flush(5_000L))
+        writesLanded()
         ErrorNoticeRuns.forgetForTest()
 
         ErrorNoticeRuns.markSwiped(app, NoticeRoute.PHONE) // loads the state itself

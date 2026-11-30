@@ -30,7 +30,7 @@ class LongNumberSinkGuardTest {
 
     companion object {
         /** The rows of LongNumberSink.tsv today. Only ever lowered. */
-        const val CEILING = 943
+        const val CEILING = 940
 
         const val PHONE = "[PHONE_REDACTED]"
         const val NUMBER = "12345678"

@@ -115,7 +115,7 @@ class SharedStateResetTest {
         assertEquals(null, com.baba.callvault.system.health.ChannelState.readerOverride)
         assertEquals(null, com.baba.callvault.services.recording.BuzzGate.readerOverride)
         // The loaded run is forgotten: the next read comes from the (now empty) file, not from memory. The commit is on the writer's queue.
-        com.baba.callvault.system.diagnostics.AlwaysOnWriter.flush(5_000L)
+        kotlinx.coroutines.runBlocking { com.baba.callvault.services.recording.ErrorNoticeRuns.lastWriteForTest()?.join() }
         app.getSharedPreferences("cv_error_notice", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         assertEquals(null, com.baba.callvault.services.recording.ErrorNoticeRuns.current(app, com.baba.callvault.services.recording.NoticeRoute.PHONE))
     }

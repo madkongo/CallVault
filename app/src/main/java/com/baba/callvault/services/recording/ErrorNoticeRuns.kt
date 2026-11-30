@@ -9,23 +9,33 @@
 package com.baba.callvault.services.recording
 
 import android.content.Context
-import com.baba.callvault.system.diagnostics.AlwaysOnWriter
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.utils.DurablePrefs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * The saved run of each route's folded not-recorded notice (W3-G12 §4.1, #374): what the last post said, so the next call's notice can
- * be silent, loud, or a reminder. A decision is made under one lock on an immutable [RouteRun] and committed on the `cv-state` queue of
- * the always-on writer, never dropped and never on a caller's thread. The state is read once (the app-start warm-up calls [warm] off
+ * be silent, loud, or a reminder. A decision is made under one lock on an immutable [RouteRun] and written to disk by a coroutine on the process
+ * scope, never on a caller's thread (the newest text of a route always wins). The state is read once (the app-start warm-up calls [warm] off
  * the main thread); a read that fails or finds damaged text is a LOST state, which alerts and starts a new run (Q1: unknown never
  * means "already told").
  */
-@DurablePrefs(offMain = "every commit runs on the cv-state queue of the always-on writer, never on a caller's thread; the loads are plain reads")
+@DurablePrefs(offMain = "every commit runs in a coroutine on the process scope (or on the swipe receiver's own off-main coroutine), never on a caller's thread; the loads are plain reads")
 object ErrorNoticeRuns {
 
     private const val FILE = "cv_error_notice"
 
     private val lock = Any()
     private val loaded = HashMap<NoticeRoute, Slot>()
+
+    /** The text each route should hold on disk, newest only (null = remove); written by [writePending]. Guarded by [lock]. */
+    private val pending = HashMap<NoticeRoute, String?>()
+
+    /** Serialises the disk writes: whoever takes the pending texts also writes them, so an older text can never land after a newer one. */
+    private val diskLock = Any()
+
+    @Volatile private var lastWrite: Job? = null
 
     /** A route's state once read: [run] null with [lost] false is "no run yet" (nothing saved), with [lost] true it was unreadable. */
     internal class Slot(val run: RouteRun?, val lost: Boolean)
@@ -66,12 +76,23 @@ object ErrorNoticeRuns {
         persist(context, route, posted.before.run?.let { NoticeFold.encode(it) })
     }
 
-    /** The user swiped the route's notice away: the next failure alerts again. Loads the state first if it is not loaded yet. */
-    fun markSwiped(context: Context, route: NoticeRoute) = synchronized(lock) {
-        val slot = ensureLoaded(context, route)
-        val run = slot.run ?: return@synchronized
-        if (run.swiped) return@synchronized
-        commit(context, route, run.copy(swiped = true))
+    /**
+     * The user swiped the route's notice away: the next failure alerts again. Loads the state first if it is not loaded yet. The mark is on
+     * disk before this returns (the receiver is off main and may end its process right after).
+     */
+    fun markSwiped(context: Context, route: NoticeRoute) {
+        val marked = synchronized(lock) {
+            val run = ensureLoaded(context, route).run
+            if (run == null || run.swiped) {
+                false
+            } else {
+                val swiped = run.copy(swiped = true)
+                loaded[route] = Slot(swiped, lost = false)
+                pending[route] = NoticeFold.encode(swiped)
+                true
+            }
+        }
+        if (marked) writePending(context.applicationContext) // outside [lock]: the disk lock is always taken first
     }
 
     /** The route's run, or null when there is none or it is lost. */
@@ -88,14 +109,26 @@ object ErrorNoticeRuns {
         persist(context, route, NoticeFold.encode(run))
     }
 
+    /** Queues [text] as the route's saved run and writes it on the process scope; called with [lock] held. */
     private fun persist(context: Context, route: NoticeRoute, text: String?) {
         val app = context.applicationContext
-        AlwaysOnWriter.postState {
-            val edit = app.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            if (text == null) edit.remove(route.name) else edit.putString(route.name, text)
-            edit.commit()
-        }
+        pending[route] = text
+        lastWrite = ProcessScope.scope.launch { writePending(app) }
     }
 
-    internal fun forgetForTest() = synchronized(lock) { loaded.clear() }
+    private fun writePending(app: Context) = synchronized(diskLock) {
+        val batch = synchronized(lock) { HashMap(pending).also { pending.clear() } }
+        if (batch.isEmpty()) return@synchronized
+        val edit = app.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+        batch.forEach { (route, text) -> if (text == null) edit.remove(route.name) else edit.putString(route.name, text) }
+        // A failed commit puts the texts back (unless a newer one arrived), so the next post writes them again.
+        if (!edit.commit()) synchronized(lock) { batch.forEach { (route, text) -> if (route !in pending) pending[route] = text } }
+    }
+
+    internal fun lastWriteForTest(): Job? = lastWrite
+
+    internal fun forgetForTest() = synchronized(lock) {
+        loaded.clear()
+        pending.clear()
+    }
 }

@@ -939,6 +939,3 @@ LIBRARY.SCHEMA_RESTORED#1	F-end: the position is a DataReasonArg word (a fixed s
 LIBRARY.SCHEMA_RESTORE_REFUSED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
 LIBRARY.SCHEMA_SETTLED#1	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
 LIBRARY.DR_JOURNAL_WITH#0	F-end: the position is a DataReasonArg word (a fixed sentence of the data guard) or a failure class name shaped as text; no number can reach it
-DECISION.NOTICE_LOUD#4	not numeric in practice: the call start epoch after callAt=, 13 digits, kept by the redactor (pinned by NoticeLinesTest); same as PHONE_DECISION#3
-DECISION.NOTICE_SILENT#4	not numeric in practice: the call start epoch after callAt=, 13 digits, kept by the redactor (pinned by NoticeLinesTest); same as PHONE_DECISION#3
-DECISION.NOTICE_NOT_SHOWN#4	not numeric in practice: the call start epoch after callAt=, 13 digits, kept by the redactor (pinned by NoticeLinesTest); same as PHONE_DECISION#3

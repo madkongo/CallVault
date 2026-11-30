@@ -56,12 +56,12 @@ class NoticeLinesTest {
     }
 
     @Test
-    fun `a post writes route, cause, loud or silent, why, run and the call time - and the call time survives the redactor`() {
+    fun `a post writes route, cause, loud or silent, why, run and how long ago the call began`() {
         CallKeys.begin(NoticeRoute.PHONE, now)
         RecordingNotificationHelper(app).showErrorNotice(R.string.recording_error_daemon_died, NoticeRoute.PHONE)
         val text = lines()
 
-        assertTrue(text, text.contains("notice: PHONE DAEMON_DIED loud (first) run=1 callAt=$now"))
+        assertTrue(text, text.contains("notice: PHONE DAEMON_DIED loud (first) run=1 call began 0 ms ago"))
         assertFalse("never the notice's words", text.contains("daemon stopped"))
     }
 
