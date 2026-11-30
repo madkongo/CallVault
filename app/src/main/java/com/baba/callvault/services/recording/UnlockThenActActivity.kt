@@ -13,6 +13,9 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -29,6 +32,9 @@ import com.baba.callvault.utils.safelog.templates.UiLines
  * brings the app's task over the call screen. The action is sent with [LockScreenActions.EXTRA_VIA_UNLOCK] and without
  * [LockScreenActions.EXTRA_FROM_NOTIFICATION], so the services' second fence never refuses what the user just unlocked for.
  *
+ * The request is bounded (UnlockFlow.MAX_WAIT_MS, 60 s, a main-thread timer cancelled in onDestroy): a bouncer left behind by
+ * the power key or Home may never deliver its cancel, and a later unlock must not stop a call. After the limit nothing is sent.
+ *
  * Known limit (📐, the same on API 31+, where Android asks): the action goes to whatever recording is current when the unlock
  * ends, so a call that ended and a new one that began while the unlock screen was up would take the Stop.
  */
@@ -36,6 +42,7 @@ class UnlockThenActActivity : Activity() {
 
     private var action: String? = null
     private var flow: UnlockFlow? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +57,8 @@ class UnlockThenActActivity : Activity() {
             noKeyguard = { AppLogger.w(TAG, SafeLine.of(UiLines.LOCK_UNLOCK_NO_KEYGUARD, Arg.code(it)).render()) },
             sendFailed = { kind, t -> AppLogger.w(TAG, SafeLine.of(UiLines.LOCK_UNLOCK_SEND_FAILED, Arg.code(kind), Arg.cls(t)).render()) },
             finish = { finish() },
+            now = { SystemClock.elapsedRealtime() },
+            armTimeout = { delay, run -> handler.postDelayed(run, delay) },
         )
         flow = unlock
         if (!unlock.start(requested)) {
@@ -60,6 +69,7 @@ class UnlockThenActActivity : Activity() {
 
     override fun onDestroy() {
         // Gone with no answer (the user went home, the system reclaimed it): nothing was sent.
+        handler.removeCallbacksAndMessages(null)
         flow?.abandoned(action)
         super.onDestroy()
     }

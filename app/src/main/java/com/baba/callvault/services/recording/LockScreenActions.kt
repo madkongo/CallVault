@@ -17,7 +17,7 @@ import androidx.core.app.NotificationCompat
 enum class LockKind { STOP, PAUSE, RESUME }
 
 /** How the unlock step ended; the second word of the lock-screen line. */
-enum class UnlockOutcome { DONE, CANCELLED, ERROR, ALREADY_UNLOCKED }
+enum class UnlockOutcome { DONE, CANCELLED, ERROR, ALREADY_UNLOCKED, TIMED_OUT, TOO_LATE }
 
 /**
  * The lock-screen rule for the recording notification (W3-G13 §2.1-2.3, N2-027): Stop, Pause and Resume, on the carrier

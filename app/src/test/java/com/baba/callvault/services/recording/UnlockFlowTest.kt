@@ -29,6 +29,8 @@ class UnlockFlowTest {
         var sendFailed = 0
         var finished = 0
         var asked = 0
+        var clock = 0L
+        val armed = mutableListOf<Pair<Long, () -> Unit>>()
         lateinit var ok: () -> Unit
         lateinit var cancelled: () -> Unit
         lateinit var error: () -> Unit
@@ -41,6 +43,8 @@ class UnlockFlowTest {
             noKeyguard = { noKeyguard++ },
             sendFailed = { _, _ -> sendFailed++ },
             finish = { finished++ },
+            now = { clock },
+            armTimeout = { d, r -> armed += d to r },
         )
     }
 
@@ -142,5 +146,77 @@ class UnlockFlowTest {
         assertEquals(false, h.flow.start(null))
         assertTrue(h.sent.isEmpty())
         assertEquals(0, h.asked)
+    }
+
+    @Test
+    fun `the unlock request is armed for the 60 second limit when the unlock is asked for`() {
+        val h = Harness(LockReading.LOCKED)
+        h.flow.start(stop)
+        assertEquals(listOf(UnlockFlow.MAX_WAIT_MS), h.armed.map { it.first })
+        assertEquals(60_000L, UnlockFlow.MAX_WAIT_MS)
+    }
+
+    @Test
+    fun `an unlocked phone arms no timer`() {
+        val h = Harness(LockReading.UNLOCKED)
+        h.flow.start(stop)
+        assertTrue(h.armed.isEmpty())
+    }
+
+    @Test
+    fun `the limit ends the request once with nothing sent`() {
+        val h = Harness(LockReading.LOCKED)
+        h.flow.start(stop)
+        h.clock = UnlockFlow.MAX_WAIT_MS
+        h.armed.single().second()
+        assertTrue(h.sent.isEmpty())
+        assertEquals(listOf(LockKind.STOP to UnlockOutcome.TIMED_OUT), h.reports)
+        assertEquals(1, h.finished)
+        h.armed.single().second()
+        assertEquals(1, h.finished)
+        assertEquals(1, h.reports.size)
+    }
+
+    @Test
+    fun `a success that arrives after the limit fired sends nothing`() {
+        val h = Harness(LockReading.LOCKED)
+        h.flow.start(stop)
+        h.clock = UnlockFlow.MAX_WAIT_MS
+        h.armed.single().second()
+        h.clock = 3 * 60 * 60 * 1000L
+        h.ok()
+        assertTrue(h.sent.isEmpty())
+        assertEquals(listOf(LockKind.STOP to UnlockOutcome.TIMED_OUT), h.reports)
+        assertEquals(1, h.finished)
+    }
+
+    @Test
+    fun `a success later than the limit is refused and written down even if the timer never ran`() {
+        val h = Harness(LockReading.LOCKED)
+        h.flow.start(stop)
+        h.clock = UnlockFlow.MAX_WAIT_MS + 1
+        h.ok()
+        assertTrue(h.sent.isEmpty())
+        assertEquals(listOf(LockKind.STOP to UnlockOutcome.TOO_LATE), h.reports)
+        assertEquals(1, h.finished)
+    }
+
+    @Test
+    fun `a success at the limit still sends`() {
+        val h = Harness(LockReading.LOCKED)
+        h.flow.start(stop)
+        h.clock = UnlockFlow.MAX_WAIT_MS
+        h.ok()
+        assertEquals(listOf(stop), h.sent)
+    }
+
+    @Test
+    fun `the limit after a success does nothing more`() {
+        val h = Harness(LockReading.LOCKED)
+        h.flow.start(stop)
+        h.ok()
+        h.armed.single().second()
+        assertEquals(1, h.finished)
+        assertEquals(1, h.reports.size)
     }
 }
