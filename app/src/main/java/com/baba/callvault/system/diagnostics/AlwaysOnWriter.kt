@@ -243,9 +243,20 @@ object AlwaysOnWriter {
         flush(DRAIN_FOR_TEST_MS)
     }
 
+    /**
+     * Tests: waits until no drain task is scheduled or running. With [holdForTest] set first, a task that is still on its way (it
+     * passed the hold check, or waits on the drain lock a flush holds) is waited out, and every later one ends at once.
+     */
+    internal fun awaitIdleForTest(timeoutMs: Long = DRAIN_FOR_TEST_MS) {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        while (scheduled.get() && System.nanoTime() < deadline) Thread.sleep(1)
+    }
+
     /** Tests: forgets the queues and counters (the thread stays). */
     internal fun resetForTest() {
         flush(DRAIN_FOR_TEST_MS)
+        holdForTest = true
+        awaitIdleForTest()
         lanes.forEach { l ->
             synchronized(l) {
                 l.queue.clear()
