@@ -77,5 +77,6 @@ object SharedStateReset {
         com.baba.callvault.server.SwapStartGate.endSwap()
         com.baba.callvault.server.RespawnHandshake.shared.cancel()
         com.baba.callvault.server.RecorderConnection.forgetHostPidForTest()
+        com.baba.callvault.server.DeliveryGuard.forgetForTest()
     }
 }

@@ -8,7 +8,6 @@
 
 package com.baba.callvault.server
 
-import android.content.pm.PackageManager
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -23,6 +22,10 @@ import com.baba.callvault.utils.AppLogger
  * | ours | unreadable (or no hash and the archive unreadable) | deliver only while the daemon's own APK still exists, else hold [Why.CANNOT_PROVE] |
  * | another package | any | refuse [Why.ANOTHER_PACKAGE] |
  * | unreadable | any | as "ours, unreadable" |
+ *
+ * The archive read (row 3) needs a Context-bound PackageManager, which the recorder never builds (an ActivityThread makes it claim package "android" and
+ * breaks its audio attribution, round 1 finding 1), so [DeliveryChecker] passes no archive certificate: a delivery without a launch hash falls to row 4,
+ * the APK-presence rule, as for any unreadable read.
  *
  * After an update the old daemon's APK path is gone but the certificate is readable and equal, so it still delivers and the app judges it
  * (STALE_APK). A failed read is never "foreign": it delivers on the APK-presence proof, or holds.
@@ -61,14 +64,74 @@ internal object DeliveryPackageCheck {
 }
 
 /**
- * The recorder's reads for [DeliveryPackageCheck]: the provider's package, its signers and the daemon's own APK, through the system
- * context's PackageManager, each bounded (1 s) on the shared worker. Installed once by [RecorderServer.main] with the APK path.
+ * The recorder's reads for [DeliveryPackageCheck] (W3-G13 §3.3), through [PackageReads]: the provider's owner, its package's signers and the daemon's own
+ * APK. Round 1, finding 4:
+ *
+ * - **Own worker.** The reads run on their own single worker, not the one the per-caller identity reads use, so a hung package read here can never make
+ *   an AIDL caller's identity read time out (and the reverse).
+ * - **One overall budget** ([BUDGET_MS]) on the whole decision. A read that does not finish in it is "unreadable", which the table already handles: deliver
+ *   while the daemon's own APK exists, else hold. A mid-call handoff therefore never waits longer than the budget.
+ * - **A proof is remembered** per authority for [PROOF_TTL_MS]: only the first delivery of a daemon pays for the reads, every later one (a handoff, a Wi-Fi
+ *   line, a touch) answers at once. Only a positive answer is cached; a refusal or a hold is read again each time. The lifetime is bounded so a package
+ *   replaced under a long-lived recorder is looked at again.
  */
-internal object DeliveryGuard {
-    private const val READ_BOUND_MS = 1_000L
+internal class DeliveryChecker(
+    private val reads: PackageReads,
+    private val applicationId: String,
+    private val apkPath: () -> String?,
+    private val expectedCert: () -> String?,
+    private val apkExists: (String) -> Boolean? = { path -> runCatching { java.nio.file.Files.exists(java.nio.file.Paths.get(path)) }.getOrNull() },
+    private val bounded: (Long, () -> DeliveryPackageCheck.Receiver) -> DeliveryPackageCheck.Receiver? = DeliveryReadWorker::bounded,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val budgetMs: Long = BUDGET_MS,
+) {
+    private val proofs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** What was decided, and the app id learned from a delivery proven ours. */
+    fun check(authority: String): DeliveryPackageCheck.Decision {
+        val provedAt = proofs[authority]
+        if (provedAt != null && nowMs() - provedAt in 0..PROOF_TTL_MS) return DeliveryPackageCheck.Decision(true)
+        val receiver = bounded(budgetMs) { readReceiver(authority) } ?: DeliveryPackageCheck.Receiver(null, null, null)
+        val apk = apkPath()
+        val decision = DeliveryPackageCheck.decide(
+            receiver, applicationId, expectedCert(), apk?.let(apkExists), archiveCert = null,
+        )
+        if (decision.deliver && receiver.packageName != null && receiver.signerHashes != null) proofs[authority] = nowMs() else proofs.remove(authority)
+        return decision
+    }
+
+    private fun readReceiver(authority: String): DeliveryPackageCheck.Receiver {
+        val owner = reads.providerOwner(authority) ?: return DeliveryPackageCheck.Receiver(null, null, null)
+        val signers = reads.signerHashes(owner.packageName)
+        return DeliveryPackageCheck.Receiver(owner.packageName, signers, owner.uid % RecorderClientPolicy.PER_USER)
+    }
+
+    companion object {
+        const val BUDGET_MS = 1_500L
+        const val PROOF_TTL_MS = 5L * 60 * 1000
+    }
+}
+
+/** The delivery reads' own worker (W3-G13 round 1, finding 4): never shared with the identity reads of [RecorderClientPolicy]. */
+internal object DeliveryReadWorker {
+    private val worker: java.util.concurrent.ExecutorService by lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "cv-delivery-read").apply { isDaemon = true } }
+    }
+
+    fun <T : Any> bounded(ms: Long, block: () -> T): T? = try {
+        worker.submit<T> { block() }.get(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** Installed once by [RecorderServer.main] (and the Shizuku host) with the APK path. Said in the recorder's log; counted for `security_last`. */
+internal object DeliveryGuard {
     @Volatile
     private var apkPath: String? = null
+
+    @Volatile
+    private var checker: DeliveryChecker? = null
 
     /** Told the app id of a provider proven ours, so [RecorderClientPolicy] knows it before the first call (W3-G13 §3.2 step 1). */
     @Volatile
@@ -76,17 +139,13 @@ internal object DeliveryGuard {
 
     fun install(apk: String) {
         apkPath = apk
+        checker = DeliveryChecker(SystemPackageReads, com.baba.callvault.BuildConfig.APPLICATION_ID, { apkPath }, { DaemonTrust.current.certHash })
     }
 
     /** True when the delivery to [authority] may go ahead; a refusal or a hold is counted for `security_last` and said in the recorder's log. */
     fun mayDeliver(authority: String): Boolean {
-        val pm = SystemContextProvider.get()?.packageManager
-        val receiver = if (pm == null) DeliveryPackageCheck.Receiver(null, null, null) else readReceiver(pm, authority)
-        val apk = apkPath
-        val apkExists = apk?.let { runCatching { java.nio.file.Files.exists(java.nio.file.Paths.get(it)) }.getOrNull() }
-        val expected = DaemonTrust.current.certHash
-        val archive = if (expected == null && pm != null && apk != null && receiver.signerHashes != null) archiveCert(pm, apk) else null
-        val decision = DeliveryPackageCheck.decide(receiver, com.baba.callvault.BuildConfig.APPLICATION_ID, expected, apkExists, archive)
+        val check = checker ?: DeliveryChecker(SystemPackageReads, com.baba.callvault.BuildConfig.APPLICATION_ID, { apkPath }, { DaemonTrust.current.certHash }).also { checker = it }
+        val decision = check.check(authority)
         decision.learnedAppId?.let { id -> runCatching { onAppId?.invoke(id) } }
         when (decision.why) {
             null -> Unit
@@ -106,22 +165,11 @@ internal object DeliveryGuard {
         return decision.deliver
     }
 
-    private fun readReceiver(pm: PackageManager, authority: String): DeliveryPackageCheck.Receiver {
-        val info = RecorderClientPolicy.bounded(READ_BOUND_MS) { pm.resolveContentProvider(authority, 0) }
-        val pkg = info?.packageName
-        val appId = info?.applicationInfo?.uid?.rem(RecorderClientPolicy.PER_USER)
-        if (pkg == null) return DeliveryPackageCheck.Receiver(null, null, null)
-        val signers = RecorderClientPolicy.bounded(READ_BOUND_MS) {
-            val signing = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
-            SigningCert.hashesOf(signing?.apkContentsSigners?.map { it.toByteArray() })
-        }
-        return DeliveryPackageCheck.Receiver(pkg, signers, appId)
+    internal fun forgetForTest() {
+        apkPath = null; checker = null; onAppId = null
     }
 
-    private fun archiveCert(pm: PackageManager, apk: String): String? = RecorderClientPolicy.bounded(READ_BOUND_MS) {
-        val signing = pm.getPackageArchiveInfo(apk, PackageManager.GET_SIGNING_CERTIFICATES)?.signingInfo
-        SigningCert.hashesOf(signing?.apkContentsSigners?.map { it.toByteArray() }).firstOrNull()
-    }
+    internal fun isInstalledForTest(): Boolean = apkPath != null || checker != null || onAppId != null
 
     private const val TAG = "CV:RecorderServer"
 }

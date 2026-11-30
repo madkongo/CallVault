@@ -57,6 +57,7 @@ internal object ThreadNames {
         "cv-hide-recordings",
         "cv-host-probe",
         "cv-identity-read",
+        "cv-delivery-read",
         "cv-keepalive-io",
         "cv-keepalive-launch",
         "cv-keepalive-mark",

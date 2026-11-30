@@ -307,13 +307,6 @@ internal object BinderDelivery {
      */
     private fun activityThreadClass(): Class<*> = Class.forName("android.app.ActivityThread")
 
-    /** The recorder process's system context, for package reads (W3-G13 §3.2, §3.3): the current activity thread's, or the one `systemMain` makes. Null when neither works. */
-    fun systemContext(): android.content.Context? = runCatching {
-        val at = activityThreadClass()
-        val current = at.getMethod("currentActivityThread").invoke(null) ?: at.getMethod("systemMain").invoke(null)
-        at.getMethod("getSystemContext").invoke(current) as? android.content.Context
-    }.getOrNull()
-
     private fun deliverViaSystemContext(authority: String, bundle: Bundle, method: String): Bundle? {
         val activityThreadClass = activityThreadClass()
         val at = activityThreadClass.getMethod("systemMain").invoke(null)
