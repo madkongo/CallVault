@@ -261,6 +261,11 @@ internal class DirectAudioRecorderSession(
         val ringFrames = runCatching { record.bufferSizeInFrames }.getOrDefault(0)
         val ledger = RingOverrunLedger(SAMPLE_RATE, maxOf(ringFrames, MIN_TOLERANCE_FRAMES))
         val startNanos = System.nanoTime()
+        // #422, measure first: each routing change is set beside each new loss. Registration failing changes nothing about the capture.
+        val routeLoss = RouteLossTally()
+        val routeListener = android.media.AudioRouting.OnRoutingChangedListener { routeLoss.noteRouteChange(android.os.SystemClock.elapsedRealtime()) }
+        val listening = runCatching { record.addOnRoutingChangedListener(routeListener, null) }
+            .onFailure { AppLogger.d(TAG, "routing listener not registered: ${it.javaClass.simpleName}") }.isSuccess
         var framesRead = 0L
         var sinceSample = 0
         // Counts failed reads and says the first; it never waits and never ends the loop, so the capture behaves as before.
@@ -279,10 +284,12 @@ internal class DirectAudioRecorderSession(
                 if (++sinceSample < LEDGER_SAMPLE_CHUNKS) continue
                 sinceSample = 0
                 if (ledger.sample(framesRead, System.nanoTime() - startNanos)) {
+                    routeLoss.noteNewLoss(android.os.SystemClock.elapsedRealtime())
                     AppLogger.w(TAG, "Capture fell behind: ${ledger.lostMillis} ms of audio lost so far to ring overrun")
                 }
             }
         } finally {
+            if (listening) runCatching { record.removeOnRoutingChangedListener(routeListener) }
             faults.summary()?.let { line ->
                 readFaultLine = line
                 reportFault("direct capture read faults: $line")
@@ -296,6 +303,7 @@ internal class DirectAudioRecorderSession(
         // report if the reporter had debug logging on before the call — see IRecorderService.
         captureDiagnosticsLine = listOfNotNull(
             ledger.summary()?.let { "overrunMs=${ledger.lostMillis} overruns=${ledger.overrunEvents}" },
+            "routeChanges=${routeLoss.routeChanges} overrunsOnRoute=${routeLoss.onRoute} overrunsElsewhere=${routeLoss.elsewhere}".takeIf { routeLoss.routeChanges > 0 },
             "droppedChunks=${queue.droppedChunks}".takeIf { queue.droppedChunks > 0 },
             "peakBacklog=${queue.peakDepth}".takeIf { queue.peakDepth > QUEUE_DEPTH_WORTH_REPORTING },
         ).joinToString(" ")
