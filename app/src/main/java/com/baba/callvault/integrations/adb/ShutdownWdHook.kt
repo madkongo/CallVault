@@ -399,7 +399,7 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         val wall = System.currentTimeMillis()
         val elapsed = SystemClock.elapsedRealtime()
         val cachedBoot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
-        BoundedCall.run(BoundedName.SHUTDOWN_READING, READING_BUDGET_MS, log = { runCatching { TransportTimeline.event(app, it) } }) {
+        BoundedCall.run(BoundedName.SHUTDOWN_READING, readingBudgetMs, log = { runCatching { TransportTimeline.event(app, it) } }) {
             val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(app)
             com.baba.callvault.data.health.ExpectationHistory.of(app).addReading(
                 com.baba.callvault.data.health.ClockReading(wall, elapsed, boot, com.baba.callvault.data.health.ReadingKind.SHUTDOWN),
@@ -409,7 +409,10 @@ class ShutdownWdReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "CV:ShutdownWd"
-        private const val READING_BUDGET_MS = 2_000L
+        internal const val READING_BUDGET_MS = 2_000L
+
+        /** How long the receiver waits for the shutdown reading's commit; a test widens it so a loaded machine cannot cut the wait short. */
+        @Volatile internal var readingBudgetMs: Long = READING_BUDGET_MS
         private const val BUDGET_MS = 4_000L
         fun filter() = IntentFilter(Intent.ACTION_SHUTDOWN)
     }

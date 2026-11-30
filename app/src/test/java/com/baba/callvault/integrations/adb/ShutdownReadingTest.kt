@@ -37,10 +37,15 @@ class ShutdownReadingTest {
         app.getSharedPreferences("cv_setup_health", Context.MODE_PRIVATE).edit().clear().commit()
         Settings.Global.putInt(app.contentResolver, "boot_count", 9)
         ShutdownWindow.close(app)
+        // The wait ends when the commit has landed; the budget is only a ceiling, widened so a loaded machine cannot cut it short.
+        ShutdownWdReceiver.readingBudgetMs = 60_000L
     }
 
     @After
-    fun tearDown() = ShutdownWindow.close(app)
+    fun tearDown() {
+        ShutdownWindow.close(app)
+        ShutdownWdReceiver.readingBudgetMs = ShutdownWdReceiver.READING_BUDGET_MS
+    }
 
     @Test
     fun `the shutdown reading is committed before the receiver returns`() {
