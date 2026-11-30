@@ -55,6 +55,7 @@ internal object ReportedFailureClasses {
         NotImplementedError::class, UninitializedPropertyAccessException::class, NoWhenBranchMatchedException::class,
         // ours (recorder package)
         ChannelFieldsMissing::class,
+        com.baba.callvault.server.SuccessorArrival.OldRecorderAlive::class,
     )
 
     /**
