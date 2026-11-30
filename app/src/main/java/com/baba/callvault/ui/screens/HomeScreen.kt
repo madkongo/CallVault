@@ -1011,15 +1011,15 @@ fun HomeScreen(
         ) viewModel.stopPlayback()
     }
 
+    // A page's own waveform draw stops when the user leaves that page (not on a rotation: the view model holds the names).
+    LaunchedEffect(playbackFor, clipFor) { viewModel.pageDrawsShowing(setOfNotNull(playbackFor, clipFor)) }
+
     // While a track is playing, tick the player position so the slider tracks playback.
     LaunchedEffect(playback.phase) {
         while (playback.phase == RecordingPlaybackController.Phase.PLAYING) {
             viewModel.syncPlaybackPosition()
             delay(500)
         }
-    // A page's own waveform draw stops when the user leaves that page (not on a rotation: the view model holds the names).
-    LaunchedEffect(playbackFor, clipFor) { viewModel.pageDrawsShowing(setOfNotNull(playbackFor, clipFor)) }
-
     }
 
     // Hidden, not closed, while "Share a part" opened from it is showing: back from the clip returns to it.
