@@ -173,6 +173,7 @@ class SharedStateResetTest {
         com.baba.callvault.server.SwapStartGate.tryBeginSwap()
         com.baba.callvault.server.DeliveryGuard.install("/x/base.apk")
         com.baba.callvault.server.DeliveryGuard.onAppId = {}
+        com.baba.callvault.server.DeliveryGuard.onHeld = {}
         com.baba.callvault.server.RespawnHandshake.shared.expect("0123456789abcdef0123456789abcdef")
 
         SharedStateReset.resetAll()

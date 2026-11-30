@@ -388,7 +388,12 @@ object RecorderServerLauncher {
                 Poll.NONE -> Unit
             }
             SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_BINDER_NOT_DELIVERED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS), Arg.ms(perAttemptMs)))
-            if (keyState.pidLinePrinted()) SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_PID_NO_BINDER, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+            if (keyState.pidLinePrinted()) {
+                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_PID_NO_BINDER, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+                // Round 2, finding 2: a recorder that held or refused its delivery says why through its pid-named file; the app has no binder to ask.
+                HeldCause.afterNoBinder(keyState.pid()) { cmd -> runShell(context, BoundedName.LAUNCHER_SCAN, cmd) }
+                    ?.let { word -> com.baba.callvault.system.diagnostics.TrustLog.launchHeld(context, word) }
+            }
             val failuresBefore = keyFailures
             keyFailures = KeyAttempts.afterAttempt(keyFailures, fallback, keyState)
             if (keyFailures > failuresBefore) {
@@ -527,7 +532,7 @@ object RecorderServerLauncher {
                                 if (read < 0) break
                                 if (read > 0) {
                                     val passed = filter.feed(buf, read)
-                                    keyState.observe(filter.pid != null, filter.noSecret)
+                                    keyState.observe(filter.pid != null, filter.noSecret, filter.pid)
                                     if (recordNeeded) FallbackRecord.save(context, filter)
                                     if (passed.isNotEmpty()) reader.feed(passed, passed.size).forEach { SetupLog.d(SetupTag.RECORDER_LAUNCHER, it) }
                                 }
@@ -540,7 +545,7 @@ object RecorderServerLauncher {
                     }
                 }.onFailure { SetupLog.d(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_DRAIN_ENDED, Arg.seq(attempt), Arg.failure(it))) }
             } finally {
-                keyState.drainEnded(sawPid = filter.pid != null, sawNoSecret = filter.noSecret)
+                keyState.drainEnded(sawPid = filter.pid != null, sawNoSecret = filter.noSecret, pid = filter.pid)
                 if (filter.dropped > 0) SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_LINE_DROPPED, Arg.count(filter.dropped)))
                 // A launch that ended without a pid line leaves no record: release any delivery waiting for one.
                 if (recordNeeded) FallbackLaunchWindow.close()

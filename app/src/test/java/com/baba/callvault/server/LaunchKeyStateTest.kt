@@ -47,6 +47,14 @@ class LaunchKeyStateTest {
     @Test fun `a stream that ended with no marker at all (a dropped command, adbd restarting) is not a key failure`() =
         assertFalse(state(opened = true, ended = true, pid = false, noSecret = false).keyNotPassed())
 
+    @Test fun `the pid the daemon printed is kept for the cause read`() {
+        val k = LaunchKeyState().also { it.opened() }
+        assertNull(k.pid())
+        k.observe(sawPid = true, sawNoSecret = false, pid = LaunchMarkers.Pid(77, 5L))
+        k.drainEnded(sawPid = true, sawNoSecret = false)
+        assertEquals(LaunchMarkers.Pid(77, 5L), k.pid())
+    }
+
     @Test fun `a stream with a pid line is not a key failure`() = assertFalse(state(opened = true, ended = true, pid = true, noSecret = false).keyNotPassed())
 
     @Test fun `a stream that never opened or is still draining says nothing about the key`() {

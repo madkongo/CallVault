@@ -392,6 +392,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     TR_LAUNCH_LINE_DROPPED("[launch] {} line(s) holding the key were dropped"),
     TR_SWAP_OLD_NOT_ENDED("swap: the old recorder could not be ended in time and still answers; the successor was refused"),
     TR_LAUNCH_PID_NO_BINDER("recorder: the launch started a recorder process but its binder did not arrive on attempt {} of {}"),
+    TR_LAUNCH_HELD("recorder: the launched recorder holds its binder back because {}"),
     TR_RECORDER_REFUSALS("recorder: refusals since it started: refused_calls={}, identity_timeouts={}, refused_deliveries={}, held_deliveries={}, caller_app={}"),
     TR_SECRET_UNAVAILABLE("recorder: the install secret could not be read or created; launching as before"),
     ;

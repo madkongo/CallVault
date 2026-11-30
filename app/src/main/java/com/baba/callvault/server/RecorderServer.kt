@@ -109,6 +109,7 @@ object RecorderServer {
             DeliveryGuard.install(apkPath)
             val stub = RecorderServiceImpl(apkPath)
             DeliveryGuard.onAppId = stub.clientPolicy::learn
+            DeliveryGuard.onHeld = { word -> HeldCause.note(word) }
             stub.deliveryAuthority = authority
             if (successorNonce != null) AppLogger.i(TAG, "started as a successor (nonce ${successorNonce.take(8)}…)")
             val delivered = if (successorNonce != null) {

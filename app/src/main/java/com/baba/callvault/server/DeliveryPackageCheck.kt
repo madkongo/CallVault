@@ -144,6 +144,10 @@ internal object DeliveryGuard {
     @Volatile
     var onAppId: ((Int) -> Unit)? = null
 
+    /** Told the cause of a held or refused delivery. Set by [RecorderServer.main] only (the launcher reads it back); the Shizuku host has no launcher. */
+    @Volatile
+    var onHeld: ((HeldCause.Word) -> Unit)? = null
+
     @Volatile
     private var archiveCert: (String) -> String? = { null }
 
@@ -171,24 +175,27 @@ internal object DeliveryGuard {
             DeliveryPackageCheck.Why.CANNOT_PROVE -> {
                 SecurityLast.noteDeliveryHeld()
                 AppLogger.w(TAG, "delivery held: the receiver cannot be proven")
+                runCatching { onHeld?.invoke(HeldCause.Word.CANNOT_PROVE) }
             }
             DeliveryPackageCheck.Why.WRONG_KEY -> {
                 SecurityLast.noteRefusedDelivery()
                 AppLogger.w(TAG, "delivery refused: wrong signing key")
+                runCatching { onHeld?.invoke(HeldCause.Word.WRONG_KEY) }
             }
             DeliveryPackageCheck.Why.ANOTHER_PACKAGE -> {
                 SecurityLast.noteRefusedDelivery()
                 AppLogger.w(TAG, "delivery refused: another package")
+                runCatching { onHeld?.invoke(HeldCause.Word.ANOTHER_PACKAGE) }
             }
         }
         return decision.deliver
     }
 
     internal fun forgetForTest() {
-        apkPath = null; checker = null; onAppId = null; archiveCert = { null }
+        apkPath = null; checker = null; onAppId = null; onHeld = null; archiveCert = { null }
     }
 
-    internal fun isInstalledForTest(): Boolean = apkPath != null || checker != null || onAppId != null
+    internal fun isInstalledForTest(): Boolean = apkPath != null || checker != null || onAppId != null || onHeld != null
 
     private const val TAG = "CV:RecorderServer"
 }

@@ -102,11 +102,16 @@ internal class LaunchKeyState {
     @Volatile private var ended = false
     @Volatile private var sawPid = false
     @Volatile private var sawNoSecret = false
+    @Volatile private var pid: LaunchMarkers.Pid? = null
 
     fun opened() { opened = true }
 
+    /** The pid and start time the daemon printed, or null before its line was read. */
+    fun pid(): LaunchMarkers.Pid? = pid
+
     /** What the stream showed so far (called while it drains): lets a poll that gave up say whether a recorder process was started. */
-    fun observe(sawPid: Boolean, sawNoSecret: Boolean) {
+    fun observe(sawPid: Boolean, sawNoSecret: Boolean, pid: LaunchMarkers.Pid? = null) {
+        if (pid != null) this.pid = pid
         this.sawPid = sawPid
         this.sawNoSecret = sawNoSecret
     }
@@ -114,7 +119,8 @@ internal class LaunchKeyState {
     /** True once the daemon's `cv:pid` line was read: a recorder process started, whatever happened to its binder. */
     fun pidLinePrinted(): Boolean = sawPid
 
-    fun drainEnded(sawPid: Boolean, sawNoSecret: Boolean) {
+    fun drainEnded(sawPid: Boolean, sawNoSecret: Boolean, pid: LaunchMarkers.Pid? = null) {
+        if (pid != null) this.pid = pid
         this.sawPid = sawPid
         this.sawNoSecret = sawNoSecret
         ended = true

@@ -10,6 +10,7 @@ package com.baba.callvault.system.diagnostics
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.server.HeldCause
 import com.baba.callvault.server.SecurityLast
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -24,4 +25,7 @@ object TrustLog {
         context,
         SafeLine.of(SetupLines.TR_RECORDER_REFUSALS, Arg.code(s.refusedTransactions), Arg.code(s.identityTimeouts), Arg.code(s.refusedDeliveries), Arg.code(s.heldDeliveries), Arg.code(s.clientApp)),
     )
+
+    /** A recorder that started but held or refused its delivery, and the one word why (round 2, finding 2). */
+    internal fun launchHeld(context: Context, word: HeldCause.Word) = event(context, SafeLine.of(SetupLines.TR_LAUNCH_HELD, Arg.code(word)))
 }
