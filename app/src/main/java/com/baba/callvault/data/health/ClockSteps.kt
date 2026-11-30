@@ -29,6 +29,12 @@ object ClockSteps {
     /** A call-log entry out of order by no more than this is noise (the duration is whole seconds), not a step. */
     const val CALL_LOG_NOISE_MS = 5_000L
 
+    /**
+     * Two readings in one boot are taken one after the other, so wall minus elapsed jitters by a millisecond or two, and a network
+     * time slew adds seconds over hours. A net movement back below this is no step (the judge's 90 s tolerance already covers it).
+     */
+    const val SAME_BOOT_NOISE_MS = 5_000L
+
     private const val MS_PER_SECOND = 1_000L
 
     /** Steps and unshut boots from [readings], oldest first. */
@@ -53,8 +59,8 @@ object ClockSteps {
 
     private fun sameBootStep(r1: ClockReading, r2: ClockReading): BackStep? {
         val net = (r2.wallMs - r2.elapsedMs) - (r1.wallMs - r1.elapsedMs)
-        if (net >= 0) return null
         val d = -net
+        if (d < SAME_BOOT_NOISE_MS) return null
         val elapsed = r2.elapsedMs - r1.elapsedMs
         return BackStep(loMs = r2.wallMs - elapsed, hiMs = r1.wallMs + elapsed, stepMs = d, fromCallLog = false, bootCount = r2.bootCount)
     }

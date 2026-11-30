@@ -78,6 +78,32 @@ class ReportSettingsSectionsTest {
     }
 
     @Test
+    fun `readings that only jitter by a millisecond or slew by seconds print no step found`() {
+        val six = 6 * 60 * 60 * 1_000L
+        val base = 1_764_000_000_000L
+        val readings = listOf(
+            ClockReading(base, 100_000, 7, ReadingKind.SWEEP),
+            ClockReading(base + six - 1, 100_000 + six, 7, ReadingKind.SWEEP),
+            ClockReading(base + 2 * six - 3_001, 100_000 + 2 * six, 7, ReadingKind.SWEEP),
+        )
+        val lines = ReportSettingsHistory.clock(readings, emptyList())
+        assertTrue(lines.toString(), lines.contains("clock: no step found"))
+        assertFalse(lines.toString(), lines.any { it.contains("went back") })
+    }
+
+    @Test
+    fun `a real step back of ten minutes is printed and no step found is not`() {
+        val base = 1_764_000_000_000L
+        val readings = listOf(
+            ClockReading(base, 100_000, 7, ReadingKind.SWEEP),
+            ClockReading(base + 60_000 - 600_000L, 160_000, 7, ReadingKind.SWEEP),
+        )
+        val lines = ReportSettingsHistory.clock(readings, emptyList())
+        assertTrue(lines.toString(), lines.any { it.startsWith("clock: the clock went back by 600000 ms in boot 7") })
+        assertFalse(lines.toString(), lines.contains("clock: no step found"))
+    }
+
+    @Test
     fun `a history that cannot be read says so instead of an empty section`() {
         val lines = ReportSettingsHistory.history(null) + ReportSettingsHistory.clock(null, emptyList())
         assertEquals(2, lines.count { it == "could not be read" })

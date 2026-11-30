@@ -35,6 +35,26 @@ class ClockStepsTest {
     }
 
     @Test
+    fun `a one millisecond wobble between two readings over six hours is no step`() {
+        val six = min(360)
+        val ev = ClockSteps.fromReadings(listOf(r(10_000_000, 100_000, 3), r(10_000_000 + six - 1, 100_000 + six, 3)))
+        assertTrue(ev.steps.isEmpty())
+    }
+
+    @Test
+    fun `a slew of three seconds back over six hours is no step`() {
+        val six = min(360)
+        val ev = ClockSteps.fromReadings(listOf(r(10_000_000, 100_000, 3), r(10_000_000 + six - 3_000, 100_000 + six, 3)))
+        assertTrue(ev.steps.isEmpty())
+    }
+
+    @Test
+    fun `a net of the floor itself is a step`() {
+        val ev = ClockSteps.fromReadings(listOf(r(10_000_000, 100_000, 3), r(10_000_000 + 60_000 - ClockSteps.SAME_BOOT_NOISE_MS, 160_000, 3)))
+        assertEquals(ClockSteps.SAME_BOOT_NOISE_MS, ev.steps.single().stepMs)
+    }
+
+    @Test
     fun `a reboot with the wall clock forward adds nothing`() {
         val ev = ClockSteps.fromReadings(listOf(r(10_000_000, 100_000, 3, ReadingKind.SHUTDOWN), r(10_500_000, 5_000, 4, ReadingKind.START)))
         assertTrue(ev.steps.isEmpty())
