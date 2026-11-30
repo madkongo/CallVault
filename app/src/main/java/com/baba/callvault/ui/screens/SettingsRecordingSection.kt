@@ -185,12 +185,14 @@ internal fun AudioSection(preferences: AppPreferences, updateTrigger: Int, actio
                 OptionItem(bps.toString(), label)
             }
 
+        // A stored rate that is not in the list is shown as its own number, never as the first option (N2-023).
+        val bitrateShown = if (bitrateOptions.any { it.key == savedBitRate.toString() }) bitrateOptions
+            else StoredOption.withStored(bitrateOptions, savedBitRate.toString(), stringResource(R.string.audio_bitrate_kbps, savedBitRate / 1000))
         DropdownRow {
             M3DropdownField(
                 label    = stringResource(R.string.settings_audio_bitrate),
-                selected = bitrateOptions.find { it.key == savedBitRate.toString() }
-                    ?: bitrateOptions.first(), // fallback gracefully if bitrate was removed from expected options
-                options  = bitrateOptions,
+                selected = StoredOption.selected(bitrateShown, savedBitRate.toString()),
+                options  = bitrateShown,
                 onOptionSelected = { actions.setAudioBitRate(it.key.toInt()) }
             )
         }
