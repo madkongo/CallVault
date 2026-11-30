@@ -90,8 +90,8 @@ object RecorderBackend {
     @Volatile internal var shizukuLockWaitMs = SHIZUKU_LOCK_WAIT_MS
 
     /** The bound on a host's `destroy()` inside the switch and the restore (W3-G05 §15.2). A timeout aborts the switch. */
-    private const val DESTROY_CAP_MS = 3_000L
-    private const val DESTROY_QUEUE_MS = 500L
+    internal const val DESTROY_CAP_MS = 3_000L
+    internal const val DESTROY_QUEUE_MS = 500L
 
     /** How the last Shizuku bring-up ended (W3-G05 §3.4), for the switch's cause and for G07-B. */
     @Volatile

@@ -69,7 +69,7 @@ internal class ShizukuHostProbe {
     private data class OwnRetire(val binder: IBinder, val atMs: Long)
 
     /** What was last said this down period, so one line is written per period and not one per tick. */
-    private enum class Said { UNKNOWN, DURING_CALL, LAST_RECORDING, BACKING_OFF, STOOD_DOWN, NO_BOOT_COUNT }
+    private enum class Said { UNKNOWN, DURING_CALL, LAST_RECORDING, BACKING_OFF, STOOD_DOWN, NO_BOOT_COUNT, WORKER_FAILED }
 
     @Volatile private var lastAnswer: Answer? = null
     @Volatile private var ownRetire: OwnRetire? = null
@@ -84,8 +84,9 @@ internal class ShizukuHostProbe {
     @Synchronized
     fun probeOnce(env: ProbeEnv, host: IRecorderService): ProbeOutcome {
         val binder = host.asBinder()
-        val boot = env.bootCount()
-        val saved = if (boot >= 0) env.ledger().count(boot) else null
+        // An unreadable boot count or retire count (a read before first unlock, a throwing store) is "no retire", never a failed probe.
+        val boot = runCatching { env.bootCount() }.getOrDefault(-1)
+        val saved = if (boot >= 0) runCatching { env.ledger().count(boot) }.getOrNull() else null
         if (saved != null) ShizukuRecorderHealth.onRetiresThisBoot(saved)
         when (val trip = env.roundTrip(host)) {
             is ProbeTrip.Answered -> return onAnswered(binder, trip.recording)
@@ -123,10 +124,13 @@ internal class ShizukuHostProbe {
     private fun retire(env: ProbeEnv, host: IRecorderService, binder: IBinder, boot: Int, saved: Int, now: Long): ProbeOutcome {
         // Called by the retire under the lock, after every guard and before the destroy: the count reaches storage first (MED-1), and
         // the stamp is made before the host can die (§16.1), so a kill of this process cannot allow more than the cap.
+        // Dated at the stamp, not at the probe's start: the lock wait and the at-lock round trip come before it (§16.1, G05-D r1).
+        var stampedAtMs = now
         val beforeDestroy = {
             val ok = env.ledger().record(boot)
             if (ok) {
-                ownRetire = OwnRetire(binder, now)
+                stampedAtMs = env.nowMs()
+                ownRetire = OwnRetire(binder, stampedAtMs)
                 ShizukuRecorderHealth.onRetiresThisBoot(saved + 1)
             } else {
                 SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.PROBE_LEDGER_WRITE_FAILED))
@@ -140,7 +144,7 @@ internal class ShizukuHostProbe {
             return ProbeOutcome.NOT_RETIRED
         }
         retiresInARow++
-        nextRetireAllowedAtMs = now + backoffAfter(retiresInARow)
+        nextRetireAllowedAtMs = stampedAtMs + backoffAfter(retiresInARow)
         said = null
         SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.PROBE_RETIRED))
         // One rebind by the retire itself, so calls have a fresh host at once; the keep-alive's own relaunch for this death is skipped.
@@ -175,6 +179,31 @@ internal class ShizukuHostProbe {
         return minOf(wait, MAX_BACKOFF_MS)
     }
 
+    /**
+     * The probe's worker threw (a store read, a settings read): said once per down period, typed, always on. Without it a probe that
+     * fails every tick would leave the feature silently dead.
+     */
+    @Synchronized
+    fun onWorkerFailed(t: Throwable) {
+        if (said == Said.WORKER_FAILED) return
+        said = Said.WORKER_FAILED
+        SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.PROBE_WORKER_FAILED, Arg.failure(t)))
+    }
+
+    /**
+     * What the keep-alive does about a recorder death (§16.1): the probe's own retire is not a failure and gets no second relaunch (its
+     * rebind is the one); every other death counts as before and is relaunched. Decided here so a test can drive it with a fake clock.
+     */
+    fun onRecorderDeath(usesAdb: Boolean, binder: IBinder?, nowMs: Long): DeathAction {
+        if (usesAdb) return DeathAction.RELAUNCH
+        if (isOwnRetireDeath(binder, nowMs)) {
+            ShizukuRecorderHealth.onRecorderRetiredByProbe()
+            return DeathAction.OWN_RETIRE_REBINDS
+        }
+        ShizukuRecorderHealth.onRecorderDied(nowMs)
+        return DeathAction.RELAUNCH
+    }
+
     /** True when a recorder death of [binder] at [nowMs] is the retire this probe made itself (§16.1): same binder, soon after. */
     fun isOwnRetireDeath(binder: IBinder?, nowMs: Long): Boolean {
         val own = ownRetire ?: return false
@@ -199,8 +228,9 @@ internal class ShizukuHostProbe {
         const val FIRST_BACKOFF_MS = 2 * 60_000L
         const val MAX_BACKOFF_MS = 6 * 60 * 60_000L
 
-        /** A death of the retired host's binder this soon after the stamp is the retire's own. */
-        const val OWN_RETIRE_WINDOW_MS = 10_000L
+        /** A death of the retired host's binder this soon after the stamp is the retire's own: the destroy, the stop and the wait for the death. */
+        const val OWN_RETIRE_WINDOW_MS =
+            RecorderBackend.DESTROY_QUEUE_MS + RecorderBackend.DESTROY_CAP_MS + RecorderBackend.TEARDOWN_TIMEOUT_MS + 2_000L
 
         /** The bound on the round trip (§14.6). */
         const val ROUND_TRIP_CAP_MS = 1_500L

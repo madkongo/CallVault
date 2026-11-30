@@ -21,7 +21,8 @@ internal fun fakeHost(): IRecorderService {
 
 internal class FakeLedger(var stored: Pair<Int, Int>? = null, var failWrites: Boolean = false) : RetireLedger {
     val events = mutableListOf<String>()
-    override fun count(boot: Int): Int = stored?.takeIf { it.first == boot }?.second ?: 0
+    var throwOnCount = false
+    override fun count(boot: Int): Int = if (throwOnCount) throw IllegalStateException("store locked") else stored?.takeIf { it.first == boot }?.second ?: 0
     override fun record(boot: Int): Boolean {
         events += "record"
         if (failWrites) return false
@@ -40,6 +41,10 @@ internal class FakeProbeEnv(
     var pings = true
     var trip: ProbeTrip = ProbeTrip.Failed(DeadObjectException())
     var retireResult = ProbeRetire.RETIRED
+    var roundTripThrows: Throwable? = null
+    /** Time that passes before the stamp (the lock wait and the at-lock round trip), and between the stamp and the end of the retire. */
+    var beforeStampMs = 0L
+    var afterStampMs = 0L
     val retired = mutableListOf<IRecorderService>()
     var rewarms = 0
     val order = mutableListOf<String>()
@@ -49,13 +54,16 @@ internal class FakeProbeEnv(
     override fun ledger(): RetireLedger = ledger
     override fun callActive() = callActive
     override fun pings(host: IRecorderService) = pings
-    override fun roundTrip(host: IRecorderService) = trip
+    override fun roundTrip(host: IRecorderService): ProbeTrip = roundTripThrows?.let { throw it } ?: trip
     override fun retire(host: IRecorderService, beforeDestroy: () -> Boolean): ProbeRetire {
         if (retireResult != ProbeRetire.RETIRED) return retireResult
+        now += beforeStampMs
         if (!beforeDestroy()) return ProbeRetire.REFUSED
+        now += afterStampMs
         order += "destroy"
         retired += host
         return ProbeRetire.RETIRED
     }
-    override fun rewarm() { rewarms++; order += "rewarm" }
+    var onRewarm: () -> Unit = {}
+    override fun rewarm() { rewarms++; order += "rewarm"; onRewarm() }
 }

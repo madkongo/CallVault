@@ -24,11 +24,13 @@ class ShizukuHostProbeTest {
     @Before
     fun setUp() {
         ShizukuRecorderHealth.forgetRetiresForTest()
+        ShizukuRecorderHealth.reset()
     }
 
     @After
     fun tearDown() {
         ShizukuRecorderHealth.forgetRetiresForTest()
+        ShizukuRecorderHealth.reset()
     }
 
     @Test
@@ -188,5 +190,121 @@ class ShizukuHostProbeTest {
 
         assertTrue(ShizukuRecorderHealth.probeStoodDown())
         
+    }
+
+    // ---- G05-D r1: the stamp is dated when it is made ----
+
+    @Test
+    fun a_death_after_a_long_lock_wait_is_still_the_retires_own() {
+        val host = fakeHost()
+        val startedAt = env.now
+        env.beforeStampMs = 40_000L // the lock wait and the at-lock round trip
+        env.afterStampMs = 8_000L // a hung destroy, the stop and the wait for the death
+
+        probe.probeOnce(env, host)
+
+        val diedAt = env.now // 48 s after the probe started, 8 s after the stamp
+        assertTrue(diedAt - startedAt > ShizukuHostProbe.OWN_RETIRE_WINDOW_MS)
+        assertTrue(probe.isOwnRetireDeath(host.asBinder(), diedAt))
+    }
+
+    @Test
+    fun the_back_off_runs_from_the_stamp_not_from_the_probe_start() {
+        env.beforeStampMs = 30_000L
+        probe.probeOnce(env, fakeHost())
+        // 2 min after the START but only 1.5 min after the stamp: still backing off.
+        env.now = 1_000_000L + ShizukuHostProbe.FIRST_BACKOFF_MS + 10_000L
+
+        assertEquals(ProbeOutcome.BACKING_OFF, probe.probeOnce(env, fakeHost()))
+    }
+
+    @Test
+    fun a_window_covers_the_destroy_and_the_wait_for_the_death() {
+        assertTrue(
+            ShizukuHostProbe.OWN_RETIRE_WINDOW_MS >=
+                RecorderBackend.DESTROY_CAP_MS + RecorderBackend.TEARDOWN_TIMEOUT_MS,
+        )
+    }
+
+    // ---- G05-D r1: a retire count that cannot be read is no retire ----
+
+    @Test
+    fun a_retire_count_that_throws_is_no_retire_and_the_round_trip_still_ran() {
+        env.ledger.throwOnCount = true
+
+        assertEquals(ProbeOutcome.NO_BOOT_COUNT, probe.probeOnce(env, fakeHost()))
+
+        assertTrue(env.retired.isEmpty())
+    }
+
+    @Test
+    fun a_retire_count_that_throws_still_lets_an_answer_through() {
+        env.ledger.throwOnCount = true
+        env.trip = ProbeTrip.Answered(recording = false)
+
+        assertEquals(ProbeOutcome.ANSWERED, probe.probeOnce(env, fakeHost()))
+    }
+
+    // ---- G05-D r1: the death hook decision, with a fake clock ----
+
+    @Test
+    fun the_retires_death_causes_one_rebind_and_no_forced_relaunch() {
+        val host = fakeHost()
+        var rebinds = 0
+        env.onRewarm = { RetireRebind.run { rebinds++; RebindStart.STARTED } }
+        ShizukuRecorderHealth.onConnected(env.now)
+
+        assertEquals(ProbeOutcome.RETIRED, probe.probeOnce(env, host))
+        val action = probe.onRecorderDeath(usesAdb = false, binder = host.asBinder(), nowMs = env.now + 2_000)
+
+        assertEquals(DeathAction.OWN_RETIRE_REBINDS, action)
+        assertEquals(1, rebinds)
+        assertEquals(0, ShizukuRecorderHealth.counts().deathsAfterBind)
+    }
+
+    @Test
+    fun a_death_of_another_binder_is_counted_and_relaunched() {
+        val host = fakeHost()
+        probe.probeOnce(env, host)
+        ShizukuRecorderHealth.onConnected(env.now)
+
+        val action = probe.onRecorderDeath(usesAdb = false, binder = fakeHost().asBinder(), nowMs = env.now + 2_000)
+
+        assertEquals(DeathAction.RELAUNCH, action)
+        assertEquals(1, ShizukuRecorderHealth.counts().deathsAfterBind)
+    }
+
+    @Test
+    fun a_death_after_the_window_is_counted_and_relaunched() {
+        val host = fakeHost()
+        probe.probeOnce(env, host)
+        ShizukuRecorderHealth.onConnected(env.now)
+
+        val action = probe.onRecorderDeath(usesAdb = false, binder = host.asBinder(), nowMs = env.now + ShizukuHostProbe.OWN_RETIRE_WINDOW_MS + 1)
+
+        assertEquals(DeathAction.RELAUNCH, action)
+        assertEquals(1, ShizukuRecorderHealth.counts().deathsAfterBind)
+    }
+
+    @Test
+    fun a_death_with_no_retire_made_is_counted_and_relaunched() {
+        ShizukuRecorderHealth.onConnected(env.now)
+
+        val action = probe.onRecorderDeath(usesAdb = false, binder = fakeHost().asBinder(), nowMs = env.now + 1_000)
+
+        assertEquals(DeathAction.RELAUNCH, action)
+        assertEquals(1, ShizukuRecorderHealth.counts().deathsAfterBind)
+    }
+
+    @Test
+    fun in_adb_mode_a_death_is_relaunched_and_leaves_the_shizuku_counts_alone() {
+        val host = fakeHost()
+        probe.probeOnce(env, host)
+        ShizukuRecorderHealth.onConnected(env.now)
+
+        val action = probe.onRecorderDeath(usesAdb = true, binder = host.asBinder(), nowMs = env.now + 1_000)
+
+        assertEquals(DeathAction.RELAUNCH, action)
+        assertEquals(0, ShizukuRecorderHealth.counts().deathsAfterBind)
     }
 }
