@@ -165,6 +165,8 @@ class ScopedSettingsScreenTest {
         "settings_usb_debugging_on_hint", "settings_usb_debugging_recommended",
         "settings_usb_default_busy", "transcription_language_auto_hint",
         "settings_wd_left_on_by_setting", "settings_wd_left_on_by_user",
+        // Resilient recording is on but this call will not use it: a live status from the engine's own decision (G09-C, N2-080).
+        "g09_handoff_not_used_source", "g09_handoff_not_used_paused",
         // Stay paired for good: the write failed / someone else set the limit.
         "keep_paired_setting_failed", "keep_paired_setting_external", "keep_paired_setting_changed",
         // Keep or delete: why the choice did not take yet (a permission is still missing).

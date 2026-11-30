@@ -26,7 +26,28 @@ class WirelessDebuggingModeTest {
     }
 
     @Test
-    fun `the old turn-back-on switch alone shows as keep on even if I switch it off`() {
-        assertEquals(WirelessDebuggingMode.KEEP_ON_ALWAYS, WirelessDebuggingMode.of(enforced = true, neverTurnOff = false))
+    fun `the old turn-back-on switch alone is its own choice, not keep on always`() {
+        assertEquals(WirelessDebuggingMode.TURN_BACK_ON, WirelessDebuggingMode.of(enforced = true, neverTurnOff = false))
+    }
+
+    @Test
+    fun `turn back on is offered only while it is the stored choice`() {
+        assertEquals(
+            listOf(WirelessDebuggingMode.WHEN_NEEDED, WirelessDebuggingMode.KEEP_ON, WirelessDebuggingMode.KEEP_ON_ALWAYS),
+            WirelessDebuggingMode.offered(current = WirelessDebuggingMode.WHEN_NEEDED),
+        )
+        assertEquals(
+            listOf(
+                WirelessDebuggingMode.WHEN_NEEDED, WirelessDebuggingMode.KEEP_ON,
+                WirelessDebuggingMode.KEEP_ON_ALWAYS, WirelessDebuggingMode.TURN_BACK_ON,
+            ),
+            WirelessDebuggingMode.offered(current = WirelessDebuggingMode.TURN_BACK_ON),
+        )
+    }
+
+    @Test
+    fun `the stored switches are unchanged by reading the choice`() {
+        assertEquals(true, WirelessDebuggingMode.TURN_BACK_ON.enforced)
+        assertEquals(false, WirelessDebuggingMode.TURN_BACK_ON.neverTurnOff)
     }
 }

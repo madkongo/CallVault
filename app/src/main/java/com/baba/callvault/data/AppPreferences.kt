@@ -1398,7 +1398,8 @@ class AppPreferences(context: Context) {
         gatedSwitches().forEach { gated ->
             // Still impossible in this mode? Keep the record rather than dropping it — an app start in
             // Shizuku mode must be a no-op, not an amnesia.
-            if (gated.id !in marks || !gated.capability.isAvailable(mode, sdk)) return@forEach
+            // Both gates: the one that turned it off, and the one a restore needs ([GatedSwitch.restoreGate]).
+            if (gated.id !in marks || !gated.capability.isAvailable(mode, sdk) || !gated.restoreGate.isAvailable(mode, sdk)) return@forEach
             gated.set(true)
             remaining -= gated.id
             restored += gated.capability
@@ -1420,7 +1421,30 @@ class AppPreferences(context: Context) {
         val capability: ModeCapability,
         val isOn: () -> Boolean,
         val set: (Boolean) -> Unit,
+        /**
+         * What a restore also needs. The same as [capability] unless a mark can come from an older version whose gate was
+         * narrower: 2.5.1 gated the Wi-Fi auto-approve switch on Wireless debugging control, and a mark it wrote must be
+         * restored only where that holds (N2-077). Nothing writes this mark in 2.5.2 (the capability is available everywhere).
+         */
+        val restoreGate: ModeCapability = capability,
     )
+
+    /** Each mode-gated switch's restore gate — read by ModeRestoreGateTest. */
+    internal fun restoreGateCapabilities(): Map<String, ModeCapability> =
+        gatedSwitches().associate { it.id to it.restoreGate }
+
+    /** Whether [id] is marked as turned off by a mode switch (and so is restored by [restoreWhatModeCanDoAgain]). */
+    fun isModeMarked(id: String): Boolean = id in getStringSet(Key.MODE_AUTO_DISABLED)
+
+    /**
+     * Forgets the mark of [id], on the user's own tap on that switch: the user has now decided, so nothing may restore it later.
+     * Leaves every other mark. Writes nothing when there is no such mark, and never writes over an unreadable mark set.
+     */
+    fun forgetModeMark(id: String) {
+        val marks = getStringSet(Key.MODE_AUTO_DISABLED)
+        if (id !in marks) return
+        setStringSet(Key.MODE_AUTO_DISABLED, marks - id)
+    }
 
     /** Each mode-gated switch's id and the capability that gates it — read by SettingDecisionsTest. */
     internal fun gatedSwitchCapabilities(): Map<String, ModeCapability> =
@@ -1454,6 +1478,7 @@ class AppPreferences(context: Context) {
         GatedSwitch(
             "wd_auto_approve_network", ModeCapability.WIFI_NETWORK_APPROVAL,
             ::isWifiNetworkAutoApproveEnabled, ::setWifiNetworkAutoApproveEnabled,
+            restoreGate = ModeCapability.WIRELESS_DEBUGGING_CONTROL,
         ),
         GatedSwitch(
             "wd_never_turn_off", ModeCapability.WIRELESS_DEBUGGING_CONTROL,

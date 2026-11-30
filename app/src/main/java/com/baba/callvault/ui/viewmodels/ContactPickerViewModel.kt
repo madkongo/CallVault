@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.ui.common.ContactEntry
+import com.baba.callvault.ui.common.PickerBulk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.getValue
@@ -68,6 +69,17 @@ class ContactPickerEdits(initial: Set<String>) {
     /** Per-item granularity: toggling one row recomposes that row only. */
     val ticks: SnapshotStateList<String> = mutableStateListOf<String>().apply { addAll(initial) }
     var query: String by mutableStateOf("")
+
+    /**
+     * The "Select all" / "Unselect all" tap (N2-025): acts on the [shown] numbers only, so a search never changes a selection
+     * the user cannot see ([PickerBulk]).
+     */
+    fun toggleShown(shown: List<String>) {
+        val next = PickerBulk.toggle(ticks.toList(), shown)
+        if (next == ticks.toList()) return
+        ticks.clear()
+        ticks.addAll(next)
+    }
 }
 
 /**

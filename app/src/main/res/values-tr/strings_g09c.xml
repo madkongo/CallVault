@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Gösterilenlerin tümünü seç</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Gösterilenlerin tümünün seçimini kaldır</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Bunu açmıştınız. Shizuku’ya geçtiğinizde kapatıldı ve artık Shizuku modunda çalışıyor. Kullanmak için açın.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Ben kapatırsam yeniden aç</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault, kablosuz hata ayıklamayı kapatırsanız yeniden açar, böylece aramalar kaydedilmeye devam eder. Gerekmediğinde kendisi de kapatabilir. Açıkken hata ayıklama bağlantı noktası Wi-Fi ağınızda açıktır.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Ses kaynağınızla kullanılmaz: aramalar olağan şekilde kaydedilir.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Şimdilik kullanılmıyor: bu telefon yakın zamanda CallVault’ı duraklattı, bu yüzden aramaları kaydedici işlem yakalıyor.</string>
+</resources>

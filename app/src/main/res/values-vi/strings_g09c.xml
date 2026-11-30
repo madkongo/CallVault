@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">Chọn tất cả mục đang hiển thị</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">Bỏ chọn tất cả mục đang hiển thị</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">Bạn đã bật mục này. Nó bị tắt khi bạn chuyển sang Shizuku và giờ hoạt động ở chế độ Shizuku. Hãy bật để dùng.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">Bật lại nếu tôi tắt</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">CallVault bật lại gỡ lỗi không dây nếu bạn tắt nó, để các cuộc gọi vẫn được ghi. Nó có thể tự tắt khi không cần. Khi đang bật, cổng gỡ lỗi mở trên Wi-Fi của bạn.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">Không dùng với nguồn âm thanh của bạn: cuộc gọi được ghi theo cách thông thường.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">Tạm thời không dùng: điện thoại này gần đây đã tạm dừng CallVault, nên tiến trình ghi âm sẽ thu cuộc gọi.</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-C (rf/g09-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_select_shown">تحديد كل المعروض</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_contact_unselect_shown">إلغاء تحديد كل المعروض</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_auto_approve_marked">كان هذا مفعّلاً لديك. تم إيقافه عند التبديل إلى Shizuku، وهو يعمل الآن في وضع Shizuku. فعّله لاستخدامه.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on">أعد تشغيله إذا أوقفته</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_wd_mode_turn_back_on_desc">يعيد CallVault تشغيل التصحيح اللاسلكي إذا أوقفته، لكي تستمر المكالمات في التسجيل. وقد يوقفه بنفسه عند عدم الحاجة إليه. يبقى منفذ التصحيح مفتوحاً على شبكة Wi-Fi لديك طالما هو مفعّل.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_source">غير مستخدم مع مصدر الصوت لديك: تُسجَّل المكالمات بالطريقة المعتادة.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-c), needs a native-speaker check -->
+    <string name="g09_handoff_not_used_paused">غير مستخدم حالياً: أوقف هذا الهاتف CallVault مؤخراً، لذا تلتقط عملية المسجّل المكالمات.</string>
+</resources>

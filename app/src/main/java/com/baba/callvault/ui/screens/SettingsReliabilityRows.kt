@@ -30,6 +30,9 @@ import com.baba.callvault.system.openWirelessDebugging
 import java.io.File
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.WifiJoinWatch
+import com.baba.callvault.services.recording.AppPauseWatch
+import com.baba.callvault.services.recording.HandoffNotUsed
+import com.baba.callvault.services.recording.HandoffPolicy
 import com.baba.callvault.services.recording.VoipCaptureController
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +103,22 @@ internal fun HandoffPersistToggle() {
             prefs.setHandoffPersistEnabled(turnOn)
         },
     )
+    // N2-080: the switch keeps showing the user's choice; this says when the engine will not use it.
+    if (supported) {
+        val notUsed = remember(enabled) {
+            HandoffPolicy.notUsedBecause(
+                enabled = enabled,
+                storedSourceKey = prefs.getAudioSource(),
+                sdk = android.os.Build.VERSION.SDK_INT,
+                appGetsPaused = AppPauseWatch.preferRecorderCapture(context),
+            )
+        }
+        when (notUsed) {
+            HandoffNotUsed.SOURCE -> SettingsHint(stringResource(R.string.g09_handoff_not_used_source))
+            HandoffNotUsed.APP_PAUSED -> SettingsHint(stringResource(R.string.g09_handoff_not_used_paused))
+            null -> Unit
+        }
+    }
 }
 
 
@@ -152,6 +171,8 @@ internal fun WirelessDebuggingEnforceToggle() {
  * Joins are noticed by the recorder, armed by [WifiJoinWatch], with no app service or notification. See
  * [com.baba.callvault.integrations.adb.NetworkApprovalPolicy].
  */
+private const val WIFI_APPROVE_ID = "wd_auto_approve_network"
+
 @Composable
 internal fun WifiNetworkAutoApproveToggle() {
     val context = LocalContext.current
@@ -159,11 +180,15 @@ internal fun WifiNetworkAutoApproveToggle() {
     var on by remember { mutableStateOf(prefs.isWifiNetworkAutoApproveEnabled()) }
     val supported = capabilityAvailable(ModeCapability.WIFI_NETWORK_APPROVAL)
     val shizukuMode = currentPrivilegedMode().needsShizuku
+    // N2-077: 2.5.1 switched this off on a move to Shizuku and left a mark; say so, never switch it on for the user.
+    var marked by rememberSaveable { mutableStateOf(prefs.isModeMarked(WIFI_APPROVE_ID)) }
+    val showMarkHint = supported && WifiApproveMarkHint.shows(switchOn = on, marked = marked, shizukuMode = shizukuMode)
     SettingsToggleRow(
         icon = Icons.Filled.Wifi,
         label = stringResource(R.string.settings_wd_auto_approve_label),
         description = unavailableReason(ModeCapability.WIFI_NETWORK_APPROVAL)
-            ?: stringResource(
+            ?: if (showMarkHint) stringResource(R.string.g09_wd_auto_approve_marked)
+            else stringResource(
                 if (shizukuMode) R.string.settings_wd_auto_approve_description_shizuku
                 else R.string.settings_wd_auto_approve_description,
             ),
@@ -171,6 +196,9 @@ internal fun WifiNetworkAutoApproveToggle() {
         enabled = supported,
         onCheckedChange = { turnOn ->
             prefs.setWifiNetworkAutoApproveEnabled(turnOn)
+            // The user has decided: no later restore may undo it, and the hint goes.
+            prefs.forgetModeMark(WIFI_APPROVE_ID)
+            marked = false
             on = turnOn
             // Shizuku mode: the recorder watches Wi-Fi joins itself; no app service and no new notification.
             runCatching { WifiJoinWatch.sync(context.applicationContext) }
@@ -195,12 +223,13 @@ internal fun WirelessDebuggingModeRow() {
         mutableStateOf(WirelessDebuggingMode.of(prefs.isWirelessDebuggingEnforced(), prefs.isWirelessDebuggingNeverTurnOff()))
     }
     val supported = capabilityAvailable(ModeCapability.WIRELESS_DEBUGGING_CONTROL)
-    val options = WirelessDebuggingMode.entries.map { m ->
+    val options = WirelessDebuggingMode.offered(current = mode).map { m ->
         OptionItem(m.name, stringResource(
             when (m) {
                 WirelessDebuggingMode.WHEN_NEEDED -> R.string.settings_wd_mode_when_needed
                 WirelessDebuggingMode.KEEP_ON -> R.string.settings_wd_mode_keep_on
                 WirelessDebuggingMode.KEEP_ON_ALWAYS -> R.string.settings_wd_mode_keep_on_always
+                WirelessDebuggingMode.TURN_BACK_ON -> R.string.g09_wd_mode_turn_back_on
             }
         ))
     }
@@ -209,6 +238,8 @@ internal fun WirelessDebuggingModeRow() {
         R.string.settings_wd_mode_when_needed to R.string.settings_wd_mode_when_needed_desc,
         R.string.settings_wd_mode_keep_on to R.string.settings_wd_mode_keep_on_desc,
         R.string.settings_wd_mode_keep_on_always to R.string.settings_wd_mode_keep_on_always_desc,
+        // Only while stored (N2-078): the choice the old "turn back on" switch alone amounted to.
+        *(if (mode == WirelessDebuggingMode.TURN_BACK_ON) arrayOf(R.string.g09_wd_mode_turn_back_on to R.string.g09_wd_mode_turn_back_on_desc) else emptyArray()),
     ).map { (name, desc) -> stringResource(name) + ": " + stringResource(desc) }.joinToString("\n\n")
     DropdownRow {
         WithInfo(stringResource(R.string.settings_wd_mode_label), explanation) {

@@ -9,6 +9,8 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.data.PrivilegedMode
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
+import com.baba.callvault.services.recording.handoff.HandoffSource
 
 /**
  * Whether a recording may take the resilient (handoff) path.
@@ -53,4 +55,24 @@ object HandoffPolicy {
         mode: PrivilegedMode,
         appGetsPaused: Boolean = false,
     ): Boolean = enabled && sourceSupported && !appGetsPaused
+
+    /**
+     * Why a recording will NOT take the resilient path although the user's switch is on, or null when it will (or the switch is
+     * off). For the Settings hint under the switch (N2-080): the switch keeps showing the user's choice, the hint says what
+     * the engine does. The source is read through [AudioSettingResolver], the same reader the engine uses, so the row and the
+     * engine cannot disagree about an unknown or debug-only stored source. [SOURCE] is named first: the user can change it
+     * today, while a pause clears itself.
+     */
+    fun notUsedBecause(enabled: Boolean, storedSourceKey: String?, sdk: Int, appGetsPaused: Boolean): HandoffNotUsed? {
+        if (!enabled) return null
+        val resolved = AudioSettingResolver.source(storedSourceKey, sdk).value.cliKey
+        return when {
+            !HandoffSource.supportsHandoff(resolved) -> HandoffNotUsed.SOURCE
+            appGetsPaused -> HandoffNotUsed.APP_PAUSED
+            else -> null
+        }
+    }
 }
+
+/** The reason [HandoffPolicy.notUsedBecause] gives. */
+enum class HandoffNotUsed { SOURCE, APP_PAUSED }
