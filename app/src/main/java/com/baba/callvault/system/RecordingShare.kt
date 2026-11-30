@@ -13,13 +13,16 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import com.baba.callvault.R
+import com.baba.callvault.data.share.ShareBudget
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 
 private const val TAG = "CV:Share"
-
-/** Used when the provider cannot say what the file is — every recording is audio regardless. */
-private const val FALLBACK_MIME = "audio/*"
 
 /**
  * Shares a clip ("Share a part") with, optionally, what was said in it as the message text.
@@ -47,18 +50,29 @@ fun Context.shareClip(file: java.io.File, mime: String, text: String?) {
         .onFailure { AppLogger.w(TAG, "Could not open the share sheet for the clip '${file.name}': ${it.message}") }
 }
 
+/** One file of a share: its address, and its type when known without asking its provider (the catalog or its name's ending). */
+data class ShareFile(val uri: Uri, val type: String?)
+
 /**
  * Sends a call's files together — its recording and the transcript and summary written beside it — in one share.
  *
  * The recording's URI belongs to the documents provider and the text files to our FileProvider; both can extend a
- * read grant, and every URI goes into the [ClipData] so the grant reaches all of them. The type is the files' own
- * when they agree (several recordings), audio when they are all audio, and any type otherwise.
+ * read grant, and every URI goes into the [ClipData] so the grant reaches all of them. The type is one over ALL the
+ * files ([ShareBudget.commonType]), decided from what the caller knows, so no provider is asked (a Drive provider can take seconds per call).
+ *
+ * Addresses travel in one Binder transaction, so a share whose addresses do not fit [ShareBudget] is not attempted: the user is told
+ * (the Share sheet offers "Share the first N" before it gets here, so this is the safety net). A chooser that throws is told too, and
+ * logged by class and count. Returns whether the chooser was opened.
  */
-fun Context.shareCallFiles(uris: List<Uri>, subject: String) {
-    if (uris.isEmpty() || shareIsFrozen()) return
-    val types = uris.mapNotNull { runCatching { contentResolver.getType(it) }.getOrNull() }.distinct()
-    val mime = types.singleOrNull()
-        ?: if (types.isNotEmpty() && types.all { it.startsWith("audio/") }) FALLBACK_MIME else "*/*"
+fun Context.shareCallFiles(files: List<ShareFile>, subject: String): Boolean {
+    if (files.isEmpty() || shareIsFrozen()) return false
+    val uris = files.map { it.uri }
+    if (!ShareBudget.fits(uris.map { it.toString() })) {
+        CallEndLog.record(this, SafeLine.of(UiLines.SHARE_OVER_BUDGET, Arg.count(files.size)))
+        Toast.makeText(this, R.string.share_too_many_short, Toast.LENGTH_LONG).show()
+        return false
+    }
+    val mime = ShareBudget.commonType(files.map { it.type })
     val clip = ClipData.newRawUri(subject, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
     val intent = if (uris.size == 1) {
         Intent(Intent.ACTION_SEND).apply { putExtra(Intent.EXTRA_STREAM, uris.single()) }
@@ -75,8 +89,12 @@ fun Context.shareCallFiles(uris: List<Uri>, subject: String) {
     }
     // Counts only: names can be contacts, and this log can end up in a report.
     AppLogger.i(TAG, "Sharing ${uris.size} file(s) of type $mime")
-    runCatching { startActivity(chooser) }
-        .onFailure { AppLogger.w(TAG, "Could not open the share sheet for ${uris.size} file(s): ${it.message}") }
+    return runCatching { startActivity(chooser) }
+        .onFailure {
+            CallEndLog.record(this, SafeLine.of(UiLines.SHARE_CHOOSER_FAILED, Arg.cls(it), Arg.count(files.size)))
+            Toast.makeText(this, R.string.home_share_failed, Toast.LENGTH_LONG).show()
+        }
+        .isSuccess
 }
 
 

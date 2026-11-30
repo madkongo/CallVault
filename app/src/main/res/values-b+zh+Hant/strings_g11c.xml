@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-C (rf/g11-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="home_share_failed">無法開啟分享面板</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_first_n">一次要分享的檔案太多。請先分享前 %1$d 個，再分享其餘的。</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_first_n_button">分享前 %1$d 個</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_short">一次要分享的檔案太多</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="recording_card_spoken_under_minute">不到一分鐘</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <plurals name="recording_card_spoken_minutes">
+        <item quantity="one">%d 分鐘</item>
+        <item quantity="other">%d 分鐘</item>
+    </plurals>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-C (rf/g11-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="home_share_failed">تعذّر فتح قائمة المشاركة</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_first_n">عدد الملفات كبير جدًا للمشاركة دفعة واحدة. شارك أول %1$d ثم الباقي.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_first_n_button">مشاركة أول %1$d</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_short">عدد الملفات كبير جدًا للمشاركة دفعة واحدة</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="recording_card_spoken_under_minute">أقل من دقيقة</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <plurals name="recording_card_spoken_minutes">
+        <item quantity="zero">%d دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
+</resources>

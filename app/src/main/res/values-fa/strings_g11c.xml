@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-C (rf/g11-c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="home_share_failed">صفحهٔ اشتراک‌گذاری باز نشد</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_first_n">تعداد فایل‌ها برای اشتراک‌گذاری یکجا زیاد است. ابتدا %1$d فایل اول و سپس بقیه را به اشتراک بگذارید.</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_first_n_button">اشتراک‌گذاری %1$d فایل اول</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="share_too_many_short">تعداد فایل‌ها برای اشتراک‌گذاری یکجا زیاد است</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <string name="recording_card_spoken_under_minute">کمتر از یک دقیقه</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g11-c), needs a native-speaker check -->
+    <plurals name="recording_card_spoken_minutes">
+        <item quantity="one">%d دقیقه</item>
+        <item quantity="other">%d دقیقه</item>
+    </plurals>
+</resources>

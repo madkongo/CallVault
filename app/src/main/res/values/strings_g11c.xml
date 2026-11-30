@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-C (rf/g11-c) strings, in a group-owned file. -->
+<resources>
+    <string name="home_share_failed">Couldn\'t open the share sheet</string>
+    <string name="share_too_many_first_n">Too many files to share at once. Share the first %1$d, then the rest.</string>
+    <string name="share_first_n_button">Share the first %1$d</string>
+    <string name="share_too_many_short">Too many files to share at once</string>
+    <string name="recording_card_spoken_under_minute">less than a minute</string>
+    <plurals name="recording_card_spoken_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+</resources>

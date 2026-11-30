@@ -36,6 +36,8 @@ enum class UiLines(override val text: String) : LogTemplate {
     WAVEFORM_PAGE_CANCEL_FAILED("waveform: the page draw could not be cancelled ({})"),
     PLAYBACK_OPEN_TIMED_OUT("playback: open timed out (drive={})"),
     PLAYBACK_OPEN_FAILED("playback: open failed ({})"),
+    SHARE_CHOOSER_FAILED("share: chooser failed ({}, n={})"),
+    SHARE_OVER_BUDGET("share: the files' addresses do not fit one share ({} files); nothing was sent"),
     ;
     override val area get() = "UI"
 }
