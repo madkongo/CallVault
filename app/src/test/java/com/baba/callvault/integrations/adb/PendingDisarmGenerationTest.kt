@@ -95,7 +95,7 @@ class PendingDisarmGenerationTest {
         assertTrue(write.indexOf("TransportGenerationStore(context).bump()") in 0 until write.indexOf("ShizukuCounters.resetForModeChange()"))
         val offline = listOf("src/main/java/com/baba/callvault/integrations/adb/OfflineRecording.kt", "app/src/main/java/com/baba/callvault/integrations/adb/OfflineRecording.kt")
             .map(::File).first { it.exists() }.readText()
-        assertTrue(offline.contains("veto = { modeBlock(context, store) ?: CallBlockReason.now(context) }"))
+        assertTrue(offline.contains("veto = { modeBlock(context, store) ?: CallBlockReason.nowInLock(context) }"))
     }
 
     @Test

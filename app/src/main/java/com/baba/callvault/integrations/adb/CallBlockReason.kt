@@ -18,15 +18,29 @@ import com.baba.callvault.system.updates.CallInProgressGate
  * The one answer to "may adbd be restarted right now?" for the off-Wi-Fi listener (design W1-G04 §5, N2-011).
  *
  * Arming (`tcpip:`) and closing (`usb:`) both restart adbd, and a restart ends the call being recorded (C35). Both are asked through
- * here, by the screen before it starts AND by [AdbShell] again inside its lock, right before the restart. It covers a recording that
+ * here, by the screen before it starts ([now]) AND again inside the lock ([nowInLock], no binder call), right before the restart. It covers a recording that
  * is live, a ring or an off-hook call, a VoIP session or an app call's audio mode (both through [CallInProgressGate]), and a
  * recording on the local fallback. A read that FAILS counts as a call: an unreadable state never allows the restart.
  */
 object CallBlockReason {
 
-    /** The reason now, or null when nothing is up. Blocking-free reads only; safe on any thread. */
+    /**
+     * The reason now, or null when nothing is up. For the Settings screen and the pending-close tick, OUTSIDE [AdbShell]'s lock: it
+     * includes one synchronous binder read of the recorder host, so it must not run under `heavyAdbLock`. Use [nowInLock] there.
+     */
     fun now(context: Context): CallBlock? = decide(
-        recordingLive = readOrUnknown { isRecordingLive() },
+        recordingLive = readOrUnknown { isRecordingLive(askHost = true) },
+        callUp = readOrUnknown { CallInProgressGate.isCallInProgress(context) },
+        localFallback = readOrUnknown { LocalFallbackLease.shared.active },
+    )
+
+    /**
+     * The same answer for use INSIDE `heavyAdbLock` (G04-D r1 finding 1): in-process reads only, no binder call. The recorder launcher
+     * serialises on the same lock, so a hung recorder host asked here would stall arming and the launcher that would recover it. A
+     * live recording is still seen: it holds the shared notification, and its call is up in the gate (telephony state, VoIP, audio mode).
+     */
+    fun nowInLock(context: Context): CallBlock? = decide(
+        recordingLive = readOrUnknown { isRecordingLive(askHost = false) },
         callUp = readOrUnknown { CallInProgressGate.isCallInProgress(context) },
         localFallback = readOrUnknown { LocalFallbackLease.shared.active },
     )
@@ -45,7 +59,10 @@ object CallBlockReason {
 
     private inline fun readOrUnknown(read: () -> Boolean): Boolean? = runCatching { read() }.getOrNull()
 
-    /** A call is being recorded: the daemon says so, or a recording owns the shared notification (VoIP or carrier). */
-    private fun isRecordingLive(): Boolean =
-        RecorderConnection.service?.isRecording == true || SharedStatusNotice.isHeldByRecording
+    /**
+     * A call is being recorded: a recording owns the shared notification (VoIP or carrier), or, only when [askHost], the daemon says so
+     * over a binder call (which can block on a hung host: never under the ADB lock).
+     */
+    private fun isRecordingLive(askHost: Boolean): Boolean =
+        SharedStatusNotice.isHeldByRecording || (askHost && RecorderConnection.service?.isRecording == true)
 }

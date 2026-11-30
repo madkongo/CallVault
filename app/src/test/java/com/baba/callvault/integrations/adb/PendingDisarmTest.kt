@@ -203,7 +203,7 @@ class PendingDisarmTest {
         val shell = listOf("src/main/java/com/baba/callvault/integrations/adb/AdbShell.kt", "app/src/main/java/com/baba/callvault/integrations/adb/AdbShell.kt")
             .map(::File).first { it.exists() }.readText()
         val d = shell.substring(shell.indexOf("fun disarmLoopback("))
-        val veto = d.indexOf("mayProceed()")
+        val veto = d.indexOf("closeBehindVeto(context, mayProceed)")
         val usb = d.indexOf("openStream(\"usb:\")")
         assertTrue("veto must come before usb: is sent: $veto $usb", veto in 0 until usb)
         assertTrue(offline.contains("transitionLock"))

@@ -73,12 +73,21 @@ class CallBlockReasonTest {
     fun `arming asks the veto inside the lock after every wait and before the adbd restart`() {
         val shell = src("integrations/adb/AdbShell.kt")
         val arm = bodyOf(shell, "private fun armLoopbackLocked(")
-        val veto = arm.indexOf("mayProceed()")
+        val veto = arm.indexOf("armBehindVeto(context, mayProceed)")
         val restart = arm.indexOf("markOwnAdbdRestart()")
         val connect = arm.indexOf("ensureConnected(")
         assertTrue("the veto must exist in the arm: $veto", veto > 0)
         assertTrue("the veto must come before the restart: $veto $restart", veto < restart)
         assertTrue("the veto must come after the connection wait: $veto $connect", veto > connect)
+    }
+
+    @Test
+    fun `the in-lock look is the binder-free one on every in-lock path`() {
+        val offline = src("integrations/adb/OfflineRecording.kt")
+        assertTrue(offline.contains("mayProceed = { CallBlockReason.nowInLock(context) }"))
+        assertTrue(offline.contains("val veto = { CallBlockReason.nowInLock(context)"))
+        assertTrue(offline.contains("modeBlock(context, store) ?: CallBlockReason.nowInLock(context)"))
+        assertTrue("the binder read stays out of the in-lock decision", !bodyOf(src("integrations/adb/CallBlockReason.kt"), "fun nowInLock(").contains("askHost = true"))
     }
 
     @Test

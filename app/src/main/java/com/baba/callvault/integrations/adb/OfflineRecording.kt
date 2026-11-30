@@ -78,7 +78,7 @@ object OfflineRecording {
                 // The user pressed the button, so Wireless debugging may be switched on for it even if they
                 // had turned it off.
                 // Asked again inside the lock, right before `tcpip:` restarts adbd (N2-011): the check above can be seconds old.
-                AdbShell.asUserRequest { AdbShell.armLoopbackIfNeededWithReason(context, mayProceed = { CallBlockReason.now(context) }) }
+                AdbShell.asUserRequest { AdbShell.armLoopbackIfNeededWithReason(context, mayProceed = { CallBlockReason.nowInLock(context) }) }
             },
         )
         if (result == LoopbackArm.ARMED) {
@@ -108,7 +108,7 @@ object OfflineRecording {
             disarm = {
                 // Under the lease, like arming: disarming needs the connection alive to send `usb:`. Asked again inside the lock (N2-011):
                 // a call that began since the check above turns this into the pending close, below.
-                val veto = { CallBlockReason.now(context).also { if (it != null) vetoedInLock = true } }
+                val veto = { CallBlockReason.nowInLock(context).also { if (it != null) vetoedInLock = true } }
                 runCatching { AdbShell.asAdbUser(context, "disabling offline recording") { AdbShell.disarmLoopback(context, veto) } }
                     .onFailure { SetupLog.w(LOG, SafeLine.of(SetupLines.OFFLINE_DISARM_FAILED, Arg.failure(it))) }
             },
@@ -120,7 +120,7 @@ object OfflineRecording {
             clearOptIn = { AppPreferences(context).setOfflineRecordingEnabled(false) },
         )
         // A refusal inside the lock is the same as a refusal here: the listener is still open and the close waits for the call.
-        val leftOpen = isLeftOpen(mayDisarm, listenerOpen) || (vetoedInLock && AdbShell.isOwnLoopbackListenerOpen(context))
+        val leftOpen = leftOpenAfterDisable(mayDisarm, listenerOpen, vetoedInLock) { AdbShell.isOwnLoopbackListenerOpen(context) }
         // Not forgotten: closed when the call ends, and it survives an app restart (audit #15, UI-2).
         if (leftOpen) PendingDisarmStore(context).set()
         return !leftOpen
@@ -178,7 +178,7 @@ object OfflineRecording {
      * The last look before `usb:` (inside AdbShell's lock): a mode switch since the request, or a mode that is not built-in, ends the
      * close the same way a call does. Cheap: two prefs reads. [CallBlock.MODE_CHANGED] never closes; the next look drops the request.
      */
-    private fun modeBlock(context: Context, store: PendingDisarmStore): CallBlock? {
+    internal fun modeBlock(context: Context, store: PendingDisarmStore): CallBlock? {
         val mode = com.baba.callvault.server.savedMode(context)
         if (mode == null || mode.needsShizuku) return CallBlock.MODE_CHANGED
         return if (store.isFromOlderGeneration(TransportGenerationStore(context).current())) CallBlock.MODE_CHANGED else null
@@ -216,7 +216,7 @@ object OfflineRecording {
                 listenerOpen = AdbShell.isOwnLoopbackListenerOpen(context),
                 screenOff = runCatching { context.getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull() == false,
                 msSinceCallEnded = sinceEnd,
-                veto = { modeBlock(context, store) ?: CallBlockReason.now(context) },
+                veto = { modeBlock(context, store) ?: CallBlockReason.nowInLock(context) },
                 disarm = { veto -> AdbShell.asAdbUser(context, "closing the off-Wi-Fi listener after the call") { AdbShell.disarmLoopback(context, veto) } },
                 afterClose = {
                     // Closing restarted adbd and the recorder went with it: ask for the ordinary relaunch, which brings it back over
@@ -288,6 +288,10 @@ object OfflineRecording {
 
     @androidx.annotation.VisibleForTesting
     internal fun resetForTest() = heldLineWritten.set(false)
+
+    /** After a disable: left open when the UI guard skipped the close, or when the in-lock veto refused it and a listener of ours is still open. */
+    internal inline fun leftOpenAfterDisable(mayDisarm: Boolean, listenerOpen: Boolean, vetoedInLock: Boolean, ownListenerOpenNow: () -> Boolean): Boolean =
+        isLeftOpen(mayDisarm, listenerOpen) || (vetoedInLock && ownListenerOpenNow())
 
     /** UI-2: the listener stays open when the disarm was skipped for a call and a listener of ours is really open. */
     internal fun isLeftOpen(mayDisarm: Boolean, ownListenerOpen: Boolean): Boolean = !mayDisarm && ownListenerOpen
