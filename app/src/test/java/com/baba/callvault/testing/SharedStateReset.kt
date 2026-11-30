@@ -59,5 +59,8 @@ object SharedStateReset {
         com.baba.callvault.services.recording.RecordingNotificationHelper.resetErrorHistoryForTest()
         com.baba.callvault.system.health.ChannelState.readerOverride = null
         com.baba.callvault.services.recording.BuzzGate.readerOverride = null
+        // G12-A2: the settings journal's listener, its collected burst and its scheduler are process-wide.
+        com.baba.callvault.system.diagnostics.SettingsChangeJournal.forgetForTest()
+        com.baba.callvault.data.health.HistoryWrites.forgetForTest()
     }
 }

@@ -131,6 +131,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // the app was running again after a stop (review C141). One small prefs write per main-process start.
         runCatching { com.baba.callvault.system.health.AppStartRing.record(applicationContext) }
             .onFailure { setupFailure('w', SetupLines.APP_START_TIME_FAILED, it) }
+        // G12-A2 (N2-091, N2-088): the settings journal listens from now on, and the settings history of the gap sweep is repaired or
+        // seeded off the main thread. The listener is held in a static field (the platform holds listeners weakly).
+        com.baba.callvault.system.diagnostics.SettingsChangeJournal.install(applicationContext)
+        ProcessScope.scope.launch { com.baba.callvault.system.diagnostics.SettingsChangeJournal.recordStart(applicationContext) }
 
         // The recording and error channels must exist before any app-call notice or alert uses them, including on a
         // phone that never records a phone call (review N22: a missing channel crashed every app call on a vivo).

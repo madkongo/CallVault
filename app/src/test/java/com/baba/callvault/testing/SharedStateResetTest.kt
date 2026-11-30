@@ -119,4 +119,21 @@ class SharedStateResetTest {
         app.getSharedPreferences("cv_error_notice", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         assertEquals(null, com.baba.callvault.services.recording.ErrorNoticeRuns.current(app, com.baba.callvault.services.recording.NoticeRoute.PHONE))
     }
+    @Test
+    fun `resetAll stops the settings journal listening and forgets a half-collected burst (G12-A2)`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val prefs = app.getSharedPreferences(com.baba.callvault.data.AppPreferences.PREFS_FILE, android.content.Context.MODE_PRIVATE)
+        var queued = 0
+        com.baba.callvault.system.diagnostics.SettingsChangeJournal.scheduler = { queued++ }
+        com.baba.callvault.system.diagnostics.SettingsChangeJournal.install(app)
+        prefs.edit().putBoolean("carrier_recording_enabled", false).commit()
+        assertEquals("a burst was collected and scheduled", 1, queued)
+        assertTrue("the change posted a history write", com.baba.callvault.data.health.HistoryWrites.lastForTest() != null)
+
+        SharedStateReset.resetAll()
+
+        prefs.edit().putBoolean("carrier_recording_enabled", true).commit()
+        assertEquals("no listener is left to schedule another flush", 1, queued)
+        assertEquals("the history lane forgot its last write", null, com.baba.callvault.data.health.HistoryWrites.lastForTest())
+    }
 }
