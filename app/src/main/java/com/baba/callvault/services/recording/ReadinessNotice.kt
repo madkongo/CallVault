@@ -162,6 +162,18 @@ enum class ReadinessNotice {
         }
 
         /**
+         * #115 / G04-D: the recorder is connected NOW, but its only transport is Wireless debugging, Wi-Fi is positively gone and
+         * USB debugging is proven off. Android then stops adbd (the off-Wi-Fi listener lives inside it too), the recorder goes with
+         * it, and nothing can bring it back without Wi-Fi: Ready would be a lie by the next call. A ready-family notice becomes
+         * [NEEDS_WIFI], the words of the down case. Kept apart from [of] so that "ready wins over every cause" stays true there.
+         * Only a PROVEN off and a positive "no Wi-Fi" count: an unreadable state (Android 17 redacts it) names nothing and changes nothing.
+         */
+        fun honestAboutWifi(notice: ReadinessNotice, wifi: WifiState, usbDebugging: UsbDebuggingState): ReadinessNotice =
+            if (notice in READY_FAMILY && wifi == WifiState.NOT_CONNECTED && usbDebugging.isOff) NEEDS_WIFI else notice
+
+        private val READY_FAMILY = setOf(READY, READY_OFFLINE_PAUSED, MIC_OFF, PHONE_PERMISSION_OFF)
+
+        /**
          * Shizuku mode's table (design W3-G07 §3.2), first match wins. [status] is the cached reading, null when unknown (stale or
          * never read): unknown names no Shizuku cause. [shizukuDied] is Shizuku's binder-death event, newer than any read.
          * KILLED outranks NO_BIND: a phone that bound and then lost it has proven it can bind.
@@ -233,12 +245,14 @@ object ReadinessNoticeText {
                 probeStoodDown = com.baba.callvault.server.ShizukuRecorderHealth.probeStoodDown(),
             )
         }
-        return ReadinessNotice.of(
+        val usbDebugging = AdbShell.usbDebuggingState(context)
+        val wifi = WifiState.of(context)
+        val notice = ReadinessNotice.of(
             ready = ready,
             recoveryStuck = stuck,
-            usbDebugging = AdbShell.usbDebuggingState(context),
+            usbDebugging = usbDebugging,
             wirelessDebuggingOn = AdbShell.isWirelessDebuggingEnabled(context),
-            wifi = WifiState.of(context),
+            wifi = wifi,
             loopbackArmed = AdbShell.isLoopbackArmed(context),
             hasGrant = AdbShell.hasWriteSecureSettings(context),
             wirelessDebuggingOffByUser = prefs.wasWirelessDebuggingTurnedOffByUser(),
@@ -251,6 +265,7 @@ object ReadinessNoticeText {
             adbdStopped = runCatching { AdbShell.adbdState() == com.baba.callvault.integrations.adb.AdbdState.STOPPED }.getOrDefault(false),
             phonePermissionOff = phonePermissionOff,
         )
+        return ReadinessNotice.honestAboutWifi(notice, wifi, usbDebugging)
     }
 
     /** [text] for the notice as it stands now: reads USB debugging only for the one notice whose words depend on it. */
