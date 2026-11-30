@@ -44,6 +44,12 @@ internal object PermissionsRepairRows {
     /** The bottom button reads "Done" once nothing REQUIRED is off. */
     fun isDone(status: OnboardingStatus.Status): Boolean = rows(status).none { it.required }
 
+    /** The big button reads "Done" (and leaves) only when nothing at all is listed; otherwise it asks for the next listed item, optional ones included. */
+    fun primaryIsDone(status: OnboardingStatus.Status): Boolean = rows(status).isEmpty()
+
+    /** A second "Done" beside the grant button, so the user can leave when only optional items remain. */
+    fun showsLeaveButton(status: OnboardingStatus.Status): Boolean = rows(status).let { it.isNotEmpty() && it.none { row -> row.required } }
+
     /** Whether the form is the repair form (setup was finished once) rather than first setup. */
     fun isRepair(status: OnboardingStatus.Status): Boolean = status.disclaimerAccepted && status.wizardCompleted
 }
@@ -58,6 +64,13 @@ internal object PermissionDenialPolicy {
         rationale == true -> false // denied once: Android will still show the prompt, so stay on the screen
         else -> true               // blocked for good, or unknown: App info is the only way
     }
+
+    /**
+     * What the launcher's callback does with an answer. First setup ([repair] false) opens App info on any denial, as before. On the repair form a
+     * first denial stays; [rationale] is read only then, so first setup never asks for it.
+     */
+    fun opensAppInfoAfterResult(granted: Boolean, repair: Boolean, rationale: () -> Boolean?): Boolean =
+        !granted && (!repair || opensAppInfo(granted = false, rationale = rationale()))
 }
 
 /** The repair form's header: "Needed again" and one line that says the recordings are kept (design W3-G08 §3.4). */

@@ -58,4 +58,21 @@ class RepairFormRowsTest {
         assertTrue(PermissionDenialPolicy.opensAppInfo(granted = false, rationale = false))
         assertTrue(PermissionDenialPolicy.opensAppInfo(granted = false, rationale = null))
     }
+
+    @Test fun `with only an optional item off the big button still asks for it`() {
+        val onlyCallLog = status(callLog = false)
+        assertFalse(PermissionsRepairRows.primaryIsDone(onlyCallLog))
+        assertTrue(PermissionsRepairRows.showsLeaveButton(onlyCallLog))
+    }
+
+    @Test fun `with a required item off the big button asks and there is no second Done`() {
+        val phoneOff = status(phone = false, callLog = false)
+        assertFalse(PermissionsRepairRows.primaryIsDone(phoneOff))
+        assertFalse(PermissionsRepairRows.showsLeaveButton(phoneOff))
+    }
+
+    @Test fun `with nothing listed the big button is Done and there is no second one`() {
+        assertTrue(PermissionsRepairRows.primaryIsDone(status()))
+        assertFalse(PermissionsRepairRows.showsLeaveButton(status()))
+    }
 }

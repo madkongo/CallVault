@@ -88,6 +88,7 @@ import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.ui.common.CvCard
 import com.baba.callvault.ui.common.CvHero
 import com.baba.callvault.ui.common.CvPrimaryButton
+import com.baba.callvault.ui.common.CvSecondaryButton
 import com.baba.callvault.ui.common.CvSectionHeader
 import com.baba.callvault.ui.common.CvStatusPill
 import com.baba.callvault.ui.common.CvTone
@@ -135,7 +136,7 @@ fun PermissionsScreen(
         // false = permission denied or permanently blocked by the OS.
         // In the blocked case we open App Info so the user can grant it manually. On the repair form a FIRST denial stays on the screen
         // (Android will still show the prompt once more); App info opens only when it is blocked for good, or when that cannot be read (N2-132, T10).
-        if (!result && (!repair || PermissionDenialPolicy.opensAppInfo(granted = false, rationale = rationaleFor(activityContext, requestedPermission)))) {
+        if (PermissionDenialPolicy.opensAppInfoAfterResult(result, repair) { rationaleFor(activityContext, requestedPermission) }) {
             activityContext.openAppSettings()
         }
         onPermissionGranted()
@@ -536,8 +537,9 @@ fun PermissionsContent(
                         .padding(horizontal = 24.dp)
                         .padding(top = 8.dp, bottom = 16.dp)
                 ) {
-                    // After setup, once nothing REQUIRED is off, the button leaves the form (N2-132); optional items can be left as they are.
-                    val repairDone = repair && onDone != null && PermissionsRepairRows.isDone(status)
+                    // After setup the big button reads Done (and leaves) only when nothing at all is listed; with an optional item off it still asks for it
+                    // (the amber card's Allow lands here). A second Done lets the user leave while only optional items remain (N2-132).
+                    val repairDone = repair && onDone != null && PermissionsRepairRows.primaryIsDone(status)
                     CvPrimaryButton(
                         text = if (repairDone) stringResource(R.string.permissions_repair_done) else adbStepLabel ?: when {
                             status.isComplete()  -> stringResource(R.string.general_continue)
@@ -546,6 +548,10 @@ fun PermissionsContent(
                         },
                         onClick = if (repairDone) onDone!! else adbStepAction ?: onGrantAccessButtonClick
                     )
+                    if (repair && onDone != null && PermissionsRepairRows.showsLeaveButton(status)) {
+                        Spacer(Modifier.height(8.dp))
+                        CvSecondaryButton(text = stringResource(R.string.permissions_repair_done), onClick = onDone)
+                    }
                 }
 
                 // Owns its own window, so it sits at the end of the layout without taking part in it.
