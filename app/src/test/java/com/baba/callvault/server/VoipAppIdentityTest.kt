@@ -157,4 +157,15 @@ class VoipAppIdentityTest {
         assertEquals(VoipAppIdentity.UID_UNKNOWN, VoipAppIdentity.parseVoiceCommUid("dumpsys: not found"))
         assertEquals(VoipAppIdentity.UID_UNKNOWN, VoipAppIdentity.parseModeOwnerUid(""))
     }
+
+    @Test
+    fun `reads the mode owner in SDK 37's numeric format too (the G03-A low)`() {
+        val line37 = "  mAudioModeOwner: AudioDeviceBroker${'$'}AudioModeInfo[mMode=3, mPid=12153, mUid=10304, mIsBluetooth=false]"
+        assertEquals(10304, VoipAppIdentity.parseModeOwnerUid(line37))
+        // Another numeric mode is not a VoIP call: 2 is MODE_IN_CALL (the carrier), 0 is normal, 30 is no mode at all.
+        for (mode in listOf("2", "0", "30", "13")) {
+            assertEquals(mode, VoipAppIdentity.UID_UNKNOWN, VoipAppIdentity.parseModeOwnerUid(line37.replace("mMode=3", "mMode=$mode")))
+        }
+        assertEquals(VoipAppIdentity.UID_UNKNOWN, VoipAppIdentity.parseModeOwnerUid(line37.replace("mUid=10304", "mUid=1000")))
+    }
 }
