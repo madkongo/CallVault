@@ -94,7 +94,7 @@ internal object KeepAliveDownNotice {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun allowIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+    internal fun allowIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         REQUEST_ALLOW,
         ForegroundStartGuard.bestBatteryIntent(context),

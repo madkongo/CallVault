@@ -1318,7 +1318,7 @@ fun HomeScreen(
                                         withContext(kotlinx.coroutines.Dispatchers.IO) {
                                             runCatching { com.baba.callvault.system.battery.BatteryAllowList.markUserAsked(context) }
                                         }
-                                        runCatching { context.startActivity(ForegroundStartGuard.bestBatteryIntent(context)) }
+                                        runCatching { context.startActivity(batteryAllowIntent(context)) }
                                             .onFailure {
                                                 runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) }
                                             }
@@ -4915,3 +4915,7 @@ internal fun textDeleteMessage(context: android.content.Context, result: Library
     }
     return parts.joinToString(" ")
 }
+
+/** The intent Home's battery card (NEEDED and ADVISED) opens: "allow unrestricted battery use". The 4741 notice's Allow action uses the same one (G08-B, design §3.2). */
+internal fun batteryAllowIntent(context: android.content.Context): android.content.Intent =
+    com.baba.callvault.services.call.ForegroundStartGuard.bestBatteryIntent(context)
