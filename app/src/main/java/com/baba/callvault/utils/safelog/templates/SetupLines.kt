@@ -356,6 +356,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     LA_ADBD_STILL_STOPPED("Attempt {}: adbd is still stopped after the revival decision; not re-arming"),
     LA_OFFLINE_REARMING("Attempt {}: offline mode but no connection — re-arming loopback"),
     LA_NOT_CONNECTED("Attempt {}/{}: ADB not connected; retrying"),
+    LA_REUSED_DEAD("Attempt {}: the reused ADB connection did not answer the shell; reconnecting now"),
     LA_SHELL_NOT_READY("Attempt {}/{}: loopback shell not ready (adbd restarting); retrying"),
     LA_LEFT_RECORDING_ARRIVED("Attempt {}: left a recording daemon alone, no second one launched; its binder arrived"),
     LA_LEFT_RECORDING_NOT_YET("Attempt {}: left a recording daemon alone, no second one launched; its binder has NOT arrived yet"),

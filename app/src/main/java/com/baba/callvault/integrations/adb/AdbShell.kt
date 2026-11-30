@@ -1120,7 +1120,7 @@ object AdbShell {
      * no timeout. If that read is inside [com.baba.callvault.server.RecorderServerLauncher.ensureServerRunning]
      * the blocked thread also holds [heavyAdbLock], so every later ADB operation queues behind it.
      * Closing the connection from another thread is what lets the blocked one unwind and release the
-     * lock — the same technique `probeShellOnce` uses on its own hung read.
+     * lock — the same technique `probeShell` uses on its own hung read.
      *
      * **Deliberately does NOT take [connectLock], and this is the whole point.** The thread we are trying to
      * rescue is typically blocked *inside* [ensureConnected], which holds that lock — so a locked rescue
@@ -1173,7 +1173,7 @@ object AdbShell {
         var probes = 0
         while (System.currentTimeMillis() < deadline) {
             probes++
-            if (probeShellOnce(context)) {
+            if (probeShell(context)) {
                 if (probes > 1) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_SHELL_READY, Arg.count(probes)))
                 return true
             }
@@ -1189,7 +1189,11 @@ object AdbShell {
      * never sees EOF — we then close the stream (unblocking the read) and report "not ready" instead of
      * hanging the caller. This is the fix for the stall the un-bounded version caused on unplug.
      */
-    private fun probeShellOnce(context: Context): Boolean {
+    /** True when the library still holds a live connection. The launcher asks this BEFORE connecting, to know a reused one (#212). */
+    fun hasLiveConnection(context: Context): Boolean = AdbConnectionManager.getInstance(context).isConnected
+
+    /** One bounded shell round trip ([SHELL_PROBE_CAP_MS]); the launcher's probe of a reused connection (#212). */
+    fun probeShell(context: Context): Boolean {
         val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val t = Thread {
@@ -1281,7 +1285,7 @@ object AdbShell {
      * behind the parked thread. See `2026-07-30-keepalive-rewarm-latch-wedge.md`.
      *
      * The work runs on a throwaway daemon thread and is abandoned on timeout — the same technique
-     * [probeShellOnce] uses. Abandoning is safe *because it is a separate thread*: it never took
+     * [probeShell] uses. Abandoning is safe *because it is a separate thread*: it never took
      * [connectLock], so the caller returning false releases both locks and the next attempt gets a
      * clean run. We also drop the connection so the stranded thread can unwind if it is able to.
      */
