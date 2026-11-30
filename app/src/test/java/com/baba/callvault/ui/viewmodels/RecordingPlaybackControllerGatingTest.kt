@@ -10,7 +10,14 @@ package com.baba.callvault.ui.viewmodels
 
 import android.content.Context
 import android.net.Uri
+import android.content.res.AssetFileDescriptor
+import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.Phase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -23,9 +30,33 @@ import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.util.DataSource
 
 /** Review C154: Play / seek / skip taps while the track is still loading, or after a failure. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RecordingPlaybackControllerGatingTest {
+
+    private val scheduler = TestCoroutineScheduler()
+    private val dispatcher = StandardTestDispatcher(scheduler)
+
+    /**
+     * A controller whose open runs on the test dispatcher and hands the player the SAME registered data source the shadow knows
+     * ([uri]); the real descriptor binding is [PlaybackOpenTest]'s. Everything the open does is settled by [settled].
+     */
+    private fun controller(): RecordingPlaybackController {
+        val file = java.io.File.createTempFile("gate", ".ogg").apply { deleteOnExit() }
+        return RecordingPlaybackController(
+            scope = CoroutineScope(dispatcher + SupervisorJob()),
+            opener = RecordingPlaybackController.DescriptorOpener { _, _, _ ->
+                AssetFileDescriptor(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+            },
+            binder = RecordingPlaybackController.SourceBinder { player, _ -> player.setDataSource(context, uri) },
+            ioDispatcher = dispatcher,
+            note = { _, _ -> },
+        )
+    }
+
+    /** Lets the open (opened, bound, preparing) run to its end. */
+    private fun settled() = scheduler.runCurrent()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val uri: Uri = Uri.parse("content://recordings/gate.ogg")
@@ -37,8 +68,9 @@ class RecordingPlaybackControllerGatingTest {
     @Test
     fun resume_while_loading_changes_nothing() {
         registerTrack(60_000)
-        val c = RecordingPlaybackController()
+        val c = controller()
         c.play(context, uri)
+        settled()
         assertEquals(Phase.LOADING, c.state.value.phase)
 
         c.resume()
@@ -49,8 +81,9 @@ class RecordingPlaybackControllerGatingTest {
     @Test
     fun a_seek_while_loading_is_held_and_applied_when_prepared() {
         registerTrack(60_000)
-        val c = RecordingPlaybackController()
+        val c = controller()
         c.play(context, uri)
+        settled()
 
         c.seekTo(30_000)
         c.skip(10_000) // a skip has no duration to clamp against yet: ignored
@@ -67,8 +100,9 @@ class RecordingPlaybackControllerGatingTest {
     @Test
     fun a_seek_in_error_does_nothing_and_resume_loads_the_track_again() {
         // No media registered: the player refuses the source, so the controller lands in ERROR.
-        val c = RecordingPlaybackController()
+        val c = controller()
         c.play(context, uri, startAtMs = 12_000)
+        settled()
         assertEquals(Phase.ERROR, c.state.value.phase)
 
         c.seekTo(5_000)
@@ -77,6 +111,7 @@ class RecordingPlaybackControllerGatingTest {
 
         registerTrack(60_000)
         c.resume()
+        settled()
         assertEquals(Phase.LOADING, c.state.value.phase)
         assertNotNull(c.state.value.activeUri)
         assertEquals(uri, c.state.value.activeUri)
@@ -84,7 +119,7 @@ class RecordingPlaybackControllerGatingTest {
 
     @Test
     fun resume_when_idle_is_a_no_op() {
-        val c = RecordingPlaybackController()
+        val c = controller()
         c.resume()
         c.seekTo(1_000)
         c.skip(10_000)

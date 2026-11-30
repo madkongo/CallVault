@@ -34,6 +34,8 @@ enum class UiLines(override val text: String) : LogTemplate {
     WAVEFORM_BACKGROUND_STEPPED_ASIDE("waveform: a background draw stepped aside for a page the user opened; it tries again later"),
     WAVEFORM_PAGE_QUEUE_FAILED("waveform: the page draw could not be queued ({})"),
     WAVEFORM_PAGE_CANCEL_FAILED("waveform: the page draw could not be cancelled ({})"),
+    PLAYBACK_OPEN_TIMED_OUT("playback: open timed out (drive={})"),
+    PLAYBACK_OPEN_FAILED("playback: open failed ({})"),
     ;
     override val area get() = "UI"
 }

@@ -9,9 +9,24 @@
 package com.baba.callvault.ui.viewmodels
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.CancellationSignal
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
+import java.io.FileNotFoundException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,12 +40,43 @@ import kotlinx.coroutines.flow.update
  * or download before it can play, so we always [MediaPlayer.prepareAsync] with a LOADING state and an
  * [MediaPlayer.OnErrorListener] that surfaces a brief error instead of throwing.
  *
+ * The recording is opened on an IO thread, never the main thread (G11-C §4.3, N2-145): a Drive copy's provider can take minutes to answer,
+ * and `MediaPlayer.setDataSource(Context, Uri)` made that wait on the click's own thread. A separate watchdog gives the open
+ * [OPEN_DEADLINE_MS] and then cancels the provider and shows ERROR, because a coroutine timeout cannot interrupt a blocking provider call.
+ *
  * The caller (HomeViewModel) must call [release] in `onCleared`.
+ *
+ * @param scope where the open, its watchdog and the player's setup run (HomeViewModel's `viewModelScope`, so the main thread).
  */
-class RecordingPlaybackController {
+class RecordingPlaybackController(
+    private val scope: CoroutineScope,
+    private val opener: DescriptorOpener = DescriptorOpener { context, uri, signal -> context.contentResolver.openAssetFileDescriptor(uri, "r", signal) },
+    private val binder: SourceBinder = SourceBinder { player, afd -> PlaybackSource.bind(player, afd) },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val openDeadlineMs: Long = OPEN_DEADLINE_MS,
+    /** Whether [Uri] is a copy in the Drive folder; only asked when an open timed out, for the one log line. */
+    private val isDriveUri: (Uri) -> Boolean = { false },
+    private val note: (Context, SafeLine) -> Unit = { context, line -> CallEndLog.record(context, line) },
+) {
 
-    private companion object {
+    /** Opens a recording's bytes; may block for as long as its provider does. A seam for tests. */
+    fun interface DescriptorOpener {
+        fun open(context: Context, uri: Uri, signal: CancellationSignal): AssetFileDescriptor?
+    }
+
+    /** Hands an opened descriptor to a player. A seam for tests; [PlaybackSource.bind] in the app. */
+    fun interface SourceBinder {
+        fun bind(player: MediaPlayer, afd: AssetFileDescriptor)
+    }
+
+    companion object {
         private const val TAG = "CV:PlaybackController"
+
+        /**
+         * How long an open may take: about 20 MB for a 45-minute Opus call over 2 Mbit/s is ~80 s (📐), so 120 s. The user can leave at
+         * any time, which cancels the open.
+         */
+        const val OPEN_DEADLINE_MS = 120_000L
     }
 
     /** Coarse playback phase for the active track. */
@@ -63,6 +109,11 @@ class RecordingPlaybackController {
     /** Kept so a Play tap in [Phase.ERROR] can load the same track again (review C154). */
     private var appContext: Context? = null
 
+    /** Counts opens; an open's result counts only while it is still the newest ([play], [stop] and [release] move it on). Main thread only. */
+    private var generation = 0L
+    private var openSignal: CancellationSignal? = null
+    private var watchdog: Job? = null
+
     /** A seek asked for while [Phase.LOADING]: applied in the prepared callback, never on an unprepared player. */
     private var pendingSeekMs: Int? = null
 
@@ -74,14 +125,62 @@ class RecordingPlaybackController {
      * @param uri     The recording's content URI.
      */
     fun play(context: Context, uri: Uri, startAtMs: Int = 0) {
+        val appCtx = context.applicationContext
+        cancelOpen()
         releasePlayer()
-        appContext = context.applicationContext
+        appContext = appCtx
         pendingSeekMs = null
         _state.update { PlaybackState(activeUri = uri, phase = Phase.LOADING, speed = it.speed) }
 
+        val mine = ++generation
+        val signal = CancellationSignal()
+        openSignal = signal
+        // The deadline is its own job: it cancels the provider through the signal and shows ERROR whether or not the open ever returns.
+        watchdog = scope.launch {
+            delay(openDeadlineMs)
+            if (mine != generation) return@launch
+            generation++
+            signal.cancel()
+            publishFailure(uri)
+            val drive = try {
+                isDriveUri(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            note(appCtx, SafeLine.of(UiLines.PLAYBACK_OPEN_TIMED_OUT, Arg.flag(drive)))
+        }
+        scope.launch {
+            val afd = try {
+                withContext(ioDispatcher) { opener.open(appCtx, uri, signal) ?: throw FileNotFoundException() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // After a stop, a newer play or the deadline the provider's own cancel lands here as OperationCanceledException: nothing to say.
+                if (mine == generation) {
+                    generation++
+                    watchdog?.cancel()
+                    publishFailure(uri)
+                    note(appCtx, SafeLine.of(UiLines.PLAYBACK_OPEN_FAILED, Arg.cls(e)))
+                }
+                return@launch
+            }
+            // Superseded, stopped or timed out while it was opening: the descriptor arrived too late, so it is closed at once.
+            if (mine != generation) {
+                closeQuietly(afd)
+                return@launch
+            }
+            watchdog?.cancel()
+            startPlayer(uri, startAtMs, afd)
+        }
+    }
+
+    /** Sets up and prepares the player over [afd] (on the main thread), then closes it: MediaPlayer dups what it needs. */
+    private fun startPlayer(uri: Uri, startAtMs: Int, afd: AssetFileDescriptor) {
         runCatching {
             MediaPlayer().apply {
-                setDataSource(context.applicationContext, uri)
+                binder.bind(this, afd)
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.coerceAtLeast(0)
                     // Seek here rather than at the call site: until this callback runs the duration
@@ -113,6 +212,24 @@ class RecordingPlaybackController {
             _state.update { PlaybackState(activeUri = uri, phase = Phase.ERROR) }
             releasePlayer()
         }
+        closeQuietly(afd)
+    }
+
+    private fun publishFailure(uri: Uri) {
+        _state.update { PlaybackState(activeUri = uri, phase = Phase.ERROR, speed = it.speed) }
+    }
+
+    /** Supersedes any open in flight: its descriptor, if one ever arrives, is closed; the provider is asked to stop. */
+    private fun cancelOpen() {
+        generation++
+        watchdog?.cancel()
+        watchdog = null
+        runCatching { openSignal?.cancel() }
+        openSignal = null
+    }
+
+    private fun closeQuietly(afd: AssetFileDescriptor) {
+        runCatching { afd.close() }
     }
 
     /** Pauses the active track if playing. */
@@ -214,12 +331,14 @@ class RecordingPlaybackController {
 
     /** Stops playback and resets to idle. */
     fun stop() {
+        cancelOpen()
         releasePlayer()
         _state.update { PlaybackState() }
     }
 
     /** Releases the underlying player. Call from `onCleared`. */
     fun release() {
+        cancelOpen()
         releasePlayer()
         _state.update { PlaybackState() }
     }
@@ -227,5 +346,20 @@ class RecordingPlaybackController {
     private fun releasePlayer() {
         runCatching { player?.release() }
         player = null
+    }
+}
+
+/**
+ * How an opened recording is handed to a [MediaPlayer]: the same two ways `MediaPlayer.setDataSource(Context, Uri)` itself chooses
+ * between (AOSP `attemptDataSource`), so opening the descriptor ourselves changes nothing about what plays.
+ */
+object PlaybackSource {
+
+    /** A descriptor that knows its length is given to the player with its range; one that does not ([AssetFileDescriptor.UNKNOWN_LENGTH]) goes whole. */
+    fun usesRange(declaredLength: Long): Boolean = declaredLength >= 0L
+
+    fun bind(player: MediaPlayer, afd: AssetFileDescriptor) {
+        if (usesRange(afd.declaredLength)) player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.declaredLength)
+        else player.setDataSource(afd.fileDescriptor)
     }
 }
