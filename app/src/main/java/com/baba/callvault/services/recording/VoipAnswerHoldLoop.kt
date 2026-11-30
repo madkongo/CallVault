@@ -50,7 +50,13 @@ class VoipAnswerHoldLoop(
         fun learnedAnswerSignal(): Unit = Unit
     }
 
-    suspend fun run() {
+    /**
+     * With [learnOnly] (an unheld normal-mode call whose app has no proven answer signal, G03-C design §4.4) the loop asks the host
+     * as the hold does but never holds, releases or announces: it stops at the first proof (RINGING read earlier, now ANSWERED), at
+     * the end of the call, or after [VoipAnswerHold.MAX_HOLD_MS]. A notice that never shows a ring costs one poll per
+     * [VoipAnswerHold.POLL_MS] for that long, once per call, and only until the package is proven.
+     */
+    suspend fun run(learnOnly: Boolean = false) {
         val startedAt = now()
         var polls = 0
         var seenRinging = false
@@ -63,6 +69,16 @@ class VoipAnswerHoldLoop(
                 return
             }
             val elapsed = now() - startedAt
+            if (learnOnly) {
+                if (VoipAnswerHold.provesAnswerSignal(answered, seenRinging)) {
+                    host.learnedAnswerSignal()
+                    return
+                }
+                if (answered == RecorderServiceImpl.VOIP_RINGING) seenRinging = true
+                if (elapsed >= VoipAnswerHold.MAX_HOLD_MS) return
+                delay(VoipAnswerHold.POLL_MS)
+                continue
+            }
             if (answered == RecorderServiceImpl.VOIP_RINGING) seenRinging = true
             val ringAnswered = host.ringAnswered()
             if (VoipAnswerHold.decide(answered, elapsed, seenRinging, ringAnswered) == VoipAnswerHold.Decision.RELEASE) {
@@ -82,26 +98,9 @@ class VoipAnswerHoldLoop(
     }
 
     /**
-     * The learning poll of an unheld normal-mode call (G03-C, design §4.4): asks the host as the hold does, but never holds,
-     * releases or announces. Stops at the first proof, at the end of the call, or after [VoipAnswerHold.MAX_HOLD_MS]
-     * (a notice that never shows a ring costs one poll per [VoipAnswerHold.POLL_MS] for that long, once per call, and only
-     * until the package is proven).
+     * The learning poll of an unheld normal-mode call (G03-C, design §4.4): [run] with `learnOnly`. See [run].
      */
-    suspend fun learn() {
-        val startedAt = now()
-        var seenRinging = false
-        while (host.isLive()) {
-            val answered = host.poll()
-            if (!host.isLive()) return
-            if (VoipAnswerHold.provesAnswerSignal(answered, seenRinging)) {
-                host.learnedAnswerSignal()
-                return
-            }
-            if (answered == RecorderServiceImpl.VOIP_RINGING) seenRinging = true
-            if (now() - startedAt >= VoipAnswerHold.MAX_HOLD_MS) return
-            delay(VoipAnswerHold.POLL_MS)
-        }
-    }
+    suspend fun learn() = run(learnOnly = true)
 
     private fun release(held: Boolean, polls: Int, elapsed: Long, why: SafeLine) {
         if (held && !host.setHeld(false)) {
