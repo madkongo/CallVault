@@ -81,6 +81,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_LEVEL_DECODE_CLOSE("cv-level-decode-close"),
     BC_HANDOFF_PREPARE("cv-handoff-prepare"),
     BC_DRIVE_COPY("cv-drive-copy"),
+    BC_SHUTDOWN_READING("cv-shutdown-reading"),
     RR_PING("recorder ping: {}"),
     RR_PING_BOUND("recorder ping: {} (no answer within {} ms)"),
     HO_ROUTE("audio route: mode={} speaker={} scoOn={} a2dpOn={} out=[{}] in=[{}]"),

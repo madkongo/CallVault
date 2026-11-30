@@ -1,0 +1,64 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.health.ExpectationHistory
+import com.baba.callvault.data.health.ReadingKind
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** G12-A2 (design W3-G12 §3.2, §9 ShutdownReadingTest): the shutdown reading is on disk when the receiver has finished, bounded to two seconds. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ShutdownReadingTest {
+
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        app.getSharedPreferences("cv_setup_health", Context.MODE_PRIVATE).edit().clear().commit()
+        Settings.Global.putInt(app.contentResolver, "boot_count", 9)
+        ShutdownWindow.close(app)
+    }
+
+    @After
+    fun tearDown() = ShutdownWindow.close(app)
+
+    @Test
+    fun `the shutdown reading is committed before the receiver returns`() {
+        val before = System.currentTimeMillis()
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+        // No flush and no waiting: a commit() already happened, so a fresh read of the file finds it.
+        val readings = ExpectationHistory.of(app).load().readings
+        val events = UsbDebuggingEvents.readForReport(app)
+        val shutdown = readings.singleOrNull { it.kind == ReadingKind.SHUTDOWN }
+        assertNotNull("readings=$readings events=$events", shutdown)
+        shutdown!!
+        assertTrue(shutdown.wallMs >= before)
+        assertEquals(9, shutdown.bootCount)
+    }
+
+    @Test
+    fun `another broadcast writes no reading`() {
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED))
+        assertTrue(ExpectationHistory.of(app).load().readings.isEmpty())
+    }
+}

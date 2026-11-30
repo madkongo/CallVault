@@ -41,7 +41,6 @@ import com.baba.callvault.data.transcripts.RecordingSearch
 import com.baba.callvault.data.transcripts.TagRepository
 import com.baba.callvault.data.transcripts.TranscriptRepository
 import com.baba.callvault.data.PrivilegedMode
-import com.baba.callvault.data.health.CallGapDetector
 import com.baba.callvault.data.health.CallLogReader
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealth
@@ -54,7 +53,6 @@ import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.services.recording.ReadinessNoticeText
 import com.baba.callvault.services.recording.RecordingSwitch
-import com.baba.callvault.services.recording.RecordingPolicy
 import com.baba.callvault.data.health.Prerequisite
 import com.baba.callvault.data.health.SetupPrerequisites
 import com.baba.callvault.system.storage.RecordingFolderCheck
@@ -389,6 +387,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val deletingUris: Set<Uri> = emptySet(),
         /** What real calls have proved about this setup — drives the status card's second line. */
         val setupHealth: SetupHealth = SetupHealth.Unverified,
+        /** How many unobserved calls the gap sweep could not check (ambiguous, before its history, or waiting on a read); 0 shows nothing (G12-A2). */
+        val uncheckedCalls: Int = 0,
         /** True while a chosen file is being copied into the recordings folder and checked. */
         val isImporting: Boolean = false,
         /**
@@ -1066,7 +1066,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
             _uiState.update { it.copy(waitingCalls = waiting, waitingBytes = waitingBytes) }
             val health = withContext(Dispatchers.IO) { sweepSetupHealth(current.isReady) }
-            _uiState.update { it.copy(setupHealth = health) }
+            // The calls the sweep could not check (G12-A2): a soft line, never a failure card.
+            val unchecked = withContext(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.health.UncheckedCalls.of(appContext).count(System.currentTimeMillis()) }.getOrDefault(0) }
+            _uiState.update { it.copy(setupHealth = health, uncheckedCalls = unchecked) }
             // A recording deleted in Drive itself stays listed until something notices: the presence pass does, as its own worker
             // enqueued here every few hours, never run on this path (G16 §3.1).
             withContext(Dispatchers.IO) { DrivePresenceWorker.enqueueIfDue(appContext) }
@@ -1440,30 +1442,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val store = SetupHealthStore(appContext)
         val facts = store.read()
         val windowStart = store.observationWindowStart(isReady, System.currentTimeMillis())
-        // The master recording switch: a paused/stopped user expects nothing recorded, so no phone
-        // call that happened then is a gap to raise on the card (a tester's 3-state switch).
-        val expectsRecording = preferences.getRecordingState().isRecordingAllowed
-        val result = CallGapDetector.sweep(
+        // N2-088 (G12-A2): each unobserved call is judged by the settings in force at ITS time (the master switch, phone calls and the
+        // two auto-record switches, kept in a history), not by the settings of the moment Home opens. A read that failed keeps a call
+        // pending and the watermark below it; see SetupGapSweep.
+        val liveState = com.baba.callvault.data.health.ExpectState.fromPreferences(preferences)
+        val result = com.baba.callvault.data.health.SetupGapSweep.forApp(appContext) { liveState }.run(
             entries = CallLogReader.entriesSince(appContext, facts.sweepWatermark),
-            observedCallEnds = facts.observedCallEnds,
-            // Both are ANDed with the carrier master switch: the sweep's question is "did the user
-            // expect this call recorded?", and in app-calls-only mode the answer is no for every
-            // phone call, whatever the per-direction switches were left at. Without this, turning
-            // phone recording off would fill the status card with gaps for calls deliberately
-            // ignored. The master On/Off switch is the same situation at a higher level — the user turned
-            // recording off on purpose — so a call that happened then is not a gap to report.
-            // [expectsRecording] carries that: false unless the switch is ACTIVE.
-            autoRecordIncoming = expectsRecording && RecordingPolicy.expectsCarrierRecording(
-                carrierEnabled = preferences.isCarrierRecordingEnabled(),
-                autoRecordForDirection = preferences.isAutoRecordIncomingEnabled(),
-            ),
-            autoRecordOutgoing = expectsRecording && RecordingPolicy.expectsCarrierRecording(
-                carrierEnabled = preferences.isCarrierRecordingEnabled(),
-                autoRecordForDirection = preferences.isAutoRecordOutgoingEnabled(),
-            ),
-            watermark = facts.sweepWatermark,
-            ringCapacity = SetupHealthStore.RING_SIZE,
-            windowStart = windowStart
+            facts = facts,
+            windowStart = windowStart,
         )
         if (result.newWatermark != facts.sweepWatermark) store.setSweepWatermark(result.newWatermark)
         result.gaps.maxByOrNull { it.startedAt }?.let { store.recordGap(it.startedAt, it.label) }

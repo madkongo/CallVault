@@ -378,6 +378,7 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         // First, before anything that can take time: from here an off of Wireless debugging is the phone shutting down, not the
         // user (BabApps #408). Durable, because the process is killed soon after and the observer's settle step may not get to run.
         ShutdownWindow.open(app)
+        keepShutdownReading(app)
         // Bounded: ShutdownThread waits for receivers, but not for long.
         val decision = (BoundedCall.run(
             BoundedName.SHUTDOWN_WD, BUDGET_MS,
@@ -389,8 +390,26 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         }
     }
 
+    /**
+     * The shutdown reading of the gap sweep's clock evidence (G12-A2, design W3-G12 §3.2): the wall and elapsed clocks at the moment
+     * the phone says it is going down, COMMITTED before the power goes (a bounded call on its own short-lived thread, so the main
+     * thread never does the write; it waits at most [READING_BUDGET_MS]). The reading says the boot ended cleanly.
+     */
+    private fun keepShutdownReading(app: Context) {
+        val wall = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        val cachedBoot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
+        BoundedCall.run(BoundedName.SHUTDOWN_READING, READING_BUDGET_MS, log = { runCatching { TransportTimeline.event(app, it) } }) {
+            val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(app)
+            com.baba.callvault.data.health.ExpectationHistory.of(app).addReading(
+                com.baba.callvault.data.health.ClockReading(wall, elapsed, boot, com.baba.callvault.data.health.ReadingKind.SHUTDOWN),
+            )
+        }
+    }
+
     companion object {
         private const val TAG = "CV:ShutdownWd"
+        private const val READING_BUDGET_MS = 2_000L
         private const val BUDGET_MS = 4_000L
         fun filter() = IntentFilter(Intent.ACTION_SHUTDOWN)
     }

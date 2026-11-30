@@ -118,8 +118,9 @@ data class HealthFacts(
  */
 class SetupHealthStore(context: Context) {
 
-    private val prefs = context.applicationContext
-        .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+
+    private val prefs = appContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
     fun read(): HealthFacts = HealthFacts(
         lastVerifiedAt = prefs.getLong(KEY_VERIFIED_AT, 0L),
@@ -274,6 +275,22 @@ class SetupHealthStore(context: Context) {
     fun observeCall(endedAtMillis: Long) = synchronized(LOCK) {
         val ends = (listOf(endedAtMillis) + readRing()).distinct().sortedDescending().take(RING_SIZE)
         prefs.edit { putString(KEY_OBSERVED_ENDS, ends.joinToString(",")) }
+        keepClockReading()
+    }
+
+    /**
+     * A call end is one of the paired clock readings the gap sweep measures steps from (G12-A2, design W3-G12 §3.2). Taken now, written
+     * on the history lane (never on this thread, which may be Main; never dropped). A failure leaves the readings as they were: the
+     * sweep's measured interval is then longer, never wrong.
+     */
+    private fun keepClockReading() {
+        val wall = System.currentTimeMillis()
+        val elapsed = android.os.SystemClock.elapsedRealtime()
+        val cachedBoot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
+        HistoryWrites.post(appContext) {
+            val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(appContext)
+            ExpectationHistory(prefs).addReading(ClockReading(wall, elapsed, boot, ReadingKind.CALL_END))
+        }
     }
 
     fun setSweepWatermark(millis: Long) = prefs.edit { putLong(KEY_SWEEP_WATERMARK, millis) }

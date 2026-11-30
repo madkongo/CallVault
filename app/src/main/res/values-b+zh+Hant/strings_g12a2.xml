@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G12-A2 (rf/g12-a2) strings for Home's soft line about calls the gap sweep could not check, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g12-a2), needs a native-speaker check -->
+    <plurals name="home_unchecked_calls">
+        <item quantity="one">有 %d 通通話無法檢查</item>
+        <item quantity="other">有 %d 通通話無法檢查</item>
+    </plurals>
+</resources>
