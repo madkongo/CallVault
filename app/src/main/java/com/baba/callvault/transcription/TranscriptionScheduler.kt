@@ -192,6 +192,8 @@ object TranscriptionScheduler {
         requestSeq: Long? = null,
         /** The site's read failed (r2 M5): the explicit UNREAD flag, never 0. */
         requestSeqUnread: Boolean = false,
+        /** The call is only in Drive (G10 §7.5): the request waits for the Drive network rule and its run downloads the call. */
+        driveOnly: Boolean = false,
     ) {
         supersedeParked(context, displayName)
         supersedeOldNames(context, displayName)
@@ -200,6 +202,7 @@ object TranscriptionScheduler {
             kind = if (displayName == null) TranscriptionTags.Kind.SWEEP else TranscriptionTags.Kind.TAP,
             requestSeq = requestSeq,
             requestSeqUnread = requestSeqUnread,
+            driveOnly = driveOnly && displayName != null,
         )
 
         // Each recording its own chain (G10 §3.1, #271): one tap's retry or failure never holds another recording's tap
@@ -246,8 +249,16 @@ object TranscriptionScheduler {
             context, displayName, requiresCharging, language, userRequested, service,
             requestSeq = if (read.unread) null else read.seq,
             requestSeqUnread = unreadNamed,
+            driveOnly = displayName != null && isDriveOnlyNow(context, displayName),
         )
     }
+
+    /**
+     * Whether [displayName] is only in Drive right now. An unreadable catalog is "no" (UNKNOWN changes nothing): the request then
+     * has no Drive network rule, and its run decides from the row it reads itself.
+     */
+    private suspend fun isDriveOnlyNow(context: Context, displayName: String): Boolean =
+        RecordingCatalog.findResult(context, displayName).getOrNull()?.let { it.localUri == null && it.driveUri != null } == true
 
     /**
      * A kicked request built again from its tags (G10 §3.9), under its own unique name, with REPLACE: the same inputs and
@@ -266,6 +277,7 @@ object TranscriptionScheduler {
             kind = tags.kind,
             requestSeq = tags.requestSeq,
             requestSeqUnread = tags.requestSeqUnread,
+            driveOnly = tags.driveOnly,
         )
         WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
@@ -281,6 +293,7 @@ object TranscriptionScheduler {
         kind: TranscriptionTags.Kind? = if (afterCall) TranscriptionTags.Kind.AFTER_CALL else TranscriptionTags.Kind.TAP,
         requestSeq: Long? = null,
         requestSeqUnread: Boolean = false,
+        driveOnly: Boolean = false,
     ): androidx.work.OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<TranscriptionWorker>()
             .apply {
@@ -303,7 +316,7 @@ object TranscriptionScheduler {
                     )
                 }
                 // A cloud run waits for its network even when tapped: Wi-Fi only means Wi-Fi only.
-                val run = runConstraints(AppPreferences(context), requiresCharging, service)
+                val run = runConstraints(AppPreferences(context), requiresCharging, service, driveOnly)
                 setConstraints(
                     Constraints.Builder()
                         .setRequiresCharging(run.requiresCharging)
@@ -324,6 +337,7 @@ object TranscriptionScheduler {
                         userRequested = userRequested && displayName != null,
                         requestSeq = requestSeq,
                         requestSeqUnread = requestSeqUnread && displayName != null,
+                        driveOnly = driveOnly && displayName != null,
                     )
                 ).forEach(::addTag)
                 // A tap's back-off is only the fallback when a kick is missed (§3.1, §3.9).
@@ -576,11 +590,13 @@ object TranscriptionScheduler {
         prefs: AppPreferences,
         requiresCharging: Boolean,
         service: TranscriptionService? = null,
+        driveOnly: Boolean = false,
     ): TranscriptionRouting.RunConstraints =
         TranscriptionRouting.constraints(
             isCloud = (service ?: prefs.getTranscriptionService()).isCloud,
             allowMobileData = prefs.getTranscriptionCloudMobileData(),
             requiresCharging = requiresCharging,
+            driveOnly = if (driveOnly) TranscriptionRouting.driveNetwork(prefs.isDriveWifiOnly()) else null,
         )
 
     /** Millis from now until the next occurrence of [hour]:[minute] (today if ahead, else tomorrow). */

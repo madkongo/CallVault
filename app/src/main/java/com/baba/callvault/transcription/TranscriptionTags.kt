@@ -26,6 +26,9 @@ internal object TranscriptionTags {
     const val USER = "cv_tx_user:1"
     const val REQSEQ_PREFIX = "cv_tx_reqseq:"
 
+    /** A tap on a call that is only in Drive (G10 §7.5, F2): a kick rebuilds the request with the Drive network rule. */
+    const val DRIVE_ONLY = "cv_tx_drive:1"
+
     /** The explicit UNREAD flag (G10 §2.7, r2 M5): the request site could not read the sequence. Distinct from a real 0. */
     const val REQSEQ_UNREAD = REQSEQ_PREFIX + "unread"
 
@@ -47,6 +50,7 @@ internal object TranscriptionTags {
         val userRequested: Boolean = false,
         val requestSeq: Long? = null,
         val requestSeqUnread: Boolean = false,
+        val driveOnly: Boolean = false,
     ) {
         /** 2.5.1 work, or anything else without a kind: it cannot be told apart or rebuilt (§3.10). */
         val isTagged: Boolean get() = kind != null
@@ -58,6 +62,7 @@ internal object TranscriptionTags {
         request.language?.let { add(LANG_PREFIX + it) }
         request.service?.let { add(SERVICE_PREFIX + it) }
         if (request.userRequested) add(USER)
+        if (request.driveOnly) add(DRIVE_ONLY)
         if (request.requestSeqUnread) add(REQSEQ_UNREAD) else request.requestSeq?.let { add(REQSEQ_PREFIX + it) }
     }
 
@@ -71,6 +76,7 @@ internal object TranscriptionTags {
             userRequested = USER in tags,
             requestSeq = tags.firstNotNullOfOrNull { if (it.startsWith(REQSEQ_PREFIX)) it.removePrefix(REQSEQ_PREFIX).toLongOrNull() else null },
             requestSeqUnread = REQSEQ_UNREAD in tags,
+            driveOnly = DRIVE_ONLY in tags,
         )
     }
 }
