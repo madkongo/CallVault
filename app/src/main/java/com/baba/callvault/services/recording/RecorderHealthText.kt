@@ -99,6 +99,9 @@ internal object RecorderHealthText {
 
     private val QUIET_RUNS = Regex("""VoIP near quiet runs: (\d{1,7}) quiet runs \((\d{1,7}) checks\), Android says not silenced: no re-take; longest (\d{1,9})ms \((\d{1,7}) checks\)""")
     private val QUIET_LONG = Regex("""VoIP near quiet runs: (\d{1,7}) runs over 10 s with Android saying not silenced and no re-take \(a dead mic would look the same\)""")
+    private val RETAKES_SKIPPED = Regex(
+        """VoIP near re-takes skipped: (\d{1,7}) quiet runs \((\d{1,7}) while another app captured, (\d{1,7}) while other captures were unreadable\); the call app keeps its mic; last other capture: (uid (\d{1,9}) source (\w{1,16})|none read)""",
+    )
     private val QUIET_ENDED = Regex("""VoIP near mic quiet after the call audio ended \(mode left call mode at (-?\d{1,9})ms\): no re-take""")
 
     fun quiet(text: String): Arg? {
@@ -106,6 +109,12 @@ internal object RecorderHealthText {
         QUIET_RUNS.matchEntire(t)?.let { return line(V.RT_QUIET_RUNS, count(it.groupValues[1]), count(it.groupValues[2]), ms(it.groupValues[3]), count(it.groupValues[4])) }
         QUIET_LONG.matchEntire(t)?.let { return line(V.RT_QUIET_LONG, count(it.groupValues[1])) }
         QUIET_ENDED.matchEntire(t)?.let { return line(V.RT_NEAR_QUIET_ENDED, ms(it.groupValues[1])) }
+        RETAKES_SKIPPED.matchEntire(t)?.let {
+            val g = it.groupValues
+            val last = if (g[4] == "none read") line(V.RT_RETAKES_LAST_NONE)
+            else line(V.RT_RETAKES_LAST_OTHER, Arg.uid(g[5].toInt()), Arg.code(com.baba.callvault.server.OtherCaptures.Source.entries.firstOrNull { s -> s.name == g[6] } ?: com.baba.callvault.server.OtherCaptures.Source.OTHER))
+            return line(V.RT_RETAKES_SKIPPED, count(g[1]), count(g[2]), count(g[3]), last)
+        }
         return null
     }
 

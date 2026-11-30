@@ -51,6 +51,19 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys telecom"), capMs, TAG)
         } as? BoundedResult.Done)?.value
 
+    /**
+     * Whether another app captures right now, for the mic re-take gate (G03 §5.3, #390): the audio service's live recording
+     * configurations, bounded by [capMs]. TIMEOUT MEANING: unread, which never allows a re-take. A debug build may be told to
+     * answer for the call app instead ([fault], the `voip_callapp_capture` hook).
+     */
+    fun otherCaptures(capMs: Long, fault: String? = null): OtherCaptures.Reading {
+        OtherCaptures.fromFault(fault)?.let { return it }
+        val captures = (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            audioService()?.let(::captures)
+        } as? BoundedResult.Done)?.value
+        return OtherCaptures.read(captures, android.os.Process.myUid())
+    }
+
     private fun reflectNow(): VoipCallCandidates.Reflected {
         val service = audioService()
         val captures = runCatching { service?.let(::captures) }.getOrNull()

@@ -33,6 +33,11 @@ internal class NearCapture<T : Any>(
     private val warn: (SafeLine) -> Unit,
     /** Starts a fresh record; returns the failure, or null when it started. */
     private val start: (T) -> Throwable? = { null },
+    /**
+     * G03 §5.3 (#390): whether another app captures right now, read when a full quiet streak asks for a re-take. No default on
+     * purpose: a caller that forgets it would re-take blind and could mute the user to the far side.
+     */
+    private val otherCaptures: () -> OtherCaptures.Reading,
 ) {
     companion object {
         /** Stale-mute re-takes allowed per call (#412 G3): a mute that really is applied would only churn the mic, and whose it is cannot be told. */
@@ -46,11 +51,31 @@ internal class NearCapture<T : Any>(
     /** The always-on line for a quiet mic after the call audio ended; "" until it happened. */
     @Volatile var endNote = ""
 
+    /** Zero runs whose re-take was not made because another app captured or the other captures were unreadable (§5.3). */
+    @Volatile var retakeSkipRuns = 0; private set
+    @Volatile private var skipRunsLive = 0
+    @Volatile private var skipRunsUnread = 0
+    @Volatile private var lastOther: OtherCaptures.Reading.Live? = null
+    private var skipRunOpen = false
+
+    /**
+     * The always-on summary of the re-takes that were not made so the call app keeps its mic (§5.3): "" until one was. The app
+     * copies it to its own always-on log, so field logs measure how often the call app wins the mic.
+     */
+    fun retakeSkipNote(): String {
+        if (retakeSkipRuns == 0) return ""
+        val last = lastOther
+        val lastArg = if (last == null) Arg.line(SafeLine.of(RecorderLines.RS_NC_LAST_NONE))
+        else Arg.line(SafeLine.of(RecorderLines.RS_NC_LAST_OTHER, Arg.uid(last.uid), Arg.code(last.source)))
+        return SafeLine.of(RecorderLines.RS_NC_RETAKES_SKIPPED, Arg.count(retakeSkipRuns), Arg.count(skipRunsLive), Arg.count(skipRunsUnread), lastArg).render()
+    }
+
     fun onChunk(
         current: T, allZero: Boolean, paused: Boolean, nowMs: Long,
         isSilenced: (T) -> Boolean?, openFresh: (T) -> T?, swapAudit: () -> Unit,
         callAppLive: () -> Boolean? = { null },
     ): Result<T> {
+        if (!allZero) skipRunOpen = false
         val muted = if (allZero || mute.muted) sampleMute(nowMs) else false
         if (allZero) mode.sample(nowMs)
         val ended = mode.blocks(nowMs)
@@ -68,6 +93,17 @@ internal class NearCapture<T : Any>(
                 silencedOnRun = { silencedNow() },
             )) return Result(Kind.IDLE)
         val platformSilenced = silencedNow()
+        // §5.3: never take the mic back while another app may be capturing it (or while that cannot be told): a re-take can silence
+        // the call app's own capture, which mutes the user. The near side is then lost and reported, never rescued by muting.
+        val others = runCatching(otherCaptures).getOrDefault(OtherCaptures.Reading.Unread)
+        when (OtherCaptures.decide(others, platformSilenced)) {
+            OtherCaptures.Retake.RETAKE -> Unit
+            OtherCaptures.Retake.PAUSE -> return Result(Kind.IDLE)
+            OtherCaptures.Retake.OTHER_LIVE, OtherCaptures.Retake.OTHER_UNREAD -> {
+                noteRetakeSkipped(others)
+                return Result(Kind.IDLE)
+            }
+        }
         val fresh = openFresh(current) ?: return Result(Kind.OPEN_FAILED)
         val startFailure = start(fresh)
         if (startFailure != null) {
@@ -81,6 +117,21 @@ internal class NearCapture<T : Any>(
         if (!swap.accepted) return Result(Kind.REJECTED)
         swap.previous?.let(release)
         return Result(Kind.RETOOK, fresh, platformSilenced)
+    }
+
+    /** One count and one line per zero run, not per streak: a long quiet run asks again every streak and says nothing new. */
+    private fun noteRetakeSkipped(others: OtherCaptures.Reading) {
+        (others as? OtherCaptures.Reading.Live)?.let { lastOther = it }
+        if (skipRunOpen) return
+        skipRunOpen = true
+        retakeSkipRuns++
+        if (others is OtherCaptures.Reading.Live) {
+            skipRunsLive++
+            log(SafeLine.of(RecorderLines.RS_NC_SKIPPED_LIVE, Arg.uid(others.uid), Arg.code(others.source)))
+        } else {
+            skipRunsUnread++
+            log(SafeLine.of(RecorderLines.RS_NC_SKIPPED_UNREAD))
+        }
     }
 
     private var staleRescues = 0

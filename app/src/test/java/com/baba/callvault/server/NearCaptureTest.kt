@@ -33,6 +33,8 @@ class NearCaptureTest {
     private var swaps = 0
     private var callAppLive: Boolean? = null
     private var callAppLiveReads = 0
+    /** What the re-take gate reads for other apps' captures (G03 §5.3); the old tests are the nobody-else-captures case. */
+    private var others: OtherCaptures.Reading = OtherCaptures.Reading.None
 
     private val slot = RecordSlot<Rec> { it.release() }
     private val quiet = QuietMicStreak(15)
@@ -40,7 +42,7 @@ class NearCaptureTest {
     private var flagRead: ((Int) -> Boolean?)? = null
     private val muteWatch = MicMuteWatch({ muteReads++; val f = flagRead; if (f != null) f(muteReads) else muteState }, pollMs = 20)
     private val modeWatch = CallModeWatch({ mode }, pollMs = 20)
-    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() })
+    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it.render() }, { lines += it.render() }, otherCaptures = { others })
 
     private var opened = 0
     private var onOpen: () -> Unit = {}
@@ -151,7 +153,7 @@ class NearCaptureTest {
     @Test
     fun `an open that fails keeps the silenced record`() {
         val rec = start()
-        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { })
+        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { }, otherCaptures = { others })
         val results = (0 until 15).map { failing.onChunk(rec, true, false, 100L + it * 20, { null }, { null }, { swaps++ }) }
         assertEquals(1, results.count { it.kind == NearCapture.Kind.OPEN_FAILED })
         assertFalse(rec.released.get())
@@ -161,7 +163,7 @@ class NearCaptureTest {
     @Test
     fun `a fresh record that fails to start is released and the old one kept`() {
         val rec = start()
-        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it.render() }, { lines += it.render() }, { IllegalStateException("start refused") })
+        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it.render() }, { lines += it.render() }, { IllegalStateException("start refused") }, otherCaptures = { others })
         var fresh: Rec? = null
         val results = (0 until 15).map {
             failing.onChunk(rec, true, false, 100L + it * 20, { null }, { Rec(live).also { r -> fresh = r } }, { swaps++ })
@@ -179,7 +181,7 @@ class NearCaptureTest {
     fun `after a failed start the streak tries again later`() {
         val rec = start()
         var fail = true
-        val flaky = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { }, { if (fail) IllegalStateException("x") else null })
+        val flaky = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { }, { if (fail) IllegalStateException("x") else null }, otherCaptures = { others })
         val first = (0 until 15).map { flaky.onChunk(rec, true, false, 100L + it * 20, { null }, { Rec(live) }, { swaps++ }) }
         assertEquals(1, first.count { it.kind == NearCapture.Kind.OPEN_FAILED })
         fail = false

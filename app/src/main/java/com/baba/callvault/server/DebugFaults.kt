@@ -25,6 +25,8 @@ import com.baba.callvault.BuildConfig
  * - attr_a12_fallback: reserved for G02-D (§5).
  * - voip_mode_owner=<uid>, voip_capture_none, voip_capture_unread, voip_capture_extra=<uid>:<src> (G03-A §0): what the
  *   recorder's call-identity read reports for the mode owner and the live captures (VoipCallCandidates).
+ * - voip_callapp_capture=absent|live_vc|live_mic|silenced|unread, voip_own_silenced=null|true|false (G03-D §5.3): what the mic
+ *   re-take gate reads for another app's capture and for our own record's silenced flag (VoipCaptureSession).
  * - g16_crash_after_rename, g16_staging_age_ms=<ms>, g16_note_kill_after_truncate: G16-A's publish, leftover and note hooks.
  * - g16_presence=gone|present|unknown|timeout: G16-B's copier presence answer (the copier process reads it).
  * - g16_record_local_fail: G16-C's own-publish ledger: the next own catalog write fails (app side, once per process).
@@ -59,6 +61,12 @@ object DebugFaults {
         VOIP_CAPTURE_NONE("voip_capture_none"),
         VOIP_CAPTURE_UNREAD("voip_capture_unread"),
         VOIP_CAPTURE_EXTRA("voip_capture_extra", textValued = true),
+
+        /** G03-D §5.3 (run D10): what the re-take gate reads for the call app's capture: absent, live_vc, live_mic, silenced or unread. */
+        VOIP_CALLAPP_CAPTURE("voip_callapp_capture", textValued = true),
+
+        /** G03-D §5.3 (run D10): what Android says of OUR near record's silenced flag: null, true or false. */
+        VOIP_OWN_SILENCED("voip_own_silenced", textValued = true),
 
         /** G16 §0: a crash right after the publish's rename, before the caller has the URI (device run 4). */
         G16_CRASH_AFTER_RENAME("g16_crash_after_rename"),
@@ -201,6 +209,19 @@ object DebugFaults {
             }
         }
         return Set(found, texts)
+    }
+
+    /** `voip_own_silenced=null|true|false` as the flag it forces; [Forced.None] when the hook is not set. */
+    internal sealed class OwnSilenced {
+        object None : OwnSilenced()
+        data class Forced(val value: Boolean?) : OwnSilenced()
+    }
+
+    internal fun ownSilenced(set: Set): OwnSilenced = when (set.text(Fault.VOIP_OWN_SILENCED)?.trim()) {
+        "true" -> OwnSilenced.Forced(true)
+        "false" -> OwnSilenced.Forced(false)
+        "null" -> OwnSilenced.Forced(null)
+        else -> OwnSilenced.None
     }
 
     /** The identity hooks, for the recorder's candidates read. */

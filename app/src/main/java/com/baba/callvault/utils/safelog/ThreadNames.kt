@@ -94,6 +94,7 @@ internal object ThreadNames {
         "cv-recording-clients-read",
         "cv-release-ping",
         "cv-repair-reference",
+        "cv-retake-captures",
         "cv-retired-switches",
         "cv-ring-listener-access",
         "cv-setting-done",
