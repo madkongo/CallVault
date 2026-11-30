@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.data.settings
 
+import android.os.Build
 import com.baba.callvault.data.AppPreferences
 
 /**
@@ -46,10 +47,16 @@ object SettingsCardActions {
         return prefs.writeBackIfUnchanged(item.key, item.shown, reading)
     }
 
-    /** "Keep safe value": a deleting key gets its keep-everything value, any other key is removed so its default reads. */
+    /**
+     * "Keep safe value": writes the value the readers are using right now, in the reader's type, so the effective reading is the
+     * same before and after (a deleting key gets its keep-everything value; a recording switch keeps recording). Only a key whose
+     * own default is what the reader uses is removed. The stored value is re-read at the tap; a key that is no longer unreadable
+     * is left alone.
+     */
     fun keep(prefs: AppPreferences, key: String): Boolean {
-        val value = StoredSettingsCheck.keepValue(key) ?: return prefs.removeSetting(key)
-        return prefs.applySettings(mapOf(key to value))
+        val item = StoredSettingsCheck.list(prefs.rawValues(), Build.VERSION.SDK_INT).firstOrNull { it.key == key } ?: return true
+        val value = StoredSettingsCheck.valueToKeep(item) ?: return prefs.removeSetting(key)
+        return prefs.writeBackIfUnchanged(key, item.shown, value)
     }
 
     /** "Record everyone": every unreadable filter becomes "record all" and the window is judged, in ONE commit. */

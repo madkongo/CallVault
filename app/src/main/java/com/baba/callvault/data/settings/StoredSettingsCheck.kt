@@ -51,7 +51,14 @@ object StoredSettingsCheck {
         return out
     }
 
-    /** What a getter writes back for "Keep": a deleting key its keep-everything value, any other key null (= remove, so the default reads). */
+    /**
+     * What "Keep" writes: exactly what the readers use for [item] right now, in the reader's type. A deleting key its
+     * keep-everything value; any other key its unambiguous reading, else the switch fallback (true for a recording switch), else
+     * null (= remove, because the key's own default is what the reader falls back to). Keep never changes what the app is doing.
+     */
+    fun valueToKeep(item: Unreadable): Any? = keepValue(item.key) ?: item.reading ?: UnreadableSettings.boolFallback(item.key)
+
+    /** The keep-everything value of a deleting key, or null for any other key. */
     fun keepValue(key: String): Any? = when (key) {
         DeletingSettings.RETENTION_LINKED -> false
         DeletingSettings.RETENTION_LOCAL, DeletingSettings.RETENTION_DRIVE, DeletingSettings.MIN_DURATION -> 0

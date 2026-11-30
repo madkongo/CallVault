@@ -34,16 +34,23 @@ object UnreadableSettings {
         DeletingSettings.RETENTION_LINKED,
     )
 
+    /**
+     * What a switch reads as when its stored value is not a Boolean and not an unambiguous "true"/"false": true for a recording
+     * switch, false for a skip or delete switch, null for any other key (its own default applies). The ONE place both [bool] and the
+     * card's "Keep" ask, so Keep can never write something the reader was not already using.
+     */
+    fun boolFallback(key: String): Boolean? = when (key) {
+        in RECORD_SCOPE_ON -> true
+        in KEEP_MORE_OFF -> false
+        else -> null
+    }
+
     fun bool(key: String, raw: Any?, default: Boolean): Boolean {
         if (key !in DeletingSettings.KEYS) {
             if (raw == "true") return true
             if (raw == "false") return false
         }
-        return when (key) {
-            in RECORD_SCOPE_ON -> true
-            in KEEP_MORE_OFF -> false
-            else -> default
-        }
+        return boolFallback(key) ?: default
     }
 
     fun int(key: String, raw: Any?, default: Int): Int {
