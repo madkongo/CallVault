@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g10-f2), needs a native-speaker check -->
+    <string name="transcript_failed_drive_download">A hívást nem sikerült letölteni a Drive-ról</string>
+    <string name="drive_only_transcribe_title">Átírja a Drive-ból?</string>
+    <string name="drive_only_transcribe_message">Ez a hívás csak a Drive-ban van meg. Az átírás letölti (%1$s) erre a futásra, majd törli a letöltést.</string>
+    <string name="drive_only_transcribe_message_unknown_size">Ez a hívás csak a Drive-ban van meg. Az átírás letölti erre a futásra, majd törli a letöltést.</string>
+    <string name="drive_only_transcribe_cloud">Ezután elküldi ide: %1$s.</string>
+</resources>

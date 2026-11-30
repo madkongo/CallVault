@@ -78,6 +78,6 @@ class DistributionFreezeConsumersTest {
 
     private companion object {
         /** EQUALS the row count of FreezeConsumers.tsv. */
-        const val CEILING = 179
+        const val CEILING = 178
     }
 }

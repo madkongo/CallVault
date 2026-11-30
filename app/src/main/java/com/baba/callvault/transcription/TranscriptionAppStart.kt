@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.work.WorkInfo
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.data.recordings.DriveTempCopy
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.runCatchingSuspend
@@ -39,6 +40,9 @@ internal object TranscriptionAppStart {
             .onFailure { AppLogger.w(TAG, "Pruning the rename forwarding failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { PassCheckpoint.prune(context) }
             .onFailure { AppLogger.w(TAG, "Pruning the pass checkpoints failed: ${it.javaClass.simpleName}") }
+        // The downloaded Drive copies of taps (G10 §7.5, M13): none belongs to a run of a fresh process, except one that already began.
+        runCatchingSuspend { DriveTempCopy.pruneAll(context, EngineRuns.snapshot().map { it.id }.toSet()) }
+            .onFailure { AppLogger.w(TAG, "Pruning the downloaded Drive copies failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { pruneDeferrals(context) }
             .onFailure { AppLogger.w(TAG, "Pruning the deferral counts failed: ${it.javaClass.simpleName}") }
         val released = runCatchingSuspend { TranscriptionQueue.releaseStaleWork(context) }

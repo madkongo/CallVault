@@ -10,6 +10,7 @@ package com.baba.callvault.transcription
 
 import android.content.Context
 import androidx.work.WorkManager
+import com.baba.callvault.data.recordings.DriveTempCopy
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -65,6 +66,8 @@ object TranscriptionControl {
         }
         // Their finished passes too (G10-C §4.4): the cascade's per-recording directory, for a text delete as for a recording.
         PassCheckpoint.deleteFor(context, resolved)
+        // A tap's downloaded Drive copy goes with them (G10 §7.5, M13); a run still reading it was interrupted above.
+        DriveTempCopy.deleteAllFor(context, resolved)
         if (reached > 0) AppLogger.i(TAG, "Interrupted $reached run(s) of ${resolved.size} deleted recording(s) ($scope)")
         return reached
     }

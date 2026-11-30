@@ -6,7 +6,6 @@ data/clips/ClipCutter.kt	File.delete	withSeekableSource	our own log, key, journa
 data/clips/ClipTranscriber.kt	TranscriptionEngineChoice.choose	<none>	the engine seam is called only from transcribe(), which checks FreezeGate first
 data/merge/AppCallJoinSuggestion.kt	MergeService.merge	<none>	the join suggestion only starts MergeService.merge, which checks FreezeGate at its start
 data/merge/MergeService.kt	File.delete	cleanUp	MergeService.merge checks FreezeGate at its start; its helpers run only under it
-data/merge/MergeService.kt	File.delete	downloadToCache	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
 data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it

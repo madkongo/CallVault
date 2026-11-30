@@ -437,6 +437,29 @@ class HoldReleaseTest {
     }
 
     @Test
+    fun `a held Drive-only tap keeps its Drive network rule when the hold is released (G10-F2 r1)`() = runBlocking {
+        AppPreferences(context).setDriveWifiOnly(true)
+        try {
+        faults("tx_call_up=true")
+        val driveTags = TranscriptionTags.tagsFor(TranscriptionTags.Request(TranscriptionTags.Kind.TAP, name, driveOnly = true)) + TranscriptionScheduler.TAG_RUN
+        val worker = TestListenableWorkerBuilder<TranscriptionWorker>(context)
+            .setInputData(workDataOf(TranscriptionWorker.KEY_DISPLAY_NAME to name, TranscriptionWorker.KEY_USER_REQUESTED to true))
+            .setTags(driveTags.toList()).build()
+        assertEquals(ListenableWorker.Result.success(), worker.doWork())
+
+        val record = held().single { it.key == tapKey }
+        assertTrue("the held record lost the Drive rule", record.driveOnly)
+        // The rebuild (a release) carries it as the tag and as the network rule.
+        TranscriptionScheduler.enqueueParked(context, record)
+        val info = parkedWork(tapKey).single { it.state == WorkInfo.State.ENQUEUED }
+        assertTrue(TranscriptionTags.parse(info.tags).driveOnly)
+        assertEquals(androidx.work.NetworkType.UNMETERED, info.constraints.requiredNetworkType)
+        } finally {
+            AppPreferences(context).setDriveWifiOnly(false)
+        }
+    }
+
+    @Test
     fun `the pill's Stop deletes a held tap's checkpoint (r1 L7)`() = runBlocking {
         faults("tx_call_up=true")
         tapWorker().doWork()

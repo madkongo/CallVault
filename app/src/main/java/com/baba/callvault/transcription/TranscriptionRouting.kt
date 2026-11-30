@@ -114,15 +114,30 @@ object TranscriptionRouting {
      * network: unmetered (Wi-Fi) unless the user allowed mobile data. Charging still follows the
      * setting — the local decode is real CPU on a long call, and the user chose that rule.
      */
-    fun constraints(isCloud: Boolean, allowMobileData: Boolean, requiresCharging: Boolean): RunConstraints =
-        RunConstraints(
-            requiresCharging = requiresCharging,
-            networkType = when {
-                !isCloud -> NetworkType.NOT_REQUIRED
-                allowMobileData -> NetworkType.NOT_ROAMING
-                else -> NetworkType.UNMETERED
-            },
-        )
+    fun constraints(isCloud: Boolean, allowMobileData: Boolean, requiresCharging: Boolean, driveOnly: NetworkType? = null): RunConstraints {
+        val own = when {
+            !isCloud -> NetworkType.NOT_REQUIRED
+            allowMobileData -> NetworkType.NOT_ROAMING
+            else -> NetworkType.UNMETERED
+        }
+        return RunConstraints(requiresCharging = requiresCharging, networkType = if (driveOnly == null) own else stricter(own, driveOnly))
+    }
+
+    /**
+     * The network a tap on a call that is only in Drive waits for (G10 §7.5): unmetered when "Back up to Drive only on
+     * unmetered Wi-Fi" is on (G16-C `driveWifiOnly`, only read here), else any connection.
+     */
+    fun driveNetwork(driveWifiOnly: Boolean): NetworkType = if (driveWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+
+    /** The stricter of two network rules: none, any, not roaming, unmetered. */
+    private fun stricter(a: NetworkType, b: NetworkType): NetworkType = if (strictness(a) >= strictness(b)) a else b
+
+    private fun strictness(type: NetworkType): Int = when (type) {
+        NetworkType.UNMETERED -> 3
+        NetworkType.NOT_ROAMING -> 2
+        NetworkType.CONNECTED -> 1
+        else -> 0
+    }
 
     /**
      * How many times a cloud run that met a passing failure (429, 5xx, no network) is retried with

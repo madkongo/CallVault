@@ -684,6 +684,7 @@ private fun QueueHeader(isRunning: Boolean, onOpenQueue: () -> Unit) {
 internal fun failureCauseLabelOf(entry: TranscriptEntry): Int? = when {
     entry.state != TranscriptState.FAILED -> null
     entry.errorMessage == com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_ONLY -> R.string.transcript_failed_drive_only
+    entry.errorMessage == com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_DOWNLOAD -> R.string.transcript_failed_drive_download
     // W3-G13 §16.5 (general r1 M1): nothing was sent; it waits for the http OK, given at the place the words name.
     entry.errorMessage == com.baba.callvault.transcription.cloud.CloudError.HTTP_OK_NEEDED -> R.string.g13a_http_ok_row
     else -> null

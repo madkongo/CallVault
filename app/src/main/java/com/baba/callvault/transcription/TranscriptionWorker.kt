@@ -362,6 +362,8 @@ class TranscriptionWorker(
         afterCall = inputData.getBoolean(KEY_AFTER_CALL, false),
         requestSeq = inputData.keyValueMap[KEY_REQUEST_SEQ] as? Long,
         requestSeqUnread = inputData.getBoolean(KEY_REQUEST_SEQ_UNREAD, false),
+        // The Drive rule rides the request's tag (G10 §7.5): a held tap must come back with it.
+        driveOnly = TranscriptionTags.parse(tags).driveOnly,
     )
 
     private val isPeriodic: Boolean get() = tags.contains(TranscriptionScheduler.TAG_PERIODIC)

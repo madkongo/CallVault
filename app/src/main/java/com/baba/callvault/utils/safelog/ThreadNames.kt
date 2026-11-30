@@ -152,6 +152,7 @@ internal object ThreadNames {
         "cv-repair-key",
         "cv-repair-open",
         "cv-repair-copy",
+        "cv-drive-copy",
         "cv-repair-mtime",
     )
 

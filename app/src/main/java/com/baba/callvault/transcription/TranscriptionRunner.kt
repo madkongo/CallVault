@@ -11,12 +11,14 @@ package com.baba.callvault.transcription
 import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
+import java.io.File
 import android.os.SystemClock
 import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.TranscriptSidecar
+import com.baba.callvault.data.recordings.DriveTempCopy
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.TranscribeOnlyAudio
@@ -39,6 +41,11 @@ import com.baba.callvault.utils.safelog.templates.LibraryLines
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -138,6 +145,20 @@ class TranscriptionRunner(
         mark(name, TranscriptState.FAILED, modelId, language, RunnerSkipLines.FAILED_DRIVE_ONLY)
     }
 
+    /** The FAILED mark of a tap whose Drive download failed (G10-F2). A test seam, so a failing write can be shown. */
+    @androidx.annotation.VisibleForTesting
+    internal var driveDownloadMark: suspend (String, String, String?) -> Unit = { name, modelId, language ->
+        mark(name, TranscriptState.FAILED, modelId, language, RunnerSkipLines.FAILED_DRIVE_DOWNLOAD)
+    }
+
+    /**
+     * The Drive download of a tap (G10 §7.5): the Drive URI, the file to write, the size Drive reported and "stop now". A test
+     * seam, so a run can be shown without a Drive provider.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var driveFetch: (Uri, File, Long, () -> Boolean) -> DriveTempCopy.Outcome =
+        { driveUri, dest, sizeBytes, stop -> DriveTempCopy.download(context, driveUri, dest, sizeBytes, stop) }
+
     /** The catalog row a run decodes from: no row inside a success, a failure when the catalog cannot be read. A test seam. */
     @androidx.annotation.VisibleForTesting
     internal var catalogRow: suspend (String) -> Result<com.baba.callvault.data.recordings.db.RecordingEntry?> =
@@ -233,6 +254,8 @@ class TranscriptionRunner(
             return runToken(token, isCloud, modelId, modelPath, language, resolvedName, shouldStop, canRetryLater)
         } finally {
             EngineRuns.unregister(token)
+            // The temporary Drive copy of a tap goes on EVERY exit (G10 §7.5): done, failed, stopped, cancelled or thrown.
+            DriveTempCopy.delete(context, token.name, token.id)
         }
     }
     private suspend fun runToken(
@@ -282,8 +305,18 @@ class TranscriptionRunner(
             deferCause = TranscriptionDeferrals.Cause.CATALOG_UNREAD
             return false
         }
-        val uri = row?.localUri?.toUri() ?: run {
-            // Deleted between being queued and being reached, or only in Drive (the runner never downloads). A
+        // G10 §7.5 (F2, #216): a TAP on a call that is only in Drive downloads it, and decodes the temporary copy. An after-call or
+        // sweep run never downloads. A download that cannot be made falls into the skip below, with its own cause.
+        var downloadFailed = false
+        val uri = row?.localUri?.toUri() ?: (
+            when (val copy = driveCopyFor(token, row, shownName, modelId, language, shouldStop)) {
+                is DriveCopy.Ready -> copy.uri
+                DriveCopy.Stopped -> return false
+                DriveCopy.Failed -> { downloadFailed = true; null }
+                DriveCopy.NotAsked -> null
+            }
+        ) ?: run {
+            // Deleted between being queued and being reached, or only in Drive (an unattended run never downloads). A
             // "transcribe again" (#72) gets its finished row back rather than sitting queued.
             // Guarded (r4): a restore whose write fails must not end the run untold; it is then not "kept".
             var restoreFailed = false
@@ -293,13 +326,15 @@ class TranscriptionRunner(
                 false
             }
             val line = if (row == null) LibraryLines.RUN_SKIPPED_GONE else LibraryLines.RUN_SKIPPED_DRIVE_ONLY
-            CallEndLog.record(context, SafeLine.of(line, shownName))
-            // G10-F r2 (G-M3): a tap is the user waiting for words. Only in Drive, it fails visibly with its cause (F2 will download
-            // it instead); an unattended run only skips. A redo keeps its old transcript and says so.
+            // A failed download already told its own line (driveCopyFor).
+            if (!downloadFailed) CallEndLog.record(context, SafeLine.of(line, shownName))
+            // G10-F r2 (G-M3): a tap is the user waiting for words. Only in Drive and not downloadable, it fails visibly with its
+            // cause; an unattended run only skips. A redo keeps its old transcript and says so.
             if (row != null && token.kind == RunKind.TAP) {
                 withContext(NonCancellable) {
                     // Guarded (r3 L4): a failed write still tells the user; the row then keeps what it had.
-                    if (!previousKept && !restoreFailed) runCatchingSuspend { driveOnlyMark(displayName, modelId, language) }.onFailure {
+                    val failureMark = if (downloadFailed) driveDownloadMark else driveOnlyMark
+                    if (!previousKept && !restoreFailed) runCatchingSuspend { failureMark(displayName, modelId, language) }.onFailure {
                         CallEndLog.record(context, SafeLine.of(LibraryLines.RUN_DRIVE_ONLY_FAILURE_NOT_STORED, Arg.cls(it), shownName))
                     }
                     announce(
@@ -592,6 +627,79 @@ class TranscriptionRunner(
         )
     }
 
+    /** What [driveCopyFor] found: a copy to decode, none (the download failed), a stop already settled, or nothing to ask. */
+    private sealed interface DriveCopy {
+        data class Ready(val uri: Uri) : DriveCopy
+        data object Failed : DriveCopy
+        data object Stopped : DriveCopy
+        data object NotAsked : DriveCopy
+    }
+
+    /**
+     * Runs the blocking Drive [fetch] so a stop ends the WAIT, not only the next buffer (r1 M1): the call runs interruptibly on IO,
+     * and a watcher cancels it when the token is interrupted or the worker is told to stop, which interrupts the thread blocked
+     * in the bounded join (it then closes the stream). The caller's own cancellation interrupts it the same way. A fetch
+     * that was cut short this way answers [DriveTempCopy.Outcome.Interrupted].
+     */
+    private suspend fun fetchInterruptibly(
+        token: RunToken,
+        shouldStop: () -> Boolean,
+        fetch: (stop: () -> Boolean) -> DriveTempCopy.Outcome,
+    ): DriveTempCopy.Outcome = kotlinx.coroutines.coroutineScope {
+        val stopped = { token.isInterrupted || shouldStop() }
+        val work = async(Dispatchers.IO) { kotlinx.coroutines.runInterruptible { fetch { stopped() || !isActive } } }
+        val watcher = launch {
+            while (!stopped()) delay(DRIVE_STOP_WATCH_MS)
+            work.cancel()
+        }
+        try {
+            work.await()
+        } catch (e: CancellationException) {
+            // Our own watcher cut the wait short (the scope is still active): a stop. A cancelled caller keeps unwinding.
+            if (!isActive) throw e
+            DriveTempCopy.Outcome.Interrupted
+        } finally {
+            watcher.cancel()
+        }
+    }
+
+    /**
+     * The download of a tap on a call that is only in Drive (G10 §7.5, F2). [DriveCopy.NotAsked] for every other run and row.
+     * The copy is [DriveTempCopy.fileFor] (token id), removed by [runOne]'s `finally`. A stop while copying is settled here, as
+     * the decode's own stop would be, and a cancelled worker still unwinds.
+     */
+    private suspend fun driveCopyFor(
+        token: RunToken,
+        row: com.baba.callvault.data.recordings.db.RecordingEntry?,
+        shownName: Arg,
+        modelId: String,
+        language: String?,
+        shouldStop: () -> Boolean,
+    ): DriveCopy {
+        val driveUri = row?.driveUri
+        if (row == null || row.localUri != null || driveUri == null || token.kind != RunKind.TAP) return DriveCopy.NotAsked
+        val dest = DriveTempCopy.fileFor(context, token.name, token.id)
+        val outcome = fetchInterruptibly(token, shouldStop) { stop ->
+            driveFetch(driveUri.toUri(), dest, row.driveSizeBytes ?: 0L, stop)
+        }
+        return when (outcome) {
+            is DriveTempCopy.Outcome.Ready -> {
+                CallEndLog.record(context, SafeLine.of(LibraryLines.RUN_DRIVE_COPY_FETCHED, Arg.bytes(outcome.bytes), shownName))
+                DriveCopy.Ready(Uri.fromFile(outcome.file))
+            }
+            is DriveTempCopy.Outcome.NotReady -> {
+                CallEndLog.record(context, SafeLine.of(LibraryLines.RUN_DRIVE_COPY_NOT_READY, Arg.code(outcome.failure), shownName))
+                DriveCopy.Failed
+            }
+            DriveTempCopy.Outcome.Interrupted -> {
+                if (!token.isInterrupted) token.interrupt(Interrupt.SystemStop(if (shouldStop()) "worker stopped" else "cancelled"))
+                token.interrupt?.let { endInterrupted(token, it, modelId, language) }
+                kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.ensureActive()
+                DriveCopy.Stopped
+            }
+        }
+    }
+
     /**
      * The interrupt rows of G10 §2.5. A yielded or system-stopped run is never FAILED or DONE, whatever a fallback swallowed
      * or the engine returned; only a Stop button and a delete are terminal.
@@ -818,6 +926,9 @@ class TranscriptionRunner(
         /** How long a WorkManager answer is waited for: past it the answer is UNREAD, which keeps rows. */
         const val WORK_QUERY_SECONDS = 5L
 
+        /** How often a Drive download looks for a stop while it waits on the provider. */
+        const val DRIVE_STOP_WATCH_MS = 250L
+
         /** How much of the recording's start is read to find its loudest sample: bounded, so a long call costs the same. */
         const val PEAK_PROBE_MS = 60_000L
 
@@ -831,7 +942,7 @@ class TranscriptionRunner(
 
 /** The runner's always-on lines for a recording it has nothing on the phone to decode for (G10 §7.5 "Now", #216). */
 internal object RunnerSkipLines {
-    /** The catalog has the recording, but only in Drive: the runner never downloads (F2 adds a confirmed tap download). */
+    /** The catalog has the recording, but only in Drive: an unattended run never downloads (only a confirmed tap does, G10-F2). */
     const val DRIVE_ONLY = "skipped: no device copy (Drive only)"
 
     /** The catalog has no row for it: deleted between being queued and being reached. */
@@ -842,4 +953,7 @@ internal object RunnerSkipLines {
 
     /** The stored cause (`errorMessage`) of a tap that found the recording only in Drive: the row says "Only in Drive" (G10-F r2). */
     const val FAILED_DRIVE_ONLY = "cv:drive_only"
+
+    /** The stored cause of a tap whose Drive download failed (G10-F2): the row says "Could not download the call from Drive". */
+    const val FAILED_DRIVE_DOWNLOAD = "cv:drive_download"
 }

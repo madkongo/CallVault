@@ -112,6 +112,15 @@ class TranscriptionParkingTest {
     }
 
     @Test
+    fun `a parked Drive-only tap is remembered as Drive-only (G10-F2 r1)`() {
+        val parked = TranscriptionParking.Parked(call, "he", userRequested = true, service = null, afterCall = false, driveOnly = true)
+        TranscriptionParking.park(context, parked)
+
+        assertEquals(listOf(parked), TranscriptionParking.all(context))
+        assertTrue(TranscriptionParking.all(context).single().driveOnly)
+    }
+
+    @Test
     fun `a deferred run is parked as work that waits for an unmetered network, not retried on back-off`() {
         val result = runDeferredWorker(namedInput)
 

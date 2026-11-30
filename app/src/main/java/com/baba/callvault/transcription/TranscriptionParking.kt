@@ -51,6 +51,8 @@ internal object TranscriptionParking {
         val toldAtMs: Long? = null,
         /** The key it was read under, when read from the file (an older after-call record is under `n:`); null = derived. */
         val storageKey: String? = null,
+        /** The call is only in Drive (G10 §7.5): the rebuilt request keeps the Drive network rule and its run downloads the call. */
+        val driveOnly: Boolean = false,
     ) {
         /**
          * One run per recording and kind, whatever its language or engine: asking again for the same call replaces it. A
@@ -83,6 +85,7 @@ internal object TranscriptionParking {
             .put("holdReason", parked.holdReason.name)
             .put("heldAtMs", parked.heldAtMs ?: JSONObject.NULL)
             .put("toldAtMs", parked.toldAtMs ?: JSONObject.NULL)
+            .put("driveOnly", parked.driveOnly)
         // Committed: a parked run that a process kill forgets is a run nobody ever starts. Callers are on a worker or IO thread.
         prefs(context).edit().putString(parked.key, json.toString()).commit()
     }
@@ -119,6 +122,8 @@ internal object TranscriptionParking {
                 toldAtMs = if (json.has("toldAtMs") && !json.isNull("toldAtMs")) json.getLong("toldAtMs") else null,
                 // Only when it differs from the derived key (an older after-call record under `n:`).
                 storageKey = key.takeIf { it != keyOf(name, afterCall) },
+                // A record from an older build has none: not Drive-only (it could not be held as one).
+                driveOnly = json.optBoolean("driveOnly", false) && name != null,
             )
         }.onFailure { AppLogger.w(TAG, "Dropped an unreadable parked run ($key): ${it.message}") }.getOrNull()
     }

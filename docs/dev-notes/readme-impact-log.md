@@ -757,3 +757,5 @@ README.md was not edited.
 - A Drive copy the user deletes in Drive is not uploaded again once two checks a day apart find it gone; a notice says so and "Upload again" sits under Save and sync.
 - "Back up to Drive only on unmetered Wi-Fi" (default off).
 - Drive-only: a device copy already in Drive is removed only after two equal sightings a day apart and a whole-file proof.
+
+- G10-F2 (rf/g10-f2, #216) 🧪 VERIFYING: a Transcribe tap on a call that is only in Drive asks first ("This call is only in Drive. Transcribing downloads it (X MB) for this run and removes the download afterwards.", plus "It is then sent to <service>." with a cloud engine), downloads it to a temporary copy, transcribes the copy and removes it. After-call and nightly runs never download. The tap waits for the Drive network rule (unmetered with "Back up to Drive only on unmetered Wi-Fi", else any connection). README transcription section: say a Drive-only call can be transcribed on request.
