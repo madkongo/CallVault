@@ -292,13 +292,8 @@ object MergeService {
         val dir = File(context.cacheDir, "merge-temp").apply { mkdirs() }
         // Unique per attempt so two merges of the same call cannot collide on the cache file.
         val temp = File(dir, "${System.nanoTime()}-$displayName")
-        context.contentResolver.openInputStream(driveUri)?.use { input ->
-            temp.outputStream().use { output -> input.copyTo(output) }
-        } ?: return null
-        if (temp.length() <= 0L) {
-            temp.delete()
-            return null
-        }
+        // The copy itself lives in DriveTempCopy since G10-F2 (the transcription tap uses it too); the merge keeps its own folder.
+        if (!com.baba.callvault.data.recordings.DriveTempCopy.fetch(context, driveUri, temp)) return null
         temp
     }.getOrElse { e ->
         AppLogger.w(TAG, "Could not download '$displayName' from Drive for merge: ${e.message}")
