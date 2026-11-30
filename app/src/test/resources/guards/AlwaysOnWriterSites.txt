@@ -15,3 +15,4 @@ utils/SetupJournal.kt 1 # the setup journal: appends its own filtered lines (SJ1
 integrations/adb/SwitchLog.kt 1 # posts the ordinary-log copy of a typed line to the writer, so it is built there (BabApps #484, F0b r2)
 system/diagnostics/CallEndLog.kt 1 # posts the ordinary-log copy of a typed line to the writer, so it is built there (BabApps #484, F0b r2)
 media/journal/JournalFiles.kt 1 # the call journal: opens its binary frame file for append (ParcelFileDescriptor.MODE_APPEND) for the recorder to write; not log text (seen since the F0c MODE_APPEND carry)
+services/recording/ErrorNoticeRuns.kt 1 # commits the folded notices' saved run on the cv-state queue (W3-G12 §4.1): a durable state write (one prefs commit), not log text

@@ -10,6 +10,8 @@ import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.LibraryTextDeleter
 import com.baba.callvault.services.recording.RecordingNotificationHelper
+import com.baba.callvault.testing.IsolatedDbRule
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -28,6 +30,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TextFileKeptNoticeTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val manager get() = app.getSystemService(NotificationManager::class.java)

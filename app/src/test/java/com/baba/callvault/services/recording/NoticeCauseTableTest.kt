@@ -32,10 +32,10 @@ class NoticeCauseTableTest {
 
     @Test
     fun `the table maps each resource to one cause, and the word OTHER is only for the unknown`() {
-        val real = NoticeCause.entries.filter { it != NoticeCause.OTHER }
+        val real = NoticeCause.entries.filter { it != NoticeCause.NOT_IN_TABLE }
         assertEquals("one cause per text", real.size, real.map { it.res }.toSet().size)
         real.forEach { assertEquals(it, NoticeCause.of(it.res)) }
-        assertEquals(NoticeSeverity.NOT_RECORDED, NoticeCause.OTHER.severity)
+        assertEquals(NoticeSeverity.NOT_RECORDED, NoticeCause.NOT_IN_TABLE.severity)
         assertEquals(null, NoticeCause.of(R.string.recording_error_title))
     }
 
