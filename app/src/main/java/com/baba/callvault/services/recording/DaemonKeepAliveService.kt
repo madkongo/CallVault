@@ -295,6 +295,8 @@ class DaemonKeepAliveService : Service() {
     private val micPrivacyWork = Runnable {
         micPrivacyRequested.set(false)
         try {
+            // #396: the no-call look for a stray capture rides this same worker (throttled inside; it only says what it found).
+            runCatching { MicOpAutoHeal.checkIdle(applicationContext) }
             // Idle only: a fresh enough reading is reused, and nothing is forked while a call runs (the call reads it itself).
             if (!MicPrivacy.isStale(MIC_IDLE_MAX_AGE_MS)) return@Runnable
             if (com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(applicationContext)) return@Runnable

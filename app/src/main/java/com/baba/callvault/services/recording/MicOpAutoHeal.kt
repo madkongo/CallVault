@@ -96,6 +96,7 @@ object MicOpAutoHeal {
         backoffRestored = false
         lastHealAtMs = null
         pending.clear()
+        IdleStrayCheck.resetForTest()
     }
 
     /** One check at a time: a carrier and a VoIP recording ending together need one look, not two. */
@@ -117,6 +118,43 @@ object MicOpAutoHeal {
         val what = pending.take(SystemClock.elapsedRealtime()) ?: return
         AppLogger.i(TAG, "re-checking the microphone after $what: $trigger")
         schedule(context.applicationContext, what, if (trigger == MicOpHealPolicy.Trigger.SCREEN_ON) 1_000L else RECHECK_SETTLE_MS)
+    }
+
+    /**
+     * The no-call look for a stray (BabApps #396): on the keep-alive idle tick, never during a call, at most once per
+     * [IdleStrayCheck.MIN_GAP_MS]. It only SAYS what it found, in one always-on line naming the holder; it releases, heals and restarts nothing
+     * (the heal policy is unchanged). Runs on the caller's worker thread, never the main looper; an unreadable answer says nothing.
+     */
+    internal fun checkIdle(context: Context) {
+        if (callOrRecordingActive(context) || scheduled.get()) return
+        if (!IdleStrayCheck.claimRead(SystemClock.elapsedRealtime())) return
+        val held = recorderMicOps()
+        val captures = readHeldCaptures()
+        val proxyHeld = HandoffReceiver.holdsCapture()
+        // Asked again after the reads: a call that began meanwhile makes this look stale, so it says nothing.
+        val verdict = IdleStrayCheck.decide(
+            callOrRecordingActive = callOrRecordingActive(context), healCheckScheduled = scheduled.get(),
+            opsHeld = held?.size, captures = captures, appProxyHeld = proxyHeld,
+        )
+        val holders = held.orEmpty().map { Arg.pkg(it.pack) }
+        val since = if (held.isNullOrEmpty()) empty() else line(M.CK_SINCE, MicHealText.sinceList(held.map { it.startedAt }))
+        val finding: SafeLine? = when (verdict) {
+            IdleStrayCheck.Verdict.OP_WITHOUT_OUR_CAPTURE ->
+                SafeLine.of(M.ID_OP_ALONE, Arg.count(held!!.size), Arg.list(holders, com.baba.callvault.utils.safelog.ListSep.COMMA), since)
+            IdleStrayCheck.Verdict.CAPTURE_WITHOUT_OP ->
+                SafeLine.of(M.ID_CAPTURE_ALONE, Arg.line(captures!!.line()), Arg.flag(proxyHeld))
+            IdleStrayCheck.Verdict.OP_AND_CAPTURE ->
+                SafeLine.of(M.ID_BOTH, Arg.count(held!!.size), since, Arg.line(captures!!.line()), Arg.flag(proxyHeld))
+            else -> null
+        }
+        // The same finding is said once; a clean look forgets it, so the same stray appearing again is said again. An unknown or not-idle look changes nothing.
+        val key = when (verdict) {
+            IdleStrayCheck.Verdict.CLEAN -> null
+            IdleStrayCheck.Verdict.OP_WITHOUT_OUR_CAPTURE, IdleStrayCheck.Verdict.CAPTURE_WITHOUT_OP, IdleStrayCheck.Verdict.OP_AND_CAPTURE ->
+                verdict.name + ":" + held.orEmpty().joinToString(",") { it.pack + "@" + it.startedAt } + ":" + (captures?.encode() ?: "")
+            else -> return
+        }
+        if (IdleStrayCheck.shouldLog(key) && finding != null) record(context, finding)
     }
 
     /** Looks for a stuck indicator shortly after [what] ended, on a background thread. */
