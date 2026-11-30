@@ -288,6 +288,8 @@ object RecorderServerLauncher {
             // still reports isConnected but its openStream throws "Stream closed". This also re-enables
             // Wireless debugging if the WD policy had turned it off (needed to relaunch the daemon).
             LaunchProgress.stamp(ProgressStep.CONNECT_STARTED, n)
+            // #212 (G06-C): attempt 0 on a connection this call did not make is probed below, before the launch command.
+            val reused = attempt == 0 && AdbShell.hasLiveConnection(context)
             var connected = if (attempt == 0) AdbShell.ensureConnected(context)
             else AdbShell.forceReconnect(context)
             LaunchProgress.stamp(ProgressStep.CONNECT_DONE, n)
@@ -342,9 +344,27 @@ object RecorderServerLauncher {
             // on screen transitions), so the launch command would land on a dead shell and we'd wait out
             // the whole poll for a binder that never arrives. Confirm the shell actually round-trips FIRST
             // — the daemon boots instantly once the command lands, so this turns a ~40s stall into seconds.
-            if (!AdbShell.waitForShellReady(context, SHELL_READY_TIMEOUT_MS)) {
-                SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_SHELL_NOT_READY, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
-                return@repeat
+            // #212: a reused connection may be half dead ("Stream closed"). One 1.5 s probe answers it, and a dead one is
+            // reconnected in THIS attempt instead of after the whole shell wait. A fresh connection is not probed.
+            val next = ReusedConnectionProbe.next(
+                reused = reused && connected,
+                probe = { capMs -> AdbShell.probeShell(context, capMs) },
+                reconnect = { AdbShell.forceReconnect(context) },
+                stopped = BringUpDeadline.current(),
+                onDead = { SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_REUSED_DEAD, Arg.seq(n))) },
+            )
+            when (next) {
+                ReusedConnectionProbe.Next.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_BEFORE, Arg.seq(n)))
+                ReusedConnectionProbe.Next.NOT_CONNECTED -> {
+                    SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_NOT_CONNECTED, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+                    return@repeat
+                }
+                ReusedConnectionProbe.Next.SHELL_READY -> Unit
+                ReusedConnectionProbe.Next.WAIT_FOR_SHELL ->
+                    if (!AdbShell.waitForShellReady(context, SHELL_READY_TIMEOUT_MS)) {
+                        SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_SHELL_NOT_READY, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
+                        return@repeat
+                    }
             }
             LaunchProgress.stamp(ProgressStep.SHELL_READY, n)
 

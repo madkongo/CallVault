@@ -67,6 +67,14 @@ object ShellGrantGate {
     }
 
     /**
+     * Whether to leave the `pm grant` alone this time (G06-C, N2-062): only when the phone's OWN property says the shell is
+     * BLOCKED. A remembered failed attempt does not count (it may predate the user flipping the switch), and an absent
+     * or unreadable property never skips, so every other phone grants inline exactly as before. The grant on a blocked
+     * phone costs a shell round trip (up to 4 s) per connect that can only fail.
+     */
+    fun skipsGrant(oemPropertyValue: String?): Boolean = fromOemProperty(oemPropertyValue) == ShellGrantState.BLOCKED
+
+    /**
      * Reads the outcome of an actual `pm grant`, which works on any phone.
      *
      * [permissionHeldAfter] is the only proof of success: Xiaomi has been reported to print nothing and grant

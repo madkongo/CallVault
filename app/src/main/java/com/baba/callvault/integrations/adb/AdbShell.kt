@@ -44,7 +44,6 @@ object AdbShell {
      * did. Never `synchronized` on it (HeavyLockMonitorGuardTest).
      */
     val heavyAdbLock = HeavyAdbLock()
-    private const val CONNECT_SETTLE_MS = 2500L
     /** Reduced from 25 s so the recording path fails fast instead of hanging while falsely appearing to record. */
     private const val MDNS_TIMEOUT_MS = 12_000L
     /**
@@ -246,9 +245,18 @@ object AdbShell {
         return true
     }
 
+    /** The pause after a new connection: [ConnectSettle.DEFAULT_MS], or a debug fault's value (D1). Said when it is not the default. */
+    private fun settleMs(): Long {
+        val ms = ConnectSettle.ms(com.baba.callvault.server.DebugFaults.current())
+        if (ms != ConnectSettle.DEFAULT_MS) {
+            SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CONNECT_SETTLE_DEBUG, Arg.ms(ms), Arg.ms(ConnectSettle.DEFAULT_MS)))
+        }
+        return ms
+    }
+
     /** What every new connection does before it is handed out: settle, and record that the key is accepted. */
     private fun onConnected(context: Context) {
-        Thread.sleep(CONNECT_SETTLE_MS)
+        Thread.sleep(settleMs())
         PairingLoss.recordConnected(context)
         AppPreferences(context).setAdbPaired(true)
         grantSecureSettingsIfNeeded(context)
@@ -1012,7 +1020,7 @@ object AdbShell {
         }
         if (!ok) return settleConnectRefusal(context, pairingRequired, recorderConnected = RecorderConnection.isConnected)
         ConnectPortFinder.recordSuccess(context, port)
-        Thread.sleep(CONNECT_SETTLE_MS)
+        Thread.sleep(settleMs())
         PairingLoss.recordConnected(context)
         AppPreferences(context).setAdbPaired(true)
         grantSecureSettingsIfNeeded(context)
@@ -1078,7 +1086,7 @@ object AdbShell {
                 }
                 host != null
             },
-            settle = { Thread.sleep(CONNECT_SETTLE_MS) },
+            settle = { Thread.sleep(settleMs()) },
             finish = {
                 PairingLoss.recordConnected(context)
                 AppPreferences(context).setAdbPaired(true)
@@ -1120,7 +1128,7 @@ object AdbShell {
      * no timeout. If that read is inside [com.baba.callvault.server.RecorderServerLauncher.ensureServerRunning]
      * the blocked thread also holds [heavyAdbLock], so every later ADB operation queues behind it.
      * Closing the connection from another thread is what lets the blocked one unwind and release the
-     * lock — the same technique `probeShellOnce` uses on its own hung read.
+     * lock — the same technique `probeShell` uses on its own hung read.
      *
      * **Deliberately does NOT take [connectLock], and this is the whole point.** The thread we are trying to
      * rescue is typically blocked *inside* [ensureConnected], which holds that lock — so a locked rescue
@@ -1173,7 +1181,7 @@ object AdbShell {
         var probes = 0
         while (System.currentTimeMillis() < deadline) {
             probes++
-            if (probeShellOnce(context)) {
+            if (probeShell(context, SHELL_PROBE_CAP_MS)) {
                 if (probes > 1) SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.LOOPBACK_SHELL_READY, Arg.count(probes)))
                 return true
             }
@@ -1183,13 +1191,16 @@ object AdbShell {
         return false
     }
 
+    /** True when the library still holds a live connection. The launcher asks this BEFORE connecting, to know a reused one (#212). */
+    fun hasLiveConnection(context: Context): Boolean = AdbConnectionManager.getInstance(context).isConnected
+
     /**
-     * One shell round-trip, HARD-CAPPED at [SHELL_PROBE_CAP_MS]. Runs the exec on a throwaway daemon
-     * thread and joins with a timeout: if adbd is mid-restart the connection can half-open so the read
-     * never sees EOF — we then close the stream (unblocking the read) and report "not ready" instead of
-     * hanging the caller. This is the fix for the stall the un-bounded version caused on unplug.
+     * One shell round-trip, HARD-CAPPED at [capMs] (the launcher's probe of a reused connection, #212). Runs the exec on a throwaway
+     * daemon thread and joins with a timeout: if adbd is mid-restart the connection can half-open so the read never sees EOF, so we
+     * close the stream (unblocking the read) and report "not ready" instead of hanging the caller. This is the fix for the stall the
+     * un-bounded version caused on unplug.
      */
-    private fun probeShellOnce(context: Context): Boolean {
+    fun probeShell(context: Context, capMs: Long): Boolean {
         val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val t = Thread {
@@ -1204,7 +1215,7 @@ object AdbShell {
             }
         }.apply { isDaemon = true; name = "cv-shell-probe" }
         t.start()
-        t.join(SHELL_PROBE_CAP_MS)
+        t.join(capMs)
         if (t.isAlive) {
             runCatching { streamRef.get()?.close() } // unblock the hung read so the abandoned thread dies
             // No stream yet if it is still inside the open: interrupting is what gets it out of libadb's wait.
@@ -1281,7 +1292,7 @@ object AdbShell {
      * behind the parked thread. See `2026-07-30-keepalive-rewarm-latch-wedge.md`.
      *
      * The work runs on a throwaway daemon thread and is abandoned on timeout — the same technique
-     * [probeShellOnce] uses. Abandoning is safe *because it is a separate thread*: it never took
+     * [probeShell] uses. Abandoning is safe *because it is a separate thread*: it never took
      * [connectLock], so the caller returning false releases both locks and the next attempt gets a
      * clean run. We also drop the connection so the stranded thread can unwind if it is able to.
      */
@@ -2435,6 +2446,12 @@ object AdbShell {
         }
     }
 
+    /** The once-per-process line of the grant skip (N2-062). */
+    private val grantSkipSaid = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Test hook: a test JVM runs many "processes", each says the skip once. */
+    internal fun forgetGrantSkipForTest() { grantSkipSaid.set(false) }
+
     /** How long the `pm grant` read may take; the grant is best-effort and runs inside the connect lock (C103). */
     private const val GRANT_READ_CAP_MS = 4_000L
 
@@ -2467,8 +2484,18 @@ object AdbShell {
      * While connected, grant ourselves WRITE_SECURE_SETTINGS via our own ADB shell so we can
      * re-enable Wireless debugging on future boots. Idempotent; no-op once already granted.
      */
-    private fun grantSecureSettingsIfNeeded(context: Context) {
+    internal fun grantSecureSettingsIfNeeded(context: Context) {
         if (hasWriteSecureSettings(context)) return
+        // N2-062 (G06-C): a phone whose OWN property says the shell is blocked can only refuse; skip the round trip (up to 4 s
+        // inside the connect lock on every connect). Only the property decides: every other phone grants inline as before.
+        val oemProperty = if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.GRANT_BLOCKED)) "true"
+        else getSystemProperty(ShellGrantGate.OPPO_PROPERTY)
+        if (ShellGrantGate.skipsGrant(oemProperty)) {
+            if (grantSkipSaid.compareAndSet(false, true)) {
+                SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANT_SKIPPED_BLOCKED, Arg.code(oemGate(context))))
+            }
+            return
+        }
         // READ the command's output, don't just drain it: several OEMs refuse a grant from the shell, and the
         // refusal arrives as a SecurityException on this stream. Without it, a user whose phone blocks the
         // grant saw "setup done" and a recorder that never worked, with nothing anywhere naming the cause.
