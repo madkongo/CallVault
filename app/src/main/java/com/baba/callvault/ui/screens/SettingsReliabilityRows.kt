@@ -152,6 +152,8 @@ internal fun WirelessDebuggingEnforceToggle() {
  * Joins are noticed by the recorder, armed by [WifiJoinWatch], with no app service or notification. See
  * [com.baba.callvault.integrations.adb.NetworkApprovalPolicy].
  */
+private const val WIFI_APPROVE_ID = "wd_auto_approve_network"
+
 @Composable
 internal fun WifiNetworkAutoApproveToggle() {
     val context = LocalContext.current
@@ -159,11 +161,15 @@ internal fun WifiNetworkAutoApproveToggle() {
     var on by remember { mutableStateOf(prefs.isWifiNetworkAutoApproveEnabled()) }
     val supported = capabilityAvailable(ModeCapability.WIFI_NETWORK_APPROVAL)
     val shizukuMode = currentPrivilegedMode().needsShizuku
+    // N2-077: 2.5.1 switched this off on a move to Shizuku and left a mark; say so, never switch it on for the user.
+    var marked by rememberSaveable { mutableStateOf(prefs.isModeMarked(WIFI_APPROVE_ID)) }
+    val showMarkHint = supported && WifiApproveMarkHint.shows(switchOn = on, marked = marked, shizukuMode = shizukuMode)
     SettingsToggleRow(
         icon = Icons.Filled.Wifi,
         label = stringResource(R.string.settings_wd_auto_approve_label),
         description = unavailableReason(ModeCapability.WIFI_NETWORK_APPROVAL)
-            ?: stringResource(
+            ?: if (showMarkHint) stringResource(R.string.g09_wd_auto_approve_marked)
+            else stringResource(
                 if (shizukuMode) R.string.settings_wd_auto_approve_description_shizuku
                 else R.string.settings_wd_auto_approve_description,
             ),
@@ -171,6 +177,9 @@ internal fun WifiNetworkAutoApproveToggle() {
         enabled = supported,
         onCheckedChange = { turnOn ->
             prefs.setWifiNetworkAutoApproveEnabled(turnOn)
+            // The user has decided: no later restore may undo it, and the hint goes.
+            prefs.forgetModeMark(WIFI_APPROVE_ID)
+            marked = false
             on = turnOn
             // Shizuku mode: the recorder watches Wi-Fi joins itself; no app service and no new notification.
             runCatching { WifiJoinWatch.sync(context.applicationContext) }
