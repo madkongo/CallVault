@@ -10,6 +10,8 @@ package com.baba.callvault.system.settings
 import android.content.Context
 import android.content.SharedPreferences
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.DeletingSettings
+import com.baba.callvault.data.settings.SettingsImportPlan
 import com.baba.callvault.ui.viewmodels.SettingsReconcile
 import com.baba.callvault.utils.AppLogger
 import java.io.File
@@ -31,9 +33,10 @@ import java.util.concurrent.TimeUnit
  * found. Use them?". While an offer is open the snapshot is never rewritten, or the empty settings of the new phone would
  * replace it before the user answered.
  *
- * Using it applies everything EXCEPT the settings that delete recordings ([DELETING_KEYS]): a clean-up armed on a phone the
- * user has not set up yet would run silently on whatever folder they pick later. They are asked for in Settings, where
- * the import path is the one that confirms such settings.
+ * Using it (stage 1) applies everything EXCEPT the settings the old phone makes STRICTER about deleting ([DeletingSettings]): a
+ * clean-up armed on a phone the user has not set up yet would run silently on whatever folder they pick later. When there are
+ * such settings the offer stays open as stage 2 (G09-A, design §2.7), and Home asks about exactly those, in the same words
+ * as the Settings import dialog: "Use my old phone's" or "Keep this phone's". Nothing is dropped without being asked.
  */
 object TransferSnapshot {
 
@@ -42,14 +45,27 @@ object TransferSnapshot {
     private const val FILE = "settings.json"
     private const val STATE_FILE = "cv_transfer_snapshot"
     private const val KEY_PENDING = "offer_pending"
+    private const val KEY_STAGE = "offer_stage"
+    private const val KEY_STAGE_SINCE = "offer_stage_since"
+    private const val KEY_NOTICE = "offer_notice"
+    private const val STAGE_DELETING = "deleting"
+
+    /** A stage 2 nobody answered for this long is closed, keeping this phone's values (r3 L3). */
+    const val STAGE_EXPIRY_MS = 14L * 24 * 60 * 60 * 1000
+
+    /** What the card shows. */
+    sealed interface Card {
+        data object Hidden : Card
+        data object Offer : Card
+        /** Stage 2: the old phone's deleting settings that are stricter than this phone's. */
+        data class Deleting(val lines: List<DeletingSettings.Line>) : Card
+        /** One notice, shown until the user taps OK: the clean-up settings were not used. */
+        data class Notice(val unreadable: Boolean) : Card
+    }
     private const val DEBOUNCE_MS = 2_000L
 
-    /** Settings that make the app delete or drop recordings on its own; never applied by the snapshot card. */
-    val DELETING_KEYS: Set<String> = setOf(
-        "retention_linked", "retention_local_days", "retention_drive_days", "storage_cap_bytes",
-        // Not deleting by age, but a call that is silently never kept: a short minimum drops calls, and the after-call mode can discard them.
-        "min_duration_seconds", "after_call_mode",
-    )
+    /** Settings that make the app delete or drop recordings on its own; asked about, never applied silently, by the card. */
+    val DELETING_KEYS: Set<String> = DeletingSettings.KEYS
 
     private const val WORK_NAME = "cv_transfer_snapshot"
     @Volatile private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -104,29 +120,108 @@ object TransferSnapshot {
         }.onFailure { AppLogger.w(TAG, "Could not queue the settings snapshot: ${it.javaClass.simpleName}") }
     }
 
-    /** The user said yes: applies the snapshot's settings except [DELETING_KEYS]. Returns how many were applied, or -1. */
-    fun use(context: Context): Int {
+    /** The snapshot's text, or null when it cannot be read. Call it off the main thread. */
+    fun readSnapshot(context: Context): String? = runCatching { file(context.applicationContext).readText() }.getOrNull()
+
+    /**
+     * The user said yes (stage 1): applies everything the old phone's file holds except the settings it makes stricter about
+     * deleting. When there are such settings the offer stays open as stage 2; otherwise it closes. Returns how many settings
+     * were applied, or -1 when the snapshot cannot be read. Call it on the thread the rows write on (`Main.immediate`).
+     */
+    fun use(context: Context, json: String? = readSnapshot(context)): Int {
         val app = context.applicationContext
-        val json = runCatching { file(app).readText() }.getOrNull() ?: return -1
-        val filtered = runCatching {
-            val root = org.json.JSONObject(json)
-            val settings = root.optJSONObject("settings") ?: return@runCatching null
-            DELETING_KEYS.forEach { settings.remove(it) }
-            root.toString()
-        }.getOrNull() ?: return -1
+        if (json == null) return -1
         val prefs = AppPreferences(app)
-        val voipBefore = prefs.isVoipRecordingEnabled()
-        val applied = prefs.importFromJson(filtered)
-        state(app).edit().putBoolean(KEY_PENDING, false).commit()
-        if (applied > 0) SettingsReconcile.afterImport(voipBefore, SettingsReconcile.effectsFor(app))
+        val plan = SettingsImportPlan.build(json, prefs.currentSettings())
+        if (plan.parseFailed) return -1
+        val before = SettingsReconcile.ImportBefore.read(prefs)
+        val outcome = SettingsImportPlan.applyPinned(prefs, plan, plan.strictKeys)
+        val applied = (outcome as? SettingsImportPlan.Outcome.Applied)?.count ?: return -1
+        if (plan.deleting.isNotEmpty()) {
+            state(app).edit().putString(KEY_STAGE, STAGE_DELETING).putLong(KEY_STAGE_SINCE, System.currentTimeMillis()).commit()
+        } else {
+            closeOffer(app)
+        }
+        if (applied > 0) SettingsReconcile.afterImport(before, SettingsReconcile.effectsFor(app))
         return applied
     }
 
-    /** The user said no: the offer closes for good and the snapshot starts following the new phone's settings. */
-    fun dismiss(context: Context) {
-        state(context).edit().putBoolean(KEY_PENDING, false).commit()
-        schedule(context.applicationContext)
+    /** What Home shows now. Closes a stage 2 that waited past [STAGE_EXPIRY_MS], and a stage 2 that can no longer be read. */
+    fun card(context: Context, nowMs: Long = System.currentTimeMillis()): Card {
+        val app = context.applicationContext
+        val st = state(app)
+        if (st.getBoolean(KEY_NOTICE, false)) return Card.Notice(unreadable = st.getBoolean(KEY_NOTICE_UNREADABLE, false))
+        if (!isOfferPending(app)) return Card.Hidden
+        if (st.getString(KEY_STAGE, null) != STAGE_DELETING) return Card.Offer
+        val since = st.getLong(KEY_STAGE_SINCE, 0L)
+        // A clock moved back gives a negative age and never expires early; one moved forward can only close it early,
+        // which keeps this phone's values.
+        if (since > 0L && nowMs - since >= STAGE_EXPIRY_MS) {
+            closeWithNotice(app, unreadable = false)
+            return Card.Notice(unreadable = false)
+        }
+        val json = readSnapshot(app)
+        val plan = json?.let { SettingsImportPlan.build(it, AppPreferences(app).currentSettings()) }
+        if (plan == null || plan.parseFailed) {
+            closeWithNotice(app, unreadable = true)
+            return Card.Notice(unreadable = true)
+        }
+        if (plan.deleting.isEmpty()) {
+            closeOffer(app)
+            return Card.Hidden
+        }
+        return Card.Deleting(plan.deleting)
     }
+
+    /**
+     * Stage 2, "Use my old phone's": writes only the deleting settings the dialog named, so settings the user changed since
+     * stage 1 are never overwritten. The tap on this button is the confirmation. Call it on `Main.immediate`.
+     * Returns whether the answer was applied; false means the lines differ from what [shown] named (a setting moved since the card was built), nothing was written, and the card re-derives its lines.
+     */
+    fun useDeleting(context: Context, shown: List<DeletingSettings.Line>, json: String? = readSnapshot(context)): Boolean {
+        val app = context.applicationContext
+        if (json == null) return false
+        val prefs = AppPreferences(app)
+        val plan = SettingsImportPlan.build(json, prefs.currentSettings())
+        if (plan.parseFailed || plan.deleting != shown) return false
+        val before = SettingsReconcile.ImportBefore.read(prefs)
+        // Only the keys behind the stricter lines, plus the link that goes with the periods.
+        val allowed = plan.strictKeys.let { strict ->
+            if (DeletingSettings.RETENTION_LOCAL in strict || DeletingSettings.RETENTION_DRIVE in strict) strict + DeletingSettings.RETENTION_LINKED else strict
+        }
+        val outcome = SettingsImportPlan.applyPinned(prefs, plan, plan.accepted.keys - allowed)
+        if (outcome == SettingsImportPlan.Outcome.Changed) return false
+        if (outcome is SettingsImportPlan.Outcome.Applied) {
+            closeOffer(app)
+            if (outcome.count > 0) SettingsReconcile.afterImport(before, SettingsReconcile.effectsFor(app))
+            return true
+        }
+        return false
+    }
+
+    /** Stage 2, "Keep this phone's": nothing is written; the offer closes and snapshot writes resume. */
+    fun keepThisPhone(context: Context) = closeOffer(context.applicationContext)
+
+    /** The user tapped OK on a notice. */
+    fun noticeSeen(context: Context) {
+        state(context.applicationContext).edit().remove(KEY_NOTICE).remove(KEY_NOTICE_UNREADABLE).commit()
+    }
+
+    private const val KEY_NOTICE_UNREADABLE = "offer_notice_unreadable"
+
+    private fun closeOffer(app: Context) {
+        state(app).edit().putBoolean(KEY_PENDING, false).remove(KEY_STAGE).remove(KEY_STAGE_SINCE).commit()
+        schedule(app)
+    }
+
+    private fun closeWithNotice(app: Context, unreadable: Boolean) {
+        state(app).edit().putBoolean(KEY_PENDING, false).remove(KEY_STAGE).remove(KEY_STAGE_SINCE)
+            .putBoolean(KEY_NOTICE, true).putBoolean(KEY_NOTICE_UNREADABLE, unreadable).commit()
+        schedule(app)
+    }
+
+    /** The user said no: the offer closes for good and the snapshot starts following the new phone's settings. */
+    fun dismiss(context: Context) = closeOffer(context.applicationContext)
 }
 
 /** Writes the settings snapshot, once the changes that queued it have settled (see [TransferSnapshot.install]). */

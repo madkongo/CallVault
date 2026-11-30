@@ -9,6 +9,7 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.system.updates.UpdateReadyNotice
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import android.content.Context
@@ -20,6 +21,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.health.CallOutcome
 import com.baba.callvault.services.recording.verdict.AppCallEvidence
 import com.baba.callvault.services.recording.verdict.AppCallVerdict
@@ -390,8 +392,7 @@ object VoipRecordingCoordinator {
                 ?.let { AppLogger.i(TAG, "vivo verbose logging armed for this call: $it") }
         }
 
-        val codec = runCatching { ScrcpyAudioCodec.fromKey(prefs.getAudioCodec()) }
-            .getOrDefault(ScrcpyAudioCodec.OPUS)
+        val codec = AudioSettingResolver.codec(prefs.getAudioCodec()).value
         val bitRate = prefs.getAudioBitRate().takeIf { it > 0 } ?: codec.defaultBitRate
         // G03-A (#450): the app is the worker's identity verdict: the CONFIRMED app, else the call-voice capture owner
         // (DISAGREE, CAPTURE_ONLY); never the mode owner or a player alone. The per-app exclusion was applied there, by
@@ -1784,7 +1785,7 @@ object VoipRecordingCoordinator {
                         val durationMs = CallEndLog.timedProbe(context, Arg.code(ProbePath.VoIP), name) {
                             AudioDecoder.durationMs(context, safUri)
                         }
-                        if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
+                        if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds, DistributionFreeze.active(context))) {
                             AppLogger.i(
                                 TAG,
                                 "Discarding VoIP '$name': ${durationMs}ms is under the ${minSeconds}s minimum."

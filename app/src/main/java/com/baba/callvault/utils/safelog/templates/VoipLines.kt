@@ -136,6 +136,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     IGN_RULE_CONTACTS_NOT_APPLIED("rule ignore-contacts=ALL not applied: no contacts permission"),
     IGN_RULE_NUMBERS_NOT_APPLIED("rule number rules not applied: no call-log permission"),
     IGN_CONTACTS_TIMED_OUT_MATCHED("app call ignore check: the contacts read did not finish in {} ms; the caller was matched by number"),
+    IGN_FILTER_UNREADABLE("app call ignore check: a filter setting could not be read; not ignored, recording; distribution frozen"),
     IGN_CONTACTS_TIMED_OUT_RECORDING("app call ignore check: the contacts read did not finish in {} ms; not ignored, recording"),
     ID_NO_READ("no read -> UNKNOWN"),
     ID_OLD_RECORDER("old recorder -> UNKNOWN"),

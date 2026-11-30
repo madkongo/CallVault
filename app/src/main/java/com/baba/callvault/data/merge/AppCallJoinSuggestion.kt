@@ -24,6 +24,8 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
@@ -105,6 +107,8 @@ object AppCallJoinSuggestion {
 
     /** Looks for resumed app calls and offers each pair once. Returns how many offers were posted. */
     suspend fun run(context: Context): Int {
+        // G09-A F2: no offer to join while the distribution is paused; the Home card has the question.
+        if (FreezeGate.holds(context, FrozenConsumer.MERGE)) return 0
         val now = nowMs()
         val store = context.getSharedPreferences(SUGGESTED_FILE, Context.MODE_PRIVATE)
         pruneOld(store, now)
@@ -245,6 +249,8 @@ object AppCallJoin {
         { context, first, then -> MergeService.merge(context, first, listOf(then)) }
 
     suspend fun join(context: Context, first: String, then: String): MergeService.Outcome {
+        // G09-A F2: a tap on Join opens the card's dialog (or a toast when the app is not on screen), and nothing is merged.
+        if (FreezeGate.heldForTap(context, FrozenConsumer.MERGE)) return MergeService.Outcome.Refused(MergeFailure.FROZEN)
         // The offer may be hours old: look at what is true now.
         val present = listOf(first, then).all { RecordingCatalog.contains(context, it) == true }
         if (!present) return refuse(context, LibraryLines.APPJOIN_REFUSED_PART_GONE)
@@ -279,7 +285,9 @@ class AppCallJoinWorker(context: Context, params: WorkerParameters) : CoroutineW
         val first = inputData.getString(KEY_FIRST) ?: return Result.success()
         val then = inputData.getString(KEY_THEN) ?: return Result.success()
         val outcome = AppCallJoin.join(applicationContext, first, then)
-        if (outcome !is MergeService.Outcome.Merged) AppCallJoinNotifier.postFailed(applicationContext, first, then)
+        val held = outcome is MergeService.Outcome.Refused && outcome.failure == MergeFailure.FROZEN
+        if (held) AppCallJoinNotifier.postPaused(applicationContext, first)
+        else if (outcome !is MergeService.Outcome.Merged) AppCallJoinNotifier.postFailed(applicationContext, first, then)
         return Result.success()
     }
 

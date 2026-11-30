@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <string name="g09_import_confirm_text">Settings in the file replace yours. Settings it does not contain stay as they are. Pairing, folders and this phone\'s own setup are left unchanged.</string>
+    <string name="g09_import_deleting_heading">It also changes settings that delete recordings:</string>
+    <string name="g09_import_name_keep_local">Keep recordings on this phone (days)</string>
+    <string name="g09_import_name_keep_drive">Keep recordings in Drive (days)</string>
+    <string name="g09_import_name_space_limit">Space limit</string>
+    <string name="g09_import_name_min_length">Skip calls shorter than (seconds)</string>
+    <string name="g09_import_pair_line">After the call: keep → ask, and delete if I don\'t answer within 24 hours</string>
+    <string name="g09_import_apply_all">Import all</string>
+    <string name="g09_import_apply_without">Import without these</string>
+    <string name="g09_import_skipped">%1$d setting(s) in the file were skipped; this version cannot use their values.</string>
+    <string name="g09_import_changed_meanwhile">Your settings changed while this was open. Nothing was imported; please try again.</string>
+    <string name="g09_import_write_failed">Could not save the imported settings; nothing was changed.</string>
+    <string name="g09_transfer_deleting_text">Your old phone also had settings that delete recordings on their own. Use them on this phone?</string>
+    <string name="g09_transfer_deleting_use">Use my old phone\'s</string>
+    <string name="g09_transfer_deleting_keep">Keep this phone\'s</string>
+    <string name="g09_transfer_expired">Your old phone\'s clean-up settings were not used. This phone\'s settings are kept; you can change them in Settings.</string>
+    <string name="g09_transfer_deleting_unreadable">Your old phone\'s clean-up settings could not be read; this phone\'s are kept.</string>
+    <string name="g09_import_unreadable_value">unreadable</string>
+    <string name="g09_unreadable_title">Some settings could not be read</string>
+    <string name="g09_unreadable_row">%1$s: the stored value could not be read, so a safe value is in use</string>
+    <string name="g09_unreadable_use">Use stored value</string>
+    <string name="g09_unreadable_keep">Keep safe value</string>
+    <string name="g09_unreadable_confirm">This value deletes recordings sooner than the safe one. Use it?</string>
+    <string name="g09_freeze_filter_text">Your list of people or apps to skip could not be read. Calls are still recorded and kept on this phone. Backup, transcription and automatic clean-up are paused until you answer.</string>
+    <string name="g09_freeze_record_everyone">Record everyone</string>
+    <string name="g09_freeze_reviewed_text">Your skip list can be read again. Calls recorded meanwhile are kept. Backup, transcription and clean-up resume when you confirm, and also cover calls from before the pause.</string>
+    <string name="g09_freeze_keep_all">Keep all and resume</string>
+    <string name="g09_freeze_corrupt_text">Backups and clean-up are paused: tap to review and resume</string>
+    <string name="g09_frozen_toast">Paused until your skip list is reviewed. See Home.</string>
+    <string name="g09_frozen_question_text">Your list of contacts to skip could not be read, so backup and clean-up are paused. Keep this call, or delete it now?</string>
+    <string name="g09_review_summary">%1$d calls were recorded while your list could not be read. %2$d of them are on your skip list now or could not be checked.</string>
+    <string name="g09_review_none">%1$d calls were recorded while your list could not be read. None of them are on your skip list.</string>
+    <string name="g09_review_button">Review</string>
+    <string name="g09_review_title">Calls to look at</string>
+    <string name="g09_review_done">Done, keep the rest</string>
+    <string name="g09_review_done_note">The rest are backed up and transcribed as usual.</string>
+    <string name="g09_review_done_only">Done</string>
+    <string name="g09_review_delete">Delete</string>
+    <string name="g09_review_tag_skip">On your skip list now</string>
+    <string name="g09_review_tag_unsure">Could not be checked</string>
+    <string name="g09_audio_format_unknown">The saved audio format is not known to this version, so the default is used.</string>
+    <string name="g09_audio_source_unknown">The saved audio source is not known to this version, so the default is used.</string>
+    <string name="g09_card_write_failed">Could not save; nothing was changed.</string>
+</resources>

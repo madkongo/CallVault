@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.utils.AppLogger
@@ -66,6 +68,7 @@ object TranscriptionQueue {
         context: Context,
         limit: Int = DEFAULT_LIMIT,
     ): List<String> {
+        if (FreezeGate.holds(context, FrozenConsumer.TRANSCRIPTION_QUEUE)) return emptyList()
         // A superseded 2.5.1 original (G02-E2) is never transcribed: it does not play, and a FAILED row under its name would block
         // "Delete the unplayable original". Unknown means nothing is queued this run.
         val all = com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(context, RecordingCatalog.all(context)) { it.displayName } ?: run {

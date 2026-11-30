@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Налаштування з файлу замінюють ваші. Налаштування, яких у файлі немає, лишаються як є. Сполучення, теки та власне налаштування цього телефона не змінюються.</string>
+    <string name="g09_import_deleting_heading">Також змінюються налаштування, що видаляють записи:</string>
+    <string name="g09_import_name_keep_local">Зберігати записи на цьому телефоні (днів)</string>
+    <string name="g09_import_name_keep_drive">Зберігати записи на Диску (днів)</string>
+    <string name="g09_import_name_space_limit">Ліміт місця</string>
+    <string name="g09_import_name_min_length">Пропускати дзвінки коротші за (секунд)</string>
+    <string name="g09_import_pair_line">Після дзвінка: зберігати → питати, і видаляти, якщо я не відповім протягом 24 годин</string>
+    <string name="g09_import_apply_all">Імпортувати все</string>
+    <string name="g09_import_apply_without">Імпортувати без них</string>
+    <string name="g09_import_skipped">Пропущено налаштувань з файлу: %1$d; ця версія не може використати їхні значення.</string>
+    <string name="g09_import_changed_meanwhile">Ваші налаштування змінилися, поки вікно було відкрите. Нічого не імпортовано; спробуйте ще раз.</string>
+    <string name="g09_import_write_failed">Не вдалося зберегти імпортовані налаштування; нічого не змінено.</string>
+    <string name="g09_transfer_deleting_text">На старому телефоні були також налаштування, що самі видаляють записи. Використати їх на цьому телефоні?</string>
+    <string name="g09_transfer_deleting_use">Використати налаштування старого телефона</string>
+    <string name="g09_transfer_deleting_keep">Залишити налаштування цього телефона</string>
+    <string name="g09_transfer_expired">Налаштування очищення старого телефона не використано. Налаштування цього телефона збережено; їх можна змінити в Налаштуваннях.</string>
+    <string name="g09_transfer_deleting_unreadable">Не вдалося прочитати налаштування очищення старого телефона; налаштування цього телефона збережено.</string>
+    <string name="g09_import_unreadable_value">не читається</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Деякі налаштування не вдалося прочитати</string>
+    <string name="g09_unreadable_row">%1$s: збережене значення не читається, тому використовується безпечне</string>
+    <string name="g09_unreadable_use">Використати збережене</string>
+    <string name="g09_unreadable_keep">Залишити безпечне</string>
+    <string name="g09_unreadable_confirm">Це значення видаляє записи раніше, ніж безпечне. Використати?</string>
+    <string name="g09_freeze_filter_text">Список людей або застосунків для пропуску не вдалося прочитати. Дзвінки й далі записуються та зберігаються на цьому телефоні. Резервне копіювання, розшифрування й автоочищення призупинено, доки ви не відповісте.</string>
+    <string name="g09_freeze_record_everyone">Записувати всіх</string>
+    <string name="g09_freeze_reviewed_text">Список пропуску знову читається. Дзвінки, записані за цей час, збережено. Копіювання, розшифрування й очищення відновляться після підтвердження і охоплять також дзвінки до паузи.</string>
+    <string name="g09_freeze_keep_all">Залишити все й продовжити</string>
+    <string name="g09_freeze_corrupt_text">Копіювання й очищення призупинено: торкніться, щоб перевірити й продовжити</string>
+    <string name="g09_frozen_toast">Призупинено, доки список пропуску не перевірено. Див. головний екран.</string>
+    <string name="g09_frozen_question_text">Список контактів для пропуску не вдалося прочитати, тому копіювання й очищення призупинено. Залишити цей дзвінок чи видалити зараз?</string>
+    <string name="g09_review_summary">%1$d дзвінків записано, поки список не читався. %2$d з них тепер у вашому списку пропуску або їх не вдалося перевірити.</string>
+    <string name="g09_review_none">%1$d дзвінків записано, поки список не читався. Жоден не у вашому списку пропуску.</string>
+    <string name="g09_review_button">Перевірити</string>
+    <string name="g09_review_title">Дзвінки для перегляду</string>
+    <string name="g09_review_done">Готово, залишити решту</string>
+    <string name="g09_review_done_note">Решта копіюється й розшифровується як зазвичай.</string>
+    <string name="g09_review_done_only">Готово</string>
+    <string name="g09_review_delete">Видалити</string>
+    <string name="g09_review_tag_skip">Зараз у вашому списку пропуску</string>
+    <string name="g09_review_tag_unsure">Не вдалося перевірити</string>
+    <string name="g09_audio_format_unknown">Збережений формат звуку невідомий цій версії, тому використовується типовий.</string>
+    <string name="g09_audio_source_unknown">Збережене джерело звуку невідоме цій версії, тому використовується типове.</string>
+    <string name="g09_card_write_failed">Не вдалося зберегти; нічого не змінено.</string>
+</resources>

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.LibraryWords
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.system.net.HttpOneRun
@@ -57,6 +59,8 @@ class TranscriptionWorker(
      * transcribing around every Drive sweep (a Honor phone's sweeps stalled while 6 whisper threads ran).
      */
     override suspend fun doWork(): Result {
+        // G09-A F2: before the run gate and the engine choice. success(), not parked, not retried: the lift queues it again.
+        if (FreezeGate.holds(applicationContext, FrozenConsumer.TRANSCRIPTION_RUN)) return Result.success()
         val started = SystemClock.elapsedRealtime()
         fun journal(line: SafeLine) = com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, line)
         val attempt = runAttemptCount + 1

@@ -13,6 +13,9 @@ import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.AppFilterRead
+import com.baba.callvault.data.settings.ContactFilterRead
+import com.baba.callvault.data.settings.FilterRead
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
@@ -56,13 +59,19 @@ object VoipIgnoredCallers {
     /** Off the main thread only: may build the library, load its data, read the country and the contacts (bounded). */
     fun checkOffMain(context: Context, caller: String?): OffMainCheck {
         val prefs = AppPreferences(context)
-        if (!prefs.isVoipApplyIgnoredContactsEnabled() || caller.isNullOrBlank()) return OffMainCheck(false, emptyList())
-        val modeIn = prefs.getIgnoreContactsModeIncoming()
-        val modeOut = prefs.getIgnoreContactsModeOutgoing()
+        // G09-A F1: each filter is read as one unit. One that cannot be read records the call (never skips from a list that
+        // read as empty) and says so; the distribution freeze is the distributors' to read, nothing is written here.
+        val raw = prefs.rawValues()
+        val appFilter = AppFilterRead.read(raw)
+        val incoming = ContactFilterRead.read(raw, true)
+        val outgoing = ContactFilterRead.read(raw, false)
+        if (appFilter !is FilterRead.Known) return OffMainCheck(false, listOf(SafeLine.of(VoipLines.IGN_FILTER_UNREADABLE)))
+        if (!appFilter.value.applyContactFilters || caller.isNullOrBlank()) return OffMainCheck(false, emptyList())
+        if (incoming !is FilterRead.Known || outgoing !is FilterRead.Known) return OffMainCheck(false, listOf(SafeLine.of(VoipLines.IGN_FILTER_UNREADABLE)))
+        val modeIn = incoming.value.mode
+        val modeOut = outgoing.value.mode
         val modes = setOf(modeIn, modeOut)
-        val numbers = VoipIgnoreRule.selectedNumbers(
-            modeIn, prefs.getIgnoredContactsIncoming(), modeOut, prefs.getIgnoredContactsOutgoing(),
-        )
+        val numbers = VoipIgnoreRule.selectedNumbers(modeIn, incoming.value.list, modeOut, outgoing.value.list)
         val canReadContacts = PermissionChecks.hasContactsPermission(context)
         val lines = ArrayList<SafeLine>()
         // N2-051, the app-call half, through G03-B's RuleInputs: a rule that cannot work records and is named, once per call.

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.clips
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
@@ -71,6 +73,7 @@ object ClipTranscriber {
      * cancels the run) and a delete of [sourceName] end it.
      */
     suspend fun transcribe(context: Context, clip: ClipCutter.Result, range: ClipRange, sourceName: String): Outcome {
+        if (FreezeGate.holds(context, FrozenConsumer.CLIP_TRANSCRIPTION)) return Outcome.Failed(context.getString(com.baba.callvault.R.string.g09_frozen_toast))
         val prefs = AppPreferences(context)
         val model = TranscriptionModel.fromId(prefs.getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
         val engine = when (val chosen = chooseEngine(context, prefs, model)) {

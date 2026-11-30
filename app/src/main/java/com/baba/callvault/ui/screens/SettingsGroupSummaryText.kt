@@ -189,7 +189,7 @@ private fun callsToSkipSummaryText(preferences: AppPreferences, updateTrigger: I
                 preferences.getIgnoreContactsModeIncoming() != AppPreferences.IgnoreContactsMode.NONE,
                 preferences.getIgnoreContactsModeOutgoing() != AppPreferences.IgnoreContactsMode.NONE,
                 ignoreAnonymous,
-                ignoreAnonymous && preferences.isIgnoreCrossCountryIncomingEnabled(),
+                preferences.isIgnoreCrossCountryIncomingEnabled(),
                 preferences.isIgnoreCrossCountryOutgoingEnabled(),
                 preferences.isVoipRecordingEnabled() && preferences.isVoipApplyIgnoredContactsEnabled(),
                 preferences.getMinDurationSeconds() > 0,

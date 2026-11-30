@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Cài đặt trong tệp thay thế cài đặt của bạn. Cài đặt tệp không có sẽ giữ nguyên. Việc ghép nối, thư mục và thiết lập riêng của điện thoại này không bị thay đổi.</string>
+    <string name="g09_import_deleting_heading">Tệp cũng thay đổi các cài đặt xóa bản ghi:</string>
+    <string name="g09_import_name_keep_local">Giữ bản ghi trên điện thoại này (ngày)</string>
+    <string name="g09_import_name_keep_drive">Giữ bản ghi trong Drive (ngày)</string>
+    <string name="g09_import_name_space_limit">Giới hạn dung lượng</string>
+    <string name="g09_import_name_min_length">Bỏ qua cuộc gọi ngắn hơn (giây)</string>
+    <string name="g09_import_pair_line">Sau cuộc gọi: giữ → hỏi, và xóa nếu tôi không trả lời trong 24 giờ</string>
+    <string name="g09_import_apply_all">Nhập tất cả</string>
+    <string name="g09_import_apply_without">Nhập không gồm các mục này</string>
+    <string name="g09_import_skipped">Đã bỏ qua %1$d cài đặt trong tệp; phiên bản này không dùng được giá trị của chúng.</string>
+    <string name="g09_import_changed_meanwhile">Cài đặt của bạn đã thay đổi khi hộp thoại này đang mở. Chưa nhập gì; vui lòng thử lại.</string>
+    <string name="g09_import_write_failed">Không lưu được cài đặt đã nhập; chưa có gì thay đổi.</string>
+    <string name="g09_transfer_deleting_text">Điện thoại cũ của bạn cũng có cài đặt tự xóa bản ghi. Dùng chúng trên điện thoại này?</string>
+    <string name="g09_transfer_deleting_use">Dùng của điện thoại cũ</string>
+    <string name="g09_transfer_deleting_keep">Giữ của điện thoại này</string>
+    <string name="g09_transfer_expired">Cài đặt dọn dẹp của điện thoại cũ chưa được dùng. Cài đặt của điện thoại này được giữ; bạn có thể đổi trong Cài đặt.</string>
+    <string name="g09_transfer_deleting_unreadable">Không đọc được cài đặt dọn dẹp của điện thoại cũ; cài đặt của điện thoại này được giữ.</string>
+    <string name="g09_import_unreadable_value">không đọc được</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Một số cài đặt không đọc được</string>
+    <string name="g09_unreadable_row">%1$s: không đọc được giá trị đã lưu nên đang dùng giá trị an toàn</string>
+    <string name="g09_unreadable_use">Dùng giá trị đã lưu</string>
+    <string name="g09_unreadable_keep">Giữ giá trị an toàn</string>
+    <string name="g09_unreadable_confirm">Giá trị này xóa bản ghi sớm hơn giá trị an toàn. Dùng nó?</string>
+    <string name="g09_freeze_filter_text">Danh sách người hoặc ứng dụng cần bỏ qua không đọc được. Cuộc gọi vẫn được ghi và giữ trên điện thoại này. Sao lưu, phiên âm và dọn dẹp tự động tạm dừng cho đến khi bạn trả lời.</string>
+    <string name="g09_freeze_record_everyone">Ghi âm tất cả</string>
+    <string name="g09_freeze_reviewed_text">Danh sách bỏ qua đã đọc lại được. Các cuộc gọi ghi trong lúc đó được giữ lại. Sao lưu, phiên âm và dọn dẹp tiếp tục khi bạn xác nhận, gồm cả cuộc gọi trước lúc tạm dừng.</string>
+    <string name="g09_freeze_keep_all">Giữ tất cả và tiếp tục</string>
+    <string name="g09_freeze_corrupt_text">Sao lưu và dọn dẹp đang tạm dừng: chạm để xem lại và tiếp tục</string>
+    <string name="g09_frozen_toast">Tạm dừng cho đến khi danh sách bỏ qua được xem lại. Xem Trang chủ.</string>
+    <string name="g09_frozen_question_text">Danh sách liên hệ cần bỏ qua không đọc được nên sao lưu và dọn dẹp tạm dừng. Giữ cuộc gọi này hay xóa ngay?</string>
+    <string name="g09_review_summary">%1$d cuộc gọi đã được ghi khi danh sách của bạn không đọc được. %2$d trong số đó hiện nằm trong danh sách bỏ qua hoặc không kiểm tra được.</string>
+    <string name="g09_review_none">%1$d cuộc gọi đã được ghi khi danh sách của bạn không đọc được. Không có cuộc nào nằm trong danh sách bỏ qua.</string>
+    <string name="g09_review_button">Xem lại</string>
+    <string name="g09_review_title">Cuộc gọi cần xem</string>
+    <string name="g09_review_done">Xong, giữ phần còn lại</string>
+    <string name="g09_review_done_note">Phần còn lại được sao lưu và phiên âm như thường.</string>
+    <string name="g09_review_done_only">Xong</string>
+    <string name="g09_review_delete">Xóa</string>
+    <string name="g09_review_tag_skip">Hiện trong danh sách bỏ qua</string>
+    <string name="g09_review_tag_unsure">Không kiểm tra được</string>
+    <string name="g09_audio_format_unknown">Phiên bản này không biết định dạng âm thanh đã lưu, nên dùng mặc định.</string>
+    <string name="g09_audio_source_unknown">Phiên bản này không biết nguồn âm thanh đã lưu, nên dùng mặc định.</string>
+    <string name="g09_card_write_failed">Không lưu được; không có gì thay đổi.</string>
+</resources>

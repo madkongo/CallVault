@@ -197,7 +197,7 @@ class UserSidecarRound2Test {
         val app = context.applicationContext as Application
         val model = TransferCardViewModel(app)
 
-        assertFalse(model.offered.value)
+        assertEquals(TransferSnapshot.Card.Hidden, model.card.value)
     }
 
     // ---- M4 (Kotlin)

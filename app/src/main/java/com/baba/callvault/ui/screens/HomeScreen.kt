@@ -49,6 +49,9 @@ import androidx.compose.material3.Surface
 import com.baba.callvault.integrations.adb.AdbPairingService
 import com.baba.callvault.system.openWirelessDebugging
 import com.baba.callvault.data.merge.MergeCandidates
+import com.baba.callvault.data.merge.MergeFailure
+import com.baba.callvault.data.settings.FreezeTapRequests
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ContactsChanges
 import com.baba.callvault.data.recordings.DeleteScope
@@ -1328,6 +1331,8 @@ fun HomeScreen(
                     }
                     // Settings from an old phone (a device-to-device move): asked once, applied only on a yes (BabApps #431).
                     TransferCard()
+                    // Settings this version could not read, and paused backups and clean-up while a skip list is unreadable (G09-A).
+                    UnreadableSettingsCard(recordings = uiState.recordings, onDelete = viewModel::deleteRecording)
                     // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
                     FolderPausedCard()
                     // App calls not recorded on purpose: a switched-off app, or a phone that cannot tell the app (G03-A, #433).
@@ -1945,7 +1950,9 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         mergeFor = null
-                        Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
+                        // G09-A F2: a merge held by the pause opens the card's dialog; the toast is for when nobody could show it.
+                        val shownAsDialog = problem == MergeFailure.FROZEN && FreezeTapRequests.offer(FrozenConsumer.MERGE)
+                        if (!shownAsDialog) Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }

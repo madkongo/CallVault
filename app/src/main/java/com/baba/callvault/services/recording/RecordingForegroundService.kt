@@ -10,6 +10,7 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import android.app.Notification
 import android.app.Service
@@ -26,6 +27,7 @@ import android.telephony.PhoneNumberUtils
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.calls.PhoneCallMatch
 import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
@@ -1071,6 +1073,15 @@ class RecordingForegroundService : Service() {
                 runCatching { AppPreferences(applicationContext).getAudioCodec() }.getOrDefault("?"),
             )
             CallEndLog.record(applicationContext, capturePathLine)
+            // G09-A N3: a stored codec or source this version does not know is recorded with the default; say so (flags only).
+            runCatching {
+                val stored = AppPreferences(applicationContext)
+                val sourceUnknown = AudioSettingResolver.source(stored.getAudioSource(), android.os.Build.VERSION.SDK_INT).kind == AudioSettingResolver.Kind.UNKNOWN
+                val codecUnknown = AudioSettingResolver.codec(stored.getAudioCodec()).kind == AudioSettingResolver.Kind.UNKNOWN
+                if (sourceUnknown || codecUnknown) {
+                    CallEndLog.record(applicationContext, SafeLine.of(CallEndLines.CAPTURE_SETTING_UNKNOWN, Arg.flag(sourceUnknown), Arg.flag(codecUnknown)))
+                }
+            }
             serviceScope.launch { startRouteWatch() }
             // Belt-and-suspenders: if a STOP landed in the tiny window after the daemon accepted the
             // recording but before we reached here, tear it down immediately so capture (and the mic)
@@ -1978,7 +1989,7 @@ class RecordingForegroundService : Service() {
             val durationMs: Long = CallEndLog.timedProbe(applicationContext, Arg.code(ProbePath.carrier), name) {
                 AudioDecoder.durationMs(applicationContext, uri)
             }
-            if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds)) {
+            if (MinDurationPolicy.shouldDiscard(durationMs, minSeconds, DistributionFreeze.active(this))) {
                 AppLogger.i(
                     TAG,
                     "Discarding '$name': ${durationMs}ms is under the ${minSeconds}s minimum."

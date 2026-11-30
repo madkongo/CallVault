@@ -273,6 +273,7 @@ fun Context.openBuyMeACoffee() {
  * to its own cache sub-folder rather than anywhere else.
  */
 fun Context.shareTranscriptFile(file: File, mimeType: String) {
+    if (shareIsFrozen()) return
     val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mimeType
@@ -358,6 +359,7 @@ fun Context.copyToClipboard(label: String, text: String, message: String? = null
  * @param text    The body to share.
  */
 fun Context.sharePlainText(subject: String, text: String) {
+    if (shareIsFrozen()) return
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, subject)

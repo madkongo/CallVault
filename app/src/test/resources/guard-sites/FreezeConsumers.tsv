@@ -1,0 +1,180 @@
+# File, sink and function of every call that leaves the phone or deletes on its own and is not under a freeze check in its own function; the last column is why it needs none.
+data/AsideFiles.kt	File.delete	removeOwn	our own log, key, journal, download or cache file; no recording
+data/RestartHandoff.kt	File.delete	takeOutcome	our own log, key, journal, download or cache file; no recording
+data/clips/ClipCutter.kt	File.delete	cut	our own log, key, journal, download or cache file; no recording
+data/clips/ClipCutter.kt	File.delete	withSeekableSource	our own log, key, journal, download or cache file; no recording
+data/clips/ClipTranscriber.kt	TranscriptionEngineChoice.choose	<none>	the engine seam is called only from transcribe(), which checks FreezeGate first
+data/merge/AppCallJoinSuggestion.kt	MergeService.merge	<none>	the join suggestion only starts MergeService.merge, which checks FreezeGate at its start
+data/merge/MergeService.kt	File.delete	cleanUp	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	File.delete	downloadToCache	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	File.delete	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	SafHelper.deleteDocument	deleteFiles	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	SafHelper.deleteDocument	finish	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	SafHelper.deleteDocument	publishVerified	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/merge/MergeService.kt	SafHelper.deleteDocument	removePublished	MergeService.merge checks FreezeGate at its start; its helpers run only under it
+data/recordings/AudioImport.kt	SafHelper.deleteDocument	import	removes the staging copy of a file the user imported
+data/recordings/CatalogSeedWorker.kt	DriveCopyClient	<none>	reads the Drive listing to learn what is there; copies and deletes nothing
+data/recordings/CatalogSeedWorker.kt	DriveCopyClient	doWork	reads the Drive listing to learn what is there; copies and deletes nothing
+data/recordings/DrivePresenceWorker.kt	DriveCopyClient	doWork	reads the Drive listing to learn what is there; copies and deletes nothing
+data/recordings/OwnPublishLedger.kt	File.delete	remove	our own ledger file; no recording
+data/recordings/RecordingCatalog.kt	SafHelper.deleteDocument	markDrive	removes a catalog entry's own stale document; not a recording
+data/recordings/RecordingSidecars.kt	File.delete	deleteFor	the sidecar of a call the user deleted or renamed; local, not distribution
+data/recordings/RecordingSidecars.kt	File.delete	deleteOrphanedFor	the sidecar of a call the user deleted or renamed; local, not distribution
+data/recordings/RecordingSidecars.kt	File.delete	deleteOrphanedIn	the sidecar of a call the user deleted or renamed; local, not distribution
+data/recordings/RecordingsRepository.kt	File.delete	deleteOne	the user's own Delete tap, which is allowed while frozen
+data/recordings/RecordingsRepository.kt	RecordingDeleter.delete	deleteFile	the user's own Delete tap, which is allowed while frozen
+data/recordings/RecordingsRepository.kt	RecordingDeleter.delete	deleteRecording	the user's own Delete tap, which is allowed while frozen
+data/recordings/RecordingsRepository.kt	RecordingDeleter.delete	deleteRecordings	the user's own Delete tap, which is allowed while frozen
+data/recordings/SharedAudio.kt	ACTION_SEND	verdictFor	reads an incoming share, sends nothing out
+data/recordings/TranscribeOnlyAudio.kt	SafHelper.deleteDocument	deleteAudio	removes the staging copy of a file the user imported
+data/transcripts/export/TranscriptExportFile.kt	File.delete	writeAll	our own log, key, journal, download or cache file; no recording
+data/userdata/SidecarFolderIo.kt	File.delete	delete	the sidecar of a call the user deleted or renamed; local, not distribution
+integrations/adb/AdbConnectionManager.kt	File.delete	generateAndPersistIdentity	our own log, key, journal, download or cache file; no recording
+integrations/adb/AdbConnectionManager.kt	File.delete	generateAndPersistIdentity	our own log, key, journal, download or cache file; no recording
+media/journal/JournalFiles.kt	File.delete	off	our own log, key, journal, download or cache file; no recording
+services/recording/AudioRecordingEngine.kt	File.delete	cancel	our own staging file of the live capture
+services/recording/AudioRecordingEngine.kt	File.delete	discardStaging	our own staging file of the live capture
+services/recording/AudioRecordingEngine.kt	File.delete	discardStaging	our own staging file of the live capture
+services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	our own staging file of the live capture
+services/recording/AudioRecordingEngine.kt	File.delete	finalizeStagingIfNeeded	our own staging file of the live capture
+services/recording/AudioRecordingEngine.kt	File.delete	moveRaw	our own staging file of the live capture
+services/recording/RecordingForegroundService.kt	SafHelper.deleteDocument	discardSilentSelfManaged	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
+services/recording/VoipRecordingCoordinator.kt	SafHelper.deleteDocument	discardStarted	a stub or staging file of a call that never recorded (empty, never connected); the too-short delete sits behind MinDurationPolicy.shouldDiscard(frozen)
+summary/SummaryRunner.kt	SummaryRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
+summary/SummaryWorker.kt	SummaryRunner	<none>	SummaryWorker.doWork checks FreezeGate before any of its steps
+summary/SummaryWorker.kt	SummaryRunner	resetForTest	SummaryWorker.doWork checks FreezeGate before any of its steps
+system/RecordingShare.kt	ACTION_SEND	shareCallFiles	the shares in this file check shareIsFrozen first
+system/RecordingShare.kt	ACTION_SEND	shareCallFiles	the shares in this file check shareIsFrozen first
+system/RecordingShare.kt	ACTION_SEND	shareClip	the shares in this file check shareIsFrozen first
+system/SystemIntentHelpers.kt	ACTION_SEND	shareLogFiles	the diagnostic log share is the user's own request and carries no call; the other shares check shareIsFrozen
+system/SystemIntentHelpers.kt	ACTION_SEND	shareLogFiles	the diagnostic log share is the user's own request and carries no call; the other shares check shareIsFrozen
+system/SystemIntentHelpers.kt	ACTION_SEND	sharePlainText	the diagnostic log share is the user's own request and carries no call; the other shares check shareIsFrozen
+system/SystemIntentHelpers.kt	ACTION_SEND	shareTranscriptFile	the diagnostic log share is the user's own request and carries no call; the other shares check shareIsFrozen
+system/diagnostics/AlwaysOnFile.kt	File.delete	trim	our own log, key, journal, download or cache file; no recording
+system/diagnostics/AlwaysOnFile.kt	File.delete	trim	our own log, key, journal, download or cache file; no recording
+system/diagnostics/AlwaysOnFile.kt	File.delete	trim	our own log, key, journal, download or cache file; no recording
+system/diagnostics/AlwaysOnFile.kt	File.delete	trim	our own log, key, journal, download or cache file; no recording
+system/diagnostics/CrashJournal.kt	File.delete	append	our own log, key, journal, download or cache file; no recording
+system/diagnostics/CrashJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording
+system/health/CrashTraceStore.kt	File.delete	saveNew	our own log, key, journal, download or cache file; no recording
+system/health/CrashTraceStore.kt	File.delete	saveNew	our own log, key, journal, download or cache file; no recording
+system/health/CrashTraceStore.kt	File.delete	writeAtomically	our own log, key, journal, download or cache file; no recording
+system/interop/SidecarFiles.kt	DocumentsContract.deleteDocument	delete	the sidecar of a call the user deleted or renamed; local, not distribution
+system/storage/CutOffRescueWorker.kt	File.delete	publish	repair of our own cut-off recording: local files, the publish is local
+system/storage/CutOffRescueWorker.kt	File.delete	publish	repair of our own cut-off recording: local files, the publish is local
+system/storage/CutOffRescueWorker.kt	File.delete	rescueLocked	repair of our own cut-off recording: local files, the publish is local
+system/storage/CutOffRescueWorker.kt	File.delete	rescueLocked	repair of our own cut-off recording: local files, the publish is local
+system/storage/CutOffRescueWorker.kt	File.delete	rescueRun	repair of our own cut-off recording: local files, the publish is local
+system/storage/CutOffRescueWorker.kt	File.delete	rescueRun	repair of our own cut-off recording: local files, the publish is local
+system/storage/DriveCatchUpWorker.kt	DriveCopyClient	moveStepLocked	DriveCatchUpWorker.doWork checks FreezeGate first; its helpers run only under it
+system/storage/DriveCopyClient.kt	DriveCopyClient	<none>	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/DriveCopyProtocol.kt	File.delete	listReplyViaFile	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/DriveCopyProtocol.kt	File.delete	readListingWithReason	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/DriveCopyProtocol.kt	File.delete	sweepOldListDirOnce	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/DriveCopyProtocol.kt	File.delete	sweepStaleListFiles	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/DriveCopyService.kt	File.delete	send	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/DriveStillThere.kt	DriveCopyClient	copier	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/HideRecordings.kt	File.delete	apply	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/MoveProof.kt	SafHelper.deleteDocument	delete	runs only under the copy worker, the sweep or retention, which check FreezeGate first
+system/storage/RecordingCopyWorker.kt	DriveCopyClient	copy	copy() runs only from doWork, which checks FreezeGate first
+system/storage/RecordingCopyWorker.kt	SafHelper.deleteDocument	finish	copy() runs only from doWork, which checks FreezeGate first
+system/storage/RetentionSweepWorker.kt	File.delete	deleteExpired	the sweep helpers run only from doWork, which checks FreezeGate first
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	copyFileToFolder	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	createAudioFile	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	deleteDocument	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafHelper.kt	File.delete	streamInto	deletes the partial file of its own failed write, or is the generic delete primitive; the callers that delete a recording sit behind the gates listed for them
+system/storage/SafPublish.kt	DocumentsContract.deleteDocument	delete	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StagingNote.kt	File.delete	deleteWithNote	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StagingNote.kt	File.delete	deleteWithNote	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StagingNote.kt	File.delete	deleteWithNote	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StagingNote.kt	File.delete	writeAtomically	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StagingRegister.kt	File.delete	readTracked	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/StaleTempSweep.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/SyncSweepWorker.kt	DriveCopyClient	run	the sweep helpers run only from doWork, which checks FreezeGate first
+system/storage/SyncSweepWorker.kt	SafHelper.deleteDocument	sweep	the sweep helpers run only from doWork, which checks FreezeGate first
+system/storage/WaitingPublisher.kt	File.delete	run	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/WaitingRecordings.kt	File.delete	adopt	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/WaitingRecovery.kt	File.delete	recover	our own staging or waiting file: local publish cleanup, not a recording deleted on its own
+system/storage/repair/ClockChangeLog.kt	File.delete	rotateIfNeeded	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepair.kt	File.delete	repair	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	publishAndFinish	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/CutOffRepairRunner.kt	File.delete	publishAndFinish	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	cleanPrivate	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	cleanPrivate	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	one	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalRepairRunner.kt	File.delete	sweepStrays	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/OriginalsIo.kt	File.delete	copyOriginal	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/RepairDebugFaults.kt	File.delete	armed	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/RepairFolder.kt	DocumentsContract.deleteDocument	publish	repair of our own cut-off recording: local files, the publish is local
+system/storage/repair/RepairOriginals.kt	RecordingDeleter.delete	deleteOriginal	the user's own Delete tap, which is allowed while frozen
+system/storage/repair/RepairState.kt	File.delete	deleteRaw	repair of our own cut-off recording: local files, the publish is local
+system/updates/GitHubReleases.kt	File.delete	downloadApk	our own log, key, journal, download or cache file; no recording
+system/updates/UpdateManager.kt	File.delete	pruneStaleDownloads	our own log, key, journal, download or cache file; no recording
+system/updates/UpdateManager.kt	File.delete	pruneStalePartials	our own log, key, journal, download or cache file; no recording
+transcription/PassCheckpoint.kt	File.delete	discard	a model file, a checkpoint or a cloud temp file; no recording
+transcription/PassCheckpoint.kt	File.delete	prune	a model file, a checkpoint or a cloud temp file; no recording
+transcription/PassCheckpoint.kt	File.delete	prune	a model file, a checkpoint or a cloud temp file; no recording
+transcription/PassCheckpoint.kt	File.delete	write	a model file, a checkpoint or a cloud temp file; no recording
+transcription/TranscriptionCanRun.kt	TranscriptionEngineChoice.choose	check	built only by the worker or the clip transcriber, both of which check FreezeGate first
+transcription/TranscriptionEngineChoice.kt	CloudTranscriber	choose	built only by the worker or the clip transcriber, both of which check FreezeGate first
+transcription/TranscriptionRunner.kt	TranscriptionRunner	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
+transcription/TranscriptionWorker.kt	TranscriptionEngineChoice.choose	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
+transcription/TranscriptionWorker.kt	TranscriptionRunner	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
+transcription/TranscriptionWorker.kt	TranscriptionRunner	runBatch	TranscriptionWorker.doWork checks FreezeGate before any of its steps
+transcription/cloud/CloudAudio.kt	File.delete	deletePieces	a model file, a checkpoint or a cloud temp file; no recording
+transcription/cloud/CloudAudioSource.kt	File.delete	abandon	a model file, a checkpoint or a cloud temp file; no recording
+transcription/cloud/CloudAudioSource.kt	File.delete	open	a model file, a checkpoint or a cloud temp file; no recording
+transcription/cloud/CloudAudioSource.kt	File.delete	remux	a model file, a checkpoint or a cloud temp file; no recording
+transcription/cloud/CloudTranscriber.kt	CloudTranscriber	<none>	built only by the worker or the clip transcriber, both of which check FreezeGate first
+transcription/cloud/SequentialRemux.kt	File.delete	discard	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelDownloadWorker.kt	File.delete	download	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelDownloadWorker.kt	File.delete	download	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelDownloadWorker.kt	File.delete	download	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	delete	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	finalizeDownload	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	finalizeDownload	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	finalizeImport	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	finalizeImport	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	finalizeImport	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	pruneOrphans	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	settleLeftover	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelRepository.kt	File.delete	settleLeftover	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelTransferWorker.kt	DocumentsContract.deleteDocument	backupModel	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelTransferWorker.kt	File.delete	importModel	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelTransferWorker.kt	File.delete	importModel	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelTransferWorker.kt	File.delete	importUnderLock	a model file, a checkpoint or a cloud temp file; no recording
+transcription/model/ModelTransferWorker.kt	File.delete	importUnderLock	a model file, a checkpoint or a cloud temp file; no recording
+ui/viewmodels/HomeViewModel.kt	MergeService.merge	merge	the user's own Delete tap, which is allowed while frozen
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecording	the user's own Delete tap, which is allowed while frozen
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteRecordings	the user's own Delete tap, which is allowed while frozen
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	deleteUris	the user's own Delete tap, which is allowed while frozen
+ui/viewmodels/HomeViewModel.kt	RecordingDeleter.delete	retryDelete	the user's own Delete tap, which is allowed while frozen
+utils/AppLogger.kt	File.delete	clearLogs	our own log, key, journal, download or cache file; no recording
+utils/DebugLogFile.kt	File.delete	moveOldOnce	our own log, key, journal, download or cache file; no recording
+utils/SetupJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording
+utils/SetupJournal.kt	File.delete	writeAtomically	our own log, key, journal, download or cache file; no recording

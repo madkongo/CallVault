@@ -11,6 +11,8 @@ package com.baba.callvault.ui.viewmodels
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.services.recording.VoipToggleEffects
+import com.baba.callvault.system.interop.TranscriptSidecarBackfillWorker
+import com.baba.callvault.system.storage.HideRecordings
 import com.baba.callvault.system.storage.RetentionScheduler
 import com.baba.callvault.system.storage.SyncScheduler
 import com.baba.callvault.system.updates.UpdateScheduler
@@ -42,6 +44,21 @@ object SettingsReconcile {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * What an import can change that has an effect of its own (#243), read BEFORE the write on the thread that writes, so no
+     * other write can land between the read and the apply.
+     */
+    class ImportBefore(val voip: Boolean, val hideRecordings: Boolean, val transcriptSidecar: Boolean, val updateCheck: Boolean) {
+        companion object {
+            fun read(prefs: AppPreferences) = ImportBefore(
+                voip = prefs.isVoipRecordingEnabled(),
+                hideRecordings = prefs.isHideRecordingsEnabled(),
+                transcriptSidecar = prefs.isWriteTranscriptSidecarEnabled(),
+                updateCheck = prefs.isUpdateCheckEnabled(),
+            )
+        }
+    }
+
     class Effects(
         val reconcileModes: () -> Unit,
         val isVoipOn: () -> Boolean,
@@ -50,6 +67,12 @@ object SettingsReconcile {
         val applySync: () -> Unit,
         val applyRetention: () -> Unit,
         val applyUpdates: () -> Unit,
+        val isHideRecordingsOn: () -> Boolean = { false },
+        val applyHideRecordings: () -> Unit = {},
+        val isTranscriptSidecarOn: () -> Boolean = { false },
+        val backfillTranscriptSidecar: () -> Unit = {},
+        val isUpdateCheckOn: () -> Boolean = { true },
+        val clearUpdateTag: () -> Unit = {},
     )
 
     /** The real effects, the very ones the Settings toggles run. */
@@ -64,25 +87,51 @@ object SettingsReconcile {
             applySync = { SyncScheduler.apply(app) },
             applyRetention = { RetentionScheduler.apply(app) },
             applyUpdates = { UpdateScheduler.apply(app) },
+            isHideRecordingsOn = { prefs.isHideRecordingsEnabled() },
+            applyHideRecordings = { HideRecordings.applyAsync(app) },
+            isTranscriptSidecarOn = { prefs.isWriteTranscriptSidecarEnabled() },
+            backfillTranscriptSidecar = { TranscriptSidecarBackfillWorker.enqueue(app) },
+            isUpdateCheckOn = { prefs.isUpdateCheckEnabled() },
+            clearUpdateTag = { prefs.setAvailableUpdateTag(null) },
         )
     }
 
-    /**
-     * @param voipBefore whether app calls were on before the import.
-     * @return the job of the background part, for tests to wait on.
-     */
+    /** For callers that only know whether app calls were on: every other effect is judged as unchanged. */
     fun afterImport(
         voipBefore: Boolean,
         effects: Effects,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Job = afterImport(
+        ImportBefore(voipBefore, effects.isHideRecordingsOn(), effects.isTranscriptSidecarOn(), effects.isUpdateCheckOn()),
+        effects,
+        dispatcher,
+    )
+
+    /**
+     * Replays what each changed switch does by itself (the same effect functions the toggles call, nothing new):
+     * the mode check, app calls, then off the main thread the hide-recordings re-apply, the transcript sidecar backfill, the
+     * update-tag clear and the four schedulers.
+     *
+     * @return the job of the background part, for tests to wait on.
+     */
+    fun afterImport(
+        before: ImportBefore,
+        effects: Effects,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
     ): Job {
         step("mode check", effects.reconcileModes)
-        val voipNow = runCatching(effects.isVoipOn).getOrDefault(voipBefore)
-        if (voipNow != voipBefore) {
+        val voipNow = runCatching(effects.isVoipOn).getOrDefault(before.voip)
+        if (voipNow != before.voip) {
             AppLogger.i(TAG, "Import changed app calls to ${if (voipNow) "on" else "off"}; applying it now")
             step("app calls", { effects.applyVoip(voipNow) })
         }
+        val hideNow = runCatching(effects.isHideRecordingsOn).getOrDefault(before.hideRecordings)
+        val sidecarNow = runCatching(effects.isTranscriptSidecarOn).getOrDefault(before.transcriptSidecar)
+        val updateNow = runCatching(effects.isUpdateCheckOn).getOrDefault(before.updateCheck)
         return scope.launch(dispatcher) {
+            if (hideNow != before.hideRecordings) step("hide recordings", effects.applyHideRecordings)
+            if (sidecarNow && !before.transcriptSidecar) step("transcript sidecar backfill", effects.backfillTranscriptSidecar)
+            if (!updateNow && before.updateCheck) step("update tag", effects.clearUpdateTag)
             step("transcription schedule", effects.applyTranscription)
             step("sync schedule", effects.applySync)
             step("retention schedule", effects.applyRetention)

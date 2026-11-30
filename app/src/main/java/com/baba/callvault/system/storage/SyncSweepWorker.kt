@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 import android.content.Context
@@ -55,6 +57,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     private val gap by lazy { WorkerGapLog.typed("sync", ::journal, WorkerGapLog.PrefsFreezeStore(applicationContext)) }
 
     override suspend fun doWork(): Result {
+        if (FreezeGate.holds(applicationContext, FrozenConsumer.SYNC_SWEEP)) return Result.success()
         val sweepStart = SystemClock.elapsedRealtime()
         // Before any copier call: a press can only come from this run's own copy notification, which is posted
         // after the listing, so anything set now is an earlier run's press (review C21).

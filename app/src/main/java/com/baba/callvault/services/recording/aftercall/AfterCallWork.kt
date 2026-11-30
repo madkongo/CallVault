@@ -19,6 +19,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy.UnansweredAction
 import com.baba.callvault.utils.AppLogger
@@ -146,6 +147,7 @@ class AfterCallUnansweredWorker(ctx: Context, params: WorkerParameters) : Corout
             engaged = held != null && AfterCallEngagement.isEngaged(context, name),
             shownAtMs = held?.shownAt ?: 0L,
             nowMs = System.currentTimeMillis(),
+            frozen = DistributionFreeze.active(context),
         )
         val setting = AppPreferences(context).getAfterCallUnanswered()
         val action = AfterCallPolicy.unansweredAction(setting, facts)

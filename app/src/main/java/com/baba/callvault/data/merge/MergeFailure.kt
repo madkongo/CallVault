@@ -36,4 +36,6 @@ enum class MergeFailure(val log: String) {
     CATALOGUE_FAILED_PARTIAL("A call could not be restored to the library; a partly restored call may be left"),
     /** G11-A: earlier note and tag saves did not finish within the bound, so nothing was started. */
     BUSY("Earlier note or tag saves are still being written; nothing was started"),
+    /** G09-A F2: the distribution is frozen while a skip list is unreadable or unreviewed, and a merge would copy and delete calls. */
+    FROZEN("Backups and clean-up are paused until the skip list is reviewed; nothing was started"),
 }

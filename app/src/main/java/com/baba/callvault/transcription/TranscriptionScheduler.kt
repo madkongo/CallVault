@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import android.os.BatteryManager
 import androidx.work.BackoffPolicy
@@ -229,6 +231,7 @@ object TranscriptionScheduler {
         userRequested: Boolean = false,
         service: TranscriptionService? = null,
     ) {
+        if (FreezeGate.heldForTap(context, FrozenConsumer.TRANSCRIPTION_RUN)) return
         val read = DeleteStamps.requestSeqNow(context)
         // A Boolean, so no recording name flows into the always-on line (AlwaysOnLogScanGuardTest derives forwarders from that).
         val isQueueDrain = displayName == null

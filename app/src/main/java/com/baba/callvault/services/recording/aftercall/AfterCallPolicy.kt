@@ -74,6 +74,8 @@ object AfterCallPolicy {
          */
         val shownAtMs: Long = 0L,
         val nowMs: Long = 0L,
+        /** The distribution freeze is active (a filter cannot be read, or its window is not reviewed): nothing is deleted unasked. */
+        val frozen: Boolean,
     )
 
     /** Whether a finished recording is held for the question instead of handed off at once. */
@@ -186,6 +188,8 @@ object AfterCallPolicy {
         !facts.stillPending -> UnansweredAction.NOTHING
         !facts.inCatalog -> UnansweredAction.RELEASE
         facts.deleteRequested -> UnansweredAction.DELETE
+        // G09-A r5 rule 4: NOTHING, not DEFER (an overdue DEFER re-runs at once). The lift reschedules the check.
+        facts.frozen -> UnansweredAction.NOTHING
         setting != AfterCallUnanswered.DELETE_AFTER_24H || facts.engaged -> UnansweredAction.KEEP
         facts.shownAtMs <= 0L -> UnansweredAction.KEEP
         facts.nowMs - facts.shownAtMs >= UNANSWERED_DELAY_MS -> UnansweredAction.DELETE

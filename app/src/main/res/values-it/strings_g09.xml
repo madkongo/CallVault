@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Le impostazioni del file sostituiscono le tue. Quelle che non contiene restano invariate. Associazione, cartelle e configurazione propria di questo telefono non vengono modificate.</string>
+    <string name="g09_import_deleting_heading">Cambia anche impostazioni che eliminano registrazioni:</string>
+    <string name="g09_import_name_keep_local">Conserva le registrazioni su questo telefono (giorni)</string>
+    <string name="g09_import_name_keep_drive">Conserva le registrazioni su Drive (giorni)</string>
+    <string name="g09_import_name_space_limit">Limite di spazio</string>
+    <string name="g09_import_name_min_length">Salta le chiamate più brevi di (secondi)</string>
+    <string name="g09_import_pair_line">Dopo la chiamata: conserva → chiedi, ed elimina se non rispondo entro 24 ore</string>
+    <string name="g09_import_apply_all">Importa tutto</string>
+    <string name="g09_import_apply_without">Importa senza queste</string>
+    <string name="g09_import_skipped">%1$d impostazione/i del file sono state saltate; questa versione non può usarne i valori.</string>
+    <string name="g09_import_changed_meanwhile">Le impostazioni sono cambiate mentre questa finestra era aperta. Non è stato importato nulla; riprova.</string>
+    <string name="g09_import_write_failed">Impossibile salvare le impostazioni importate; non è stato modificato nulla.</string>
+    <string name="g09_transfer_deleting_text">Anche il tuo vecchio telefono aveva impostazioni che eliminano le registrazioni da sole. Usarle su questo telefono?</string>
+    <string name="g09_transfer_deleting_use">Usa quelle del mio vecchio telefono</string>
+    <string name="g09_transfer_deleting_keep">Mantieni quelle di questo telefono</string>
+    <string name="g09_transfer_expired">Le impostazioni di pulizia del vecchio telefono non sono state usate. Restano quelle di questo telefono; puoi cambiarle in Impostazioni.</string>
+    <string name="g09_transfer_deleting_unreadable">Non è stato possibile leggere le impostazioni di pulizia del vecchio telefono; restano quelle di questo telefono.</string>
+    <string name="g09_import_unreadable_value">illeggibile</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Alcune impostazioni non sono state lette</string>
+    <string name="g09_unreadable_row">%1$s: il valore salvato non è leggibile, quindi si usa un valore sicuro</string>
+    <string name="g09_unreadable_use">Usa il valore salvato</string>
+    <string name="g09_unreadable_keep">Mantieni il valore sicuro</string>
+    <string name="g09_unreadable_confirm">Questo valore elimina le registrazioni prima di quello sicuro. Usarlo?</string>
+    <string name="g09_freeze_filter_text">L\'elenco di persone o app da saltare non è leggibile. Le chiamate vengono ancora registrate e conservate su questo telefono. Backup, trascrizione e pulizia automatica sono in pausa finché non rispondi.</string>
+    <string name="g09_freeze_record_everyone">Registra tutti</string>
+    <string name="g09_freeze_reviewed_text">L\'elenco da saltare è di nuovo leggibile. Le chiamate registrate nel frattempo vengono conservate. Backup, trascrizione e pulizia riprendono alla conferma e includono anche le chiamate precedenti alla pausa.</string>
+    <string name="g09_freeze_keep_all">Mantieni tutto e riprendi</string>
+    <string name="g09_freeze_corrupt_text">Backup e pulizia in pausa: tocca per controllare e riprendere</string>
+    <string name="g09_frozen_toast">In pausa finché l\'elenco da saltare non è controllato. Vedi Home.</string>
+    <string name="g09_frozen_question_text">L\'elenco dei contatti da saltare non è leggibile, quindi backup e pulizia sono in pausa. Conservare questa chiamata o eliminarla ora?</string>
+    <string name="g09_review_summary">%1$d chiamate sono state registrate mentre l\'elenco non era leggibile. %2$d sono ora nell\'elenco da saltare o non è stato possibile controllarle.</string>
+    <string name="g09_review_none">%1$d chiamate sono state registrate mentre l\'elenco non era leggibile. Nessuna è nell\'elenco da saltare.</string>
+    <string name="g09_review_button">Controlla</string>
+    <string name="g09_review_title">Chiamate da vedere</string>
+    <string name="g09_review_done">Fatto, mantieni il resto</string>
+    <string name="g09_review_done_note">Il resto viene salvato e trascritto come al solito.</string>
+    <string name="g09_review_done_only">Fatto</string>
+    <string name="g09_review_delete">Elimina</string>
+    <string name="g09_review_tag_skip">Ora nell\'elenco da saltare</string>
+    <string name="g09_review_tag_unsure">Non controllabile</string>
+    <string name="g09_audio_format_unknown">Il formato audio salvato non è noto a questa versione, quindi si usa quello predefinito.</string>
+    <string name="g09_audio_source_unknown">La sorgente audio salvata non è nota a questa versione, quindi si usa quella predefinita.</string>
+    <string name="g09_card_write_failed">Impossibile salvare; non è cambiato nulla.</string>
+</resources>

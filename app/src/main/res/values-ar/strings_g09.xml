@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">تحل الإعدادات الموجودة في الملف محل إعداداتك. أما الإعدادات التي لا يتضمنها فتبقى كما هي. لا يتغير الاقتران والمجلدات وإعداد هذا الهاتف الخاص.</string>
+    <string name="g09_import_deleting_heading">ويغيّر أيضًا إعدادات تحذف التسجيلات:</string>
+    <string name="g09_import_name_keep_local">الاحتفاظ بالتسجيلات على هذا الهاتف (أيام)</string>
+    <string name="g09_import_name_keep_drive">الاحتفاظ بالتسجيلات في Drive (أيام)</string>
+    <string name="g09_import_name_space_limit">حد المساحة</string>
+    <string name="g09_import_name_min_length">تخطي المكالمات الأقصر من (ثوانٍ)</string>
+    <string name="g09_import_pair_line">بعد المكالمة: احتفاظ → سؤال، وحذف إذا لم أجب خلال 24 ساعة</string>
+    <string name="g09_import_apply_all">استيراد الكل</string>
+    <string name="g09_import_apply_without">استيراد بدون هذه</string>
+    <string name="g09_import_skipped">تم تخطي %1$d من الإعدادات في الملف؛ لا يمكن لهذا الإصدار استخدام قيمها.</string>
+    <string name="g09_import_changed_meanwhile">تغيرت إعداداتك أثناء فتح هذه النافذة. لم يتم استيراد أي شيء؛ حاول مرة أخرى.</string>
+    <string name="g09_import_write_failed">تعذر حفظ الإعدادات المستوردة؛ لم يتغير شيء.</string>
+    <string name="g09_transfer_deleting_text">كان في هاتفك القديم أيضًا إعدادات تحذف التسجيلات تلقائيًا. هل تريد استخدامها على هذا الهاتف؟</string>
+    <string name="g09_transfer_deleting_use">استخدام إعدادات هاتفي القديم</string>
+    <string name="g09_transfer_deleting_keep">الإبقاء على إعدادات هذا الهاتف</string>
+    <string name="g09_transfer_expired">لم تُستخدم إعدادات التنظيف من هاتفك القديم. تم الإبقاء على إعدادات هذا الهاتف؛ يمكنك تغييرها من الإعدادات.</string>
+    <string name="g09_transfer_deleting_unreadable">تعذرت قراءة إعدادات التنظيف من هاتفك القديم؛ تم الإبقاء على إعدادات هذا الهاتف.</string>
+    <string name="g09_import_unreadable_value">غير مقروء</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">تعذّرت قراءة بعض الإعدادات</string>
+    <string name="g09_unreadable_row">%1$s: تعذّرت قراءة القيمة المخزّنة، لذا تُستخدم قيمة آمنة</string>
+    <string name="g09_unreadable_use">استخدم القيمة المخزّنة</string>
+    <string name="g09_unreadable_keep">أبقِ القيمة الآمنة</string>
+    <string name="g09_unreadable_confirm">هذه القيمة تحذف التسجيلات أبكر من القيمة الآمنة. هل تريد استخدامها؟</string>
+    <string name="g09_freeze_filter_text">تعذّرت قراءة قائمة الأشخاص أو التطبيقات المراد تخطيها. ما زالت المكالمات تُسجَّل وتُحفظ على هذا الهاتف. النسخ الاحتياطي والتفريغ النصي والتنظيف التلقائي متوقفة حتى تجيب.</string>
+    <string name="g09_freeze_record_everyone">سجّل الجميع</string>
+    <string name="g09_freeze_reviewed_text">أصبح بالإمكان قراءة قائمة التخطي مجددًا. تُحفظ المكالمات المسجّلة في الأثناء. يُستأنف النسخ الاحتياطي والتفريغ والتنظيف عند التأكيد ويشمل المكالمات السابقة للإيقاف.</string>
+    <string name="g09_freeze_keep_all">احتفظ بالكل واستأنف</string>
+    <string name="g09_freeze_corrupt_text">النسخ الاحتياطي والتنظيف متوقفان: اضغط للمراجعة والاستئناف</string>
+    <string name="g09_frozen_toast">متوقف حتى تتم مراجعة قائمة التخطي. راجع الرئيسية.</string>
+    <string name="g09_frozen_question_text">تعذّرت قراءة قائمة جهات الاتصال المراد تخطيها، لذا توقف النسخ الاحتياطي والتنظيف. هل تحتفظ بهذه المكالمة أم تحذفها الآن؟</string>
+    <string name="g09_review_summary">سُجّلت %1$d مكالمة بينما تعذّرت قراءة قائمتك. %2$d منها في قائمة التخطي الآن أو تعذّر التحقق منها.</string>
+    <string name="g09_review_none">سُجّلت %1$d مكالمة بينما تعذّرت قراءة قائمتك. ولا واحدة منها في قائمة التخطي.</string>
+    <string name="g09_review_button">مراجعة</string>
+    <string name="g09_review_title">مكالمات للاطلاع</string>
+    <string name="g09_review_done">تم، احتفظ بالباقي</string>
+    <string name="g09_review_done_note">يُنسخ الباقي احتياطيًا ويُفرَّغ نصيًا كالمعتاد.</string>
+    <string name="g09_review_done_only">تم</string>
+    <string name="g09_review_delete">حذف</string>
+    <string name="g09_review_tag_skip">في قائمة التخطي الآن</string>
+    <string name="g09_review_tag_unsure">تعذّر التحقق</string>
+    <string name="g09_audio_format_unknown">هذا الإصدار لا يعرف تنسيق الصوت المحفوظ، لذا يُستخدم الافتراضي.</string>
+    <string name="g09_audio_source_unknown">هذا الإصدار لا يعرف مصدر الصوت المحفوظ، لذا يُستخدم الافتراضي.</string>
+    <string name="g09_card_write_failed">تعذّر الحفظ؛ لم يتغيّر شيء.</string>
+</resources>

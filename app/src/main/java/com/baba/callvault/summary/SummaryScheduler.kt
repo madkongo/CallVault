@@ -8,6 +8,8 @@
 
 package com.baba.callvault.summary
 
+import com.baba.callvault.data.settings.FreezeGate
+import com.baba.callvault.data.settings.FrozenConsumer
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Data
@@ -90,6 +92,7 @@ object SummaryScheduler {
      * sequence read and the enqueue then run on the process scope, so a sheet that closes cannot cut them off.
      */
     fun fromScreen(context: Context, displayName: String, model: SummaryModel = SummaryModel.DEFAULT): Job? {
+        if (FreezeGate.heldForTap(context, FrozenConsumer.SUMMARY)) return null
         if (!requests.tryAcquire(displayName, System.currentTimeMillis())) {
             AppLogger.i(TAG, "Summary already requested a moment ago for this recording; ignoring the repeat tap")
             return null
@@ -104,6 +107,7 @@ object SummaryScheduler {
      * A failed read is the explicit UNREAD flag, never 0: the worker then does not run it and says "tap again".
      */
     suspend fun requestNow(context: Context, displayName: String, model: SummaryModel = SummaryModel.DEFAULT) {
+        if (FreezeGate.heldForTap(context, FrozenConsumer.SUMMARY)) return
         if (!requests.tryAcquire(displayName, System.currentTimeMillis())) {
             AppLogger.i(TAG, "Summary already requested a moment ago for this recording; ignoring the repeat tap")
             return

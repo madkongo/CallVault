@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G09-A (rf/g09-a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-29 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_import_confirm_text">Οι ρυθμίσεις του αρχείου αντικαθιστούν τις δικές σας. Όσες δεν περιέχει μένουν ως έχουν. Η σύζευξη, οι φάκελοι και η ρύθμιση αυτού του τηλεφώνου δεν αλλάζουν.</string>
+    <string name="g09_import_deleting_heading">Αλλάζει επίσης ρυθμίσεις που διαγράφουν εγγραφές:</string>
+    <string name="g09_import_name_keep_local">Διατήρηση εγγραφών σε αυτό το τηλέφωνο (ημέρες)</string>
+    <string name="g09_import_name_keep_drive">Διατήρηση εγγραφών στο Drive (ημέρες)</string>
+    <string name="g09_import_name_space_limit">Όριο χώρου</string>
+    <string name="g09_import_name_min_length">Παράλειψη κλήσεων μικρότερων από (δευτερόλεπτα)</string>
+    <string name="g09_import_pair_line">Μετά την κλήση: διατήρηση → ερώτηση, και διαγραφή αν δεν απαντήσω εντός 24 ωρών</string>
+    <string name="g09_import_apply_all">Εισαγωγή όλων</string>
+    <string name="g09_import_apply_without">Εισαγωγή χωρίς αυτές</string>
+    <string name="g09_import_skipped">Παραλείφθηκαν %1$d ρυθμίσεις του αρχείου· αυτή η έκδοση δεν μπορεί να χρησιμοποιήσει τις τιμές τους.</string>
+    <string name="g09_import_changed_meanwhile">Οι ρυθμίσεις σας άλλαξαν ενώ ήταν ανοιχτό αυτό το παράθυρο. Δεν εισήχθη τίποτα· δοκιμάστε ξανά.</string>
+    <string name="g09_import_write_failed">Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων που εισήχθησαν· δεν άλλαξε τίποτα.</string>
+    <string name="g09_transfer_deleting_text">Το παλιό σας τηλέφωνο είχε και ρυθμίσεις που διαγράφουν εγγραφές αυτόματα. Να χρησιμοποιηθούν σε αυτό το τηλέφωνο;</string>
+    <string name="g09_transfer_deleting_use">Χρήση των ρυθμίσεων του παλιού τηλεφώνου</string>
+    <string name="g09_transfer_deleting_keep">Διατήρηση των ρυθμίσεων αυτού του τηλεφώνου</string>
+    <string name="g09_transfer_expired">Οι ρυθμίσεις καθαρισμού του παλιού τηλεφώνου δεν χρησιμοποιήθηκαν. Διατηρήθηκαν οι ρυθμίσεις αυτού του τηλεφώνου· μπορείτε να τις αλλάξετε στις Ρυθμίσεις.</string>
+    <string name="g09_transfer_deleting_unreadable">Δεν ήταν δυνατή η ανάγνωση των ρυθμίσεων καθαρισμού του παλιού τηλεφώνου· διατηρήθηκαν οι ρυθμίσεις αυτού του τηλεφώνου.</string>
+    <string name="g09_import_unreadable_value">μη αναγνώσιμο</string>
+    <!-- 🧪 machine translation 2026-11-30 (rf/g09-a), needs a native-speaker check -->
+    <string name="g09_unreadable_title">Ορισμένες ρυθμίσεις δεν διαβάστηκαν</string>
+    <string name="g09_unreadable_row">%1$s: η αποθηκευμένη τιμή δεν διαβάστηκε, οπότε χρησιμοποιείται ασφαλής τιμή</string>
+    <string name="g09_unreadable_use">Χρήση της αποθηκευμένης τιμής</string>
+    <string name="g09_unreadable_keep">Διατήρηση της ασφαλούς τιμής</string>
+    <string name="g09_unreadable_confirm">Αυτή η τιμή διαγράφει ηχογραφήσεις νωρίτερα από την ασφαλή. Να χρησιμοποιηθεί;</string>
+    <string name="g09_freeze_filter_text">Η λίστα ατόμων ή εφαρμογών προς παράλειψη δεν διαβάστηκε. Οι κλήσεις εξακολουθούν να ηχογραφούνται και να φυλάσσονται σε αυτό το τηλέφωνο. Η δημιουργία αντιγράφων, η απομαγνητοφώνηση και ο αυτόματος καθαρισμός είναι σε παύση μέχρι να απαντήσετε.</string>
+    <string name="g09_freeze_record_everyone">Ηχογράφηση όλων</string>
+    <string name="g09_freeze_reviewed_text">Η λίστα παράλειψης διαβάζεται ξανά. Οι κλήσεις που ηχογραφήθηκαν στο μεταξύ διατηρούνται. Τα αντίγραφα, η απομαγνητοφώνηση και ο καθαρισμός συνεχίζονται μόλις επιβεβαιώσετε και καλύπτουν και κλήσεις πριν από την παύση.</string>
+    <string name="g09_freeze_keep_all">Διατήρηση όλων και συνέχεια</string>
+    <string name="g09_freeze_corrupt_text">Αντίγραφα και καθαρισμός σε παύση: πατήστε για έλεγχο και συνέχεια</string>
+    <string name="g09_frozen_toast">Σε παύση μέχρι να ελεγχθεί η λίστα παράλειψης. Δείτε την Αρχική.</string>
+    <string name="g09_frozen_question_text">Η λίστα επαφών προς παράλειψη δεν διαβάστηκε, οπότε αντίγραφα και καθαρισμός είναι σε παύση. Να κρατήσετε αυτή την κλήση ή να τη διαγράψετε τώρα;</string>
+    <string name="g09_review_summary">Ηχογραφήθηκαν %1$d κλήσεις ενώ η λίστα σας δεν διαβαζόταν. %2$d από αυτές είναι τώρα στη λίστα παράλειψης ή δεν ελέγχθηκαν.</string>
+    <string name="g09_review_none">Ηχογραφήθηκαν %1$d κλήσεις ενώ η λίστα σας δεν διαβαζόταν. Καμία δεν είναι στη λίστα παράλειψης.</string>
+    <string name="g09_review_button">Έλεγχος</string>
+    <string name="g09_review_title">Κλήσεις για προβολή</string>
+    <string name="g09_review_done">Τέλος, κράτηση των υπολοίπων</string>
+    <string name="g09_review_done_note">Οι υπόλοιπες αντιγράφονται και απομαγνητοφωνούνται κανονικά.</string>
+    <string name="g09_review_done_only">Τέλος</string>
+    <string name="g09_review_delete">Διαγραφή</string>
+    <string name="g09_review_tag_skip">Τώρα στη λίστα παράλειψης</string>
+    <string name="g09_review_tag_unsure">Δεν ελέγχθηκε</string>
+    <string name="g09_audio_format_unknown">Η αποθηκευμένη μορφή ήχου δεν είναι γνωστή σε αυτή την έκδοση, οπότε χρησιμοποιείται η προεπιλογή.</string>
+    <string name="g09_audio_source_unknown">Η αποθηκευμένη πηγή ήχου δεν είναι γνωστή σε αυτή την έκδοση, οπότε χρησιμοποιείται η προεπιλογή.</string>
+    <string name="g09_card_write_failed">Δεν ήταν δυνατή η αποθήκευση· δεν άλλαξε τίποτα.</string>
+</resources>
