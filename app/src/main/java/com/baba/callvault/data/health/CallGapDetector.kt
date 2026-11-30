@@ -13,13 +13,36 @@ data class CallLogEntry(
     val startedAt: Long,
     val durationSeconds: Long,
     val isIncoming: Boolean,
-    val label: String?
+    val label: String?,
+    /** The call log's own row id (_ID), which follows the order the rows were written in; -1 when not read. */
+    val rowId: Long = -1L,
 )
 
 /** A call that should have been recorded and that CallVault never observed. */
 data class CallGap(val startedAt: Long, val label: String?)
 
-data class SweepResult(val gaps: List<CallGap>, val newWatermark: Long)
+/** A call the sweep could not judge, final: [why] says what made it so. */
+data class NotJudgedCall(val startedAt: Long, val isIncoming: Boolean, val why: NotJudgedWhy)
+
+/** A call whose judgement waits for a read that failed this sweep; the watermark never passes it. */
+data class PendingCall(val startedAt: Long, val isIncoming: Boolean, val why: ReadFailure)
+
+/** What failed to read, so a sweep that kept a call pending can say so. */
+enum class ReadFailure { HISTORY }
+
+/**
+ * The sweep's answer. [unobservedRead] counts the calls that were looked at after the floor and the observed matches (design W3-G12
+ * §3.2, "judge only unobserved calls"); the verdict counts add up to it.
+ */
+data class SweepResult(
+    val gaps: List<CallGap>,
+    val newWatermark: Long,
+    val notJudged: List<NotJudgedCall> = emptyList(),
+    val pending: List<PendingCall> = emptyList(),
+    val unobservedRead: Int = 0,
+    val expectedCount: Int = 0,
+    val notExpectedCount: Int = 0,
+)
 
 /**
  * Finds calls CallVault never saw — the daemon-dead case, which produces no end-of-call event and so
@@ -43,13 +66,14 @@ data class SweepResult(val gaps: List<CallGap>, val newWatermark: Long)
 object CallGapDetector {
 
     /** Half-width of the window in which an observed end counts as the same call. */
-    private const val TOLERANCE_MILLIS = 90_000L
+    private const val TOLERANCE_MILLIS = GapExpectation.TOLERANCE_MS
 
     /** Answered calls shorter than this are ignored: the largest false-alarm source, and least useful. */
     private const val MIN_ANSWERED_SECONDS = 5L
 
     private const val MILLIS_PER_SECOND = 1_000L
 
+    /** The sweep with the settings as they are NOW for both directions: the form before the settings history (G12-A2). */
     fun sweep(
         entries: List<CallLogEntry>,
         observedCallEnds: List<Long>,
@@ -58,8 +82,26 @@ object CallGapDetector {
         watermark: Long,
         ringCapacity: Int,
         windowStart: Long
+    ): SweepResult = sweep(
+        entries, observedCallEnds,
+        judge = { if (if (it.isIncoming) autoRecordIncoming else autoRecordOutgoing) GapVerdict.Expected else GapVerdict.NotExpected },
+        watermark = watermark, ringCapacity = ringCapacity, windowStart = windowStart,
+    )
+
+    /**
+     * The sweep with a judgement per UNOBSERVED call ([judge]: the settings of the call's time, G12-A2 design W3-G12 §3.2, N2-088).
+     * A call is judged only when it was not observed (an observed one needs no expectation). A [GapVerdict.Pending] call keeps the
+     * watermark below it, so the call log re-reads it at the next sweep; a [GapVerdict.NotJudged] call is final and may be passed.
+     */
+    fun sweep(
+        entries: List<CallLogEntry>,
+        observedCallEnds: List<Long>,
+        judge: (CallLogEntry) -> GapVerdict,
+        watermark: Long,
+        ringCapacity: Int,
+        windowStart: Long
     ): SweepResult {
-        val newWatermark = entries.maxOfOrNull { it.startedAt }?.coerceAtLeast(watermark) ?: watermark
+        val newest = entries.maxOfOrNull { it.startedAt }?.coerceAtLeast(watermark) ?: watermark
         val oldestRemembered = observedCallEnds.minOrNull()
 
         val floor = when {
@@ -70,20 +112,36 @@ object CallGapDetector {
             // is a true floor, reaching further back than the ring alone would allow.
             windowStart > 0L -> windowStart
             // Neither an eviction horizon nor a known start: nothing can be judged safely.
-            else -> return SweepResult(emptyList(), newWatermark)
+            else -> return SweepResult(emptyList(), newest)
         }
 
-        val gaps = entries
+        val unobserved = entries
             .filter { it.startedAt > watermark }
             .filter { it.startedAt >= floor }
             .filter { it.durationSeconds >= MIN_ANSWERED_SECONDS }
-            .filter { if (it.isIncoming) autoRecordIncoming else autoRecordOutgoing }
             .filterNot { entry ->
                 val expectedEnd = entry.startedAt + entry.durationSeconds * MILLIS_PER_SECOND
                 observedCallEnds.any { end -> kotlin.math.abs(end - expectedEnd) <= TOLERANCE_MILLIS }
             }
-            .map { CallGap(it.startedAt, it.label) }
 
-        return SweepResult(gaps, newWatermark)
+        val gaps = mutableListOf<CallGap>()
+        val notJudged = mutableListOf<NotJudgedCall>()
+        val pending = mutableListOf<PendingCall>()
+        var notExpected = 0
+        for (entry in unobserved) {
+            when (val verdict = judge(entry)) {
+                GapVerdict.Expected -> gaps += CallGap(entry.startedAt, entry.label)
+                GapVerdict.NotExpected -> notExpected++
+                is GapVerdict.NotJudged -> notJudged += NotJudgedCall(entry.startedAt, entry.isIncoming, verdict.why)
+                is GapVerdict.Pending -> pending += PendingCall(entry.startedAt, entry.isIncoming, verdict.why)
+            }
+        }
+        // The watermark never passes a pending call: min(newest read entry, oldest pending - 1), and never below where it was.
+        val held = pending.minOfOrNull { it.startedAt }?.let { (it - 1L).coerceAtLeast(watermark) }
+        val newWatermark = if (held != null) minOf(newest, held) else newest
+        return SweepResult(
+            gaps = gaps, newWatermark = newWatermark, notJudged = notJudged, pending = pending,
+            unobservedRead = unobserved.size, expectedCount = gaps.size, notExpectedCount = notExpected,
+        )
     }
 }

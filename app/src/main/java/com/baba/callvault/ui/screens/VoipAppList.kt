@@ -124,6 +124,27 @@ object VoipAppList {
         return classify(facts, marked, VoipCallApps.seen(context), VoipCallApps.seeds(context), voiceSeen).copy(dropped = dropped)
     }
 
+    /**
+     * The counts for the report's settings block (G12-A2, #442): the same grouping as [load], read with no side effect (no prune, no
+     * seed), so exporting a report never changes what the list will show. Null when the packages cannot be listed.
+     */
+    fun countsForReport(context: Context): com.baba.callvault.system.diagnostics.ReportSettingsBlock.AppListCounts? {
+        val pm = context.packageManager
+        @Suppress("DEPRECATION")
+        val infos = runCatching { pm.getInstalledPackages(PackageManager.GET_PERMISSIONS) }.getOrNull() ?: return null
+        val connectionServices = runCatching {
+            @Suppress("DEPRECATION")
+            pm.queryIntentServices(Intent(VoipTelecomDeclared.CONNECTION_SERVICE_ACTION), 0).mapNotNull { it.serviceInfo?.packageName }.toSet()
+        }.getOrDefault(emptySet())
+        var dropped = 0
+        val facts = infos.filter { it.packageName != context.packageName }.mapNotNull { info ->
+            runCatching { factsOf(pm, info, connectionServices) }.getOrElse { dropped++; null }
+        }
+        val marked = AppPreferences(context).getVoipUserCallApps()
+        val result = classify(facts, marked, VoipCallApps.seen(context), VoipCallApps.seeds(context), VoipCallApps.pairsSeen(context).associateBy { it.pkg })
+        return com.baba.callvault.system.diagnostics.ReportSettingsBlock.AppListCounts(result.callingApps.size, result.otherApps.size, dropped)
+    }
+
     private fun factsOf(pm: PackageManager, info: PackageInfo, connectionServices: Set<String>): AppFacts {
         val app = info.applicationInfo ?: error("no application info")
         val system = (app.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0

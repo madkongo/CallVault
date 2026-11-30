@@ -106,6 +106,7 @@ internal object ThreadNames {
         "cv-shizuku-heal",
         "cv-shizuku-probe",
         "cv-shizuku-shell",
+        "cv-shutdown-reading",
         "cv-shutdown-wd",
         "cv-stale-kill",
         "cv-stale-ps",

@@ -1342,6 +1342,16 @@ fun HomeScreen(
                         onSetRecordingState = { viewModel.setRecordingState(it) },
                     )
                     }
+                    // G12-A2 (N2-088): calls the gap sweep could not check against the settings of their time. A soft line, never a failure
+                    // card; a tap opens Settings, where the debug report is shared.
+                    if (uiState.uncheckedCalls > 0) {
+                        Text(
+                            text = pluralStringResource(R.plurals.home_unchecked_calls, uiState.uncheckedCalls, uiState.uncheckedCalls),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).padding(horizontal = 4.dp, vertical = 8.dp),
+                        )
+                    }
                     // G08-B: an optional permission taken away after setup, amber, only while the status card above is not red (design W3-G08 §3.2).
                     if (heroTone(uiState.status) != CvTone.Error) {
                         uiState.optionalCards.forEach { card ->

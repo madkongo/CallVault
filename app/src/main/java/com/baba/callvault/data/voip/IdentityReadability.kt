@@ -33,6 +33,9 @@ object IdentityReadability {
     private const val KEY_STREAK = "streak"
     private const val KEY_DISMISSED = "dismissed"
 
+    /** The unread streak now, for the report's settings block (#442); 0 when none. */
+    fun streak(context: Context): Int = prefs(context).getInt(KEY_STREAK, 0)
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** One app call's first identity read. A failed write keeps the old streak (the row may come one call late, never wrongly). */

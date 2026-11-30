@@ -73,8 +73,8 @@ class CallLogReaderTest {
 
         assertEquals(
             listOf(
-                CallLogEntry(startedAt = 3_000L, durationSeconds = 45L, isIncoming = false, label = "Bob"),
-                CallLogEntry(startedAt = 2_000L, durationSeconds = 30L, isIncoming = true, label = "Alice")
+                CallLogEntry(startedAt = 3_000L, durationSeconds = 45L, isIncoming = false, label = "Bob", rowId = 2L),
+                CallLogEntry(startedAt = 2_000L, durationSeconds = 30L, isIncoming = true, label = "Alice", rowId = 1L)
             ),
             result
         )
@@ -124,12 +124,22 @@ class CallLogReaderTest {
             sortOrder: String?
         ): Cursor {
             val watermark = selectionArgs?.firstOrNull()?.toLongOrNull() ?: Long.MIN_VALUE
-            val cursor = MatrixCursor(
-                arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME)
-            )
-            rows.filter { it.date > watermark }
-                .sortedByDescending { it.date }
-                .forEach { cursor.addRow(arrayOf<Any>(it.date, it.durationSeconds, it.type, it.name)) }
+            // Like the real provider, answers with exactly the columns asked for; _ID is the row's place in the table (1-based).
+            val columns = projection ?: arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME, CallLog.Calls._ID)
+            val cursor = MatrixCursor(columns)
+            rows.withIndex().filter { it.value.date > watermark }
+                .sortedByDescending { it.value.date }
+                .forEach { (index, row) ->
+                    cursor.addRow(columns.map<String, Any> { column ->
+                        when (column) {
+                            CallLog.Calls.DATE -> row.date
+                            CallLog.Calls.DURATION -> row.durationSeconds
+                            CallLog.Calls.TYPE -> row.type
+                            CallLog.Calls.CACHED_NAME -> row.name
+                            else -> (index + 1).toLong()
+                        }
+                    })
+                }
             return cursor
         }
 

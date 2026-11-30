@@ -688,6 +688,9 @@ class AppPreferences(context: Context) {
 
     private val appContext: Context = context.applicationContext ?: context
 
+    /** The application context, for the always-on line of a settings import (G12-A2). */
+    internal fun logContext(): Context = appContext
+
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     /**

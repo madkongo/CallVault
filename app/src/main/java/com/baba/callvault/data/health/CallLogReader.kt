@@ -42,7 +42,7 @@ object CallLogReader {
         return runCatching {
             context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
-                arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME),
+                arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME, CallLog.Calls._ID),
                 "${CallLog.Calls.DATE} > ?",
                 arrayOf(watermark.toString()),
                 "${CallLog.Calls.DATE} DESC"
@@ -56,7 +56,8 @@ object CallLogReader {
                                 startedAt = cursor.getLong(0),
                                 durationSeconds = cursor.getLong(1),
                                 isIncoming = type == CallLog.Calls.INCOMING_TYPE,
-                                label = cursor.getString(3)?.takeIf { it.isNotBlank() }
+                                label = cursor.getString(3)?.takeIf { it.isNotBlank() },
+                                rowId = cursor.getLong(4),
                             )
                         )
                     }

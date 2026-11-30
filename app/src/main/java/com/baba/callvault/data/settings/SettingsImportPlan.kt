@@ -82,6 +82,13 @@ class SettingsImportPlan(
             val kept = plan.accepted.keys.count { it in skips }
             if (kept > 0) AppLogger.i(TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_KEPT, Arg.count(kept)).render())
             AppLogger.i(TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_DONE, Arg.count(toWrite.size)).render())
+            // G12-A2 (N2-091): the report says an import happened and how much of it applied; the keys follow as "settings changed".
+            runCatching {
+                com.baba.callvault.system.diagnostics.CallEndLog.decision(
+                    preferences.logContext(),
+                    SafeLine.of(com.baba.callvault.utils.safelog.templates.DecisionLines.SETTINGS_IMPORT, Arg.count(toWrite.size), Arg.count(plan.skipped.size)),
+                )
+            }
             return Outcome.Applied(toWrite.size)
         }
 

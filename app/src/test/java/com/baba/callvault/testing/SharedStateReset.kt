@@ -62,5 +62,10 @@ object SharedStateReset {
         // G08-C: the maker-screen probe's per-process verdict and the once-per-process lines of the probe and of the Home tip.
         com.baba.callvault.system.phone.MakerBackgroundScreens.forgetForTest()
         com.baba.callvault.system.phone.MakerStepsTip.forgetForTest()
+        // G12-A2: the settings journal's listener, its collected burst and its scheduler are process-wide.
+        com.baba.callvault.system.diagnostics.SettingsChangeJournal.forgetForTest()
+        com.baba.callvault.data.health.HistoryWrites.forgetForTest()
+        com.baba.callvault.integrations.adb.ShutdownWdReceiver.readingBudgetMs = com.baba.callvault.integrations.adb.ShutdownWdReceiver.READING_BUDGET_MS
+        com.baba.callvault.integrations.adb.ShutdownWdReceiver.resetReadingWriter()
     }
 }

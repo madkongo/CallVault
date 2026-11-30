@@ -73,6 +73,7 @@ internal enum class BoundedName(val word: MiscLines) {
     LEVEL_DECODE_CLOSE(MiscLines.BC_LEVEL_DECODE_CLOSE),
     HANDOFF_PREPARE(MiscLines.BC_HANDOFF_PREPARE),
     DRIVE_COPY(MiscLines.BC_DRIVE_COPY),
+    SHUTDOWN_READING(MiscLines.BC_SHUTDOWN_READING),
     ;
 
     val key: String get() = word.text
