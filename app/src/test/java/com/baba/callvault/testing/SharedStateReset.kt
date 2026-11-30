@@ -42,5 +42,7 @@ object SharedStateReset {
         com.baba.callvault.server.ShizukuRecorderHealth.forgetRetiresForTest()
         // G08-A1: the once-per-process unreadable-input lines of the setup-items reader.
         com.baba.callvault.onboarding.SetupItemsOff.forgetForTest()
+        // G07-E: the stored USB-debugging reading, its last-attempt stamp and generation.
+        com.baba.callvault.integrations.adb.UsbDebuggingShellRead.forgetForTest()
     }
 }

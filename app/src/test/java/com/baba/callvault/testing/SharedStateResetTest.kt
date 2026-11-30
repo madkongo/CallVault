@@ -59,4 +59,15 @@ class SharedStateResetTest {
 
         assertEquals(2, SetupJournal.readForReport().orEmpty().lines().count { it.contains("while a standalone launch ran") })
     }
+
+    @Test
+    fun `resetAll forgets the stored USB-debugging reading and its last attempt`() {
+        com.baba.callvault.integrations.adb.UsbDebuggingShellRead.refreshWith(1_000L) { "1" }
+        assertFalse(com.baba.callvault.integrations.adb.UsbDebuggingShellRead.dueForRead(2_000L))
+
+        SharedStateReset.resetAll()
+
+        assertTrue(com.baba.callvault.integrations.adb.UsbDebuggingShellRead.dueForRead(2_000L))
+        assertEquals(null, com.baba.callvault.integrations.adb.UsbDebuggingShellRead.current(2_000L))
+    }
 }

@@ -18,15 +18,19 @@ import com.baba.callvault.server.RecorderConnection
  * the "paused off Wi-Fi" notice and its "Turn USB debugging on" button never showed — while the report's own shell
  * read said `adb_enabled as shell: 0`. [UsbDebuggingPolicy] now takes this as the answer when it is fresh.
  *
- * Refreshed off the main thread (it starts `settings get` in the recorder — a fork+exec charged to "Android System"),
+ * Refreshed off the main thread (the recorder reads the setting in process; its capped `settings get` fallback is a fork+exec charged to "Android System"),
  * on every change of the switch, on Wireless debugging changing, and on keep-alive ticks only where
- * [UsbDebuggingPolicy.shellReadNeed] says nothing cheaper answers. Where R1 answers (adbd up, Wireless debugging off)
+ * [UsbDebuggingPolicy.shellReadNeed] says nothing cheaper answers AND the last try is [READ_EVERY_MS] old (G07-E). Where R1 answers (adbd up, Wireless debugging off)
  * the tick records that proof instead ([noteProvenOnByR1]), with the same freshness, so a brief adbd stop reads ON as
  * the last per-tick shell read did. Forgotten only on a switch change; otherwise it simply expires after [FRESH_MS].
  */
 object UsbDebuggingShellRead {
 
-    private const val FRESH_MS = 2 * 60_000L
+    /** How long a stored value answers (G07-E: was 2 min, when every tick read). */
+    private const val FRESH_MS = 15 * 60_000L
+
+    /** The keep-alive tick asks again only when the last attempt is this old; a change or an event reads at once (G07-E). */
+    private const val READ_EVERY_MS = 10 * 60_000L
 
     /** Where a value came from: the recorder's read, or R1's proof (adbd up with Wireless debugging off). */
     enum class Source { SHELL, R1 }
@@ -45,6 +49,9 @@ object UsbDebuggingShellRead {
     @Volatile private var reading: Reading? = null
     @Volatile private var miss: Miss? = null
 
+    /** When a read was last tried, stored or not: a failed read waits for the interval too, so a down recorder is not asked every tick. 0 = never. */
+    @Volatile private var lastAttemptMs = 0L
+
     /** Bumped by every [forget], i.e. every switch change. A proof or read begun before one is dropped. */
     @Volatile private var generation = 0L
 
@@ -53,10 +60,25 @@ object UsbDebuggingShellRead {
 
     fun generation(): Long = generation
 
+    /**
+     * True when the tick should ask the recorder: nothing was tried since the last switch change, or the last try (a stored value, R1's proof or a
+     * failed read) is [READ_EVERY_MS] old. Events (a switch change, the screen coming on, the recorder reconnecting) skip this and read at once.
+     */
+    fun dueForRead(now: Long = System.currentTimeMillis()): Boolean {
+        val last = maxOf(lastAttemptMs, reading?.atMs ?: 0L)
+        return last == 0L || now - last >= READ_EVERY_MS
+    }
+
+    /** Tests only: the state of a fresh process. */
+    internal fun forgetForTest() {
+        synchronized(this) { reading = null; miss = null; generation = 0L; lastAttemptMs = 0L }
+    }
+
     /** A switch changed: what was read or proven described the old switches. */
     @Synchronized
     fun forget() {
         reading = null
+        lastAttemptMs = 0L
         generation++
         miss = Miss.SWITCH_CHANGED
     }
@@ -109,6 +131,7 @@ object UsbDebuggingShellRead {
      */
     internal fun refreshWith(now: Long, read: () -> String?): Boolean? {
         val startedIn = generation
+        lastAttemptMs = now
         val on = parse(runCatching(read).getOrNull()?.trim())
         synchronized(this) {
             if (startedIn != generation) {

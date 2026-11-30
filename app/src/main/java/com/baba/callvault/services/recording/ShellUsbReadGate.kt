@@ -28,7 +28,7 @@ internal class ShellUsbReadGate {
         val log = if (need == last) null else when (need) {
             ShellReadNeed.READ ->
                 "USB debugging: only the recorder's read can tell (Wireless debugging on, or adbd stopped/unreadable); " +
-                    "asking it each keep-alive tick"
+                    "asking it when its answer is 10 minutes old, and on a change"
             ShellReadNeed.R1_DECIDES ->
                 "USB debugging: adbd up with Wireless debugging off proves it on (R1); not asking the recorder"
             ShellReadNeed.SETTING_DECIDES ->
