@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -29,8 +30,11 @@ import androidx.compose.ui.res.stringResource
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ModeCapability
+import com.baba.callvault.services.recording.VoipRingListenerAccess
 import com.baba.callvault.services.recording.VoipToggleEffects
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // App (VoIP) call rows. The classic screen and the wizard draw them together through [VoipRecordingToggle];
 // the new Settings screen spreads them over "Calls to record" and "Calls to skip".
@@ -117,6 +121,7 @@ internal fun VoipRecordingSwitch(enabled: Boolean, onEnabledChange: (Boolean) ->
         },
         infoExtra = if (enabled && !arming && !unavailable) stringResource(R.string.voip_recording_names_hint) else null,
     )
+    AllowRingListenerAgain(enabled = enabled && supported)
     if (arming) {
         SettingsHint(stringResource(R.string.voip_recording_arming))
     } else if (unavailable) {
@@ -146,6 +151,34 @@ internal fun VoipRecordingSwitch(enabled: Boolean, onEnabledChange: (Boolean) ->
             },
         )
     }
+}
+
+/**
+ * W3-G08 §5.3 (N2-076): shown under "Record app calls" when the user turned CallVault's notification access off by hand. It is left off, not
+ * re-approved behind their back; this row is the way to allow it again. The state is read off the main thread, and an unreadable system shows nothing.
+ */
+@Composable
+internal fun AllowRingListenerAgain(enabled: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var refresh by remember { mutableStateOf(0) }
+    val leftOff by produceState(false, enabled, refresh) {
+        value = enabled && withContext(Dispatchers.IO) { VoipRingListenerAccess.isLeftOff(context) }
+    }
+    if (!leftOff) return
+    NavigationRow(
+        icon = Icons.Filled.Groups,
+        label = stringResource(R.string.voip_ring_left_off_label),
+        value = stringResource(R.string.voip_ring_left_off_value),
+        onClick = {
+            scope.launch {
+                withContext(Dispatchers.IO) { VoipRingListenerAccess.allowAgain(context) }
+                refresh++
+            }
+        },
+        keepSupportingInline = true,
+        valueColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /**
