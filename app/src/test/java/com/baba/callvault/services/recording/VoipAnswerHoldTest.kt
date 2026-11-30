@@ -82,6 +82,32 @@ class VoipAnswerHoldTest {
     }
 
     @Test
+    fun `a normal-mode call is held only when its package has a proven answer signal`() {
+        assertEquals(true, VoipAnswerHold.applies(recordFromAnswer = true, callPackage = "jp.naver.line.android", viaNormalMode = true, answerSignalProven = true))
+        assertEquals(false, VoipAnswerHold.applies(recordFromAnswer = true, callPackage = "jp.naver.line.android", viaNormalMode = true, answerSignalProven = false))
+        assertEquals(false, VoipAnswerHold.applies(recordFromAnswer = false, callPackage = "jp.naver.line.android", viaNormalMode = true, answerSignalProven = true))
+        assertEquals(false, VoipAnswerHold.applies(recordFromAnswer = true, callPackage = null, viaNormalMode = true, answerSignalProven = true))
+    }
+
+    @Test
+    fun `an unheld normal-mode call is watched for the proof only while it has none`() {
+        assertEquals(true, VoipAnswerHold.learnsAnswerSignal(true, "jp.naver.line.android", viaNormalMode = true, answerSignalProven = false))
+        assertEquals(false, VoipAnswerHold.learnsAnswerSignal(true, "jp.naver.line.android", viaNormalMode = true, answerSignalProven = true))
+        assertEquals(false, VoipAnswerHold.learnsAnswerSignal(true, "com.whatsapp", viaNormalMode = false, answerSignalProven = false))
+        assertEquals(false, VoipAnswerHold.learnsAnswerSignal(false, "jp.naver.line.android", viaNormalMode = true, answerSignalProven = false))
+        assertEquals(false, VoipAnswerHold.learnsAnswerSignal(true, null, viaNormalMode = true, answerSignalProven = false))
+    }
+
+    @Test
+    fun `the proof is a ringing read before an answered read, never one alone`() {
+        assertEquals(true, VoipAnswerHold.provesAnswerSignal(VOIP_ANSWERED, seenRinging = true))
+        assertEquals(false, VoipAnswerHold.provesAnswerSignal(VOIP_ANSWERED, seenRinging = false))
+        assertEquals(false, VoipAnswerHold.provesAnswerSignal(VOIP_RINGING, seenRinging = true))
+        assertEquals(false, VoipAnswerHold.provesAnswerSignal(null, seenRinging = true))
+        assertEquals(false, VoipAnswerHold.provesAnswerSignal(VOIP_NO_NOTIFICATION, seenRinging = true))
+    }
+
+    @Test
     fun `no hold when the setting is off or the app is unknown`() {
         assertEquals(false, VoipAnswerHold.applies(recordFromAnswer = false, callPackage = "com.whatsapp", viaNormalMode = false))
         assertEquals(false, VoipAnswerHold.applies(recordFromAnswer = true, callPackage = null, viaNormalMode = false))

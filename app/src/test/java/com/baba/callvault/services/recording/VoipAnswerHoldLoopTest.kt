@@ -52,6 +52,7 @@ class VoipAnswerHoldLoopTest {
         }
         override fun record(line: com.baba.callvault.utils.safelog.SafeLine) { events += "log:" + line.render().substringAfter("app call answer hold: ").substringBefore(" (") }
         override fun debug(line: String) = Unit
+        override fun learnedAnswerSignal() { events += "learned" }
     }
 
     @Test
@@ -86,6 +87,43 @@ class VoipAnswerHoldLoopTest {
         VoipAnswerHoldLoop(host, normalMode = false, now = { 0L }).run()
         assertTrue(host.events.toString(), "started" !in host.events)
         assertEquals(1, host.events.count { it == "log:held until the call is answered" })
+    }
+
+    @Test
+    fun `a learning poll proves the signal on ringing then answered and never holds or announces`() = runTest {
+        val host = FakeHost(listOf(VOIP_NO_NOTIFICATION, VOIP_RINGING, VOIP_RINGING, VOIP_ANSWERED))
+        VoipAnswerHoldLoop(host, normalMode = true, now = { 0L }).learn()
+        assertEquals(listOf("learned"), host.events)
+    }
+
+    @Test
+    fun `a learning poll that reads answered without a ring before it learns nothing`() = runTest {
+        val host = FakeHost(listOf(VOIP_NO_NOTIFICATION, VOIP_ANSWERED, VOIP_ANSWERED))
+        VoipAnswerHoldLoop(host, normalMode = true, now = { 0L }).learn()
+        assertEquals(emptyList<String>(), host.events)
+    }
+
+    @Test
+    fun `a learning poll stops when the call ends during a poll and learns nothing from it`() = runTest {
+        val host = FakeHost(listOf(VOIP_RINGING, VOIP_ANSWERED), endsDuringPoll = 2)
+        VoipAnswerHoldLoop(host, normalMode = true, now = { 0L }).learn()
+        assertEquals(emptyList<String>(), host.events)
+    }
+
+    @Test
+    fun `a learning poll gives up after the longest hold`() = runTest {
+        var clock = 0L
+        val host = FakeHost(List(5) { VOIP_RINGING })
+        // Each look at the clock moves it past the ceiling after the first poll.
+        VoipAnswerHoldLoop(host, normalMode = true, now = { clock.also { clock += VoipAnswerHold.MAX_HOLD_MS } }).learn()
+        assertEquals(emptyList<String>(), host.events)
+    }
+
+    @Test
+    fun `an app that is already proven is held in normal mode with the ordinary loop`() = runTest {
+        val host = FakeHost(listOf(VOIP_RINGING, VOIP_ANSWERED))
+        VoipAnswerHoldLoop(host, normalMode = true, now = { 0L }).run()
+        assertTrue(host.events.toString(), host.events.first() == "held:true" && "started" in host.events)
     }
 
     @Test

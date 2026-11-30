@@ -21,6 +21,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.voip.VoipAnswerSignal
 import com.baba.callvault.data.settings.DistributionFreeze
 import com.baba.callvault.data.health.CallOutcome
 import com.baba.callvault.services.recording.verdict.AppCallEvidence
@@ -539,7 +540,8 @@ object VoipRecordingCoordinator {
         // The capture had to open now; what waits for the pickup is the encode. See VoipAnswerHold.
         // Not a normal-mode call (BabApps item 108, review C31 rework): its notice gives no proven answer signal,
         // and a hold on an unproven signal can lose an answered call. Said in the always-on log when it applies.
-        val holdApplies = VoipAnswerHold.applies(prefs.isRecordFromAnswerEnabled(), callPackage, viaNormalMode)
+        val answerSignalProven = callPackage != null && VoipAnswerSignal.proven(context, callPackage)
+        val holdApplies = VoipAnswerHold.applies(prefs.isRecordFromAnswerEnabled(), callPackage, viaNormalMode, answerSignalProven)
         // The same "Recording started" toast and vibration a phone call gets; both follow their settings. Not while
         // held for the answer (N17): the hold says it when it releases, and an unanswered call never says it.
         if (!holdApplies) RecordingNotificationHelper(context).showRecordingStarted()
@@ -586,6 +588,10 @@ object VoipRecordingCoordinator {
             answerHoldJob = holdUntilAnswered(context, callPackage!!)
         } else if (viaNormalMode && prefs.isRecordFromAnswerEnabled()) {
             CallEndLog.record(context, SafeLine.of(VoipLines.CO_HOLD_NOT_HELD_NORMAL))
+            // Unproven: recorded from the ring, and watched (no hold, no release) for the proof that lets the next call be held.
+            if (VoipAnswerHold.learnsAnswerSignal(prefs.isRecordFromAnswerEnabled(), callPackage, viaNormalMode, answerSignalProven)) {
+                answerHoldJob = learnAnswerSignal(context, callPackage!!)
+            }
         }
         return StartResult.STARTED
     }
@@ -785,6 +791,28 @@ object VoipRecordingCoordinator {
             override fun debug(line: String) = AppLogger.i(TAG, line)
         }
         VoipAnswerHoldLoop(host, normalMode).run()
+    }
+
+    /** The learning poll of an unheld normal-mode call; see [VoipAnswerHoldLoop.learn]. It owns [answerHoldJob] so it ends with the call. */
+    private fun learnAnswerSignal(context: Context, callPackage: String): Job = ioLaunch {
+        val owner = coroutineContext[Job]
+        val host = object : VoipAnswerHoldLoop.Host {
+            override fun isLive(): Boolean = isHoldLive(owner)
+            override fun poll(): Int? = runCatching { RecorderConnection.service?.voipCallAnswered(callPackage) }
+                .onFailure { AppLogger.w(TAG, "voipCallAnswered failed (treated as no answer to give): ${it.message}") }
+                .getOrNull()
+            override fun ringAnswered(): Boolean = false
+            override fun setHeld(hold: Boolean): Boolean = false
+            override fun recordingFromNow(): Boolean = false
+            override fun record(line: SafeLine) = CallEndLog.record(context, line)
+            override fun debug(line: String) = AppLogger.i(TAG, line)
+            override fun learnedAnswerSignal() {
+                // Off the main thread (ioLaunch); the commit and the line both happen outside any lock of ours.
+                val learned = VoipAnswerSignal.learn(context, callPackage)
+                CallEndLog.record(context, SafeLine.of(if (learned) VoipLines.HOLD_SIGNAL_LEARNED else VoipLines.HOLD_SIGNAL_NOT_SAVED, Arg.pkg(callPackage)))
+            }
+        }
+        VoipAnswerHoldLoop(host, startedViaNormalMode).learn()
     }
 
     /**

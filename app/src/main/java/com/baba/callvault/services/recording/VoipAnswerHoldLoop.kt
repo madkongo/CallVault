@@ -46,6 +46,8 @@ class VoipAnswerHoldLoop(
         fun record(line: SafeLine)
         /** The debug log. */
         fun debug(line: String)
+        /** The learning poll proved this app's answer signal (RINGING, then ANSWERED, unheld): remember it. Nothing else changes. */
+        fun learnedAnswerSignal(): Unit = Unit
     }
 
     suspend fun run() {
@@ -75,6 +77,28 @@ class VoipAnswerHoldLoop(
                 held = true
                 host.record(SafeLine.of(VoipLines.HOLD_HELD, Arg.line(answerName(answered)), Arg.flag(normalMode)))
             }
+            delay(VoipAnswerHold.POLL_MS)
+        }
+    }
+
+    /**
+     * The learning poll of an unheld normal-mode call (G03-C, design §4.4): asks the host as the hold does, but never holds,
+     * releases or announces. Stops at the first proof, at the end of the call, or after [VoipAnswerHold.MAX_HOLD_MS]
+     * (a notice that never shows a ring costs one poll per [VoipAnswerHold.POLL_MS] for that long, once per call, and only
+     * until the package is proven).
+     */
+    suspend fun learn() {
+        val startedAt = now()
+        var seenRinging = false
+        while (host.isLive()) {
+            val answered = host.poll()
+            if (!host.isLive()) return
+            if (VoipAnswerHold.provesAnswerSignal(answered, seenRinging)) {
+                host.learnedAnswerSignal()
+                return
+            }
+            if (answered == RecorderServiceImpl.VOIP_RINGING) seenRinging = true
+            if (now() - startedAt >= VoipAnswerHold.MAX_HOLD_MS) return
             delay(VoipAnswerHold.POLL_MS)
         }
     }
