@@ -65,7 +65,7 @@ class ShizukuProbeBackoffTest {
         assertTrue(ShizukuRecorderHealth.probeStoodDown())
 
         val notice = ReadinessNotice.ofShizuku(
-            ready = true, micOff = false, autoBlocked = false, status = ShizukuStatus.READY,
+            ready = true, micOff = false, phonePermissionOff = false, autoBlocked = false, status = ShizukuStatus.READY,
             counts = ShizukuRecorderHealth.counts(), shizukuDied = false, recoveryStuck = false,
             probeStoodDown = ShizukuRecorderHealth.probeStoodDown(),
         )
@@ -76,7 +76,7 @@ class ShizukuProbeBackoffTest {
     @Test
     fun a_ready_recorder_that_was_never_stood_down_stays_ready() {
         val notice = ReadinessNotice.ofShizuku(
-            ready = true, micOff = false, autoBlocked = false, status = ShizukuStatus.READY,
+            ready = true, micOff = false, phonePermissionOff = false, autoBlocked = false, status = ShizukuStatus.READY,
             counts = ShizukuRecorderHealth.counts(), shizukuDied = false, recoveryStuck = false,
             probeStoodDown = false,
         )
