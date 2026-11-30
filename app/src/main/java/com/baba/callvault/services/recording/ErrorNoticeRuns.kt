@@ -59,9 +59,9 @@ object ErrorNoticeRuns {
     internal class Posted(val decision: FoldDecision, val before: Slot)
 
     /** Decides the post of [cause] on [route] for the call [callKey] and saves the new run. Never throws. */
-    internal fun post(context: Context, route: NoticeRoute, cause: NoticeCause, callKey: Long?, now: Long): Posted = synchronized(lock) {
+    internal fun post(context: Context, route: NoticeRoute, cause: NoticeCause, callKey: Long?, now: Long, budgetOpen: Boolean = true): Posted = synchronized(lock) {
         val slot = ensureLoaded(context, route)
-        val decision = NoticeFold.decide(slot.run, slot.lost, cause, callKey, now)
+        val decision = NoticeFold.decide(slot.run, slot.lost, cause, callKey, now, budgetOpen)
         commit(context, route, decision.next)
         Posted(decision, slot)
     }

@@ -569,15 +569,14 @@ class RecordingNotificationHelper(base: Context) {
             ensureChannels(context, force = true)
             missing.forEach { CallEndLog.decision(context, SafeLine.of(DecisionLines.NOTICE_CHANNEL_MISSING, Arg.code(it))) }
         }
-        val posted = ErrorNoticeRuns.post(context, route, cause, CallKeys.current(route), now)
+        // One alert per call, both ways (review L3): a call that already alerted on this channel posts this one silently. The budget is
+        // read first and the fold decides with it, so a silenced post is stored as silent; the call's alert is taken after the notify.
+        val posted = ErrorNoticeRuns.post(context, route, cause, CallKeys.current(route), now, budgetOpen = CallKeys.mayAlert(route))
         val decision = posted.decision
         val run = decision.next
-        // One alert per call, both ways (review L3): a call that already alerted on this channel posts this one silently.
-        val mayAlert = !decision.loud || CallKeys.tryAlert(route)
-        val loud = decision.loud && mayAlert
+        val loud = decision.loud
         val gate = if (loud && !blocked) BuzzGate.read(context, BuzzKind.ERROR, AppPreferences(context).isVibrationEnabled()) else null
         val why = when {
-            decision.loud && !mayAlert -> FoldWhy.CALL_ALERTED
             gate is BuzzGate.Verdict.Quiet && gate.why in OS_QUIET -> if (gate.why == BuzzGate.Skip.DO_NOT_DISTURB) FoldWhy.DO_NOT_DISTURB else FoldWhy.CHANNEL_SILENCED
             else -> decision.why
         }
@@ -601,6 +600,7 @@ class RecordingNotificationHelper(base: Context) {
             ErrorNoticeRuns.rollback(context, route, posted)
             throw t
         }
+        if (loud) CallKeys.tryAlert(route) // the call's one alert is spent only now that the notice reached the phone
 
         val callAt = run.callKey.takeIf { it > 0 } ?: now
         val routeArg = Arg.code(route)

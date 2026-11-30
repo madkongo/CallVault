@@ -71,7 +71,25 @@ object NoticeFold {
     /**
      * [callKey] is null for a path with no session: it counts as a new call every time. [prev] null is a first notice or a lost state.
      */
-    fun decide(prev: RouteRun?, stateLost: Boolean, cause: NoticeCause, callKey: Long?, now: Long): FoldDecision {
+    fun decide(prev: RouteRun?, stateLost: Boolean, cause: NoticeCause, callKey: Long?, now: Long, budgetOpen: Boolean = true): FoldDecision {
+        val table = table(prev, stateLost, cause, callKey, now)
+        return if (table.loud && !budgetOpen) silenced(prev, table) else table
+    }
+
+    /**
+     * A post the table calls loud that the call's alert budget silences is stored as the silent post it is: the cause's last alert time
+     * and the run's counters stay what they were, so the user was not told and the next call's same cause alerts (Q1: told only when told).
+     */
+    private fun silenced(prev: RouteRun?, loud: FoldDecision): FoldDecision {
+        val next = loud.next.copy(
+            lastLoudAt = prev?.lastLoudAt ?: emptyMap(),
+            silentSinceLoud = if (prev != null) prev.silentSinceLoud + 1 else 0,
+            swiped = prev?.swiped ?: false,
+        )
+        return FoldDecision(false, FoldWhy.CALL_ALERTED, next, loud.repeatOfCall)
+    }
+
+    private fun table(prev: RouteRun?, stateLost: Boolean, cause: NoticeCause, callKey: Long?, now: Long): FoldDecision {
         val key = callKey ?: -now
         if (prev == null) return loudNewRun(cause, key, now, if (stateLost) FoldWhy.STATE_LOST else FoldWhy.FIRST, emptyMap())
 

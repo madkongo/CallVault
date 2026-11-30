@@ -142,6 +142,33 @@ class NoticeFoldTest {
     }
 
     @Test
+    fun `a first notice the call's budget silences is stored as silent - the next call's same cause alerts`() {
+        val silenced = NoticeFold.decide(null, false, notRecorded, 1L, t0, budgetOpen = false)
+        assertFalse(silenced.loud)
+        assertEquals(FoldWhy.CALL_ALERTED, silenced.why)
+        assertNull("nobody was told about this cause", silenced.next.lastLoudAt[notRecorded])
+
+        val next = NoticeFold.decide(silenced.next, false, notRecorded, 2L, t0 + 60_000)
+        assertTrue(next.loud)
+    }
+
+    @Test
+    fun `a repeat the budget silences keeps its counters as a silent repeat and never marks an alert`() {
+        val a = first().next
+        val silenced = NoticeFold.decide(a, false, notRecorded, 2L, t0 + day, budgetOpen = false)
+        assertFalse(silenced.loud)
+        assertEquals(a.lastLoudAt, silenced.next.lastLoudAt)
+        assertEquals(a.silentSinceLoud + 1, silenced.next.silentSinceLoud)
+        assertEquals(2, silenced.next.count)
+    }
+
+    @Test
+    fun `an open budget changes nothing`() {
+        val a = first().next
+        assertEquals(NoticeFold.decide(a, false, notRecorded, 2L, t0 + day), NoticeFold.decide(a, false, notRecorded, 2L, t0 + day, budgetOpen = true))
+    }
+
+    @Test
     fun `the stored form round-trips and anything damaged is a lost state`() {
         val run = first(partLost).next.copy(silentSinceLoud = 2, swiped = true, lastLoudAt = mapOf(partLost to 5L, notRecorded to 9L))
         assertEquals(run, NoticeFold.decode(NoticeFold.encode(run)))

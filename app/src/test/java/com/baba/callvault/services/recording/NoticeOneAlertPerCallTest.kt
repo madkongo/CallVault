@@ -122,4 +122,38 @@ class NoticeOneAlertPerCallTest {
         assertTrue(storage())
         assertTrue(storageLoud())
     }
+
+    @Test
+    fun `a first notice the call's budget silenced leaves the next call's same cause loud`() {
+        CallKeys.begin(NoticeRoute.PHONE, now)
+        assertTrue(storage()) // the call's one alert is spent on free space
+        val helper = RecordingNotificationHelper(app)
+        helper.showErrorNotice(R.string.recording_error_daemon_died, NoticeRoute.PHONE)
+        assertFalse("the budget silenced it", isLoud(phone()))
+
+        CallKeys.end(NoticeRoute.PHONE)
+        now += 60_000
+        CallKeys.begin(NoticeRoute.PHONE, now)
+        helper.showErrorNotice(R.string.recording_error_daemon_died, NoticeRoute.PHONE)
+
+        assertTrue("nobody was alerted about this cause yet", isLoud(phone()))
+    }
+
+    @Test
+    fun `a notify that fails does not spend the call's alert`() {
+        CallKeys.begin(NoticeRoute.PHONE, now)
+        val real = app.getSystemService(NotificationManager::class.java)
+        val failing = io.mockk.spyk(real)
+        io.mockk.every { failing.notify(any<String>(), any<Int>(), any<Notification>()) } throws SecurityException("refused")
+        val context = object : android.content.ContextWrapper(app) {
+            override fun getApplicationContext() = this
+            override fun getSystemService(name: String): Any? = if (name == android.content.Context.NOTIFICATION_SERVICE) failing else super.getSystemService(name)
+        }
+
+        runCatching { RecordingNotificationHelper(context).showErrorNotice(R.string.recording_error_daemon_died, NoticeRoute.PHONE) }
+
+        assertTrue("the call can still alert", CallKeys.mayAlert(NoticeRoute.PHONE))
+        assertTrue(storage())
+        assertTrue(storageLoud())
+    }
 }

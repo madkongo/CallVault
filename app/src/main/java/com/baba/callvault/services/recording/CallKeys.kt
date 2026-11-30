@@ -41,6 +41,12 @@ object CallKeys {
     /** The live key of [route], or null when no call is live there. */
     fun current(route: NoticeRoute): Long? = synchronized(lock) { live[route] }
 
+    /** Would a post on [route] be allowed to alert now? Marks nothing: the mark is [tryAlert], taken once the alert was delivered. */
+    fun mayAlert(route: NoticeRoute): Boolean = synchronized(lock) {
+        val key = live[route] ?: return@synchronized true
+        key !in alerted
+    }
+
     /**
      * May a post on the error channel alert now? True when no call is live (as today) or none of the calls it concerns has alerted yet,
      * and then every one of them is marked alerted. [route] null concerns every live call (a free-space or folder notice).
