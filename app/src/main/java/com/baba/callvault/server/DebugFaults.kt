@@ -41,6 +41,8 @@ import com.baba.callvault.BuildConfig
  *   transcription yield reads for the call signals, the thermal status and Battery Saver (`on` also reads "no charger", so
  *   the SAVER row can be driven on a plugged-in emulator). State machine only; D12 runs the real platform paths.
  * - binder_path2 (G13-A PIN-3, recorder side): the provider delivery uses only its second path (the system context).
+ * - connect_settle_ms=<ms> (G06-C D1, app side): the pause after a new ADB connection is this many ms instead of 2500, to
+ *   measure shorter ones. The shipped value is not changed by it (ConnectSettle).
  * - grant_blocked (G06-C, app side): the self-grant sees the OEM property as BLOCKED, so the skip can be watched on a phone
  *   that does not block the shell.
  */
@@ -148,6 +150,8 @@ object DebugFaults {
          */
         BINDER_PATH2("binder_path2"),
 
+        /** G06-C D1: the pause after a new ADB connection, in ms, instead of the shipped 2500 (measurement only). App side, debug only. */
+        CONNECT_SETTLE_MS("connect_settle_ms"),
 
         /** G06-C: the self-grant reads the OEM property as BLOCKED (the skip run on a phone whose shell is not blocked). App side, debug only. */
         GRANT_BLOCKED("grant_blocked"),

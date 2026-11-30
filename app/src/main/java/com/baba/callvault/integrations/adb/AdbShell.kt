@@ -44,7 +44,6 @@ object AdbShell {
      * did. Never `synchronized` on it (HeavyLockMonitorGuardTest).
      */
     val heavyAdbLock = HeavyAdbLock()
-    private const val CONNECT_SETTLE_MS = 2500L
     /** Reduced from 25 s so the recording path fails fast instead of hanging while falsely appearing to record. */
     private const val MDNS_TIMEOUT_MS = 12_000L
     /**
@@ -246,9 +245,18 @@ object AdbShell {
         return true
     }
 
+    /** The pause after a new connection: [ConnectSettle.DEFAULT_MS], or a debug fault's value (D1). Said when it is not the default. */
+    private fun settleMs(): Long {
+        val ms = ConnectSettle.ms(com.baba.callvault.server.DebugFaults.current())
+        if (ms != ConnectSettle.DEFAULT_MS) {
+            SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.CONNECT_SETTLE_DEBUG, Arg.ms(ms), Arg.ms(ConnectSettle.DEFAULT_MS)))
+        }
+        return ms
+    }
+
     /** What every new connection does before it is handed out: settle, and record that the key is accepted. */
     private fun onConnected(context: Context) {
-        Thread.sleep(CONNECT_SETTLE_MS)
+        Thread.sleep(settleMs())
         PairingLoss.recordConnected(context)
         AppPreferences(context).setAdbPaired(true)
         grantSecureSettingsIfNeeded(context)
@@ -1012,7 +1020,7 @@ object AdbShell {
         }
         if (!ok) return settleConnectRefusal(context, pairingRequired, recorderConnected = RecorderConnection.isConnected)
         ConnectPortFinder.recordSuccess(context, port)
-        Thread.sleep(CONNECT_SETTLE_MS)
+        Thread.sleep(settleMs())
         PairingLoss.recordConnected(context)
         AppPreferences(context).setAdbPaired(true)
         grantSecureSettingsIfNeeded(context)
@@ -1078,7 +1086,7 @@ object AdbShell {
                 }
                 host != null
             },
-            settle = { Thread.sleep(CONNECT_SETTLE_MS) },
+            settle = { Thread.sleep(settleMs()) },
             finish = {
                 PairingLoss.recordConnected(context)
                 AppPreferences(context).setAdbPaired(true)
@@ -2439,6 +2447,12 @@ object AdbShell {
         }
     }
 
+    /** The once-per-process line of the grant skip (N2-062). */
+    private val grantSkipSaid = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Test hook: a test JVM runs many "processes", each says the skip once. */
+    internal fun forgetGrantSkipForTest() { grantSkipSaid.set(false) }
+
     /** How long the `pm grant` read may take; the grant is best-effort and runs inside the connect lock (C103). */
     private const val GRANT_READ_CAP_MS = 4_000L
 
@@ -2447,12 +2461,6 @@ object AdbShell {
      * the refusal text or never ended, parking the connect lock (C103). What arrived before a cap or an exception is
      * kept; a stream that never answers gives "" exactly as a failed open always did.
      */
-    /** The once-per-process line of the grant skip (N2-062). */
-    private val grantSkipSaid = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    /** Test hook: a test JVM runs many "processes", each says the skip once. */
-    internal fun forgetGrantSkipForTest() { grantSkipSaid.set(false) }
-
     private fun readGrantOutputBounded(context: Context): String {
         val sink = StringBuffer()
         val streamRef = java.util.concurrent.atomic.AtomicReference<AdbStream?>()
@@ -2479,14 +2487,6 @@ object AdbShell {
      */
     internal fun grantSecureSettingsIfNeeded(context: Context) {
         if (hasWriteSecureSettings(context)) return
-        // READ the command's output, don't just drain it: several OEMs refuse a grant from the shell, and the
-        // refusal arrives as a SecurityException on this stream. Without it, a user whose phone blocks the
-        // grant saw "setup done" and a recorder that never worked, with nothing anywhere naming the cause.
-        val output = readGrantOutputBounded(context)
-        // The read-back is the only proof: a grant can print nothing and still not land (reported on HyperOS).
-        val held = hasWriteSecureSettings(context)
-        val state = ShellGrantGate.fromGrantAttempt(output, held)
-        runCatching { AppPreferences(context).setShellGrantState(state.name) }
         // N2-062 (G06-C): a phone whose OWN property says the shell is blocked can only refuse; skip the round trip (up to 4 s
         // inside the connect lock on every connect). Only the property decides: every other phone grants inline as before.
         val oemProperty = if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.GRANT_BLOCKED)) "true"
@@ -2497,6 +2497,14 @@ object AdbShell {
             }
             return
         }
+        // READ the command's output, don't just drain it: several OEMs refuse a grant from the shell, and the
+        // refusal arrives as a SecurityException on this stream. Without it, a user whose phone blocks the
+        // grant saw "setup done" and a recorder that never worked, with nothing anywhere naming the cause.
+        val output = readGrantOutputBounded(context)
+        // The read-back is the only proof: a grant can print nothing and still not land (reported on HyperOS).
+        val held = hasWriteSecureSettings(context)
+        val state = ShellGrantGate.fromGrantAttempt(output, held)
+        runCatching { AppPreferences(context).setShellGrantState(state.name) }
         when (state) {
             ShellGrantGate.ShellGrantState.ALLOWED ->
                 SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.GRANTED))
