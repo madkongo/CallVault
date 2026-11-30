@@ -14,7 +14,7 @@ package com.baba.callvault.system.phone
  * never turn on, so it never needs a word; ProfileRuleTest keeps this list equal to the rules that have one.
  */
 enum class ProfileRule(val id: String) {
-    Q53("Q53"), Q54("Q54"), Q55("Q55"), Q56("Q56"), Q57("Q57"), Q70("Q70");
+    Q53("Q53"), Q54("Q54"), Q55("Q55"), Q56("Q56"), Q57("Q57"), Q70("Q70"), Q77("Q77");
 
     companion object {
         /** The word for a rule id, or null for an id this build does not know (a rule an older build stored). */

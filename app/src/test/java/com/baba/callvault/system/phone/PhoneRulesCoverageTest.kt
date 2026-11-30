@@ -56,7 +56,7 @@ class PhoneRulesCoverageTest {
     @Test
     fun catalogueIsNotEmptyAndHasTheKnownRange() {
         val ids = idsInCatalogue()
-        assertTrue(ids.containsAll((1..76).map { "Q%02d".format(it) }))
+        assertTrue(ids.containsAll((1..77).map { "Q%02d".format(it) }))
         assertTrue(ids.containsAll((1..8).map { "U$it" }))
     }
 

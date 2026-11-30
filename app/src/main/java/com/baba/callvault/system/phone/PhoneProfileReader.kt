@@ -59,6 +59,9 @@ object PhoneProfileReader {
             notificationsEnabled = Tri.of(runCatching {
                 context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled()
             }.getOrNull()),
+            phonePerm = Tri.of(runCatching { PermissionChecks.hasPhoneStatePermission(context) }.getOrNull()),
+            callLogPerm = Tri.of(runCatching { PermissionChecks.hasCallLogPermission(context) }.getOrNull()),
+            contactsPerm = Tri.of(runCatching { PermissionChecks.hasContactsPermission(context) }.getOrNull()),
             blockedChannels = blockedChannels(context),
             usbDefault = runCatching { UsbDefaultConfig.cached(context).name.lowercase() }.getOrDefault("?"),
             conflictingApps = conflictingApps(context),

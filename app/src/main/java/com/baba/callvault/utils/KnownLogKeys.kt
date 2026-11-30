@@ -378,6 +378,7 @@ internal object KnownLogKeys {
         "paused",
         "payload_bytes",
         "peakBacklog",
+        "perm",
         "permission",
         "phase",
         "pid",
