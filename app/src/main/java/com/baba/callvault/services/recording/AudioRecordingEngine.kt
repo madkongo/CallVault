@@ -45,6 +45,7 @@ import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -234,6 +235,13 @@ class AudioRecordingEngine {
 
     /** After [release]: the staged recording held no audio, so nothing was published (review C37). */
     var capturedNothing = false
+
+    /**
+     * #403: this call's staged file was marked for the cut-off rescue, which publishes it, so the release neither published nor
+     * discarded it. The call has a file, only not a document yet: the service must not report "no file" for it.
+     */
+    @Volatile
+    var rescueHasFile = false
         private set
 
     /**
@@ -1763,6 +1771,13 @@ class AudioRecordingEngine {
         pendingMimeType = null
         if (isWaitingOutput) isWaitingOutput = false
         LiveStagingFiles.release(temp)
+        rescueHasFile = true
+        // The mark proves the hand-over began, not that the rescue was queued (the process can die between the two): queue it here too.
+        // The worker also runs from the boot-time scan, which finds a marked staging file whatever scheduled it.
+        appContext?.let { ctx ->
+            CutOffRescueWorker.schedule(ctx)
+            CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_RESCUE_QUEUED_AT_RELEASE))
+        }
     }
 
     /**

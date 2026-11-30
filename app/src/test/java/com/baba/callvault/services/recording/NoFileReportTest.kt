@@ -45,4 +45,12 @@ class NoFileReportTest {
             NoFileReport.plan(capturedNothing = false, captureNeverStartedNotified = false),
         )
     }
+
+    @Test
+    fun `a file left to the rescue is neither announced nor counted, even when nothing was captured flag is set`() {
+        assertEquals(
+            NoFileReport.Plan(notify = false, recordHealth = false, rescueOwns = true),
+            NoFileReport.plan(capturedNothing = true, captureNeverStartedNotified = false, capturedMs = 60_000L, rescueHasFile = true),
+        )
+    }
 }

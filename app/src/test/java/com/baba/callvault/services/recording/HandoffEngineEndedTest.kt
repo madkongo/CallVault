@@ -287,9 +287,15 @@ class HandoffEngineEndedTest {
         com.baba.callvault.system.storage.StagingNote.markOrphanStop(staged, com.baba.callvault.system.storage.OrphanStop.CALL_ENDED, 10, durable = false)
         val engine = liveEngine()
         engine.setStagingFileForTest(staged)
+        engine.setAppContextForTest(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         engine.release(discard = true)
         assertTrue("the rescue's file is still there", staged.exists())
         assertTrue("and so is its note", com.baba.callvault.system.storage.StagingNote.fileFor(staged).exists())
+        assertTrue("the service is told the call has a file the rescue publishes", engine.rescueHasFile)
+        assertFalse("and it is not an empty capture", engine.capturedNothing)
+        assertFalse("nor a waiting recording", engine.waitingEmpty)
+        val plan = NoFileReport.plan(engine.capturedNothing, false, 60_000L, engine.rescueHasFile)
+        assertTrue("so the finish path owns it to the rescue and posts no notice", plan.rescueOwns && !plan.notify && !plan.recordHealth)
         staged.delete(); com.baba.callvault.system.storage.StagingNote.fileFor(staged).delete()
     }
 
@@ -300,6 +306,7 @@ class HandoffEngineEndedTest {
         engine.setStagingFileForTest(staged)
         engine.release(discard = true)
         assertFalse("the ordinary discard is unchanged", staged.exists())
+        assertFalse(engine.rescueHasFile)
         com.baba.callvault.system.storage.StagingNote.fileFor(staged).delete()
     }
 }

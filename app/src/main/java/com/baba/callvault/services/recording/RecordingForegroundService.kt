@@ -2087,7 +2087,11 @@ class RecordingForegroundService : Service() {
      */
     private fun reportNoFile(engine: AudioRecordingEngine, mix: MixResult) {
         val capturedMs = mix.capturedMs ?: (android.os.SystemClock.elapsedRealtime() - captureStartedAt)
-        val plan = NoFileReport.plan(engine.capturedNothing, mix.neverStarted(captureNeverStartedNotified), capturedMs)
+        val plan = NoFileReport.plan(engine.capturedNothing, mix.neverStarted(captureNeverStartedNotified), capturedMs, engine.rescueHasFile)
+        if (plan.rescueOwns) {
+            CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_RESCUE_PUBLISHES))
+            return
+        }
         CallEndLog.record(
             applicationContext,
             SafeLine.of(
