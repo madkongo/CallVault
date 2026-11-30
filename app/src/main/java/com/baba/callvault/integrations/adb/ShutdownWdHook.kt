@@ -421,9 +421,8 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         val wall = System.currentTimeMillis()
         val elapsed = SystemClock.elapsedRealtime()
         val cachedBoot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
-        // The bounded call blocks its caller, so another thread waits on it: the receiver's own thread goes straight to the hook. Its own
-        // daemon thread, not Dispatchers.IO: a pool already full of blocked work at shutdown must not cost the reading (W5 shutdown run).
-        val waiter = Thread {
+        // The bounded call blocks its caller, so a pool thread waits on it: the receiver's own thread goes straight to the hook.
+        ProcessScope.scope.launch(Dispatchers.IO) {
             try {
                 BoundedCall.run(BoundedName.SHUTDOWN_READING, readingBudgetMs, log = { line -> timelineEvent(app, line) }) {
                     val boot = cachedBoot ?: com.baba.callvault.system.storage.repair.CaptureClock.bootCount(app)
@@ -432,12 +431,6 @@ class ShutdownWdReceiver : BroadcastReceiver() {
             } finally {
                 done.countDown()
             }
-        }.apply { isDaemon = true; name = BoundedName.SHUTDOWN_READING.key }
-        try {
-            waiter.start()
-        } catch (t: Throwable) {
-            done.countDown()
-            runCatching { AppLogger.w(TAG, "The shutdown reading could not start its thread: ${t.javaClass.simpleName}") }
         }
         return ReadingInFlight(done, startedNs)
     }

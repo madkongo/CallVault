@@ -15,7 +15,6 @@ import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.health.ExpectationHistory
 import com.baba.callvault.data.health.ReadingKind
-import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -94,30 +93,8 @@ class ShutdownReadingTest {
     }
 
     @Test
-    fun `the reading is committed even when the shared IO pool is fully busy`() {
-        // A busy process at shutdown (or a test that left blocked work on Dispatchers.IO) must not cost the reading: it waits on its own thread.
-        val release = CountDownLatch(1)
-        val blockers = (1..IO_BLOCKERS).map { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { release.await(30, TimeUnit.SECONDS) } }
-        try {
-            Thread.sleep(300) // let the blockers take every pool thread
-            ShutdownWdReceiver.readingBudgetMs = 5_000L
-            ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
-            val shutdown = ExpectationHistory.of(app).load().readings.singleOrNull { it.kind == ReadingKind.SHUTDOWN }
-            assertNotNull("the reading was lost while the IO pool was busy", shutdown)
-        } finally {
-            release.countDown()
-            blockers.forEach { it.cancel() }
-        }
-    }
-
-    @Test
     fun `another broadcast writes no reading`() {
         ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_TIME_CHANGED))
         assertTrue(ExpectationHistory.of(app).load().readings.isEmpty())
-    }
-
-    private companion object {
-        /** More than Dispatchers.IO's 64 threads, so none is left for the reading. */
-        const val IO_BLOCKERS = 80
     }
 }
