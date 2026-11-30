@@ -216,7 +216,11 @@ internal object BypassedAudioRecord {
         val chosen = AttributionChoice.choose(
             isTiramisuOrLater = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
             forceFallback = DebugFaults.current().has(DebugFaults.Fault.ATTR_A12_FALLBACK),
-            direct = { myAttributionSourceDirect() },
+            direct = {
+                // Only reached on Android 13+ (AttributionChoice); the explicit check is what lint reads, so no lint ignore is needed.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) myAttributionSourceDirect()
+                else error("the public attribution call is Android 13+")
+            },
             reflected = {
                 AttributionSource::class.java.getMethod("myAttributionSource").invoke(null) as AttributionSource?
             },
