@@ -38,6 +38,15 @@ enum class UiLines(override val text: String) : LogTemplate {
     PLAYBACK_OPEN_FAILED("playback: open failed ({})"),
     SHARE_CHOOSER_FAILED("share: chooser failed ({}, n={})"),
     SHARE_OVER_BUDGET("share: the files' addresses do not fit one share ({} files); nothing was sent"),
+    LOCK_UNLOCK_STEP("lock screen: {} after unlock {}"),
+    LOCK_UNLOCK_STEP_NO_ACTION("lock screen: the unlock step was started with no action it knows; nothing sent"),
+    LOCK_UNLOCK_SEND_FAILED("lock screen: {} could not be sent to its service ({}); nothing was changed"),
+    LOCK_UNLOCK_NO_KEYGUARD("lock screen: the system could not ask for the unlock for {}; nothing sent"),
+    LOCK_FENCE_REFUSED("lock screen: {} refused: the phone reads locked and the tap did not come through the unlock step"),
+    LOCK_FENCE_SETTLED("lock screen: {} applied: the phone finished unlocking as the tap arrived"),
+    LOCK_TILE_ASKS_UNLOCK("tile: turning recording off asks for the unlock (the lock reads {})"),
+    LOCK_TILE_UNCHANGED("tile: switch changed while unlocking; nothing applied"),
+    LOCK_TILE_UNLOCK_FAILED("tile: the unlock could not be asked for ({}); nothing applied"),
     ;
     override val area get() = "UI"
 }

@@ -95,6 +95,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallEndLines
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.DecisionLines
+import com.baba.callvault.utils.safelog.templates.UiLines
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -677,7 +678,38 @@ class RecordingForegroundService : Service() {
      * @param startId Unique ID for this start request (not used; state is managed manually).
      * @return [Service.START_NOT_STICKY].
      */
+    /**
+     * The second fence for a notification button on API 30 (W3-G13 §2.1, §16.4; N2-027): Stop, Pause and Resume that reach this
+     * service from the notification while the phone reads locked are not applied. The button itself opens the unlock step on
+     * API 30, so this only meets a tap that bypassed it; the unlock step's own send carries EXTRA_VIA_UNLOCK and is never held.
+     * A locked read waits once (the unlock lag), then applies on a positive unlocked read, else refuses and puts the notice back.
+     * Returns true when the command was held back. The `isDeviceLocked` read is one binder call on the main thread, API 30 only,
+     * only for a notification tap, never on a call-start or hang-up path: the one accepted exception to checklist Q8.
+     */
+    private fun heldByLockFence(intent: Intent?, flags: Int, startId: Int): Boolean {
+        val action = intent?.action ?: return false
+        val verdict = LockedActionFence.judge(
+            Build.VERSION.SDK_INT, action,
+            intent.getBooleanExtra(LockScreenActions.EXTRA_FROM_NOTIFICATION, false),
+            intent.getBooleanExtra(LockScreenActions.EXTRA_VIA_UNLOCK, false),
+        ) { LockState.read(this) }
+        if (verdict == LockedActionFence.Verdict.APPLY) return false
+        val kind = LockScreenActions.kindOf(action) ?: return false
+        LockedActionSettle(this).settle({ LockState.read(this) }) { unlocked ->
+            if (unlocked) {
+                AppLogger.i(TAG, SafeLine.of(UiLines.LOCK_FENCE_SETTLED, Arg.code(kind)).render())
+                intent.putExtra(LockScreenActions.EXTRA_VIA_UNLOCK, true)
+                onStartCommand(intent, flags, startId)
+            } else {
+                AppLogger.w(TAG, SafeLine.of(UiLines.LOCK_FENCE_REFUSED, Arg.code(kind)).render())
+                if (hasSession || isCurrentlyRecording || currentState.metadata != null) updateNotification() else stopSelf(startId)
+            }
+        }
+        return true
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (heldByLockFence(intent, flags, startId)) return START_NOT_STICKY
         val action = intent?.action
         if (action == ACTION_START_RECORDING || action == ACTION_MANUAL_START || action == ACTION_STANDBY) {
             lastCallCommandHandledAtMs = android.os.SystemClock.elapsedRealtime()   // M6: the start command arrived here
