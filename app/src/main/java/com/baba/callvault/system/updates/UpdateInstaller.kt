@@ -19,7 +19,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.io.File
 
 /**
@@ -199,7 +199,7 @@ object UpdateInstaller {
             if (result != SessionResult.COMMITTED) sessionId = NO_SESSION
             result
         } catch (e: Exception) {
-            log(SafeLine.of(SetupLines.UPDATE_SESSION_THROWN, Arg.cls(e)))
+            log(SafeLine.of(SystemLines.UPDATE_SESSION_THROWN, Arg.cls(e)))
             if (sessionId != NO_SESSION) abandon(installer, sessionId, AbandonPlace.SESSION_API, log)
             SessionResult.FAILED
         }
@@ -232,14 +232,14 @@ object UpdateInstaller {
         val mine = runCatching { installer.mySessions.filter { it.appPackageName == pkg } }.getOrDefault(emptyList())
         var abandoned = 0
         mine.forEach { info -> if (abandon(installer, info.sessionId, AbandonPlace.OLDER_SESSION, log)) abandoned++ }
-        if (abandoned > 0) log(SafeLine.of(SetupLines.UPDATE_SESSIONS_ABANDONED, Arg.count(abandoned)))
+        if (abandoned > 0) log(SafeLine.of(SystemLines.UPDATE_SESSIONS_ABANDONED, Arg.count(abandoned)))
         return abandoned
     }
 
     /** One abandon in `runCatching`; a failure is logged, never thrown. */
     internal fun abandon(installer: PackageInstaller, sessionId: Int, place: AbandonPlace, log: (SafeLine) -> Unit): Boolean =
         runCatching { installer.abandonSession(sessionId) }
-            .onFailure { log(SafeLine.of(SetupLines.UPDATE_ABANDON_FAILED, Arg.code(place))) }
+            .onFailure { log(SafeLine.of(SystemLines.UPDATE_ABANDON_FAILED, Arg.code(place))) }
             .isSuccess
 
     private const val NO_SESSION = -1

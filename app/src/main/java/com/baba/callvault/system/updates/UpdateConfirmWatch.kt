@@ -19,7 +19,7 @@ import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.util.concurrent.Executor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -75,7 +75,7 @@ object UpdateConfirmWatch {
             releaseLocked()
             armedId = sessionId
             handle = runCatching { registrar.register(app) { onSignal(app) } }
-                .onFailure { CallEndLog.record(app, SafeLine.of(SetupLines.UPDATE_CONFIRM_WATCH_FAILED, Arg.cls(it))) }
+                .onFailure { CallEndLog.record(app, SafeLine.of(SystemLines.UPDATE_CONFIRM_WATCH_FAILED, Arg.cls(it))) }
                 .getOrNull()
             boundJob = ProcessScope.scope.launch { delay(BOUND_MS); disarmIf(sessionId) }
         }
@@ -109,7 +109,7 @@ object UpdateConfirmWatch {
         AppPreferences(context).setPendingUpdateTag(null)
         UpdateNotifications.cancelProgress(context)
         UpdateReadyNotice.forContext(context).noteDeferred()
-        CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_ABANDONED_CALL))
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_ABANDONED_CALL))
     }
 
     internal fun forgetForTest() {

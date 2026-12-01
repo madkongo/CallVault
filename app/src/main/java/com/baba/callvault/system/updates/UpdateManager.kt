@@ -16,7 +16,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.io.File
 
 /**
@@ -157,7 +157,7 @@ object UpdateManager {
             outcome = run(context, release, allowInteractiveFallback, onProgress, steps)
         } catch (e: Exception) {
             AppPreferences(context).setPendingUpdateTag(null)
-            CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
             UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
         } finally {
             if (!outcome.leavesSpinner) UpdateNotifications.cancelProgress(context)
@@ -188,7 +188,7 @@ object UpdateManager {
                     context, context.getString(R.string.update_notif_failure_download_text)
                 )
             }
-            CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_FAILED, Arg.code(FailKind.DOWNLOAD)))
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(FailKind.DOWNLOAD)))
             return InstallOutcome.FAILED_DOWNLOAD
         }
         if (!steps.verify(context, apk)) {
@@ -196,7 +196,7 @@ object UpdateManager {
             UpdateNotifications.showUpdateFailure(
                 context, context.getString(R.string.update_notif_failure_verify_text)
             )
-            CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_FAILED, Arg.code(FailKind.VERIFY)))
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(FailKind.VERIFY)))
             return InstallOutcome.FAILED_VERIFY
         }
 
@@ -224,7 +224,7 @@ object UpdateManager {
                     // No shell and no interactive path: leave the "update available" notification so
                     // the user can still install manually.
                     notifyAvailableOnce(context, preferences, release.tag)
-                    CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_NO_INSTALLER))
+                    CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_NO_INSTALLER))
                     InstallOutcome.UNAVAILABLE_NO_FALLBACK
                 }
         }
@@ -240,14 +240,14 @@ object UpdateManager {
     private fun installFailed(context: Context, preferences: AppPreferences, kind: FailKind): InstallOutcome {
         preferences.setPendingUpdateTag(null)
         UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
-        CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_FAILED, Arg.code(kind)))
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(kind)))
         return InstallOutcome.FAILED_INSTALL
     }
 
     /** C3: the update is downloaded and ready; one "ready" notice follows the call. No automatic install. */
     private fun deferredByCall(context: Context, preferences: AppPreferences, path: InstallPath): InstallOutcome {
         preferences.setPendingUpdateTag(null)
-        CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_HELD_CALL, Arg.code(path)))
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_HELD_CALL, Arg.code(path)))
         UpdateReadyNotice.forContext(context).noteDeferred()
         return InstallOutcome.DEFERRED_CALL
     }

@@ -20,7 +20,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import kotlinx.coroutines.launch
 
 /**
@@ -78,22 +78,22 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 }
                 preferences.setPendingUpdateTag(null)
                 UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
-                CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_MISSING, Arg.flag(sessionId != NO_SESSION)))
+                CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_MISSING, Arg.flag(sessionId != NO_SESSION)))
                 return
             }
             if (!UpdateNotifications.showConfirm(context, confirm, sessionId)) {
-                CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_NO_NOTICE_PERMISSION))
+                CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_NO_NOTICE_PERMISSION))
             }
             when (verdict) {
                 UpdateCallGate.Verdict.FREE -> {
-                    CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_WAITING))
+                    CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_WAITING))
                     // Today's direct launch; Android 10+ may block it from the background with no exception, and then the notice is the way in.
                     runCatching { context.startActivity(Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         .onSuccess { if (sessionId != NO_SESSION) UpdateConfirmWatch.arm(context, sessionId) }
-                        .onFailure { CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_OPEN_FAILED, Arg.cls(it))) }
+                        .onFailure { CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_OPEN_FAILED, Arg.cls(it))) }
                 }
-                UpdateCallGate.Verdict.UP -> CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_HELD_CALL))
-                UpdateCallGate.Verdict.UNKNOWN -> CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_HELD_UNKNOWN))
+                UpdateCallGate.Verdict.UP -> CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_HELD_CALL))
+                UpdateCallGate.Verdict.UNKNOWN -> CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_HELD_UNKNOWN))
             }
         }
 
@@ -105,7 +105,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 UpdateNotifications.cancelProgress(context)
                 return
             }
-            CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_SESSION_STATUS, Arg.status(status)))
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_SESSION_STATUS, Arg.status(status)))
             AppPreferences(context).setPendingUpdateTag(null)
             UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
         }

@@ -16,7 +16,7 @@ import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,12 +41,12 @@ internal object UpdateConfirmFlow {
     fun onExtrasMissing(context: Context) {
         AppPreferences(context).setPendingUpdateTag(null)
         UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
-        CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_EXTRAS_MISSING))
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_EXTRAS_MISSING))
     }
 
     /** The dialog could not open (ActivityNotFound, SecurityException): abandon the session and say so. */
     fun onOpenFailed(context: Context, sessionId: Int, failure: Throwable) {
-        CallEndLog.record(context, SafeLine.of(SetupLines.UPDATE_CONFIRM_OPEN_FAILED, Arg.cls(failure)))
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_OPEN_FAILED, Arg.cls(failure)))
         if (sessionId != UpdateInstallReceiver.NO_SESSION) {
             UpdateInstaller.abandon(context.packageManager.packageInstaller, sessionId, AbandonPlace.SESSION_API) { CallEndLog.record(context, it) }
         }

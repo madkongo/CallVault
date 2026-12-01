@@ -10,7 +10,7 @@ package com.baba.callvault.system.updates
 
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
-import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.io.File
 
 /**
@@ -78,11 +78,11 @@ internal object ShellInstallSteps {
 
     private fun abandon(exec: Exec, id: Int, log: (SafeLine) -> Unit) {
         val reply = runCatching { exec.run("pm install-abandon $id", null, CREATE_BUDGET_MS) }.getOrNull()
-        if (reply !is Reply.Text) log(SafeLine.of(SetupLines.UPDATE_ABANDON_FAILED, Arg.code(AbandonPlace.SHELL_STEPS)))
+        if (reply !is Reply.Text) log(SafeLine.of(SystemLines.UPDATE_ABANDON_FAILED, Arg.code(AbandonPlace.SHELL_STEPS)))
     }
 
     private fun failed(log: (SafeLine) -> Unit, step: Step): UpdateInstaller.ShellResult {
-        log(SafeLine.of(SetupLines.UPDATE_SHELL_STEP_FAILED, Arg.code(step)))
+        log(SafeLine.of(SystemLines.UPDATE_SHELL_STEP_FAILED, Arg.code(step)))
         return UpdateInstaller.ShellResult.FAILED
     }
 

@@ -24,6 +24,7 @@ import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 
 /**
  * Fires after THIS app was replaced by an update. When the updater initiated that install (the
@@ -182,7 +183,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
                 UpdateCallGate.Verdict.FREE -> CallAtReplace.NONE
                 UpdateCallGate.Verdict.UNKNOWN -> CallAtReplace.UNKNOWN
             }
-            ports.say(SafeLine.of(SetupLines.UPDATE_REPLACED_CALL, Arg.code(if (installerOurs) InstallerKind.OURS else InstallerKind.OUTSIDE), Arg.code(call)))
+            ports.say(SafeLine.of(SystemLines.UPDATE_REPLACED_CALL, Arg.code(if (installerOurs) InstallerKind.OURS else InstallerKind.OUTSIDE), Arg.code(call)))
         }
 
         private val LOG = SetupTag.UPDATE_REPLACED_RECV
