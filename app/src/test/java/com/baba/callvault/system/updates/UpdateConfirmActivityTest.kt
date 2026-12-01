@@ -42,9 +42,9 @@ class UpdateConfirmActivityTest {
     @After fun tearDown() = SharedStateReset.resetAll()
 
     @Test fun `only a free read opens the dialog`() {
-        assertEquals(UpdateConfirmActivity.Action.OPEN, UpdateConfirmActivity.decide(UpdateCallGate.Verdict.FREE))
-        assertEquals(UpdateConfirmActivity.Action.HOLD, UpdateConfirmActivity.decide(UpdateCallGate.Verdict.UP))
-        assertEquals(UpdateConfirmActivity.Action.HOLD, UpdateConfirmActivity.decide(UpdateCallGate.Verdict.UNKNOWN))
+        assertEquals(UpdateConfirmFlow.Action.OPEN, UpdateConfirmFlow.decide(UpdateCallGate.Verdict.FREE))
+        assertEquals(UpdateConfirmFlow.Action.HOLD, UpdateConfirmFlow.decide(UpdateCallGate.Verdict.UP))
+        assertEquals(UpdateConfirmFlow.Action.HOLD, UpdateConfirmFlow.decide(UpdateCallGate.Verdict.UNKNOWN))
     }
 
     @Test fun `a tap with its extras missing fails loudly and finishes`() {
@@ -55,7 +55,7 @@ class UpdateConfirmActivityTest {
     }
 
     @Test fun `a dialog that cannot open clears the update and tells the user`() {
-        UpdateConfirmActivity.onOpenFailed(app, UpdateInstallReceiver.NO_SESSION, IllegalStateException("x"))
+        UpdateConfirmFlow.onOpenFailed(app, UpdateInstallReceiver.NO_SESSION, IllegalStateException("x"))
         assertNull(AppPreferences(app).getPendingUpdateTag())
         assertNotNull(nm.getNotification(4730))
     }

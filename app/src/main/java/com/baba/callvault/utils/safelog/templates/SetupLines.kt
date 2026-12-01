@@ -395,7 +395,6 @@ enum class SetupLines(override val text: String) : LogTemplate {
     TR_LAUNCH_HELD("recorder: the launched recorder holds its binder back because {}"),
     TR_RECORDER_REFUSALS("recorder: refusals since it started: refused_calls={}, identity_timeouts={}, refused_deliveries={}, held_deliveries={}, caller_app={}"),
     TR_SECRET_UNAVAILABLE("recorder: the install secret could not be read or created; launching as before"),
-    // G17-A1 (W3-G17 2.3, 2.4, 2.5, 14.3, 14.4): the in-app updater's outcomes, held installs and confirm steps. Codes and classes only.
     UPDATE_CONFIRM_WAITING("update: waiting for the system confirm"),
     UPDATE_HELD_CALL("update install held: a call is up ({})"),
     UPDATE_FAILED("update failed: {}"),

@@ -154,7 +154,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
         val say: (SafeLine) -> Unit,
     )
 
-    private enum class InstallerKind { OURS, OTHER }
+    private enum class InstallerKind { OURS, OUTSIDE }
     private enum class CallAtReplace { UP, NONE, UNKNOWN }
 
     internal companion object Order {
@@ -182,7 +182,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
                 UpdateCallGate.Verdict.FREE -> CallAtReplace.NONE
                 UpdateCallGate.Verdict.UNKNOWN -> CallAtReplace.UNKNOWN
             }
-            ports.say(SafeLine.of(SetupLines.UPDATE_REPLACED_CALL, Arg.code(if (installerOurs) InstallerKind.OURS else InstallerKind.OTHER), Arg.code(call)))
+            ports.say(SafeLine.of(SetupLines.UPDATE_REPLACED_CALL, Arg.code(if (installerOurs) InstallerKind.OURS else InstallerKind.OUTSIDE), Arg.code(call)))
         }
 
         private val LOG = SetupTag.UPDATE_REPLACED_RECV

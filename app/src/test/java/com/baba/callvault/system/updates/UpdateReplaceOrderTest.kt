@@ -47,7 +47,7 @@ class UpdateReplaceOrderTest {
         val lines = mutableListOf<SafeLine>()
         val p = ports(mutableListOf(), UpdateCallGate.Verdict.UP, lines)
         UpdatePackageReplacedReceiver.runThen(plan, installerOurs = false, p)
-        assertEquals("App replaced (installer=OTHER, call=UP)", lines.last().render())
+        assertEquals("App replaced (installer=OUTSIDE, call=UP)", lines.last().render())
     }
 
     @Test fun `an unreadable gate is said as unknown`() {
