@@ -203,6 +203,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         SHIZUKU_NO_BIND(R.string.notif_readiness_down_title, R.string.notif_readiness_shizuku_no_bind_text),
         /** Shizuku runs but the phone keeps stopping the recorder (N2-073); tapping opens Settings (the mode). */
         SHIZUKU_KILLED(R.string.notif_readiness_down_title, R.string.notif_readiness_shizuku_killed_text),
+        /**
+         * G04-E (#124), "only during calls", between calls with no Wi-Fi: a call now is NOT recorded (nothing can arm off Wi-Fi). Never Ready.
+         * The notification's own words; Warning-style card, nothing for the user to fix but join Wi-Fi.
+         */
+        ARMED_NO_WIFI(R.string.notif_readiness_down_title, R.string.g04e_notif_armed_no_wifi_text),
+        /** G04-E: this Wi-Fi is being judged (the probe runs with no call up), so a call right now is not armed yet. Neutral, like STARTING. */
+        ARMED_CHECKING(R.string.notif_readiness_starting_title, R.string.g04e_notif_armed_checking_text),
+        /** G04-E: this Wi-Fi refused Wireless debugging, so a call here is not recorded until "Always allow"; tapping opens Wireless debugging. */
+        ARMED_NEEDS_ALLOW(R.string.notif_readiness_down_title, R.string.g04e_notif_armed_allow_text),
+        /** G04-E: this Wi-Fi's identity cannot be read, so it can never be judged and a call here may not be recorded. */
+        ARMED_NETWORK_UNREADABLE(R.string.notif_readiness_down_title, R.string.g04e_notif_armed_unreadable_text),
         /** No named cause, but the recorder-down alert is up (#244): the alert's own generic words, never Ready. */
         RECORDER_DOWN(R.string.notif_health_down_title, R.string.notif_health_down_generic_text),
         /** The user turned recording off (master switch). Daemon is torn down until they turn it back on. */
@@ -1783,6 +1794,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // G07-B §3.3: the card says what the notification says.
             ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> HomeStatus.WIFI_ALLOW_PROMPT
             ReadinessNotice.NO_DEBUGGING -> HomeStatus.NO_DEBUGGING
+            // G04-E: every armed state where the next call would NOT be recorded names itself, in the notification's words; never Ready.
+            ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI -> HomeStatus.ARMED_NO_WIFI
+            ReadinessNotice.ARMED_CHECKING -> HomeStatus.ARMED_CHECKING
+            ReadinessNotice.ARMED_NEEDS_ALLOW -> HomeStatus.ARMED_NEEDS_ALLOW
+            ReadinessNotice.ARMED_NETWORK_UNREADABLE -> HomeStatus.ARMED_NETWORK_UNREADABLE
             // The same card SetupPrerequisites already shows for these, so the two can never disagree.
             ReadinessNotice.SHIZUKU_NOT_RUNNING, ReadinessNotice.SHIZUKU_NO_PERMISSION -> HomeStatus.SHIZUKU_NOT_READY
             ReadinessNotice.SHIZUKU_NO_BIND -> HomeStatus.SHIZUKU_NO_BIND
@@ -1793,8 +1809,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             ReadinessNotice.STARTING -> if (recorderDownAlerted) HomeStatus.RECORDER_DOWN else null
             // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
             ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF,
-            // G04-E (#124): the recorder is down on purpose between calls, so Home raises no down card for it.
-            ReadinessNotice.ARMED_FOR_CALLS, ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, ReadinessNotice.ARMED_CHECKING, ReadinessNotice.ARMED_NETWORK_UNREADABLE, ReadinessNotice.ARMED_NEEDS_ALLOW,
+            // G04-E (#124): the recorder is down on purpose between calls. Armed on a trusted network, the next call IS recorded: ready, no card.
+            ReadinessNotice.ARMED_FOR_CALLS,
             ReadinessNotice.PHONE_PERMISSION_OFF -> null
         }
 

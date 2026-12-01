@@ -1439,22 +1439,17 @@ class DaemonKeepAliveService : Service() {
      * recorder, or ahead of the back-off: those vetoes live in the revival.
      */
     private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
-        if (!usesAdb()) {
-            if (trigger == AdbdEarlyCheckTrigger.RINGING) RecorderRingPing.notStarted()
+        val ring = trigger == AdbdEarlyCheckTrigger.RINGING
+        if (!usesAdb() || (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime()))) {
+            if (ring) RecorderRingPing.notStarted()
             return
         }
-        if (duringCallsStandsDown(trigger)) return
-        // The confirming look is part of an admitted check; only a fresh event goes through the gate.
-        if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) {
-            if (trigger == AdbdEarlyCheckTrigger.RINGING) RecorderRingPing.notStarted()
-            return
-        }
-        // The early check exists to recover before a call (audit #4): a backed-off loop must not hold it up (item 143).
-        endBackoff(trigger)
         Thread {
             var relaunch = AdbdEarlyCheckPolicy.Relaunch.NONE
             runCatching {
-                val facts = earlyLookFacts(trigger, confirming) // binder and preference reads: here, not on the main thread
+                if (duringCallsStandsDown(trigger)) return@runCatching // preference read: off the main thread
+                endBackoff(trigger) // item 143
+                val facts = earlyLookFacts(trigger, confirming)
                 relaunch = facts.relaunch
                 if (!AdbdEarlyCheckPolicy.shouldRun(
                         usesAdb = usesAdb(),
@@ -1463,7 +1458,7 @@ class DaemonKeepAliveService : Service() {
                     )
                 ) return@runCatching
                 // G04-E (#124): a ring that cannot arm (no Wi-Fi, a network that never allowed Wireless debugging, the user's off) goes no further.
-                if (trigger == AdbdEarlyCheckTrigger.RINGING && !confirming && DuringCallsWd.vetoRing(applicationContext)) {
+                if (ring && !confirming && DuringCallsWd.vetoRing(applicationContext)) {
                     relaunch = AdbdEarlyCheckPolicy.Relaunch.NONE
                     return@runCatching
                 }
