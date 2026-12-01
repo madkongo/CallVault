@@ -148,7 +148,10 @@ class RecorderRingPingTest {
         val shouldRun = check.indexOf("AdbdEarlyCheckPolicy.shouldRun(")
         val veto = check.indexOf("DuringCallsWd.vetoRing(")
         val thread = check.indexOf("Thread {")
-        assertTrue("the stand-down comes first, before any thread", standDown in 0 until thread)
+        // The stand-down reads preferences, so it runs first INSIDE the worker thread (RefusalCaptureTest: no main-thread reads),
+        // still before the recorder-alive check and the ring veto.
+        assertTrue("the stand-down is inside the thread", thread in 0 until standDown)
+        assertTrue("the stand-down comes before the recorder-alive check", standDown < shouldRun)
         assertTrue("the ring veto comes after the recorder-alive check, so a recorder that is up is never vetoed", shouldRun in 0 until veto)
         assertTrue(veto > thread)
         val standDownFn = bodyOf("services/recording/DaemonKeepAliveService.kt", "private fun duringCallsStandsDown(")
