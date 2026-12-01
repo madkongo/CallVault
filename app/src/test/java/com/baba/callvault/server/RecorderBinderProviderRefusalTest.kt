@@ -104,6 +104,16 @@ class RecorderBinderProviderRefusalTest {
         assertFalse(log().contains("evilMethod"))
     }
 
+    /** W3-G15 §4.1 (N2-160): the Track A probe is gone; its three method names are like any other unknown one. */
+    @Test
+    fun `a trusted caller's Track A probe method gets an empty bundle`() {
+        for (name in listOf("trackAProbe", "trackAProbeArm", "trackAProbeMeasure")) {
+            val reply = callAs(SHELL_UID, name, Bundle())
+
+            assertTrue("$name: empty", reply.isEmpty)
+        }
+    }
+
     @Test
     fun `the system uid is no longer trusted`() {
         val reply = callAs(SYSTEM_UID, RecorderBinderProvider.METHOD_SEND_BINDER, binderExtras())

@@ -41,7 +41,6 @@ services/recording/aftercall/AfterCallSettings.kt 1 # 1 raw Thread/HandlerThread
 services/recording/handoff/HandoffReceiver.kt 4 # 4 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 services/recording/handoff/HandoffSource.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 services/recording/handoff/PcmChannelRelay.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
-services/recording/handoff/TrackAProbe.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/diagnostics/MicOpDiagnostics.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/DriveCopyService.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/FolderProtection.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
