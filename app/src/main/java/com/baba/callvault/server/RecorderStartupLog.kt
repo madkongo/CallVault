@@ -100,7 +100,7 @@ internal object RecorderStartupLog {
     fun parse(text: String): List<Parsed> = text.lines().filter { it.isNotBlank() }.map { parseLine(it) }
 
     /** What the write did. */
-    enum class Write { WRITTEN, UNWRITABLE }
+    enum class Write { WRITTEN, UNWRITABLE, SKIPPED }
 
     @Volatile
     private var lastWrite: Write? = null
@@ -147,7 +147,7 @@ internal object RecorderStartupLog {
     }
 
     /** Test hook and the shared reset: this process has written nothing. */
-    internal fun forgetForTest() { lastWrite = null }
+    internal fun forgetForTest() { lastWrite = null; started = false }
 
     /** What the dump answers: the ring's text, [NONE], or [UNWRITABLE] when this process failed to write one and there is none. */
     fun dump(file: File): String {
@@ -164,16 +164,27 @@ internal object RecorderStartupLog {
     /**
      * Installed FIRST in the recorder's main (after the `--selfcheck` branch): an uncaught exception is written, then the previous handler runs.
      */
-    fun install(uid: Int, pid: Int) {
+    fun install(uid: Int, pid: Int, file: File = File(pathFor(uid))) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, t ->
-            runCatching { recordFailure(Stage.UNCAUGHT, t, uid, pid) }
+            runCatching { recordFailure(Stage.UNCAUGHT, t, uid, pid, file) }
             previous?.uncaughtException(thread, t)
         }
     }
 
-    /** Writes one record for [t] (also called by main's own catch). Never throws. */
-    fun recordFailure(stage: Stage, t: Throwable, uid: Int, pid: Int): Write = runCatching {
-        append(File(pathFor(uid)), format(recordOf(t, stage, System.currentTimeMillis(), bootId(), pid)))
+    /**
+     * Writes one record for [t] (also called by main's own catch). Never throws. Once [markStarted] ran this is a no-op that answers
+     * [Write.WRITTEN]'s opposite, [Write.SKIPPED]: the ring is a START-UP ring, so a crash after the start (a recording thread, a
+     * binder call) is not told as "failed while it started". That crash is not lost: the handler still chains to the previous one
+     * (logcat) and the app sees the recorder's death as a binder death (DeathStreakLine, the keep-alive's death lines).
+     */
+    fun recordFailure(stage: Stage, t: Throwable, uid: Int, pid: Int, file: File = File(pathFor(uid))): Write = runCatching {
+        if (started) return@runCatching Write.SKIPPED
+        append(file, format(recordOf(t, stage, System.currentTimeMillis(), bootId(), pid)))
     }.getOrDefault(Write.UNWRITABLE)
+
+    /** The recorder finished starting (delivery done, about to loop): from here nothing is written to the start-up ring. */
+    fun markStarted() { started = true }
+
+    @Volatile private var started = false
 }

@@ -99,6 +99,8 @@ object RecorderServer {
         // Set when a running recorder started this process to replace it (clears a stuck microphone op, GitHub #92).
         val successorNonce = parsed.nonce
 
+        // Which start-up step is running, so a failure is told as the step that threw (delivery apart from the rest).
+        var stage = RecorderStartupLog.Stage.MAIN
         try {
             // A main looper is required (binder dispatch + system-context ContentResolver fallback).
             Looper.prepareMainLooper()
@@ -114,6 +116,7 @@ object RecorderServer {
             DeliveryGuard.onHeld = { word -> HeldCause.note(word) }
             stub.deliveryAuthority = authority
             if (successorNonce != null) AppLogger.i(TAG, "started as a successor (nonce ${successorNonce.take(8)}…)")
+            stage = RecorderStartupLog.Stage.DELIVERY
             val delivered = if (successorNonce != null) {
                 val accepted = BinderDelivery.deliverSuccessorBinder(stub.asBinder(), authority, successorNonce)
                 if (SuccessorExit.mustExit(successorNonce, accepted)) {
@@ -125,6 +128,7 @@ object RecorderServer {
             } else {
                 BinderDelivery.deliverBinderToApp(stub.asBinder(), authority)
             }
+            stage = RecorderStartupLog.Stage.MAIN
             AppLogger.i(TAG, "Binder delivery finished ok=$delivered; entering Looper.loop()")
             // So an app process that starts later (after the app was stopped) can reuse this daemon (BabApps item 115).
             AppStartBinderSender.register(stub.asBinder(), authority, apkPath, { stub.isRecording() }, { stub.stopRecording() })
@@ -143,9 +147,11 @@ object RecorderServer {
                 if (out != null) marker.markGrown()
                 AppLogger.i(TAG, "logcat main buffer enlarged to 16M: " + (if (out == null) "refused or failed" else out.trim().ifEmpty { "ok" }))
             }.apply { isDaemon = true; name = "cv-logcat-grow" }.start()
+            // Started: from here the start-up ring stays silent (a later crash is the recorder's death, seen by the app, not a start-up failure).
+            RecorderStartupLog.markStarted()
             Looper.loop()
         } catch (t: Throwable) {
-            RecorderStartupLog.recordFailure(RecorderStartupLog.Stage.MAIN, t, uid, pid)
+            RecorderStartupLog.recordFailure(stage, t, uid, pid)
             AppLogger.e(TAG, "RecorderServer fatal: ${t.message}", t)
         }
     }
