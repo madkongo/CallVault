@@ -36,7 +36,7 @@ object BootUnlockGap {
     /** Answered calls shorter than this are ignored, as in the Home sweep. */
     const val MIN_ANSWERED_SECONDS = 5L
 
-    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, NO_CALL_LOG, NONE_MISSED }
+    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, NO_CALL_LOG }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -70,6 +70,7 @@ object BootUnlockGap {
         val prefs = AppPreferences(app)
         val bootWall = nowWallMs - nowElapsedMs
         val lockedWall = LockedBootMirror.lockedBootWall(app)
+        sayLockedBootOutcome(app, lockedWall, bootWall)
         val skip: Skip? = when {
             !prefs.isPrivilegedTransportSetUp() -> Skip.NOT_SET_UP
             prefs.getRecordingState() == RecordingState.STOPPED -> Skip.RECORDING_OFF
@@ -85,12 +86,27 @@ object BootUnlockGap {
             entries, store.read().observedCallEnds, bootWall, nowWallMs,
             prefs.isAutoRecordIncomingEnabled(), prefs.isAutoRecordOutgoingEnabled(),
         )
-        if (calls.isEmpty()) return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(Skip.NONE_MISSED)))
+        if (calls.isEmpty()) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
         // Marked first, so Home's own sweep does not raise the same calls again; a failed notice leaves the marks (the count was still told in the log).
         calls.forEach { runCatching { store.observeCall(it.startedAt + it.durationSeconds * 1_000L) } }
         val shown = runCatching { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size) }.getOrDefault(false)
         say(app, SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
         if (!shown) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NO_CALL_LOG)))
+    }
+
+    /**
+     * What the locked-boot step left behind, said once after the unlock: posted, or why not (a failure class, the flag off, notifications off, the
+     * step never ran). An outcome of an earlier boot (a clock that moved, or none noted) is not claimed: it reads [LockedBootMirror.Outcome.NOT_RUN].
+     * Always read, so the file is reset for the next boot.
+     */
+    internal fun sayLockedBootOutcome(context: Context, lockedWallMs: Long, bootWallMs: Long) {
+        val noted = LockedBootMirror.takeOutcome(context)
+        val outcome = if (clockUnmoved(lockedWallMs, bootWallMs)) noted else LockedBootMirror.Outcome.NOT_RUN
+        say(
+            context,
+            if (outcome == LockedBootMirror.Outcome.POSTED) SafeLine.of(WdLines.BG_NOTICE_POSTED)
+            else SafeLine.of(WdLines.BG_NOTICE_NOT_POSTED, Arg.code(outcome)),
+        )
     }
 
     private fun say(context: Context, line: SafeLine) {

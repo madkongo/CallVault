@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,6 +78,84 @@ class LockedBootNoticeTest {
         assertFalse("AppPreferences is credential storage", src.contains("AppPreferences"))
         assertFalse(src.contains("getSharedPreferences("))
         assertFalse(src.contains("SetupHealthStore"))
+    }
+
+    /** The call graph, not just the file: the one helper the receiver calls for its text must build no preferences either (G04-E r1 finding 9). */
+    @Test fun `the language helper the receiver calls builds no preferences, and the receiver does not call the one that does`() {
+        val receiver = File("src/main/java/com/baba/callvault/services/boot/LockedBootNotice.kt").readText()
+        assertFalse("LocalizedContext.of builds AppPreferences and can write the language tag", Regex("LocalizedContext\\.of\\(").containsMatchIn(receiver))
+        assertTrue(receiver.contains("LocalizedContext.ofSystem("))
+        val helper = com.baba.callvault.guards.GuardKit.clean(File("src/main/java/com/baba/callvault/system/LocalizedContext.kt").readText()).masked
+        val at = helper.indexOf("fun ofSystem(")
+        val open = helper.indexOf('{', helper.indexOf(')', at))
+        var depth = 0
+        var end = open
+        for (i in open until helper.length) {
+            if (helper[i] == '{') depth++
+            if (helper[i] == '}' && --depth == 0) { end = i; break }
+        }
+        val body = helper.substring(open, end + 1)
+        assertFalse(body.contains("AppPreferences"))
+        assertFalse(body.contains("apply("))
+        assertFalse(body.contains("appLocale("))
+        assertFalse(body.contains("getSharedPreferences"))
+    }
+
+    @Test fun `the receiver touches no credential-encrypted file, and still speaks the app's language from the system`() {
+        val de = Locale.GERMAN
+        app.getSystemService(android.app.LocaleManager::class.java).applicationLocales = android.os.LocaleList(de)
+        val credentialPrefs = File(app.dataDir, "shared_prefs")
+        credentialPrefs.listFiles()?.forEach { it.delete() }
+        LockedBootMirror.write(app, true)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertTrue("no credential-encrypted preference file written: ${credentialPrefs.list()?.toList()}", credentialPrefs.listFiles().orEmpty().none { it.name != "${LockedBootMirror.FILE}.xml" })
+        val german = app.createConfigurationContext(android.content.res.Configuration().apply { setLocale(de) }).getString(com.baba.callvault.R.string.g04e_notif_locked_text)
+        assertEquals(german, shadowOf(manager).allNotifications.single().extras.getString("android.text"))
+    }
+
+    // ---- what happened is kept for the always-on log after the unlock (findings 5 and 10) ----
+
+    @Test fun `a posted notice leaves POSTED, a flag that is off leaves FLAG_OFF`() {
+        LockedBootMirror.write(app, true)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(LockedBootMirror.Outcome.POSTED, LockedBootMirror.takeOutcome(app))
+        LockedBootMirror.write(app, false)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(LockedBootMirror.Outcome.FLAG_OFF, LockedBootMirror.takeOutcome(app))
+    }
+
+    @Test fun `notifications turned off are not reported as posted`() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        LockedBootMirror.write(app, true)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(LockedBootMirror.Outcome.NOTIFICATIONS_OFF, LockedBootMirror.takeOutcome(app))
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test fun `a throw is classed and kept, never swallowed`() {
+        LockedBootMirror.write(app, true)
+        val denying = object : android.content.ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getSystemService(name: String): Any = throw SecurityException("denied")
+        }
+        LockedBootNotice().onReceive(denying, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(LockedBootMirror.Outcome.FAILED_SECURITY, LockedBootMirror.takeOutcome(app))
+        val other = object : android.content.ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getSystemService(name: String): Any = throw IllegalStateException("x")
+        }
+        LockedBootNotice().onReceive(other, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(LockedBootMirror.Outcome.FAILED_OTHER, LockedBootMirror.takeOutcome(app))
+    }
+
+    @Test fun `an outcome is read once, so an old one is never repeated`() {
+        LockedBootMirror.noteOutcome(app, LockedBootMirror.Outcome.POSTED)
+        assertEquals(LockedBootMirror.Outcome.POSTED, LockedBootMirror.takeOutcome(app))
+        assertEquals(LockedBootMirror.Outcome.NOT_RUN, LockedBootMirror.takeOutcome(app))
+    }
+
+    @Test fun `the receiver keeps no test hook in production code`() {
+        assertFalse(File("src/main/java/com/baba/callvault/services/boot/LockedBootNotice.kt").readText().contains("ForTest"))
     }
 
     @Test fun `the application class returns early in the locked-boot process`() {

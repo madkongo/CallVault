@@ -22,7 +22,7 @@ import com.baba.callvault.system.LocalizedContext
  * BabApps N2-019 (design W1-G04 §6): before the first unlock after a restart, the phone cannot start CallVault's recording (the key, the
  * preferences and Wireless debugging are all locked), so say so once, quietly, on the lock screen. A block, never a promise.
  *
- * The text follows the app's language through [LocalizedContext] where that is readable before the unlock (see [post]).
+ * The text follows the app's language through [LocalizedContext.ofSystem] (the system's per-app language, read-only) (see [post]).
  *
  * Runs in its own process ([PROCESS_SUFFIX], like the restart and copier processes: [com.baba.callvault.CallVaultApplication] starts nothing of
  * the app there) and reads NO credential-encrypted storage: the one flag it needs is in device-protected storage ([LockedBootMirror]) and the
@@ -33,19 +33,26 @@ class LockedBootNotice : BroadcastReceiver() {
         if (intent?.action != Intent.ACTION_LOCKED_BOOT_COMPLETED) return
         val app = context.applicationContext
         // The wall time of this locked boot, kept for the count after the unlock (a clock that moved in between voids it).
-        val posted = runCatching {
+        val outcome = try {
             LockedBootMirror.noteLockedBoot(app, System.currentTimeMillis() - SystemClock.elapsedRealtime())
-            if (LockedBootMirror.wanted(app)) post(app) else false
-        }.getOrDefault(false)
-        // Nothing to log here: the always-on log lives in credential storage. [BootReceiver] says after the unlock whether this was posted (BG_NOTICE lines).
-        lastPostedForTest = posted
+            if (LockedBootMirror.wanted(app)) post(app) else LockedBootMirror.Outcome.FLAG_OFF
+        } catch (e: SecurityException) {
+            LockedBootMirror.Outcome.FAILED_SECURITY
+        } catch (e: Exception) {
+            LockedBootMirror.Outcome.FAILED_OTHER
+        }
+        // Nothing can be logged here: the always-on log lives in credential storage. What happened is kept in device-protected storage, and
+        // [BootUnlockGap] says it after the unlock (BG_NOTICE_POSTED, or BG_NOTICE_NOT_POSTED with the outcome). A failed write of it is not hidden: it reads NOT_RUN.
+        runCatching { LockedBootMirror.noteOutcome(app, outcome) }
     }
 
-    private fun post(context: Context): Boolean {
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        // The app's language where the phone can say it before the unlock (the system's per-app language); its own preference read fails safely
-        // on a locked phone and the phone's language applies. Never a throw: a plain context is the fallback.
-        val text = runCatching { LocalizedContext.of(context) }.getOrDefault(context)
+    private fun post(context: Context): LockedBootMirror.Outcome {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return LockedBootMirror.Outcome.NO_MANAGER
+        // Without the notification permission the post is dropped silently: say so instead of claiming it was posted.
+        if (!manager.areNotificationsEnabled()) return LockedBootMirror.Outcome.NOTIFICATIONS_OFF
+        // The app's language where the phone can say it before the unlock: the system's per-app language only. Never the app's own
+        // preferences (credential-encrypted, and this is a second process): [LocalizedContext.ofSystem] reads and writes none.
+        val text = LocalizedContext.ofSystem(context)
         manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, text.getString(R.string.notif_info_channel), NotificationManager.IMPORTANCE_LOW))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
@@ -56,7 +63,7 @@ class LockedBootNotice : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         manager.notify(ID, notification)
-        return true
+        return LockedBootMirror.Outcome.POSTED
     }
 
     companion object {
@@ -76,6 +83,5 @@ class LockedBootNotice : BroadcastReceiver() {
             runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(ID) }
         }
 
-        @Volatile internal var lastPostedForTest: Boolean? = null
     }
 }

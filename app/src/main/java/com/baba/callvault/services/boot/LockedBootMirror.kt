@@ -22,9 +22,16 @@ object LockedBootMirror {
     internal const val FILE = "cv_locked_boot"
     private const val KEY_WANTED = "wanted"
     private const val KEY_LOCKED_BOOT_WALL = "locked_boot_wall"
+    private const val KEY_OUTCOME = "notice_outcome"
 
     private fun store(context: Context) = context.applicationContext.createDeviceProtectedStorageContext()
         .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /**
+     * What the locked-boot step did, kept in device-protected storage so the main process can say it in the always-on log after the unlock
+     * (nothing can be logged before it). [NOT_RUN] is also what is left once it has been read: a boot where the step never ran says so.
+     */
+    enum class Outcome { POSTED, FLAG_OFF, NOTIFICATIONS_OFF, NO_MANAGER, FAILED_SECURITY, FAILED_OTHER, NOT_RUN }
 
     /** Whether the notice may be posted at the next locked boot. */
     fun wanted(context: Context): Boolean = store(context).getBoolean(KEY_WANTED, false)
@@ -33,7 +40,19 @@ object LockedBootMirror {
     fun lockedBootWall(context: Context): Long = store(context).getLong(KEY_LOCKED_BOOT_WALL, 0L)
 
     internal fun noteLockedBoot(context: Context, wallMs: Long) {
-        store(context).edit().putLong(KEY_LOCKED_BOOT_WALL, wallMs).apply()
+        store(context).edit().putLong(KEY_LOCKED_BOOT_WALL, wallMs).commit()
+    }
+
+    internal fun noteOutcome(context: Context, outcome: Outcome) {
+        store(context).edit().putString(KEY_OUTCOME, outcome.name).commit()
+    }
+
+    /** The outcome the locked-boot step left, once: reading it resets it to [Outcome.NOT_RUN], so a later boot cannot repeat an old one. */
+    fun takeOutcome(context: Context): Outcome {
+        val p = store(context)
+        val outcome = Outcome.entries.firstOrNull { it.name == p.getString(KEY_OUTCOME, null) } ?: Outcome.NOT_RUN
+        if (outcome != Outcome.NOT_RUN) p.edit().putString(KEY_OUTCOME, Outcome.NOT_RUN.name).commit()
+        return outcome
     }
 
     fun write(context: Context, prefs: AppPreferences = AppPreferences(context)) {
