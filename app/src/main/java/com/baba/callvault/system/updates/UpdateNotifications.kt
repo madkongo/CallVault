@@ -137,6 +137,32 @@ object UpdateNotifications {
         }
     }
 
+    /**
+     * "Tap to finish the update" (W3-G17 2.5): the confirm notice. It takes the spinner's id (4731), so posting it replaces the
+     * spinner, is not ongoing, and its tap opens [UpdateConfirmActivity], which asks the call gate before it shows the system dialog.
+     * Returns false when nothing was posted (no notification permission); the caller says so.
+     */
+    fun showConfirm(context: Context, confirm: Intent, sessionId: Int): Boolean {
+        if (!PermissionChecks.hasNotificationPermission(context)) return false
+        val tap = PendingIntent.getActivity(
+            context, sessionId, confirmIntent(context, confirm, sessionId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        post(
+            context, PROGRESS_NOTIFICATION_ID,
+            title = LocalizedContext.of(context).getString(R.string.update_confirm_notif_title),
+            text = LocalizedContext.of(context).getString(R.string.update_confirm_notif_text),
+            contentIntent = tap
+        )
+        return true
+    }
+
+    /** The intent the confirm notice's tap carries: our own trampoline, holding the system installer's intent and the session id. */
+    internal fun confirmIntent(context: Context, confirm: Intent, sessionId: Int): Intent =
+        Intent(context, UpdateConfirmActivity::class.java)
+            .putExtra(UpdateConfirmActivity.EXTRA_CONFIRM, confirm)
+            .putExtra(UpdateConfirmActivity.EXTRA_SESSION_ID, sessionId)
+
     fun cancelProgress(context: Context) {
         runCatching {
             context.getSystemService(NotificationManager::class.java).cancel(PROGRESS_NOTIFICATION_ID)

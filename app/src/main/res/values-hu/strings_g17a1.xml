@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A1 (rf/g17-a1) strings, in a group-owned file: the "tap to finish the update" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a1), needs a native-speaker check -->
+    <string name="update_confirm_notif_title">Koppints a frissítés befejezéséhez</string>
+    <string name="update_confirm_notif_text">Az Androidnak szüksége van a megerősítésedre.</string>
+    <string name="update_confirm_after_call">Előbb fejezd be a hívást, majd koppints újra az értesítésre.</string>
+</resources>

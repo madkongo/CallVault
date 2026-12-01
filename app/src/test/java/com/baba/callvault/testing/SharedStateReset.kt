@@ -80,5 +80,8 @@ object SharedStateReset {
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
         // G08-D: the once-per-process line of an unreadable grant observation.
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
+        // G17-A1: the updater's call-gate test seam and the confirm watch (its armed session, abandoned-for-call id, listener seams and bound job).
+        com.baba.callvault.system.updates.UpdateCallGate.resetForTest()
+        com.baba.callvault.system.updates.UpdateConfirmWatch.forgetForTest()
     }
 }
