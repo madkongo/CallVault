@@ -603,7 +603,8 @@
     <string name="settings_wd_mode_when_needed">Solo quando serve</string>
     <string name="settings_wd_mode_keep_on">Mantieni attivo</string>
     <string name="settings_wd_mode_keep_on_always">Mantieni attivo anche se lo disattivo</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault lo attiva per la registrazione e lo disattiva di nuovo quando non serve. Se lo disattivi, resta disattivato.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Attivo finché il registratore di CallVault ne ha bisogno, disattivo quando il debug USB può tenerlo in funzione.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault non lo disattiva mai, quindi la porta di debug resta aperta sulla tua rete Wi-Fi. Se lo disattivi, resta disattivato.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault non lo disattiva mai e lo riattiva se lo disattivi, così le chiamate continuano a essere registrate. La porta di debug resta aperta sulla tua rete Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Non disattivare mai il debug wireless</string>

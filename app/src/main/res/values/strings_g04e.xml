@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <string name="g04e_wd_mode_during_calls">Only during calls (Wi-Fi only)</string>
+    <string name="g04e_wd_mode_during_calls_desc">Wireless debugging is off between calls. CallVault turns it on when a call starts and off after. Calls are only recorded on Wi-Fi networks you allowed, and the first seconds of a phone call may be missed.</string>
+    <string name="g04e_wd_during_calls_apps">App calls (WhatsApp, Telegram and others) may not be recorded in this mode.</string>
+    <string name="g04e_wd_during_calls_dialog_title">Wireless debugging only during calls?</string>
+    <string name="g04e_wd_during_calls_dialog_confirm">Use this</string>
+    <string name="g04e_wd_during_calls_offline">Recording off Wi-Fi will be switched off, because it needs the debugging service to stay up.</string>
+    <string name="g04e_wd_during_calls_usb">USB debugging is on, so the debugging service stays up anyway.</string>
+    <string name="g04e_wd_during_calls_blocked">This Android version doesn\'t let apps switch Wireless debugging.</string>
+    <string name="g04e_notif_armed_text">Ready: records calls on Wi-Fi</string>
+    <string name="g04e_notif_armed_no_wifi_text">Waiting for Wi-Fi: calls are recorded on Wi-Fi only</string>
+    <string name="g04e_notif_not_recorded_title">Call not recorded</string>
+    <string name="g04e_notif_not_recorded_text">Not recorded: \"only during calls\" needs Wi-Fi.</string>
+    <string name="g04e_notif_network_title">Allow this Wi-Fi for debugging</string>
+    <string name="g04e_notif_network_text">This call was not recorded. CallVault can\'t record on this network until you tap \"Always allow\" when Android asks about Wireless debugging.</string>
+    <string name="g04e_notif_locked_title">CallVault can\'t record yet</string>
+    <string name="g04e_notif_locked_text">CallVault can\'t record calls until you unlock this phone.</string>
+    <string name="g04e_notif_missed_title">Calls weren\'t recorded</string>
+    <string name="g04e_notif_missed_text">Calls between the restart and your first unlock weren\'t recorded: %1$d. Android doesn\'t let CallVault start before the phone is unlocked.</string>
+    <string name="g04e_wizard_wd_hint">Want debugging off between calls? Choose it later in Settings ▸ Connection.</string>
+    <string name="g04e_offline_blocked_by_mode">Not available while Wireless debugging is only on during calls.</string>
+</resources>

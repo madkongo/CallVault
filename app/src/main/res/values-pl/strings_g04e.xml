@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Tylko podczas rozmów (tylko Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Debugowanie bezprzewodowe jest wyłączone między rozmowami. CallVault włącza je, gdy zaczyna się rozmowa, a po niej wyłącza. Rozmowy są nagrywane tylko w sieciach Wi-Fi, na które pozwolisz, a pierwsze sekundy rozmowy telefonicznej mogą zostać pominięte.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Rozmowy w aplikacjach (WhatsApp, Telegram i innych) mogą w tym trybie nie być nagrywane.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Debugowanie bezprzewodowe tylko podczas rozmów?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Użyj</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Nagrywanie poza Wi-Fi zostanie wyłączone, bo wymaga ono, aby usługa debugowania działała.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Debugowanie USB jest włączone, więc usługa debugowania i tak pozostaje aktywna.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Ta wersja Androida nie pozwala aplikacjom przełączać debugowania bezprzewodowego.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Gotowe: nagrywa rozmowy w Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Czekam na Wi-Fi: rozmowy są nagrywane tylko w Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Rozmowa nie została nagrana</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Nie nagrano: tryb „tylko podczas rozmów” potrzebuje Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Zezwól na tę sieć Wi-Fi dla debugowania</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Ta rozmowa nie została nagrana. CallVault nie może nagrywać w tej sieci, dopóki nie dotkniesz „Zawsze zezwalaj”, gdy Android zapyta o debugowanie bezprzewodowe.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault jeszcze nie może nagrywać</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault nie może nagrywać rozmów, dopóki nie odblokujesz tego telefonu.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Rozmowy nie zostały nagrane</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$d. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Chcesz wyłączyć debugowanie między rozmowami? Wybierz to później w Ustawienia ▸ Połączenie.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Niedostępne, gdy debugowanie bezprzewodowe jest włączone tylko podczas rozmów.</string>
+</resources>

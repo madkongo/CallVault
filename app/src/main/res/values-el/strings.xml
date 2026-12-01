@@ -756,7 +756,8 @@
     <string name="settings_wd_mode_when_needed">Μόνο όταν χρειάζεται</string>
     <string name="settings_wd_mode_keep_on">Να μένει ενεργός</string>
     <string name="settings_wd_mode_keep_on_always">Να μένει ενεργός, ακόμη κι αν τον απενεργοποιήσω</string>
-    <string name="settings_wd_mode_when_needed_desc">Το CallVault τον ενεργοποιεί για την εγγραφή και τον απενεργοποιεί ξανά όταν δεν χρειάζεται. Αν τον απενεργοποιήσετε, μένει ανενεργός.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Ενεργό όσο το χρειάζεται ο καταγραφέας του CallVault, ανενεργό όταν ο εντοπισμός σφαλμάτων USB μπορεί να τον κρατά σε λειτουργία.</string>
     <string name="settings_wd_mode_keep_on_desc">Το CallVault δεν τον απενεργοποιεί ποτέ, οπότε η θύρα εντοπισμού σφαλμάτων μένει ανοιχτή στο Wi-Fi σας. Αν τον απενεργοποιήσετε, μένει ανενεργός.</string>
     <string name="settings_wd_mode_keep_on_always_desc">Το CallVault δεν τον απενεργοποιεί ποτέ και τον ενεργοποιεί ξανά αν τον απενεργοποιήσετε, ώστε οι κλήσεις να συνεχίζουν να εγγράφονται. Η θύρα εντοπισμού σφαλμάτων μένει ανοιχτή στο Wi-Fi σας.</string>
     <string name="settings_wd_never_off_label">Ποτέ απενεργοποίηση του ασύρματου εντοπισμού σφαλμάτων</string>

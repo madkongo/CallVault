@@ -851,7 +851,8 @@
     <string name="settings_wd_mode_when_needed">শুধু দরকার হলে</string>
     <string name="settings_wd_mode_keep_on">চালু রাখুন</string>
     <string name="settings_wd_mode_keep_on_always">চালু রাখুন, আমি বন্ধ করলেও</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault রেকর্ডিংয়ের জন্য এটি চালু করে এবং দরকার না থাকলে আবার বন্ধ করে। আপনি বন্ধ করলে এটি বন্ধই থাকে।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">CallVault-এর রেকর্ডারের দরকার থাকলে চালু, USB ডিবাগিং এটি চালু রাখতে পারলে বন্ধ।</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault কখনো এটি বন্ধ করে না, তাই আপনার Wi-Fi-তে ডিবাগিং পোর্ট খোলা থাকে। আপনি বন্ধ করলে এটি বন্ধই থাকে।</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault কখনো এটি বন্ধ করে না এবং আপনি বন্ধ করলে আবার চালু করে দেয়, যাতে কল রেকর্ড হতে থাকে। আপনার Wi-Fi-তে ডিবাগিং পোর্ট খোলা থাকে।</string>
     <string name="settings_wd_never_off_label">ওয়্যারলেস ডিবাগিং কখনো বন্ধ করবেন না</string>

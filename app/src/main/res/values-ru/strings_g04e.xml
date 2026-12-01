@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Только во время звонков (только Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Отладка по беспроводной сети выключена между звонками. CallVault включает её, когда начинается звонок, и выключает после него. Звонки записываются только в разрешённых вами сетях Wi-Fi, а первые секунды телефонного разговора могут быть потеряны.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Звонки в приложениях (WhatsApp, Telegram и других) в этом режиме могут не записываться.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Отладка по Wi-Fi только во время звонков?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Использовать</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Запись без Wi-Fi будет выключена, потому что ей нужно, чтобы служба отладки оставалась включённой.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Отладка по USB включена, поэтому служба отладки и так остаётся запущенной.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Эта версия Android не позволяет приложениям переключать отладку по беспроводной сети.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Готово: записывает звонки по Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Ожидание Wi-Fi: звонки записываются только по Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Звонок не записан</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Не записано: режиму «только во время звонков» нужен Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Разрешить эту сеть Wi-Fi для отладки</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Этот звонок не записан. CallVault не сможет записывать в этой сети, пока вы не нажмёте «Всегда разрешать», когда Android спросит об отладке по беспроводной сети.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault пока не может записывать</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault не может записывать звонки, пока вы не разблокируете телефон.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Звонки не записаны</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$d. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Хотите, чтобы отладка была выключена между звонками? Выберите это позже в Настройки ▸ Подключение.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Недоступно, пока отладка по беспроводной сети включена только во время звонков.</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">僅在通話期間（僅限 Wi-Fi）</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">無線偵錯在通話之間保持關閉。通話開始時 CallVault 會將其開啟，結束後再關閉。只會在你允許的 Wi-Fi 網路上錄音，而且電話通話的前幾秒可能會被漏掉。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">在此模式下，應用程式通話（WhatsApp、Telegram 等）可能無法錄音。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">僅在通話期間使用無線偵錯？</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">使用</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Wi-Fi 以外的錄音將被關閉，因為它需要偵錯服務保持運作。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">USB 偵錯已開啟，因此偵錯服務無論如何都會保持運作。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">此 Android 版本不允許應用程式切換無線偵錯。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">就緒：在 Wi-Fi 下錄製通話</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">正在等待 Wi-Fi：通話僅在 Wi-Fi 下錄製</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">通話未錄音</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">未錄音：「僅在通話期間」模式需要 Wi-Fi。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">允許此 Wi-Fi 用於偵錯</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">這次通話未錄音。在 Android 詢問無線偵錯時點選「一律允許」之前，CallVault 無法在此網路上錄音。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault 暫時無法錄音</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">在你解鎖這支手機之前，CallVault 無法錄製通話。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">通話未錄音</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">重新啟動後到你首次解鎖之間的通話未錄音：%1$d。手機解鎖之前，Android 不允許 CallVault 啟動。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">希望通話之間關閉偵錯？請稍後在 設定 ▸ 連線 中選擇。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">在無線偵錯僅限通話期間開啟時無法使用。</string>
+</resources>

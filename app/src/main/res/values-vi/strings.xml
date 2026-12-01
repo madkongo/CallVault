@@ -601,7 +601,8 @@
     <string name="settings_wd_mode_when_needed">Chỉ khi cần</string>
     <string name="settings_wd_mode_keep_on">Giữ bật</string>
     <string name="settings_wd_mode_keep_on_always">Giữ bật, kể cả khi tôi tắt</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault bật tính năng này để ghi âm và tắt lại khi không cần. Nếu bạn tắt, nó sẽ vẫn tắt.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Bật khi trình ghi của CallVault cần, tắt khi gỡ lỗi USB có thể giữ nó chạy.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault không bao giờ tắt tính năng này, nên cổng gỡ lỗi luôn mở trên mạng Wi-Fi của bạn. Nếu bạn tắt, nó sẽ vẫn tắt.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault không bao giờ tắt tính năng này và bật lại nếu bạn tắt, để cuộc gọi tiếp tục được ghi âm. Cổng gỡ lỗi luôn mở trên mạng Wi-Fi của bạn.</string>
     <string name="settings_wd_never_off_label">Không bao giờ tắt gỡ lỗi không dây</string>

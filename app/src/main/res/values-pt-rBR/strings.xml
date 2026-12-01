@@ -605,7 +605,8 @@
     <string name="settings_wd_mode_when_needed">Só quando necessário</string>
     <string name="settings_wd_mode_keep_on">Manter ativada</string>
     <string name="settings_wd_mode_keep_on_always">Manter ativada, mesmo se eu desativar</string>
-    <string name="settings_wd_mode_when_needed_desc">O CallVault a ativa para gravar e a desativa de novo quando não é necessária. Se você desativar, ela continua desativada.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Ativada enquanto o gravador do CallVault precisar, desativada quando a depuração USB puder mantê-lo funcionando.</string>
     <string name="settings_wd_mode_keep_on_desc">O CallVault nunca a desativa, então a porta de depuração fica aberta no seu Wi-Fi. Se você desativar, ela continua desativada.</string>
     <string name="settings_wd_mode_keep_on_always_desc">O CallVault nunca a desativa e a reativa se você desativar, para que as chamadas continuem sendo gravadas. A porta de depuração fica aberta no seu Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Nunca desativar a depuração por Wi-Fi</string>

@@ -155,6 +155,20 @@ enum class WdLines(override val text: String) : LogTemplate {
     UR_BLOCKED("unlock revert: not putting Wireless debugging back: {}"),
     UR_REAPPLY("unlock revert: re-apply {} of {}: write ok={}; Wireless debugging now reads {}"),
     UR_PING("unlock revert: recorder ping: {}"),
+    DC_ARM_BLOCKED("only during calls: not arming for this call: {}"),
+    DC_ARM_GO("only during calls: arming for this call"),
+    DC_RELEASE_HELD("only during calls: Wireless debugging stays on for now: {}"),
+    DC_RELEASED("only during calls: released after the call"),
+    DC_PROBE_SKIPPED("only during calls: network check not run: {}"),
+    DC_PROBE_VERDICT("only during calls: network check: {}"),
+    DC_PROBE_NOT_WRITTEN("only during calls: network check: the switch was not written, so no verdict is read"),
+    DC_PROBE_NETWORK_UNREADABLE("only during calls: network check not run: this network's identity cannot be read"),
+    DC_NOTICE_FAILED("only during calls: the notice could not be posted ({})"),
+    DC_WORK_FAILED("only during calls: a check stopped on a failure ({})"),
+    BG_NOTICE_POSTED("before the first unlock: notice posted"),
+    BG_NOTICE_SKIPPED("before the first unlock: no notice ({})"),
+    BG_COUNTED("after the first unlock: {} calls started between the restart and the unlock without a recording"),
+    BG_COUNT_UNKNOWN("after the first unlock: calls before it could not be counted ({})"),
     ;
     override val area get() = "WD"
 }

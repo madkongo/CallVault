@@ -626,7 +626,8 @@
     <string name="settings_wd_mode_when_needed">Tylko gdy potrzebne</string>
     <string name="settings_wd_mode_keep_on">Pozostaw włączone</string>
     <string name="settings_wd_mode_keep_on_always">Pozostaw włączone, nawet jeśli je wyłączę</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault włącza je do nagrywania i wyłącza ponownie, gdy nie jest potrzebne. Jeśli je wyłączysz, pozostanie wyłączone.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Włączone, dopóki rejestrator CallVault go potrzebuje, wyłączone, gdy debugowanie USB może go utrzymać.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault nigdy go nie wyłącza, więc port debugowania pozostaje otwarty w Twojej sieci Wi-Fi. Jeśli je wyłączysz, pozostanie wyłączone.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault nigdy go nie wyłącza i włącza je ponownie, jeśli je wyłączysz, aby połączenia nadal były nagrywane. Port debugowania pozostaje otwarty w Twojej sieci Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Nigdy nie wyłączaj debugowania bezprzewodowego</string>

@@ -614,7 +614,8 @@
     <string name="settings_wd_mode_when_needed">Лише коли потрібно</string>
     <string name="settings_wd_mode_keep_on">Тримати ввімкненим</string>
     <string name="settings_wd_mode_keep_on_always">Тримати ввімкненим, навіть якщо я його вимкну</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault вмикає його для запису й знову вимикає, коли воно не потрібне. Якщо ви його вимкнете, воно залишиться вимкненим.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Увімкнене, доки воно потрібне рекордеру CallVault, вимкнене, коли налагодження USB може підтримувати його роботу.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault ніколи його не вимикає, тому порт налагодження залишається відкритим у вашій мережі Wi-Fi. Якщо ви його вимкнете, воно залишиться вимкненим.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault ніколи його не вимикає і знову вмикає, якщо ви його вимкнете, щоб дзвінки й надалі записувалися. Порт налагодження залишається відкритим у вашій мережі Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Ніколи не вимикати бездротове налагодження</string>

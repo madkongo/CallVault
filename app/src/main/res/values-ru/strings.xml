@@ -624,7 +624,8 @@
     <string name="settings_wd_mode_when_needed">Только когда нужно</string>
     <string name="settings_wd_mode_keep_on">Держать включённой</string>
     <string name="settings_wd_mode_keep_on_always">Держать включённой, даже если я её выключу</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault включает её для записи и снова выключает, когда она не нужна. Если вы её выключите, она останется выключенной.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Включена, пока она нужна рекордеру CallVault, выключена, когда отладка по USB может поддерживать его работу.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault никогда её не выключает, поэтому порт отладки остаётся открытым в вашей сети Wi-Fi. Если вы её выключите, она останется выключенной.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault никогда её не выключает и снова включает, если вы её выключите, чтобы звонки продолжали записываться. Порт отладки остаётся открытым в вашей сети Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Никогда не выключать отладку по Wi-Fi</string>

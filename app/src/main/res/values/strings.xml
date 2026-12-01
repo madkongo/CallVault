@@ -1040,7 +1040,7 @@
     <string name="settings_wd_mode_when_needed">Only when needed</string>
     <string name="settings_wd_mode_keep_on">Keep on</string>
     <string name="settings_wd_mode_keep_on_always">Keep on, even if I switch it off</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault turns it on for recording and off again when it is not needed. If you switch it off, it stays off.</string>
+    <string name="settings_wd_mode_when_needed_desc">On while CallVault\'s recorder needs it, off when USB debugging can keep it running.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault never switches it off, so the debugging port stays open on your Wi-Fi. If you switch it off, it stays off.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault never switches it off and turns it back on if you switch it off, so calls keep recording. The debugging port stays open on your Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Never turn Wireless debugging off</string>

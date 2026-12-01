@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Nur während Anrufen (nur WLAN)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Das drahtlose Debugging ist zwischen Anrufen aus. CallVault schaltet es ein, wenn ein Anruf beginnt, und danach wieder aus. Anrufe werden nur in WLANs aufgezeichnet, die Sie erlaubt haben, und die ersten Sekunden eines Telefonats können fehlen.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Anrufe über Apps (WhatsApp, Telegram und andere) werden in diesem Modus möglicherweise nicht aufgezeichnet.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Drahtloses Debugging nur während Anrufen?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Verwenden</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Die Aufnahme ohne WLAN wird ausgeschaltet, weil dafür der Debugging-Dienst laufen muss.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">USB-Debugging ist an, daher bleibt der Debugging-Dienst ohnehin aktiv.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Diese Android-Version erlaubt Apps nicht, das drahtlose Debugging umzuschalten.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Bereit: zeichnet Anrufe im WLAN auf</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Warte auf WLAN: Anrufe werden nur im WLAN aufgezeichnet</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Anruf nicht aufgezeichnet</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Nicht aufgezeichnet: „Nur während Anrufen“ braucht WLAN.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Dieses WLAN für Debugging erlauben</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Dieser Anruf wurde nicht aufgezeichnet. CallVault kann in diesem Netz erst aufzeichnen, wenn Sie „Immer zulassen“ tippen, sobald Android nach dem drahtlosen Debugging fragt.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault kann noch nicht aufzeichnen</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault kann keine Anrufe aufzeichnen, bis Sie dieses Telefon entsperren.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Anrufe wurden nicht aufgezeichnet</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Anrufe zwischen dem Neustart und Ihrer ersten Entsperrung wurden nicht aufgezeichnet: %1$d. Android erlaubt CallVault keinen Start, bevor das Telefon entsperrt ist.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Debugging zwischen Anrufen aus? Wählen Sie das später unter Einstellungen ▸ Verbindung.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Nicht verfügbar, solange das drahtlose Debugging nur während Anrufen an ist.</string>
+</resources>
