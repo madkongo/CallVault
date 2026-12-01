@@ -136,8 +136,12 @@ class DuringCallsWdTest {
         choose()
         // A unit-test phone reads no network identity: the network is never probed, whatever the Wi-Fi reads.
         assertTrue(DuringCallsWd.vetoRing(context))
-        val block = DuringCallsWd.armBlockNow(context)
-        assertTrue("blocked before any switch: $block", block == DuringCallsWdPolicy.ArmBlock.NETWORK_NOT_PROBED || block == DuringCallsWdPolicy.ArmBlock.NO_WIFI || block == DuringCallsWdPolicy.ArmBlock.WIFI_UNKNOWN)
+        val expected = when (WifiState.of(context)) {
+            WifiState.NOT_CONNECTED -> DuringCallsWdPolicy.ArmBlock.NO_WIFI
+            WifiState.UNKNOWN -> DuringCallsWdPolicy.ArmBlock.WIFI_UNKNOWN
+            WifiState.CONNECTED -> DuringCallsWdPolicy.ArmBlock.NETWORK_NOT_PROBED
+        }
+        assertEquals("blocked before any switch, for the one cause this phone's Wi-Fi reads", expected, DuringCallsWd.armBlockNow(context))
     }
 
     @Test fun `the user's off is never overridden by a ring`() {

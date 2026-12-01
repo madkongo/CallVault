@@ -29,6 +29,15 @@ object DuringCallsWdPolicy {
     /** A refused network is asked again at a new join only after this long, so Android's prompt is not shown on every join (§7.3). */
     const val REPROBE_REFUSED_MS = 6L * 60 * 60 * 1000
 
+    /**
+     * The user is back in the app (the "allow this Wi-Fi" notice opens it): a refused network is asked again after this short time, so the
+     * user who did what the notice said is not left for hours. Long enough that the prompt Android itself shows has been answered.
+     */
+    const val REPROBE_AFTER_RETURN_MS = 2L * 60 * 1000
+
+    /** The age a refusal must have before the network is asked again: short after the user came back, long for an ordinary join or tick. */
+    fun reprobeAgeMs(afterReturn: Boolean): Long = if (afterReturn) REPROBE_AFTER_RETURN_MS else REPROBE_REFUSED_MS
+
     /** The window after a ring (or a dial) in which CallVault's own switch-on for that call is allowed. */
     const val ARM_WINDOW_MS = 120_000L
 

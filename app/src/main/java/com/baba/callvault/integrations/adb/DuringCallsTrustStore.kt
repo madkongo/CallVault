@@ -27,10 +27,11 @@ class DuringCallsTrustStore(context: Context) {
         else -> DuringCallsWdPolicy.Trust.NEVER_PROBED
     }
 
-    fun refusedReprobeDue(hash: String?, nowWallMs: Long): Boolean {
+    /** Whether a refusal of this network is older than [minAgeMs] (or its time is unreadable or from the future), so the network is asked again. */
+    fun refusedReprobeDue(hash: String?, nowWallMs: Long, minAgeMs: Long = DuringCallsWdPolicy.REPROBE_REFUSED_MS): Boolean {
         if (hash.isNullOrEmpty() || refusedHash() != hash) return false
         val at = prefs.getLong(KEY_REFUSED_AT, 0L)
-        return at <= 0L || nowWallMs - at !in 0 until DuringCallsWdPolicy.REPROBE_REFUSED_MS
+        return at <= 0L || nowWallMs - at !in 0 until minAgeMs
     }
 
     fun markTrusted(hash: String?) {

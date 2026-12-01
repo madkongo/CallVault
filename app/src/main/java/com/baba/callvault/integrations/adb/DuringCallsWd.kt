@@ -49,6 +49,9 @@ object DuringCallsWd {
     private val working = AtomicBoolean(false)
     @Volatile private var workStartedAt = 0L
 
+    /** The trust of the network the phone is on, as the worker last read it; null when not known. Read by the status line, which may not do I/O. */
+    @Volatile private var cachedTrust: DuringCallsWdPolicy.Trust? = null
+
     /** The keep-alive's delayed request (set by it, cleared on its teardown): posts [requestWork] after the given milliseconds. */
     @Volatile var postDelayed: ((Long) -> Unit)? = null
 
@@ -84,6 +87,7 @@ object DuringCallsWd {
 
     /** A Wi-Fi join: check the new network once Android has settled it. */
     fun onWifiJoined() {
+        cachedTrust = null // a different network: not judged until the worker has read it
         postDelayed?.invoke(PROBE_SETTLE_MS)
     }
 
@@ -154,8 +158,12 @@ object DuringCallsWd {
 
     // ---- the worker: network check and release ----
 
-    /** Starts the one worker (a tick, a join, a chosen mode, a call end) on the process scope. Never blocks the caller. */
-    fun requestWork(context: Context) {
+    /**
+     * Starts the one worker (a tick, a join, a chosen mode, a call end, the user coming back to the app) on the process scope. Never blocks the caller.
+     * [afterReturn]: the user is back in the app (the notice's tap lands there), so a refused network is asked again after
+     * [DuringCallsWdPolicy.REPROBE_AFTER_RETURN_MS] instead of [DuringCallsWdPolicy.REPROBE_REFUSED_MS].
+     */
+    fun requestWork(context: Context, afterReturn: Boolean = false) {
         val app = context.applicationContext
         if (!isActive(app)) return
         val now = SystemClock.elapsedRealtime()
@@ -165,8 +173,7 @@ object DuringCallsWd {
         // The process scope on IO (threading policy: no new raw thread); the settle and the read-back wait with delay(), never a blocked thread.
         com.baba.callvault.ProcessScope.scope.launch(Dispatchers.IO) {
             try {
-                probeIfDue(app)
-                releaseIfIdle(app)
+                runWork(DuringCallsWdSteps(app), afterReturn)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -177,54 +184,79 @@ object DuringCallsWd {
         }
     }
 
-    /** The trust probe's inputs, read now and judged by the policy; a plain function (no suspension), so each read can fail safely. */
-    private fun probeSkipNow(context: Context, store: DuringCallsTrustStore, hash: String?, nowWall: Long): DuringCallsWdPolicy.ProbeSkip? =
-        DuringCallsWdPolicy.probeSkip(
-            modeActive = isActive(context),
-            callUp = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrNull(),
-            wifi = WifiState.of(context),
-            trust = store.trustOf(hash),
-            wdNow = runCatching { WirelessDebuggingReading.state(context) }.getOrDefault(WdState.UNKNOWN),
-            wish = runCatching { WdLedger.of(context).wish }.getOrDefault(UserWdWish.ASKING),
-            autoBlocked = AutoBlocker.cachedVerdict().blocking,
-            writeState = AdbSettingsWriter.appWriteState(context),
-            refusedReprobeDue = store.refusedReprobeDue(hash, nowWall),
-        )
+    /** The user is back in the app: a network that was refused is asked again soon, not only after hours. */
+    fun onUserReturned(context: Context) = requestWork(context, afterReturn = true)
 
-    /** The refused network's notice; the failure of the post is said, never thrown. */
-    private fun tellNetworkRefused(context: Context) {
-        runCatching { SilentFailureNotifier.noteDuringCallsNotRecorded(context, needsNetworkAllowed = true) }
-            .onFailure { say(context, "notice-failed", SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
+    /** What the status line may say about the network now; null while it is unknown (no Wi-Fi, a join not yet judged, never read). */
+    fun trustNow(): DuringCallsWdPolicy.Trust? = cachedTrust
+
+    /** One pass of the worker: read the network, accept what the user allowed, check a new network, release after the call. */
+    internal suspend fun runWork(steps: WorkSteps, afterReturn: Boolean, readBackDelayMs: Long = DuringCallsWdPolicy.PROBE_READBACK_MS) {
+        refreshTrust(steps)
+        noteAllowedByUser(steps)
+        probeIfDue(steps, System.currentTimeMillis(), afterReturn, readBackDelayMs)
+        releaseIfIdle(steps, SystemClock.elapsedRealtime())
+        refreshTrust(steps)
     }
 
-    private suspend fun probeIfDue(context: Context) {
-        val store = DuringCallsTrustStore(context)
-        val hash = DuringCallsTrustStore.hashOfCurrent(context)
-        val nowWall = System.currentTimeMillis()
-        val skip = probeSkipNow(context, store, hash, nowWall)
+    private fun refreshTrust(steps: WorkSteps) {
+        cachedTrust = if (steps.wifi() == WifiState.CONNECTED) steps.networkHash()?.let { steps.trust(it) } else null
+    }
+
+    /**
+     * Wireless debugging reads ON on a network we never saw accept it, and the switch is not ours (the user, or Android finishing the prompt
+     * they answered): Android has allowed this network, so it is trusted from now, and the "allow this Wi-Fi" notice goes. Never when the on is
+     * ours (it may be left from another network) or while the probe itself is writing.
+     */
+    internal fun noteAllowedByUser(steps: WorkSteps) {
+        if (!steps.modeActive() || probing.get()) return
+        if (steps.wifi() != WifiState.CONNECTED || steps.wdNow() != WdState.ON || steps.ledgerMayReleaseOwnOn()) return
+        val hash = steps.networkHash() ?: return
+        if (steps.trust(hash) == DuringCallsWdPolicy.Trust.TRUSTED) return
+        steps.markTrusted(hash)
+        steps.networkAllowed()
+        steps.say("allowed-by-user", SafeLine.of(WdLines.DC_NETWORK_ALLOWED))
+    }
+
+    /** The trust probe's inputs, read now and judged by the policy; each read can fail safely inside [steps]. */
+    private fun probeSkipNow(steps: WorkSteps, hash: String?, nowWall: Long, afterReturn: Boolean): DuringCallsWdPolicy.ProbeSkip? =
+        DuringCallsWdPolicy.probeSkip(
+            modeActive = steps.modeActive(),
+            callUp = steps.callUp(),
+            wifi = steps.wifi(),
+            trust = steps.trust(hash),
+            wdNow = steps.wdNow(),
+            wish = steps.wish(),
+            autoBlocked = steps.autoBlocked(),
+            writeState = steps.writeState(),
+            refusedReprobeDue = steps.refusedReprobeDue(hash, nowWall, afterReturn),
+        )
+
+    internal suspend fun probeIfDue(steps: WorkSteps, nowWall: Long, afterReturn: Boolean, readBackDelayMs: Long) {
+        val hash = steps.networkHash()
+        val skip = probeSkipNow(steps, hash, nowWall, afterReturn)
         if (skip != null) {
-            if (skip != DuringCallsWdPolicy.ProbeSkip.NOT_THIS_MODE) say(context, "probe-skip-$skip", SafeLine.of(WdLines.DC_PROBE_SKIPPED, Arg.code(skip)))
+            if (skip != DuringCallsWdPolicy.ProbeSkip.NOT_THIS_MODE) steps.say("probe-skip-$skip", SafeLine.of(WdLines.DC_PROBE_SKIPPED, Arg.code(skip)))
             return
         }
         if (hash == null) {
-            say(context, "probe-unreadable", SafeLine.of(WdLines.DC_PROBE_NETWORK_UNREADABLE))
+            steps.say("probe-unreadable", SafeLine.of(WdLines.DC_PROBE_NETWORK_UNREADABLE))
             return
         }
         probing.set(true)
         try {
-            val written = AdbShell.enableWirelessDebugging(context)
-            if (!written) {
-                say(context, "probe-not-written", SafeLine.of(WdLines.DC_PROBE_NOT_WRITTEN))
+            if (!steps.enableWd()) {
+                steps.say("probe-not-written", SafeLine.of(WdLines.DC_PROBE_NOT_WRITTEN))
                 return
             }
-            delay(DuringCallsWdPolicy.PROBE_READBACK_MS)
-            val verdict = DuringCallsWdPolicy.probeVerdict(readBackNow(context))
-            say(context, "probe-$verdict", SafeLine.of(WdLines.DC_PROBE_VERDICT, Arg.code(verdict)))
+            delay(readBackDelayMs)
+            val verdict = DuringCallsWdPolicy.probeVerdict(steps.wdNow())
+            steps.say("probe-$verdict", SafeLine.of(WdLines.DC_PROBE_VERDICT, Arg.code(verdict)))
             when (verdict) {
-                DuringCallsWdPolicy.ProbeVerdict.TRUSTED -> store.markTrusted(hash)
+                DuringCallsWdPolicy.ProbeVerdict.TRUSTED -> steps.markTrusted(hash)
                 DuringCallsWdPolicy.ProbeVerdict.REFUSED -> {
-                    store.markRefused(hash, nowWall)
-                    tellNetworkRefused(context)
+                    steps.markRefused(hash, nowWall)
+                    steps.tellRefused()
                 }
                 DuringCallsWdPolicy.ProbeVerdict.UNKNOWN -> Unit
             }
@@ -232,42 +264,46 @@ object DuringCallsWd {
             probing.set(false)
         }
         // Ours and idle: the probe's on is switched off at once (the owner check and the call veto are the release's own).
-        AdbShell.releaseWirelessDebugging(context, "network check", endOfCallInDuringCallsMode = true)
+        steps.release("network check")
     }
 
-    private fun readBackNow(context: Context): WdState = runCatching { WirelessDebuggingReading.state(context) }.getOrDefault(WdState.UNKNOWN)
-
-    private fun releaseIfIdle(context: Context) {
-        val now = SystemClock.elapsedRealtime()
-        val ownOn = runCatching { WdLedger.of(context).mayReleaseOwnOn }.getOrDefault(false) &&
-            runCatching { WirelessDebuggingReading.state(context) == WdState.ON }.getOrDefault(false)
+    internal fun releaseIfIdle(steps: WorkSteps, nowElapsed: Long) {
+        val ownOn = steps.ledgerMayReleaseOwnOn() && steps.wdNow() == WdState.ON
         val hold = DuringCallsWdPolicy.releaseHold(
-            modeActive = isActive(context),
+            modeActive = steps.modeActive(),
             waiting = ownOn,
-            callUp = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrNull(),
-            recorderRecording = recorderRecording(),
-            idleMs = now - lastActivityAt,
+            callUp = steps.callUp(),
+            recorderRecording = steps.recorderRecording(),
+            idleMs = nowElapsed - lastActivityAt,
         )
         if (hold != null) {
             if (hold != DuringCallsWdPolicy.ReleaseHold.NOT_THIS_MODE && hold != DuringCallsWdPolicy.ReleaseHold.NOT_WAITING) {
-                say(context, "hold-$hold", SafeLine.of(WdLines.DC_RELEASE_HELD, Arg.code(hold)))
+                steps.say("hold-$hold", SafeLine.of(WdLines.DC_RELEASE_HELD, Arg.code(hold)))
             }
             return
         }
-        AdbShell.releaseWirelessDebugging(context, "call ended", endOfCallInDuringCallsMode = true)
-        say(context, "released", SafeLine.of(WdLines.DC_RELEASED))
+        steps.release("call ended")
+        steps.say("released", SafeLine.of(WdLines.DC_RELEASED))
+    }
+
+    /** The notice for a refused network; the failure of the post is said, never thrown. */
+    internal fun tellNetworkRefused(context: Context) {
+        runCatching { SilentFailureNotifier.noteDuringCallsNotRecorded(context, needsNetworkAllowed = true) }
+            .onFailure { say(context, "notice-failed", SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
+    }
+
+    internal fun say(context: Context, key: String, line: SafeLine) {
+        if (lastSaid.getAndSet(key) == key) return
+        runCatching { TransportTimeline.event(context, line) }
     }
 
     /** Whether the live recorder is recording; null when it cannot say (a failed binder call), no recorder meaning not recording. */
-    private fun recorderRecording(): Boolean? {
+    internal fun recorderRecording(): Boolean? {
         val service = RecorderConnection.service ?: return false
         return runCatching { service.isRecording }.getOrNull()
     }
 
-    private fun say(context: Context, key: String, line: SafeLine) {
-        if (lastSaid.getAndSet(key) == key) return
-        runCatching { TransportTimeline.event(context, line) }
-    }
+    internal fun callUpNow(context: Context): Boolean? = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrNull()
 
     internal fun forgetForTest() {
         armWindowUntil = 0L
@@ -277,5 +313,6 @@ object DuringCallsWd {
         workStartedAt = 0L
         postDelayed = null
         lastSaid.set(null)
+        cachedTrust = null
     }
 }

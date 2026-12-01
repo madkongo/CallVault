@@ -164,9 +164,12 @@ enum class WdLines(override val text: String) : LogTemplate {
     DC_PROBE_NOT_WRITTEN("only during calls: network check: the switch was not written, so no verdict is read"),
     DC_PROBE_NETWORK_UNREADABLE("only during calls: network check not run: this network's identity cannot be read"),
     DC_NOTICE_FAILED("only during calls: the notice could not be posted ({})"),
+    DC_NETWORK_ALLOWED("only during calls: Wireless debugging reads on and is not ours on this network, so the network is trusted from now"),
     DC_WORK_FAILED("only during calls: a check stopped on a failure ({})"),
     BG_NOTICE_POSTED("before the first unlock: notice posted"),
-    BG_NOTICE_SKIPPED("before the first unlock: no notice ({})"),
+    BG_NOTICE_NOT_POSTED("before the first unlock: the notice was not posted ({})"),
+    BG_NOTICE_SKIPPED("after the first unlock: no missed-calls notice ({})"),
+    BG_NONE_MISSED("after the first unlock: no calls started between the restart and the unlock without a recording"),
     BG_COUNTED("after the first unlock: {} calls started between the restart and the unlock without a recording"),
     BG_COUNT_UNKNOWN("after the first unlock: calls before it could not be counted ({})"),
     ;

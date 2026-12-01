@@ -2454,7 +2454,7 @@ object AdbShell {
         // With our own daemon gone (a change to Shizuku mode) nothing of ours rides on adbd's last transport (BabApps #424).
         // G04-E (#124, design §7.4): in "only during calls" the recorder is idle and ending it is the point, so after a call the switch may go
         // off even when it is adbd's only transport. Only that caller says so; every other release keeps the transport rule.
-        val plan = if (ownDaemonStillUp && !endOfCallInDuringCallsMode) wirelessDebuggingPlan(context) else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
+        val plan = releasePlan(ownDaemonStillUp, endOfCallInDuringCallsMode) { wirelessDebuggingPlan(context) }
         val release = releaseDecision(context, plan)
         // Always on, once per change of decision (BabApps #419); the reason of the caller rides on the line but is not part of the key.
         fun said(why: AdbLines) =
@@ -2484,6 +2484,13 @@ object AdbShell {
             decision(context, "release", "$release|$plan|failed", SafeLine.of(AdbLines.EG_REL, Arg.code(release), cause, Arg.code(plan), AdbWords.word(AdbLines.EG_REL_COULD_NOT)))
         }
     }
+
+    /**
+     * The plan a release works from: the ordinary one (it keeps WD up while it is adbd's only transport) unless nothing of ours rides on it
+     * ([ownDaemonStillUp] false) or the caller is the end of a call in "only during calls" ([endOfCall], §7.4). [ordinary] is read only when needed.
+     */
+    internal fun releasePlan(ownDaemonStillUp: Boolean, endOfCall: Boolean, ordinary: () -> WirelessDebuggingPlan): WirelessDebuggingPlan =
+        if (ownDaemonStillUp && !endOfCall) ordinary() else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
 
     /** The once-per-process line of the grant skip (N2-062). */
     private val grantSkipSaid = java.util.concurrent.atomic.AtomicBoolean(false)
