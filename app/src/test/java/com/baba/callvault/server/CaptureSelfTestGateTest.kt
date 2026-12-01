@@ -70,4 +70,22 @@ class CaptureSelfTestGateTest {
         assertTrue(CaptureSelfTestGate.tryEnter())
         assertFalse("a new run starts clean", CaptureSelfTestGate.realArmSeen())
     }
+
+    @Test
+    fun `the test disarms only a policy it armed itself`() {
+        assertFalse(CaptureSelfTestGate.mayDisarm(armedHere = false, captureRunning = false))
+        assertTrue(CaptureSelfTestGate.mayDisarm(armedHere = true, captureRunning = false))
+    }
+
+    @Test
+    fun `the disarm is skipped when a capture is active`() {
+        assertFalse(CaptureSelfTestGate.mayDisarm(armedHere = true, captureRunning = true))
+    }
+
+    @Test
+    fun `the disarm is skipped when a real start was noted during the run`() {
+        assertTrue(CaptureSelfTestGate.tryEnter())
+        CaptureSelfTestGate.noteRealArm()
+        assertFalse(CaptureSelfTestGate.mayDisarm(armedHere = true, captureRunning = false))
+    }
 }

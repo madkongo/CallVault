@@ -42,7 +42,7 @@ object CaptureSelfTest {
     private const val READ_MS = 1_000L
 
     @SuppressLint("MissingPermission")
-    fun run(stillIdle: () -> Boolean): String {
+    fun run(stillIdle: () -> Boolean, captureRunning: () -> Boolean): String {
         val out = StringBuilder()
         out.append("pid=${Process.myPid()} uid=${Process.myUid()} ")
         out.append("attr=${AudioAttribution.describe()} ")
@@ -84,8 +84,8 @@ object CaptureSelfTest {
             runCatching { track?.stop() }; runCatching { track?.release() }
             runCatching { sink?.stop() }; runCatching { sink?.release() }
             runCatching { mic?.stop() }; runCatching { mic?.release() }
-            // Not when the app armed for a real call meanwhile: arm is idempotent, so this policy is now that call's.
-            if (armedHere && !CaptureSelfTestGate.realArmSeen()) runCatching { VoipAudioPolicy.disarm() }
+            // Not when a real arm or a capture start came meanwhile: arm is idempotent, so this policy is now that call's.
+            if (CaptureSelfTestGate.mayDisarm(armedHere, captureRunning())) runCatching { VoipAudioPolicy.disarm() }
         }
         return out.toString()
     }

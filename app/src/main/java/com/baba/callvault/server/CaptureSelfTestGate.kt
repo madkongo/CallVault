@@ -59,6 +59,9 @@ internal object CaptureSelfTestGate {
 
     fun realArmSeen(): Boolean = realArm
 
+    /** Only the policy the test armed itself, and only while no capture runs and no real arm or start was noted: otherwise it is a call's. */
+    fun mayDisarm(armedHere: Boolean, captureRunning: Boolean): Boolean = armedHere && !captureRunning && !realArm
+
     fun forgetForTest() {
         running.set(false)
         realArm = false

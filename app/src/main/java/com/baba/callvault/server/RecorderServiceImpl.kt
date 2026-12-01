@@ -400,8 +400,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // W3-G15 §4.2: a second voice capture during a call silently drops the user's own side, so this runs only when the recorder
         // itself knows it is idle (see CaptureSelfTestGate). Read under the capture gate, so a start cannot claim the latch between
         // the read and the arm; a start that comes later is never refused for the test (the test gives way, see CaptureSelfTest).
+        // The audio mode is read BEFORE the gate (a binder call that may stall around a call-mode change must never hold a start
+        // behind a diagnostic); the reader is built there too. The stillIdle re-checks in CaptureSelfTest cover the gap.
+        val audio = selfTestAudio
+        val mode = audio.mode()
         val refusal = synchronized(captureGate) {
-            CaptureSelfTestGate.refusal(recordingActive.get(), VoipAudioPolicy.isArmed, selfTestAudio.mode())
+            CaptureSelfTestGate.refusal(recordingActive.get(), VoipAudioPolicy.isArmed, mode)
                 ?: if (CaptureSelfTestGate.tryEnter()) null else CaptureSelfTestGate.Refusal.BUSY
         }
         if (refusal != null) {
@@ -414,7 +418,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         return try {
             runCatching {
                 val token = android.os.Binder.clearCallingIdentity()
-                try { CaptureSelfTest.run(stillIdle = { !recordingActive.get() && !CaptureSelfTestGate.realArmSeen() && selfTestAudio.mode() == 0 }) }
+                try { CaptureSelfTest.run(stillIdle = { !recordingActive.get() && !CaptureSelfTestGate.realArmSeen() && audio.mode() == 0 }, captureRunning = { recordingActive.get() }) }
                 finally { android.os.Binder.restoreCallingIdentity(token) }
             }.getOrElse { "error=${it.javaClass.simpleName}: ${it.message}" }
                 .also { AppLogger.i(TAG, "captureSelfTest: $it") }
@@ -497,6 +501,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             runCatching { outFd.close() }; journal.close()
             return false
         }
+        CaptureSelfTestGate.noteRealArm() // this call owns the policy now: a self-test in flight must not disarm it
         AppStartBinderSender.noteOwnerCall()
         // A new session starts the app-restart budget over, as the carrier path does (the handoff paths hold no daemon session).
         AppStartBinderSender.noteAppCallSessionStarted(::isRecording)
