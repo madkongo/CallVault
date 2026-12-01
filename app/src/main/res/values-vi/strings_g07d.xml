@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault đã bị buộc dừng %1$d lần trong 24 giờ qua, nên các cuộc gọi không được ghi âm cho đến khi bạn mở ứng dụng. Nếu không phải bạn làm, có thể một ứng dụng khác đang dừng CallVault.</item>
+        <item quantity="other">CallVault đã bị buộc dừng %1$d lần trong 24 giờ qua, nên các cuộc gọi không được ghi âm cho đến khi bạn mở ứng dụng. Nếu không phải bạn làm, có thể một ứng dụng khác đang dừng CallVault.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s đã được cài đặt và có thể dừng ứng dụng: hãy thêm CallVault vào danh sách ngoại lệ của nó.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Có ứng dụng đã cài đặt có thể dừng các ứng dụng khác: hãy kiểm tra danh sách ngoại lệ của chúng.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Điện thoại này đã dừng CallVault ở chế độ nền %1$d lần hôm nay (%2$s). Cuộc gọi có thể bị bỏ lỡ khi ứng dụng bị dừng. Hãy cho phép CallVault chạy nền trong cài đặt pin hoặc tự khởi động của điện thoại.</item>
+        <item quantity="other">Điện thoại này đã dừng CallVault ở chế độ nền %1$d lần hôm nay (%2$s). Cuộc gọi có thể bị bỏ lỡ khi ứng dụng bị dừng. Hãy cho phép CallVault chạy nền trong cài đặt pin hoặc tự khởi động của điện thoại.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">thiếu bộ nhớ</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">trình quản lý pin của điện thoại</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">sử dụng tài nguyên quá mức</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">nhiều lý do</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Điện thoại này đã dừng CallVault ở chế độ nền nhiều lần hôm nay và dịch vụ nền của nó không chạy. Nhấn “Khởi động lại ngay”. Để tránh lặp lại, hãy cho phép CallVault chạy nền trong cài đặt pin hoặc tự khởi động của điện thoại.</string>
+</resources>

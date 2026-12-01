@@ -66,6 +66,70 @@ object AppDeathRedelivery {
 
     /** android.content.pm.ApplicationInfo.FLAG_STOPPED, the fallback when `isPackageStoppedForUser` is missing. */
     const val FLAG_STOPPED = 1 shl 21
+
+    // ---- G07-D (W3-G07 §5.2): the idle branch, an app that died while no call is recorded ----
+
+    /** The first look after an idle death: above the measured 1 to 11 s in which Android restarts the keep-alive by itself. */
+    const val IDLE_RETURN_MS = 30_000L
+
+    /** How long after a delivery the process is read again. */
+    const val IDLE_VERIFY_MS = 30_000L
+
+    /** Waits after the first and the second unanswered delivery; a third unanswered one ends this death. */
+    private val IDLE_GAPS_MS = longArrayOf(5 * 60_000L, 30 * 60_000L)
+
+    /** Deliveries for one idle death. */
+    const val IDLE_MAX_PER_DEATH = 3
+
+    /** Deliveries for one recorder lifetime (a recorder restart is a fresh start of everything; the app tells every stand-down, G07 §5.5). */
+    const val IDLE_MAX_PER_LIFETIME = 12
+
+    /** What one look at an idle death decides, in the order the reads are made. */
+    enum class IdleVerdict {
+        /** A newer death took over. */
+        SUPERSEDED,
+
+        /** A recording runs: the orphan watch owns it, the idle branch drops itself. */
+        RECORDING,
+
+        /** The app's main process is running: nothing to do (done). */
+        RUNNING,
+
+        /** The process list could not be read: unknown is "running", no delivery. */
+        PROC_UNREADABLE,
+
+        /** Force-stopped: left stopped (item 115). */
+        STOPPED,
+
+        /** The stopped state could not be read: no delivery. */
+        STOPPED_UNKNOWN,
+
+        CAP_DEATH,
+        CAP_LIFETIME,
+        DELIVER,
+    }
+
+    /**
+     * The §5.2 rules as one pure function. [mainRunning] and [stopped] null = unreadable; each unreadable answer ends in "no delivery",
+     * never in "deliver". The reads are positive: a delivery needs the generation current, no recording, the main process absent AND the
+     * stopped state read as false.
+     */
+    fun idleVerdict(
+        current: Boolean, recording: Boolean, mainRunning: Boolean?, stopped: Boolean?, deliveriesThisDeath: Int, deliveriesLifetime: Int,
+    ): IdleVerdict = when {
+        !current -> IdleVerdict.SUPERSEDED
+        recording -> IdleVerdict.RECORDING
+        mainRunning == null -> IdleVerdict.PROC_UNREADABLE
+        mainRunning -> IdleVerdict.RUNNING
+        stopped == true -> IdleVerdict.STOPPED
+        stopped == null -> IdleVerdict.STOPPED_UNKNOWN
+        deliveriesThisDeath >= IDLE_MAX_PER_DEATH -> IdleVerdict.CAP_DEATH
+        deliveriesLifetime >= IDLE_MAX_PER_LIFETIME -> IdleVerdict.CAP_LIFETIME
+        else -> IdleVerdict.DELIVER
+    }
+
+    /** The wait after delivery number [deliveriesMade] (1-based) found the process still absent, or null when the death is used up. */
+    fun idleGapAfterMs(deliveriesMade: Int): Long? = IDLE_GAPS_MS.getOrNull(deliveriesMade - 1)
 }
 
 /**

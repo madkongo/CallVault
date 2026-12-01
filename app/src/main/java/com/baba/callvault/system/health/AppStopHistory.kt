@@ -55,7 +55,16 @@ object AppStopHistory {
     }.getOrDefault(false)
 
     /** One recorded end of the app's process. */
-    data class ExitRecord(val atMillis: Long, val reason: Int, val description: String?, val pid: Int = 0)
+    data class ExitRecord(
+        val atMillis: Long,
+        val reason: Int,
+        val description: String?,
+        val pid: Int = 0,
+        /** The process that ended (`ApplicationExitInfo.getProcessName`): the package for the main process, `pkg:drive` for the copier. null = not read. */
+        val processName: String? = null,
+        /** `ApplicationExitInfo.getImportance` at death (100 on top, 125 a foreground service, 400 cached). null = not read. */
+        val importance: Int? = null,
+    )
 
     /**
      * What a USER_REQUESTED exit was, read from the reason Android wrote into its description (BabApps #447,
@@ -289,11 +298,15 @@ object AppStopHistory {
         }
     }
 
-    /** The recorded exits of this app, newest first. Android 11+; empty before it. Update kills are left out. */
-    fun exits(context: Context): List<ExitRecord> {
+    /**
+     * The recorded exits of this app, newest first. Android 11+; empty before it. Update kills are left out. [maxNum] 0 asks for
+     * everything the system keeps (G07-D: [ExitEvents] reads them all, so a few `:drive` records cannot hide a main-process one
+     * inside a 16-record page); the system's own bound per package still applies.
+     */
+    fun exits(context: Context, maxNum: Int = HISTORY): List<ExitRecord> {
         val am = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
-        val all = am.getHistoricalProcessExitReasons(context.packageName, 0, HISTORY)
-            .map { ExitRecord(it.timestamp, it.reason, it.description, it.pid) }
+        val all = am.getHistoricalProcessExitReasons(context.packageName, 0, maxNum)
+            .map { ExitRecord(it.timestamp, it.reason, it.description, it.pid, it.processName, it.importance) }
         val updatedAt = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }
             .onFailure { com.baba.callvault.utils.AppLogger.w("CV:AppStopHistory", "Could not read the install time: ${it.javaClass.simpleName}") }
             .getOrDefault(0L)

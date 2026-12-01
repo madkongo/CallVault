@@ -85,5 +85,10 @@ object SharedStateReset {
         // G17-A1: the updater's call-gate test seam and the confirm watch (its armed session, abandoned-for-call id, listener seams and bound job).
         com.baba.callvault.system.updates.UpdateCallGate.resetForTest()
         com.baba.callvault.system.updates.UpdateConfirmWatch.forgetForTest()
+        // G07-D: the idle return's lifetime delivery count and once-per-lifetime line, the idle seam of the death watch (with the registered
+        // death watch it belongs to), and the exit report's once-per-process line.
+        com.baba.callvault.server.IdleDeathReturn.forgetForTest()
+        com.baba.callvault.server.AppStartBinderSender.resetForTest()
+        com.baba.callvault.system.health.ExitReports.forgetForTest()
     }
 }

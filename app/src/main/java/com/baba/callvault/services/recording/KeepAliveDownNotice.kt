@@ -138,7 +138,7 @@ internal object KeepAliveDownNotice {
         }
         val triggerArg = Arg.code(trigger)
         val shown = runCatching {
-            SilentFailureNotifier.warnKeepAliveDown(app, exempt, restartIntent(app), allowIntent(app))
+            SilentFailureNotifier.warnKeepAliveDown(app, exempt, restartIntent(app), allowIntent(app), killed = com.baba.callvault.system.health.ExitReports.killWordsForDownNotice(app))
         }.getOrElse { AppLogger.w(TAG, "Could not post the keep-alive-down notice: ${it.javaClass.simpleName}"); false }
         if (shown) {
             log(

@@ -83,6 +83,7 @@ internal object AppStartBinderSender {
         deathContext = null
         watchedProvider = null
         ownerTouch = null
+        idleReturnForTest = null
     }
 
     /** The Shizuku host's provider touch (null in the standalone host, which learns the provider binder from its own deliveries). */
@@ -249,7 +250,9 @@ internal object AppStartBinderSender {
         }
         ownerTouch?.onAppDied()
         if (!recording) {
-            AppLogger.i(TAG, "The app's process died; idle, leaving the app alone")
+            // The standalone host brings an idle app back with the call it already makes (G07-D); the Shizuku host's watch is G05's.
+            if (ctx.wake == WakeStrategy.SEND_BINDER) startIdleReturn(ctx, generation)
+            else AppLogger.i(TAG, "The app's process died; idle, leaving the app alone")
             return
         }
         if (mayRestart) {
@@ -258,8 +261,57 @@ internal object AppStartBinderSender {
             AppLogger.w(TAG, "The app's process died while recording; NOT restarting it again (cycles=${restartCycles.count()}): " +
                 "an app killer or a crash loop would be fed. The recording continues unowned; this daemon will finish it when the call ends")
         }
-        Thread({ watchLoop(ctx, generation, now, mayRestart) }, "cv-orphan-watch").apply { isDaemon = true }.start()
+        spawn("cv-orphan-watch") { watchLoop(ctx, generation, now, mayRestart) }
     }
+
+    /**
+     * One thread per idle death (G07-D, [IdleDeathReturn]): ends at the first rule that says so, and its waits end within a second of a
+     * newer death, so a crash loop never piles threads up.
+     */
+    private fun startIdleReturn(ctx: DeathContext, generation: Int) {
+        val env = object : IdleDeathReturn.LoggingEnv() {
+            override fun isCurrent() = generation == loopGeneration
+            override fun isRecording() = ctx.isRecording()
+            override fun mainProcessRunning(): Boolean? = appPackage(ctx.authority)?.let { IdleDeathReturn.ProcessList.mainRunning(it) }
+            override fun isStopped() = isAppStopped(ctx.authority)
+            override fun deliver(): Boolean {
+                val ok = wakeApp(ctx.binder, ctx.authority, ctx.apkPath, WakeStrategy.SEND_BINDER)
+                // The delivery starts the app's process, which fires the uid observer: the echo window keeps it from sending a second time.
+                lastSentAt = android.os.SystemClock.elapsedRealtime()
+                return ok
+            }
+            override fun sleep(ms: Long): Boolean {
+                var left = ms
+                while (left > 0) {
+                    if (generation != loopGeneration) return false
+                    val slice = minOf(left, IDLE_SLICE_MS)
+                    try {
+                        Thread.sleep(slice)
+                    } catch (e: InterruptedException) {
+                        return false
+                    }
+                    left -= slice
+                }
+                return generation == loopGeneration
+            }
+        }
+        val seam = idleReturnForTest
+        if (seam != null) {
+            seam(env)
+            return
+        }
+        spawn("cv-idle-return") { IdleDeathReturn.run(env) }
+    }
+
+    /** The one place this file starts a daemon thread for a death (the raw-thread allowance of this file counts it once). */
+    private fun spawn(name: String, body: () -> Unit) {
+        Thread(body, name).apply { isDaemon = true }.start()
+    }
+
+    /** Test seam: takes the idle death's [IdleDeathReturn.Env] instead of starting its thread, so a test sees WHETHER and WITH WHAT it would run. */
+    @Volatile
+    @androidx.annotation.VisibleForTesting
+    internal var idleReturnForTest: ((IdleDeathReturn.Env) -> Unit)? = null
 
     /**
      * One thread per app death while recording; each tick is [OrphanWatch.step]. It finishes the recording itself once
@@ -412,6 +464,12 @@ internal object AppStartBinderSender {
         }.getOrNull()
     }
 
+    /** The app's own package name, from the provider's registration; null when it cannot be read. */
+    private fun appPackage(authority: String): String? = runCatching {
+        val info = resolveProvider(packageManager(), authority)
+        info.javaClass.getField("packageName").get(info) as String
+    }.getOrNull()
+
     /** Whether the app's package is in the stopped state (force-stopped), or null when that cannot be read. */
     private fun isAppStopped(authority: String): Boolean? = runCatching {
         val pm = packageManager()
@@ -540,6 +598,9 @@ internal object AppStartBinderSender {
     }
 
     private const val WATCH_TICK_MS = 1_000L
+
+    /** An idle death's waits check for a newer death at this gap. */
+    private const val IDLE_SLICE_MS = 1_000L
 
     /** Episode sampling runs through every recording (not only after an app death), at the watch's 1 s rate (a tap on Call again after a drop can be a 1 s gap), only for app calls (the battery cost). */
     private const val EPISODE_TICK_MS = 1_000L

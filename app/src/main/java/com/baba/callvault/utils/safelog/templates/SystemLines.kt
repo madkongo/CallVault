@@ -116,6 +116,16 @@ enum class SystemLines(override val text: String) : LogTemplate {
     UPDATE_CONFIRM_WATCH_FAILED("update confirm watch could not start: {}"),
     UPDATE_REPLACED_CALL("App replaced (installer={}, call={})"),
     UPDATE_SESSION_STATUS("update install failed: the system installer reported status {}"),
+    EXIT_UNCOUNTED("exits uncounted since {} h ago: closed-by-you={} kill-not-anchored={} crash={} app-change={} permission={} self={} dependency={} user-switch={} unknown={} other-process={} process-unknown={} unmapped={}"),
+    EXIT_UNMAPPED_CODE("{}:{}"),
+    EXIT_UNMAPPED_NONE("none"),
+    EXIT_UNKNOWN("exits: unknown ({})"),
+    EXIT_FORCE_STOPS("force-stops: n={} identified={}"),
+    EXIT_FORCE_STOPS_UNKNOWN("force-stops: unknown"),
+    EXIT_KILLS("background kills: n={} reason={}"),
+    EXIT_KILLS_UNKNOWN("background kills: unknown"),
+    EXIT_DISMISS_NOT_SAVED("exit cards: the answer could not be saved ({}); the card shows again"),
+    EXIT_STOPPERS_UNREADABLE("force-stop card: the list of known stoppers could not be read ({}); none is named"),
     ;
     override val area get() = "SYSTEM"
 }
