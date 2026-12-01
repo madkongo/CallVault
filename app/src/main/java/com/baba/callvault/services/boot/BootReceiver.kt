@@ -77,7 +77,7 @@ class BootReceiver : BroadcastReceiver() {
      */
     private fun countCallsBeforeUnlock(context: Context) {
         val pending = goAsync()
-        runHeld(com.baba.callvault.ProcessScope.scope, COUNT_HOLD_MS, finish = { pending?.finish() }) { BootUnlockGap.run(context) }
+        runHeld(com.baba.callvault.ProcessScope.scope, COUNT_HOLD_MS, finish = { pending?.finish() }, onDeadline = { BootUnlockGap.sayHoldReleased(context) }) { BootUnlockGap.run(context) }
     }
 
     private fun startOrLog(context: Context, what: String, failed: SetupLines, start: () -> Unit) {
@@ -96,12 +96,20 @@ class BootReceiver : BroadcastReceiver() {
         /**
          * Runs [work] (blocking) on [scope] and calls [finish] exactly once: when the work ends, or after [holdMs], whichever comes first. A second
          * finish of a broadcast throws in the system, so the two are guarded by one flag. A throw from [finish] is ignored (a result already finished).
+         * When the deadline is what finished it (the work was still running), [onDeadline] runs once so the hung count leaves a line.
          */
-        internal fun runHeld(scope: kotlinx.coroutines.CoroutineScope, holdMs: Long, finish: () -> Unit, work: () -> Unit) {
+        internal fun runHeld(
+            scope: kotlinx.coroutines.CoroutineScope,
+            holdMs: Long,
+            finish: () -> Unit,
+            onDeadline: () -> Unit = {},
+            work: () -> Unit,
+        ) {
             val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-            val finishOnce = { if (finished.compareAndSet(false, true)) runCatching { finish() } }
+            val finishOnce = { finished.compareAndSet(false, true).also { first -> if (first) runCatching { finish() } } }
+            val sayDeadline = { runCatching { onDeadline() } }
             scope.launch { try { work() } finally { finishOnce() } }
-            scope.launch { kotlinx.coroutines.delay(holdMs); finishOnce() }
+            scope.launch { kotlinx.coroutines.delay(holdMs); if (finishOnce()) sayDeadline() }
         }
 
         private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"

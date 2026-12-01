@@ -51,4 +51,26 @@ class BootReceiverHoldTest {
         after.await(400, TimeUnit.MILLISECONDS)
         assertEquals(1, finishes.get())
     }
+
+    @Test fun `a work that hangs past the deadline says so once`() {
+        val said = AtomicInteger(0)
+        val finished = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        BootReceiver.runHeld(scope, holdMs = 50, finish = { finished.countDown() }, onDeadline = { said.incrementAndGet() }) {
+            release.await(30, TimeUnit.SECONDS)
+        }
+        assertTrue(finished.await(30, TimeUnit.SECONDS))
+        CountDownLatch(1).await(200, TimeUnit.MILLISECONDS)
+        assertEquals(1, said.get())
+        release.countDown()
+    }
+
+    @Test fun `a work that ends in time does not say the hold was released`() {
+        val said = AtomicInteger(0)
+        val done = CountDownLatch(1)
+        BootReceiver.runHeld(scope, holdMs = 200, finish = { done.countDown() }, onDeadline = { said.incrementAndGet() }) { }
+        assertTrue(done.await(30, TimeUnit.SECONDS))
+        CountDownLatch(1).await(400, TimeUnit.MILLISECONDS)
+        assertEquals(0, said.get())
+    }
 }

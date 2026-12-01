@@ -50,7 +50,7 @@ object BootUnlockGap {
     /** Answered calls shorter than this are ignored, as in the Home sweep. */
     const val MIN_ANSWERED_SECONDS = 5L
 
-    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, NOTICE_NOT_SHOWN }
+    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, NOTICE_NOT_SHOWN, HOLD_RELEASED }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -140,6 +140,10 @@ object BootUnlockGap {
             else SafeLine.of(WdLines.BG_NOTICE_NOT_POSTED, Arg.code(outcome)),
         )
     }
+
+    /** The boot broadcast was released at its deadline while the count was still running (a provider that ignores its cancellation): said once, always on. */
+    fun sayHoldReleased(context: Context) =
+        say(context.applicationContext, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.HOLD_RELEASED)))
 
     private fun say(context: Context, line: SafeLine) {
         runCatching { UsbDebuggingEvents.record(context, line) }

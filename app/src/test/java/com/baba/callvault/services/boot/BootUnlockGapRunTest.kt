@@ -111,6 +111,11 @@ class BootUnlockGapRunTest {
         assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(BootUnlockGap.READ_ROW_CAP))))
     }
 
+    @Test fun `a hold released at the deadline writes its own typed line`() {
+        BootUnlockGap.sayHoldReleased(app)
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(BootUnlockGap.Skip.HOLD_RELEASED))))
+    }
+
     @Test fun `an unreadable log claims nothing and marks nothing`() {
         provider { throw IllegalStateException("provider died") }
         run()
