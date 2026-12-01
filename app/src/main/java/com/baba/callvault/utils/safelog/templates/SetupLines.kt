@@ -395,6 +395,26 @@ enum class SetupLines(override val text: String) : LogTemplate {
     TR_LAUNCH_HELD("recorder: the launched recorder holds its binder back because {}"),
     TR_RECORDER_REFUSALS("recorder: refusals since it started: refused_calls={}, identity_timeouts={}, refused_deliveries={}, held_deliveries={}, caller_app={}"),
     TR_SECRET_UNAVAILABLE("recorder: the install secret could not be read or created; launching as before"),
+    // G17-A1 (W3-G17 2.3, 2.4, 2.5, 14.3, 14.4): the in-app updater's outcomes, held installs and confirm steps. Codes and classes only.
+    UPDATE_CONFIRM_WAITING("update: waiting for the system confirm"),
+    UPDATE_HELD_CALL("update install held: a call is up ({})"),
+    UPDATE_FAILED("update failed: {}"),
+    UPDATE_FAILED_THROWN("update failed: {}"),
+    UPDATE_NO_INSTALLER("update: no installer path"),
+    UPDATE_SHELL_STEP_FAILED("update shell install failed at step {}"),
+    UPDATE_SESSION_THROWN("update session install threw: {}"),
+    UPDATE_ABANDON_FAILED("update: could not abandon an install session ({})"),
+    UPDATE_SESSIONS_ABANDONED("update: abandoned {} older install session(s)"),
+    UPDATE_CONFIRM_HELD_CALL("update confirm held: a call is up"),
+    UPDATE_CONFIRM_HELD_UNKNOWN("update confirm held: call state unknown"),
+    UPDATE_CONFIRM_MISSING("update confirm intent missing (session known={}); the update is cleared"),
+    UPDATE_CONFIRM_NO_NOTICE_PERMISSION("confirm notice not posted: no notification permission"),
+    UPDATE_CONFIRM_OPEN_FAILED("update confirm could not open: {}"),
+    UPDATE_CONFIRM_EXTRAS_MISSING("update confirm extras missing"),
+    UPDATE_CONFIRM_ABANDONED_CALL("update confirm abandoned: a call started"),
+    UPDATE_CONFIRM_WATCH_FAILED("update confirm watch could not start: {}"),
+    UPDATE_REPLACED_CALL("App replaced (installer={}, call={})"),
+    UPDATE_SESSION_STATUS("update install failed: the system installer reported status {}"),
     ;
     override val area get() = "SETUP"
 }
