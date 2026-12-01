@@ -519,28 +519,11 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         return true
     }
 
-    // Releases the daemon's held handoff AudioRecord (the app owns capture after the handoff; this
-    // just frees the daemon's now-unneeded input so the next call can create a fresh one).
+    // Unsupported since 2.5.2 (W3-G15 §4.1): Track A's held track is declined research. The AIDL slot stays (RecorderTransactionCodesTest),
+    // and the call touches nothing: not the speaker-turns hold, not the native library, no capture.
     override fun startHandoffHeld(source: String?, sampleRate: Int, channels: Int): Boolean {
-        AppLogger.i(TAG, "startHandoffHeld source=$source rate=$sampleRate channels=$channels")
-        speakerTurnsHold.beginCall() // review C60
-        // Same lazy load the normal handoff does — the binder + cblk extraction is native, and
-        // without this the whole path fails with UnsatisfiedLinkError at the first native call.
-        if (!AudioHandoffNative.ensureLoadedFromApk(apkPath)) {
-            AppLogger.e(TAG, "startHandoffHeld: libaudiohandoff.so unavailable in the daemon")
-            return false
-        }
-        return runCatching {
-            synchronized(captureGate) {
-                HandoffSource.deliverToApp(
-                    authority = RecorderBinderProvider.AUTHORITY,
-                    sourceCliKey = source ?: "voice-call",
-                    sampleRate = sampleRate,
-                    preferredChannels = channels,
-                    startTrack = false,
-                )
-            }
-        }.onFailure { AppLogger.w(TAG, "startHandoffHeld failed: ${it.message}") }.getOrDefault(false)
+        AppLogger.d(TAG, "startHandoffHeld: unsupported")
+        return false
     }
 
     // ---- Privileged grants (shell-level, no root) -------------------------------------------
