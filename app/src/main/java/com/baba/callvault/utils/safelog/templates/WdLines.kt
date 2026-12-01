@@ -172,6 +172,7 @@ enum class WdLines(override val text: String) : LogTemplate {
     BG_NONE_MISSED("after the first unlock: no calls started between the restart and the unlock without a recording"),
     BG_COUNTED("after the first unlock: {} calls started between the restart and the unlock without a recording"),
     BG_COUNT_UNKNOWN("after the first unlock: calls before it could not be counted ({})"),
+    BG_COUNTED_CAPPED("after the first unlock: at least {} calls started between the restart and the unlock without a recording (the read stopped at its row cap)"),
     ;
     override val area get() = "WD"
 }

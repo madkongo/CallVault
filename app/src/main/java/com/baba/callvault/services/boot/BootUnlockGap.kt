@@ -11,9 +11,9 @@ package com.baba.callvault.services.boot
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.CallLogEntry
 import com.baba.callvault.data.health.CallLogReader
+import com.baba.callvault.data.health.ExpectState
 import com.baba.callvault.data.health.GapExpectation
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
@@ -24,19 +24,33 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
 
 /**
- * BabApps N2-019 (design W1-G04 §6b): at BOOT_COMPLETED (after the first unlock) say how many calls started between the restart and the
- * unlock without a recording, because Android does not let CallVault start before the phone is unlocked. Only a count, and only from
- * positive evidence: the call log read, the boot's wall time unmoved since the locked-boot step noted it, setup done and recording on.
- * Anything unreadable gives no claim, said in the always-on log.
+ * BabApps N2-019 (designs W1-G04 §6b and W3-G07 §4.3): at BOOT_COMPLETED (after the first unlock) say how many calls started between the
+ * restart and the unlock without a recording, because Android does not let CallVault start before the phone is unlocked. Only a count, and
+ * only from positive evidence: the boot's wall time unmoved since the locked-boot step noted it, setup done, and a call log read that
+ * finished: a bounded window ([READ_TIMEOUT_MS], [READ_ROW_CAP]) with a margin at each edge ([EDGE_MARGIN_MS]). Which calls were expected to
+ * be recorded is decided by [ExpectState], the same function Home's gap sweep uses. Anything unreadable gives no claim, said in the always-on
+ * log. The notice goes first and the calls are marked as seen only after it was shown, so a call nobody was told about stays visible to Home.
+ *
+ * Runs from [BootReceiver] on its own coroutine, not from the bring-up in [AdbConnectionService]: that service waits on Wi-Fi and can fail or be
+ * refused, and a failed bring-up is exactly when the count matters.
  */
 object BootUnlockGap {
     /** A boot clock that differs from the one noted at the locked boot by more than this was moved by a clock change: nothing is counted. */
     const val CLOCK_TOLERANCE_MS = 10_000L
 
+    /** The window read stops at this many rows: more means "at least n" (told as `n+`). */
+    const val READ_ROW_CAP = 200
+
+    /** The window's edges are not claimed: a call this close to the restart or to the unlock could be on either side of it. */
+    const val EDGE_MARGIN_MS = 5_000L
+
+    /** The call-log read is cancelled after this long: a provider that does not answer is UNKNOWN, never "no calls". */
+    const val READ_TIMEOUT_MS = 2_000L
+
     /** Answered calls shorter than this are ignored, as in the Home sweep. */
     const val MIN_ANSWERED_SECONDS = 5L
 
-    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, NO_CALL_LOG }
+    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, NOTICE_NOT_SHOWN }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -44,12 +58,11 @@ object BootUnlockGap {
         observedCallEnds: List<Long>,
         bootWallMs: Long,
         unlockWallMs: Long,
-        autoRecordIncoming: Boolean,
-        autoRecordOutgoing: Boolean,
+        expects: ExpectState,
     ): List<CallLogEntry> = entries
-        .filter { it.startedAt in bootWallMs..unlockWallMs }
+        .filter { it.startedAt >= bootWallMs + EDGE_MARGIN_MS && it.startedAt < unlockWallMs - EDGE_MARGIN_MS }
         .filter { it.durationSeconds >= MIN_ANSWERED_SECONDS }
-        .filter { if (it.isIncoming) autoRecordIncoming else autoRecordOutgoing }
+        .filter { expects.expects(it.isIncoming) }
         .filterNot { entry ->
             val end = entry.startedAt + entry.durationSeconds * 1_000L
             observedCallEnds.any { kotlin.math.abs(it - end) <= GapExpectation.TOLERANCE_MS }
@@ -71,27 +84,46 @@ object BootUnlockGap {
         val bootWall = nowWallMs - nowElapsedMs
         val lockedWall = LockedBootMirror.lockedBootWall(app)
         sayLockedBootOutcome(app, lockedWall, bootWall)
+        // The one reading of "which calls were expected to be recorded" that Home's own gap sweep uses (ExpectState), so the two cannot drift.
+        val expects = ExpectState.fromPreferences(prefs)
         val skip: Skip? = when {
             !prefs.isPrivilegedTransportSetUp() -> Skip.NOT_SET_UP
-            prefs.getRecordingState() == RecordingState.STOPPED -> Skip.RECORDING_OFF
+            !expects.master -> Skip.RECORDING_OFF
+            !expects.expects(incoming = true) && !expects.expects(incoming = false) -> Skip.NOTHING_EXPECTED
             lockedWall <= 0L -> Skip.LOCKED_STEP_NOT_NOTED
             !clockUnmoved(lockedWall, bootWall) -> Skip.CLOCK_MOVED
             !PermissionChecks.hasCallLogPermission(app) -> Skip.NO_CALL_LOG_PERMISSION
             else -> null
         }
         if (skip != null) return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(skip)))
-        val entries = CallLogReader.entriesSinceOrNull(app, bootWall - 1) ?: return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NO_CALL_LOG)))
+        // Nothing is claimed about a window too short to hold a call outside both margins.
+        if (nowWallMs - EDGE_MARGIN_MS <= bootWall + EDGE_MARGIN_MS) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
+        val read = CallLogReader.entriesBetween(app, bootWall + EDGE_MARGIN_MS - 1, nowWallMs - EDGE_MARGIN_MS, READ_ROW_CAP, READ_TIMEOUT_MS)
+        val rows = when (read) {
+            is CallLogReader.WindowRead.Rows -> read
+            is CallLogReader.WindowRead.Unknown -> return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(unknownReason(read.why))))
+        }
         val store = SetupHealthStore(app)
-        val calls = missed(
-            entries, store.read().observedCallEnds, bootWall, nowWallMs,
-            prefs.isAutoRecordIncomingEnabled(), prefs.isAutoRecordOutgoingEnabled(),
-        )
+        val calls = missed(rows.entries, store.read().observedCallEnds, bootWall, nowWallMs, expects)
+        // A read cut at its cap that found nothing in what it read cannot say there was nothing.
+        if (calls.isEmpty() && rows.capped) return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
         if (calls.isEmpty()) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
-        // Marked first, so Home's own sweep does not raise the same calls again; a failed notice leaves the marks (the count was still told in the log).
-        calls.forEach { runCatching { store.observeCall(it.startedAt + it.durationSeconds * 1_000L) } }
-        val shown = runCatching { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size) }.getOrDefault(false)
-        say(app, SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
-        if (!shown) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NO_CALL_LOG)))
+        // Told first, marked second: a notice that could not be shown (no permission) leaves the calls unmarked, so Home's own sweep still raises
+        // them; and a process that dies between the two leaves a duplicate at worst, never a call nobody heard about. At most the ring is marked: a
+        // mark past it would push older real observations out (an unmarked excess may be raised by Home too: a duplicate, never a loss).
+        val shown = runCatching { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size, rows.capped) }.getOrDefault(false)
+        if (shown) {
+            calls.sortedByDescending { it.startedAt }.take(SetupHealthStore.RING_SIZE)
+                .forEach { runCatching { store.observeCall(it.startedAt + it.durationSeconds * 1_000L) } }
+        }
+        say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
+        if (!shown) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NOTICE_NOT_SHOWN)))
+    }
+
+    private fun unknownReason(why: CallLogReader.WindowUnknown): Skip = when (why) {
+        CallLogReader.WindowUnknown.NO_PERMISSION -> Skip.NO_CALL_LOG_PERMISSION
+        CallLogReader.WindowUnknown.TIMED_OUT -> Skip.CALL_LOG_TIMED_OUT
+        CallLogReader.WindowUnknown.FAILED -> Skip.CALL_LOG_FAILED
     }
 
     /**

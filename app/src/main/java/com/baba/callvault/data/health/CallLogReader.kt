@@ -9,9 +9,14 @@
 package com.baba.callvault.data.health
 
 import android.content.Context
+import android.os.CancellationSignal
 import android.provider.CallLog
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Reads answered calls out of the system call log for [CallGapDetector].
@@ -67,5 +72,69 @@ object CallLogReader {
             AppLogger.w(TAG, "Call log unreadable (${e.message}); the setup sweep claims nothing this time")
             null
         }
+    }
+
+    /** Why [entriesBetween] could not say what the log holds. Every one of them means UNKNOWN, never "no calls". */
+    enum class WindowUnknown { NO_PERMISSION, TIMED_OUT, FAILED }
+
+    /** What a bounded window read found: the rows (and whether the row cap cut them), or that it could not tell. */
+    sealed interface WindowRead {
+        data class Rows(val entries: List<CallLogEntry>, val capped: Boolean) : WindowRead
+        data class Unknown(val why: WindowUnknown) : WindowRead
+    }
+
+    /**
+     * The incoming and outgoing calls that started strictly between [afterMs] and [beforeMs], newest first, for a caller that must tell "no
+     * calls" from "could not read" (the missed-before-unlock count). Bounded twice: the query is cancelled at [timeoutMs] (a provider that
+     * never answers is TIMED_OUT, and its query is cancelled, not left running), and the read stops after [maxRows] rows, saying so in
+     * [WindowRead.Rows.capped]. Never throws. A timeout, a throw, a null cursor and a missing permission are all UNKNOWN.
+     * Off the main thread: the query blocks.
+     */
+    fun entriesBetween(context: Context, afterMs: Long, beforeMs: Long, maxRows: Int, timeoutMs: Long): WindowRead {
+        if (!PermissionChecks.hasCallLogPermission(context)) return WindowRead.Unknown(WindowUnknown.NO_PERMISSION)
+        val signal = CancellationSignal()
+        val timedOut = AtomicBoolean(false)
+        val timer = ProcessScope.scope.launch {
+            delay(timeoutMs)
+            timedOut.set(true)
+            signal.cancel()
+        }
+        return try {
+            val read = context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME, CallLog.Calls._ID),
+                "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.DATE} < ?",
+                arrayOf(afterMs.toString(), beforeMs.toString()),
+                "${CallLog.Calls.DATE} DESC",
+                signal,
+            )?.use { cursor -> readRows(cursor, maxRows) }
+            read ?: WindowRead.Unknown(WindowUnknown.FAILED)
+        } catch (e: Exception) {
+            WindowRead.Unknown(if (timedOut.get()) WindowUnknown.TIMED_OUT else WindowUnknown.FAILED)
+        } finally {
+            timer.cancel()
+        }
+    }
+
+    private fun readRows(cursor: android.database.Cursor, maxRows: Int): WindowRead.Rows {
+        var rowsRead = 0
+        var capped = false
+        val entries = buildList {
+            while (cursor.moveToNext()) {
+                if (++rowsRead > maxRows) { capped = true; break }
+                val type = cursor.getInt(2)
+                if (type != CallLog.Calls.INCOMING_TYPE && type != CallLog.Calls.OUTGOING_TYPE) continue
+                add(
+                    CallLogEntry(
+                        startedAt = cursor.getLong(0),
+                        durationSeconds = cursor.getLong(1),
+                        isIncoming = type == CallLog.Calls.INCOMING_TYPE,
+                        label = cursor.getString(3)?.takeIf { it.isNotBlank() },
+                        rowId = cursor.getLong(4),
+                    )
+                )
+            }
+        }
+        return WindowRead.Rows(entries, capped)
     }
 }
