@@ -19,6 +19,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.SyncScheduleMode
 import com.baba.callvault.system.storage.SyncScheduler
+import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateScheduler
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
@@ -60,7 +61,7 @@ class RoamingConstraintTest {
 
     @Test
     fun `the update install does not run while roaming`() {
-        UpdateScheduler.enqueueInstallNow(context)
+        UpdateScheduler.enqueueInstallNow(context, UpdateDownloadNetwork.ANY)
         val infos = WorkManager.getInstance(context).getWorkInfosForUniqueWork(UpdateScheduler.INSTALL_WORK_NAME).get()
         assertEquals(NetworkType.NOT_ROAMING, infos.single().constraints.requiredNetworkType)
     }

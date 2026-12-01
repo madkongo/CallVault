@@ -24,8 +24,9 @@ import java.io.File
  *
  * - [checkForUpdate]: cheap JSON query; records an available tag and (manual mode) notifies once.
  * - [downloadAndInstall]: download → verify (pinned cert) → install, silently (auto mode, via the
- *   privileged shell) or interactively (PackageInstaller). The 80+ MB APK is never auto-downloaded
- *   on a metered connection — auto mode defers to the "update available" notification there.
+ *   privileged shell) or interactively (PackageInstaller). The 80+ MB APK is fetched only for a user's tap, on the network the
+ *   user chose (W3-G17 3.2): the tap asks before it spends mobile data, and a download that waits for Wi-Fi is not installed
+ *   unless the job starts within the install consent window ([UpdateInstallConsent]).
  * - [reconcilePendingState]: an install that was fired but never landed (version unchanged on the
  *   next run) is reported as a failure exactly once.
  */
@@ -42,6 +43,28 @@ object UpdateManager {
     private fun downloadFile(context: Context, tag: String): File {
         val safeTag = tag.replace(Regex("[^A-Za-z0-9._-]"), "_")
         return File(File(context.cacheDir, DOWNLOAD_DIR), "CallVault-$safeTag.apk")
+    }
+
+    /**
+     * Bytes still to fetch for [tag] of [sizeBytes] (W3-G17 3.2): the advertised size minus what the cached file already holds, 0 when the
+     * whole file is there. Null when it cannot be told: no size (0 or a tag written by an older build), a file that cannot be read, or a
+     * file longer than the size (the next download starts clean). A null is "ask with the no-size wording", never "nothing left".
+     */
+    fun bytesStillToFetch(context: Context, tag: String, sizeBytes: Long): Long? = bytesStillToFetch(downloadFile(context, tag), sizeBytes)
+
+    internal fun bytesStillToFetch(apk: File, sizeBytes: Long): Long? {
+        if (sizeBytes <= 0L) return null
+        // A missing file is "nothing cached"; any other failure to size it is unknown (never "nothing left").
+        val cached = try {
+            java.nio.file.Files.size(apk.toPath())
+        } catch (_: java.nio.file.NoSuchFileException) {
+            return sizeBytes
+        } catch (_: java.io.IOException) {
+            return null
+        } catch (_: SecurityException) {
+            return null
+        }
+        return if (cached > sizeBytes) null else sizeBytes - cached
     }
 
     /** Deletes any partial/complete downloads in the cache other than [keep]. */
@@ -98,12 +121,12 @@ object UpdateManager {
         val release = GitHubReleases.fetchLatestRelease(preferences.getUpdateSourceOverrideUrl(), ReleaseEtagCache(context)) ?: return null
         if (!UpdateVersion.isNewer(release.tag, BuildConfig.VERSION_NAME)) {
             // Up to date (or ahead, e.g. a local test build): clear any stale banner state.
-            preferences.setAvailableUpdateTag(null)
+            preferences.clearAvailableUpdate()
             return null
         }
 
         AppLogger.i(TAG, "Update available: ${release.tag} (installed ${BuildConfig.VERSION_NAME})")
-        preferences.setAvailableUpdateTag(release.tag)
+        preferences.setAvailableUpdate(release.tag, release.apkSizeBytes)
         return release
     }
 
@@ -142,8 +165,9 @@ object UpdateManager {
         context: Context,
         release: GitHubReleases.ReleaseInfo,
         allowInteractiveFallback: Boolean,
-        onProgress: (Int) -> Unit = {}
-    ): InstallOutcome = downloadAndInstall(context, release, allowInteractiveFallback, onProgress, RealSteps)
+        onProgress: (Int) -> Unit = {},
+        consent: (tag: String) -> UpdateInstallConsent.Verdict = { UpdateInstallConsent.Verdict.INSTALL },
+    ): InstallOutcome = downloadAndInstall(context, release, allowInteractiveFallback, onProgress, RealSteps, consent)
 
     internal fun downloadAndInstall(
         context: Context,
@@ -151,10 +175,11 @@ object UpdateManager {
         allowInteractiveFallback: Boolean,
         onProgress: (Int) -> Unit,
         steps: Steps,
+        consent: (tag: String) -> UpdateInstallConsent.Verdict = { UpdateInstallConsent.Verdict.INSTALL },
     ): InstallOutcome {
         var outcome = InstallOutcome.FAILED_EXCEPTION
         try {
-            outcome = run(context, release, allowInteractiveFallback, onProgress, steps)
+            outcome = run(context, release, allowInteractiveFallback, onProgress, steps, consent)
         } catch (e: Exception) {
             AppPreferences(context).setPendingUpdateTag(null)
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
@@ -171,6 +196,7 @@ object UpdateManager {
         allowInteractiveFallback: Boolean,
         onProgress: (Int) -> Unit,
         steps: Steps,
+        consent: (tag: String) -> UpdateInstallConsent.Verdict,
     ): InstallOutcome {
         val preferences = AppPreferences(context)
         val apk = downloadFile(context, release.tag)
@@ -198,6 +224,15 @@ object UpdateManager {
             )
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(FailKind.VERIFY)))
             return InstallOutcome.FAILED_VERIFY
+        }
+
+        // W3-G17 14.2: asked HERE, after the bytes are in and checked, so a download that took long, a job that started late or
+        // after a reboot, or a release that changed all end download-only. The user's next tap installs at once (nothing to fetch).
+        val verdict = consent(release.tag)
+        if (verdict != UpdateInstallConsent.Verdict.INSTALL) {
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_DOWNLOAD_ONLY, Arg.code(verdict)))
+            UpdateNotifications.showDownloaded(context, release.tag)
+            return InstallOutcome.DOWNLOADED_ONLY
         }
 
         // #116 (a): built-in mode, no Wi-Fi now and no armed off-Wi-Fi listener: the recorder could not come back after the install.

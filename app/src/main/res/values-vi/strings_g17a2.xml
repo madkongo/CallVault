@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">Bản cập nhật này nặng %1$s. Tải ngay bằng dữ liệu di động, hay đợi để nó tự tải khi bạn có Wi-Fi?</string>
+    <string name="update_mobile_data_body_no_size">Bản cập nhật này có dung lượng lớn. Tải ngay bằng dữ liệu di động, hay đợi để nó tự tải khi bạn có Wi-Fi?</string>
+    <string name="home_update_banner_waiting_wifi">Đang chờ mạng Wi-Fi không giới hạn dữ liệu.</string>
+    <string name="home_update_banner_waiting_roaming">Đang chờ mạng không chuyển vùng.</string>
+    <string name="home_update_banner_use_mobile">Dùng dữ liệu di động</string>
+    <string name="home_update_banner_downloaded">Đã tải xong. Nhấn Cập nhật để cài đặt.</string>
+    <string name="update_notif_downloaded_title">CallVault %1$s đã được tải xuống</string>
+    <string name="update_notif_downloaded_text">Nhấn để mở ứng dụng và cài đặt.</string>
+</resources>

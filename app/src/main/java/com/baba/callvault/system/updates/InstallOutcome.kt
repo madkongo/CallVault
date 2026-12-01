@@ -20,6 +20,8 @@ enum class InstallOutcome {
     DEFERRED_CALL,
     /** Built-in mode, no Wi-Fi and no armed off-Wi-Fi listener: held with a notice (#116). */
     HELD_OFF_WIFI,
+    /** Downloaded and checked, but the tap's consent no longer holds (W3-G17 14.2): "downloaded, tap to install" is posted. */
+    DOWNLOADED_ONLY,
     FAILED_DOWNLOAD,
     FAILED_VERIFY,
     FAILED_INSTALL,

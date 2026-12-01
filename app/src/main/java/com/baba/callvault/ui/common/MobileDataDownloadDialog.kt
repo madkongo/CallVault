@@ -40,7 +40,7 @@ import com.baba.callvault.transcription.model.DownloadNetworkChoice
  */
 @Composable
 fun MobileDataDownloadDialog(
-    sizeText: String,
+    bodyText: String,
     onWaitForWifi: () -> Unit,
     onUseMobileData: () -> Unit,
     onDismiss: () -> Unit
@@ -55,7 +55,7 @@ fun MobileDataDownloadDialog(
             )
         },
         title = { Text(stringResource(R.string.mobile_data_download_title)) },
-        text = { Text(stringResource(R.string.mobile_data_download_body, sizeText)) },
+        text = { Text(bodyText) },
         confirmButton = {
             Button(
                 onClick = onWaitForWifi,
@@ -95,7 +95,7 @@ fun rememberMobileDataDownloadPrompt(): (sizeText: String, start: (DownloadNetwo
 
     pending?.let { request ->
         MobileDataDownloadDialog(
-            sizeText = request.sizeText,
+            bodyText = stringResource(R.string.mobile_data_download_body, request.sizeText),
             onWaitForWifi = {
                 pending = null
                 request.start(DownloadNetwork.WIFI_ONLY)

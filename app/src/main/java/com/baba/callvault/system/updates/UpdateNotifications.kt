@@ -82,6 +82,24 @@ object UpdateNotifications {
     }
 
     /**
+     * The update is downloaded and checked but not installed, because the tap that asked for the install is too old (W3-G17 3.3, 14.2).
+     * Same id and tap path as "available": the Home banner then says "Downloaded" and one tap installs it.
+     */
+    fun showDownloaded(context: Context, tag: String) {
+        val openApp = PendingIntent.getActivity(
+            context, NotificationDestination.Update.requestCode,
+            openAppIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        post(
+            context, AVAILABLE_NOTIFICATION_ID,
+            title = LocalizedContext.of(context).getString(R.string.update_notif_downloaded_title, tag.removePrefix("v")),
+            text = LocalizedContext.of(context).getString(R.string.update_notif_downloaded_text),
+            contentIntent = openApp
+        )
+    }
+
+    /**
      * #116 (a): the install was held because there is no Wi-Fi now and no off-Wi-Fi listener is armed, so the recorder could not come
      * back after the update. Same id and tap path as "available"; the user's second tap installs anyway.
      */

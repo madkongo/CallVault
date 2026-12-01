@@ -15,6 +15,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.utils.AppLogger
@@ -40,6 +41,9 @@ object UpdateScheduler {
      * which a 6 h gate defeated for anyone who had opened it earlier the same day.
      */
     private const val CHECK_ON_OPEN_THROTTLE_MS = 30 * 60 * 1000L
+
+    /** A WorkManager read or change answers from its own database; a longer wait is "unknown" (the caller logs FAILED). */
+    private const val WORK_CALL_TIMEOUT_S = 10L
 
     /** Unique name of the user-initiated install work; the Home banner observes its state. */
     const val INSTALL_WORK_NAME = "cv_update_install"
@@ -95,16 +99,41 @@ object UpdateScheduler {
     }
 
     /**
-     * Enqueues the one-time user-initiated install (Home banner "Update"). Unique + KEEP so repeated
-     * taps don't stack; requires a network connection. Runs in WorkManager so it outlives the UI.
+     * Enqueues the one-time user-initiated install (Home banner "Update"). Unique + KEEP so repeated taps don't stack. [network]
+     * is what the user chose (W3-G17 3.2): [UpdateDownloadNetwork.WIFI_ONLY] waits for an unmetered network, [UpdateDownloadNetwork.ANY]
+     * may use mobile data but never while roaming (R25). Runs in WorkManager so it outlives the UI.
      */
-    fun enqueueInstallNow(context: Context) {
+    fun enqueueInstallNow(context: Context, network: UpdateDownloadNetwork) {
         val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
-            .setConstraints(
-                Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_ROAMING).build()
-            )
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network.networkType).build())
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(INSTALL_WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
+
+    /**
+     * "Use mobile data" on the waiting banner (W3-G17 3.4): the job that waits for an unmetered network is changed in place to
+     * [UpdateDownloadNetwork.ANY] (same id, so the banner keeps watching the same job). Blocking: call off the main thread.
+     *
+     * The tap is a fresh consent for [tag], granted BEFORE the change so a job that starts at once sees it, and dropped again when the
+     * change did not reach a job that has not started (it was already running, or already finished), so no stale consent is left.
+     */
+    fun useMobileDataForWaitingInstall(context: Context, tag: String): UseMobileResult {
+        val manager = WorkManager.getInstance(context)
+        val infos = runCatching { manager.getWorkInfosForUniqueWork(INSTALL_WORK_NAME).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }
+            .getOrNull() ?: return UseMobileResult.FAILED
+        val waiting = infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED } ?: return UseMobileResult.NOT_WAITING
+        UpdateInstallConsent.grant(context, tag)
+        val request = OneTimeWorkRequestBuilder<UpdateInstallWorker>()
+            .setId(waiting.id)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(UpdateDownloadNetwork.ANY.networkType).build())
+            .build()
+        val result = runCatching { manager.updateWork(request).get(WORK_CALL_TIMEOUT_S, TimeUnit.SECONDS) }.getOrNull()
+        if (result == WorkManager.UpdateResult.APPLIED_IMMEDIATELY) return UseMobileResult.CHANGED
+        UpdateInstallConsent.clear(context)
+        return if (result == null) UseMobileResult.FAILED else UseMobileResult.TOO_LATE
+    }
 }
+
+/** How "Use mobile data" ended, for the always-on line. */
+enum class UseMobileResult { CHANGED, NOT_WAITING, TOO_LATE, FAILED }

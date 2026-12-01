@@ -9,7 +9,10 @@
 package com.baba.callvault.ui.screens
 
 import com.baba.callvault.system.permissions.GrantObservations
+import com.baba.callvault.system.updates.UpdateDownloadNetwork
+import com.baba.callvault.system.updates.UpdateWait
 import com.baba.callvault.ui.common.CallShareSheet
+import com.baba.callvault.ui.common.MobileDataDownloadDialog
 import com.baba.callvault.data.share.ShareableCalls
 import com.baba.callvault.data.share.ShareableCall
 import com.baba.callvault.data.share.SharePart
@@ -734,13 +737,23 @@ fun HomeScreen(
             } else null,
         )
     }
+    uiState.updateAsk?.let { ask ->
+        val sizeContext = LocalContext.current
+        MobileDataDownloadDialog(
+            bodyText = ask.remaining?.let { stringResource(R.string.update_mobile_data_body, android.text.format.Formatter.formatShortFileSize(sizeContext, it)) }
+                ?: stringResource(R.string.update_mobile_data_body_no_size),
+            onWaitForWifi = { viewModel.answerUpdateAsk(UpdateDownloadNetwork.WIFI_ONLY) },
+            onUseMobileData = { viewModel.answerUpdateAsk(UpdateDownloadNetwork.ANY) },
+            onDismiss = { viewModel.answerUpdateAsk(null) }
+        )
+    }
     updatePrompt?.let { tag ->
         AlertDialog(
             onDismissRequest = { updatePrompt = null },
             title = { Text(stringResource(R.string.update_popup_title, tag.removePrefix("v"))) },
             text = { Text(stringResource(R.string.update_popup_text)) },
             confirmButton = {
-                TextButton(onClick = { updatePrompt = null; viewModel.installAvailableUpdate() }) {
+                TextButton(onClick = { updatePrompt = null; viewModel.requestUpdateInstall() }) {
                     Text(stringResource(R.string.update_popup_update_now))
                 }
             },
@@ -1413,7 +1426,10 @@ fun HomeScreen(
                             tag = tag,
                             isInstalling = uiState.isUpdateInstalling,
                             progressPercent = uiState.updateProgressPercent,
-                            onUpdate = { viewModel.installAvailableUpdate() }
+                            waiting = uiState.updateWait,
+                            downloaded = uiState.updateDownloaded,
+                            onUseMobileData = viewModel::useMobileDataForUpdate,
+                            onUpdate = { viewModel.requestUpdateInstall() }
                         )
                     }
                 }
@@ -2921,6 +2937,9 @@ private fun UpdateBannerCard(
     tag: String,
     isInstalling: Boolean,
     progressPercent: Int,
+    waiting: UpdateWait,
+    downloaded: Boolean,
+    onUseMobileData: () -> Unit,
     onUpdate: () -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -2928,8 +2947,11 @@ private fun UpdateBannerCard(
     // While installing: a subtitle tracks the phase. Downloading (percent -1..99, -1 = not yet
     // reported) shows the download label; only once the download completes (percent >= 100) does it
     // switch to "Installing…". A determinate bar during download, indeterminate before/after.
+    // A job that has not started says what it waits for (W3-G17 3.4), never "Downloading 0%".
     val subtitle = when {
-        !isInstalling -> stringResource(R.string.home_update_banner_text)
+        !isInstalling -> stringResource(if (downloaded) R.string.home_update_banner_downloaded else R.string.home_update_banner_text)
+        waiting == UpdateWait.WIFI -> stringResource(R.string.home_update_banner_waiting_wifi)
+        waiting == UpdateWait.ROAMING -> stringResource(R.string.home_update_banner_waiting_roaming)
         progressPercent >= 100 -> stringResource(R.string.home_update_banner_installing)
         else -> stringResource(R.string.home_update_banner_downloading, progressPercent.coerceAtLeast(0))
     }
@@ -2954,7 +2976,7 @@ private fun UpdateBannerCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (isInstalling) {
+                if (isInstalling && waiting == UpdateWait.NONE) {
                     Spacer(Modifier.height(6.dp))
                     if (progressPercent in 0..99) {
                         LinearProgressIndicator(
@@ -2967,9 +2989,13 @@ private fun UpdateBannerCard(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            if (isInstalling) {
+            if (isInstalling && waiting == UpdateWait.WIFI) {
+                TextButton(onClick = onUseMobileData) {
+                    Text(stringResource(R.string.home_update_banner_use_mobile))
+                }
+            } else if (isInstalling && waiting == UpdateWait.NONE) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
+            } else if (!isInstalling) {
                 TextButton(onClick = onUpdate) {
                     Text(stringResource(R.string.home_update_banner_button))
                 }

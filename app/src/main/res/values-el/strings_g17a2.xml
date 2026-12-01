@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">Αυτή η ενημέρωση είναι %1$s. Να γίνει λήψη τώρα με δεδομένα κινητής ή να περιμένουμε να γίνει αυτόματα όταν συνδεθείτε σε Wi-Fi;</string>
+    <string name="update_mobile_data_body_no_size">Αυτή η ενημέρωση είναι μεγάλη λήψη. Να γίνει λήψη τώρα με δεδομένα κινητής ή να περιμένουμε να γίνει αυτόματα όταν συνδεθείτε σε Wi-Fi;</string>
+    <string name="home_update_banner_waiting_wifi">Αναμονή για δίκτυο Wi-Fi χωρίς περιορισμό δεδομένων.</string>
+    <string name="home_update_banner_waiting_roaming">Αναμονή για δίκτυο χωρίς περιαγωγή.</string>
+    <string name="home_update_banner_use_mobile">Χρήση δεδομένων κινητής</string>
+    <string name="home_update_banner_downloaded">Η λήψη ολοκληρώθηκε. Πατήστε Ενημέρωση για εγκατάσταση.</string>
+    <string name="update_notif_downloaded_title">Το CallVault %1$s λήφθηκε</string>
+    <string name="update_notif_downloaded_text">Πατήστε για να ανοίξετε την εφαρμογή και να το εγκαταστήσετε.</string>
+</resources>

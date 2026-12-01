@@ -735,7 +735,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Turn the daily update check on or off (also schedules/cancels the periodic worker). */
     override fun setUpdateCheckEnabled(enabled: Boolean) {
         preferences.setUpdateCheckEnabled(enabled)
-        if (!enabled) preferences.setAvailableUpdateTag(null)
+        if (!enabled) preferences.clearAvailableUpdate()
         UpdateScheduler.apply(appContext)
         refresh()
     }
