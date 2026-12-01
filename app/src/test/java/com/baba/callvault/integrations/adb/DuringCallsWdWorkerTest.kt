@@ -16,6 +16,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,7 +60,6 @@ class DuringCallsWdWorkerTest {
         val said = mutableListOf<String>()
         var enableCalls = 0
         var told = 0
-        var allowedNotes = 0
         var duringWrite: () -> Unit = {}
 
         override fun modeActive() = active
@@ -86,7 +86,6 @@ class DuringCallsWdWorkerTest {
         override fun markTrusted(hash: String) = store.markTrusted(hash)
         override fun markRefused(hash: String, nowWall: Long) = store.markRefused(hash, nowWall)
         override fun tellRefused() { told++ }
-        override fun networkAllowed() { allowedNotes++ }
         override fun say(key: String, line: SafeLine) { said += key }
     }
 
@@ -243,31 +242,56 @@ class DuringCallsWdWorkerTest {
         assertTrue(DuringCallsWd.idleBlocksEnable(context))
     }
 
-    // ---- refused -> the user allows -> trusted (findings 3 and 8) ----
+    // ---- a user's own on is not proof about the network (round 2 finding 3) ----
 
-    @Test fun `a refused network is trusted once the switch reads on and is not ours, and the notice goes`() {
+    @Test fun `a user-owned on never makes a network trusted, it may be a one-time allow`() {
         val s = probing().apply { wdAfterWrite = WdState.OFF }
         probe(s)
         assertEquals(DuringCallsWdPolicy.Trust.REFUSED, s.store.trustOf("net-a"))
-        s.wd = WdState.ON            // the user answered Android's prompt with "Always allow"
-        s.oursToRelease = false      // the ledger saw that change as the user's
-        DuringCallsWd.noteAllowedByUser(s)
+        s.wd = WdState.ON            // the user turned it on (a one-time Allow answers the same way as Always allow)
+        s.oursToRelease = false
+        DuringCallsWd.noteUserOn(s)
+        DuringCallsWd.noteUserOn(s)  // and a second read a tick later proves no more
+        assertEquals(DuringCallsWdPolicy.Trust.REFUSED, s.store.trustOf("net-a"))
+    }
+
+    @Test fun `once the user's on is off again the network is judged by the probe, which is the only proof`() {
+        val s = probing().also { it.store.markRefused("net-a", 5_000_000L) }
+        s.wd = WdState.ON; s.oursToRelease = false
+        probe(s, now = 5_000_000L + DuringCallsWdPolicy.REPROBE_AFTER_RETURN_MS, afterReturn = true)
+        assertEquals("an on that is the user's is never written over", 0, s.enableCalls)
+        s.wd = WdState.OFF
+        probe(s, now = 5_000_000L + DuringCallsWdPolicy.REPROBE_AFTER_RETURN_MS, afterReturn = true)
+        assertEquals(1, s.enableCalls)
         assertEquals(DuringCallsWdPolicy.Trust.TRUSTED, s.store.trustOf("net-a"))
-        assertEquals(1, s.allowedNotes)
     }
 
-    @Test fun `an on that is ours proves nothing about this network`() {
-        val s = probing().apply { wd = WdState.ON; oursToRelease = true }
-        DuringCallsWd.noteAllowedByUser(s)
-        assertEquals(DuringCallsWdPolicy.Trust.NEVER_PROBED, s.store.trustOf("net-a"))
+    // ---- the status line (round 2 finding 2) ----
+
+    @Test fun `an unreadable network identity is its own state, not checking`() {
+        val s = probing().apply { hash = null }
+        runBlocking { DuringCallsWd.runWork(s, afterReturn = false, readBackDelayMs = 0L) }
+        assertTrue(DuringCallsWd.networkUnreadableNow())
+        assertEquals(null, DuringCallsWd.trustNow())
+        s.hash = "net-a"
+        runBlocking { DuringCallsWd.runWork(s, afterReturn = false, readBackDelayMs = 0L) }
+        assertFalse(DuringCallsWd.networkUnreadableNow())
+        s.wifiNow = WifiState.NOT_CONNECTED; s.hash = null
+        runBlocking { DuringCallsWd.runWork(s, afterReturn = false, readBackDelayMs = 0L) }
+        assertFalse("no Wi-Fi is not an unreadable network", DuringCallsWd.networkUnreadableNow())
     }
 
-    @Test fun `an off switch, no Wi-Fi or an unreadable network proves nothing`() {
-        for (change in listOf<(FakeSteps) -> Unit>({ it.wd = WdState.OFF }, { it.wifiNow = WifiState.NOT_CONNECTED }, { it.hash = null })) {
-            val s = probing().apply { wd = WdState.ON; oursToRelease = false }.also(change)
-            DuringCallsWd.noteAllowedByUser(s)
-            assertEquals(0, s.allowedNotes)
-        }
+    @Test fun `the notice is refreshed when the worker changes what the status line would say, and only then`() {
+        var refreshes = 0
+        DuringCallsWd.onStatusChanged = { refreshes++ }
+        val s = probing().also { it.store.markTrusted("net-a") }
+        runBlocking { DuringCallsWd.runWork(s, afterReturn = false, readBackDelayMs = 0L) }
+        assertEquals("null to trusted after a join or at process start", 1, refreshes)
+        runBlocking { DuringCallsWd.runWork(s, afterReturn = false, readBackDelayMs = 0L) }
+        assertEquals("nothing changed", 1, refreshes)
+        s.hash = null
+        runBlocking { DuringCallsWd.runWork(s, afterReturn = false, readBackDelayMs = 0L) }
+        assertEquals("trusted to unreadable", 2, refreshes)
     }
 
     @Test fun `when the user comes back to the app a refused network is asked again after 2 minutes, not 6 hours`() {

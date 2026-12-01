@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">允许此 Wi-Fi：在 Android 询问无线调试时点按“始终允许”</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">如果大约一周没有任何通话，Android 可能会忘记 CallVault 的配对。之后的下一通电话在重新配对之前不会被录音。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">无法检查此 Wi-Fi，因此在此通话可能不会被录音</string>
 </resources>

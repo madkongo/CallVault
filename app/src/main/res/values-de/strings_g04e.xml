@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Dieses WLAN zulassen: Tippen Sie auf „Immer zulassen“, wenn Android nach dem drahtlosen Debugging fragt</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Wenn Sie etwa eine Woche lang nicht telefonieren, vergisst Android möglicherweise die Kopplung von CallVault. Der nächste Anruf wird dann erst nach erneuter Kopplung aufgezeichnet.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Dieses WLAN lässt sich nicht prüfen, Anrufe hier werden daher möglicherweise nicht aufgezeichnet</string>
 </resources>

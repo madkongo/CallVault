@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Επιτρέψτε αυτό το Wi-Fi: πατήστε «Να επιτρέπεται πάντα» όταν το Android ρωτήσει για τον ασύρματο εντοπισμό σφαλμάτων</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Αν δεν κάνετε κλήσεις για περίπου μια εβδομάδα, το Android μπορεί να ξεχάσει τη σύζευξη του CallVault. Τότε η επόμενη κλήση δεν ηχογραφείται μέχρι να κάνετε ξανά σύζευξη.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Αυτό το Wi-Fi δεν μπορεί να ελεγχθεί, οπότε οι κλήσεις εδώ ίσως δεν ηχογραφηθούν</string>
 </resources>

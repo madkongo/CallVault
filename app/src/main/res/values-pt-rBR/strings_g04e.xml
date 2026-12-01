@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Permita este Wi-Fi: toque em \"Sempre permitir\" quando o Android perguntar sobre a depuração sem fio</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Se você ficar cerca de uma semana sem fazer chamadas, o Android pode esquecer o pareamento do CallVault. A próxima chamada não será gravada até você parear de novo.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Não é possível verificar este Wi-Fi, então as chamadas aqui podem não ser gravadas</string>
 </resources>

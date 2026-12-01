@@ -24,4 +24,5 @@
     <string name="g04e_notif_armed_checking_text">Checking this Wi-Fi for call recording</string>
     <string name="g04e_notif_armed_allow_text">Allow this Wi-Fi: tap \"Always allow\" when Android asks about Wireless debugging</string>
     <string name="g04e_wd_during_calls_pairing">If you make no calls for about a week, Android may forget CallVault\'s pairing. The next call is then not recorded until you pair again.</string>
+    <string name="g04e_notif_armed_unreadable_text">This Wi-Fi can\'t be checked, so calls here may not be recorded</string>
 </resources>

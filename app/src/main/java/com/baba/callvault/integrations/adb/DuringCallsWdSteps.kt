@@ -45,8 +45,6 @@ internal interface WorkSteps {
     fun markRefused(hash: String, nowWall: Long)
     fun tellRefused()
 
-    /** The network was allowed: the "allow this Wi-Fi" notice is withdrawn. */
-    fun networkAllowed()
     fun say(key: String, line: SafeLine)
 }
 
@@ -72,8 +70,5 @@ internal class DuringCallsWdSteps(private val context: Context) : WorkSteps {
     override fun markTrusted(hash: String) = store.markTrusted(hash)
     override fun markRefused(hash: String, nowWall: Long) = store.markRefused(hash, nowWall)
     override fun tellRefused() = DuringCallsWd.tellNetworkRefused(context)
-    override fun networkAllowed() {
-        runCatching { androidx.core.app.NotificationManagerCompat.from(context).cancel(com.baba.callvault.system.health.SilentFailureNotifier.ID_DURING_CALLS_NOT_RECORDED) }
-    }
     override fun say(key: String, line: SafeLine) = DuringCallsWd.say(context, key, line)
 }

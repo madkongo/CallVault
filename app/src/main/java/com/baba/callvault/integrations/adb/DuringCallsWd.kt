@@ -52,6 +52,12 @@ object DuringCallsWd {
     /** The trust of the network the phone is on, as the worker last read it; null when not known. Read by the status line, which may not do I/O. */
     @Volatile private var cachedTrust: DuringCallsWdPolicy.Trust? = null
 
+    /** True when the phone is on Wi-Fi whose identity the worker could not read: such a network is never judged, so it is neither "checking" nor ready. */
+    @Volatile private var unreadableNetwork = false
+
+    /** The keep-alive's notice refresh (set by it, cleared on its teardown); asked when the worker changes what the status line says. */
+    @Volatile var onStatusChanged: (() -> Unit)? = null
+
     /** The keep-alive's delayed request (set by it, cleared on its teardown): posts [requestWork] after the given milliseconds. */
     @Volatile var postDelayed: ((Long) -> Unit)? = null
 
@@ -88,6 +94,7 @@ object DuringCallsWd {
     /** A Wi-Fi join: check the new network once Android has settled it. */
     fun onWifiJoined() {
         cachedTrust = null // a different network: not judged until the worker has read it
+        unreadableNetwork = false
         postDelayed?.invoke(PROBE_SETTLE_MS)
     }
 
@@ -115,9 +122,18 @@ object DuringCallsWd {
 
     // ---- the keep-alive's relaunch ----
 
-    fun relaunchVerdict(context: Context): DuringCallsWdPolicy.Relaunch = DuringCallsWdPolicy.relaunch(
+    /**
+     * [armWindow] false is the recorder-down alert's question ("is the recorder down on purpose"): a ring's open window starts the recorder,
+     * but does not turn a recorder that is still starting into an alert.
+     */
+    fun relaunchVerdict(
+        context: Context,
+        nowElapsed: Long = SystemClock.elapsedRealtime(),
+        armWindow: Boolean = true,
+    ): DuringCallsWdPolicy.Relaunch = DuringCallsWdPolicy.relaunch(
         modeActive = isActive(context),
         callUp = runCatching { CallInProgressGate.isCallInProgress(context) }.getOrNull(),
+        armWindowOpen = armWindow && nowElapsed < armWindowUntil,
     )
 
     // ---- the ring ----
@@ -190,32 +206,42 @@ object DuringCallsWd {
     /** What the status line may say about the network now; null while it is unknown (no Wi-Fi, a join not yet judged, never read). */
     fun trustNow(): DuringCallsWdPolicy.Trust? = cachedTrust
 
+    /** True when the network cannot be told from another (its identity is unreadable): the status line says so instead of "checking". */
+    fun networkUnreadableNow(): Boolean = unreadableNetwork
+
     /** One pass of the worker: read the network, accept what the user allowed, check a new network, release after the call. */
     internal suspend fun runWork(steps: WorkSteps, afterReturn: Boolean, readBackDelayMs: Long = DuringCallsWdPolicy.PROBE_READBACK_MS) {
         refreshTrust(steps)
-        noteAllowedByUser(steps)
+        noteUserOn(steps)
         probeIfDue(steps, System.currentTimeMillis(), afterReturn, readBackDelayMs)
         releaseIfIdle(steps, SystemClock.elapsedRealtime())
         refreshTrust(steps)
     }
 
     private fun refreshTrust(steps: WorkSteps) {
-        cachedTrust = if (steps.wifi() == WifiState.CONNECTED) steps.networkHash()?.let { steps.trust(it) } else null
+        val connected = steps.wifi() == WifiState.CONNECTED
+        val hash = if (connected) steps.networkHash() else null
+        val trust = hash?.let { steps.trust(it) }
+        val unreadable = connected && hash == null
+        val changed = trust != cachedTrust || unreadable != unreadableNetwork
+        cachedTrust = trust
+        unreadableNetwork = unreadable
+        // The status line reads these two without I/O, so it only learns of a change when it is told (a join or a process start leaves it on "checking").
+        if (changed) runCatching { onStatusChanged?.invoke() }
     }
 
     /**
-     * Wireless debugging reads ON on a network we never saw accept it, and the switch is not ours (the user, or Android finishing the prompt
-     * they answered): Android has allowed this network, so it is trusted from now, and the "allow this Wi-Fi" notice goes. Never when the on is
-     * ours (it may be left from another network) or while the probe itself is writing.
+     * Wireless debugging reads ON on a network not yet judged, and the switch is not ours (the user's): said once, and nothing more. An on read
+     * does not prove "Always allow on this network" (it may be a one-time Allow, or the user turned it on for another reason), and trusting
+     * the network on it would let the gate switch it on in a call, where Android's prompt costs the call. Only the probe proves it: it runs
+     * when the switch is off again (a skipped probe says WD_ALREADY_ON until then) and the notice stays until it has.
      */
-    internal fun noteAllowedByUser(steps: WorkSteps) {
+    internal fun noteUserOn(steps: WorkSteps) {
         if (!steps.modeActive() || probing.get()) return
         if (steps.wifi() != WifiState.CONNECTED || steps.wdNow() != WdState.ON || steps.ledgerMayReleaseOwnOn()) return
         val hash = steps.networkHash() ?: return
         if (steps.trust(hash) == DuringCallsWdPolicy.Trust.TRUSTED) return
-        steps.markTrusted(hash)
-        steps.networkAllowed()
-        steps.say("allowed-by-user", SafeLine.of(WdLines.DC_NETWORK_ALLOWED))
+        steps.say("user-on-unjudged", SafeLine.of(WdLines.DC_USER_ON_NOT_PROOF))
     }
 
     /** The trust probe's inputs, read now and judged by the policy; each read can fail safely inside [steps]. */
@@ -314,5 +340,7 @@ object DuringCallsWd {
         postDelayed = null
         lastSaid.set(null)
         cachedTrust = null
+        unreadableNetwork = false
+        onStatusChanged = null
     }
 }

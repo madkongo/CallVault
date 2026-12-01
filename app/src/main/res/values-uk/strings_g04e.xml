@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Дозвольте цю мережу Wi-Fi: торкніться «Завжди дозволяти», коли Android спитає про бездротове налагодження</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Якщо приблизно тиждень не здійснювати дзвінків, Android може забути сполучення CallVault. Тоді наступний дзвінок не буде записано, доки ви не сполучите знову.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Цю мережу Wi-Fi неможливо перевірити, тому дзвінки тут можуть не записуватися</string>
 </resources>

@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Autorisez ce Wi-Fi : touchez « Toujours autoriser » quand Android pose la question du débogage sans fil</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Si vous ne passez aucun appel pendant environ une semaine, Android peut oublier l\'association de CallVault. L\'appel suivant n\'est alors pas enregistré tant que vous n\'avez pas refait l\'association.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Ce Wi-Fi ne peut pas être vérifié, les appels ici risquent de ne pas être enregistrés</string>
 </resources>

@@ -328,9 +328,11 @@ class ReadinessNoticeTest {
         ready: Boolean = false, wifi: WifiState = WifiState.CONNECTED, pairingLost: Boolean = false, hasGrant: Boolean = true,
         wdOffByUser: Boolean = false, autoBlocked: Boolean = false, stuck: Boolean = false, usbOn: Boolean = false,
         trust: com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust? = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.TRUSTED,
+        unreadable: Boolean = false,
     ) = ReadinessNotice.of(
         ready, stuck, if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF, false, wifi, false, hasGrant, wdOffByUser, false, false,
         pairingLost = pairingLost, autoBlocked = autoBlocked, phonePermissionOff = false, duringCalls = true, duringCallsTrust = trust,
+        duringCallsNetworkUnreadable = unreadable,
     )
 
     @Test
@@ -346,6 +348,16 @@ class ReadinessNoticeTest {
         assertEquals("never judged: being checked, not ready", ReadinessNotice.ARMED_CHECKING, armed(trust = trust.getValue("NEVER_PROBED")))
         assertEquals("not known (or its identity cannot be read): being checked, not ready", ReadinessNotice.ARMED_CHECKING, armed(trust = null))
         assertEquals("refused: the user has to allow it", ReadinessNotice.ARMED_NEEDS_ALLOW, armed(trust = trust.getValue("REFUSED")))
+    }
+
+    @Test
+    fun `a network whose identity cannot be read is said so, never checking and never ready`() {
+        assertEquals(ReadinessNotice.ARMED_NETWORK_UNREADABLE, armed(trust = null, unreadable = true))
+        assertEquals("what is known of a network we cannot read is nothing", ReadinessNotice.ARMED_NETWORK_UNREADABLE, armed(trust = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.TRUSTED, unreadable = true))
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_unreadable_text, ReadinessNoticeText.text(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+        assertEquals(com.baba.callvault.R.string.notif_readiness_down_title, ReadinessNoticeText.title(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+        assertTrue(ReadinessNotice.DURING_CALLS_IDLE.contains(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+        assertEquals("no Wi-Fi is still the no-Wi-Fi notice", ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, armed(wifi = WifiState.NOT_CONNECTED, unreadable = true))
     }
 
     @Test

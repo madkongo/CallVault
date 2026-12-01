@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Zezwól na tę sieć Wi-Fi: dotknij „Zawsze zezwalaj”, gdy Android zapyta o debugowanie bezprzewodowe</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Jeśli przez około tydzień nie wykonasz żadnej rozmowy, Android może zapomnieć o sparowaniu CallVault. Następna rozmowa nie zostanie wtedy nagrana, dopóki nie sparujesz ponownie.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Tej sieci Wi-Fi nie można sprawdzić, więc rozmowy tutaj mogą nie zostać nagrane</string>
 </resources>

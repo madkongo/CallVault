@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">এই Wi-Fi অনুমতি দিন: Android ওয়্যারলেস ডিবাগিং নিয়ে জিজ্ঞাসা করলে \"সবসময় অনুমতি দিন\"-এ চাপ দিন</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">প্রায় এক সপ্তাহ কোনো কল না করলে Android CallVault-এর পেয়ারিং ভুলে যেতে পারে। তখন আবার পেয়ার না করা পর্যন্ত পরের কলটি রেকর্ড হবে না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">এই Wi-Fi যাচাই করা যাচ্ছে না, তাই এখানে কল রেকর্ড নাও হতে পারে</string>
 </resources>

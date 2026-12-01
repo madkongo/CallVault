@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">Cho phép Wi-Fi này: chạm \"Luôn cho phép\" khi Android hỏi về gỡ lỗi không dây</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">Nếu khoảng một tuần bạn không gọi cuộc nào, Android có thể quên việc ghép nối của CallVault. Khi đó cuộc gọi tiếp theo sẽ không được ghi cho đến khi bạn ghép nối lại.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Không thể kiểm tra Wi-Fi này nên cuộc gọi ở đây có thể không được ghi</string>
 </resources>

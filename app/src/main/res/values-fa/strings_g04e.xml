@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">این Wi-Fi را مجاز کنید: وقتی Android دربارهٔ اشکال‌زدایی بی‌سیم می‌پرسد «همیشه مجاز» را لمس کنید</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">اگر حدود یک هفته تماسی نداشته باشید، ممکن است Android جفت‌سازی CallVault را فراموش کند. در این صورت تماس بعدی تا جفت‌سازی دوباره ضبط نمی‌شود.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">این Wi-Fi قابل بررسی نیست، بنابراین ممکن است تماس‌ها در اینجا ضبط نشوند</string>
 </resources>

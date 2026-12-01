@@ -47,4 +47,6 @@
     <string name="g04e_notif_armed_allow_text">اسمح بشبكة Wi-Fi هذه: اضغط «السماح دائمًا» عندما يسأل Android عن التصحيح اللاسلكي</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wd_during_calls_pairing">إذا لم تُجرِ أي مكالمة لمدة أسبوع تقريبًا، فقد ينسى Android اقتران CallVault. عندها لا تُسجَّل المكالمة التالية حتى تقترن من جديد.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">لا يمكن فحص شبكة Wi-Fi هذه، لذا قد لا تُسجَّل المكالمات هنا</string>
 </resources>

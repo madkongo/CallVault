@@ -65,6 +65,20 @@ class DuringCallsWdTest {
         assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context))
     }
 
+    @Test fun `a dial or an app call ring with no call up yet lets the recorder relaunch while the window is open, and not before or after`() {
+        choose()
+        assertEquals("no signal: between calls the keep-alive stands down", DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context, nowElapsed = 10_000L))
+        DuringCallsWd.onCallSignal(nowElapsed = 10_000L)
+        assertEquals(DuringCallsWdPolicy.Relaunch.PROCEED, DuringCallsWd.relaunchVerdict(context, nowElapsed = 10_001L))
+        assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context, nowElapsed = 10_000L + DuringCallsWdPolicy.ARM_WINDOW_MS))
+    }
+
+    @Test fun `the recorder-down alert ignores the window, so a ring does not raise it`() {
+        choose()
+        DuringCallsWd.onCallSignal(nowElapsed = 10_000L)
+        assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context, nowElapsed = 10_001L, armWindow = false))
+    }
+
     @Test fun `a ring or a dial opens the window for our own switch-on, and it closes again`() {
         choose()
         val trusted = { DuringCallsWdPolicy.Trust.TRUSTED }

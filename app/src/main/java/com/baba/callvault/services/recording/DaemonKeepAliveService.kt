@@ -381,7 +381,7 @@ class DaemonKeepAliveService : Service() {
         // G04-E (#124): between calls "only during calls" keeps the recorder down on purpose, so the R1 alert has nothing to say (design §7.4).
         isSwitchedOff = {
             AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED ||
-                DuringCallsWd.relaunchVerdict(applicationContext) == DuringCallsWdPolicy.Relaunch.STAND_DOWN
+                DuringCallsWd.relaunchVerdict(applicationContext, armWindow = false) == DuringCallsWdPolicy.Relaunch.STAND_DOWN
         },
         nowMs = { SystemClock.elapsedRealtime() },
         describeCause = {
@@ -1097,6 +1097,7 @@ class DaemonKeepAliveService : Service() {
         isRunning = true
         // #411 (§2.4): a ring is looked at at once, past the early-check gate. Cleared in onDestroy, never set again after it.
         RecorderRingPing.handler = ringHandler
+        DuringCallsWd.onStatusChanged = { watchdogHandler.post { if (!serviceDestroyed) updateNotification(isDaemonAlive()) } }
         DuringCallsWd.postDelayed = { ms -> watchdogHandler.removeCallbacks(duringCallsWork); watchdogHandler.postDelayed(duringCallsWork, ms) }
         AppPauseWatch.start(applicationContext)
         ensureOwnChannel()
@@ -1410,9 +1411,12 @@ class DaemonKeepAliveService : Service() {
     /** The ring's hook (§2.4): no I/O on the caller's thread; the early check runs on its own and pings there. */
     private val ringHandler: () -> Unit = {
         when {
-            serviceDestroyed -> Unit
+            serviceDestroyed -> RecorderRingPing.notStarted()
             // Round 2 (L2): said, not silent; the early check is ADB-only.
-            !usesAdb() -> if (!shizukuRingSaid) { shizukuRingSaid = true; TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RING_NO_PING)) }
+            !usesAdb() -> {
+                RecorderRingPing.notStarted()
+                if (!shizukuRingSaid) { shizukuRingSaid = true; TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RING_NO_PING)) }
+            }
             ringGate.admit(SystemClock.elapsedRealtime()) -> requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.RINGING)
         }
     }
@@ -1435,10 +1439,16 @@ class DaemonKeepAliveService : Service() {
      * recorder, or ahead of the back-off: those vetoes live in the revival.
      */
     private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
-        if (!usesAdb()) return
+        if (!usesAdb()) {
+            if (trigger == AdbdEarlyCheckTrigger.RINGING) RecorderRingPing.notStarted()
+            return
+        }
         if (duringCallsStandsDown(trigger)) return
         // The confirming look is part of an admitted check; only a fresh event goes through the gate.
-        if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
+        if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) {
+            if (trigger == AdbdEarlyCheckTrigger.RINGING) RecorderRingPing.notStarted()
+            return
+        }
         // The early check exists to recover before a call (audit #4): a backed-off loop must not hold it up (item 143).
         endBackoff(trigger)
         Thread {
@@ -2117,6 +2127,7 @@ class DaemonKeepAliveService : Service() {
         // Only our own handler is cleared: a newer instance may already have set its own.
         if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null
         DuringCallsWd.postDelayed = null
+        DuringCallsWd.onStatusChanged = null
         watchdogHandler.removeCallbacks(duringCallsWork)
         // Nobody else clears the alert once this service is gone (review R1 follow-up).
         runCatching { downAlert.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED) }
