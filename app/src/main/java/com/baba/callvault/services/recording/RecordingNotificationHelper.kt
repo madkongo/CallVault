@@ -104,13 +104,10 @@ class RecordingNotificationHelper(base: Context) {
         private val quietLineOnce = QuietStandbyChannel.LineOnce()
 
         /**
-         * Buttons that end or change a recording ask for the phone to be unlocked (R32, API 31+), so nobody holding a
+         * Buttons that end or change a recording ask for the phone to be unlocked (R32, every API: [LockScreenActions]), so nobody holding a
          * locked phone can stop it. Record and Mark are left as they were: starting a recording must stay one tap.
          */
-        internal fun requiresUnlock(intentAction: String): Boolean =
-            intentAction == RecordingForegroundService.ACTION_STOP_RECORDING ||
-                intentAction == RecordingForegroundService.ACTION_PAUSE_RECORDING ||
-                intentAction == RecordingForegroundService.ACTION_RESUME_RECORDING
+        internal fun requiresUnlock(intentAction: String): Boolean = LockScreenActions.requiresUnlock(intentAction)
 
         /**
          * Creates the recording and error channels if they are missing. Called at app start and before any notice
@@ -314,17 +311,11 @@ class RecordingNotificationHelper(base: Context) {
             // FLAG_UPDATE_CURRENT two actions on the same code are the same PendingIntent: the
             // second registration rewrites the first, and both buttons then fire whichever intent
             // won. Stop and Pause sharing a code would mean tapping Pause could end the recording.
-            val actionPendingIntent = PendingIntent.getService(
-                context, notifAction.intentAction.hashCode(),
-                Intent(context, RecordingForegroundService::class.java).apply {
-                    action = notifAction.intentAction
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
             builder.addAction(
-                NotificationCompat.Action.Builder(notifAction.icon, notifAction.text, actionPendingIntent)
-                    .setAuthenticationRequired(requiresUnlock(notifAction.intentAction))
-                    .build()
+                LockScreenActions.notificationAction(
+                    context, notifAction.icon, notifAction.text, notifAction.intentAction,
+                    RecordingForegroundService::class.java, Build.VERSION.SDK_INT,
+                )
             )
         }
 

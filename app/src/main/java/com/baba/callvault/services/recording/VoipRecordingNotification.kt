@@ -113,12 +113,11 @@ object VoipRecordingNotification {
         // No pause button while held for a phone call: the capture is already released, and a button
         // offering to pause something that is not running is worse than no button.
         if (!heldForCall) builder.addAction(
-            R.drawable.ic_mic,
-            context.getString(if (paused) R.string.general_resume else R.string.general_pause),
-            serviceIntent(
-                context,
-                if (paused) DaemonKeepAliveService.ACTION_VOIP_RESUME
-                else DaemonKeepAliveService.ACTION_VOIP_PAUSE
+            LockScreenActions.notificationAction(
+                context, R.drawable.ic_mic,
+                context.getString(if (paused) R.string.general_resume else R.string.general_pause),
+                if (paused) DaemonKeepAliveService.ACTION_VOIP_RESUME else DaemonKeepAliveService.ACTION_VOIP_PAUSE,
+                DaemonKeepAliveService::class.java,
             )
         )
         // The count is on the button, not in a toast: this action is pressed with the shade open,
@@ -132,9 +131,10 @@ object VoipRecordingNotification {
         // Last, like the carrier notification, and for the same reason: it is the one button here
         // that cannot be undone.
         builder.addAction(
-            R.drawable.ic_stop,
-            context.getString(R.string.general_stop),
-            serviceIntent(context, DaemonKeepAliveService.ACTION_VOIP_STOP)
+            LockScreenActions.notificationAction(
+                context, R.drawable.ic_stop, context.getString(R.string.general_stop),
+                DaemonKeepAliveService.ACTION_VOIP_STOP, DaemonKeepAliveService::class.java,
+            )
         )
 
         return builder.build()

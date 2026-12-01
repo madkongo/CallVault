@@ -73,6 +73,13 @@ class DatabaseWorkersGuardTest {
      */
     private val noUiNoDatabase = setOf(".data.RestartActivity")
 
+    /**
+     * G13-B (N2-027): the API 30 unlock step draws nothing and opens no database; it asks the system for the unlock and sends one
+     * intent to a service. It runs in the app's own process, so it may log (the :restart process may not), and its source must stay
+     * free of every UI and database word below. The exemption holds only while it does.
+     */
+    private val noUiMainProcess = setOf(".services.recording.UnlockThenActActivity")
+
     @Test
     fun theExemptActivitiesDrawNothingAndTouchNoDatabase() {
         val forbidden = Regex("""setContent|setContentView|NewerDataGate|SharedPreferences|getSharedPreferences|Room|Database|AppLogger|ProcessScope|WorkManager|RestoreRestart|DataRestore|SchemaGuard""")
@@ -95,10 +102,22 @@ class DatabaseWorkersGuardTest {
     }
 
     @Test
+    fun theUnlockStepDrawsNothingAndTouchesNoDatabase() {
+        val forbidden = Regex("""setContent|setContentView|NewerDataGate|SharedPreferences|getSharedPreferences|Room|Database|ProcessScope|WorkManager|RestoreRestart|DataRestore|SchemaGuard|AppPreferences""")
+        noUiMainProcess.forEach { name ->
+            val file = File(GuardKit.mainRoot, name.removePrefix(".").replace('.', '/') + ".kt")
+            assertTrue("$name has no source", file.isFile)
+            val code = GuardKit.clean(file.readText()).masked
+            assertTrue("$name: ${forbidden.find(code)?.value}", forbidden.find(code) == null)
+        }
+        assertTrue(noUiMainProcess.all { it in Scanner.components(manifest).map { c -> c.second } })
+    }
+
+    @Test
     fun everyActivityReadsTheStartScreenGate() {
         val all = Scanner.components(manifest).filter { it.first == "activity" }.map { it.second }
         assertTrue(all.isNotEmpty())
-        val activities = all - noUiNoDatabase
+        val activities = all - noUiNoDatabase - noUiMainProcess
         val ungated = activities.filterNot { name ->
             val file = File(GuardKit.mainRoot, name.removePrefix(".").replace('.', '/') + ".kt")
             file.isFile && readsTheGateBeforeDrawing(GuardKit.clean(file.readText()).masked)

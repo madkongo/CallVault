@@ -88,6 +88,7 @@ import com.baba.callvault.utils.safelog.templates.AdbLines
 import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import com.baba.callvault.utils.safelog.templates.WdLines
 import com.baba.callvault.utils.safelog.templates.RescueLines
+import com.baba.callvault.utils.safelog.templates.UiLines
 
 /**
  * Persistent foreground service that keeps CallVault's privileged recorder daemon WARM — our
@@ -442,6 +443,45 @@ class DaemonKeepAliveService : Service() {
         AppLogger.w(TAG, "Could not re-post the remaining recording notice as the foreground notice; trying notify")
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, held) }
             .onFailure { e -> AppLogger.w(TAG, "Could not re-post the remaining recording notice: ${e.message}") }
+    }
+
+    /** The VoIP notice's Stop, Pause and Resume: what each does once the lock rule has let it through. */
+    private fun handleVoipButton(action: String) {
+        when (action) {
+            ACTION_VOIP_STOP -> {
+                AppLogger.i(TAG, "Stop pressed on the VoIP recording notification")
+                VoipRecordingCoordinator.onCallEnded(applicationContext)
+            }
+            ACTION_VOIP_PAUSE, ACTION_VOIP_RESUME -> VoipRecordingCoordinator.setPaused(applicationContext, action == ACTION_VOIP_PAUSE)
+        }
+    }
+
+    /**
+     * The second fence for the app-call notice's buttons on API 30 (W3-G13 §2.1, §16.4; N2-027); see
+     * [RecordingForegroundService]'s twin. A held tap applies on a positive unlocked read after one settle, else is refused and
+     * the held notice is put back. Returns true when the command was held back. The `isDeviceLocked` read is one binder call on
+     * the main thread, API 30 only, for a notification tap only: the one accepted exception to checklist Q8.
+     */
+    private fun heldByLockFence(intent: Intent): Boolean {
+        val action = intent.action ?: return false
+        val verdict = LockedActionFence.judge(
+            android.os.Build.VERSION.SDK_INT, action,
+            intent.getBooleanExtra(LockScreenActions.EXTRA_FROM_NOTIFICATION, false),
+            intent.getBooleanExtra(LockScreenActions.EXTRA_VIA_UNLOCK, false),
+        ) { LockState.read(this) }
+        if (verdict == LockedActionFence.Verdict.APPLY) return false
+        val kind = LockScreenActions.kindOf(action) ?: return false
+        LockedActionSettle(this).settle({ LockState.read(this) }) { unlocked ->
+            if (unlocked) {
+                AppLogger.i(TAG, SafeLine.of(UiLines.LOCK_FENCE_SETTLED, Arg.code(kind)).render())
+                handleVoipButton(action)
+            } else {
+                AppLogger.w(TAG, SafeLine.of(UiLines.LOCK_FENCE_REFUSED, Arg.code(kind)).render())
+                val held = SharedStatusNotice.heldNotification
+                if (held != null) repostHeldAsForeground(held)
+            }
+        }
+        return true
     }
 
     /** startForeground under the shared id, for a notice [ForegroundNoticeChannel] has checked. */
@@ -1263,17 +1303,13 @@ class DaemonKeepAliveService : Service() {
         }
         // The Record button on the "Ask me" prompt. Handled after startForeground above, so the
         // service is always in a legal foreground state before any work begins.
-        if (intent?.action == ACTION_VOIP_STOP) {
-            AppLogger.i(TAG, "Stop pressed on the VoIP recording notification")
-            VoipRecordingCoordinator.onCallEnded(applicationContext)
+        // Stop, Pause and Resume on the app-call notice, behind the API 30 lock fence (W3-G13 §2.1).
+        if (LockScreenActions.serviceOf(intent?.action) == DaemonKeepAliveService::class.java) {
+            if (!heldByLockFence(intent!!)) handleVoipButton(intent.action!!)
             return START_STICKY
         }
         if (intent?.action == ACTION_VOIP_FLAG_MOMENT) {
             VoipRecordingCoordinator.markMoment(applicationContext)
-            return START_STICKY
-        }
-        if (intent?.action == ACTION_VOIP_PAUSE || intent?.action == ACTION_VOIP_RESUME) {
-            VoipRecordingCoordinator.setPaused(applicationContext, intent.action == ACTION_VOIP_PAUSE)
             return START_STICKY
         }
         if (intent?.action == ACTION_VOIP_RECORD_NOW) {

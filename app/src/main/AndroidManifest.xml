@@ -236,6 +236,17 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- API 30 lock-screen step (W3-G13 §2.1, N2-027): the notification's Stop, Pause and Resume open this, which asks the
+             system for the unlock and only then sends the action. No UI, not exported, its own task, never in recents. It stays
+             alive while the unlock screen covers it (no noHistory), and finishes in each callback. -->
+        <activity
+            android:name=".services.recording.UnlockThenActActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Foreground service that drives ADB wireless pairing via a notification -->
         <service
             android:name=".integrations.adb.AdbPairingService"
