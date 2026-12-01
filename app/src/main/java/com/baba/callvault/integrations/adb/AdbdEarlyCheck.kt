@@ -8,6 +8,12 @@
 
 package com.baba.callvault.integrations.adb
 
+import android.content.Context
+import android.os.SystemClock
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
+
 /** Events after which adbd is looked at at once instead of at the next keep-alive tick (audit #4). */
 enum class AdbdEarlyCheckTrigger(val label: String) {
     SCREEN_ON("screen on"),
@@ -97,5 +103,33 @@ object RecorderRingPing {
         val h = handler ?: return false
         h()
         return true
+    }
+
+    /**
+     * G04-E (#124, design §7.2): in "only during calls" the recorder is down between calls, so EVERY call needs the same arming a carrier ring
+     * gets: an outgoing dial, an off-hook with no ring, an app call's first sign. Other modes keep their ring-only early check (nothing changes
+     * for them), so [ringing] false does nothing there. With no live keep-alive nothing can arm before the call-start bring-up, and that is said
+     * in the always-on log (the user's first seconds, or the whole call, may be lost). No I/O beyond one log line.
+     */
+    fun onCallSignal(context: Context, ringing: Boolean, nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean {
+        val active = DuringCallsWd.isActive(context)
+        if (!ringing && !active) return false
+        // One call gives several signals (a ring, the answer, the app's own): the later ones do not ask again. A ring always asks (its own 3 s gate dedupes).
+        if (!ringing && active && nowElapsed - lastArmSignalAt in 0 until SAME_CALL_MS) return true
+        val took = onRinging()
+        if (took && active) lastArmSignalAt = nowElapsed
+        if (!took && active) CallEndLog.record(context, SafeLine.of(KeepAliveLines.TL_CALL_NO_KEEPALIVE))
+        return took
+    }
+
+    /** Signals this close together are one call's: the second does not ask the keep-alive again. */
+    const val SAME_CALL_MS = 30_000L
+
+    /** When the keep-alive last took a signal in "only during calls"; reset by [forgetForTest]. */
+    @Volatile private var lastArmSignalAt = -SAME_CALL_MS
+
+    internal fun forgetForTest() {
+        handler = null
+        lastArmSignalAt = -SAME_CALL_MS
     }
 }

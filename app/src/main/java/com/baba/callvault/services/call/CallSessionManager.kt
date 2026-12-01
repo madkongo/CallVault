@@ -276,8 +276,10 @@ class CallSessionManager private constructor(context: Context) {
     @Synchronized
     fun handleNewOutgoingCall(number: String?) {
         dialled = PhoneNumberManager.sanitizeOemNumber(number)?.let { it to SystemClock.elapsedRealtime() }
-        // G04-E (#124): a dial opens the window in which "only during calls" may switch Wireless debugging on for this call.
+        // G04-E (#124): a dial opens the window in which "only during calls" may switch Wireless debugging on for this call, and arms at once
+        // (design §7.2: the ringback covers it), the same early check a ring gets. Only in that mode; no I/O here.
         com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
+        com.baba.callvault.integrations.adb.RecorderRingPing.onCallSignal(appContext, ringing = false)
     }
 
     /** The dialled number, if it came recently enough to belong to the call going off-hook now. */
@@ -392,7 +394,10 @@ class CallSessionManager private constructor(context: Context) {
         com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
         // #411 (design W1-G04 §2.4): a ring asks "can our recorder be reached now?" at once, and a dead one is relaunched now, not at the next tick.
         // No I/O here: the keep-alive's handler starts its own bounded check. Without a live keep-alive there is nothing to ask; it is said.
-        if (receivedCallState == TelephonyManager.CALL_STATE_RINGING && !com.baba.callvault.integrations.adb.RecorderRingPing.onRinging()) {
+        val ringing = receivedCallState == TelephonyManager.CALL_STATE_RINGING
+        // An off-hook with no ring (an outgoing call, a dialler that sent no dial broadcast) arms the same way in "only during calls".
+        val pinged = com.baba.callvault.integrations.adb.RecorderRingPing.onCallSignal(appContext, ringing)
+        if (ringing && !pinged) {
             AppLogger.i(TAG, "Ringing: no keep-alive service is running, so no recorder ping at the ring")
         }
 

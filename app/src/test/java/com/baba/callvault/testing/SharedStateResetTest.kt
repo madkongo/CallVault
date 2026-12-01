@@ -214,4 +214,14 @@ class SharedStateResetTest {
 
         org.junit.Assert.assertNull(com.baba.callvault.integrations.adb.DuringCallsWd.postDelayed)
     }
+
+    /** G04-E r1: the ring ping's handler and its same-call memory are process-wide too. */
+    @Test
+    fun `resetAll drops the ring ping handler`() {
+        com.baba.callvault.integrations.adb.RecorderRingPing.handler = { }
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertNull(com.baba.callvault.integrations.adb.RecorderRingPing.handler)
+    }
 }
