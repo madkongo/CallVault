@@ -80,5 +80,7 @@ object SharedStateReset {
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
         // G08-D: the once-per-process line of an unreadable grant observation.
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
+        // G15-C2: the capture self-test's one-at-a-time latch and its real-arm flag.
+        com.baba.callvault.server.CaptureSelfTestGate.forgetForTest()
     }
 }

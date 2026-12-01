@@ -367,6 +367,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     // Arms the loopback policy. Must happen BEFORE a VoIP call's audio track exists, so the app
     // calls this when the feature is switched on (and on daemon start), never at call time.
     override fun armVoipCapture(): Boolean {
+        CaptureSelfTestGate.noteRealArm() // a self-test in flight stops and leaves this arm in place
         val ok = runCatching { VoipAudioPolicy.arm() }
             .onFailure { AppLogger.w(TAG, "armVoipCapture error: ${it.message}") }
             .getOrDefault(false)
@@ -392,15 +393,35 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             .onFailure { AppLogger.d(TAG, "voipCallerName failed: ${it.message}") }
             .getOrNull()
 
-    override fun captureSelfTest(): String =
+    /** Only the self-test's idle checks read the audio mode through this; built on first use. */
+    private val selfTestAudio by lazy { SystemAudioReader() }
+
+    override fun captureSelfTest(): String {
+        // W3-G15 §4.2: a second voice capture during a call silently drops the user's own side, so this runs only when the recorder
+        // itself knows it is idle (see CaptureSelfTestGate). Read under the capture gate, so a start cannot claim the latch between
+        // the read and the arm; a start that comes later is never refused for the test (the test gives way, see CaptureSelfTest).
+        val refusal = synchronized(captureGate) {
+            CaptureSelfTestGate.refusal(recordingActive.get(), VoipAudioPolicy.isArmed, selfTestAudio.mode())
+                ?: if (CaptureSelfTestGate.tryEnter()) null else CaptureSelfTestGate.Refusal.BUSY
+        }
+        if (refusal != null) {
+            AppLogger.i(TAG, "captureSelfTest refused: ${refusal.word}")
+            return "refused: ${refusal.word}"
+        }
         // Off the caller's identity, as production capture is: VoipCaptureSession builds its records on
         // the worker thread, where the calling uid is our own. On a binder thread it is the app's, and
         // the null-Context AudioPolicy checks the sink against that.
-        runCatching {
-            val token = android.os.Binder.clearCallingIdentity()
-            try { CaptureSelfTest.run() } finally { android.os.Binder.restoreCallingIdentity(token) }
-        }.getOrElse { "error=${it.javaClass.simpleName}: ${it.message}" }
-            .also { AppLogger.i(TAG, "captureSelfTest: $it") }
+        return try {
+            runCatching {
+                val token = android.os.Binder.clearCallingIdentity()
+                try { CaptureSelfTest.run(stillIdle = { !recordingActive.get() && !CaptureSelfTestGate.realArmSeen() && selfTestAudio.mode() == 0 }) }
+                finally { android.os.Binder.restoreCallingIdentity(token) }
+            }.getOrElse { "error=${it.javaClass.simpleName}: ${it.message}" }
+                .also { AppLogger.i(TAG, "captureSelfTest: $it") }
+        } finally {
+            CaptureSelfTestGate.leave()
+        }
+    }
 
     override fun voipCallAnswered(packageName: String?): Int =
         when (packageName?.let { VoipCallerName.answerState(it) } ?: VoipCallerName.AnswerState.NO_NOTIFICATION) {

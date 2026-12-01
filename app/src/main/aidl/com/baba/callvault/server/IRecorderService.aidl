@@ -305,7 +305,8 @@ interface IRecorderService {
     /**
      * Call-free capture self-test: arms the VoIP policy, opens the far-side sink and a MIC record,
      * plays a short USAGE_VOICE_COMMUNICATION tone and reports states and levels as one line.
-     * Diagnostic only. Appended last for the same transaction-code reason as above.
+     * Diagnostic only. Since 2.5.2 it answers "refused: <reason>" and does nothing when a capture is running, the policy is armed,
+     * the audio mode is a call mode or cannot be read. Appended last for the same transaction-code reason as above.
      */
     String captureSelfTest();
 

@@ -203,4 +203,17 @@ class SharedStateResetTest {
 
         org.junit.Assert.assertFalse("told again after the reset", com.baba.callvault.system.permissions.GrantObservations.toldForTest())
     }
+
+    /** G15-C2: a self-test latch left held by an earlier test must not refuse the next one. */
+    @Test
+    fun `resetAll frees the capture self-test latch`() {
+        org.junit.Assert.assertTrue(com.baba.callvault.server.CaptureSelfTestGate.tryEnter())
+        com.baba.callvault.server.CaptureSelfTestGate.noteRealArm()
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertFalse(com.baba.callvault.server.CaptureSelfTestGate.realArmSeen())
+        org.junit.Assert.assertTrue("the latch is free", com.baba.callvault.server.CaptureSelfTestGate.tryEnter())
+        com.baba.callvault.server.CaptureSelfTestGate.leave()
+    }
 }
