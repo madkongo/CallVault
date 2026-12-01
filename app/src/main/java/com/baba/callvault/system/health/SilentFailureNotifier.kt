@@ -119,7 +119,7 @@ object SilentFailureNotifier {
      * exempt → no advice and no Allow action (it is already on); unknown → no advice, the Allow action kept. [restart] is a
      * notification action (a foreground-start exemption). Quiet when posted again within a day. Returns whether it was shown.
      */
-    fun warnKeepAliveDown(context: Context, exempt: Boolean?, restart: PendingIntent, allow: PendingIntent): Boolean {
+    fun warnKeepAliveDown(context: Context, exempt: Boolean?, restart: PendingIntent, allow: PendingIntent, killed: Boolean = false): Boolean {
         val loc = LocalizedContext.of(context)
         val actions = buildList {
             add(loc.getString(R.string.keepalive_down_action_restart) to restart)
@@ -130,7 +130,14 @@ object SilentFailureNotifier {
             id = ID_KEEPALIVE_DOWN,
             quietRepeat = true,
             title = loc.getString(R.string.keepalive_down_title),
-            text = loc.getString(if (exempt == false) R.string.keepalive_down_text else R.string.keepalive_down_text_exempt),
+            // G07-D (§5.5): after repeated background kills by the phone, the same slot says so (the message for a fight, not a one-off).
+            text = loc.getString(
+                when {
+                    killed -> R.string.keepalive_down_text_killed
+                    exempt == false -> R.string.keepalive_down_text
+                    else -> R.string.keepalive_down_text_exempt
+                },
+            ),
             extraActions = actions,
         )
     }

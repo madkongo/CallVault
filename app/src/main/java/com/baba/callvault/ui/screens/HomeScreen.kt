@@ -1383,6 +1383,10 @@ fun HomeScreen(
                             onFix = { viewModel.setUsbChargingOnly() },
                         )
                     }
+                    // G07-D (§5.4, §5.5): repeated force-stops and background kills. Item 115's single-stop card below gives way to the
+                    // force-stop card inside UserStopNotice.cardStopAt, so the two are never shown for the same stops.
+                    ForceStopCard()
+                    KillCard()
                     if (uiState.stoppedByUserAtMillis != null) {
                         StoppedByUserCard(onDismiss = { viewModel.dismissStoppedByUserCard() })
                     }

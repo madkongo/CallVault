@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">A CallVault-ot az elmúlt 24 órában %1$d alkalommal kényszerítetten leállították, ezért a hívásokat nem rögzítette, amíg meg nem nyitotta az alkalmazást. Ha nem Ön tette, egy másik alkalmazás állíthatja le a CallVault-ot.</item>
+        <item quantity="other">A CallVault-ot az elmúlt 24 órában %1$d alkalommal kényszerítetten leállították, ezért a hívásokat nem rögzítette, amíg meg nem nyitotta az alkalmazást. Ha nem Ön tette, egy másik alkalmazás állíthatja le a CallVault-ot.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">A(z) %1$s telepítve van, és le tud állítani alkalmazásokat: adja hozzá a CallVault-ot a kivételeihez.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Telepítve vannak más alkalmazásokat leállítani képes alkalmazások: ellenőrizze a kivételeiket.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Ez a telefon ma %1$d alkalommal leállította a CallVault-ot a háttérben (%2$s). Amíg le van állítva, hívások maradhatnak ki. Engedélyezze a CallVault háttérben futását a telefon akkumulátor- vagy automatikus indítási beállításaiban.</item>
+        <item quantity="other">Ez a telefon ma %1$d alkalommal leállította a CallVault-ot a háttérben (%2$s). Amíg le van állítva, hívások maradhatnak ki. Engedélyezze a CallVault háttérben futását a telefon akkumulátor- vagy automatikus indítási beállításaiban.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">kevés memória</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">a telefon akkumulátorkezelője</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">túlzott erőforrás-használat</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">több ok</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Ez a telefon ma többször leállította a CallVault-ot a háttérben, és a háttérszolgáltatása nem fut. Koppintson az „Újraindítás most” gombra. Ennek megelőzéséhez engedélyezze a CallVault háttérben futását a telefon akkumulátor- vagy automatikus indítási beállításaiban.</string>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault a été arrêté de force %1$d fois ces dernières 24 heures ; les appels n’ont donc pas été enregistrés avant que vous ouvriez l’application. Si ce n’est pas vous, une autre application arrête peut-être CallVault.</item>
+        <item quantity="other">CallVault a été arrêté de force %1$d fois ces dernières 24 heures ; les appels n’ont donc pas été enregistrés avant que vous ouvriez l’application. Si ce n’est pas vous, une autre application arrête peut-être CallVault.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s est installée et peut arrêter des applications : ajoutez CallVault à ses exceptions.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">Des applications capables d’en arrêter d’autres sont installées : vérifiez leurs exceptions.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">Ce téléphone a arrêté CallVault en arrière-plan %1$d fois aujourd’hui (%2$s). Des appels peuvent être manqués pendant l’arrêt. Autorisez CallVault à s’exécuter en arrière-plan dans les réglages de batterie ou de démarrage automatique du téléphone.</item>
+        <item quantity="other">Ce téléphone a arrêté CallVault en arrière-plan %1$d fois aujourd’hui (%2$s). Des appels peuvent être manqués pendant l’arrêt. Autorisez CallVault à s’exécuter en arrière-plan dans les réglages de batterie ou de démarrage automatique du téléphone.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">mémoire insuffisante</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">le gestionnaire de batterie du téléphone</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">utilisation excessive des ressources</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">plusieurs raisons</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">Ce téléphone a arrêté CallVault en arrière-plan plusieurs fois aujourd’hui, et son service d’arrière-plan ne fonctionne pas. Appuyez sur « Redémarrer maintenant ». Pour éviter cela, autorisez CallVault à s’exécuter en arrière-plan dans les réglages de batterie ou de démarrage automatique du téléphone.</string>
+</resources>

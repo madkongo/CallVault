@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault was force-stopped %1$d times in the last 24 hours, so calls were not recorded until you opened it. If you did not do this, another app may be stopping CallVault.</item>
+        <item quantity="other">CallVault was force-stopped %1$d times in the last 24 hours, so calls were not recorded until you opened it. If you did not do this, another app may be stopping CallVault.</item>
+    </plurals>
+    <string name="exit_force_stop_named">%1$s is installed and can stop apps: add CallVault to its exceptions.</string>
+    <string name="exit_force_stop_many">Apps that can stop other apps are installed: check their exceptions.</string>
+    <plurals name="exit_kill_text">
+        <item quantity="one">This phone stopped CallVault in the background %1$d times today (%2$s). Calls can be missed while it is stopped. Allow CallVault to run in the background in the phone’s battery or autostart settings.</item>
+        <item quantity="other">This phone stopped CallVault in the background %1$d times today (%2$s). Calls can be missed while it is stopped. Allow CallVault to run in the background in the phone’s battery or autostart settings.</item>
+    </plurals>
+    <string name="exit_kill_reason_low_memory">low memory</string>
+    <string name="exit_kill_reason_battery">the phone’s battery manager</string>
+    <string name="exit_kill_reason_resources">excessive resource use</string>
+    <string name="exit_kill_reason_several">several reasons</string>
+    <string name="keepalive_down_text_killed">This phone stopped CallVault in the background several times today, and its background service is not running. Tap Restart now. To stop this, allow CallVault to run in the background in the phone’s battery or autostart settings.</string>
+</resources>

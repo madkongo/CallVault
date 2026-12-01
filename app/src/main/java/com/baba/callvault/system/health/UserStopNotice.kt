@@ -67,6 +67,8 @@ object UserStopNotice {
     fun cardStopAt(context: Context): Long? = runCatching {
         val prefs = AppPreferences(context)
         if (prefs.getRecordingState() == RecordingState.STOPPED) return null
+        // G07-D (§5.4): while the repeated-force-stop card shows, this single-stop card is not shown as well.
+        if (ExitReports.forceStopCardShowing(context)) return null
         stopForCard(AppStopHistory.exits(context), prefs.getStopNoticeCardDismissedAt(), System.currentTimeMillis())?.atMillis
     }.getOrNull()
 }

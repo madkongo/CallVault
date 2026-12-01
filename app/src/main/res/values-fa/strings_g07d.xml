@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-D (rf/g07-d) strings, in a group-owned file: repeated force-stops and background kills told on Home, and the kill words of the keep-alive-down notice (#392, W3-G07 §5). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_force_stop_text">
+        <item quantity="one">CallVault در ۲۴ ساعت گذشته %1$d بار به‌اجبار متوقف شد، بنابراین تماس‌ها تا زمانی که برنامه را باز کنید ضبط نشدند. اگر این کار را شما نکرده‌اید، ممکن است برنامه‌ای دیگر CallVault را متوقف کند.</item>
+        <item quantity="other">CallVault در ۲۴ ساعت گذشته %1$d بار به‌اجبار متوقف شد، بنابراین تماس‌ها تا زمانی که برنامه را باز کنید ضبط نشدند. اگر این کار را شما نکرده‌اید، ممکن است برنامه‌ای دیگر CallVault را متوقف کند.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_named">%1$s نصب شده است و می‌تواند برنامه‌ها را متوقف کند: CallVault را به استثناهای آن اضافه کنید.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_force_stop_many">برنامه‌هایی نصب شده‌اند که می‌توانند برنامه‌های دیگر را متوقف کنند: استثناهای آن‌ها را بررسی کنید.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <plurals name="exit_kill_text">
+        <item quantity="one">این گوشی امروز %1$d بار CallVault را در پس‌زمینه متوقف کرد (%2$s). تا زمانی که متوقف است ممکن است تماس‌ها از دست بروند. در تنظیمات باتری یا راه‌اندازی خودکار گوشی به CallVault اجازهٔ اجرا در پس‌زمینه بدهید.</item>
+        <item quantity="other">این گوشی امروز %1$d بار CallVault را در پس‌زمینه متوقف کرد (%2$s). تا زمانی که متوقف است ممکن است تماس‌ها از دست بروند. در تنظیمات باتری یا راه‌اندازی خودکار گوشی به CallVault اجازهٔ اجرا در پس‌زمینه بدهید.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_low_memory">کمبود حافظه</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_battery">مدیر باتری گوشی</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_resources">استفادهٔ بیش‌ازحد از منابع</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="exit_kill_reason_several">چند دلیل</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-d), needs a native-speaker check -->
+    <string name="keepalive_down_text_killed">این گوشی امروز چند بار CallVault را در پس‌زمینه متوقف کرد و سرویس پس‌زمینهٔ آن اجرا نمی‌شود. روی «اکنون راه‌اندازی مجدد» ضربه بزنید. برای جلوگیری از تکرار، در تنظیمات باتری یا راه‌اندازی خودکار گوشی به CallVault اجازهٔ اجرا در پس‌زمینه بدهید.</string>
+</resources>

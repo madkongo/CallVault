@@ -97,6 +97,16 @@ enum class SystemLines(override val text: String) : LogTemplate {
     MAKER_TIP_UNREADABLE("maker steps: the tip answer could not be read; no tip is shown"),
     MAKER_TIP_NOT_SAVED("maker steps: the tip answer could not be saved; the tip shows again"),
     GRANT_OBSERVATION_FAILED("grant observation: the install or the store could not be read or saved ({}); no update is blamed"),
+    EXIT_UNCOUNTED("exits uncounted since {} h ago: closed-by-you={} kill-not-anchored={} crash={} app-change={} permission={} self={} dependency={} user-switch={} unknown={} other-process={} process-unknown={} unmapped={}"),
+    EXIT_UNMAPPED_CODE("{}:{}"),
+    EXIT_UNMAPPED_NONE("none"),
+    EXIT_UNKNOWN("exits: unknown ({})"),
+    EXIT_FORCE_STOPS("force-stops: n={} identified={}"),
+    EXIT_FORCE_STOPS_UNKNOWN("force-stops: unknown"),
+    EXIT_KILLS("background kills: n={} reason={}"),
+    EXIT_KILLS_UNKNOWN("background kills: unknown"),
+    EXIT_DISMISS_NOT_SAVED("exit cards: the answer could not be saved ({}); the card shows again"),
+    EXIT_STOPPERS_UNREADABLE("force-stop card: the list of known stoppers could not be read ({}); none is named"),
     ;
     override val area get() = "SYSTEM"
 }

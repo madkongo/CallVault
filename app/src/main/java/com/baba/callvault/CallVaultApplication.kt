@@ -339,6 +339,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         Thread {
             runCatching { UserStopNotice.onAppStart(applicationContext) }
                 .onFailure { setupFailure('w', SetupLines.APP_USERSTOP_FAILED, it) }
+            // G07-D (§5.3): what the system's exit records say, counted as events; the uncounted line and the force-stop and kill lines.
+            // Never throws: its own failure is one typed line in the always-on log.
+            com.baba.callvault.system.health.ExitReports.onAppStart(applicationContext)
             runCatching { com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true) }
                 .onFailure { setupFailure('w', SetupLines.APP_HANDOFF_CHECK_FAILED, it) }
         }.apply { isDaemon = true }.start()
