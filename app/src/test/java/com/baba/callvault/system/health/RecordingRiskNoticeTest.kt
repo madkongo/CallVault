@@ -201,6 +201,13 @@ class RecordingRiskNoticeTest {
     }
 
     @Test
+    fun `an unreadable phone permission at boot posts nothing`() {
+        // Restored from before the round-1 rewrite: an unreadable answer alone is never told as a loss.
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(null))
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
     fun `an unreadable phone permission posts nothing and does not make the check due again`() {
         // Judged as lost first, so a fall-back real read (false in Robolectric) WOULD look like a change and make the check due.
         RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
