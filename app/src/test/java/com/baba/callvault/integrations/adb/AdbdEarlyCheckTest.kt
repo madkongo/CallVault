@@ -166,7 +166,9 @@ class AdbdEarlyCheckTest {
             "src/main/java/com/baba/callvault/services/call/CallSessionManager.kt",
             "app/src/main/java/com/baba/callvault/services/call/CallSessionManager.kt",
         ).map(::File).first { it.exists() }.readText()
-        assertTrue(csm.contains("receivedCallState == TelephonyManager.CALL_STATE_RINGING && !com.baba.callvault.integrations.adb.RecorderRingPing.onRinging()"))
+        // G04-E r1: the ring now goes through onCallSignal(ringing = true), which asks for every ring in every mode (RecorderRingPingTest proves it).
+        assertTrue(csm.contains("val ringing = receivedCallState == TelephonyManager.CALL_STATE_RINGING"))
+        assertTrue(csm.contains("com.baba.callvault.integrations.adb.RecorderRingPing.onCallSignal(appContext, ringing)"))
     }
 
     // --- Round 2, M3 ---
