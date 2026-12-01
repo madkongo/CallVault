@@ -1440,7 +1440,6 @@ class DaemonKeepAliveService : Service() {
      */
     private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
         val ring = trigger == AdbdEarlyCheckTrigger.RINGING
-        // The confirming look is part of an admitted check; only a fresh event goes through the gate.
         if (!usesAdb() || (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime()))) {
             if (ring) RecorderRingPing.notStarted()
             return
@@ -1448,8 +1447,8 @@ class DaemonKeepAliveService : Service() {
         Thread {
             var relaunch = AdbdEarlyCheckPolicy.Relaunch.NONE
             runCatching {
-                if (duringCallsStandsDown(trigger)) return@runCatching // G04-E: a preference read, so here, off the main thread
-                endBackoff(trigger) // audit #4 / item 143: a backed-off loop must not hold the early check up
+                if (duringCallsStandsDown(trigger)) return@runCatching // preference read: off the main thread
+                endBackoff(trigger) // item 143
                 val facts = earlyLookFacts(trigger, confirming)
                 relaunch = facts.relaunch
                 if (!AdbdEarlyCheckPolicy.shouldRun(
