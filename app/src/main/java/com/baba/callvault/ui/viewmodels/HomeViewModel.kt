@@ -793,6 +793,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * The "you stopped CallVault" card (item 115). Off the main thread: it reads the system's exit history over binder,
+     * looks packages up and loads the exit-event prefs (G07-D repair r1). The card shows once the read is back.
+     */
+    private fun reloadStoppedByUserCard() {
+        viewModelScope.launch {
+            val at = withContext(Dispatchers.IO) { com.baba.callvault.system.health.UserStopNotice.cardStopAt(appContext) }
+            _uiState.update { it.copy(stoppedByUserAtMillis = at) }
+        }
+    }
+
     /** "Don't ask again" on an optional card: stored per item, and the card goes at once. A failed write shows it again at the next look. */
     fun dismissOptionalCard(item: com.baba.callvault.onboarding.SetupItem) {
         _uiState.update { state -> state.copy(optionalCards = state.optionalCards.filterNot { it.item == item }) }
@@ -979,7 +990,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 updatePopupTag = updatePopupTag(),
                 privilegedMode = preferences.getPrivilegedMode(),
                 updatedToVersion = updatedTo,
-                stoppedByUserAtMillis = com.baba.callvault.system.health.UserStopNotice.cardStopAt(appContext),
                 // Shown only after an update, and only once for a given version.
                 showWhatsNew = pendingWhatsNew(updatedTo),
                 // Advisory when the USB default is a data mode (cheap cached read; never blocks/forces ADB).
@@ -990,6 +1000,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         evaluateKeepPairedAsk()
         reloadOptionalCards()
+        reloadStoppedByUserCard()
         // An install-over can drop WRITE_SECURE_SETTINGS while the daemon stays warm (recording still
         // works). Whenever the grant is missing, silently try to restore it over any transport that's
         // already up (WD still on / loopback armed) — no user action, no adbd churn — so a later daemon
