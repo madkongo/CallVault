@@ -187,4 +187,20 @@ class SharedStateResetTest {
         org.junit.Assert.assertTrue("the swap gate is free", com.baba.callvault.server.SwapStartGate.tryBeginSwap())
         com.baba.callvault.server.SwapStartGate.endSwap()
     }
+
+    /** G08-D: the once-per-process "could not observe the grant" line is told again after [SharedStateReset.resetAll]. */
+    @Test
+    fun `resetAll lets the grant observation tell its failure line again`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val broken = object : android.content.ContextWrapper(app) {
+            override fun getPackageManager(): android.content.pm.PackageManager = throw IllegalStateException("x")
+            override fun getApplicationContext(): android.content.Context = this
+        }
+        com.baba.callvault.system.permissions.GrantObservations.observe(broken)
+        org.junit.Assert.assertTrue("told once", com.baba.callvault.system.permissions.GrantObservations.toldForTest())
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertFalse("told again after the reset", com.baba.callvault.system.permissions.GrantObservations.toldForTest())
+    }
 }

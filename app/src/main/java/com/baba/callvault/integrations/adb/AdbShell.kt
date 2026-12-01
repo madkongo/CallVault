@@ -2516,7 +2516,10 @@ object AdbShell {
      * re-enable Wireless debugging on future boots. Idempotent; no-op once already granted.
      */
     internal fun grantSecureSettingsIfNeeded(context: Context) {
-        if (hasWriteSecureSettings(context)) return
+        if (hasWriteSecureSettings(context)) {
+            com.baba.callvault.system.permissions.GrantObservations.observe(context)
+            return
+        }
         // N2-062 (G06-C): a phone whose OWN property says the shell is blocked can only refuse; skip the round trip (up to 4 s
         // inside the connect lock on every connect). Only the property decides: every other phone grants inline as before.
         val oemProperty = if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.GRANT_BLOCKED)) "true"
@@ -2533,6 +2536,7 @@ object AdbShell {
         val output = readGrantOutputBounded(context)
         // The read-back is the only proof: a grant can print nothing and still not land (reported on HyperOS).
         val held = hasWriteSecureSettings(context)
+        com.baba.callvault.system.permissions.GrantObservations.observe(context)
         val state = ShellGrantGate.fromGrantAttempt(output, held)
         runCatching { AppPreferences(context).setShellGrantState(state.name) }
         when (state) {

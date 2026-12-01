@@ -14,6 +14,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     RING_FAILED_STILL_APPROVED("ring listener: FAILED (the system still reports approved)"),
     RING_FAILED_STILL_NOT_APPROVED("ring listener: FAILED (the system still reports not approved)"),
     RING_APPROVED_BY_USER("ring listener: approved by the user, left as it is"),
+    RING_LEFT_OFF("ring listener: the user turned it off; left off, not re-approved"),
     HANDOFF_PROVEN("#469 handed to VoIP recorder ({} after {} ms); phone-call service stands down"),
     HANDOFF_STOPPED("#469 hand-off: the call ended after {} ms, before the app-call recorder took it"),
     HANDOFF_NOT_PROVEN("#469 hand-off not proven: {}; no phone-call capture of an app call (both sides or nothing); whether the user is told is decided when the call ends"),

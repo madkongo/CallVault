@@ -117,6 +117,7 @@ internal fun VoipRecordingSwitch(enabled: Boolean, onEnabledChange: (Boolean) ->
         },
         infoExtra = if (enabled && !arming && !unavailable) stringResource(R.string.voip_recording_names_hint) else null,
     )
+    AllowRingListenerAgain(enabled = enabled && supported)
     if (arming) {
         SettingsHint(stringResource(R.string.voip_recording_arming))
     } else if (unavailable) {

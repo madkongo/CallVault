@@ -96,6 +96,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     MAKER_PROBE_FAILED("maker steps: screen probe failed ({}); treated as unknown"),
     MAKER_TIP_UNREADABLE("maker steps: the tip answer could not be read; no tip is shown"),
     MAKER_TIP_NOT_SAVED("maker steps: the tip answer could not be saved; the tip shows again"),
+    GRANT_OBSERVATION_FAILED("grant observation: the install or the store could not be read or saved ({}); no update is blamed"),
     ;
     override val area get() = "SYSTEM"
 }

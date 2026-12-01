@@ -9,10 +9,6 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.VoipRingListenerAccess.Outcome
-import com.baba.callvault.utils.AppLogger
-import io.mockk.mockkObject
-import io.mockk.unmockkObject
-import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,13 +27,20 @@ class VoipRingListenerAccessTest {
         val commandWorks: Boolean = true,
         /** The switch as it reads after the host wait (a toggle while waiting). */
         val wantedAfterWait: Boolean? = null,
+        /** G08-D: the user's own "off" mark (`user_off`). */
+        override var userOff: Boolean = false,
+        /** What reading the system's grant does: true = it throws (the service cannot be read). */
+        val grantUnreadable: Boolean = false,
     ) : VoipRingListenerAccess.Port {
+        /** How many commits wrote the two marks together. */
+        var leftOffCommits = 0
+        override fun markLeftOff() { approvedByUs = false; userOff = true; leftOffCommits++ }
         val asked = mutableListOf<Boolean>()
         val lines = mutableListOf<VoipRingListenerAccess.RingLine>()
         override fun noteOutcome(line: VoipRingListenerAccess.RingLine) { lines += line }
         private var waited = false
         override fun wanted() = if (waited && wantedAfterWait != null) wantedAfterWait else wantedNow
-        override fun isGranted() = granted
+        override fun isGranted(): Boolean = if (grantUnreadable) throw IllegalStateException("x") else granted
         override fun awaitHost(keepWaiting: () -> Boolean): Boolean {
             waited = true
             if (!keepWaiting()) return false
@@ -205,17 +208,78 @@ class VoipRingListenerAccessTest {
         assertEquals(0, tasks.size)
     }
 
-    /** Review of C19: a grant of ours that is gone while app calls are on is re-approved, and the log says so. */
+    /**
+     * G08-D (W3-G08 §5.3, replaces the C19 "re-approve" rule, N2-076): a grant of ours that is gone while app calls are on was taken away by the
+     * user. It is left off, remembered as the user's, and told; it is not re-approved behind their back.
+     */
     @Test
-    fun `re-approving a listener that went missing is logged`() {
-        mockkObject(AppLogger)
-        try {
-            val port = FakePort(wantedNow = true, approvedByUs = true, granted = false)
-            assertEquals(Outcome.APPROVED, VoipRingListenerAccess.syncWith(port))
-            verify { AppLogger.i(any(), match { it.contains("re-approving", ignoreCase = true) }, any()) }
-        } finally {
-            unmockkObject(AppLogger)
-        }
+    fun `an approval of ours that went missing is left off and remembered as the user's`() {
+        val port = FakePort(wantedNow = true, approvedByUs = true, granted = false)
+        assertEquals(Outcome.LEFT_OFF, VoipRingListenerAccess.syncWith(port))
+        assertTrue("nothing was asked of the host", port.asked.isEmpty())
+        assertFalse(port.approvedByUs)
+        assertTrue(port.userOff)
+        assertEquals("one commit wrote both marks", 1, port.leftOffCommits)
+        assertEquals(listOf(VoipRingListenerAccess.RingLine.LEFT_OFF), port.lines)
+    }
+
+    @Test
+    fun `a listener the user left off stays off on every later sync`() {
+        val port = FakePort(wantedNow = true, userOff = true, granted = false)
+        assertEquals(Outcome.LEFT_OFF, VoipRingListenerAccess.syncWith(port))
+        assertEquals(Outcome.LEFT_OFF, VoipRingListenerAccess.syncWith(port))
+        assertTrue(port.asked.isEmpty())
+        assertEquals("no new commit for a known left-off", 0, port.leftOffCommits)
+        assertTrue(port.userOff)
+    }
+
+    @Test
+    fun `a listener of ours that is still approved is left alone`() {
+        val port = FakePort(wantedNow = true, approvedByUs = true, granted = true)
+        assertEquals(Outcome.NOTHING_TO_DO, VoipRingListenerAccess.syncWith(port))
+        assertTrue(port.asked.isEmpty())
+        assertFalse(port.userOff)
+    }
+
+    @Test
+    fun `the user approving it themselves clears the left-off mark`() {
+        val port = FakePort(wantedNow = true, userOff = true, granted = true)
+        assertEquals(Outcome.GRANTED_BY_USER, VoipRingListenerAccess.syncWith(port))
+        assertFalse(port.userOff)
+        assertFalse(port.approvedByUs)
+    }
+
+    @Test
+    fun `turning app calls off removes ours and clears the left-off mark`() {
+        val port = FakePort(wantedNow = false, approvedByUs = true, granted = true, userOff = true)
+        assertEquals(Outcome.REMOVED, VoipRingListenerAccess.syncWith(port))
+        assertFalse(port.userOff)
+        assertFalse(port.approvedByUs)
+    }
+
+    @Test
+    fun `app calls off with nothing ours does nothing`() {
+        val port = FakePort(wantedNow = false, granted = false, userOff = true)
+        assertEquals(Outcome.NOTHING_TO_DO, VoipRingListenerAccess.syncWith(port))
+        assertTrue(port.asked.isEmpty())
+        assertEquals(0, port.leftOffCommits)
+    }
+
+    @Test
+    fun `a system grant that cannot be read writes nothing`() {
+        val port = FakePort(wantedNow = true, approvedByUs = true, grantUnreadable = true)
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) { VoipRingListenerAccess.syncWith(port) }
+        assertTrue(port.approvedByUs)
+        assertFalse(port.userOff)
+        assertEquals(0, port.leftOffCommits)
+    }
+
+    @Test
+    fun `the first approval is unchanged`() {
+        val port = FakePort(wantedNow = true)
+        assertEquals(Outcome.APPROVED, VoipRingListenerAccess.syncWith(port))
+        assertTrue(port.approvedByUs)
+        assertFalse(port.userOff)
     }
 
     // --- G12-A3 (BabApps #442): the outcome of each sync is always-on, one line per outcome ---------------------------

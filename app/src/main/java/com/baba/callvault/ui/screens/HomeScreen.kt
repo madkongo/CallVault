@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.system.permissions.GrantObservations
 import com.baba.callvault.ui.common.CallShareSheet
 import com.baba.callvault.data.share.ShareableCalls
 import com.baba.callvault.data.share.ShareableCall
@@ -1258,15 +1259,21 @@ fun HomeScreen(
                     // When the phone itself refuses the grant (OnePlus/OPPO/realme, Xiaomi), turning Wireless
                     // debugging on cannot restore it — a tester did it twice. Name the phone's own switch instead,
                     // and open Developer options where it lives (backlog #6).
-                    val grantBlockedBy by produceState<ShellGrantGate.OemGate?>(null, uiState.status) {
+                    // The words say "an update removed it" only when an observation tied to the install saw the grant held before this one and not
+                    // held under it (W3-G08 §5.1, #405). Until the off-main read answers, or when it cannot, the sentence is the neutral, true one.
+                    val grantCause by produceState<GrantCause?>(null, uiState.status) {
                         value = if (uiState.status != HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED) null else withContext(Dispatchers.IO) {
-                            if (ShellGrantGate.shouldAdvise(AdbShell.shellGrantState(context), AdbShell.hasWriteSecureSettings(context))) {
+                            GrantObservations.observe(context)
+                            val gate = if (ShellGrantGate.shouldAdvise(AdbShell.shellGrantState(context), AdbShell.hasWriteSecureSettings(context))) {
                                 AdbShell.oemGate(context)
                             } else {
                                 null
                             }
+                            GrantCause(gate, GrantObservations.lostByThisUpdate(context))
                         }
                     }
+                    val grantBlockedBy = grantCause?.gate
+                    val grantBody = GrantObservations.body(grantBlockedBy != null, grantCause?.lostByUpdate)
                     // R5: the same card, amber, when everything is set up but the phone can still stop a call being
                     // recorded. Only ever in place of "Ready"; a real error or a failed call keeps its own card.
                     val heroRisk = com.baba.callvault.system.health.RecordingRiskReasons.forHero(
@@ -1287,7 +1294,12 @@ fun HomeScreen(
                         status = uiState.status,
                         health = uiState.setupHealth,
                         mode = uiState.privilegedMode,
-                        suggestionOverride = grantBlockedBy?.let { stringResource(bodyFor(it)) },
+                        suggestionOverride = when {
+                            uiState.status != HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> null
+                            grantBody == GrantObservations.Body.OEM_SWITCH -> grantBlockedBy?.let { stringResource(bodyFor(it)) }
+                            grantBody == GrantObservations.Body.NEUTRAL -> stringResource(R.string.home_status_grant_missing_suggestion)
+                            else -> null
+                        },
                         onAction = when (uiState.status) {
                             HomeViewModel.HomeStatus.UPDATE_REGRANT_NEEDED -> {
                                 if (grantBlockedBy != null) { { context.openDeveloperSettings() } } else { { context.openWirelessDebugging() } }
@@ -4945,3 +4957,6 @@ internal fun driveKeepsDeletedText(context: android.content.Context): Boolean = 
         prefs.getStorageTarget() != com.baba.callvault.data.StorageTarget.LOCAL &&
         prefs.getSyncScheduleMode() != com.baba.callvault.data.SyncScheduleMode.IMMEDIATE
 }.getOrDefault(false)
+
+/** What the off-main read of a missing grant found: the phone's own switch to name, and whether an update is known to have removed it. */
+private data class GrantCause(val gate: ShellGrantGate.OemGate?, val lostByUpdate: Boolean)

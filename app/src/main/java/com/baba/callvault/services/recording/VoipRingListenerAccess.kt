@@ -43,6 +43,7 @@ object VoipRingListenerAccess {
     private const val PREFS = "voip_ring_listener"
     private const val KEY_APPROVED_BY_US = "approved_by_us"
     private const val KEY_LAST_LINE = "last_line"
+    private const val KEY_USER_OFF = "user_off"
 
     /** The host may not be connected yet when the app starts: wait for it, but not forever. */
     private const val WAIT_STEP_MS = 5_000L
@@ -62,7 +63,7 @@ object VoipRingListenerAccess {
     }
 
     /** What one sync did, for the log and the tests. */
-    enum class Outcome { NOTHING_TO_DO, GRANTED_BY_USER, APPROVED, REMOVED, NO_HOST, FAILED, SUPERSEDED }
+    enum class Outcome { NOTHING_TO_DO, GRANTED_BY_USER, APPROVED, REMOVED, NO_HOST, FAILED, SUPERSEDED, LEFT_OFF }
 
     /**
      * At most one sync waiting to run, and a newer request supersedes one that is waiting for the host
@@ -121,6 +122,7 @@ object VoipRingListenerAccess {
         FAILED_STILL_APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_FAILED_STILL_APPROVED),
         FAILED_STILL_NOT_APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_FAILED_STILL_NOT_APPROVED),
         APPROVED_BY_USER(com.baba.callvault.utils.safelog.templates.VoipLines.RING_APPROVED_BY_USER),
+        LEFT_OFF(com.baba.callvault.utils.safelog.templates.VoipLines.RING_LEFT_OFF),
     }
 
     /** Writes [line] to the always-on log when it differs from the last one written (kept in the access prefs). */
@@ -135,6 +137,15 @@ object VoipRingListenerAccess {
     internal interface Port {
         fun wanted(): Boolean
         var approvedByUs: Boolean
+
+
+        /** The user took our approval away (W3-G08 §5.3, N2-076): the listener is left off until they allow it again. */
+        var userOff: Boolean
+
+        /** Ours-and-gone is the user's doing: `approved_by_us = false` and `user_off = true` in ONE commit. Throws when the commit fails. */
+        fun markLeftOff()
+
+        /** The system's grant; throws when it cannot be read, so an unreadable system never reads as the user's "off". */
         fun isGranted(): Boolean
         /**
          * Blocks until the recorder host is connected; true when it is. Gives up after the limit, or as
@@ -145,6 +156,28 @@ object VoipRingListenerAccess {
         fun setAccess(allow: Boolean): String?
         /** Says what this sync decided (always-on, once per change). Nothing by default. */
         fun noteOutcome(line: RingLine) {}
+    }
+
+    /** The row's rule: app calls are on, the user turned the listener off, and the system agrees it is off. */
+    internal fun leftOffRowShows(wanted: Boolean, userOff: Boolean, granted: Boolean): Boolean = wanted && userOff && !granted
+
+    /** Whether Settings shows "allow it again". Off the main thread (preferences and the system are read); an unreadable system shows nothing. */
+    fun isLeftOff(context: Context): Boolean = try {
+        val port = RealPort(context)
+        leftOffRowShows(port.wanted(), port.userOff, port.isGranted())
+    } catch (e: RuntimeException) {
+        false
+    }
+
+    /** The row's tap: clears the user's "off" and runs one sync, which approves it again. Off the main thread (it commits). False = not saved, the row stays. */
+    fun allowAgain(context: Context): Boolean {
+        val saved = try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_USER_OFF, false).commit()
+        } catch (e: RuntimeException) {
+            false
+        }
+        if (saved) requestSync(context) else AppLogger.w(TAG, "Ring listener: the allow-again answer could not be saved; the row stays")
+        return saved
     }
 
     /** Queues a [sync] off the main thread. Safe to call from anywhere, any number of times. */
@@ -171,16 +204,17 @@ object VoipRingListenerAccess {
             .onFailure { AppLogger.w(TAG, "Ring listener switch failed: ${it.javaClass.simpleName}: ${it.message}") }
             .getOrNull()
 
-    /** The target the system should reach, or null when there is nothing for us to do. */
+    /**
+     * The target the system should reach, or null when there is nothing for us to do (the table of W3-G08 §5.3). A grant of ours that is gone
+     * while app calls stay on is the user's doing: it is left off ([idle]), never re-approved behind their back.
+     */
     private fun target(port: Port): Boolean? {
-        val wanted = port.wanted()
+        if (!port.wanted()) return if (port.approvedByUs) false else null
         val granted = port.isGranted()
         return when {
-            // The user approved it themselves: it stays theirs, and is never removed by us.
-            wanted && granted && !port.approvedByUs -> null
-            wanted -> true
-            !port.approvedByUs -> null
-            else -> false
+            granted -> null  // the user's own approval stays theirs; one of ours that still holds needs nothing
+            port.approvedByUs || port.userOff -> null  // gone: left off
+            else -> true  // first time
         }
     }
 
@@ -198,11 +232,6 @@ object VoipRingListenerAccess {
         }
         // Read again: the switch may have changed while we waited, and that change queued its own sync.
         val allow = target(port) ?: return idle(port)
-        if (allow && port.approvedByUs && !port.isGranted()) {
-            // Ours, and gone while app calls stayed on: most likely the user turned it off in system
-            // settings. Re-approved as before (self-healing), but said out loud so field logs show it.
-            AppLogger.i(TAG, "Ring listener we approved is no longer approved while app calls are on; re-approving")
-        }
         val answer = port.setAccess(allow)
         val nowGranted = port.isGranted()
         if (nowGranted != allow) {
@@ -215,21 +244,41 @@ object VoipRingListenerAccess {
             return Outcome.FAILED
         }
         port.approvedByUs = allow
+        if (!allow) port.userOff = false
         port.noteOutcome(if (allow) RingLine.APPROVED else RingLine.REMOVED)
         AppLogger.i(TAG, "Ring listener ${if (allow) "approved" else "removed"} through the host: $answer")
         return if (allow) Outcome.APPROVED else Outcome.REMOVED
     }
 
-    private fun idle(port: Port): Outcome =
-        if (port.wanted() && port.isGranted() && !port.approvedByUs) {
-            port.noteOutcome(RingLine.APPROVED_BY_USER)
-            AppLogger.i(TAG, "Ring listener already approved by the user; left as it is")
-            Outcome.GRANTED_BY_USER
-        } else {
-            Outcome.NOTHING_TO_DO
+    private fun idle(port: Port): Outcome {
+        if (!port.wanted()) return Outcome.NOTHING_TO_DO
+        val granted = port.isGranted()
+        val ours = port.approvedByUs
+        val off = port.userOff
+        return when {
+            granted && !ours -> {
+                if (off) port.userOff = false  // the user allowed it again themselves
+                port.noteOutcome(RingLine.APPROVED_BY_USER)
+                AppLogger.i(TAG, "Ring listener already approved by the user; left as it is")
+                Outcome.GRANTED_BY_USER
+            }
+            granted -> Outcome.NOTHING_TO_DO
+            ours && !off -> {
+                // Ours, and gone while app calls stayed on: the user turned it off in system settings.
+                port.markLeftOff()
+                port.noteOutcome(RingLine.LEFT_OFF)
+                AppLogger.i(TAG, "Ring listener we approved was turned off by the user; left off, not re-approved")
+                Outcome.LEFT_OFF
+            }
+            off -> {
+                port.noteOutcome(RingLine.LEFT_OFF)  // once per change: recordLine skips a repeat
+                Outcome.LEFT_OFF
+            }
+            else -> Outcome.NOTHING_TO_DO
         }
+    }
 
-    private class RealPort(private val context: Context) : Port {
+    internal class RealPort(private val context: Context) : Port {
         private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         private val component = ComponentName(context, VoipRingListenerService::class.java)
         private val userId = Process.myUserHandle().hashCode()
@@ -240,9 +289,17 @@ object VoipRingListenerAccess {
             get() = prefs.getBoolean(KEY_APPROVED_BY_US, false)
             set(value) { prefs.edit().putBoolean(KEY_APPROVED_BY_US, value).apply() }
 
+        override var userOff: Boolean
+            get() = prefs.getBoolean(KEY_USER_OFF, false)
+            set(value) { prefs.edit().putBoolean(KEY_USER_OFF, value).apply() }
+
+        override fun markLeftOff() {
+            check(prefs.edit().putBoolean(KEY_APPROVED_BY_US, false).putBoolean(KEY_USER_OFF, true).commit()) { "left-off commit failed" }
+        }
+
         override fun isGranted(): Boolean =
-            context.getSystemService(NotificationManager::class.java)
-                ?.isNotificationListenerAccessGranted(component) ?: false
+            checkNotNull(context.getSystemService(NotificationManager::class.java)) { "no notification service" }
+                .isNotificationListenerAccessGranted(component)
 
         override fun awaitHost(keepWaiting: () -> Boolean): Boolean {
             var waited = 0L

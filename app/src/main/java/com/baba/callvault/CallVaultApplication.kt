@@ -322,7 +322,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
 
         // The phone profile (maker, ROM, settings that decide whether calls are recorded) goes to the always-on log
         // only when it or the active phone rules changed. Once per process start; no periodic work. Reads only.
-        Thread { com.baba.callvault.system.phone.PhoneProfileReport.evaluateAtStart(applicationContext) }
+        Thread {
+            // The grant, looked at once per start and tied to this install (W3-G08 §5.1): the "an update removed it" claim reads it.
+            com.baba.callvault.system.permissions.GrantObservations.observe(applicationContext)
+            com.baba.callvault.system.phone.PhoneProfileReport.evaluateAtStart(applicationContext)
+        }
             .apply { isDaemon = true; name = "cv-phone-profile" }.start()
 
         // Is the recording folder still there (review C98)? Off the main thread; Home and readiness read the result.
