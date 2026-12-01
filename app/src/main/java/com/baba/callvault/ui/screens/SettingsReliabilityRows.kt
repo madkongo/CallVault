@@ -10,7 +10,10 @@ package com.baba.callvault.ui.screens
 
 import com.baba.callvault.ui.common.rememberResumeCount
 import android.provider.Settings
+import com.baba.callvault.integrations.adb.DuringCallsWd
+import com.baba.callvault.integrations.adb.DuringCallsWdPolicy
 import com.baba.callvault.integrations.adb.WirelessDebuggingMode
+import com.baba.callvault.integrations.adb.WirelessDebuggingModeStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -220,16 +223,21 @@ internal fun WirelessDebuggingModeRow() {
     val context = LocalContext.current
     val prefs = remember { AppPreferences(context) }
     var mode by remember {
-        mutableStateOf(WirelessDebuggingMode.of(prefs.isWirelessDebuggingEnforced(), prefs.isWirelessDebuggingNeverTurnOff()))
+        mutableStateOf(WirelessDebuggingModeStore.current(prefs))
     }
     val supported = capabilityAvailable(ModeCapability.WIRELESS_DEBUGGING_CONTROL)
-    val options = WirelessDebuggingMode.offered(current = mode).map { m ->
+    // G04-E (#124, #407): the new choice is offered only where the app's own write works; a learned refusal says why it is missing.
+    val availability = remember { DuringCallsWd.availability(context) }
+    val duringCallsOffered = availability is DuringCallsWdPolicy.Availability.Available
+    var askingDuringCalls by rememberSaveable { mutableStateOf(false) }
+    val options = WirelessDebuggingMode.offered(current = mode, duringCallsAvailable = duringCallsOffered).map { m ->
         OptionItem(m.name, stringResource(
             when (m) {
                 WirelessDebuggingMode.WHEN_NEEDED -> R.string.settings_wd_mode_when_needed
                 WirelessDebuggingMode.KEEP_ON -> R.string.settings_wd_mode_keep_on
                 WirelessDebuggingMode.KEEP_ON_ALWAYS -> R.string.settings_wd_mode_keep_on_always
                 WirelessDebuggingMode.TURN_BACK_ON -> R.string.g09_wd_mode_turn_back_on
+                WirelessDebuggingMode.DURING_CALLS -> R.string.g04e_wd_mode_during_calls
             }
         ))
     }
@@ -240,6 +248,9 @@ internal fun WirelessDebuggingModeRow() {
         R.string.settings_wd_mode_keep_on_always to R.string.settings_wd_mode_keep_on_always_desc,
         // Only while stored (N2-078): the choice the old "turn back on" switch alone amounted to.
         *(if (mode == WirelessDebuggingMode.TURN_BACK_ON) arrayOf(R.string.g09_wd_mode_turn_back_on to R.string.g09_wd_mode_turn_back_on_desc) else emptyArray()),
+        *(if (duringCallsOffered || mode == WirelessDebuggingMode.DURING_CALLS) arrayOf(R.string.g04e_wd_mode_during_calls to R.string.g04e_wd_mode_during_calls_desc) else emptyArray()),
+        // #407: a learned refusal of the app's own write takes the choice away; the reason is said here, behind the (i), not as a line of its own.
+        *(if (availability == DuringCallsWdPolicy.Availability.Unavailable(DuringCallsWdPolicy.Reason.WRITER_BLOCKED)) arrayOf(R.string.g04e_wd_mode_during_calls to R.string.g04e_wd_during_calls_blocked) else emptyArray()),
     ).map { (name, desc) -> stringResource(name) + ": " + stringResource(desc) }.joinToString("\n\n")
     DropdownRow {
         WithInfo(stringResource(R.string.settings_wd_mode_label), explanation) {
@@ -250,12 +261,31 @@ internal fun WirelessDebuggingModeRow() {
                 enabled = supported,
                 onOptionSelected = { picked ->
                     val m = WirelessDebuggingMode.valueOf(picked.key)
-                    prefs.setWirelessDebuggingEnforced(m.enforced)
-                    prefs.setWirelessDebuggingNeverTurnOff(m.neverTurnOff)
-                    mode = m
+                    // The cost of "only during calls" is said before it is chosen, and chosen only on the user's yes.
+                    if (m == WirelessDebuggingMode.DURING_CALLS && mode != m) askingDuringCalls = true
+                    else {
+                        WirelessDebuggingModeStore.apply(prefs, m)
+                        mode = m
+                    }
                 },
             )
         }
+    }
+    if (askingDuringCalls) {
+        WdDuringCallsChoiceDialog(
+            offlineRecordingOn = prefs.isOfflineRecordingEnabled(),
+            usbDebuggingOn = runCatching { AdbShell.usbDebuggingState(context).isOn }.getOrDefault(false),
+            onConfirm = {
+                askingDuringCalls = false
+                WirelessDebuggingModeStore.apply(prefs, WirelessDebuggingMode.DURING_CALLS)
+                mode = WirelessDebuggingMode.DURING_CALLS
+                // Off-Wi-Fi recording needs Wireless or USB debugging to stay up, the opposite of the mode: it is turned off through the runner
+                // (which waits out a call), and the first network check starts now.
+                if (prefs.isOfflineRecordingEnabled()) OfflineToggleRunner.start(context, OfflineDialogMode.DISABLE)
+                DuringCallsWd.onWifiJoined()
+            },
+            onDismiss = { askingDuringCalls = false },
+        )
     }
     if (supported) WirelessDebuggingLeftOnHint(settingOn = mode.neverTurnOff)
 }
@@ -577,14 +607,16 @@ internal fun OfflineRecordingToggle() {
     // was already turned off on entering that mode, but it stayed tappable — so it could be turned back
     // on, look on, and do nothing. Greying it says why instead.
     val supported = capabilityAvailable(ModeCapability.OFFLINE_RECORDING)
-    val look = OfflineToggleRunner.toggleLook(transition, stored, supported)
+    // G04-E (#124): "only during calls" has no loopback (it needs USB debugging on and leaves a port open, the opposite of the choice).
+    val blockedByMode = DuringCallsWd.isActive(context)
+    val look = OfflineToggleRunner.toggleLook(transition, stored, supported && !blockedByMode)
     val view = OfflineToggleRunner.dialogView(transition, asking)
 
     SettingsToggleRow(
         icon = Icons.Filled.WifiOff,
         label = stringResource(R.string.settings_offline_recording_label),
         description = unavailableReason(ModeCapability.OFFLINE_RECORDING)
-            ?: stringResource(R.string.settings_offline_recording_desc),
+            ?: if (blockedByMode) stringResource(R.string.g04e_offline_blocked_by_mode) else stringResource(R.string.settings_offline_recording_desc),
         checked = look.checked,
         enabled = look.enabled && view == null,
         onCheckedChange = { turnOn ->
