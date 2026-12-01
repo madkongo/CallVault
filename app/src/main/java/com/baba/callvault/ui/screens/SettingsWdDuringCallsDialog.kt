@@ -28,6 +28,7 @@ internal fun WdDuringCallsChoiceDialog(offlineRecordingOn: Boolean, usbDebugging
             val parts = buildList {
                 add(stringResource(R.string.g04e_wd_mode_during_calls_desc))
                 add(stringResource(R.string.g04e_wd_during_calls_apps))
+                add(stringResource(R.string.g04e_wd_during_calls_pairing))
                 if (offlineRecordingOn) add(stringResource(R.string.g04e_wd_during_calls_offline))
                 if (usbDebuggingOn) add(stringResource(R.string.g04e_wd_during_calls_usb))
             }
