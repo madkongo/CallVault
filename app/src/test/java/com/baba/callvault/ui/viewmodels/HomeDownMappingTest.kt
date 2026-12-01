@@ -66,10 +66,30 @@ class HomeDownMappingTest {
 
     @Test
     fun `no notice that names a down cause reads ready, and no new card is ready`() {
-        ReadinessNotice.entries.filter { it !in setOf(ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF, ReadinessNotice.PHONE_PERMISSION_OFF, ReadinessNotice.PAIRING_LOST, ReadinessNotice.STUCK) }
+        ReadinessNotice.entries.filter { it !in setOf(ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF, ReadinessNotice.PHONE_PERMISSION_OFF, ReadinessNotice.PAIRING_LOST, ReadinessNotice.STUCK,
+            // Armed on a trusted Wi-Fi: the next call IS recorded (G04-E design §7.3/§7.4), so nothing is down.
+            ReadinessNotice.ARMED_FOR_CALLS) }
             .forEach { assertTrue(it.name, map(it, alerted = true) != null) }
-        listOf(HomeStatus.WIFI_ALLOW_PROMPT, HomeStatus.NO_DEBUGGING, HomeStatus.SHIZUKU_NO_BIND, HomeStatus.SHIZUKU_KILLED, HomeStatus.RECORDER_DOWN)
+        listOf(HomeStatus.ARMED_NO_WIFI, HomeStatus.ARMED_CHECKING, HomeStatus.ARMED_NEEDS_ALLOW, HomeStatus.ARMED_NETWORK_UNREADABLE,
+            HomeStatus.WIFI_ALLOW_PROMPT, HomeStatus.NO_DEBUGGING, HomeStatus.SHIZUKU_NO_BIND, HomeStatus.SHIZUKU_KILLED, HomeStatus.RECORDER_DOWN)
             .forEach { assertFalse(it.name, it.isReady) }
+    }
+
+    @Test
+    fun `armed on a trusted network is ready, every other armed state is its own card`() {
+        assertNull(map(ReadinessNotice.ARMED_FOR_CALLS))
+        assertEquals(HomeStatus.ARMED_NO_WIFI, map(ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI))
+        assertEquals(HomeStatus.ARMED_CHECKING, map(ReadinessNotice.ARMED_CHECKING))
+        assertEquals(HomeStatus.ARMED_NEEDS_ALLOW, map(ReadinessNotice.ARMED_NEEDS_ALLOW))
+        assertEquals(HomeStatus.ARMED_NETWORK_UNREADABLE, map(ReadinessNotice.ARMED_NETWORK_UNREADABLE))
+    }
+
+    @Test
+    fun `the armed cards use the notification's own words`() {
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_no_wifi_text, HomeStatus.ARMED_NO_WIFI.suggestionResId)
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_checking_text, HomeStatus.ARMED_CHECKING.suggestionResId)
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_allow_text, HomeStatus.ARMED_NEEDS_ALLOW.suggestionResId)
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_unreadable_text, HomeStatus.ARMED_NETWORK_UNREADABLE.suggestionResId)
     }
 
     @Test
