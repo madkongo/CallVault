@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * STATUS_PENDING_USER_ACTION never shows the system dialog while a call is up (#150, W3-G17 2.4): it posts the "tap to finish"
  * notice and, when the call gate reads free, also tries today's direct launch. SUCCESS is NOT handled here (the process is
  * killed during the replacement — [UpdatePackageReplacedReceiver] reports it); failures clear the pending state and post the
- * failure notification, except the failure of a session [UpdateConfirmWatch] abandoned because a call started.
+ * failure notification, except the failure of a session we abandoned ourselves ([AbandonedSessions]).
  */
 class UpdateInstallReceiver : BroadcastReceiver() {
 
@@ -74,7 +74,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             val preferences = AppPreferences(context)
             if (confirm == null) {
                 if (sessionId != NO_SESSION) {
-                    UpdateInstaller.abandon(context.packageManager.packageInstaller, sessionId, AbandonPlace.SESSION_API) { CallEndLog.record(context, it) }
+                    UpdateInstaller.abandon(context, context.packageManager.packageInstaller, sessionId, AbandonPlace.SESSION_API) { CallEndLog.record(context, it) }
                 }
                 preferences.setPendingUpdateTag(null)
                 UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
@@ -99,12 +99,11 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 
         /** A failed or cancelled session: clear the pending state and tell the user, unless a call ended it on purpose. */
         internal fun onFailureStatus(context: Context, status: Int, sessionId: Int) {
+            // A session WE abandoned on purpose (older confirm, replace recovery, open failure, a call): its abort is ours, so it
+            // touches nothing of the current attempt (tag, spinner, watch) and says nothing. The watch's own abandon already
+            // cleared its state when it ran.
+            if (AbandonedSessions.consume(context, sessionId) || UpdateConfirmWatch.wasAbandonedForCall(sessionId)) return
             UpdateConfirmWatch.disarm()
-            if (UpdateConfirmWatch.wasAbandonedForCall(sessionId)) {
-                // Abandoned because a call started: the watch already cleared the tag and queued the ready notice; no "failed".
-                UpdateNotifications.cancelProgress(context)
-                return
-            }
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_SESSION_STATUS, Arg.status(status)))
             AppPreferences(context).setPendingUpdateTag(null)
             UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))

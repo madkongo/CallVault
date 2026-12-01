@@ -187,7 +187,7 @@ object UpdateInstaller {
     ): SessionResult {
         var sessionId = NO_SESSION
         return try {
-            abandonOwnSessions(context.packageName, installer, log)
+            abandonOwnSessions(context, context.packageName, installer, log)
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -200,7 +200,7 @@ object UpdateInstaller {
             result
         } catch (e: Exception) {
             log(SafeLine.of(SystemLines.UPDATE_SESSION_THROWN, Arg.cls(e)))
-            if (sessionId != NO_SESSION) abandon(installer, sessionId, AbandonPlace.SESSION_API, log)
+            if (sessionId != NO_SESSION) abandon(context, installer, sessionId, AbandonPlace.SESSION_API, log)
             SessionResult.FAILED
         }
     }
@@ -228,19 +228,28 @@ object UpdateInstaller {
         }
 
     /** Abandons every open session of [pkg] (W3-G17 2.6). Returns how many were abandoned. Never throws. */
-    internal fun abandonOwnSessions(pkg: String, installer: PackageInstaller, log: (SafeLine) -> Unit): Int {
+    internal fun abandonOwnSessions(context: Context, pkg: String, installer: PackageInstaller, log: (SafeLine) -> Unit): Int {
         val mine = runCatching { installer.mySessions.filter { it.appPackageName == pkg } }.getOrDefault(emptyList())
         var abandoned = 0
-        mine.forEach { info -> if (abandon(installer, info.sessionId, AbandonPlace.OLDER_SESSION, log)) abandoned++ }
+        mine.forEach { info -> if (abandon(context, installer, info.sessionId, AbandonPlace.OLDER_SESSION, log)) abandoned++ }
         if (abandoned > 0) log(SafeLine.of(SystemLines.UPDATE_SESSIONS_ABANDONED, Arg.count(abandoned)))
         return abandoned
     }
 
-    /** One abandon in `runCatching`; a failure is logged, never thrown. */
-    internal fun abandon(installer: PackageInstaller, sessionId: Int, place: AbandonPlace, log: (SafeLine) -> Unit): Boolean =
-        runCatching { installer.abandonSession(sessionId) }
-            .onFailure { log(SafeLine.of(SystemLines.UPDATE_ABANDON_FAILED, Arg.code(place))) }
+    /**
+     * One abandon in `runCatching`; a failure is logged, never thrown. The id is recorded BEFORE the abandon: Android answers an
+     * abandoned committed session with a failure status, and [UpdateInstallReceiver] must read it as ours, not as a failed install
+     * (it would wipe a newer attempt's pending tag). An abandon that threw takes the id back out.
+     */
+    internal fun abandon(context: Context, installer: PackageInstaller, sessionId: Int, place: AbandonPlace, log: (SafeLine) -> Unit): Boolean {
+        AbandonedSessions.note(context, sessionId)
+        return runCatching { installer.abandonSession(sessionId) }
+            .onFailure {
+                AbandonedSessions.consume(context, sessionId)
+                log(SafeLine.of(SystemLines.UPDATE_ABANDON_FAILED, Arg.code(place)))
+            }
             .isSuccess
+    }
 
     private const val NO_SESSION = -1
 }

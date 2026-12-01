@@ -133,7 +133,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
             },
             abandonStaleSessions = {
                 runCatching {
-                    UpdateInstaller.abandonOwnSessions(context.packageName, context.packageManager.packageInstaller) { CallEndLog.record(context, it) }
+                    UpdateInstaller.abandonOwnSessions(context, context.packageName, context.packageManager.packageInstaller) { CallEndLog.record(context, it) }
                 }
             },
             readCall = { UpdateCallGate.read(context) },

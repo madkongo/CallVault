@@ -48,7 +48,7 @@ internal object UpdateConfirmFlow {
     fun onOpenFailed(context: Context, sessionId: Int, failure: Throwable) {
         CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_CONFIRM_OPEN_FAILED, Arg.cls(failure)))
         if (sessionId != UpdateInstallReceiver.NO_SESSION) {
-            UpdateInstaller.abandon(context.packageManager.packageInstaller, sessionId, AbandonPlace.SESSION_API) { CallEndLog.record(context, it) }
+            UpdateInstaller.abandon(context, context.packageManager.packageInstaller, sessionId, AbandonPlace.SESSION_API) { CallEndLog.record(context, it) }
         }
         AppPreferences(context).setPendingUpdateTag(null)
         UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))

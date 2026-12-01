@@ -59,7 +59,7 @@ object UpdateConfirmWatch {
     @Volatile internal var verifier: (Context) -> UpdateCallGate.Verdict =
         { UpdateCallGate.readBounded(it, BoundedName.UPDATE_WATCH, UpdateCallGate.BOUND_MS) }
     @Volatile internal var abandoner: (Context, Int) -> Boolean = { context, id ->
-        UpdateInstaller.abandon(context.packageManager.packageInstaller, id, AbandonPlace.CONFIRM_WATCH) { CallEndLog.record(context, it) }
+        UpdateInstaller.abandon(context, context.packageManager.packageInstaller, id, AbandonPlace.CONFIRM_WATCH) { CallEndLog.record(context, it) }
     }
 
     /** True while a confirm is being watched (tests). */
@@ -118,7 +118,7 @@ object UpdateConfirmWatch {
         registrar = SystemRegistrar
         verifier = { UpdateCallGate.readBounded(it, BoundedName.UPDATE_WATCH, UpdateCallGate.BOUND_MS) }
         abandoner = { context, id ->
-            UpdateInstaller.abandon(context.packageManager.packageInstaller, id, AbandonPlace.CONFIRM_WATCH) { CallEndLog.record(context, it) }
+            UpdateInstaller.abandon(context, context.packageManager.packageInstaller, id, AbandonPlace.CONFIRM_WATCH) { CallEndLog.record(context, it) }
         }
     }
 

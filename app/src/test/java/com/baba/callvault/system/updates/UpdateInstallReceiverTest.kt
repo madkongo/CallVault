@@ -15,6 +15,9 @@ import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.testing.SharedStateReset
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -114,6 +117,60 @@ class UpdateInstallReceiverTest {
             .putExtra(PackageInstaller.EXTRA_SESSION_ID, 5)
         UpdateInstallReceiver().onReceive(app, intent)
         assertNull(AppPreferences(app).getPendingUpdateTag())
+        assertNotNull(nm.getNotification(4730))
+    }
+
+    private fun installerWithOldSession(oldId: Int): PackageInstaller {
+        val info = mockk<PackageInstaller.SessionInfo> {
+            every { sessionId } returns oldId
+            every { appPackageName } returns app.packageName
+        }
+        return mockk(relaxed = true) { every { mySessions } returns listOf(info) }
+    }
+
+    @Test fun `the abort of an older session we abandoned leaves a newer attempt's tag, notice and watch alone`() {
+        // The user ignored the confirm notice and tapped Update again: the new attempt owns the tag and a watch.
+        UpdateConfirmWatch.registrar = UpdateConfirmWatch.Registrar { _, _ -> UpdateConfirmWatch.Handle { } }
+        UpdateConfirmWatch.arm(app, 9)
+        val installer = installerWithOldSession(4)
+        assertEquals(1, UpdateInstaller.abandonOwnSessions(app, app.packageName, installer) { })
+        verify { installer.abandonSession(4) }
+
+        UpdateInstallReceiver.onFailureStatus(app, PackageInstaller.STATUS_FAILURE_ABORTED, 4)
+
+        assertEquals("the new attempt's tag stays", "v9.9.9", AppPreferences(app).getPendingUpdateTag())
+        assertNull("no false failure", nm.getNotification(4730))
+        assertEquals("the new watch stays", 9, UpdateConfirmWatch.armedSessionForTest())
+    }
+
+    @Test fun `the abort after the replace recovery abandoned a leftover session says nothing`() {
+        AppPreferences(app).setPendingUpdateTag(null)
+        UpdateInstaller.abandonOwnSessions(app, app.packageName, installerWithOldSession(4)) { }
+
+        UpdateInstallReceiver.onFailureStatus(app, PackageInstaller.STATUS_FAILURE_ABORTED, 4)
+
+        assertNull("no 'update failed' right after a successful update", nm.getNotification(4730))
+    }
+
+    @Test fun `an abandoned id is consumed once so a later real failure on it is told`() {
+        UpdateInstaller.abandon(app, installerWithOldSession(4), 4, AbandonPlace.SESSION_API) { }
+        UpdateInstallReceiver.onFailureStatus(app, PackageInstaller.STATUS_FAILURE_ABORTED, 4)
+        UpdateInstallReceiver.onFailureStatus(app, PackageInstaller.STATUS_FAILURE, 4)
+        assertNull(AppPreferences(app).getPendingUpdateTag())
+        assertNotNull(nm.getNotification(4730))
+    }
+
+    @Test fun `the abandoned ids survive the process and stay bounded`() {
+        (1..20).forEach { UpdateInstaller.abandon(app, installerWithOldSession(it), it, AbandonPlace.SESSION_API) { } }
+        assertTrue(AppPreferences(app).getAbandonedUpdateSessions().orEmpty().split(',').size <= 8)
+        UpdateInstallReceiver.onFailureStatus(app, PackageInstaller.STATUS_FAILURE_ABORTED, 20)
+        assertEquals("v9.9.9", AppPreferences(app).getPendingUpdateTag())
+    }
+
+    @Test fun `an abandon that threw is not remembered`() {
+        val installer = mockk<PackageInstaller>(relaxed = true) { every { abandonSession(4) } throws SecurityException() }
+        UpdateInstaller.abandon(app, installer, 4, AbandonPlace.SESSION_API) { }
+        UpdateInstallReceiver.onFailureStatus(app, PackageInstaller.STATUS_FAILURE, 4)
         assertNotNull(nm.getNotification(4730))
     }
 }
