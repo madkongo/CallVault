@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">حجم هذا التحديث %1$s. هل تريد تنزيله الآن عبر بيانات الجوال، أم الانتظار ليُنزَّل تلقائيًا عند اتصالك بشبكة Wi-Fi؟</string>
+    <string name="update_mobile_data_body_no_size">هذا التحديث كبير الحجم. هل تريد تنزيله الآن عبر بيانات الجوال، أم الانتظار ليُنزَّل تلقائيًا عند اتصالك بشبكة Wi-Fi؟</string>
+    <string name="home_update_banner_waiting_wifi">في انتظار شبكة Wi-Fi غير محدودة البيانات.</string>
+    <string name="home_update_banner_waiting_roaming">في انتظار شبكة غير متجوّلة.</string>
+    <string name="home_update_banner_use_mobile">استخدام بيانات الجوال</string>
+    <string name="home_update_banner_downloaded">تم التنزيل. اضغط تحديث للتثبيت.</string>
+    <string name="update_notif_downloaded_title">تم تنزيل CallVault %1$s</string>
+    <string name="update_notif_downloaded_text">اضغط لفتح التطبيق وتثبيته.</string>
+</resources>

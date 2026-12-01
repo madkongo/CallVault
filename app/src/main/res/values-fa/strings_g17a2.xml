@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G17-A2 (rf/g17-a2) strings, in a group-owned file: the mobile-data question, the waiting banner and the "downloaded" notice. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g17-a2), needs a native-speaker check -->
+    <string name="update_mobile_data_body">حجم این به‌روزرسانی %1$s است. همین حالا با داده تلفن همراه دانلود شود یا صبر کنیم تا هنگام اتصال به Wi-Fi خودش دانلود شود؟</string>
+    <string name="update_mobile_data_body_no_size">این به‌روزرسانی حجم زیادی دارد. همین حالا با داده تلفن همراه دانلود شود یا صبر کنیم تا هنگام اتصال به Wi-Fi خودش دانلود شود؟</string>
+    <string name="home_update_banner_waiting_wifi">در انتظار شبکه Wi-Fi بدون محدودیت داده.</string>
+    <string name="home_update_banner_waiting_roaming">در انتظار شبکه‌ای بدون رومینگ.</string>
+    <string name="home_update_banner_use_mobile">استفاده از داده تلفن همراه</string>
+    <string name="home_update_banner_downloaded">دانلود شد. برای نصب روی به‌روزرسانی بزنید.</string>
+    <string name="update_notif_downloaded_title">CallVault %1$s دانلود شد</string>
+    <string name="update_notif_downloaded_text">برای باز کردن برنامه و نصب بزنید.</string>
+</resources>

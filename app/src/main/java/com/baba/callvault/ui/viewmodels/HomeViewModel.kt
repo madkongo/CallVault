@@ -76,7 +76,12 @@ import com.baba.callvault.integrations.adb.UsbDefaultConfig
 import com.baba.callvault.integrations.adb.UsbDefaultMode
 import com.baba.callvault.integrations.adb.UsbSetResult
 import com.baba.callvault.system.updates.UpdateInstallWorker
+import com.baba.callvault.system.updates.UpdateBannerState
+import com.baba.callvault.system.updates.UpdateDownloadNetwork
+import com.baba.callvault.system.updates.UpdateManager
 import com.baba.callvault.system.updates.UpdateScheduler
+import com.baba.callvault.system.updates.UpdateTap
+import com.baba.callvault.system.updates.UpdateWait
 import androidx.work.WorkManager
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.data.waveform.WaveformDrawWorker
@@ -376,6 +381,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val updatePopupTag: String? = null,
         /** Download percentage (0-100) while installing, or -1 before the download reports. */
         val updateProgressPercent: Int = -1,
+        /** What the queued install job waits for (W3-G17 3.4), so the banner says it instead of "Downloading 0%". */
+        val updateWait: UpdateWait = UpdateWait.NONE,
+        /** True when the whole APK is already in the cache: the banner says "Downloaded" and one tap installs. */
+        val updateDownloaded: Boolean = false,
+        /** The mobile-data question while it is open, or null. Held here so it survives a rotation. */
+        val updateAsk: UpdateTap.Ask? = null,
         /** Version name to show a dismissable "updated successfully" banner for, or null. */
         val updatedToVersion: String? = null,
         /** Time of a user stop (Active apps -> Stop) the Home card is still telling about, or null (BabApps item 115). */
@@ -516,6 +527,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == AppPreferences.AVAILABLE_UPDATE_TAG_KEY) {
                 _uiState.update { it.copy(availableUpdateTag = preferences.getAvailableUpdateTag(), updatePopupTag = updatePopupTag()) }
+                viewModelScope.launch { val downloaded = readUpdateDownloaded(); _uiState.update { it.copy(updateDownloaded = downloaded) } }
             }
             if (key == AppPreferences.PRIVILEGED_MODE_KEY) {
                 _uiState.update { it.copy(privilegedMode = preferences.getPrivilegedMode()) }
@@ -1176,12 +1188,34 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(updatePopupTag = null) }
     }
 
-    fun installAvailableUpdate() {
+    /**
+     * The Update tap (W3-G17 3.2): starts the job on the right network, or opens the mobile-data question. Never starts while a
+     * job is unfinished (its banner shows the wait and "Use mobile data" instead).
+     */
+    fun requestUpdateInstall() {
         if (_uiState.value.isUpdateInstalling) return
-        // Arm the one-shot consent flag so the worker runs for THIS tap only; an interrupted re-run
-        // won't silently reinstall (it no-ops and the banner reappears for a fresh tap).
-        preferences.setUpdateInstallArmed(true)
-        UpdateScheduler.enqueueInstallNow(appContext)
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) { UpdateTap.request(appContext) }
+            if (outcome is UpdateTap.Outcome.NeedsAnswer) _uiState.update { it.copy(updateAsk = outcome.ask) }
+        }
+    }
+
+    /** The answer to the mobile-data question; [network] null closes it without starting anything. */
+    fun answerUpdateAsk(network: UpdateDownloadNetwork?) {
+        val ask = _uiState.value.updateAsk ?: return
+        _uiState.update { it.copy(updateAsk = null) }
+        viewModelScope.launch { withContext(Dispatchers.IO) { UpdateTap.answer(appContext, ask, network) } }
+    }
+
+    /** "Use mobile data" on the waiting banner. */
+    fun useMobileDataForUpdate() {
+        viewModelScope.launch { withContext(Dispatchers.IO) { UpdateTap.useMobileData(appContext) } }
+    }
+
+    /** Whether the whole APK of the advertised release is already cached, read off the main thread. */
+    private suspend fun readUpdateDownloaded(): Boolean = withContext(Dispatchers.IO) {
+        val tag = preferences.getAvailableUpdateTag() ?: return@withContext false
+        UpdateManager.bytesStillToFetch(appContext, tag, preferences.getAvailableUpdateSize()) == 0L
     }
 
     /** Mirrors the install job's RUNNING/ENQUEUED state into [HomeUiState.isUpdateInstalling]. */
@@ -1192,10 +1226,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .collect { infos ->
                     val running = infos.firstOrNull { info -> !info.state.isFinished }
                     val percent = running?.progress?.getInt(UpdateInstallWorker.KEY_PROGRESS, -1) ?: -1
+                    val downloaded = readUpdateDownloaded()
                     _uiState.update {
                         it.copy(
                             isUpdateInstalling = UpdateInstallWorker.isBannerBusy(infos.map { it.state }),
                             updateProgressPercent = percent,
+                            updateWait = UpdateBannerState.wait(infos),
+                            updateDownloaded = downloaded,
                             availableUpdateTag = preferences.getAvailableUpdateTag(),
                             updatePopupTag = updatePopupTag()
                         )

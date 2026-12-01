@@ -92,7 +92,7 @@ object SettingsReconcile {
             isTranscriptSidecarOn = { prefs.isWriteTranscriptSidecarEnabled() },
             backfillTranscriptSidecar = { TranscriptSidecarBackfillWorker.enqueue(app) },
             isUpdateCheckOn = { prefs.isUpdateCheckEnabled() },
-            clearUpdateTag = { prefs.setAvailableUpdateTag(null) },
+            clearUpdateTag = { prefs.clearAvailableUpdate() },
         )
     }
 

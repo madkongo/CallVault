@@ -472,6 +472,7 @@ class AppPreferences(context: Context) {
         // --- In-app updates ---
         UPDATE_CHECK_ENABLED("update_check_enabled"),
         AVAILABLE_UPDATE_TAG("available_update_tag"),
+        AVAILABLE_UPDATE_SIZE("available_update_size"),
         PENDING_UPDATE_TAG("pending_update_tag"),
         ABANDONED_UPDATE_SESSIONS("abandoned_update_sessions"),
         LAST_NOTIFIED_UPDATE_TAG("last_notified_update_tag"),
@@ -479,7 +480,7 @@ class AppPreferences(context: Context) {
         UPDATE_POPUP_SHOWN_TAG("update_popup_shown_tag"),
         OUTGOING_CALLS_PERMISSION_ASKED("outgoing_calls_permission_asked"),
         LAST_UPDATE_CHECK_MILLIS("last_update_check_millis"),
-        UPDATE_INSTALL_ARMED("update_install_armed"),
+        UPDATE_INSTALL_CONSENT("update_install_consent"),
         UPDATE_READY_PENDING("update_ready_pending"),
         LAST_SEEN_VERSION_CODE("last_seen_version_code"),
         UPDATE_SUCCESS_BANNER_VERSION("update_success_banner_version"),
@@ -868,7 +869,21 @@ class AppPreferences(context: Context) {
 
     /** Release tag of a known-newer version (drives the Home banner + notification); null = none. */
     fun getAvailableUpdateTag() = getString(Key.AVAILABLE_UPDATE_TAG)
-    fun setAvailableUpdateTag(tag: String?) = setString(Key.AVAILABLE_UPDATE_TAG, tag)
+
+    /** Advertised APK size of that release in bytes; 0 = unknown (a tag written by an older build). Always written together with the tag. */
+    fun getAvailableUpdateSize() = getLong(Key.AVAILABLE_UPDATE_SIZE)
+
+    /** Records the newer release: tag and size in ONE edit, so a reader never sees one without the other (W3-G17 3.2). */
+    fun setAvailableUpdate(tag: String, sizeBytes: Long) = prefs.edit {
+        putString(Key.AVAILABLE_UPDATE_TAG.id, tag)
+        putLong(Key.AVAILABLE_UPDATE_SIZE.id, sizeBytes)
+    }
+
+    /** No newer release is known: clears the tag and the size in one edit. */
+    fun clearAvailableUpdate() = prefs.edit {
+        remove(Key.AVAILABLE_UPDATE_TAG.id)
+        remove(Key.AVAILABLE_UPDATE_SIZE.id)
+    }
 
     /** Tag of an update whose install was fired but not yet confirmed; used to report success/failure. */
     fun getPendingUpdateTag() = getString(Key.PENDING_UPDATE_TAG)
@@ -899,13 +914,12 @@ class AppPreferences(context: Context) {
     fun setLastUpdateCheckMillis(millis: Long) = setLong(Key.LAST_UPDATE_CHECK_MILLIS, millis)
 
     /**
-     * One-shot consent flag: set true the instant the user taps "Update", consumed (cleared) by the
-     * install worker when it starts. It gates the install so that a WorkManager re-run of an
-     * interrupted install (process death mid-install) does NOT silently reinstall without the user
-     * tapping again — the worker no-ops when this is false and the banner reappears for a fresh tap.
+     * The install consent (W3-G17 14.2): one string `bootCount,tapElapsedMs,tag`, written in ONE edit at the tap that asked for the
+     * install and read and cleared by the install worker when it starts. Format and rule live in
+     * [com.baba.callvault.system.updates.UpdateInstallConsent]; null = no consent.
      */
-    fun isUpdateInstallArmed() = getBoolean(Key.UPDATE_INSTALL_ARMED)
-    fun setUpdateInstallArmed(armed: Boolean) = setBoolean(Key.UPDATE_INSTALL_ARMED, armed)
+    fun getUpdateInstallConsent() = getString(Key.UPDATE_INSTALL_CONSENT)
+    fun setUpdateInstallConsent(encoded: String?) = setString(Key.UPDATE_INSTALL_CONSENT, encoded)
 
     /** C3: an install was held back by a call; the "Update ready" notice is owed once the call ends. */
     fun isUpdateReadyPending() = getBoolean(Key.UPDATE_READY_PENDING)

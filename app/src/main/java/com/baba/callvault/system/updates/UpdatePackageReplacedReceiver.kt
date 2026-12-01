@@ -56,7 +56,7 @@ class UpdatePackageReplacedReceiver : BroadcastReceiver() {
             UpdateNotifications.showUpdateSuccess(context, BuildConfig.VERSION_NAME)
         }
         preferences.setPendingUpdateTag(null)
-        preferences.setAvailableUpdateTag(null)
+        preferences.clearAvailableUpdate()
         preferences.setLastNotifiedUpdateTag(null)
         UpdateNotifications.cancelAvailable(context)
         UpdateManager.cleanupDownloadCache(context)
