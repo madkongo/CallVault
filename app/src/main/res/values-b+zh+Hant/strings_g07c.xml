@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-C (rf/g07-c) strings, in a group-owned file: the calls that started between the restart and the first unlock, told after it (N2-019, W3-G07 §4.3). The argument is a string: a count, or "200+" when the read stopped at its row cap. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-c), needs a native-speaker check -->
+    <plurals name="g07c_notif_missed_text">
+        <item quantity="one">重新啟動後到你首次解鎖之間的通話未錄音：%1$s。手機解鎖之前，Android 不允許 CallVault 啟動。</item>
+        <item quantity="other">重新啟動後到你首次解鎖之間的通話未錄音：%1$s。手機解鎖之前，Android 不允許 CallVault 啟動。</item>
+    </plurals>
+</resources>

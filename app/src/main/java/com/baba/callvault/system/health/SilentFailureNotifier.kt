@@ -355,15 +355,18 @@ object SilentFailureNotifier {
         )
     }
 
-    /** N2-019: how many calls started between the restart and the first unlock without a recording; only a count, said once. */
-    fun noteCallsMissedBeforeUnlock(context: Context, count: Int): Boolean {
+    /**
+     * N2-019: how many calls started between the restart and the first unlock without a recording; only a count, said once.
+     * [capped] says the read stopped at its row cap, so the count is "at least": the text reads `n+` (the plural form still follows [count]).
+     */
+    fun noteCallsMissedBeforeUnlock(context: Context, count: Int, capped: Boolean = false): Boolean {
         val l = LocalizedContext.of(context)
         return post(
             context,
             id = ID_MISSED_BEFORE_UNLOCK,
             info = true,
             title = l.getString(R.string.g04e_notif_missed_title),
-            text = l.getString(R.string.g04e_notif_missed_text, count),
+            text = l.resources.getQuantityString(R.plurals.g07c_notif_missed_text, count, if (capped) "$count+" else count.toString()),
         )
     }
 

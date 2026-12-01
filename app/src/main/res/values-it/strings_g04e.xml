@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Chiamate non registrate</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Le chiamate tra il riavvio e il tuo primo sblocco non sono state registrate: %1$d. Android non permette a CallVault di avviarsi prima dello sblocco del telefono.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Vuoi il debug disattivato tra le chiamate? Sceglilo più tardi in Impostazioni ▸ Connessione.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Non disponibile finché il debug wireless è attivo solo durante le chiamate.</string>

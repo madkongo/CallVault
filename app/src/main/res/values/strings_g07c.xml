@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-C (rf/g07-c) strings, in a group-owned file: the calls that started between the restart and the first unlock, told after it (N2-019, W3-G07 §4.3). The argument is a string: a count, or "200+" when the read stopped at its row cap. -->
+<resources>
+    <plurals name="g07c_notif_missed_text">
+        <item quantity="one">%1$s call between the restart and your first unlock wasn\'t recorded. Android doesn\'t let CallVault start before the phone is unlocked.</item>
+        <item quantity="other">%1$s calls between the restart and your first unlock weren\'t recorded. Android doesn\'t let CallVault start before the phone is unlocked.</item>
+    </plurals>
+</resources>

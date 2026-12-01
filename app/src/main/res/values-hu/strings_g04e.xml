@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">A hívások nem lettek rögzítve</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Az újraindítás és az első feloldás közötti hívások nem lettek rögzítve: %1$d. Az Android nem engedi, hogy a CallVault elinduljon a telefon feloldása előtt.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Szeretné kikapcsolva tartani a hibakeresést hívások között? Válassza később: Beállítások ▸ Kapcsolat.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Nem érhető el, amíg a vezeték nélküli hibakeresés csak hívások alatt van bekapcsolva.</string>

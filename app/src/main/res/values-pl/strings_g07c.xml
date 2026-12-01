@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-C (rf/g07-c) strings, in a group-owned file: the calls that started between the restart and the first unlock, told after it (N2-019, W3-G07 §4.3). The argument is a string: a count, or "200+" when the read stopped at its row cap. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-c), needs a native-speaker check -->
+    <plurals name="g07c_notif_missed_text">
+        <item quantity="one">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</item>
+        <item quantity="few">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</item>
+        <item quantity="many">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</item>
+        <item quantity="other">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</item>
+    </plurals>
+</resources>

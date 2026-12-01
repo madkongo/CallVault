@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-C (rf/g07-c) strings, in a group-owned file: the calls that started between the restart and the first unlock, told after it (N2-019, W3-G07 §4.3). The argument is a string: a count, or "200+" when the read stopped at its row cap. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g07-c), needs a native-speaker check -->
+    <plurals name="g07c_notif_missed_text">
+        <item quantity="one">Οι κλήσεις ανάμεσα στην επανεκκίνηση και το πρώτο σας ξεκλείδωμα δεν ηχογραφήθηκαν: %1$s. Το Android δεν επιτρέπει στο CallVault να ξεκινήσει πριν ξεκλειδωθεί το τηλέφωνο.</item>
+        <item quantity="other">Οι κλήσεις ανάμεσα στην επανεκκίνηση και το πρώτο σας ξεκλείδωμα δεν ηχογραφήθηκαν: %1$s. Το Android δεν επιτρέπει στο CallVault να ξεκινήσει πριν ξεκλειδωθεί το τηλέφωνο.</item>
+    </plurals>
+</resources>

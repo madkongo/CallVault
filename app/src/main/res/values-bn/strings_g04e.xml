@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">কল রেকর্ড হয়নি</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">রিস্টার্ট ও আপনার প্রথম আনলকের মাঝের কলগুলো রেকর্ড হয়নি: %1$d। ফোন আনলক হওয়ার আগে Android CallVault-কে চালু হতে দেয় না।</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">কলের মাঝে ডিবাগিং বন্ধ চান? এটি পরে সেটিংস ▸ সংযোগে বেছে নিন।</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">ওয়্যারলেস ডিবাগিং শুধু কলের সময় চালু থাকলে এটি পাওয়া যায় না।</string>

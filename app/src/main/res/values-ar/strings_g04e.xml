@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">لم تُسجَّل المكالمات</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">المكالمات بين إعادة التشغيل وأول فتح للقفل لم تُسجَّل: %1$d. لا يسمح Android لـ CallVault بالبدء قبل فتح قفل الهاتف.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">هل تريد إيقاف التصحيح بين المكالمات؟ اختر ذلك لاحقًا في الإعدادات ▸ الاتصال.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">غير متاح ما دام التصحيح اللاسلكي يعمل أثناء المكالمات فقط.</string>

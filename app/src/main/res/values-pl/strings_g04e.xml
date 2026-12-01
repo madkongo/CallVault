@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Rozmowy nie zostały nagrane</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$d. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Chcesz wyłączyć debugowanie między rozmowami? Wybierz to później w Ustawienia ▸ Połączenie.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Niedostępne, gdy debugowanie bezprzewodowe jest włączone tylko podczas rozmów.</string>

@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Дзвінки не записано</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Дзвінки між перезавантаженням і вашим першим розблокуванням не записано: %1$d. Android не дозволяє CallVault запускатися, доки телефон не розблоковано.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Хочете, щоб налагодження було вимкнене між дзвінками? Виберіть це пізніше в Налаштування ▸ Підключення.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Недоступно, поки бездротове налагодження ввімкнене лише під час дзвінків.</string>
