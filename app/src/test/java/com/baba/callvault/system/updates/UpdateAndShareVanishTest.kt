@@ -11,7 +11,7 @@ package com.baba.callvault.system.updates
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.export.TranscriptExportFile
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,7 +32,7 @@ class UpdateAndShareVanishTest {
     @Test
     fun `a cleared update download is refused by the installer and the cache clean-ups do not throw`() {
         File(context.cacheDir, "updates").deleteRecursively()
-        assertFalse(UpdateInstaller.installViaPackageInstaller(context, File(File(context.cacheDir, "updates"), "CallVault-9.9.9.apk")))
+        assertEquals(UpdateInstaller.SessionResult.FAILED, UpdateInstaller.installViaPackageInstaller(context, File(File(context.cacheDir, "updates"), "CallVault-9.9.9.apk")))
         UpdateManager.pruneStaleDownloads(context)
         UpdateManager.cleanupDownloadCache(context)
     }

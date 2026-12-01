@@ -473,6 +473,7 @@ class AppPreferences(context: Context) {
         UPDATE_CHECK_ENABLED("update_check_enabled"),
         AVAILABLE_UPDATE_TAG("available_update_tag"),
         PENDING_UPDATE_TAG("pending_update_tag"),
+        ABANDONED_UPDATE_SESSIONS("abandoned_update_sessions"),
         LAST_NOTIFIED_UPDATE_TAG("last_notified_update_tag"),
         UPDATE_NOTICE_OWN_ID_ADOPTED("update_notice_own_id_adopted"),
         UPDATE_POPUP_SHOWN_TAG("update_popup_shown_tag"),
@@ -870,6 +871,10 @@ class AppPreferences(context: Context) {
     /** Tag of an update whose install was fired but not yet confirmed; used to report success/failure. */
     fun getPendingUpdateTag() = getString(Key.PENDING_UPDATE_TAG)
     fun setPendingUpdateTag(tag: String?) = setString(Key.PENDING_UPDATE_TAG, tag)
+
+    /** Comma-separated ids of install sessions we abandoned on purpose, newest last (see UpdateInstaller.abandon). */
+    fun getAbandonedUpdateSessions() = getString(Key.ABANDONED_UPDATE_SESSIONS)
+    fun setAbandonedUpdateSessions(ids: String?) = setString(Key.ABANDONED_UPDATE_SESSIONS, ids)
 
     /** Last tag the "update available" notification was posted for, so one tag notifies only once. */
     fun getLastNotifiedUpdateTag() = getString(Key.LAST_NOTIFIED_UPDATE_TAG)

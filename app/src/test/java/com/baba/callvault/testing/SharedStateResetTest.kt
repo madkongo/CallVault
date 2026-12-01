@@ -216,4 +216,19 @@ class SharedStateResetTest {
         org.junit.Assert.assertTrue("the latch is free", com.baba.callvault.server.CaptureSelfTestGate.tryEnter())
         com.baba.callvault.server.CaptureSelfTestGate.leave()
     }
+
+    /** G17-A1: the updater's gate override and the confirm watch are gone after [SharedStateReset.resetAll]. */
+    @Test
+    fun `resetAll clears the updater call gate override and the confirm watch`() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        com.baba.callvault.system.updates.UpdateCallGate.readerOverride = { com.baba.callvault.system.updates.UpdateCallGate.Verdict.UP }
+        com.baba.callvault.system.updates.UpdateConfirmWatch.registrar = com.baba.callvault.system.updates.UpdateConfirmWatch.Registrar { _, _ -> com.baba.callvault.system.updates.UpdateConfirmWatch.Handle { } }
+        com.baba.callvault.system.updates.UpdateConfirmWatch.arm(app, 5)
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertNull("the gate override is gone", com.baba.callvault.system.updates.UpdateCallGate.readerOverride)
+        org.junit.Assert.assertNull("the watch is off", com.baba.callvault.system.updates.UpdateConfirmWatch.armedSessionForTest())
+        org.junit.Assert.assertFalse(com.baba.callvault.system.updates.UpdateConfirmWatch.wasAbandonedForCall(5))
+    }
 }

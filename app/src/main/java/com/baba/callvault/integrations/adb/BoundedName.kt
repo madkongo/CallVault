@@ -77,6 +77,8 @@ internal enum class BoundedName(val word: MiscLines) {
     RETAKE_CAPTURES(MiscLines.BC_RETAKE_CAPTURES),
     SELF_MANAGED_READ(MiscLines.BC_SELF_MANAGED_READ),
     VOIP_ANSWER_POLL(MiscLines.BC_VOIP_ANSWER_POLL),
+    UPDATE_CONFIRM(MiscLines.BC_UPDATE_CONFIRM),
+    UPDATE_WATCH(MiscLines.BC_UPDATE_WATCH),
     ;
 
     val key: String get() = word.text

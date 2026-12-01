@@ -82,5 +82,8 @@ object SharedStateReset {
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
         // G15-C2: the capture self-test's one-at-a-time latch and its real-arm flag.
         com.baba.callvault.server.CaptureSelfTestGate.forgetForTest()
+        // G17-A1: the updater's call-gate test seam and the confirm watch (its armed session, abandoned-for-call id, listener seams and bound job).
+        com.baba.callvault.system.updates.UpdateCallGate.resetForTest()
+        com.baba.callvault.system.updates.UpdateConfirmWatch.forgetForTest()
     }
 }

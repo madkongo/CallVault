@@ -383,6 +383,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- In-app updater: the "tap to finish the update" notice lands here; asks the call gate, then shows the system install dialog. -->
+        <activity
+            android:name=".system.updates.UpdateConfirmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- In-app updater: reports "updated successfully" after this app was replaced. -->
         <receiver
             android:name=".system.updates.UpdatePackageReplacedReceiver"

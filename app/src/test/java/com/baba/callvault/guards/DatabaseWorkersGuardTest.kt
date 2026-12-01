@@ -76,9 +76,10 @@ class DatabaseWorkersGuardTest {
     /**
      * G13-B (N2-027): the API 30 unlock step draws nothing and opens no database; it asks the system for the unlock and sends one
      * intent to a service. It runs in the app's own process, so it may log (the :restart process may not), and its source must stay
-     * free of every UI and database word below. The exemption holds only while it does.
+     * free of every UI and database word below. The exemption holds only while it does. G17-A1 adds the update confirm trampoline: it draws
+     * nothing and keeps no state or storage of its own (the work is in UpdateConfirmFlow), and the same scan holds its source to that.
      */
-    private val noUiMainProcess = setOf(".services.recording.UnlockThenActActivity")
+    private val noUiMainProcess = setOf(".services.recording.UnlockThenActActivity", ".system.updates.UpdateConfirmActivity")
 
     @Test
     fun theExemptActivitiesDrawNothingAndTouchNoDatabase() {

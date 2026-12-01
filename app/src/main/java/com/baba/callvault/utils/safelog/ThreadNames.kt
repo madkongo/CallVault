@@ -123,6 +123,8 @@ internal object ThreadNames {
         "cv-tile-apply",
         "cv-transcribe",
         "cv-transport-change",
+        "cv-update-confirm",
+        "cv-update-watch",
         "cv-update-cache-prune",
         "cv-usb-action",
         "cv-usb-off-log",

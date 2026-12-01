@@ -12,7 +12,11 @@ import android.content.Context
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.io.File
 
 /**
@@ -103,6 +107,25 @@ object UpdateManager {
         return release
     }
 
+    /** The five things [downloadAndInstall] does that touch the outside, as a seam so every outcome is testable (W3-G17 10). */
+    internal interface Steps {
+        fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit): Boolean
+        fun verify(context: Context, apk: File): Boolean
+        fun offWifiHold(context: Context, tag: String): Boolean
+        fun installViaShell(context: Context, apk: File): UpdateInstaller.ShellResult
+        fun installViaSession(context: Context, apk: File): UpdateInstaller.SessionResult
+    }
+
+    private object RealSteps : Steps {
+        override fun download(release: GitHubReleases.ReleaseInfo, apk: File, onProgress: (Int) -> Unit) =
+            GitHubReleases.downloadApk(release, apk, onProgress)
+        override fun verify(context: Context, apk: File) = ApkVerifier.isValidUpdate(context, apk)
+        override fun offWifiHold(context: Context, tag: String) =
+            OffWifiUpdateHold.evaluate(context, tag) == OffWifiUpdateHold.Verdict.HOLD
+        override fun installViaShell(context: Context, apk: File) = UpdateInstaller.installSilentlyViaShell(context, apk)
+        override fun installViaSession(context: Context, apk: File) = UpdateInstaller.installViaPackageInstaller(context, apk)
+    }
+
     /**
      * Downloads, verifies, and installs [release]. Blocking — worker thread only.
      *
@@ -112,86 +135,121 @@ object UpdateManager {
      * system confirm dialog); the unattended auto path instead degrades to the "update available"
      * notification, since there is no user present to answer a dialog.
      *
-     * @return true when an install was dispatched (final outcome arrives via notifications).
+     * @return how it ended (W3-G17 2.3). The progress notification (4731) is cancelled in one `finally` unless the install was
+     *         committed, and every exit but a commit writes one always-on line.
      */
     fun downloadAndInstall(
         context: Context,
         release: GitHubReleases.ReleaseInfo,
         allowInteractiveFallback: Boolean,
         onProgress: (Int) -> Unit = {}
-    ): Boolean {
+    ): InstallOutcome = downloadAndInstall(context, release, allowInteractiveFallback, onProgress, RealSteps)
+
+    internal fun downloadAndInstall(
+        context: Context,
+        release: GitHubReleases.ReleaseInfo,
+        allowInteractiveFallback: Boolean,
+        onProgress: (Int) -> Unit,
+        steps: Steps,
+    ): InstallOutcome {
+        var outcome = InstallOutcome.FAILED_EXCEPTION
+        try {
+            outcome = run(context, release, allowInteractiveFallback, onProgress, steps)
+        } catch (e: Exception) {
+            AppPreferences(context).setPendingUpdateTag(null)
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED_THROWN, Arg.cls(e)))
+            UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
+        } finally {
+            if (!outcome.leavesSpinner) UpdateNotifications.cancelProgress(context)
+        }
+        return outcome
+    }
+
+    private fun run(
+        context: Context,
+        release: GitHubReleases.ReleaseInfo,
+        allowInteractiveFallback: Boolean,
+        onProgress: (Int) -> Unit,
+        steps: Steps,
+    ): InstallOutcome {
         val preferences = AppPreferences(context)
         val apk = downloadFile(context, release.tag)
         // A resumable partial persists across attempts, but only for THIS release — clear others.
         pruneStalePartials(context, keep = apk)
 
         // Ongoing progress notification (feedback survives the app's UI being torn down by install).
-        val downloaded = GitHubReleases.downloadApk(release, apk) { percent ->
+        val downloaded = steps.download(release, apk) { percent ->
             UpdateNotifications.showDownloadProgress(context, percent)
             onProgress(percent)
         }
         if (!downloaded) {
-            UpdateNotifications.cancelProgress(context)
             if (allowInteractiveFallback) {
                 UpdateNotifications.showUpdateFailure(
                     context, context.getString(R.string.update_notif_failure_download_text)
                 )
             }
-            return false
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(FailKind.DOWNLOAD)))
+            return InstallOutcome.FAILED_DOWNLOAD
         }
-        if (!ApkVerifier.isValidUpdate(context, apk)) {
+        if (!steps.verify(context, apk)) {
             cleanupDownloadCache(context)
             UpdateNotifications.showUpdateFailure(
                 context, context.getString(R.string.update_notif_failure_verify_text)
             )
-            return false
+            CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(FailKind.VERIFY)))
+            return InstallOutcome.FAILED_VERIFY
         }
 
         // #116 (a): built-in mode, no Wi-Fi now and no armed off-Wi-Fi listener: the recorder could not come back after the install.
         // The second tap on the same release goes ahead. Asked before anything is shown or marked, so a hold leaves no half state.
-        if (OffWifiUpdateHold.evaluate(context, release.tag) == OffWifiUpdateHold.Verdict.HOLD) {
+        if (steps.offWifiHold(context, release.tag)) {
             AppLogger.i(TAG, "Update install held: no Wi-Fi and no armed off-Wi-Fi listener")
-            UpdateNotifications.cancelProgress(context)
             UpdateNotifications.showUpdateHeldOffWifi(context, release.tag)
-            return false
+            return InstallOutcome.HELD_OFF_WIFI
         }
         UpdateNotifications.showInstalling(context)
         preferences.setPendingUpdateTag(release.tag)
-        return when (UpdateInstaller.installSilentlyViaShell(context, apk)) {
-            UpdateInstaller.ShellResult.DISPATCHED -> true
-            UpdateInstaller.ShellResult.FAILED -> {
-                preferences.setPendingUpdateTag(null)
-                UpdateNotifications.showUpdateFailure(
-                    context, context.getString(R.string.update_notif_failure_install_text)
-                )
-                false
-            }
+        return when (steps.installViaShell(context, apk)) {
+            UpdateInstaller.ShellResult.DISPATCHED -> InstallOutcome.COMMITTED
+            UpdateInstaller.ShellResult.FAILED -> installFailed(context, preferences, FailKind.INSTALL_SHELL)
             // A call is in progress. Do NOT fall back to the interactive installer — that would kill
             // the app mid-recording just as surely. Clear the pending tag and leave the "update
             // available" notification standing so the user (or the next scheduled check) can install
             // once the call is over.
-            UpdateInstaller.ShellResult.DEFERRED_CALL_IN_PROGRESS -> {
-                preferences.setPendingUpdateTag(null)
-                AppLogger.i(TAG, "Update install deferred: a call is in progress")
-                UpdateNotifications.cancelProgress(context)
-                // C3: the update is downloaded and ready; one "ready" notice follows the call. No automatic install.
-                UpdateReadyNotice.forContext(context).noteDeferred()
-                false
-            }
-            UpdateInstaller.ShellResult.UNAVAILABLE -> {
-                if (allowInteractiveFallback && UpdateInstaller.installViaPackageInstaller(context, apk)) {
-                    true
-                } else {
+            UpdateInstaller.ShellResult.DEFERRED_CALL_IN_PROGRESS -> deferredByCall(context, preferences, InstallPath.SHELL)
+            UpdateInstaller.ShellResult.UNAVAILABLE ->
+                if (allowInteractiveFallback) sessionInstall(context, preferences, apk, steps)
+                else {
                     preferences.setPendingUpdateTag(null)
                     // No shell and no interactive path: leave the "update available" notification so
                     // the user can still install manually.
                     notifyAvailableOnce(context, preferences, release.tag)
-                    // The system installer is also called off when a call began meanwhile (C3).
-                    if (!CallInProgressGate.mayInstall(context)) UpdateReadyNotice.forContext(context).noteDeferred()
-                    false
+                    CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_NO_INSTALLER))
+                    InstallOutcome.UNAVAILABLE_NO_FALLBACK
                 }
-            }
         }
+    }
+
+    private fun sessionInstall(context: Context, preferences: AppPreferences, apk: File, steps: Steps): InstallOutcome =
+        when (steps.installViaSession(context, apk)) {
+            UpdateInstaller.SessionResult.COMMITTED -> InstallOutcome.COMMITTED
+            UpdateInstaller.SessionResult.CALLED_OFF_CALL -> deferredByCall(context, preferences, InstallPath.SESSION)
+            UpdateInstaller.SessionResult.FAILED -> installFailed(context, preferences, FailKind.INSTALL_SESSION)
+        }
+
+    private fun installFailed(context: Context, preferences: AppPreferences, kind: FailKind): InstallOutcome {
+        preferences.setPendingUpdateTag(null)
+        UpdateNotifications.showUpdateFailure(context, context.getString(R.string.update_notif_failure_install_text))
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_FAILED, Arg.code(kind)))
+        return InstallOutcome.FAILED_INSTALL
+    }
+
+    /** C3: the update is downloaded and ready; one "ready" notice follows the call. No automatic install. */
+    private fun deferredByCall(context: Context, preferences: AppPreferences, path: InstallPath): InstallOutcome {
+        preferences.setPendingUpdateTag(null)
+        CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_HELD_CALL, Arg.code(path)))
+        UpdateReadyNotice.forContext(context).noteDeferred()
+        return InstallOutcome.DEFERRED_CALL
     }
 
     /** Posts the "update available" notification at most once per tag. */

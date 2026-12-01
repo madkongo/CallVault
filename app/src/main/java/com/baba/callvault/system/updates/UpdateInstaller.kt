@@ -15,16 +15,20 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import java.io.File
 
 /**
  * The two install paths of the in-app updater. Callers MUST run [ApkVerifier.isValidUpdate] on the
  * APK first — especially before [installSilentlyViaShell], which will happily install anything.
  *
- * - [installSilentlyViaShell]: zero-tap. STREAMS the verified APK bytes straight into `pm install -S`
- *   over the embedded ADB shell — the exact bytes that were verified are the bytes installed, with no
- *   world-readable intermediate file (closing the stage-then-install TOCTOU). Chains a
+ * - [installSilentlyViaShell]: zero-tap. STREAMS the verified APK bytes straight into `pm install-write`
+ *   over the embedded ADB shell ([ShellInstallSteps]: create, write, call check, commit) — the exact bytes that were
+ *   verified are the bytes installed, with no world-readable intermediate file (closing the stage-then-install TOCTOU). Chains a
  *   WRITE_SECURE_SETTINGS re-grant that the surviving shell process runs after the app is replaced,
  *   healing the known grant-drop-on-update wart. Reads pm's own result so a rejected install is
  *   reported promptly instead of masquerading as success.
@@ -38,8 +42,8 @@ object UpdateInstaller {
     /** Broadcast action [UpdateInstallReceiver] listens on for PackageInstaller session status. */
     const val ACTION_INSTALL_STATUS = "com.baba.callvault.UPDATE_INSTALL_STATUS"
 
-    /** How long to wait for pm's "Success"/"Failure" line after streaming all bytes. */
-    private const val RESULT_READ_BUDGET_MS = 20_000L
+    /** The most one `exec:` read waits for pm's "Success"/"Failure" line. */
+    private const val EXEC_POLL_CHUNK = 256
 
     /** Outcome of a shell install attempt. */
     enum class ShellResult {
@@ -53,18 +57,28 @@ object UpdateInstaller {
         DEFERRED_CALL_IN_PROGRESS
     }
 
+    /** Outcome of a session install attempt (W3-G17 2.3). */
+    enum class SessionResult {
+        /** The session was committed; the outcome arrives through [UpdateInstallReceiver] and MY_PACKAGE_REPLACED. */
+        COMMITTED,
+        /** A call was up before the commit; the session was abandoned. */
+        CALLED_OFF_CALL,
+        /** The session could not be created, written or committed; it was abandoned when one existed. */
+        FAILED
+    }
+
     /**
-     * Streams [apkFile] into `pm install -S` over the embedded ADB shell. Blocking (ADB I/O) — call
-     * from a worker thread. `pm install -r -S <size>` reads exactly the APK's bytes from stdin, so the
-     * verified file is installed directly with no intermediate copy. A trailing `&& pm grant …` is run
-     * by the (shell-uid, separate) shell process, which survives this app being replaced.
+     * Streams [apkFile] into a `pm` install session over the embedded ADB shell: create, write, ask the call gate, commit
+     * ([ShellInstallSteps]). Blocking (ADB I/O) — call from a worker thread. The verified file is installed directly with no
+     * intermediate copy. The trailing `pm grant …` is run by the (shell-uid, separate) shell process, which survives this app
+     * being replaced.
      */
     fun installSilentlyViaShell(context: Context, apkFile: File): ShellResult {
         // Review C3: asked FIRST, before the Shizuku answer below. That answer (UNAVAILABLE) sends the caller to
         // the PackageInstaller, which installs with no prompt on Android 12+, so a Shizuku user's update could
         // replace the app in the middle of a call.
         preInstallVerdict(
-            callFree = CallInProgressGate.mayInstall(context),
+            callFree = UpdateCallGate.callFree(context),
             shizukuMode = AppPreferences(context).getPrivilegedMode().needsShizuku,
         )?.let { return it }
         // In Shizuku mode there is no embedded ADB shell to stream through, so do not spend a
@@ -82,7 +96,7 @@ object UpdateInstaller {
         return AdbShell.heavyAdbLock.withLockBlocking("the update install") {
             // Asked again once the lock is ours: a call's daemon bring-up holds this lock, so the check above can be
             // seconds old by now, with the call that took the lock already being recorded (review C3).
-            if (!CallInProgressGate.mayInstall(context)) return@withLockBlocking ShellResult.DEFERRED_CALL_IN_PROGRESS
+            if (!UpdateCallGate.callFree(context)) return@withLockBlocking ShellResult.DEFERRED_CALL_IN_PROGRESS
             installLocked(context, apkFile, size)
         }
     }
@@ -105,63 +119,54 @@ object UpdateInstaller {
             AppLogger.w(TAG, "Silent install unavailable: embedded ADB shell did not connect")
             return ShellResult.UNAVAILABLE
         }
-        // Connecting can take many seconds; a call may have started meanwhile. Last look before the bytes go.
-        if (!CallInProgressGate.mayInstall(context)) return ShellResult.DEFERRED_CALL_IN_PROGRESS
-        // `-r` reinstall, `-S <size>` stream-from-stdin. On install success the SHELL process (which
-        // survives this app being replaced, since it runs under the adb/shell uid) re-grants
-        // WRITE_SECURE_SETTINGS and `am start`s the launcher activity so CallVault reopens on the new
-        // version (showing the "updated" banner). `am start` from the shell bypasses the
-        // background-launch limits an app itself is subject to.
-        val pkg = context.packageName
-        val grant = "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"
-        val command = "pm install -r -S $size && { $grant; am start -n $pkg/$pkg.MainActivity; }"
-
-        // exec: (raw, no PTY) — REQUIRED for streaming the binary APK to stdin; shell: would corrupt
-        // or prematurely close the stream (the "Stream closed mid-send" failure this fixes).
-        val wroteAllBytes = runCatching {
-            AdbShell.openExec(context, command).use { shell ->
-                shell.openOutputStream().use { output ->
-                    apkFile.inputStream().use { it.copyTo(output) }
-                    output.flush()
-                }
-                // All bytes are sent; from here the install is committed. Read pm's verdict — but a
-                // read exception / EOF now means the app is being replaced (success), NOT a failure.
-                return readShellVerdict(shell)
-            }
-        }
-        // Only reached if openShell / openOutputStream / the byte copy threw — a genuine pre-commit
-        // failure (the return inside the block exits the function on the success path).
-        AppLogger.w(TAG, "Silent install failed before bytes were fully sent: ${wroteAllBytes.exceptionOrNull()?.message}")
-        return ShellResult.FAILED
+        // Connecting can take many seconds; a call may have started meanwhile. Look again before the first byte goes (the
+        // steps look once more AFTER the bytes).
+        if (!UpdateCallGate.callFree(context)) return ShellResult.DEFERRED_CALL_IN_PROGRESS
+        val result = ShellInstallSteps.install(
+            exec = AdbExec(context),
+            apk = apkFile,
+            size = size,
+            pkg = context.packageName,
+            callFree = { UpdateCallGate.callFree(context) },
+            log = { CallEndLog.record(context, it) },
+        )
+        if (result == ShellResult.DISPATCHED) AppLogger.i(TAG, "Silent update install dispatched (streamed pm install)")
+        return result
     }
 
-    /** After all bytes are streamed, classify pm's output. EOF/exception ⇒ replaced (DISPATCHED). */
-    private fun readShellVerdict(shell: io.github.muntashirakon.adb.AdbStream): ShellResult {
-        val output = StringBuilder()
-        runCatching {
-            shell.openInputStream().use { input ->
-                val deadline = System.currentTimeMillis() + RESULT_READ_BUDGET_MS
-                val buffer = ByteArray(256)
-                while (System.currentTimeMillis() < deadline) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    if (read > 0) output.append(String(buffer, 0, read))
-                    if (output.contains("Success") || output.contains("Failure")) break
+    /**
+     * The embedded-ADB [ShellInstallSteps.Exec]: `exec:` (raw, no PTY) is REQUIRED for streaming the binary APK to stdin; `shell:`
+     * would corrupt or prematurely close the stream (the "Stream closed mid-send" failure this fixes).
+     */
+    private class AdbExec(private val context: Context) : ShellInstallSteps.Exec {
+        override fun run(command: String, stdin: File?, readBudgetMs: Long): ShellInstallSteps.Reply {
+            val text = StringBuilder()
+            try {
+                AdbShell.openExec(context, command).use { shell ->
+                    if (stdin != null) {
+                        shell.openOutputStream().use { output ->
+                            stdin.inputStream().use { it.copyTo(output) }
+                            output.flush()
+                        }
+                    }
+                    // A read exception / EOF now means the app is being replaced (or the command ended): what was read is the answer.
+                    runCatching {
+                        shell.openInputStream().use { input ->
+                            val deadline = System.currentTimeMillis() + readBudgetMs
+                            val buffer = ByteArray(EXEC_POLL_CHUNK)
+                            while (System.currentTimeMillis() < deadline) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                if (read > 0) text.append(String(buffer, 0, read))
+                                if (text.contains("Success") || text.contains("Failure")) break
+                            }
+                        }
+                    }
                 }
+            } catch (e: Exception) {
+                return ShellInstallSteps.Reply.Dropped
             }
-        }
-        val text = output.toString()
-        return when {
-            text.contains("Failure") -> {
-                AppLogger.e(TAG, "pm install rejected the update: ${text.trim()}")
-                ShellResult.FAILED
-            }
-            // "Success" seen, or the stream ended without a verdict because the app is being
-            // replaced — either way the install is under way; MY_PACKAGE_REPLACED confirms it.
-            else -> {
-                AppLogger.i(TAG, "Silent update install dispatched (streamed pm install)")
-                ShellResult.DISPATCHED
-            }
+            return ShellInstallSteps.Reply.Text(text.toString())
         }
     }
 
@@ -170,17 +175,37 @@ object UpdateInstaller {
      * session — same bytes that were verified). Status is delivered to [UpdateInstallReceiver] via
      * [ACTION_INSTALL_STATUS]; USER_ACTION_NOT_REQUIRED is requested so the install is silent when
      * Android allows it, otherwise the system prompts.
-     * @return true when the session was committed (outcome arrives via the receiver).
+     *
+     * Any exit but [SessionResult.COMMITTED] abandons the session if one was created (W3-G17 2.3), and every older session of
+     * ours is abandoned first: one pending confirm at a time (W3-G17 2.6).
      */
-    fun installViaPackageInstaller(context: Context, apkFile: File): Boolean = runCatching {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            if (Build.VERSION.SDK_INT >= 31) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+    fun installViaPackageInstaller(
+        context: Context,
+        apkFile: File,
+        installer: PackageInstaller = context.packageManager.packageInstaller,
+        log: (SafeLine) -> Unit = { CallEndLog.record(context, it) },
+    ): SessionResult {
+        var sessionId = NO_SESSION
+        return try {
+            abandonOwnSessions(context, context.packageName, installer, log)
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
             }
+            sessionId = installer.createSession(params)
+            val result = commitSession(context, installer, sessionId, apkFile)
+            if (result != SessionResult.COMMITTED) sessionId = NO_SESSION
+            result
+        } catch (e: Exception) {
+            log(SafeLine.of(SystemLines.UPDATE_SESSION_THROWN, Arg.cls(e)))
+            if (sessionId != NO_SESSION) abandon(context, installer, sessionId, AbandonPlace.SESSION_API, log)
+            SessionResult.FAILED
         }
-        val sessionId = installer.createSession(params)
+    }
+
+    private fun commitSession(context: Context, installer: PackageInstaller, sessionId: Int, apkFile: File): SessionResult =
         installer.openSession(sessionId).use { session ->
             session.openWrite("callvault-update", 0, apkFile.length()).use { out ->
                 apkFile.inputStream().use { it.copyTo(out) }
@@ -189,10 +214,9 @@ object UpdateInstaller {
             // Review C3: the last moment the install can still be called off. This path installs with no prompt on
             // Android 12+, so it is gated exactly like the shell install; the abandoned session leaves the
             // "update available" notification for after the call.
-            if (!CallInProgressGate.mayInstall(context)) {
-                AppLogger.i(TAG, "PackageInstaller install called off before commit: a call is in progress")
+            if (!UpdateCallGate.callFree(context)) {
                 session.abandon()
-                return@runCatching false
+                return@use SessionResult.CALLED_OFF_CALL
             }
             val statusIntent = Intent(ACTION_INSTALL_STATUS).setPackage(context.packageName)
             val statusReceiver = PendingIntent.getBroadcast(
@@ -200,11 +224,32 @@ object UpdateInstaller {
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             session.commit(statusReceiver.intentSender)
+            SessionResult.COMMITTED
         }
-        AppLogger.i(TAG, "PackageInstaller session committed")
-        true
-    }.getOrElse { e ->
-        AppLogger.e(TAG, "PackageInstaller session failed: ${e.message}", e)
-        false
+
+    /** Abandons every open session of [pkg] (W3-G17 2.6). Returns how many were abandoned. Never throws. */
+    internal fun abandonOwnSessions(context: Context, pkg: String, installer: PackageInstaller, log: (SafeLine) -> Unit): Int {
+        val mine = runCatching { installer.mySessions.filter { it.appPackageName == pkg } }.getOrDefault(emptyList())
+        var abandoned = 0
+        mine.forEach { info -> if (abandon(context, installer, info.sessionId, AbandonPlace.OLDER_SESSION, log)) abandoned++ }
+        if (abandoned > 0) log(SafeLine.of(SystemLines.UPDATE_SESSIONS_ABANDONED, Arg.count(abandoned)))
+        return abandoned
     }
+
+    /**
+     * One abandon in `runCatching`; a failure is logged, never thrown. The id is recorded BEFORE the abandon: Android answers an
+     * abandoned committed session with a failure status, and [UpdateInstallReceiver] must read it as ours, not as a failed install
+     * (it would wipe a newer attempt's pending tag). An abandon that threw takes the id back out.
+     */
+    internal fun abandon(context: Context, installer: PackageInstaller, sessionId: Int, place: AbandonPlace, log: (SafeLine) -> Unit): Boolean {
+        AbandonedSessions.note(context, sessionId)
+        return runCatching { installer.abandonSession(sessionId) }
+            .onFailure {
+                AbandonedSessions.consume(context, sessionId)
+                log(SafeLine.of(SystemLines.UPDATE_ABANDON_FAILED, Arg.code(place)))
+            }
+            .isSuccess
+    }
+
+    private const val NO_SESSION = -1
 }
