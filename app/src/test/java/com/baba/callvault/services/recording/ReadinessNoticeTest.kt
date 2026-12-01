@@ -320,4 +320,43 @@ class ReadinessNoticeTest {
         assertEquals(ReadinessNotice.NEEDS_WIFI_TO_RESTART, n(adbdStopped = true, armed = false))
         assertEquals(com.baba.callvault.R.string.notif_readiness_needs_wifi_adbd_stopped_text, ReadinessNoticeText.text(ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED))
     }
+
+    // ---- G04-E (#124, design §7.4): "only during calls" idle between calls is ready, not a fault ----
+
+    private fun armed(
+        ready: Boolean = false, wifi: WifiState = WifiState.CONNECTED, pairingLost: Boolean = false, hasGrant: Boolean = true,
+        wdOffByUser: Boolean = false, autoBlocked: Boolean = false, stuck: Boolean = false, usbOn: Boolean = false,
+    ) = ReadinessNotice.of(
+        ready, stuck, if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF, false, wifi, false, hasGrant, wdOffByUser, false, false,
+        pairingLost = pairingLost, autoBlocked = autoBlocked, phonePermissionOff = false, duringCalls = true,
+    )
+
+    @Test
+    fun `the mode idle with a down recorder reads ready for calls, with no relaunch or alert cause`() {
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed())
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed(stuck = true))
+    }
+
+    @Test
+    fun `the mode off Wi-Fi says so instead of needing Wi-Fi`() {
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, armed(wifi = WifiState.NOT_CONNECTED))
+    }
+
+    @Test
+    fun `what makes arming impossible still outranks it`() {
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, armed(autoBlocked = true))
+        assertEquals(ReadinessNotice.PAIRING_LOST, armed(pairingLost = true))
+        assertEquals(ReadinessNotice.NO_DEBUGGING, armed(hasGrant = false))
+        assertEquals(ReadinessNotice.WD_OFF_BY_USER, armed(wdOffByUser = true))
+    }
+
+    @Test
+    fun `a live recorder is plain ready in the mode too`() {
+        assertEquals(ReadinessNotice.READY, armed(ready = true))
+    }
+
+    @Test
+    fun `without the mode nothing changes`() {
+        assertEquals(ReadinessNotice.STARTING, of())
+    }
 }

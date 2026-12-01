@@ -26,6 +26,7 @@ object UnlockReapplyPolicy {
 
     enum class Block(val text: String) {
         NOT_BUILT_IN("not in built-in mode (the switches are not ours there)"),
+        DURING_CALLS("'only during calls' is chosen: Wireless debugging stays off between calls"),
         WISH_OFF("the user wants Wireless debugging off"),
         ASKING("the user is being asked who switched it off"),
         REFUSAL("Android's refusal of Wireless debugging stands on this network"),
@@ -38,6 +39,8 @@ object UnlockReapplyPolicy {
 
     data class Inputs(
         val usesAdb: Boolean,
+        /** G04-E (#124): the mode that keeps Wireless debugging off between calls is active. */
+        val duringCalls: Boolean = false,
         val wish: UserWdWish,
         val refusalStands: Boolean,
         val autoBlocked: Boolean,
@@ -52,6 +55,7 @@ object UnlockReapplyPolicy {
     /** Why the re-apply must not run now, or null when it may (first match wins). G04-E: DURING_CALLS mode must stand down here too. */
     fun blockOf(i: Inputs): Block? = when {
         !i.usesAdb -> Block.NOT_BUILT_IN
+        i.duringCalls -> Block.DURING_CALLS
         i.wish == UserWdWish.WANTS_OFF -> Block.WISH_OFF
         i.wish == UserWdWish.ASKING -> Block.ASKING
         i.refusalStands -> Block.REFUSAL

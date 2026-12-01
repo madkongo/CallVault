@@ -1600,6 +1600,11 @@ object AdbShell {
                 decision(context, "enable", "$verdict|${gate.line}", SafeLine.of(AdbLines.EG_DECISION_NO_WIFI, Arg.line(decisionText)))
                 return false
             }
+            // G04-E: the mode keeps it off between calls; no call, ring or probe asked for this write.
+            WirelessDebuggingEnable.DURING_CALLS_IDLE -> {
+                decision(context, "enable", "$verdict|${gate.line}", SafeLine.of(AdbLines.EG_DECISION_DURING_CALLS_IDLE, Arg.line(decisionText)))
+                return false
+            }
             WirelessDebuggingEnable.WRITE -> Unit
         }
         if (borrowing) {
@@ -1682,6 +1687,7 @@ object AdbShell {
             enforced = enforced,
             userRequested = userRequested,
             borrowingForLoopback = borrowing,
+            duringCallsIdle = DuringCallsWd.idleBlocksEnable(context),
         )
         val inputs = SafeLine.of(
             AdbLines.EG_INPUTS, Arg.flag(alreadyOn), Arg.flag(hasGrant), Arg.code(wifi), Arg.flag(userTurnedOff), Arg.flag(enforced), Arg.flag(userRequested), Arg.flag(borrowing),
@@ -2438,7 +2444,7 @@ object AdbShell {
      * shell, so dropping WD while it is the only transport kills the daemon. Measured on a Galaxy
      * S24 FE as a six-round relaunch loop that never reached "ready to record".
      */
-    fun releaseWirelessDebugging(context: Context, reason: String, ownDaemonStillUp: Boolean = true) {
+    fun releaseWirelessDebugging(context: Context, reason: String, ownDaemonStillUp: Boolean = true, endOfCallInDuringCallsMode: Boolean = false) {
         val cause = AdbWords.cause(reason)
         if (WirelessDebuggingReading.state(context) == WdState.OFF) {
             decision(context, "release", "ALREADY_OFF", SafeLine.of(AdbLines.EG_REL_ALREADY_OFF, cause))
@@ -2446,7 +2452,9 @@ object AdbShell {
         }
 
         // With our own daemon gone (a change to Shizuku mode) nothing of ours rides on adbd's last transport (BabApps #424).
-        val plan = if (ownDaemonStillUp) wirelessDebuggingPlan(context) else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
+        // G04-E (#124, design §7.4): in "only during calls" the recorder is idle and ending it is the point, so after a call the switch may go
+        // off even when it is adbd's only transport. Only that caller says so; every other release keeps the transport rule.
+        val plan = if (ownDaemonStillUp && !endOfCallInDuringCallsMode) wirelessDebuggingPlan(context) else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
         val release = releaseDecision(context, plan)
         // Always on, once per change of decision (BabApps #419); the reason of the caller rides on the line but is not part of the key.
         fun said(why: AdbLines) =

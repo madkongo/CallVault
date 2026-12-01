@@ -143,6 +143,7 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
         val last = ledger.lastChange
         val inputs = UnlockReapplyPolicy.Inputs(
             usesAdb = usesAdb(),
+            duringCalls = com.baba.callvault.integrations.adb.DuringCallsWd.isActive(applicationContext),
             wish = ledger.wish,
             refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation),
             autoBlocked = runCatching { AutoBlocker.isBlocking(applicationContext) }.getOrDefault(true),

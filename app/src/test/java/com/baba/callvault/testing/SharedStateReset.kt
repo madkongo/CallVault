@@ -80,5 +80,7 @@ object SharedStateReset {
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
         // G08-D: the once-per-process line of an unreadable grant observation.
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
+        // G04-E (#124): the ring window, the delayed-work hook, the one worker's flag and the said-line of "only during calls" are process-wide.
+        com.baba.callvault.integrations.adb.DuringCallsWd.forgetForTest()
     }
 }

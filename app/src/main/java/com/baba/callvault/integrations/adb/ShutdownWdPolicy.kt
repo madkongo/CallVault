@@ -77,6 +77,8 @@ object ShutdownWdPolicy {
             WirelessDebuggingEnable.RESPECT_USER -> ShutdownWdDecision.LEAVE_USERS_OFF
             WirelessDebuggingEnable.NO_WIFI -> ShutdownWdDecision.LEAVE_NO_WIFI
             WirelessDebuggingEnable.NO_GRANT -> ShutdownWdDecision.SKIP_NOT_ALLOWED
+            // G04-E: "only during calls" keeps it off between calls, a shutdown included.
+            WirelessDebuggingEnable.DURING_CALLS_IDLE -> ShutdownWdDecision.SKIP_MODE
             // An off nobody has accounted for may be the user's; the read that would say so was hidden.
             WirelessDebuggingEnable.WRITE ->
                 if (userStateProven) ShutdownWdDecision.SWITCH_ON else ShutdownWdDecision.SKIP_USER_STATE_UNPROVEN

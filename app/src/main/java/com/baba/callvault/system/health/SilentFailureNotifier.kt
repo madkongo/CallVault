@@ -163,6 +163,13 @@ object SilentFailureNotifier {
             downLine(context, SafeLine.of(SystemLines.ALERT_SHOWN_OFF, Arg.code(source), cause))
             return false
         }
+        // G04-E (#124, design §7.4): between calls a down recorder is normal in "only during calls", so there is no alert for it.
+        if (notice == com.baba.callvault.services.recording.ReadinessNotice.ARMED_FOR_CALLS ||
+            notice == com.baba.callvault.services.recording.ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI
+        ) {
+            downLine(context, SafeLine.of(SystemLines.ALERT_NOT_NEEDED_DURING_CALLS, Arg.code(source), cause))
+            return false
+        }
         val loc = LocalizedContext.of(context)
         val shown = post(
             context,
@@ -324,13 +331,6 @@ object SilentFailureNotifier {
         )
     }
 
-    /** Wireless debugging is off and nothing of ours can switch it on: the tap opens the row the user has to flip. */
-    fun askToSwitchWirelessDebuggingOn(context: Context, kind: com.baba.callvault.integrations.adb.WdAsk): Boolean {
-        val l = LocalizedContext.of(context)
-        val (title, text) = when (kind) {
-            com.baba.callvault.integrations.adb.WdAsk.SWITCH_ON -> R.string.notif_wd_needed_title to R.string.notif_wd_needed_text
-            com.baba.callvault.integrations.adb.WdAsk.CHECK -> R.string.notif_wd_check_title to R.string.notif_wd_check_text
-            com.baba.callvault.integrations.adb.WdAsk.CYCLE -> R.string.notif_wd_cycle_title to R.string.notif_wd_cycle_text
     /**
      * "Only during calls" could not arm for this call (BabApps #124, design W1-G04 §7.3): no Wi-Fi, or a network that never allowed Wireless
      * debugging. [needsNetworkAllowed] asks the user to tap "Always allow"; otherwise it says the mode needs Wi-Fi. Quiet when repeated.
@@ -362,6 +362,13 @@ object SilentFailureNotifier {
         )
     }
 
+    /** Wireless debugging is off and nothing of ours can switch it on: the tap opens the row the user has to flip. */
+    fun askToSwitchWirelessDebuggingOn(context: Context, kind: com.baba.callvault.integrations.adb.WdAsk): Boolean {
+        val l = LocalizedContext.of(context)
+        val (title, text) = when (kind) {
+            com.baba.callvault.integrations.adb.WdAsk.SWITCH_ON -> R.string.notif_wd_needed_title to R.string.notif_wd_needed_text
+            com.baba.callvault.integrations.adb.WdAsk.CHECK -> R.string.notif_wd_check_title to R.string.notif_wd_check_text
+            com.baba.callvault.integrations.adb.WdAsk.CYCLE -> R.string.notif_wd_cycle_title to R.string.notif_wd_cycle_text
         }
         return post(
             context,

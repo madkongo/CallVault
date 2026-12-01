@@ -276,6 +276,8 @@ class CallSessionManager private constructor(context: Context) {
     @Synchronized
     fun handleNewOutgoingCall(number: String?) {
         dialled = PhoneNumberManager.sanitizeOemNumber(number)?.let { it to SystemClock.elapsedRealtime() }
+        // G04-E (#124): a dial opens the window in which "only during calls" may switch Wireless debugging on for this call.
+        com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
     }
 
     /** The dialled number, if it came recently enough to belong to the call going off-hook now. */
@@ -333,6 +335,8 @@ class CallSessionManager private constructor(context: Context) {
                 CallEndLog.decision(appContext, SafeLine.of(SessionLines.OUTCOME_UNANSWERED_ENDED))
             }
             session.callAt = 0L
+            // G04-E (#124): "only during calls" asks for its release check once the quiet time has passed. Memory and a handler post, no I/O.
+            com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
             // Any call's end — even one this process never saw start, because the phone killed and restarted
             // CallVault mid-call — is when a recording that call left behind can be saved (backlog #4).
             CutOffRescueWorker.schedule(appContext)
@@ -384,6 +388,8 @@ class CallSessionManager private constructor(context: Context) {
         // second call's broadcasts come while it is set, and keep the first call's).
         if (session.callAt == 0L) session.callAt = System.currentTimeMillis()
 
+        // G04-E (#124): a ring or an off-hook opens the window in which "only during calls" may switch Wireless debugging on, before the ping below.
+        com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
         // #411 (design W1-G04 §2.4): a ring asks "can our recorder be reached now?" at once, and a dead one is relaunched now, not at the next tick.
         // No I/O here: the keep-alive's handler starts its own bounded check. Without a live keep-alive there is nothing to ask; it is said.
         if (receivedCallState == TelephonyManager.CALL_STATE_RINGING && !com.baba.callvault.integrations.adb.RecorderRingPing.onRinging()) {

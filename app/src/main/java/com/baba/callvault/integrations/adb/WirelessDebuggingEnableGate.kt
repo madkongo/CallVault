@@ -30,6 +30,12 @@ enum class WirelessDebuggingEnable {
      */
     NO_WIFI,
 
+    /**
+     * BabApps #124 (G04-E): "Wireless debugging only during calls" is chosen and no call, ring or trust probe asks for the switch. Between
+     * calls it stays off, whoever else would switch it on (the revival, the join recovery, the unlock re-apply, the shutdown hook).
+     */
+    DURING_CALLS_IDLE,
+
     /** Make the write. */
     WRITE,
 }
@@ -59,11 +65,14 @@ object WirelessDebuggingEnableGate {
         enforced: Boolean = false,
         userRequested: Boolean = false,
         borrowingForLoopback: Boolean = false,
+        duringCallsIdle: Boolean = false,
     ): WirelessDebuggingEnable = when {
         alreadyOn -> WirelessDebuggingEnable.ALREADY_ON
         !hasGrant -> WirelessDebuggingEnable.NO_GRANT
         userTurnedOff && !enforced && !userRequested && !borrowingForLoopback ->
             WirelessDebuggingEnable.RESPECT_USER
+        // After the user's own off (which keeps its own verdict) and before Wi-Fi: a button the user pressed is never held back by the mode.
+        duringCallsIdle && !userRequested -> WirelessDebuggingEnable.DURING_CALLS_IDLE
         // Only a positive "not connected" blocks. Unknown carries on, because blocking a write that
         // would have worked is exactly the kind of dead end this exists to remove.
         wifi == WifiState.NOT_CONNECTED -> WirelessDebuggingEnable.NO_WIFI
