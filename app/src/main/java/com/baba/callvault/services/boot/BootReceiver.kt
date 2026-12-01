@@ -77,9 +77,14 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 BootUnlockGap.run(context)
             } finally {
-                runCatching { pending?.finish() }
+                finishQuietly(pending)
             }
         }
+    }
+
+    /** A plain function, so the coroutine above carries no catch of its own; a result already finished is no failure. */
+    private fun finishQuietly(pending: PendingResult?) {
+        runCatching { pending?.finish() }
     }
 
     private fun startOrLog(context: Context, what: String, failed: SetupLines, start: () -> Unit) {

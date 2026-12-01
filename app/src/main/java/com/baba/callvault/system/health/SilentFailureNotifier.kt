@@ -167,7 +167,7 @@ object SilentFailureNotifier {
         if (notice == com.baba.callvault.services.recording.ReadinessNotice.ARMED_FOR_CALLS ||
             notice == com.baba.callvault.services.recording.ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI
         ) {
-            downLine(context, SafeLine.of(SystemLines.ALERT_NOT_NEEDED_DURING_CALLS, Arg.code(source), cause))
+            downLine(context, SafeLine.of(SystemLines.ALERT_NOT_NEEDED_DURING_CALLS))
             return false
         }
         val loc = LocalizedContext.of(context)

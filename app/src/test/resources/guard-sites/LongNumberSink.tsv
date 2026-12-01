@@ -763,7 +763,6 @@ SETUP.LA_LOCK_HELD#0	pre-existing: a position that can hold a long number; the b
 SETUP.LA_OUT_CAUSE#0	pre-existing: a position that can hold a long number; the batch that owns the SETUP lines gives it a keyed position or a capped kind
 SETUP.LA_OUT_EXCEPTION#0	pre-existing: a position that can hold a long number; the batch that owns the SETUP lines gives it a keyed position or a capped kind
 SETUP.RB_RUNNING_FROM#0	pre-existing: a position that can hold a long number; the batch that owns the SETUP lines gives it a keyed position or a capped kind
-SYSTEM.ALERT_NOT_NEEDED_DURING_CALLS#1	an enum code (Arg.code of the readiness notice): it cannot hold a number
 SYSTEM.ALERT_SHOWN#1	pre-existing: a position that can hold a long number; the batch that owns the SYSTEM lines gives it a keyed position or a capped kind
 SYSTEM.ALERT_SHOWN_OFF#1	pre-existing: a position that can hold a long number; the batch that owns the SYSTEM lines gives it a keyed position or a capped kind
 SYSTEM.BATT_APPLIED#2	pre-existing: a position that can hold a long number; the batch that owns the SYSTEM lines gives it a keyed position or a capped kind

@@ -56,7 +56,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     ALERT_SHOWN_OFF("recorder-down alert SHOWN source={} cause={} posted=false (recording switched off)"),
     ALERT_SHOWN("recorder-down alert SHOWN source={} cause={} posted={}"),
     ALERT_CLEARED("recorder-down alert CLEARED source={} reason=the recorder connected while it was posted"),
-    ALERT_NOT_NEEDED_DURING_CALLS("recorder-down alert not posted source={} cause={}: 'only during calls' keeps the recorder down between calls"),
+    ALERT_NOT_NEEDED_DURING_CALLS("recorder-down alert not posted: 'only during calls' keeps the recorder down between calls"),
     WORD_UNREADABLE("UNREADABLE"),
     STOP_NOTICE_KIND("stop notice: stop reason {}"),
     STOP_NOTICE_UNRECOGNISED("stop notice: unrecognised stop reason key={} length={}"),
