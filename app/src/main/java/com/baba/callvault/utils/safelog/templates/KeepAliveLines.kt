@@ -271,6 +271,9 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     JT_READ_UNKNOWN("could not be read back"),
     IO_STEP_FAILED("keep-alive worker step failed: {}"),
     WORD_NULL("null"),
+    DS_STREAK("recorder death streak: {} recorders in a row lived under {} ms (lifetimes {} ms); last Wireless debugging release decision: {}; USB default: {}; screen change within 2 s of the last death: {}"),
+    DS_NO_DECISION("none since this process started"),
+    NB_STREAK("Shizuku bind streak: {} binds in a row found Shizuku ready but got no recorder binder within {} ms"),
     SK_ARMED_FOR_CALLS("'only during calls' is chosen: the recorder is started by a call, not between calls"),
     ;
     override val area get() = "KEEP_ALIVE"

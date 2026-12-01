@@ -118,6 +118,9 @@ object RecorderConnection {
         hostPidRef.set(hostPid?.let { HostPid(service.asBinder(), it) })
         _connected.value = true
         SpareMemory.shared.reset()
+        // G06-D: a recorder is up, so this recorder's lifetime starts and a Shizuku no-binder streak is over (a hand-over counts too).
+        com.baba.callvault.services.recording.DeathStreakLine.shared.onRecorderUp(service.asBinder(), android.os.SystemClock.elapsedRealtime())
+        com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBinderArrived()
         SetupLog.i(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.RC_RECEIVED_BINDER))
         // Setup has demonstrably worked, so the always-on setup journal has nothing left to learn and
         // stops here for good. A healthy phone therefore pays for it exactly once.

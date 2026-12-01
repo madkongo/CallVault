@@ -382,7 +382,14 @@ object RecorderBackend {
         // over from a previous mode. Shizuku's own removal cannot reach a service started by an
         // older app version (its args no longer match), so this is the only thing that can.
         selfCheckAfterNoBinder(context, launch, launched)
-        if (launched) clearStaleRecorders(context, caller, withProcessList = launch.launchedThisRun)
+        // G06-D (#366, W3-G06 §5.1): inside a death streak the `ps` dump is taken once, at the first relaunch; outside one, as before.
+        if (launched) {
+            val streak = com.baba.callvault.services.recording.DeathStreakLine.shared
+            val now = SystemClock.elapsedRealtime()
+            val dump = launch.launchedThisRun && streak.psDumpDue(now)
+            clearStaleRecorders(context, caller, withProcessList = dump)
+            if (dump) streak.noteDumpTaken(now)
+        }
         return LaunchResult(launched, launch)
     }
 
@@ -946,6 +953,8 @@ object RecorderBackend {
         lastShizukuBind = bind
         threadShizukuBind.set(bind)
         ShizukuRecorderHealth.onBindOutcome(bind)
+        // G06-D (#367): the streak of READY binds that delivered no binder; one always-on line at the third, the fact behind G07's alert.
+        com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(bind, bindWaitMs)?.let { runCatching { timeline(context, it) } }
         if (bind == ShizukuBind.ReadyBound) RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
         return bind
     }

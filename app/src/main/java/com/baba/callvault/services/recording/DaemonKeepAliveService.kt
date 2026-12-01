@@ -720,6 +720,9 @@ class DaemonKeepAliveService : Service() {
     private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
             if (!usesAdb()) return
+            if (intent.action == android.content.Intent.ACTION_SCREEN_ON || intent.action == android.content.Intent.ACTION_SCREEN_OFF) {
+                lastScreenChangeAtMs = SystemClock.elapsedRealtime()
+            }
             if (intent.action == ACTION_USB_STATE) {
                 // Plugging or unplugging, or a USB mode change, is when adbd gets stopped (init.usb.configfs.rc); look at once (audit #4).
                 requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.USB_STATE_CHANGED)
@@ -1561,6 +1564,26 @@ class DaemonKeepAliveService : Service() {
         if (!posted) com.baba.callvault.server.RetireRebind.reportNotStarted(com.baba.callvault.server.RebindStart.SERVICE_DESTROYED)
     }
 
+    /** The elapsed-realtime moment of the last screen on/off broadcast, for the death-streak line's "screen changed within 2 s" fact. */
+    @Volatile private var lastScreenChangeAtMs: Long = Long.MIN_VALUE / 2
+
+    /** Tells [DeathStreakLine] about a death; its one line per streak goes to the always-on timeline. Never throws into the death hook. */
+    private fun noteDeathForStreak(diedAtMs: Long) {
+        runCatching {
+            DeathStreakLine.shared.onDeath(diedAtMs) {
+                DeathStreakLine.Facts(
+                    releaseDecision = AdbShell.lastReleaseDecisionLine,
+                    usbDefault = UsbDefaultConfig.cached(applicationContext),
+                    screen = when {
+                        !usesAdb() -> DeathStreakLine.ScreenFact.NOT_TRACKED // this receiver watches the screen only in the built-in mode
+                        diedAtMs - lastScreenChangeAtMs in 0..DeathStreakLine.SCREEN_WITHIN_MS -> DeathStreakLine.ScreenFact.CHANGED
+                        else -> DeathStreakLine.ScreenFact.STEADY
+                    },
+                )
+            }?.let { TransportTimeline.event(applicationContext, it) }
+        }.onFailure { AppLogger.w(TAG, "keep-alive: could not write the death-streak line: ${it.javaClass.simpleName}") }
+    }
+
     private fun onDaemonDiedImmediate() {
         // Read now, on the death's own thread: the binder this death is about, before anything else is dropped (G05-D §16.1).
         val droppedBinder = RecorderConnection.lastDroppedBinder
@@ -1579,6 +1602,9 @@ class DaemonKeepAliveService : Service() {
             }
             lastReady = false
             updateNotification(false)
+            // G06-D (#366): a streak of short-lived recorders is named once (the relaunch below is unchanged and never paced). The probe's own
+            // retire is ours, not a death the phone caused.
+            if (action != com.baba.callvault.server.DeathAction.OWN_RETIRE_REBINDS) noteDeathForStreak(diedAtMs)
             // A death with adbd stopped behind it: look now and again shortly, so the revival does not wait for ticks (audit #4).
             requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.RECORDER_DIED)
             downStreak = DOWN_STREAK_THRESHOLD // death confirmed — no debounce needed
