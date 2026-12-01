@@ -175,4 +175,80 @@ class RecorderStartupLogTest {
         assertFalse(line.contains("vendor"))
         assertNull(null)
     }
+
+    // ---- G06-D r1 ----
+
+    @Test
+    fun `a failure while the recorder starts is written, one after it started is not told as a start-up failure`() {
+        val f = tmp.newFile("phase")
+        val boom = IllegalStateException("x")
+        assertEquals(RecorderStartupLog.Write.WRITTEN, RecorderStartupLog.recordFailure(Stage.MAIN, boom, 1, 2, f))
+        val before = f.readText()
+        RecorderStartupLog.markStarted()
+        RecorderStartupLog.recordFailure(Stage.DELIVERY, boom, 1, 2, f)
+        RecorderStartupLog.recordFailure(Stage.UNCAUGHT, boom, 1, 2, f)
+        assertEquals("nothing is added once the recorder started", before, f.readText())
+    }
+
+    @Test
+    fun `the uncaught handler records while starting, stays silent after, and always runs the previous handler`() {
+        val f = tmp.newFile("handler")
+        val saved = Thread.getDefaultUncaughtExceptionHandler()
+        val seen = java.util.concurrent.atomic.AtomicInteger(0)
+        try {
+            Thread.setDefaultUncaughtExceptionHandler { _, _ -> seen.incrementAndGet() }
+            RecorderStartupLog.install(1, 2, f)
+            val handler = Thread.getDefaultUncaughtExceptionHandler()!!
+            handler.uncaughtException(Thread.currentThread(), IllegalStateException("a"))
+            val lines = f.readLines().filter { it.isNotEmpty() }
+            assertEquals(1, lines.size)
+            assertTrue(lines[0], lines[0].contains(";uncaught;"))
+            RecorderStartupLog.markStarted()
+            handler.uncaughtException(Thread.currentThread(), IllegalStateException("b"))
+            assertEquals("after start nothing is written", 1, f.readLines().count { it.isNotEmpty() })
+            assertEquals("the previous handler ran both times", 2, seen.get())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(saved)
+        }
+    }
+
+    @Test
+    fun `the watermark skips what was said, finds a line by epoch and pid, and says all when the ring rotated past it`() {
+        val a = lineFor(1, 10); val b = lineFor(2, 11); val c = lineFor(3, 12)
+        val text = "$a\n$b\n$c\n"
+        assertTrue("mark at the newest: nothing", decide(text, Mark(3, 12)).first.lines.isEmpty())
+        val mid = decide(text, Mark(2, 11)).first
+        assertEquals(1, mid.lines.size)
+        assertTrue(mid.lines[0].render().endsWith("older=0"))
+        assertEquals(Mark(3, 12), mid.mark)
+        val rotated = decide(text, Mark(99, 1)).first
+        assertTrue("an unknown mark says the newest and counts the older", rotated.lines[0].render().endsWith("older=2"))
+        assertTrue("same epoch, other pid is not the mark", decide(text, Mark(2, 99)).first.lines[0].render().endsWith("older=2"))
+    }
+
+    @Test
+    fun `a full ring drops the oldest whole lines first and keeps the newest`() {
+        val f = tmp.newFile("bound")
+        val pad = "y".repeat(3_000)
+        for (n in 1..9) RecorderStartupLog.append(f, "v1;$n;boot;1;main;c;frames=1;ours=;first=$pad") { }
+        val text = f.readText()
+        assertTrue(text.length <= RecorderStartupLog.MAX_BYTES)
+        assertTrue(text.endsWith("\n"))
+        val lines = text.lines().filter { it.isNotEmpty() }
+        assertTrue("whole lines only", lines.all { it.startsWith("v1;") && it.endsWith(pad) })
+        val epochs = lines.map { it.split(';')[1].toInt() }
+        assertEquals("the newest line is kept", 9, epochs.last())
+        assertEquals("what is kept is the newest run of lines, in order", (epochs.first()..9).toList(), epochs)
+        assertTrue("the oldest were dropped", epochs.first() > 1)
+    }
+
+    @Test
+    fun `a new line longer than the whole ring is still kept whole`() {
+        val f = tmp.newFile("long")
+        val long = "v1;9;boot;1;main;c;frames=1;ours=;first=" + "y".repeat(5_000)
+        repeat(6) { RecorderStartupLog.append(f, long) { } }
+        val text = f.readText()
+        assertTrue(text.length <= RecorderStartupLog.MAX_BYTES)
+        assertTrue("whole lines only", text.lines().filter { it.isNotEmpty() }.all { it == long })
+    }
 }

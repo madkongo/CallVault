@@ -1,0 +1,206 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import android.app.Application
+import android.os.IBinder
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.PrivilegedMode
+import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.services.recording.DeathStreakLine
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.runs
+import io.mockk.unmockkAll
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * G06-D r1 (#277, #366): the diagnosis after a standalone run, driven through the real [RecorderBackend.ensureRunning]. The call/non-call
+ * decision is made on the caller's thread and carried by the run's [LaunchContext]; the work runs after the single-flight slot is released.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RecorderBackendDiagnosisWiringTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val pool = Executors.newCachedThreadPool()
+
+    private fun recorder(dump: String? = null, configure: IRecorderService.() -> Unit = {}): IRecorderService {
+        val binder: IBinder = mockk(relaxed = true) { every { isBinderAlive } returns true }
+        return mockk(relaxed = true) {
+            every { asBinder() } returns binder
+            if (dump != null) every { diagnosticDump(RecorderStartupLog.DUMP_KEY, null) } returns dump
+            configure()
+        }
+    }
+
+    /** The launcher's answer: [launchedThisRun], and a binder from [service] when given. */
+    private fun launcher(launched: Boolean, service: IRecorderService? = null, stopped: Boolean = false, spared: Boolean = false) {
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
+            val ctx = secondArg<LaunchContext>()
+            ctx.launchedThisRun = launched
+            ctx.stoppedByCall = stopped
+            ctx.sparedDaemon = spared
+            if (service != null) RecorderConnection.onBinderReceived(service)
+            service != null
+        }
+    }
+
+    private fun asNonCall(): Boolean = pool.submit<Boolean> { RecorderBackend.ensureRunning(app) }.get(10, TimeUnit.SECONDS)
+
+    private fun asCall(): Boolean =
+        pool.submit<Boolean> { BringUpDeadline.withStop({ false }) { RecorderBackend.ensureRunning(app) } }.get(10, TimeUnit.SECONDS)
+
+    private fun timeline(): String = UsbDebuggingEvents.readForReport(app).orEmpty()
+
+    private val goodRecord get() = RecorderStartupLog.format(
+        RecorderStartupLog.Record(1L, "b", 10, RecorderStartupLog.Stage.MAIN, "java.lang.IllegalStateException", 9, listOf("server.RecorderServer.main"), "android.os.Looper.x"),
+    )
+
+    @Before
+    fun setUp() {
+        BoundedCall.forgetForTest()
+        LaunchSelfCheck.forgetForTest()
+        RecorderStartupTrace.forgetForTest()
+        DeathStreakLine.shared.reset()
+        RecorderConnection.forceClear(TestDropReason.R)
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
+        mockkObject(AdbShell)
+        every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
+        every { AdbShell.hasLiveConnection(any()) } returns false
+        mockkObject(RecorderServerLauncher)
+    }
+
+    @After
+    fun tearDown() {
+        pool.shutdownNow()
+        RecorderConnection.forceClear(TestDropReason.R)
+        unmockkAll()
+        BoundedCall.forgetForTest()
+        LaunchSelfCheck.forgetForTest()
+        RecorderStartupTrace.forgetForTest()
+        DeathStreakLine.shared.reset()
+    }
+
+    @Test
+    fun `a non-call launch that got no binder says one self-check line`() {
+        launcher(launched = true)
+        assertFalse(asNonCall())
+        assertEquals(timeline(), 1, "launch self-check:".toRegex().findAll(timeline()).count())
+    }
+
+    @Test
+    fun `the self-check runs once per process, not at every failed launch`() {
+        launcher(launched = true)
+        asNonCall(); asNonCall()
+        assertEquals(timeline(), 1, "launch self-check:".toRegex().findAll(timeline()).count())
+    }
+
+    @Test
+    fun `a run the user moved to another mode meanwhile is not self-checked or read`() {
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
+            secondArg<LaunchContext>().launchedThisRun = true
+            AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+            false
+        }
+        asNonCall()
+        assertFalse(timeline(), timeline().contains("launch self-check:"))
+    }
+
+    @Test
+    fun `a call's bring-up never runs the self-check`() {
+        launcher(launched = true)
+        assertFalse(asCall())
+        assertFalse(timeline(), timeline().contains("launch self-check:"))
+    }
+
+    @Test
+    fun `a run the call stopped, a spared daemon, or a launch that never happened is not self-checked`() {
+        launcher(launched = true, stopped = true); asNonCall()
+        launcher(launched = true, spared = true); asNonCall()
+        launcher(launched = false); asNonCall()
+        assertFalse(timeline(), timeline().contains("launch self-check:"))
+    }
+
+    @Test
+    fun `a fresh binder from a non-call run reads the start-up ring once`() {
+        launcher(launched = true, service = recorder(dump = goodRecord))
+        assertTrue(asNonCall())
+        assertTrue(timeline(), timeline().contains("recorder start-up failure earlier"))
+    }
+
+    @Test
+    fun `a call's bring-up does not read the start-up ring`() {
+        launcher(launched = true, service = recorder(dump = goodRecord))
+        assertTrue(asCall())
+        assertFalse(timeline(), timeline().contains("recorder start-up failure earlier"))
+    }
+
+    @Test
+    fun `a call that joins a non-call run does not wait for the run's self-check`() {
+        val inLaunch = CountDownLatch(1)
+        val letLaunchEnd = CountDownLatch(1)
+        val releaseCheck = CountDownLatch(1)
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
+            secondArg<LaunchContext>().launchedThisRun = true
+            inLaunch.countDown()
+            letLaunchEnd.await(10, TimeUnit.SECONDS)
+            false
+        }
+        // The self-check blocks here until the test lets it go; a joiner that had to wait for it would never come back.
+        every { AdbShell.hasLiveConnection(any()) } answers { releaseCheck.await(10, TimeUnit.SECONDS); false }
+        val leader = pool.submit<Boolean> { RecorderBackend.ensureRunning(app) }
+        assertTrue(inLaunch.await(10, TimeUnit.SECONDS))
+        val joiner = pool.submit<Boolean> { BringUpDeadline.withStop({ false }) { RecorderBackend.ensureRunning(app) } }
+        while (!RecorderBackend.standaloneRunInFlight) Thread.sleep(5)
+        Thread.sleep(300) // the joiner has joined the run in flight
+        letLaunchEnd.countDown()
+        try {
+            assertFalse("the joiner must return while the self-check is still running", joiner.get(8, TimeUnit.SECONDS))
+        } finally {
+            releaseCheck.countDown()
+        }
+        leader.get(10, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun `inside a death streak the process list is taken once, outside one at every relaunch`() {
+        val dumps = AtomicInteger(0)
+        val svc = recorder { every { diagnosticDump("processes_times", null) } answers { dumps.incrementAndGet(); "" } }
+        launcher(launched = true, service = svc)
+        asNonCall(); asNonCall()
+        assertEquals("outside a streak every relaunch takes it", 2, dumps.get())
+        dumps.set(0)
+        val now = android.os.SystemClock.elapsedRealtime()
+        repeat(DeathStreakLine.STREAK_DEATHS) { i ->
+            DeathStreakLine.shared.onRecorderUp(Any(), now - 1_000L * (10 - i))
+            DeathStreakLine.shared.onDeath(now - 1_000L * (9 - i)) { DeathStreakLine.Facts(null, com.baba.callvault.integrations.adb.UsbDefaultMode.CHARGING, DeathStreakLine.ScreenFact.STEADY) }
+        }
+        launcher(launched = true, service = svc)
+        asNonCall(); asNonCall()
+        assertEquals("inside a streak once", 1, dumps.get())
+    }
+}
