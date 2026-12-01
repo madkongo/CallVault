@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Chỉ trong lúc gọi (chỉ Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Gỡ lỗi không dây tắt giữa các cuộc gọi. CallVault bật nó khi cuộc gọi bắt đầu và tắt sau đó. Cuộc gọi chỉ được ghi trên các mạng Wi-Fi bạn đã cho phép, và vài giây đầu của cuộc gọi điện thoại có thể bị bỏ lỡ.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Cuộc gọi qua ứng dụng (WhatsApp, Telegram và các ứng dụng khác) có thể không được ghi trong chế độ này.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Chỉ gỡ lỗi không dây trong lúc gọi?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Dùng</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Ghi âm ngoài Wi-Fi sẽ bị tắt, vì nó cần dịch vụ gỡ lỗi luôn chạy.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Gỡ lỗi USB đang bật, nên dịch vụ gỡ lỗi vẫn chạy.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Phiên bản Android này không cho ứng dụng bật hoặc tắt gỡ lỗi không dây.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Sẵn sàng: ghi âm cuộc gọi qua Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Đang chờ Wi-Fi: cuộc gọi chỉ được ghi qua Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Cuộc gọi chưa được ghi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Chưa ghi: chế độ \"chỉ trong lúc gọi\" cần Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Cho phép Wi-Fi này để gỡ lỗi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Cuộc gọi này chưa được ghi. CallVault không thể ghi trên mạng này cho đến khi bạn chạm \"Luôn cho phép\" lúc Android hỏi về gỡ lỗi không dây.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault chưa thể ghi âm</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault không thể ghi âm cuộc gọi cho đến khi bạn mở khóa điện thoại này.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Cuộc gọi chưa được ghi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Các cuộc gọi giữa lúc khởi động lại và lần mở khóa đầu tiên của bạn chưa được ghi: %1$d. Android không cho CallVault khởi động trước khi điện thoại được mở khóa.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Muốn tắt gỡ lỗi giữa các cuộc gọi? Hãy chọn sau trong Cài đặt ▸ Kết nối.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Không dùng được khi gỡ lỗi không dây chỉ bật trong lúc gọi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Đang kiểm tra Wi-Fi này để ghi cuộc gọi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Cho phép Wi-Fi này: chạm \"Luôn cho phép\" khi Android hỏi về gỡ lỗi không dây</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Nếu khoảng một tuần bạn không gọi cuộc nào, Android có thể quên việc ghép nối của CallVault. Khi đó cuộc gọi tiếp theo sẽ không được ghi cho đến khi bạn ghép nối lại.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Không thể kiểm tra Wi-Fi này nên cuộc gọi ở đây có thể không được ghi</string>
+</resources>

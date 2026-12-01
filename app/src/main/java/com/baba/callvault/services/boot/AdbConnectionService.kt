@@ -73,8 +73,9 @@ class AdbConnectionService : Service() {
             // ensureServerRunning (transiently) enables Wireless debugging, launches the daemon, waits
             // for its binder, then turns WD back OFF — it internally ensures the ADB connection, so no
             // separate ensureConnected is needed.
-            val started = runCatching { RecorderBackend.ensureRunning(applicationContext) }
-                .getOrDefault(false)
+            // G04-E (#124): "only during calls" starts the recorder with a call, never at boot (its enable would be refused by the mode's gate anyway).
+            val started = !com.baba.callvault.integrations.adb.DuringCallsWd.isActive(applicationContext) &&
+                runCatching { RecorderBackend.ensureRunning(applicationContext) }.getOrDefault(false)
             SetupLog.i(SetupTag.ADB_CONNECTION_SERVICE, SafeLine.of(SetupLines.BOOT_SVC_CONNECTED, Arg.flag(started)))
 
             // The one place this failure is genuinely invisible. Off Wi-Fi after a reboot the ADB

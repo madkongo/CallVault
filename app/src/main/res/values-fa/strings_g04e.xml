@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">فقط در حین تماس‌ها (فقط Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">اشکال‌زدایی بی‌سیم بین تماس‌ها خاموش است. CallVault آن را هنگام شروع تماس روشن و پس از آن خاموش می‌کند. تماس‌ها فقط در شبکه‌های Wi-Fi که اجازه داده‌اید ضبط می‌شوند و ثانیه‌های اول یک تماس تلفنی ممکن است از دست برود.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">تماس‌های برنامه‌ها (WhatsApp، Telegram و غیره) ممکن است در این حالت ضبط نشوند.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">اشکال‌زدایی بی‌سیم فقط در حین تماس‌ها؟</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">استفاده</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">ضبط بدون Wi-Fi خاموش می‌شود، زیرا به روشن ماندن سرویس اشکال‌زدایی نیاز دارد.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">اشکال‌زدایی USB روشن است، پس سرویس اشکال‌زدایی به هر حال روشن می‌ماند.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">این نسخهٔ Android به برنامه‌ها اجازهٔ تغییر اشکال‌زدایی بی‌سیم را نمی‌دهد.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">آماده: تماس‌ها را در Wi-Fi ضبط می‌کند</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">در انتظار Wi-Fi: تماس‌ها فقط در Wi-Fi ضبط می‌شوند</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">تماس ضبط نشد</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">ضبط نشد: حالت «فقط در حین تماس‌ها» به Wi-Fi نیاز دارد.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">اجازه دادن به این Wi-Fi برای اشکال‌زدایی</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">این تماس ضبط نشد. CallVault تا وقتی که هنگام پرسش Android دربارهٔ اشکال‌زدایی بی‌سیم «همیشه مجاز» را لمس نکنید، در این شبکه ضبط نمی‌کند.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault هنوز نمی‌تواند ضبط کند</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault تا وقتی قفل این تلفن را باز نکنید نمی‌تواند تماس‌ها را ضبط کند.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">تماس‌ها ضبط نشدند</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">تماس‌های بین راه‌اندازی مجدد و اولین بازکردن قفل شما ضبط نشدند: %1$d. Android اجازه نمی‌دهد CallVault پیش از بازشدن قفل تلفن شروع شود.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">می‌خواهید اشکال‌زدایی بین تماس‌ها خاموش باشد؟ بعداً آن را در تنظیمات ▸ اتصال انتخاب کنید.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">تا وقتی اشکال‌زدایی بی‌سیم فقط در حین تماس‌ها روشن است، در دسترس نیست.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">در حال بررسی این Wi-Fi برای ضبط تماس</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">این Wi-Fi را مجاز کنید: وقتی Android دربارهٔ اشکال‌زدایی بی‌سیم می‌پرسد «همیشه مجاز» را لمس کنید</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">اگر حدود یک هفته تماسی نداشته باشید، ممکن است Android جفت‌سازی CallVault را فراموش کند. در این صورت تماس بعدی تا جفت‌سازی دوباره ضبط نمی‌شود.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">این Wi-Fi قابل بررسی نیست، بنابراین ممکن است تماس‌ها در اینجا ضبط نشوند</string>
+</resources>

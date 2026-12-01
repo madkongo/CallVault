@@ -65,6 +65,9 @@ class VoipRingListenerService : NotificationListenerService() {
             VoipRingMemory.onPosted(sbn.packageName, sbn.key, incoming, ongoing, groupSummary, SystemClock.elapsedRealtime(), callLike)
             val after = VoipRingMemory.verdict(sbn.packageName, SystemClock.elapsedRealtime())
             if (incoming && before != VoipRingMemory.Verdict.UNRESOLVED_RING) {
+                // G04-E (#124, design §7.2): an app call's ring notification arms "only during calls" like a carrier ring (no effect in any other mode).
+                com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
+                com.baba.callvault.integrations.adb.RecorderRingPing.onCallSignal(applicationContext, ringing = false)
                 AppLogger.i(TAG, "Incoming call notification seen from ${sbn.packageName}: ${facts.describe()}")
             } else if (after == VoipRingMemory.Verdict.ANSWERED_RING && before != after) {
                 AppLogger.i(TAG, "Ringing call from ${sbn.packageName} was answered (ongoing notification posted)")

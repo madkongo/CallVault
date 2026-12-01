@@ -251,6 +251,8 @@ class VoipCallDetector(private val context: Context) {
             endEpisode()
             callActive = false
             VoipArmState.onCallOver()
+            com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
+            com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
             suspendedForCarrier = false
             handler.removeCallbacks(suspendTimeout)
             AppLogger.i(TAG, "VoIP call ended")
@@ -536,6 +538,8 @@ class VoipCallDetector(private val context: Context) {
         endEpisode()
         callActive = false
         VoipArmState.onCallOver()
+        com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
+        com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
         // Off the main thread (the stop can take seconds); the phone call's start waits for it, bounded (C1).
@@ -682,6 +686,9 @@ class VoipCallDetector(private val context: Context) {
             callActive = true
             endSeen.clear()   // the stamp belongs to one call: nothing a previous call left over
             callDetectedAt = android.os.SystemClock.elapsedRealtime()
+            // G04-E (#124, design §7.2): an app call's first sign arms "only during calls" like a ring does (no effect in any other mode).
+            com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal()
+            com.baba.callvault.integrations.adb.RecorderRingPing.onCallSignal(context, ringing = false)
             // Its beginning, if this detector saw it begin (a non-call mode before it). A call already up when the
             // detector registered is one CallVault was restarted into (Q25): the killed process's value stays (C2).
             // A normal-mode call (item 108) has no mode edge to prove a beginning, so it notes none.

@@ -920,7 +920,8 @@
     <string name="settings_wd_mode_when_needed">Yalnızca gerektiğinde</string>
     <string name="settings_wd_mode_keep_on">Açık tut</string>
     <string name="settings_wd_mode_keep_on_always">Ben kapatsam bile açık tut</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault kayıt için açar ve gerekmediğinde yeniden kapatır. Siz kapatırsanız kapalı kalır.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">CallVault kaydedicisinin ihtiyacı olduğu sürece açık, USB hata ayıklama onu çalışır tutabiliyorsa kapalı.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault onu asla kapatmaz, bu yüzden hata ayıklama bağlantı noktası Wi-Fi’nizde açık kalır. Siz kapatırsanız kapalı kalır.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault onu asla kapatmaz ve siz kapatırsanız aramaların kaydedilmesi için yeniden açar. Hata ayıklama bağlantı noktası Wi-Fi’nizde açık kalır.</string>
     <string name="settings_wd_never_off_label">Kablosuz hata ayıklamayı asla kapatma</string>

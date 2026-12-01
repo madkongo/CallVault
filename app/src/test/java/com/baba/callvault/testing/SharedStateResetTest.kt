@@ -253,4 +253,25 @@ class SharedStateResetTest {
         org.junit.Assert.assertEquals("the lifetime count starts again", 0, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
         org.junit.Assert.assertNull("the idle seam is gone", com.baba.callvault.server.AppStartBinderSender.idleReturnForTest)
     }
+
+    /** G04-E (#124): the ring window, the keep-alive's delayed-work hook and the said-line of "only during calls" are gone after [SharedStateReset.resetAll]. */
+    @Test
+    fun `resetAll closes the during-calls window and drops its hook`() {
+        com.baba.callvault.integrations.adb.DuringCallsWd.onCallSignal(nowElapsed = 10L)
+        com.baba.callvault.integrations.adb.DuringCallsWd.postDelayed = { }
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertNull(com.baba.callvault.integrations.adb.DuringCallsWd.postDelayed)
+    }
+
+    /** G04-E r1: the ring ping's handler and its same-call memory are process-wide too. */
+    @Test
+    fun `resetAll drops the ring ping handler`() {
+        com.baba.callvault.integrations.adb.RecorderRingPing.handler = { }
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertNull(com.baba.callvault.integrations.adb.RecorderRingPing.handler)
+    }
 }

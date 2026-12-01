@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Μόνο κατά τις κλήσεις (μόνο Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Ο ασύρματος εντοπισμός σφαλμάτων είναι απενεργοποιημένος ανάμεσα στις κλήσεις. Το CallVault τον ενεργοποιεί όταν ξεκινά μια κλήση και τον απενεργοποιεί μετά. Οι κλήσεις ηχογραφούνται μόνο σε δίκτυα Wi-Fi που έχετε επιτρέψει και τα πρώτα δευτερόλεπτα μιας τηλεφωνικής κλήσης μπορεί να χαθούν.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Οι κλήσεις εφαρμογών (WhatsApp, Telegram και άλλες) μπορεί να μην ηχογραφούνται σε αυτή τη λειτουργία.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Ασύρματος εντοπισμός σφαλμάτων μόνο κατά τις κλήσεις;</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Χρήση</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Η εγγραφή εκτός Wi-Fi θα απενεργοποιηθεί, επειδή απαιτεί να παραμένει ενεργή η υπηρεσία εντοπισμού σφαλμάτων.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Ο εντοπισμός σφαλμάτων USB είναι ενεργός, οπότε η υπηρεσία παραμένει ενεργή ούτως ή άλλως.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Αυτή η έκδοση του Android δεν επιτρέπει στις εφαρμογές να αλλάζουν τον ασύρματο εντοπισμό σφαλμάτων.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Έτοιμο: ηχογραφεί κλήσεις μέσω Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Αναμονή για Wi-Fi: οι κλήσεις ηχογραφούνται μόνο μέσω Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Η κλήση δεν ηχογραφήθηκε</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Δεν ηχογραφήθηκε: η λειτουργία «μόνο κατά τις κλήσεις» χρειάζεται Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Επιτρέψτε αυτό το Wi-Fi για εντοπισμό σφαλμάτων</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Αυτή η κλήση δεν ηχογραφήθηκε. Το CallVault δεν μπορεί να ηχογραφήσει σε αυτό το δίκτυο μέχρι να πατήσετε «Να επιτρέπεται πάντα» όταν το Android ρωτήσει για τον ασύρματο εντοπισμό σφαλμάτων.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">Το CallVault δεν μπορεί ακόμη να ηχογραφήσει</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">Το CallVault δεν μπορεί να ηχογραφεί κλήσεις μέχρι να ξεκλειδώσετε αυτό το τηλέφωνο.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Οι κλήσεις δεν ηχογραφήθηκαν</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Οι κλήσεις ανάμεσα στην επανεκκίνηση και το πρώτο σας ξεκλείδωμα δεν ηχογραφήθηκαν: %1$d. Το Android δεν επιτρέπει στο CallVault να ξεκινήσει πριν ξεκλειδωθεί το τηλέφωνο.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Θέλετε απενεργοποιημένο τον εντοπισμό σφαλμάτων ανάμεσα στις κλήσεις; Επιλέξτε το αργότερα στις Ρυθμίσεις ▸ Σύνδεση.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Μη διαθέσιμο όσο ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργός μόνο κατά τις κλήσεις.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Έλεγχος αυτού του Wi-Fi για ηχογράφηση κλήσεων</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Επιτρέψτε αυτό το Wi-Fi: πατήστε «Να επιτρέπεται πάντα» όταν το Android ρωτήσει για τον ασύρματο εντοπισμό σφαλμάτων</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Αν δεν κάνετε κλήσεις για περίπου μια εβδομάδα, το Android μπορεί να ξεχάσει τη σύζευξη του CallVault. Τότε η επόμενη κλήση δεν ηχογραφείται μέχρι να κάνετε ξανά σύζευξη.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Αυτό το Wi-Fi δεν μπορεί να ελεγχθεί, οπότε οι κλήσεις εδώ ίσως δεν ηχογραφηθούν</string>
+</resources>

@@ -602,7 +602,8 @@
     <string name="settings_wd_mode_when_needed">Nur bei Bedarf</string>
     <string name="settings_wd_mode_keep_on">Eingeschaltet lassen</string>
     <string name="settings_wd_mode_keep_on_always">Eingeschaltet lassen, auch wenn ich es ausschalte</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault schaltet es für die Aufnahme ein und wieder aus, wenn es nicht gebraucht wird. Wenn du es ausschaltest, bleibt es aus.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">An, solange der Rekorder von CallVault es braucht, aus, wenn USB-Debugging ihn am Laufen halten kann.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault schaltet es nie aus, daher bleibt der Debugging-Port in deinem WLAN offen. Wenn du es ausschaltest, bleibt es aus.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault schaltet es nie aus und schaltet es wieder ein, wenn du es ausschaltest, damit Anrufe weiter aufgenommen werden. Der Debugging-Port bleibt in deinem WLAN offen.</string>
     <string name="settings_wd_never_off_label">WLAN-Debugging nie ausschalten</string>

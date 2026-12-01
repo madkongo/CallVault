@@ -174,6 +174,7 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     TL_SCREEN("screen"),
     TL_WD_NOT_OURS("Wireless debugging: it differs from what was last seen, cannot be read, or changed while another mode held it; no longer treated as ours, so it is not switched off"),
     TL_RING_NO_PING("ringing: no recorder ping at the ring in Shizuku mode"),
+    TL_CALL_NO_KEEPALIVE("only during calls: a call started and no keep-alive service is running, so nothing arms the recorder before the call-start bring-up"),
     TL_RECORDER_DIED("recorder died"),
     TL_NOT_RELAUNCHING("not relaunching: {}"),
     SK_LOCAL_FALLBACK("a recording on the local fallback is using the ADB connection"),
@@ -270,6 +271,7 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     JT_READ_UNKNOWN("could not be read back"),
     IO_STEP_FAILED("keep-alive worker step failed: {}"),
     WORD_NULL("null"),
+    SK_ARMED_FOR_CALLS("'only during calls' is chosen: the recorder is started by a call, not between calls"),
     ;
     override val area get() = "KEEP_ALIVE"
 }

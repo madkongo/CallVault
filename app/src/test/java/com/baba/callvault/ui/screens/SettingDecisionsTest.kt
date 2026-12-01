@@ -151,6 +151,12 @@ class SettingDecisionsTest {
             SettingsOnly("power-user setting, built-in mode only"),
             ModeCapability.WIRELESS_DEBUGGING_CONTROL,
         ),
+        // G04-E (#124): the third key of the Wireless debugging choice. Advanced and costs call starts (the first seconds, app calls), so the
+        // wizard names it in ONE line (strings g04e_wizard_wd_hint, hidden in Shizuku mode) and never makes it a step.
+        "wd_during_calls" to Decision(
+            SettingsOnly("opt-in, advanced, costs call starts: the wizard's connection step points to Settings ▸ Connection in one line; built-in mode only"),
+            ModeCapability.WIRELESS_DEBUGGING_CONTROL,
+        ),
     )
 
     private val prefs = AppPreferences(ApplicationProvider.getApplicationContext())

@@ -13,6 +13,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import kotlinx.coroutines.launch
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.services.call.CallMonitorService
@@ -41,7 +42,14 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
         // #463: the first unlock of this boot (BOOT_COMPLETED is delivered after it), confirmed with UserManager. Memory only, no disk here.
-        if (action == Intent.ACTION_BOOT_COMPLETED) com.baba.callvault.integrations.adb.FirstUnlock.onBootCompleted(context)
+        if (action == Intent.ACTION_BOOT_COMPLETED) {
+            com.baba.callvault.integrations.adb.FirstUnlock.onBootCompleted(context)
+            // N2-019 (G04-E): the user has unlocked. The lock-screen notice goes, the flag for the NEXT locked boot is rewritten, and the calls
+            // that started before this unlock are counted, off the main thread.
+            LockedBootNotice.cancel(context)
+            LockedBootMirror.write(context)
+            countCallsBeforeUnlock(context)
+        }
         // Same reason as the app-start warmup: gating on pairing meant a Shizuku user got NOTHING
         // on boot — no call monitor, no recorder bind — on the one path where a reboot has just
         // stopped Shizuku too.
@@ -60,6 +68,23 @@ class BootReceiver : BroadcastReceiver() {
         com.baba.callvault.system.health.RecordingRiskNotice.evaluate(
             context, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.BOOT,
         )
+    }
+
+    /** Runs [BootUnlockGap] on the process scope (IO); the receiver has already returned by then, so the process is held with goAsync. */
+    private fun countCallsBeforeUnlock(context: Context) {
+        val pending = goAsync()
+        com.baba.callvault.ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                BootUnlockGap.run(context)
+            } finally {
+                finishQuietly(pending)
+            }
+        }
+    }
+
+    /** A plain function, so the coroutine above carries no catch of its own; a result already finished is no failure. */
+    private fun finishQuietly(pending: PendingResult?) {
+        runCatching { pending?.finish() }
     }
 
     private fun startOrLog(context: Context, what: String, failed: SetupLines, start: () -> Unit) {

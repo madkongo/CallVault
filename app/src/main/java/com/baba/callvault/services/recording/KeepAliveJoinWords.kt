@@ -96,6 +96,11 @@ internal sealed class SkipReason {
     object RefusalStands : SkipReason() {
         override fun line() = SafeLine.of(KeepAliveLines.SK_REFUSAL_STANDS)
     }
+
+    /** G04-E (#124): "only during calls" keeps the recorder down between calls on purpose. */
+    object ArmedForCalls : SkipReason() {
+        override fun line() = SafeLine.of(KeepAliveLines.SK_ARMED_FOR_CALLS)
+    }
 }
 
 /** Which kind of start a skipped start was. */

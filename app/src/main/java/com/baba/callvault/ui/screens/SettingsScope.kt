@@ -180,7 +180,7 @@ object SettingsGroups {
             "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "keep_originals_after_merge",
         )
         SettingsGroup.CONNECTION -> listOf(
-            "handoff_persist", "offline_recording", "wd_enforced", "wd_auto_approve_network", "wd_never_turn_off",
+            "handoff_persist", "offline_recording", "wd_enforced", "wd_auto_approve_network", "wd_never_turn_off", "wd_during_calls",
             "keep_paired_answer", "keep_paired_original_ms",
         )
         SettingsGroup.TRANSCRIPTION_AND_SUMMARIES -> listOf(

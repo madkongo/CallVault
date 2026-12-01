@@ -570,7 +570,8 @@
     <string name="settings_wd_mode_when_needed">僅在需要時</string>
     <string name="settings_wd_mode_keep_on">保持開啟</string>
     <string name="settings_wd_mode_keep_on_always">保持開啟，即使我將其關閉</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault 會在錄音時開啟它，不需要時再將其關閉。如果您將其關閉，它會保持關閉。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">在 CallVault 錄音器需要時開啟，在 USB 偵錯能讓它保持運作時關閉。</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault 從不關閉它，因此偵錯埠會在您的 Wi-Fi 上保持開放。如果您將其關閉，它會保持關閉。</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault 從不關閉它，如果您將其關閉，它會重新開啟，以便繼續錄製通話。偵錯埠會在您的 Wi-Fi 上保持開放。</string>
     <string name="settings_wd_never_off_label">永不關閉無線偵錯</string>

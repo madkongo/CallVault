@@ -248,6 +248,7 @@ enum class AdbLines(override val text: String) : LogTemplate {
     EG_DECISION("Wireless debugging enable decision {} ({})"),
     EG_DECISION_RESPECT_USER("{}: the user turned it off and the override setting is off"),
     EG_DECISION_NO_WIFI("{}: no Wi-Fi, so Android would refuse it"),
+    EG_DECISION_DURING_CALLS_IDLE("{}: 'only during calls' is chosen and no call, ring or network check asks for it now"),
     EG_DECISION_WRITE("{}; write ok={}{}{}"),
     EG_ALREADY_ON(" (already on, nothing written)"),
     EG_BORROWED(" (borrowed for the loopback listener)"),

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Yalnızca aramalar sırasında (yalnızca Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Kablosuz hata ayıklama aramalar arasında kapalıdır. CallVault bir arama başlayınca açar, sonra kapatır. Aramalar yalnızca izin verdiğiniz Wi-Fi ağlarında kaydedilir ve bir telefon görüşmesinin ilk saniyeleri kaçabilir.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Uygulama aramaları (WhatsApp, Telegram ve diğerleri) bu modda kaydedilmeyebilir.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Kablosuz hata ayıklama yalnızca aramalar sırasında olsun mu?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Kullan</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Wi-Fi dışı kayıt kapatılacak, çünkü hata ayıklama hizmetinin açık kalmasını gerektiriyor.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">USB hata ayıklama açık, bu yüzden hata ayıklama hizmeti zaten açık kalıyor.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Bu Android sürümü uygulamaların kablosuz hata ayıklamayı açıp kapatmasına izin vermiyor.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Hazır: aramaları Wi-Fi\'de kaydeder</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Wi-Fi bekleniyor: aramalar yalnızca Wi-Fi\'de kaydedilir</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Arama kaydedilmedi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Kaydedilmedi: \"yalnızca aramalar sırasında\" modu Wi-Fi gerektirir.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Bu Wi-Fi\'ye hata ayıklama için izin ver</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Bu arama kaydedilmedi. Android kablosuz hata ayıklamayı sorduğunda \"Her zaman izin ver\"e dokunana kadar CallVault bu ağda kayıt yapamaz.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault henüz kayıt yapamıyor</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">Bu telefonun kilidini açana kadar CallVault aramaları kaydedemez.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Aramalar kaydedilmedi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Yeniden başlatma ile ilk kilit açışınız arasındaki aramalar kaydedilmedi: %1$d. Android, telefonun kilidi açılmadan CallVault\'un başlamasına izin vermez.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Hata ayıklama aramalar arasında kapalı mı olsun? Bunu sonra Ayarlar ▸ Bağlantı bölümünden seçin.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Kablosuz hata ayıklama yalnızca aramalar sırasında açıkken kullanılamaz.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Arama kaydı için bu Wi-Fi denetleniyor</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Bu Wi-Fi ağına izin verin: Android kablosuz hata ayıklamayı sorduğunda \"Her zaman izin ver\"e dokunun</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Yaklaşık bir hafta hiç arama yapmazsanız Android, CallVault eşleştirmesini unutabilir. O zaman bir sonraki arama, yeniden eşleştirene kadar kaydedilmez.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Bu Wi-Fi denetlenemiyor, bu yüzden buradaki aramalar kaydedilmeyebilir</string>
+</resources>

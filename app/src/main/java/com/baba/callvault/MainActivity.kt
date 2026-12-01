@@ -208,6 +208,8 @@ class MainActivity : AppCompatActivity() {
         }
         // Look at the battery exemption's state (throttled, off Main) so a user's on or off between recorder connects is seen (BabApps #421).
         com.baba.callvault.system.battery.BatteryAllowList.requestPass(applicationContext)
+        // G04-E (#124): "only during calls" asks a refused network again soon after the user is back (the "allow this Wi-Fi" notice lands here). No-op in any other mode.
+        com.baba.callvault.integrations.adb.DuringCallsWd.onUserReturned(applicationContext)
         requestOutgoingCallsPermissionOnce()
     }
 

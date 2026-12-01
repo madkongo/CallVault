@@ -105,6 +105,21 @@ object LocalizedContext {
         }
     }
 
+    /**
+     * [base] in the per-app language Android itself reports (13+), and in the phone's language otherwise. READ-ONLY and preference-free: it never
+     * builds [AppPreferences], never reads or writes the mirrored tag (that file is credential-encrypted, and a second process must not write it).
+     * For a receiver that runs before the first unlock ([com.baba.callvault.services.boot.LockedBootNotice]); everything else uses [of].
+     */
+    fun ofSystem(base: Context): Context {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return base
+        val locale = (readSystem(base) as? SystemRead.Has)?.locale ?: return base
+        return runCatching {
+            val config = Configuration(base.resources.configuration)
+            config.setLocale(locale)
+            base.createConfigurationContext(config)
+        }.getOrDefault(base)
+    }
+
     fun of(base: Context): Context {
         val locale = appLocale(base) ?: return base
         return runCatching {

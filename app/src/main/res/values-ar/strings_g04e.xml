@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">أثناء المكالمات فقط (Wi-Fi فقط)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">يكون التصحيح اللاسلكي متوقفًا بين المكالمات. يشغّله CallVault عند بدء المكالمة ويوقفه بعدها. تُسجَّل المكالمات فقط على شبكات Wi-Fi التي سمحت بها، وقد تفوت الثواني الأولى من المكالمة الهاتفية.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">قد لا تُسجَّل مكالمات التطبيقات (WhatsApp وTelegram وغيرهما) في هذا الوضع.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">التصحيح اللاسلكي أثناء المكالمات فقط؟</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">استخدام</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">سيُوقَف التسجيل خارج Wi-Fi لأنه يحتاج إلى بقاء خدمة التصحيح قيد التشغيل.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">تصحيح USB قيد التشغيل، لذا تبقى خدمة التصحيح تعمل على أي حال.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">لا يسمح هذا الإصدار من Android للتطبيقات بتبديل التصحيح اللاسلكي.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">جاهز: يسجّل المكالمات عبر Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">في انتظار Wi-Fi: تُسجَّل المكالمات عبر Wi-Fi فقط</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">لم تُسجَّل المكالمة</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">لم تُسجَّل: وضع «أثناء المكالمات فقط» يحتاج إلى Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">السماح بشبكة Wi-Fi هذه للتصحيح</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">لم تُسجَّل هذه المكالمة. لا يستطيع CallVault التسجيل على هذه الشبكة حتى تضغط «السماح دائمًا» عندما يسأل Android عن التصحيح اللاسلكي.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">لا يستطيع CallVault التسجيل بعد</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">لا يستطيع CallVault تسجيل المكالمات حتى تفتح قفل هذا الهاتف.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">لم تُسجَّل المكالمات</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">المكالمات بين إعادة التشغيل وأول فتح للقفل لم تُسجَّل: %1$d. لا يسمح Android لـ CallVault بالبدء قبل فتح قفل الهاتف.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">هل تريد إيقاف التصحيح بين المكالمات؟ اختر ذلك لاحقًا في الإعدادات ▸ الاتصال.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">غير متاح ما دام التصحيح اللاسلكي يعمل أثناء المكالمات فقط.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">جارٍ فحص شبكة Wi-Fi هذه لتسجيل المكالمات</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">اسمح بشبكة Wi-Fi هذه: اضغط «السماح دائمًا» عندما يسأل Android عن التصحيح اللاسلكي</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">إذا لم تُجرِ أي مكالمة لمدة أسبوع تقريبًا، فقد ينسى Android اقتران CallVault. عندها لا تُسجَّل المكالمة التالية حتى تقترن من جديد.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">لا يمكن فحص شبكة Wi-Fi هذه، لذا قد لا تُسجَّل المكالمات هنا</string>
+</resources>

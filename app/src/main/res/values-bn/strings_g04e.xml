@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">শুধু কলের সময় (শুধু Wi-Fi)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">কলের মাঝখানে ওয়্যারলেস ডিবাগিং বন্ধ থাকে। কল শুরু হলে CallVault এটি চালু করে এবং পরে বন্ধ করে। আপনার অনুমোদিত Wi-Fi নেটওয়ার্কেই শুধু কল রেকর্ড হয়, এবং ফোন কলের প্রথম কয়েক সেকেন্ড বাদ পড়তে পারে।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">এই মোডে অ্যাপের কল (WhatsApp, Telegram ও অন্যান্য) রেকর্ড নাও হতে পারে।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">শুধু কলের সময় ওয়্যারলেস ডিবাগিং?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">ব্যবহার করুন</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">Wi-Fi ছাড়া রেকর্ডিং বন্ধ করা হবে, কারণ এর জন্য ডিবাগিং সার্ভিস চালু থাকা দরকার।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">USB ডিবাগিং চালু আছে, তাই ডিবাগিং সার্ভিস এমনিতেই চালু থাকে।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Android-এর এই সংস্করণ অ্যাপগুলোকে ওয়্যারলেস ডিবাগিং চালু বা বন্ধ করতে দেয় না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">প্রস্তুত: Wi-Fi-তে কল রেকর্ড করে</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">Wi-Fi-এর অপেক্ষায়: কল শুধু Wi-Fi-তে রেকর্ড হয়</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">কল রেকর্ড হয়নি</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">রেকর্ড হয়নি: \"শুধু কলের সময়\" মোডের জন্য Wi-Fi দরকার।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">ডিবাগিংয়ের জন্য এই Wi-Fi অনুমোদন করুন</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">এই কল রেকর্ড হয়নি। Android ওয়্যারলেস ডিবাগিং নিয়ে জিজ্ঞাসা করলে আপনি \"সবসময় অনুমতি দিন\"-এ চাপ না দেওয়া পর্যন্ত CallVault এই নেটওয়ার্কে রেকর্ড করতে পারে না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault এখনো রেকর্ড করতে পারছে না</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">আপনি এই ফোন আনলক না করা পর্যন্ত CallVault কল রেকর্ড করতে পারে না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">কল রেকর্ড হয়নি</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">রিস্টার্ট ও আপনার প্রথম আনলকের মাঝের কলগুলো রেকর্ড হয়নি: %1$d। ফোন আনলক হওয়ার আগে Android CallVault-কে চালু হতে দেয় না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">কলের মাঝে ডিবাগিং বন্ধ চান? এটি পরে সেটিংস ▸ সংযোগে বেছে নিন।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">ওয়্যারলেস ডিবাগিং শুধু কলের সময় চালু থাকলে এটি পাওয়া যায় না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">কল রেকর্ডিংয়ের জন্য এই Wi-Fi যাচাই করা হচ্ছে</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">এই Wi-Fi অনুমতি দিন: Android ওয়্যারলেস ডিবাগিং নিয়ে জিজ্ঞাসা করলে \"সবসময় অনুমতি দিন\"-এ চাপ দিন</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">প্রায় এক সপ্তাহ কোনো কল না করলে Android CallVault-এর পেয়ারিং ভুলে যেতে পারে। তখন আবার পেয়ার না করা পর্যন্ত পরের কলটি রেকর্ড হবে না।</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">এই Wi-Fi যাচাই করা যাচ্ছে না, তাই এখানে কল রেকর্ড নাও হতে পারে</string>
+</resources>

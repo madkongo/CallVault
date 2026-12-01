@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E (rf/g04-e) strings, in a group-owned file: Wireless debugging only during calls (#124), the locked-boot notice and the missed-before-unlock count (N2-019). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls">Seulement pendant les appels (Wi-Fi uniquement)</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_mode_during_calls_desc">Le débogage sans fil est désactivé entre les appels. CallVault l\'active au début d\'un appel et le désactive ensuite. Les appels ne sont enregistrés que sur les réseaux Wi-Fi que vous avez autorisés, et les premières secondes d\'un appel téléphonique peuvent être manquées.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_apps">Les appels d\'applications (WhatsApp, Telegram et autres) peuvent ne pas être enregistrés dans ce mode.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_title">Débogage sans fil seulement pendant les appels ?</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_dialog_confirm">Utiliser</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_offline">L\'enregistrement hors Wi-Fi sera désactivé, car il exige que le service de débogage reste actif.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_usb">Le débogage USB est activé, le service de débogage reste donc actif de toute façon.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_blocked">Cette version d\'Android ne permet pas aux applications de basculer le débogage sans fil.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_text">Prêt : enregistre les appels en Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_no_wifi_text">En attente du Wi-Fi : les appels ne sont enregistrés qu\'en Wi-Fi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_title">Appel non enregistré</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_not_recorded_text">Non enregistré : « seulement pendant les appels » exige le Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_title">Autoriser ce Wi-Fi pour le débogage</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_network_text">Cet appel n\'a pas été enregistré. CallVault ne peut pas enregistrer sur ce réseau tant que vous n\'avez pas touché « Toujours autoriser » quand Android pose la question du débogage sans fil.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_title">CallVault ne peut pas encore enregistrer</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_locked_text">CallVault ne peut pas enregistrer les appels tant que vous n\'avez pas déverrouillé ce téléphone.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_title">Appels non enregistrés</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_missed_text">Les appels entre le redémarrage et votre premier déverrouillage n\'ont pas été enregistrés : %1$d. Android ne permet pas à CallVault de démarrer avant le déverrouillage du téléphone.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wizard_wd_hint">Vous voulez le débogage désactivé entre les appels ? Choisissez-le plus tard dans Réglages ▸ Connexion.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_offline_blocked_by_mode">Indisponible tant que le débogage sans fil n\'est activé que pendant les appels.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Vérification de ce Wi-Fi pour l\'enregistrement des appels</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Autorisez ce Wi-Fi : touchez « Toujours autoriser » quand Android pose la question du débogage sans fil</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Si vous ne passez aucun appel pendant environ une semaine, Android peut oublier l\'association de CallVault. L\'appel suivant n\'est alors pas enregistré tant que vous n\'avez pas refait l\'association.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_unreadable_text">Ce Wi-Fi ne peut pas être vérifié, les appels ici risquent de ne pas être enregistrés</string>
+</resources>

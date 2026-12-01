@@ -524,6 +524,8 @@ class AppPreferences(context: Context) {
         WD_APPROVED_AP_KEYS("wd_approved_ap_keys"),
         WD_AP_KEY_SALT("wd_ap_key_salt"),
         WD_NEVER_TURN_OFF("wd_never_turn_off"),
+        // BabApps #124 (G04-E): "Wireless debugging only during calls", the third key of the Wireless debugging choice.
+        WD_DURING_CALLS("wd_during_calls"),
         // "Stay paired for good?" (device-only, not exported): the answer, and the Android limit value we replaced.
         KEEP_PAIRED_ANSWER("keep_paired_answer"),
         KEEP_PAIRED_ORIGINAL_MS("keep_paired_original_ms"),
@@ -1497,6 +1499,10 @@ class AppPreferences(context: Context) {
             "wd_never_turn_off", ModeCapability.WIRELESS_DEBUGGING_CONTROL,
             ::isWirelessDebuggingNeverTurnOff, ::setWirelessDebuggingNeverTurnOff,
         ),
+        GatedSwitch(
+            "wd_during_calls", ModeCapability.WIRELESS_DEBUGGING_CONTROL,
+            ::isWirelessDebuggingDuringCalls, ::setWirelessDebuggingDuringCalls,
+        ),
     )
 
     /**
@@ -1593,7 +1599,11 @@ class AppPreferences(context: Context) {
     fun getRecordingState(): RecordingState = RecordingState.fromKey(getString(Key.RECORDING_STATE, DefaultsValue.RECORDING_STATE))
 
     /** Sets the master recording switch. */
-    fun setRecordingState(state: RecordingState) = setString(Key.RECORDING_STATE, state.key)
+    fun setRecordingState(state: RecordingState) {
+        setString(Key.RECORDING_STATE, state.key)
+        // N2-019 (G04-E): the locked-boot notice's one flag follows the switch (device-protected, written asynchronously).
+        com.baba.callvault.services.boot.LockedBootMirror.write(appContext, this)
+    }
 
     /** Gets the scheduled sweep hour (0-23) for Daily/Weekly modes. */
     fun getSyncTimeHour() = getInt(Key.SYNC_TIME_HOUR, DefaultsValue.SYNC_TIME_HOUR)
@@ -1938,6 +1948,11 @@ class AppPreferences(context: Context) {
     fun isWirelessDebuggingNeverTurnOff() = getBoolean(Key.WD_NEVER_TURN_OFF, false)
 
     fun setWirelessDebuggingNeverTurnOff(enabled: Boolean) = setBoolean(Key.WD_NEVER_TURN_OFF, enabled)
+
+    /** BabApps #124: Wireless debugging only during calls (opt-in, built-in mode only); off for everyone who never chooses it. */
+    fun isWirelessDebuggingDuringCalls() = getBoolean(Key.WD_DURING_CALLS, false)
+
+    fun setWirelessDebuggingDuringCalls(enabled: Boolean) = setBoolean(Key.WD_DURING_CALLS, enabled)
 
     /** Sets whether logging features are enabled. */
     fun setLoggingEnabled(enabled: Boolean) = setBoolean(Key.LOGGING_ENABLED, enabled)

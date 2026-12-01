@@ -602,7 +602,8 @@
     <string name="settings_wd_mode_when_needed">Uniquement si nécessaire</string>
     <string name="settings_wd_mode_keep_on">Garder activé</string>
     <string name="settings_wd_mode_keep_on_always">Garder activé, même si je le désactive</string>
-    <string name="settings_wd_mode_when_needed_desc">CallVault l\'active pour l\'enregistrement et le désactive quand il n\'est plus nécessaire. Si vous le désactivez, il reste désactivé.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="settings_wd_mode_when_needed_desc">Activé tant que l\'enregistreur de CallVault en a besoin, désactivé quand le débogage USB peut le maintenir en marche.</string>
     <string name="settings_wd_mode_keep_on_desc">CallVault ne le désactive jamais, le port de débogage reste donc ouvert sur votre Wi-Fi. Si vous le désactivez, il reste désactivé.</string>
     <string name="settings_wd_mode_keep_on_always_desc">CallVault ne le désactive jamais et le réactive si vous le désactivez, pour que les appels continuent d\'être enregistrés. Le port de débogage reste ouvert sur votre Wi-Fi.</string>
     <string name="settings_wd_never_off_label">Ne jamais désactiver le débogage sans fil</string>

@@ -90,5 +90,8 @@ object SharedStateReset {
         com.baba.callvault.server.IdleDeathReturn.forgetForTest()
         com.baba.callvault.server.AppStartBinderSender.resetForTest()
         com.baba.callvault.system.health.ExitReports.forgetForTest()
+        // G04-E (#124): the ring window, the delayed-work hook, the one worker's flag and the said-line of "only during calls" are process-wide.
+        com.baba.callvault.integrations.adb.DuringCallsWd.forgetForTest()
+        com.baba.callvault.integrations.adb.RecorderRingPing.forgetForTest()
     }
 }

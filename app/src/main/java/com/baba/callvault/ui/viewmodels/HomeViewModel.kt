@@ -1793,6 +1793,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             ReadinessNotice.STARTING -> if (recorderDownAlerted) HomeStatus.RECORDER_DOWN else null
             // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
             ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF,
+            // G04-E (#124): the recorder is down on purpose between calls, so Home raises no down card for it.
+            ReadinessNotice.ARMED_FOR_CALLS, ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, ReadinessNotice.ARMED_CHECKING, ReadinessNotice.ARMED_NETWORK_UNREADABLE, ReadinessNotice.ARMED_NEEDS_ALLOW,
             ReadinessNotice.PHONE_PERMISSION_OFF -> null
         }
 

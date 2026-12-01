@@ -34,6 +34,8 @@ import androidx.core.content.ContextCompat
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.integrations.adb.DuringCallsWd
+import com.baba.callvault.integrations.adb.DuringCallsWdPolicy
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.onboarding.SetupItemsOff
 import com.baba.callvault.integrations.adb.ShutdownWdHook
@@ -248,6 +250,8 @@ class DaemonKeepAliveService : Service() {
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             runCatching { autoBlockerTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
+            // G04-E (#124): the network check and the release after a call ride this tick (they run on their own worker; nothing here blocks).
+            if (usesAdb()) DuringCallsWd.requestWork(applicationContext)
             if (alive) requestMicPrivacyCheck()
             // G05-D: Shizuku mode, the host pings: one bounded isRecording() round trip on the probe's worker, at most one in flight.
             probeShizukuHost(alive)
@@ -374,7 +378,11 @@ class DaemonKeepAliveService : Service() {
 
     /** Raises and takes down the loud "Calls are not being recorded" alert (review R1); see [RecorderDownAlertRunner]. */
     private val downAlert = RecorderDownAlertRunner(
-        isSwitchedOff = { AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED },
+        // G04-E (#124): between calls "only during calls" keeps the recorder down on purpose, so the R1 alert has nothing to say (design §7.4).
+        isSwitchedOff = {
+            AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED ||
+                DuringCallsWd.relaunchVerdict(applicationContext, armWindow = false) == DuringCallsWdPolicy.Relaunch.STAND_DOWN
+        },
         nowMs = { SystemClock.elapsedRealtime() },
         describeCause = {
             // The one diagnosis (§3.1): no sentence picked by mode; the mode is only logged.
@@ -877,7 +885,10 @@ class DaemonKeepAliveService : Service() {
             endBackoff(BackoffEnd.WIFI_JOINED)
             // The callback also fires for a Wi-Fi that was already up when it was registered (every service start):
             // that is not a join, and it must not arm the toggle (review H1).
-            if (isRealWifiJoin()) WifiJoinRecoveryPolicy.shared.onJoin()
+            if (isRealWifiJoin()) {
+                WifiJoinRecoveryPolicy.shared.onJoin()
+                DuringCallsWd.onWifiJoined() // G04-E (#124): a new network is checked once, with no call up
+            }
         }
     }
 
@@ -1086,6 +1097,8 @@ class DaemonKeepAliveService : Service() {
         isRunning = true
         // #411 (§2.4): a ring is looked at at once, past the early-check gate. Cleared in onDestroy, never set again after it.
         RecorderRingPing.handler = ringHandler
+        DuringCallsWd.onStatusChanged = { watchdogHandler.post { if (!serviceDestroyed) updateNotification(isDaemonAlive()) } }
+        DuringCallsWd.postDelayed = { ms -> watchdogHandler.removeCallbacks(duringCallsWork); watchdogHandler.postDelayed(duringCallsWork, ms) }
         AppPauseWatch.start(applicationContext)
         ensureOwnChannel()
 
@@ -1398,12 +1411,18 @@ class DaemonKeepAliveService : Service() {
     /** The ring's hook (§2.4): no I/O on the caller's thread; the early check runs on its own and pings there. */
     private val ringHandler: () -> Unit = {
         when {
-            serviceDestroyed -> Unit
+            serviceDestroyed -> RecorderRingPing.notStarted()
             // Round 2 (L2): said, not silent; the early check is ADB-only.
-            !usesAdb() -> if (!shizukuRingSaid) { shizukuRingSaid = true; TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RING_NO_PING)) }
+            !usesAdb() -> {
+                RecorderRingPing.notStarted()
+                if (!shizukuRingSaid) { shizukuRingSaid = true; TransportTimeline.event(applicationContext, SafeLine.of(KeepAliveLines.TL_RING_NO_PING)) }
+            }
             ringGate.admit(SystemClock.elapsedRealtime()) -> requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.RINGING)
         }
     }
+
+    /** G04-E (#124): the delayed network check or release after a call end or a Wi-Fi join; one worker, never on this thread. */
+    private val duringCallsWork = Runnable { if (!serviceDestroyed) DuringCallsWd.requestWork(applicationContext) }
 
     /** One early check per ring (Kotlin L, round 2): a ring is delivered more than once. */
     private val ringGate = AdbdEarlyCheckPolicy.Gate(AdbdEarlyCheckPolicy.RING_GAP_MS)
@@ -1420,9 +1439,16 @@ class DaemonKeepAliveService : Service() {
      * recorder, or ahead of the back-off: those vetoes live in the revival.
      */
     private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
-        if (!usesAdb()) return
+        if (!usesAdb()) {
+            if (trigger == AdbdEarlyCheckTrigger.RINGING) RecorderRingPing.notStarted()
+            return
+        }
+        if (duringCallsStandsDown(trigger)) return
         // The confirming look is part of an admitted check; only a fresh event goes through the gate.
-        if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
+        if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) {
+            if (trigger == AdbdEarlyCheckTrigger.RINGING) RecorderRingPing.notStarted()
+            return
+        }
         // The early check exists to recover before a call (audit #4): a backed-off loop must not hold it up (item 143).
         endBackoff(trigger)
         Thread {
@@ -1436,6 +1462,11 @@ class DaemonKeepAliveService : Service() {
                         recorderAlive = facts.recorderAlive,
                     )
                 ) return@runCatching
+                // G04-E (#124): a ring that cannot arm (no Wi-Fi, a network that never allowed Wireless debugging, the user's off) goes no further.
+                if (trigger == AdbdEarlyCheckTrigger.RINGING && !confirming && DuringCallsWd.vetoRing(applicationContext)) {
+                    relaunch = AdbdEarlyCheckPolicy.Relaunch.NONE
+                    return@runCatching
+                }
                 val state = AdbShell.adbdState()
                 val streak = AdbShell.observeAdbd()
                 val look = SafeLine.of(
@@ -1466,6 +1497,16 @@ class DaemonKeepAliveService : Service() {
                 watchdogHandler.post { if (!serviceDestroyed) maybeRewarm(force = force) }
             }
         }.apply { isDaemon = true; name = "cv-early-adbd-check" }.start()
+    }
+
+    /**
+     * G04-E (#124): only a ring looks at adbd in "only during calls"; a screen-on or a join must not revive or switch anything between calls.
+     * Said once (the skip line); the keep-alive's other checks (the tick, the relaunch) stand down on their own through [DuringCallsWd.relaunchVerdict].
+     */
+    private fun duringCallsStandsDown(trigger: AdbdEarlyCheckTrigger): Boolean {
+        if (trigger == AdbdEarlyCheckTrigger.RINGING || !DuringCallsWd.isActive(applicationContext)) return false
+        timelineSkip(SkipReason.ArmedForCalls)
+        return true
     }
 
     /** What one early look starts from: the bounded ping's answer, the recording switch, and whether a dead recorder is relaunched now. */
@@ -1588,6 +1629,13 @@ class DaemonKeepAliveService : Service() {
     private fun maybeRewarm(force: Boolean = false) {
         if (!usesAdb()) {
             rebindShizuku(force)
+            return
+        }
+        // G04-E (#124): "only during calls" starts the recorder with a call, so between calls a down recorder is normal: no relaunch, forced
+        // or not (a death after our own release must not switch the switch back on). The ring's relaunch comes while the call is up.
+        if (DuringCallsWd.relaunchVerdict(applicationContext) == DuringCallsWdPolicy.Relaunch.STAND_DOWN) {
+            timelineSkip(SkipReason.ArmedForCalls)
+            updateNotification(false)
             return
         }
         // A recording on the local ADB fallback rides the very connection a relaunch drops or reconfigures (review C89).
@@ -2078,6 +2126,9 @@ class DaemonKeepAliveService : Service() {
         isRunning = false
         // Only our own handler is cleared: a newer instance may already have set its own.
         if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null
+        DuringCallsWd.postDelayed = null
+        DuringCallsWd.onStatusChanged = null
+        watchdogHandler.removeCallbacks(duringCallsWork)
         // Nobody else clears the alert once this service is gone (review R1 follow-up).
         runCatching { downAlert.onServiceStopping(RecorderDownAlertRunner.StopCause.SERVICE_DESTROYED) }
         AppPauseWatch.stop()
