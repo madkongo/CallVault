@@ -15,8 +15,9 @@ package com.baba.callvault.server
  * [RecorderServerLauncher.ensureServerRunning]; the run's thread is the only writer.
  *
  * @property caller who asked for this run ([RecorderCaller]), for the always-on log (BabApps #95).
+ * @property isCall the caller was a call's bring-up (read on the CALLER's thread, G06-D): a call's bring-up is never diagnosed.
  */
-class LaunchContext(val caller: BringUpCaller) {
+class LaunchContext(val caller: BringUpCaller, val isCall: Boolean = false) {
 
     /** True once this run really tried to launch the daemon (not when it found it up). */
     @Volatile
