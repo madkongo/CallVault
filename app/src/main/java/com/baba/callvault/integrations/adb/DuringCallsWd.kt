@@ -87,6 +87,7 @@ object DuringCallsWd {
 
     /** The call went idle: ask for the release check once the quiet time has passed. */
     fun onCallIdle(nowElapsed: Long = SystemClock.elapsedRealtime()) {
+        armWindowUntil = 0L // the ask is over: a recorder death in the quiet time must not switch the switch back on (design §7.4)
         lastActivityAt = nowElapsed
         postDelayed?.invoke(DuringCallsWdPolicy.RELEASE_IDLE_MS + 500L)
     }
@@ -162,6 +163,7 @@ object DuringCallsWd {
         if (RecorderConnection.isConnected) return false
         val block = armBlockNow(context) ?: return false
         if (block == DuringCallsWdPolicy.ArmBlock.NOT_THIS_MODE) return false
+        armWindowUntil = 0L // the signal opened the window before this verdict (memory only, no I/O); a ring that cannot arm asks for nothing
         val tell = when (block) {
             DuringCallsWdPolicy.ArmBlock.NO_WIFI, DuringCallsWdPolicy.ArmBlock.WIFI_UNKNOWN -> false
             DuringCallsWdPolicy.ArmBlock.NETWORK_REFUSED, DuringCallsWdPolicy.ArmBlock.NETWORK_NOT_PROBED -> true
@@ -308,6 +310,7 @@ object DuringCallsWd {
             }
             return
         }
+        armWindowUntil = 0L // released: nothing may switch it on again until the next signal
         steps.release("call ended")
         steps.say("released", SafeLine.of(WdLines.DC_RELEASED))
     }

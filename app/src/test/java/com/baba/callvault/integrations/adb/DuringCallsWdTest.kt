@@ -73,6 +73,27 @@ class DuringCallsWdTest {
         assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context, nowElapsed = 10_000L + DuringCallsWdPolicy.ARM_WINDOW_MS))
     }
 
+    @Test fun `a call that went idle closes the window, so a recorder death in the quiet time does not switch the switch back on`() {
+        choose()
+        DuringCallsWd.onCallSignal(nowElapsed = 10_000L)
+        assertEquals(DuringCallsWdPolicy.Relaunch.PROCEED, DuringCallsWd.relaunchVerdict(context, nowElapsed = 10_500L))
+        DuringCallsWd.onCallIdle(nowElapsed = 11_000L)
+        assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context, nowElapsed = 12_000L))
+        assertTrue(DuringCallsWd.idleBlocksEnable(context, nowElapsed = 12_000L, trust = { DuringCallsWdPolicy.Trust.TRUSTED }))
+    }
+
+    @Test fun `a ring the veto blocked opens no window`() {
+        choose()
+        DuringCallsWd.onCallSignal() // the unit-test phone reads no network identity: the veto blocks
+        assertTrue(DuringCallsWd.vetoRing(context))
+        assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context))
+    }
+
+    @Test fun `both app-call end paths tell the mode the call is over`() {
+        val detector = java.io.File("src/main/java/com/baba/callvault/services/recording/VoipCallDetector.kt").readText()
+        assertTrue(detector.split("DuringCallsWd.onCallIdle()").size - 1 >= 2)
+    }
+
     @Test fun `the recorder-down alert ignores the window, so a ring does not raise it`() {
         choose()
         DuringCallsWd.onCallSignal(nowElapsed = 10_000L)

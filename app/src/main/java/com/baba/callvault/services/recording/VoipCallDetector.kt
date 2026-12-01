@@ -251,6 +251,7 @@ class VoipCallDetector(private val context: Context) {
             endEpisode()
             callActive = false
             VoipArmState.onCallOver()
+            com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
             com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
             suspendedForCarrier = false
             handler.removeCallbacks(suspendTimeout)
@@ -537,6 +538,7 @@ class VoipCallDetector(private val context: Context) {
         endEpisode()
         callActive = false
         VoipArmState.onCallOver()
+        com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
         com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)

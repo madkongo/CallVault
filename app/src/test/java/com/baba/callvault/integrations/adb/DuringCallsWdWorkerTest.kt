@@ -106,6 +106,13 @@ class DuringCallsWdWorkerTest {
         assertEquals(listOf("call ended"), s.released)
     }
 
+    @Test fun `the release closes the window, so a recorder death after it does not switch the switch back on`() {
+        val s = fake()
+        DuringCallsWd.onCallSignal(nowElapsed = t0)
+        DuringCallsWd.releaseIfIdle(s, quiet)
+        assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWd.relaunchVerdict(context, nowElapsed = quiet + 1))
+    }
+
     @Test fun `an on the user turned on is never released`() {
         val s = fake().apply { oursToRelease = false }
         DuringCallsWd.onCallSignal(nowElapsed = t0)
