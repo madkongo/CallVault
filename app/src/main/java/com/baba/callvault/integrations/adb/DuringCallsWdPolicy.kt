@@ -110,12 +110,15 @@ object DuringCallsWdPolicy {
 
     /**
      * §7.4: between calls "recorder down" is normal, so no relaunch, forced or not (a death after our release must not switch the
-     * switch back on). During a call, or while one is ringing, the ordinary relaunch proceeds. An unreadable call state stands down:
+     * switch back on). During a call, while one is ringing, or while a ring, dial or app-call sign has the arm window open, the ordinary relaunch proceeds. An unreadable call state stands down:
      * the next ring arms.
      */
-    fun relaunch(modeActive: Boolean, callUp: Boolean?): Relaunch = when {
+    fun relaunch(modeActive: Boolean, callUp: Boolean?, armWindowOpen: Boolean = false): Relaunch = when {
         !modeActive -> Relaunch.NOT_THIS_MODE
         callUp == true -> Relaunch.PROCEED
+        // A dial (before OFFHOOK) or an app call's ring (telephony idle, audio normal) has no call up yet, yet it just switched Wireless
+        // debugging on for this call: the recorder has to start with it, or the arming is half done.
+        armWindowOpen -> Relaunch.PROCEED
         else -> Relaunch.STAND_DOWN
     }
 

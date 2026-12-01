@@ -64,6 +64,14 @@ class DuringCallsWdPolicyTest {
         assertEquals(DuringCallsWdPolicy.Relaunch.PROCEED, DuringCallsWdPolicy.relaunch(modeActive = true, callUp = true))
     }
 
+    @Test fun `an open arm window lets the relaunch proceed with no call up, and no window stands down`() {
+        // A VoIP ring (telephony idle, audio normal) and a dial (before OFFHOOK) have callUp false, yet the arming they asked for needs the recorder.
+        assertEquals(DuringCallsWdPolicy.Relaunch.PROCEED, DuringCallsWdPolicy.relaunch(modeActive = true, callUp = false, armWindowOpen = true))
+        assertEquals(DuringCallsWdPolicy.Relaunch.PROCEED, DuringCallsWdPolicy.relaunch(modeActive = true, callUp = null, armWindowOpen = true))
+        assertEquals(DuringCallsWdPolicy.Relaunch.STAND_DOWN, DuringCallsWdPolicy.relaunch(modeActive = true, callUp = false, armWindowOpen = false))
+        assertEquals(DuringCallsWdPolicy.Relaunch.NOT_THIS_MODE, DuringCallsWdPolicy.relaunch(modeActive = false, callUp = false, armWindowOpen = true))
+    }
+
     private fun hold(
         mode: Boolean = true, waiting: Boolean = true, callUp: Boolean? = false, recording: Boolean? = false,
         idle: Long = DuringCallsWdPolicy.RELEASE_IDLE_MS,
