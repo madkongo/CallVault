@@ -439,13 +439,6 @@ object HandoffReceiver {
      */
     /** @return whether this delivery was TAKEN (sweep M4): false tells the recorder to let go of a capture nobody drains. */
     fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int): Boolean {
-        // A probe run borrows the delivery: it is measuring whether the app may START a handed-over
-        // track, not recording anything, so the normal drain must not begin.
-        if (TrackAProbe.isArmed && binder != null) {
-            TrackAProbe.onHandoff(binder, cblkFd, frameCount, sampleRate, channels)
-            return true
-        }
-
         val target = pending
         if (target == null) {
             AppLogger.w(T, "onReceived with no pending target — ignoring handoff")

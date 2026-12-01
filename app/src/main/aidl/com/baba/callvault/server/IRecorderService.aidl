@@ -121,11 +121,8 @@ interface IRecorderService {
     String voipCallerName(String packageName);
 
     /**
-     * Creates a capture track and hands it over **stopped**, for the app to start itself.
-     *
-     * Track A: capture permission is checked when the track is created, not when it is started, so a
-     * track created once here may be run per call by the app with no daemon alive. Whether AudioFlinger
-     * accepts a start from the app's uid is the open question this exists to answer.
+     * Unsupported since 2.5.2: always returns false and touches nothing. The slot is kept (see RecorderTransactionCodesTest).
+     * It was Track A's held track, declined research; check out the commit before the removal to see it.
      */
     boolean startHandoffHeld(String source, int sampleRate, int channels);
 
@@ -308,7 +305,8 @@ interface IRecorderService {
     /**
      * Call-free capture self-test: arms the VoIP policy, opens the far-side sink and a MIC record,
      * plays a short USAGE_VOICE_COMMUNICATION tone and reports states and levels as one line.
-     * Diagnostic only. Appended last for the same transaction-code reason as above.
+     * Diagnostic only. Since 2.5.2 it answers "refused: <reason>" and does nothing when a capture is running, the policy is armed,
+     * the audio mode is a call mode or cannot be read. Appended last for the same transaction-code reason as above.
      */
     String captureSelfTest();
 
