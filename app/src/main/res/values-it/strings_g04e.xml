@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Vuoi il debug disattivato tra le chiamate? Sceglilo più tardi in Impostazioni ▸ Connessione.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Non disponibile finché il debug wireless è attivo solo durante le chiamate.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Verifica di questa rete Wi-Fi per la registrazione delle chiamate</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Consenti questa rete Wi-Fi: tocca «Consenti sempre» quando Android chiede del debug wireless</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Se per circa una settimana non fai chiamate, Android può dimenticare l\'associazione di CallVault. La chiamata successiva non viene registrata finché non associ di nuovo.</string>
 </resources>

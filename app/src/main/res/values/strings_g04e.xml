@@ -21,4 +21,7 @@
     <string name="g04e_notif_missed_text">Calls between the restart and your first unlock weren\'t recorded: %1$d. Android doesn\'t let CallVault start before the phone is unlocked.</string>
     <string name="g04e_wizard_wd_hint">Want debugging off between calls? Choose it later in Settings ▸ Connection.</string>
     <string name="g04e_offline_blocked_by_mode">Not available while Wireless debugging is only on during calls.</string>
+    <string name="g04e_notif_armed_checking_text">Checking this Wi-Fi for call recording</string>
+    <string name="g04e_notif_armed_allow_text">Allow this Wi-Fi: tap \"Always allow\" when Android asks about Wireless debugging</string>
+    <string name="g04e_wd_during_calls_pairing">If you make no calls for about a week, Android may forget CallVault\'s pairing. The next call is then not recorded until you pair again.</string>
 </resources>

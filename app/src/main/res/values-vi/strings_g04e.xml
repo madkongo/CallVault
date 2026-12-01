@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Muốn tắt gỡ lỗi giữa các cuộc gọi? Hãy chọn sau trong Cài đặt ▸ Kết nối.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Không dùng được khi gỡ lỗi không dây chỉ bật trong lúc gọi.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Đang kiểm tra Wi-Fi này để ghi cuộc gọi</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Cho phép Wi-Fi này: chạm \"Luôn cho phép\" khi Android hỏi về gỡ lỗi không dây</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Nếu khoảng một tuần bạn không gọi cuộc nào, Android có thể quên việc ghép nối của CallVault. Khi đó cuộc gọi tiếp theo sẽ không được ghi cho đến khi bạn ghép nối lại.</string>
 </resources>

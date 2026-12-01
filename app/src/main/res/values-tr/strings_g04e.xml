@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Hata ayıklama aramalar arasında kapalı mı olsun? Bunu sonra Ayarlar ▸ Bağlantı bölümünden seçin.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Kablosuz hata ayıklama yalnızca aramalar sırasında açıkken kullanılamaz.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Arama kaydı için bu Wi-Fi denetleniyor</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Bu Wi-Fi ağına izin verin: Android kablosuz hata ayıklamayı sorduğunda \"Her zaman izin ver\"e dokunun</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Yaklaşık bir hafta hiç arama yapmazsanız Android, CallVault eşleştirmesini unutabilir. O zaman bir sonraki arama, yeniden eşleştirene kadar kaydedilmez.</string>
 </resources>

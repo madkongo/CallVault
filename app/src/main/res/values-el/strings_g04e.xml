@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Θέλετε απενεργοποιημένο τον εντοπισμό σφαλμάτων ανάμεσα στις κλήσεις; Επιλέξτε το αργότερα στις Ρυθμίσεις ▸ Σύνδεση.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Μη διαθέσιμο όσο ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργός μόνο κατά τις κλήσεις.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Έλεγχος αυτού του Wi-Fi για ηχογράφηση κλήσεων</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Επιτρέψτε αυτό το Wi-Fi: πατήστε «Να επιτρέπεται πάντα» όταν το Android ρωτήσει για τον ασύρματο εντοπισμό σφαλμάτων</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Αν δεν κάνετε κλήσεις για περίπου μια εβδομάδα, το Android μπορεί να ξεχάσει τη σύζευξη του CallVault. Τότε η επόμενη κλήση δεν ηχογραφείται μέχρι να κάνετε ξανά σύζευξη.</string>
 </resources>

@@ -11,6 +11,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.integrations.adb.UsbDebuggingState
 import com.baba.callvault.integrations.adb.WifiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -326,15 +327,40 @@ class ReadinessNoticeTest {
     private fun armed(
         ready: Boolean = false, wifi: WifiState = WifiState.CONNECTED, pairingLost: Boolean = false, hasGrant: Boolean = true,
         wdOffByUser: Boolean = false, autoBlocked: Boolean = false, stuck: Boolean = false, usbOn: Boolean = false,
+        trust: com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust? = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.TRUSTED,
     ) = ReadinessNotice.of(
         ready, stuck, if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF, false, wifi, false, hasGrant, wdOffByUser, false, false,
-        pairingLost = pairingLost, autoBlocked = autoBlocked, phonePermissionOff = false, duringCalls = true,
+        pairingLost = pairingLost, autoBlocked = autoBlocked, phonePermissionOff = false, duringCalls = true, duringCallsTrust = trust,
     )
 
     @Test
     fun `the mode idle with a down recorder reads ready for calls, with no relaunch or alert cause`() {
         assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed())
         assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed(stuck = true))
+    }
+
+    @Test
+    fun `ready is said only on a network known to allow it (a claim about now)`() {
+        val trust = com.baba.callvault.integrations.adb.DuringCallsWdPolicy.Trust.entries.associateBy { it.name }
+        assertEquals(ReadinessNotice.ARMED_FOR_CALLS, armed(trust = trust.getValue("TRUSTED")))
+        assertEquals("never judged: being checked, not ready", ReadinessNotice.ARMED_CHECKING, armed(trust = trust.getValue("NEVER_PROBED")))
+        assertEquals("not known (or its identity cannot be read): being checked, not ready", ReadinessNotice.ARMED_CHECKING, armed(trust = null))
+        assertEquals("refused: the user has to allow it", ReadinessNotice.ARMED_NEEDS_ALLOW, armed(trust = trust.getValue("REFUSED")))
+    }
+
+    @Test
+    fun `without the grant the mode is never ready, with or without Wi-Fi`() {
+        assertEquals(ReadinessNotice.NO_DEBUGGING, armed(hasGrant = false, wifi = WifiState.NOT_CONNECTED))
+        assertEquals(ReadinessNotice.NO_DEBUGGING, armed(hasGrant = false))
+        assertEquals("a restored choice on a phone with the grant still works", ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI, armed(wifi = WifiState.NOT_CONNECTED))
+    }
+
+    @Test
+    fun `the checking and allow notices have their own words and no recorder-down alert`() {
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_checking_text, ReadinessNoticeText.text(ReadinessNotice.ARMED_CHECKING))
+        assertEquals(com.baba.callvault.R.string.g04e_notif_armed_allow_text, ReadinessNoticeText.text(ReadinessNotice.ARMED_NEEDS_ALLOW))
+        assertEquals(com.baba.callvault.R.string.notif_readiness_down_title, ReadinessNoticeText.title(ReadinessNotice.ARMED_NEEDS_ALLOW))
+        assertTrue(ReadinessNotice.DURING_CALLS_IDLE.containsAll(listOf(ReadinessNotice.ARMED_CHECKING, ReadinessNotice.ARMED_NEEDS_ALLOW)))
     }
 
     @Test

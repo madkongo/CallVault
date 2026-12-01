@@ -164,9 +164,7 @@ object SilentFailureNotifier {
             return false
         }
         // G04-E (#124, design §7.4): between calls a down recorder is normal in "only during calls", so there is no alert for it.
-        if (notice == com.baba.callvault.services.recording.ReadinessNotice.ARMED_FOR_CALLS ||
-            notice == com.baba.callvault.services.recording.ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI
-        ) {
+        if (notice in com.baba.callvault.services.recording.ReadinessNotice.DURING_CALLS_IDLE) {
             downLine(context, SafeLine.of(SystemLines.ALERT_NOT_NEEDED_DURING_CALLS))
             return false
         }

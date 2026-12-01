@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">希望通話之間關閉偵錯？請稍後在 設定 ▸ 連線 中選擇。</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">在無線偵錯僅限通話期間開啟時無法使用。</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">正在檢查此 Wi-Fi 是否可用於通話錄音</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">允許此 Wi-Fi：在 Android 詢問無線偵錯時點選「一律允許」</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">如果約一週沒有任何通話，Android 可能會忘記 CallVault 的配對。之後的下一通電話在重新配對之前不會被錄音。</string>
 </resources>

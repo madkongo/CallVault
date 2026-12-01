@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Хотите, чтобы отладка была выключена между звонками? Выберите это позже в Настройки ▸ Подключение.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Недоступно, пока отладка по беспроводной сети включена только во время звонков.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Проверка этой сети Wi-Fi для записи звонков</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Разрешите эту сеть Wi-Fi: нажмите «Всегда разрешать», когда Android спросит об отладке по беспроводной сети</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Если около недели не совершать звонков, Android может забыть сопряжение CallVault. Тогда следующий звонок не будет записан, пока вы не выполните сопряжение заново.</string>
 </resources>

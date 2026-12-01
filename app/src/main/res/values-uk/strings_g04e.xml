@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Хочете, щоб налагодження було вимкнене між дзвінками? Виберіть це пізніше в Налаштування ▸ Підключення.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Недоступно, поки бездротове налагодження ввімкнене лише під час дзвінків.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Перевірка цієї мережі Wi-Fi для запису дзвінків</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Дозвольте цю мережу Wi-Fi: торкніться «Завжди дозволяти», коли Android спитає про бездротове налагодження</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Якщо приблизно тиждень не здійснювати дзвінків, Android може забути сполучення CallVault. Тоді наступний дзвінок не буде записано, доки ви не сполучите знову.</string>
 </resources>

@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">هل تريد إيقاف التصحيح بين المكالمات؟ اختر ذلك لاحقًا في الإعدادات ▸ الاتصال.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">غير متاح ما دام التصحيح اللاسلكي يعمل أثناء المكالمات فقط.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">جارٍ فحص شبكة Wi-Fi هذه لتسجيل المكالمات</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">اسمح بشبكة Wi-Fi هذه: اضغط «السماح دائمًا» عندما يسأل Android عن التصحيح اللاسلكي</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">إذا لم تُجرِ أي مكالمة لمدة أسبوع تقريبًا، فقد ينسى Android اقتران CallVault. عندها لا تُسجَّل المكالمة التالية حتى تقترن من جديد.</string>
 </resources>

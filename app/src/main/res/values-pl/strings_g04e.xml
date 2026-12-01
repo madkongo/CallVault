@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Chcesz wyłączyć debugowanie między rozmowami? Wybierz to później w Ustawienia ▸ Połączenie.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Niedostępne, gdy debugowanie bezprzewodowe jest włączone tylko podczas rozmów.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Sprawdzanie tej sieci Wi-Fi pod kątem nagrywania rozmów</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Zezwól na tę sieć Wi-Fi: dotknij „Zawsze zezwalaj”, gdy Android zapyta o debugowanie bezprzewodowe</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Jeśli przez około tydzień nie wykonasz żadnej rozmowy, Android może zapomnieć o sparowaniu CallVault. Następna rozmowa nie zostanie wtedy nagrana, dopóki nie sparujesz ponownie.</string>
 </resources>

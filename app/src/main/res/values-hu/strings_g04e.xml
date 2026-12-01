@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Szeretné kikapcsolva tartani a hibakeresést hívások között? Válassza később: Beállítások ▸ Kapcsolat.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Nem érhető el, amíg a vezeték nélküli hibakeresés csak hívások alatt van bekapcsolva.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Ennek a Wi-Fi-nek az ellenőrzése a hívásrögzítéshez</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Engedélyezze ezt a Wi-Fi-t: koppintson a „Mindig engedélyez” gombra, amikor az Android rákérdez a vezeték nélküli hibakeresésre</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Ha körülbelül egy hétig nem hív senkit, az Android elfelejtheti a CallVault párosítását. Ekkor a következő hívás nem lesz rögzítve, amíg újra nem párosítja.</string>
 </resources>

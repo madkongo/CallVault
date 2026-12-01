@@ -16,6 +16,7 @@ import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.AutoBlocker
 import com.baba.callvault.integrations.adb.AutoBlockerVerdict
 import com.baba.callvault.integrations.adb.ConnectServiceBackoff
+import com.baba.callvault.integrations.adb.DuringCallsWdPolicy
 import com.baba.callvault.integrations.adb.LoopbackBorrowPolicy
 import com.baba.callvault.integrations.adb.PairingLoss
 import com.baba.callvault.integrations.adb.UsbDebuggingState
@@ -53,6 +54,12 @@ enum class ReadinessNotice {
 
     /** The same mode with no Wi-Fi now: calls are recorded on Wi-Fi only, and the next Wi-Fi network is checked once. */
     ARMED_FOR_CALLS_NO_WIFI,
+
+    /** The same mode on a Wi-Fi network that has not been judged yet (or whose identity cannot be read): a call here is not armed until it is. */
+    ARMED_CHECKING,
+
+    /** The same mode on a Wi-Fi network that refused Wireless debugging: a call here is not recorded until the user taps "Always allow". */
+    ARMED_NEEDS_ALLOW,
 
     /** Both switches off and CallVault lacks the grant to switch Wireless debugging back on. */
     NO_DEBUGGING,
@@ -133,6 +140,8 @@ enum class ReadinessNotice {
             adbdStopped: Boolean = false,
             phonePermissionOff: Boolean,
             duringCalls: Boolean = false,
+            /** The current network's trust as the worker last read it; null when not known. "Ready" needs [DuringCallsWdPolicy.Trust.TRUSTED] (a claim about now). */
+            duringCallsTrust: DuringCallsWdPolicy.Trust? = null,
         ): ReadinessNotice = when {
             // Only a PROVEN "off" pauses off-Wi-Fi recording in the text. On a build that redacts the
             // setting (Android 17), an unreadable state used to read as off and told every off-Wi-Fi
@@ -145,6 +154,8 @@ enum class ReadinessNotice {
             ready -> READY
             // The deepest cause, and proven: nothing written to the switches holds, so no other notice's advice can work.
             autoBlocked -> AUTO_BLOCKER
+            // G04-E (#124): without the grant nothing can switch Wireless debugging on for a call, whatever the Wi-Fi says (a backup restore can bring the choice to such a phone).
+            duringCalls && !hasGrant && usbDebugging.isOff && !wirelessDebuggingOn -> NO_DEBUGGING
             // G04-E (#124): the mode's idle state outranks the Wi-Fi notices (between calls nothing needs the network) but not what makes arming impossible.
             duringCalls && wifi == WifiState.NOT_CONNECTED && !pairingLost -> ARMED_FOR_CALLS_NO_WIFI
             // The named causes are evidence about the present, so they are shown at once rather than after
@@ -166,7 +177,12 @@ enum class ReadinessNotice {
                 !(usbDebugging.isOn && loopbackArmed) &&
                 !LoopbackBorrowPolicy.mayBorrow(offlineRecordingOn, usbDebugging.isOn, loopbackArmed) -> WD_OFF_BY_USER
             // G04-E (#124): below the user's own off and a missing grant (those make arming impossible), above the generic down causes.
-            duringCalls && !pairingLost -> ARMED_FOR_CALLS
+            // "Ready" only on a network that is known to allow it; an unjudged one is being checked, a refused one needs the user.
+            duringCalls && !pairingLost -> when (duringCallsTrust) {
+                DuringCallsWdPolicy.Trust.TRUSTED -> ARMED_FOR_CALLS
+                DuringCallsWdPolicy.Trust.REFUSED -> ARMED_NEEDS_ALLOW
+                DuringCallsWdPolicy.Trust.NEVER_PROBED, null -> ARMED_CHECKING
+            }
             // On Wi-Fi with an unarmed listener, repeated "no connect service": the only thing left that a person can
             // do is allow the network when Android asks. Only a positive CONNECTED counts, and the user's own
             // "off" has already been named above. It outranks STUCK because it says what to do.
@@ -184,6 +200,9 @@ enum class ReadinessNotice {
          */
         fun honestAboutWifi(notice: ReadinessNotice, wifi: WifiState, usbDebugging: UsbDebuggingState): ReadinessNotice =
             if (notice in READY_FAMILY && wifi == WifiState.NOT_CONNECTED && usbDebugging.isOff) NEEDS_WIFI else notice
+
+        /** The notices of "only during calls" between calls: the recorder is down on purpose, so no recorder-down alert and no Home down card. */
+        val DURING_CALLS_IDLE = setOf(ARMED_FOR_CALLS, ARMED_FOR_CALLS_NO_WIFI, ARMED_CHECKING, ARMED_NEEDS_ALLOW)
 
         private val READY_FAMILY = setOf(READY, READY_OFFLINE_PAUSED, MIC_OFF, PHONE_PERMISSION_OFF)
 
@@ -279,6 +298,7 @@ object ReadinessNoticeText {
             adbdStopped = runCatching { AdbShell.adbdState() == com.baba.callvault.integrations.adb.AdbdState.STOPPED }.getOrDefault(false),
             phonePermissionOff = phonePermissionOff,
             duringCalls = com.baba.callvault.integrations.adb.DuringCallsWd.isActive(context),
+            duringCallsTrust = com.baba.callvault.integrations.adb.DuringCallsWd.trustNow(),
         )
         return ReadinessNotice.honestAboutWifi(notice, wifi, usbDebugging)
     }
@@ -315,7 +335,8 @@ object ReadinessNoticeText {
         ReadinessNotice.ARMED_FOR_CALLS, ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI -> R.string.notif_readiness_ready_title
         // True whether or not app calls record, and the one title every surface uses (G08-A1 design §2.2).
         ReadinessNotice.PHONE_PERMISSION_OFF -> R.string.notif_readiness_phone_off_title
-        ReadinessNotice.STARTING -> R.string.notif_readiness_starting_title
+        ReadinessNotice.STARTING, ReadinessNotice.ARMED_CHECKING -> R.string.notif_readiness_starting_title
+        ReadinessNotice.ARMED_NEEDS_ALLOW,
         ReadinessNotice.NO_DEBUGGING,
         ReadinessNotice.NEEDS_WIFI,
         ReadinessNotice.NEEDS_WIFI_TO_RESTART,
@@ -343,6 +364,8 @@ object ReadinessNoticeText {
             if (askingWho) R.string.notif_readiness_wd_off_asking_text else if (usbDebuggingOn) R.string.notif_readiness_wd_off_by_user_usb_on_text else R.string.notif_readiness_wd_off_by_user_text
         ReadinessNotice.STARTING -> R.string.notif_readiness_starting_text
         ReadinessNotice.ARMED_FOR_CALLS -> R.string.g04e_notif_armed_text
+        ReadinessNotice.ARMED_CHECKING -> R.string.g04e_notif_armed_checking_text
+        ReadinessNotice.ARMED_NEEDS_ALLOW -> R.string.g04e_notif_armed_allow_text
         ReadinessNotice.ARMED_FOR_CALLS_NO_WIFI -> R.string.g04e_notif_armed_no_wifi_text
         ReadinessNotice.NO_DEBUGGING -> R.string.notif_readiness_no_debugging_text
         ReadinessNotice.NEEDS_WIFI -> R.string.notif_readiness_needs_wifi_text

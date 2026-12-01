@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">Vous voulez le débogage désactivé entre les appels ? Choisissez-le plus tard dans Réglages ▸ Connexion.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Indisponible tant que le débogage sans fil n\'est activé que pendant les appels.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Vérification de ce Wi-Fi pour l\'enregistrement des appels</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Autorisez ce Wi-Fi : touchez « Toujours autoriser » quand Android pose la question du débogage sans fil</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Si vous ne passez aucun appel pendant environ une semaine, Android peut oublier l\'association de CallVault. L\'appel suivant n\'est alors pas enregistré tant que vous n\'avez pas refait l\'association.</string>
 </resources>

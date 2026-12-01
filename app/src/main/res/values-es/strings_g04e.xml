@@ -41,4 +41,10 @@
     <string name="g04e_wizard_wd_hint">¿Quieres la depuración desactivada entre llamadas? Elígelo más tarde en Ajustes ▸ Conexión.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">No disponible mientras la depuración inalámbrica solo esté activada durante las llamadas.</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_checking_text">Comprobando esta red Wi-Fi para grabar llamadas</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_notif_armed_allow_text">Permite esta red Wi-Fi: toca «Permitir siempre» cuando Android pregunte por la depuración inalámbrica</string>
+    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
+    <string name="g04e_wd_during_calls_pairing">Si pasas aproximadamente una semana sin llamadas, Android puede olvidar el emparejamiento de CallVault. Entonces la siguiente llamada no se graba hasta que vuelvas a emparejar.</string>
 </resources>
