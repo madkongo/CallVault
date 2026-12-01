@@ -80,5 +80,10 @@ object SharedStateReset {
         com.baba.callvault.server.DeliveryGuard.forgetForTest()
         // G08-D: the once-per-process line of an unreadable grant observation.
         com.baba.callvault.system.permissions.GrantObservations.forgetForTest()
+        // G07-D: the idle return's lifetime delivery count and once-per-lifetime line, the idle seam of the death watch (with the registered
+        // death watch it belongs to), and the exit report's once-per-process line.
+        com.baba.callvault.server.IdleDeathReturn.forgetForTest()
+        com.baba.callvault.server.AppStartBinderSender.resetForTest()
+        com.baba.callvault.system.health.ExitReports.forgetForTest()
     }
 }

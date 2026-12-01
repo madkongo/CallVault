@@ -74,6 +74,18 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_SIG_FOREIGN("foreign voice-communication recorder"),
     RS_SIG_TELECOM("Telecom in-call flag"),
     RS_SIG_OTHER("<other>"),
+    IDLE_WAIT("idle death: the app's process died while no call is recorded; looking again in {} s"),
+    IDLE_DELIVER("idle death: delivering the binder, delivery {} of {} for this death, {} of {} for this recorder"),
+    IDLE_BACK("idle death: the app's process is running again"),
+    IDLE_STOPPED("idle death: the app is force-stopped; leaving it stopped"),
+    IDLE_STOPPED_UNKNOWN("idle death: cannot tell whether the app is force-stopped; not delivering"),
+    IDLE_PROC_UNREADABLE("idle death: the process list is unreadable; not delivering (told once per recorder lifetime)"),
+    IDLE_RECORDING("idle death: a recording is running now; the orphan watch owns it, no delivery"),
+    IDLE_SUPERSEDED("idle death: a newer death took over; this wait ends"),
+    IDLE_CAP_DEATH("idle death: {} deliveries made for this death and the app is still not running; no more for this death"),
+    IDLE_CAP_LIFETIME("idle death: {} deliveries made by this recorder; no more until it restarts"),
+    IDLE_NOT_BACK("idle death: the process is still not running after the delivery; next look in {} s"),
+    IDLE_DELIVER_FAILED("idle death: the delivery threw ({})"),
     ;
     override val area get() = "RECORDER"
 }

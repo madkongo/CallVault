@@ -203,4 +203,26 @@ class SharedStateResetTest {
 
         org.junit.Assert.assertFalse("told again after the reset", com.baba.callvault.system.permissions.GrantObservations.toldForTest())
     }
+
+    /** G07-D: the idle return's lifetime cap, its once-per-lifetime line and the test seam of the death watch are cleared by [SharedStateReset.resetAll]. */
+    @Test
+    fun `resetAll clears the idle return state`() {
+        val env = object : com.baba.callvault.server.IdleDeathReturn.Env {
+            override fun isCurrent() = true
+            override fun isRecording() = false
+            override fun mainProcessRunning(): Boolean? = false
+            override fun isStopped(): Boolean? = false
+            override fun deliver() = true
+            override fun sleep(ms: Long) = true
+            override fun say(line: com.baba.callvault.utils.safelog.SafeLine) = Unit
+        }
+        com.baba.callvault.server.IdleDeathReturn.run(env)
+        com.baba.callvault.server.AppStartBinderSender.idleReturnForTest = { }
+        org.junit.Assert.assertEquals(3, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
+
+        SharedStateReset.resetAll()
+
+        org.junit.Assert.assertEquals("the lifetime count starts again", 0, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
+        org.junit.Assert.assertNull("the idle seam is gone", com.baba.callvault.server.AppStartBinderSender.idleReturnForTest)
+    }
 }
