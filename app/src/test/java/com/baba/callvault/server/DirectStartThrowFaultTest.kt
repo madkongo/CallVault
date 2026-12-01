@@ -13,9 +13,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** G13-D1 (PIN-2): `direct_start_throw` makes the direct start refuse, so the recorder takes its scrcpy fallback. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class DirectStartThrowFaultTest {
 
     @After fun tearDown() { DebugFaults.readForTest = null }
