@@ -122,6 +122,12 @@ object RecorderRingPing {
         return took
     }
 
+    /** A call ended (phone or app): its signals are over, so the next call's first sign asks again however soon it comes. */
+    fun onCallIdle() { lastArmSignalAt = -SAME_CALL_MS }
+
+    /** The keep-alive did not start the check an accepted signal asked for (stand-down, gate, destroyed): the memory of it goes, the next sign asks again. */
+    fun notStarted() { lastArmSignalAt = -SAME_CALL_MS }
+
     /** Signals this close together are one call's: the second does not ask the keep-alive again. */
     const val SAME_CALL_MS = 30_000L
 

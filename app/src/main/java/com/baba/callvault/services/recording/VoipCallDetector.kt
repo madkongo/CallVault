@@ -251,6 +251,7 @@ class VoipCallDetector(private val context: Context) {
             endEpisode()
             callActive = false
             VoipArmState.onCallOver()
+            com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
             suspendedForCarrier = false
             handler.removeCallbacks(suspendTimeout)
             AppLogger.i(TAG, "VoIP call ended")
@@ -536,6 +537,7 @@ class VoipCallDetector(private val context: Context) {
         endEpisode()
         callActive = false
         VoipArmState.onCallOver()
+        com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
         // Off the main thread (the stop can take seconds); the phone call's start waits for it, bounded (C1).

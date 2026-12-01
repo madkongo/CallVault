@@ -60,6 +60,22 @@ class RecorderRingPingTest {
         assertEquals(2, armed)
     }
 
+    @Test fun `a dial, the call ending, and a redial inside 30 seconds asks again`() {
+        choose()
+        RecorderRingPing.onCallSignal(context, ringing = false, nowElapsed = 100_000L)
+        RecorderRingPing.onCallIdle()
+        assertTrue(RecorderRingPing.onCallSignal(context, ringing = false, nowElapsed = 105_000L))
+        assertEquals("the second call is its own call", 2, armed)
+    }
+
+    @Test fun `an ask the keep-alive dropped is not remembered, so the next sign asks again`() {
+        choose()
+        RecorderRingPing.onCallSignal(context, ringing = false, nowElapsed = 100_000L)
+        RecorderRingPing.notStarted()
+        RecorderRingPing.onCallSignal(context, ringing = false, nowElapsed = 101_000L)
+        assertEquals(2, armed)
+    }
+
     @Test fun `a ring always asks, in every mode`() {
         assertTrue(RecorderRingPing.onCallSignal(context, ringing = true, nowElapsed = 100_000L))
         assertEquals(1, armed)
@@ -115,6 +131,15 @@ class RecorderRingPingTest {
         assertTrue(ringListener.contains("RecorderRingPing.onCallSignal("))
         val detector = File("src/main/java/com/baba/callvault/services/recording/VoipCallDetector.kt").readText()
         assertTrue(detector.contains("RecorderRingPing.onCallSignal(context, ringing = false)"))
+    }
+
+    @Test fun `the end of a phone call and of an app call both clear the same-call memory, and the keep-alive reports a dropped ask`() {
+        val phone = bodyOf("services/call/CallSessionManager.kt", "fun handlePhoneState(")
+        assertTrue(phone.contains("RecorderRingPing.onCallIdle()"))
+        val detector = File("src/main/java/com/baba/callvault/services/recording/VoipCallDetector.kt").readText()
+        assertTrue(detector.split("RecorderRingPing.onCallIdle()").size - 1 >= 2)
+        val check = bodyOf("services/recording/DaemonKeepAliveService.kt", "private fun requestEarlyAdbdCheck(")
+        assertTrue(check.contains("RecorderRingPing.notStarted()"))
     }
 
     @Test fun `the keep-alive's stand-down and the ring veto sit after the cheap checks, in the order the design wants`() {

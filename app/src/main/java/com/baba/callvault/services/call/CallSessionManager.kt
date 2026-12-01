@@ -339,6 +339,7 @@ class CallSessionManager private constructor(context: Context) {
             session.callAt = 0L
             // G04-E (#124): "only during calls" asks for its release check once the quiet time has passed. Memory and a handler post, no I/O.
             com.baba.callvault.integrations.adb.DuringCallsWd.onCallIdle()
+            com.baba.callvault.integrations.adb.RecorderRingPing.onCallIdle()
             // Any call's end — even one this process never saw start, because the phone killed and restarted
             // CallVault mid-call — is when a recording that call left behind can be saved (backlog #4).
             CutOffRescueWorker.schedule(appContext)
