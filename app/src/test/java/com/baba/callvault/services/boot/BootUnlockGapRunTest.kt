@@ -49,7 +49,7 @@ class BootUnlockGapRunTest {
     private val now = boot + elapsed
 
     @Before fun setUp() {
-        shadowOf(app).grantPermissions(android.Manifest.permission.READ_CALL_LOG)
+        shadowOf(app).grantPermissions(android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.POST_NOTIFICATIONS)
         AppPreferences(app).apply {
             setPrivilegedMode(PrivilegedMode.SHIZUKU)
             setCarrierRecordingEnabled(true)
