@@ -81,6 +81,7 @@ internal enum class BoundedName(val word: MiscLines) {
     UPDATE_WATCH(MiscLines.BC_UPDATE_WATCH),
     STARTUP_READ(MiscLines.BC_STARTUP_READ),
     SELF_CHECK(MiscLines.BC_SELF_CHECK),
+    STARTUP_SYNC(MiscLines.BC_STARTUP_SYNC),
     ;
 
     val key: String get() = word.text

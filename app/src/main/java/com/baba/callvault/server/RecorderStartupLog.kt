@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedName
 import java.io.File
 import java.io.FileOutputStream
 
@@ -19,7 +21,7 @@ import java.io.FileOutputStream
  * One record per line: `v1;epoch;bootId;pid;stage;class;frames=<n>;ours=<up to 4 of our frames>;first=<first framework frame>`. It never holds a
  * message (a message can hold a path, a number or a name).
  *
- * The line is written and flushed before anything else; the disk sync runs on a throwaway daemon thread that is joined for at most
+ * The line is written and flushed before anything else; the disk sync runs on the shared bounded worker (BoundedCall) for at most
  * [SYNC_JOIN_MS], so a dying process never hangs on storage (a sync that does not finish is left behind and the handler returns).
  *
  * The app reads the file through `diagnosticDump(`[DUMP_KEY]`)` and parses it with [parse]: a line that does not parse is an
@@ -105,7 +107,7 @@ internal object RecorderStartupLog {
 
     /**
      * Appends [line] to [file] and flushes it; the ring keeps whole lines and at most [MAX_BYTES] (the oldest lines go first). The disk sync is
-     * [sync], run on a throwaway daemon thread joined for at most [SYNC_JOIN_MS].
+     * [sync], run on the bounded worker for at most [SYNC_JOIN_MS].
      */
     fun append(file: File, line: String, sync: (FileOutputStream) -> Unit = { it.fd.sync() }): Write {
         val result = try {
@@ -117,9 +119,8 @@ internal object RecorderStartupLog {
             FileOutputStream(file, fits).use { out ->
                 out.write(payload.toByteArray(Charsets.UTF_8))
                 out.flush()
-                val t = Thread { runCatching { sync(out) } }.apply { isDaemon = true; name = "cv-startup-sync" }
-                t.start()
-                runCatching { t.join(SYNC_JOIN_MS) }
+                // Bounded by the shared worker (BoundedCall): a sync that does not finish is left behind and the handler returns.
+                BoundedCall.run(BoundedName.STARTUP_SYNC, SYNC_JOIN_MS) { sync(out); true }
             }
             Write.WRITTEN
         } catch (e: java.io.IOException) {

@@ -346,7 +346,8 @@ object RecorderBackend {
      */
     private fun selfCheckAfterNoBinder(context: Context, launch: LaunchContext, launched: Boolean) {
         if (launched) {
-            RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
+            // Not on a call's bring-up: a bounded read of up to 1 s has no place in a call's start; the next non-call fresh recorder reads it.
+            if (!BringUpDeadline.isSet()) RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
             return
         }
         if (!launch.launchedThisRun || launch.stoppedByCall || launch.sparedDaemon || BringUpDeadline.isSet()) return
@@ -955,7 +956,7 @@ object RecorderBackend {
         ShizukuRecorderHealth.onBindOutcome(bind)
         // G06-D (#367): the streak of READY binds that delivered no binder; one always-on line at the third, the fact behind G07's alert.
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(bind, bindWaitMs)?.let { runCatching { timeline(context, it) } }
-        if (bind == ShizukuBind.ReadyBound) RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
+        if (bind == ShizukuBind.ReadyBound && !BringUpDeadline.isSet()) RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
         return bind
     }
 

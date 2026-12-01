@@ -26,7 +26,7 @@ import com.baba.callvault.utils.safelog.templates.RecorderLines
  *   newer line does. A torn line is told once per size, not at every binder.
  * - An old recorder answers null: one `not available` line per process.
  * - A read that did not answer (timed out, busy, threw) is UNKNOWN: told, and tried again at the next fresh binder.
- * - The read runs on its own thread, so nothing waits for it, least of all a call's start.
+ * - The read is bounded to [READ_CAP_MS] and the caller skips it on a call's bring-up, so no call waits for it.
  */
 internal object RecorderStartupTrace {
     private const val READ_CAP_MS = 1_000L
@@ -125,20 +125,17 @@ internal object RecorderStartupTrace {
     @Volatile private var unavailableSaid = false
     @Volatile private var readFor: Any? = null
 
-    /** Reads once per recorder binder, on its own thread, and says what it found through [tell]; a read that did not answer is tried again at the next fresh binder. */
+    /** Reads once per recorder binder, (bounded) and says what it found through [tell]; a read that did not answer is tried again at the next fresh binder. */
     fun readOnce(service: IRecorderService?, tell: (SafeLine) -> Unit) {
         val binder = service?.asBinder() ?: return
         synchronized(this) {
             if (readFor === binder) return
             readFor = binder
         }
-        val worker = Thread {
-            val answer = BoundedCall.run(BoundedName.STARTUP_READ, READ_CAP_MS, log = { SetupLog.w(SetupTag.RECORDER_BACKEND, it) }) {
-                service.diagnosticDump(RecorderStartupLog.DUMP_KEY, null).orEmpty()
-            }
-            apply(answer, binder, tell)
-        }.apply { isDaemon = true; name = BoundedName.STARTUP_READ.key }
-        runCatching { worker.start() }.onFailure { synchronized(this) { if (readFor === binder) readFor = null } }
+        val answer = BoundedCall.run(BoundedName.STARTUP_READ, READ_CAP_MS, log = { SetupLog.w(SetupTag.RECORDER_BACKEND, it) }) {
+            service.diagnosticDump(RecorderStartupLog.DUMP_KEY, null).orEmpty()
+        }
+        apply(answer, binder, tell)
     }
 
     private fun apply(answer: BoundedResult<String>, binder: Any, tell: (SafeLine) -> Unit) {

@@ -72,13 +72,11 @@ class RecorderStartupLogTest {
     @Test
     fun `append flushes the line to the file and the sync is bounded`() {
         val f = tmp.newFile("ring")
-        var syncStarted = false
         val parked = Object()
         val started = System.nanoTime()
-        val w = RecorderStartupLog.append(f, "line-1") { syncStarted = true; synchronized(parked) { runCatching { parked.wait(5_000) } } }
+        val w = RecorderStartupLog.append(f, "line-1") { synchronized(parked) { runCatching { parked.wait(5_000) } } }
         assertEquals(RecorderStartupLog.Write.WRITTEN, w)
         assertEquals("line-1\n", f.readText())
-        assertTrue(syncStarted || true)
         // A sync that never finishes does not hold the handler for more than its join (ratio, not wall time: far under the 5 s the sync waits).
         assertTrue((System.nanoTime() - started) / 1_000_000 < 3_000)
         synchronized(parked) { parked.notifyAll() }

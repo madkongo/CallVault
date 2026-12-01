@@ -57,5 +57,3 @@ system/diagnostics/AlwaysOnWriter.kt 1 # cv-always-on: the always-on files' one 
 server/SwapStartGate.kt 1 # cv-swap-bound: the single worker that caps the swap's busy read (500 ms) and kill (2 s) inside the write lock (W3-G13 §3.6); process lifetime, daemon thread
 server/RecorderClientPolicy.kt 1 # cv-identity-read: the single worker for the recorder's bounded package reads (1 s per caller read, W3-G13 §3.2, §17.4); process lifetime, daemon thread
 server/DeliveryPackageCheck.kt 1 # cv-delivery-read: the single worker for the recorder's delivery package reads (one overall budget per decision, W3-G13 round 1 finding 4); never shared with the identity reads; process lifetime, daemon thread
-server/RecorderStartupLog.kt 1 # cv-startup-sync: the throwaway daemon thread that runs fd.sync() for the start-up ring, joined for at most 200 ms so a dying recorder never hangs on storage (W3-G06 §5.3, Q28); one per write
-server/RecorderStartupTrace.kt 1 # cv-startup-read: the app's one worker per recorder binder for the bounded start-up ring read (1 s), so a call's bring-up never waits for it (W3-G06 §5.3); daemon thread, ends with the read

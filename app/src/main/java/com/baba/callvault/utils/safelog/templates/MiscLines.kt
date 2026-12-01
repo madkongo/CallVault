@@ -73,6 +73,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_UPDATE_WATCH("cv-update-watch"),
     BC_STARTUP_READ("cv-startup-read"),
     BC_SELF_CHECK("cv-selfcheck-run"),
+    BC_STARTUP_SYNC("cv-startup-sync"),
     BC_VOIP_CANDIDATES("voip-candidates"),
     BC_VOIP_CANDIDATES_JOB("voip-candidates-job"),
     BC_VOIP_START_ID("cv-voip-start-id"),
