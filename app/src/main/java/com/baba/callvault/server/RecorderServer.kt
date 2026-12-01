@@ -69,6 +69,8 @@ object RecorderServer {
         }
         val pid = Process.myPid()
         val uid = Process.myUid()
+        // W3-G06 §5.3 (#277): first of all, so a recorder that dies while it starts leaves a line the next one can report.
+        RecorderStartupLog.install(uid, pid)
 
         // W3-G13 §3.1, §16.3: the launch secret and certificate hash arrive in the environment (never on a command line). Read once,
         // removed from the native environment, kept in memory. A recorder with neither a secret nor the fallback marker would deliver
@@ -143,6 +145,7 @@ object RecorderServer {
             }.apply { isDaemon = true; name = "cv-logcat-grow" }.start()
             Looper.loop()
         } catch (t: Throwable) {
+            RecorderStartupLog.recordFailure(RecorderStartupLog.Stage.MAIN, t, uid, pid)
             AppLogger.e(TAG, "RecorderServer fatal: ${t.message}", t)
         }
     }

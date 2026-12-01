@@ -89,6 +89,17 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     IDLE_CAP_LIFETIME("idle death: {} deliveries made by this recorder; no more until it restarts"),
     IDLE_NOT_BACK("idle death: the process is still not running after the delivery; next look in {} s"),
     IDLE_DELIVER_FAILED("idle death: the delivery threw ({})"),
+    ST_FAILED("recorder start-up failure earlier: stage={} class={} frames={} ours={} first={} older={}"),
+    ST_UNPARSED("recorder start-up trace: a record could not be read (unparsed, size={}); it is not skipped past"),
+    ST_UNAVAILABLE("recorder start-up trace: not available (this recorder is an older build)"),
+    ST_UNWRITABLE("recorder start-up trace: the recorder could not write its ring file"),
+    ST_NO_ANSWER("recorder start-up trace: no answer ({}); read again at the next fresh recorder"),
+    SC_OK("launch self-check: this build's classes load and the runtime answers; the recorder still sent no binder"),
+    SC_FAILED("launch self-check: {} (output shape: {})"),
+    SC_FAILED_PLAIN("launch self-check: {}"),
+    SC_NOT_RUN("launch self-check: not run ({})"),
+    SC_WHY_NO_CONNECTION("no live ADB connection to run it on"),
+    SC_WHY_UNKNOWN("the check could not run or was cut short"),
     ;
     override val area get() = "RECORDER"
 }

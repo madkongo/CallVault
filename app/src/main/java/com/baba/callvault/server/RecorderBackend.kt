@@ -339,6 +339,23 @@ object RecorderBackend {
         }
     }
 
+    /**
+     * G06-D (#277): a launch that sent no binder is told WHY by a self-check of this build, once per process and APK path. Never on a call's
+     * bring-up (it is a diagnosis, not a start), never while the launcher holds the heavy ADB lock (it has returned), never when the call's STOP
+     * ended the run. A recorder that did come up has its earlier start-up failure read instead, on its own thread.
+     */
+    private fun selfCheckAfterNoBinder(context: Context, launch: LaunchContext, launched: Boolean) {
+        if (launched) {
+            RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
+            return
+        }
+        if (!launch.launchedThisRun || launch.stoppedByCall || launch.sparedDaemon || BringUpDeadline.isSet()) return
+        val apk = context.applicationInfo.sourceDir
+        if (!LaunchSelfCheck.shouldRun(apk)) return
+        runCatching { LaunchSelfCheck.run(context, apk) { timeline(context, it) } }
+            .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SELF_CHECK_THREW, Arg.failure(it))) }
+    }
+
     /** One standalone run, led by this thread: the launch, then the clearing of leftovers. */
     private fun standaloneRun(context: Context, launch: LaunchContext, timeoutMs: Long): LaunchResult {
         val caller = launch.caller
@@ -364,6 +381,7 @@ object RecorderBackend {
         // Symmetric with the Shizuku branch: our daemon clears any Shizuku-hosted recorder left
         // over from a previous mode. Shizuku's own removal cannot reach a service started by an
         // older app version (its args no longer match), so this is the only thing that can.
+        selfCheckAfterNoBinder(context, launch, launched)
         if (launched) clearStaleRecorders(context, caller, withProcessList = launch.launchedThisRun)
         return LaunchResult(launched, launch)
     }
@@ -928,6 +946,7 @@ object RecorderBackend {
         lastShizukuBind = bind
         threadShizukuBind.set(bind)
         ShizukuRecorderHealth.onBindOutcome(bind)
+        if (bind == ShizukuBind.ReadyBound) RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
         return bind
     }
 

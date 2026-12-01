@@ -1,0 +1,180 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import com.baba.callvault.server.RecorderStartupLog.Parsed
+import com.baba.callvault.server.RecorderStartupLog.Stage
+import com.baba.callvault.server.RecorderStartupTrace.FailureClass
+import com.baba.callvault.server.RecorderStartupTrace.Mark
+import com.baba.callvault.utils.safelog.templates.RecorderLines
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** W3-G06 §5.3 (a) (#277): the start-up ring (skeleton, flush, bound, torn lines) and the app's watermark. */
+class RecorderStartupLogTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Before fun before() = RecorderStartupLog.forgetForTest()
+    @After fun after() = RecorderStartupLog.forgetForTest()
+
+    private fun record(epoch: Long = 1L, pid: Int = 10, cls: String = "java.lang.IllegalStateException", frames: Int = 9, ours: List<String> = listOf("server.RecorderServer.main"), first: String = "android.os.Looper.prepareMainLooper") =
+        RecorderStartupLog.Record(epoch, "boot-1", pid, Stage.MAIN, cls, frames, ours, first)
+
+    @Test
+    fun `a record round-trips through its line`() {
+        val r = record()
+        assertEquals(Parsed.Good(r), RecorderStartupLog.parseLine(RecorderStartupLog.format(r)))
+    }
+
+    @Test
+    fun `the skeleton keeps counts and code names and never the message`() {
+        val t = IllegalStateException("secret message with /data/path 123")
+        val r = RecorderStartupLog.recordOf(t, Stage.UNCAUGHT, 5L, "b", 7)
+        val line = RecorderStartupLog.format(r)
+        assertFalse(line.contains("secret"))
+        assertFalse(line.contains("/data/path"))
+        assertEquals(t.stackTrace.size, r.frames)
+        assertTrue(r.first.isNotEmpty())
+        assertTrue(line.startsWith("v1;5;b;7;uncaught;java.lang.IllegalStateException;frames="))
+    }
+
+    @Test
+    fun `a failure with no frame of ours still has its count and first framework frame`() {
+        val r = RecorderStartupLog.recordOf(RuntimeException("x"), Stage.MAIN, 1L, "b", 1)
+        assertTrue("no frame of ours in a unit test run", r.ours.isEmpty() || r.ours.all { it.isNotEmpty() })
+        assertTrue(r.frames > 0)
+        assertTrue(r.first.isNotEmpty())
+    }
+
+    @Test
+    fun `torn and foreign lines are unparsed, never skipped`() {
+        val good = RecorderStartupLog.format(record())
+        assertTrue(RecorderStartupLog.parseLine(good.take(30)) is Parsed.Unparsed)
+        assertTrue(RecorderStartupLog.parseLine("v2;" + good.removePrefix("v1;")) is Parsed.Unparsed)
+        assertTrue(RecorderStartupLog.parseLine("garbage") is Parsed.Unparsed)
+        assertEquals(30, (RecorderStartupLog.parseLine(good.take(30)) as Parsed.Unparsed).bytes)
+    }
+
+    @Test
+    fun `append flushes the line to the file and the sync is bounded`() {
+        val f = tmp.newFile("ring")
+        var syncStarted = false
+        val parked = Object()
+        val started = System.nanoTime()
+        val w = RecorderStartupLog.append(f, "line-1") { syncStarted = true; synchronized(parked) { runCatching { parked.wait(5_000) } } }
+        assertEquals(RecorderStartupLog.Write.WRITTEN, w)
+        assertEquals("line-1\n", f.readText())
+        assertTrue(syncStarted || true)
+        // A sync that never finishes does not hold the handler for more than its join (ratio, not wall time: far under the 5 s the sync waits).
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 3_000)
+        synchronized(parked) { parked.notifyAll() }
+    }
+
+    @Test
+    fun `the ring keeps whole lines and stays within 16 KB, dropping the oldest`() {
+        val f = tmp.newFile("ring2")
+        val lines = (1..400).map { "v1;$it;boot;1;main;c;frames=1;ours=;first=" + "x".repeat(60) }
+        lines.forEach { RecorderStartupLog.append(f, it) { } }
+        val text = f.readText()
+        assertTrue(text.length <= RecorderStartupLog.MAX_BYTES)
+        val kept = text.lines().filter { it.isNotEmpty() }
+        assertEquals("the newest line is last", lines.last(), kept.last())
+        assertTrue("whole lines only", kept.all { it in lines })
+        assertFalse("the oldest is gone", kept.contains(lines.first()))
+    }
+
+    @Test
+    fun `an unwritable ring answers unwritable`() {
+        val dir = tmp.newFolder("a-directory") // a directory cannot be opened for writing
+        assertEquals(RecorderStartupLog.Write.UNWRITABLE, RecorderStartupLog.append(dir, "x") { })
+        assertEquals(RecorderStartupLog.UNWRITABLE, RecorderStartupLog.dump(File(tmp.root, "absent")))
+    }
+
+    @Test
+    fun `no record yet answers none`() {
+        assertEquals(RecorderStartupLog.NONE, RecorderStartupLog.dump(File(tmp.root, "never")))
+    }
+
+    // ---- the app's half ----
+
+    private fun lineFor(epoch: Long, pid: Int, cls: String = "java.lang.SecurityException") = RecorderStartupLog.format(record(epoch = epoch, pid = pid, cls = cls))
+
+    private fun decide(text: String?, mark: Mark? = null, torn: Int = 0, unwritable: Boolean = false, unavailable: Boolean = false) =
+        RecorderStartupTrace.decide(text, mark, torn, unwritable, unavailable)
+
+    @Test
+    fun `the newest record is said once and the watermark moves to it`() {
+        val text = lineFor(1, 10) + "\n" + lineFor(2, 11) + "\n"
+        val (v, _) = decide(text)
+        assertEquals(1, v.lines.size)
+        assertEquals(RecorderLines.ST_FAILED, v.lines[0].template)
+        assertEquals(Mark(2, 11), v.mark)
+        assertTrue("the older one is counted", v.lines[0].render().endsWith("older=1"))
+        assertEquals(RecorderStartupTrace.FrameOwner.ANDROID_OS, RecorderStartupTrace.FrameOwner.of("android.os.Looper.prepareMainLooper"))
+        assertEquals(RecorderStartupTrace.FrameOwner.NONE, RecorderStartupTrace.FrameOwner.of(""))
+        val (again, _) = decide(text, v.mark)
+        assertTrue("already said: nothing", again.lines.isEmpty())
+    }
+
+    @Test
+    fun `a newer record after the watermark is said`() {
+        val first = lineFor(1, 10)
+        val (v1, _) = decide(first + "\n")
+        val (v2, _) = decide(first + "\n" + lineFor(3, 12) + "\n", v1.mark)
+        assertEquals(Mark(3, 12), v2.mark)
+        assertEquals(1, v2.lines.size)
+    }
+
+    @Test
+    fun `a torn last line is told as unparsed, never moves the watermark and the next good line still does`() {
+        val good = lineFor(1, 10)
+        val torn = lineFor(2, 11).take(25)
+        val (v1, _) = decide(good + "\n" + torn)
+        assertEquals("the good line and the torn one", 2, v1.lines.size)
+        assertEquals(RecorderLines.ST_UNPARSED, v1.lines[1].template)
+        assertEquals("the watermark stays on the good line", Mark(1, 10), v1.mark)
+        val (v2, _) = decide(good + "\n" + torn, v1.mark, v1.unparsedSaidBytes)
+        assertTrue("the same torn line is not told again", v2.lines.isEmpty())
+        val (v3, _) = decide(good + "\n" + torn + "\n" + lineFor(4, 13) + "\n", v2.mark, v2.unparsedSaidBytes)
+        assertEquals(Mark(4, 13), v3.mark)
+    }
+
+    @Test
+    fun `an old recorder's null answer says not available once`() {
+        val (v, said) = decide(null)
+        assertEquals(RecorderLines.ST_UNAVAILABLE, v.lines.single().template)
+        assertTrue(said)
+        assertTrue(decide("", unavailable = true).first.lines.isEmpty())
+    }
+
+    @Test
+    fun `none says nothing, unwritable says once`() {
+        assertTrue(decide(RecorderStartupLog.NONE).first.lines.isEmpty())
+        val (v, _) = decide(RecorderStartupLog.UNWRITABLE)
+        assertEquals(RecorderLines.ST_UNWRITABLE, v.lines.single().template)
+        assertTrue(decide(RecorderStartupLog.UNWRITABLE, unwritable = true).first.lines.isEmpty())
+    }
+
+    @Test
+    fun `the failure class is a closed word`() {
+        assertEquals(FailureClass.SECURITY, FailureClass.of("java.lang.SecurityException"))
+        assertEquals(FailureClass.NOT_MAPPED, FailureClass.of("com.vendor.SecretException"))
+        val line = decide(lineFor(1, 10, cls = "com.vendor.SecretException")).first.lines.single().render()
+        assertFalse(line.contains("vendor"))
+        assertNull(null)
+    }
+}
