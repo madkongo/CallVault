@@ -133,12 +133,13 @@ class VoipLockFenceTest {
     @Test
     fun `stop, pause and resume sent by the unlock step are applied while the lock still reads locked`() {
         val service = serviceFor()
-        val before = tap(service, DaemonKeepAliveService.ACTION_VOIP_STOP, LockScreenActions.EXTRA_VIA_UNLOCK)
+        val both = arrayOf(LockScreenActions.EXTRA_FROM_NOTIFICATION, LockScreenActions.EXTRA_VIA_UNLOCK)
+        val before = tap(service, DaemonKeepAliveService.ACTION_VOIP_STOP, *both)
         assertTrue(stopApplied(before))
-        tap(service, DaemonKeepAliveService.ACTION_VOIP_PAUSE, LockScreenActions.EXTRA_VIA_UNLOCK)
+        tap(service, DaemonKeepAliveService.ACTION_VOIP_PAUSE, *both)
         assertTrue(pauseReached())
         ShadowLog.clear()
-        tap(service, DaemonKeepAliveService.ACTION_VOIP_RESUME, LockScreenActions.EXTRA_VIA_UNLOCK)
+        tap(service, DaemonKeepAliveService.ACTION_VOIP_RESUME, *both)
         assertTrue(pauseReached())
         looper.idleFor(Duration.ofMillis(800))
         assertFalse(refused("STOP") || refused("PAUSE") || refused("RESUME"))

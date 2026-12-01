@@ -73,7 +73,10 @@ class LockedActionRefusalTest {
 
     @Test
     fun `a notification stop through the unlock step is applied and never refused, even if the lock still reads locked`() {
-        send { it.putExtra(LockScreenActions.EXTRA_VIA_UNLOCK, true) }
+        send {
+            it.putExtra(LockScreenActions.EXTRA_FROM_NOTIFICATION, true)
+            it.putExtra(LockScreenActions.EXTRA_VIA_UNLOCK, true)
+        }
         assertTrue(lines().toString(), applied())
         assertFalse(lines().toString(), refused())
         assertFalse(settled())
