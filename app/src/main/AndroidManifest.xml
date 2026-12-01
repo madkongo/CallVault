@@ -399,6 +399,19 @@
             android:name=".services.recording.NoticeSwipeReceiver"
             android:exported="false" />
 
+        <!-- N2-019 (G04-E): before the first unlock after a restart, one quiet notice that CallVault cannot record yet. Own process
+             (the application class starts nothing of the app there) and no credential-encrypted storage: one device-protected flag only. -->
+        <receiver
+            android:name=".services.boot.LockedBootNotice"
+            android:directBootAware="true"
+            android:process=":lockedboot"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".services.boot.BootReceiver"
             android:enabled="true"

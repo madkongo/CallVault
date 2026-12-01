@@ -1588,7 +1588,11 @@ class AppPreferences(context: Context) {
     fun getRecordingState(): RecordingState = RecordingState.fromKey(getString(Key.RECORDING_STATE, DefaultsValue.RECORDING_STATE))
 
     /** Sets the master recording switch. */
-    fun setRecordingState(state: RecordingState) = setString(Key.RECORDING_STATE, state.key)
+    fun setRecordingState(state: RecordingState) {
+        setString(Key.RECORDING_STATE, state.key)
+        // N2-019 (G04-E): the locked-boot notice's one flag follows the switch (device-protected, written asynchronously).
+        com.baba.callvault.services.boot.LockedBootMirror.write(appContext, this)
+    }
 
     /** Gets the scheduled sweep hour (0-23) for Daily/Weekly modes. */
     fun getSyncTimeHour() = getInt(Key.SYNC_TIME_HOUR, DefaultsValue.SYNC_TIME_HOUR)

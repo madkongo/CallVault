@@ -75,6 +75,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // The `:restart` process only starts MainActivity and ends the old process (RestartHandoff). It starts nothing of the app:
         // no log, no database, no preferences, no Room, no scope.
         if (com.baba.callvault.data.RestartHandoff.isRestartProcess(Application.getProcessName())) return
+        // N2-019 (G04-E): the locked-boot notice runs here BEFORE the first unlock, when credential storage cannot be read: nothing of the app starts.
+        if (com.baba.callvault.services.boot.LockedBootNotice.isLockedBootProcess(Application.getProcessName())) return
         // The Drive copier runs in its own process so that Android, when Google Drive's process dies, kills
         // only that one and not the app (see DriveCopyService). Everything below belongs to the main process
         // — schedulers, the daemon link, and "a fresh process means nothing is still transcribing", which
@@ -131,6 +133,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // the app was running again after a stop (review C141). One small prefs write per main-process start.
         runCatching { com.baba.callvault.system.health.AppStartRing.record(applicationContext) }
             .onFailure { setupFailure('w', SetupLines.APP_START_TIME_FAILED, it) }
+        // N2-019 (G04-E): the app is running, so the phone is unlocked: the lock-screen notice goes, and its one flag is rewritten for the next locked boot.
+        com.baba.callvault.services.boot.LockedBootNotice.cancel(applicationContext)
+        com.baba.callvault.services.boot.LockedBootMirror.write(applicationContext)
         // G12-A2 (N2-091, N2-088): the settings journal listens from now on, and the settings history of the gap sweep is repaired or
         // seeded off the main thread. The listener is held in a static field (the platform holds listeners weakly).
         com.baba.callvault.system.diagnostics.SettingsChangeJournal.install(applicationContext)

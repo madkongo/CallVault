@@ -105,12 +105,19 @@ object SilentFailureNotifier {
     /** G16-C (AIDL-SLOTS.md): "Drive backup is waiting for unmetered Wi-Fi: N calls" (§4.1, L5). */
     internal const val ID_DRIVE_WAITING_WIFI = 4747
 
+    /** G04-E (#124): a call was not recorded because "only during calls" needs a Wi-Fi network that allowed Wireless debugging. Not in AIDL-SLOTS.md yet: the coordinator records it. */
+    internal const val ID_DURING_CALLS_NOT_RECORDED = 4751
+
+    /** AIDL-SLOTS.md: 4743, the calls that started before the first unlock (G07-C's id, used here first). */
+    internal const val ID_MISSED_BEFORE_UNLOCK = 4743
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
         ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK, ID_MIC_HELD_BY_OTHER,
         ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER, ID_KEEPALIVE_DOWN, ID_DRIVE_MARKED_DELETED, ID_DRIVE_WAITING_WIFI,
+        ID_DURING_CALLS_NOT_RECORDED, ID_MISSED_BEFORE_UNLOCK,
     )
 
     /**
@@ -324,6 +331,37 @@ object SilentFailureNotifier {
             com.baba.callvault.integrations.adb.WdAsk.SWITCH_ON -> R.string.notif_wd_needed_title to R.string.notif_wd_needed_text
             com.baba.callvault.integrations.adb.WdAsk.CHECK -> R.string.notif_wd_check_title to R.string.notif_wd_check_text
             com.baba.callvault.integrations.adb.WdAsk.CYCLE -> R.string.notif_wd_cycle_title to R.string.notif_wd_cycle_text
+    /**
+     * "Only during calls" could not arm for this call (BabApps #124, design W1-G04 §7.3): no Wi-Fi, or a network that never allowed Wireless
+     * debugging. [needsNetworkAllowed] asks the user to tap "Always allow"; otherwise it says the mode needs Wi-Fi. Quiet when repeated.
+     */
+    fun noteDuringCallsNotRecorded(context: Context, needsNetworkAllowed: Boolean): Boolean {
+        val l = LocalizedContext.of(context)
+        val (title, text) =
+            if (needsNetworkAllowed) R.string.g04e_notif_network_title to R.string.g04e_notif_network_text
+            else R.string.g04e_notif_not_recorded_title to R.string.g04e_notif_not_recorded_text
+        return post(
+            context,
+            id = ID_DURING_CALLS_NOT_RECORDED,
+            title = l.getString(title),
+            text = l.getString(text),
+            quietRepeat = true,
+            contentIntent = context.wirelessDebuggingRowPendingIntent(ID_DURING_CALLS_NOT_RECORDED),
+        )
+    }
+
+    /** N2-019: how many calls started between the restart and the first unlock without a recording; only a count, said once. */
+    fun noteCallsMissedBeforeUnlock(context: Context, count: Int): Boolean {
+        val l = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_MISSED_BEFORE_UNLOCK,
+            info = true,
+            title = l.getString(R.string.g04e_notif_missed_title),
+            text = l.getString(R.string.g04e_notif_missed_text, count),
+        )
+    }
+
         }
         return post(
             context,
