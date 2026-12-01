@@ -1645,7 +1645,15 @@ object AdbShell {
      */
     private fun writeWirelessDebuggingOn(context: Context): SettingWriteResult {
         if (AutoBlocker.isBlocking(context)) return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking; nothing written")
-        val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
+        // G04-E (#124): "only during calls" exists to switch this on at the ring, so the call veto must not refuse this one write (design §7.2 step 2:
+        // the arming itself, no recorder to protect). Narrow: this ON write only, only while the mode's window is open, asked again before each write.
+        val result = if (DuringCallsWd.armWriteMayPassCallVeto(context)) {
+            AdbSettingsWriter.liftingCallVeto({ DuringCallsWd.armWriteMayPassCallVeto(context) }, why = AdbSettingsWriter.LiftWhy.DURING_CALLS_ARM_AT_RING) {
+                AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
+            }
+        } else {
+            AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
+        }
         if (!result.written && !result.alreadySet) {
             SetupLog.w(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.WD_ON_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
             if (result.outcome == WriteOutcome.BLOCKED) askUserAfterBlockedEnable(context)

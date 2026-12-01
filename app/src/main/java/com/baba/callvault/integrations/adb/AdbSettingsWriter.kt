@@ -311,8 +311,8 @@ object AdbSettingsWriter {
     /** The N2-010 lift of the call veto for the writes [block] makes on THIS thread. */
     private val callVetoLift = ThreadLocal<Lift?>()
 
-    /** Why a write during a call is allowed: a fixed reason, logged by name (nothing a write could drop = adbd stopped, no recorder answers, no local-fallback recording, no app-call session). */
-    enum class LiftWhy { NOTHING_A_WRITE_COULD_DROP, ON_HALF_PUTS_BACK_OUR_OWN_OFF }
+    /** Why a write during a call is allowed: a fixed reason, logged by name (nothing a write could drop = adbd stopped, no recorder answers, no local-fallback recording, no app-call session; or the "only during calls" arm's own switch-on at a ring, with no recorder connected). */
+    enum class LiftWhy { NOTHING_A_WRITE_COULD_DROP, ON_HALF_PUTS_BACK_OUR_OWN_OFF, DURING_CALLS_ARM_AT_RING }
 
     /**
      * Runs [block] with the call veto lifted for its writes on this thread, each write re-asking [stillAllowed] first (design W1-G04 §2.1).

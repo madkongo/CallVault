@@ -137,6 +137,14 @@ object DuringCallsWd {
         armWindowOpen = armWindow && nowElapsed < armWindowUntil,
     )
 
+    /**
+     * Whether the switch-ON for this call's arm may pass the writer's call veto (G04-E, the emulator's call-loss bug): the mode is on, a ring, dial
+     * or off-hook opened the window, and no recorder is connected (so there is nothing a write could drop). Asked again right before each write. Only
+     * [AdbShell.writeWirelessDebuggingOn] asks it: switch-offs and USB debugging never do, so the release stays vetoed while a call is up.
+     */
+    fun armWriteMayPassCallVeto(context: Context, nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean =
+        isActive(context) && nowElapsed < armWindowUntil && !RecorderConnection.isConnected
+
     // ---- the ring ----
 
     /** Why this ring must not arm, or null. Off the main thread: it reads the switch. Says the verdict and, for Wi-Fi and network causes, tells the user. */
