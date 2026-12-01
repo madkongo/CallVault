@@ -128,9 +128,9 @@ object UpdateConfirmWatch {
             val executor = Executor { task -> ProcessScope.scope.launch { task.run() } }
             if (Build.VERSION.SDK_INT >= 31) {
                 val audio = requireNotNull(context.getSystemService(AudioManager::class.java))
-                val listener = AudioManager.OnModeChangedListener { mode -> if (mode != AudioManager.MODE_NORMAL) onSignal() }
-                audio.addOnModeChangedListener(executor, listener)
-                return Handle { audio.removeOnModeChangedListener(listener) }
+                // The API 31 listener lives only in the @RequiresApi class: Android 11 cannot load it (NewerApiListenersStayInGatedClassesTest).
+                val subscription = com.baba.callvault.services.recording.ModeChangeSubscription(audio, executor) { mode -> if (mode != AudioManager.MODE_NORMAL) onSignal() }
+                return Handle { subscription.cancel() }
             }
             return registerTelephony(context, executor, onSignal)
         }
