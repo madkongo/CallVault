@@ -24,6 +24,17 @@ import com.baba.callvault.utils.safelog.templates.KeepAliveLines
  *  - Shizuku: the process anchor and status notice, asks Shizuku for its recorder again when it is down, and hosts
  *    app-call detection when app calls are on. Never touches our ADB (see [mayUseAdb]).
  * One rule, read by every place that starts or stops the service, so they cannot disagree.
+ *
+ * MEASURED 2026-11-30 (G08-A2, N2-041, BabApps #363; Android 11 emulator, API 30, Permission Controller r_aml_300900706; evidence in
+ * reports/device-r1-g08a2.md; status: tested by Claude, not confirmed on a phone): the auto-revoke job ("Pause app activity if unused") did NOT revoke
+ * CallVault's permissions while this service ran in the foreground, and DID revoke them when the app was force-stopped with nothing protecting it.
+ * So a running service is what keeps the permissions, and `isAutoRevokeWhitelisted` being false is not a risk while it runs (see
+ * `RecordingRiskReasons.COUNT_HIBERNATION`). Nothing was changed for it: no code reads the hibernation setting as a reason.
+ *
+ * A second exemption, INFERRED from one component-disable test on that one emulator image and not checked on any other API level or maker build:
+ * with `VoipRingListenerService` (a notification-listener service) declared, the same job revoked nothing even with the app force-stopped, although it
+ * was not an enabled listener; with that component disabled, the job revoked. Do not rely on it, and do not remove the service for another reason
+ * without repeating that test. Not measured: a long-down keep-alive on a real phone, other API levels, makers' own auto-revoke variants.
  */
 object KeepAlivePolicy {
 

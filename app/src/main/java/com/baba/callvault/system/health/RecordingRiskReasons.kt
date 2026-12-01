@@ -9,6 +9,7 @@
 package com.baba.callvault.system.health
 
 import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -29,6 +30,7 @@ import com.baba.callvault.utils.safelog.templates.KeepAliveLines
  * looks right (R5). Declaration order is the order the Home card names them.
  *
  * [inNotice] is false for notifications being off: a notification cannot announce that notifications are off.
+ * [urgent] reasons are told at once, not at the next daily check (the Phone permission is the only one: no call is recorded without it).
  */
 enum class RiskReason(
     val inNotice: Boolean,
@@ -38,7 +40,16 @@ enum class RiskReason(
     @param:StringRes val lineTextRes: Int,
     /** The label on the button that opens the right system screen. */
     @param:StringRes val fixTextRes: Int,
+    val urgent: Boolean = false,
 ) {
+    /**
+     * The Phone permission was taken away after setup, with phone calls on and recording ACTIVE ([com.baba.callvault.onboarding.SetupItemsOff]).
+     * The words are 4720's and Home's own, so one sentence says it on every surface (G08-A, M1).
+     */
+    PHONE_PERMISSION_OFF(
+        true, R.string.notif_readiness_phone_off_title, R.string.notif_readiness_phone_off_text, R.string.risk_fix_phone_permission, urgent = true,
+    ),
+
     BATTERY_LIMITS(true, R.string.risk_short_battery, R.string.risk_line_battery, R.string.risk_fix_battery),
     BACKGROUND_RESTRICTED(true, R.string.risk_short_restricted, R.string.risk_line_restricted, R.string.risk_fix_restricted),
     APP_HIBERNATION(true, R.string.risk_short_hibernation, R.string.risk_line_hibernation, R.string.risk_fix_hibernation),
@@ -80,6 +91,8 @@ object RecordingRiskReasons {
         val alertsOff: Boolean? = false,
         /** A saved custom http server needs the user's OK (the first-start card); null when its state could not be read. */
         val httpOkNeeded: Boolean? = false,
+        /** The Phone permission is proven off (G08-A2); a default of "not off" keeps a reading that does not know the field as it was. null = unreadable. */
+        val phonePermissionOff: Boolean? = false,
     )
 
     /** The stuck-microphone problem as read: a value (possibly none), or unreadable (never the same as none). */
@@ -105,6 +118,7 @@ object RecordingRiskReasons {
 
     /** The notice-eligible reasons whose read failed. Notifications (never in a notice) and parked hibernation do not count. */
     fun unknownForNotice(reading: Reading): Set<RiskReason> = buildSet {
+        if (reading.phonePermissionOff == null) add(RiskReason.PHONE_PERMISSION_OFF)
         if (reading.batteryLimited == null) add(RiskReason.BATTERY_LIMITS)
         if (reading.backgroundRestricted == null) add(RiskReason.BACKGROUND_RESTRICTED)
         if (COUNT_HIBERNATION && reading.hibernation == null) add(RiskReason.APP_HIBERNATION)
@@ -112,7 +126,7 @@ object RecordingRiskReasons {
     }
 
     /** Which read failed, as a constant (an always-on line carries the name, never text). */
-    enum class RiskRead { BATTERY_EXEMPTION, BACKGROUND_RESTRICTION, APP_HIBERNATION, NOTIFICATIONS, MIC_PROBLEM, ALERT_CHANNELS }
+    enum class RiskRead { BATTERY_EXEMPTION, BACKGROUND_RESTRICTION, STANDBY_BUCKET, APP_HIBERNATION, NOTIFICATIONS, MIC_PROBLEM, ALERT_CHANNELS, PHONE_PERMISSION }
 
     /** The class of the last failure logged for each read; a read that works again forgets it, so a new failure logs again. */
     private val loggedFailures = java.util.concurrent.ConcurrentHashMap<RiskRead, String>()
@@ -134,6 +148,7 @@ object RecordingRiskReasons {
 
     /** The reasons that hold, in priority order. An unreadable value does not hold. */
     fun fromReading(reading: Reading): List<RiskReason> = listOfNotNull(
+        RiskReason.PHONE_PERMISSION_OFF.takeIf { reading.phonePermissionOff == true },
         RiskReason.BATTERY_LIMITS.takeIf { reading.batteryLimited == true },
         RiskReason.BACKGROUND_RESTRICTED.takeIf { reading.backgroundRestricted == true },
         RiskReason.APP_HIBERNATION.takeIf { COUNT_HIBERNATION && reading.hibernation == true },
@@ -169,9 +184,8 @@ object RecordingRiskReasons {
 
     private fun readNow(context: Context): Reading = Reading(
         batteryLimited = safeRead(context, RiskRead.BATTERY_EXEMPTION) { !PermissionChecks.hasBatteryExemption(context) },
-        backgroundRestricted = safeRead(context, RiskRead.BACKGROUND_RESTRICTION) {
-            context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
-        },
+        backgroundRestricted = readBackgroundRestricted(context),
+        phonePermissionOff = readPhonePermissionOff(context),
         hibernation = safeRead(context, RiskRead.APP_HIBERNATION) {
             // Android 11+: "Pause app activity if unused". Not whitelisted = Android may reset the app's permissions
             // and stop it when it is not opened for months.
@@ -191,6 +205,34 @@ object RecordingRiskReasons {
             MicProblemRead.Unreadable
         },
     )
+
+    /** The Phone permission as a tri-state: true only for a proven loss ([com.baba.callvault.onboarding.SetupItemsOff.required]), null when unknown. */
+    internal fun readPhonePermissionOff(context: Context): Boolean? =
+        safeRead(context, RiskRead.PHONE_PERMISSION) { com.baba.callvault.onboarding.SetupItemsOff.required(context) }
+
+    /**
+     * "Restricted" is the flag the app-info page shows (the user's choice) or the RESTRICTED standby bucket (what Android does to an unused app); either
+     * stops the background work (R7, #364). Samsung's deep sleep is not claimed.
+     */
+    private fun readBackgroundRestricted(context: Context): Boolean? {
+        val flag = safeRead(context, RiskRead.BACKGROUND_RESTRICTION) {
+            context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
+        }
+        val bucket = safeRead(context, RiskRead.STANDBY_BUCKET) {
+            context.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket?.let(::isRestrictedBucket)
+        }
+        return restrictedFrom(flag, bucket)
+    }
+
+    /** True if either read says restricted, false only when both read false, otherwise unknown. */
+    internal fun restrictedFrom(flag: Boolean?, bucketRestricted: Boolean?): Boolean? = when {
+        flag == true || bucketRestricted == true -> true
+        flag == false && bucketRestricted == false -> false
+        else -> null
+    }
+
+    /** Only the RESTRICTED bucket; NEVER (50) is "not started by the user yet" and is not this. */
+    internal fun isRestrictedBucket(bucket: Int): Boolean = bucket == UsageStatsManager.STANDBY_BUCKET_RESTRICTED
 
     /** The alert-channel read as a tri-state; a failed read is unknown, said once per change like every other read. */
     private fun readAlertChannels(context: Context): Boolean? {
@@ -217,7 +259,7 @@ object RecordingRiskReasons {
     /** The system screen that fixes [reason]. Never changes a setting by itself. */
     fun fixIntent(context: Context, reason: RiskReason): Intent = when (reason) {
         RiskReason.BATTERY_LIMITS -> ForegroundStartGuard.bestBatteryIntent(context)
-        RiskReason.BACKGROUND_RESTRICTED -> ForegroundStartGuard.appSettingsIntent(context)
+        RiskReason.PHONE_PERMISSION_OFF, RiskReason.BACKGROUND_RESTRICTED -> ForegroundStartGuard.appSettingsIntent(context)
         RiskReason.APP_HIBERNATION -> {
             val pause = Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS)
                 .setData(Uri.parse("package:${context.packageName}"))

@@ -34,7 +34,6 @@ enum	services/call/CarrierDecision.kt	Rule.OTHER	pre-existing: owner D2 (an enum
 enum	services/call/ForegroundStartGuard.kt	StartAction.OTHER	pre-existing: owner D2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	services/recording/verdict/CallFacts.kt	OffsetSource.OTHER	pre-existing: unbatched (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	services/recording/verdict/CallFacts.kt	NearSource.OTHER	pre-existing: unbatched (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
-enum	system/health/RiskSetKey.kt	RiskSetKey.OTHER	pre-existing: owner D2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	system/storage/FreeSpacePolicy.kt	EmptyCause.OTHER	pre-existing: unbatched (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	transcription/AfterCallSimGate.kt	Verdict.OTHER	pre-existing: owner D1 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	transcription/AfterCallSimGate.kt	Reason.OTHER	pre-existing: owner D1 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)

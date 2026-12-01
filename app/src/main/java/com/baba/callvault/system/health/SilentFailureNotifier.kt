@@ -422,6 +422,10 @@ object SilentFailureNotifier {
     /** The microphone is free again, or the check found another cause. */
     fun clearMicHeldByOther(context: Context) = clear(context, ID_MIC_HELD_BY_OTHER)
 
+    /** Whether the risk notice is on screen now; null when the list could not be read (a caller treats that as "not showing"). */
+    fun recordingAtRiskShowing(context: Context): Boolean? =
+        runCatching { context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == ID_RECORDING_AT_RISK } }.getOrNull()
+
     /** No reason holds any more. */
     fun clearRecordingAtRisk(context: Context) = clear(context, ID_RECORDING_AT_RISK)
 
