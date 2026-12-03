@@ -79,6 +79,9 @@ internal enum class BoundedName(val word: MiscLines) {
     VOIP_ANSWER_POLL(MiscLines.BC_VOIP_ANSWER_POLL),
     UPDATE_CONFIRM(MiscLines.BC_UPDATE_CONFIRM),
     UPDATE_WATCH(MiscLines.BC_UPDATE_WATCH),
+    STARTUP_READ(MiscLines.BC_STARTUP_READ),
+    SELF_CHECK(MiscLines.BC_SELF_CHECK),
+    STARTUP_SYNC(MiscLines.BC_STARTUP_SYNC),
     ;
 
     val key: String get() = word.text

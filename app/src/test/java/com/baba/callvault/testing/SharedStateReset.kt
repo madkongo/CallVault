@@ -93,5 +93,13 @@ object SharedStateReset {
         // G04-E (#124): the ring window, the delayed-work hook, the one worker's flag and the said-line of "only during calls" are process-wide.
         com.baba.callvault.integrations.adb.DuringCallsWd.forgetForTest()
         com.baba.callvault.integrations.adb.RecorderRingPing.forgetForTest()
+        // G06-D (#366, #367, #277): the death streak, the Shizuku no-binder streak, the last release decision, the start-up trace's watermark and
+        // said-once flags, the ring's last write and the self-check's once-per-APK set are process-wide.
+        com.baba.callvault.services.recording.DeathStreakLine.shared.reset()
+        com.baba.callvault.services.recording.ShizukuNoBinderStreak.reset()
+        com.baba.callvault.integrations.adb.AdbShell.lastReleaseDecisionLine = null
+        com.baba.callvault.server.RecorderStartupTrace.forgetForTest()
+        com.baba.callvault.server.RecorderStartupLog.forgetForTest()
+        com.baba.callvault.server.LaunchSelfCheck.forgetForTest()
     }
 }

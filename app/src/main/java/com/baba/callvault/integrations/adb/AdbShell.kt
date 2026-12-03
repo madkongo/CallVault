@@ -458,8 +458,15 @@ object AdbShell {
      */
     internal fun decision(context: Context, site: String, value: String, text: SafeLine) {
         SetupLog.i(SetupTag.ADB_SHELL, text)
+        if (site == RELEASE_SITE) lastReleaseDecisionLine = text
         if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
     }
+
+    private const val RELEASE_SITE = "release"
+
+    /** The last Wireless debugging release decision this process made (G06-D, #366: a fact the death-streak line carries), or null before one. */
+    @Volatile
+    internal var lastReleaseDecisionLine: SafeLine? = null
 
     /** Debug-log [text] and, if the gate admits it, also write it to the always-on timeline. [key] is what makes two lines "the same". */
     private fun trace(context: Context, key: String, text: SafeLine, always: Boolean = false, gate: TraceGate = traceGate) {

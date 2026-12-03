@@ -89,6 +89,21 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     IDLE_CAP_LIFETIME("idle death: {} deliveries made by this recorder; no more until it restarts"),
     IDLE_NOT_BACK("idle death: the process is still not running after the delivery; next look in {} s"),
     IDLE_DELIVER_FAILED("idle death: the delivery threw ({})"),
+    ST_FAILED("recorder start-up failure earlier: stage={} class={} frames={} ours={} first={} age={}s boot={} older={}"),
+    ST_DEFERRED("recorder start-up trace: read deferred, the caller ({}) must not wait for it; it is read at the next fresh recorder on a path that may"),
+    ST_MARK_NOT_SAVED("recorder start-up trace: the told-mark could not be saved; this record may be told again after an app restart"),
+    ST_UNPARSED("recorder start-up trace: a record could not be read (unparsed, size={}); it is not skipped past"),
+    ST_UNAVAILABLE("recorder start-up trace: not available (this recorder is an older build)"),
+    ST_UNWRITABLE("recorder start-up trace: the recorder could not write its ring file"),
+    ST_NO_ANSWER("recorder start-up trace: no answer ({}); read again at the next fresh recorder"),
+    SC_OK("launch self-check: this build's classes load and the runtime answers (the secret, argument and delivery steps are not covered); the recorder still sent no binder"),
+    SC_FAILED("launch self-check: {} (output shape: {})"),
+    SC_FAILED_PLAIN("launch self-check: {}"),
+    SC_NOT_RUN("launch self-check: not run ({})"),
+    SC_WHY_NO_CONNECTION("no live ADB connection to run it on"),
+    SC_WHY_UNKNOWN("the check could not run or was cut short"),
+    SC_WHY_CALL("a call is up or starting; the check is left for later"),
+    SC_THREW("launch self-check: not run (it threw {})"),
     ;
     override val area get() = "RECORDER"
 }

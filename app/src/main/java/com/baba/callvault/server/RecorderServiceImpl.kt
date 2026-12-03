@@ -695,6 +695,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG) { stopOp -> leakCaptureForTest(stopOp) }
         }
         if (key == StaleRecorderScan.DUMP_KEY) return staleScan.last
+        // G06-D (#277): what an earlier start of this uid's recorder wrote when it died while starting (see RecorderStartupLog).
+        if (key == RecorderStartupLog.DUMP_KEY) return RecorderStartupLog.dump(java.io.File(RecorderStartupLog.pathFor(android.os.Process.myUid())))
         if (key == SecurityLast.DUMP_KEY) return SecurityLast.encode(clientPolicy)
         if (key == SecurityLast.HOST_PID_KEY) return android.os.Process.myPid().toString()
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
