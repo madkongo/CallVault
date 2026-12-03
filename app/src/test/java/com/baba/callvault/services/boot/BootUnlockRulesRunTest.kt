@@ -39,7 +39,7 @@ class BootUnlockRulesRunTest : BootUnlockRunBase() {
 
     private fun toldText(count: Int) = app.resources.getQuantityString(R.plurals.g07c_notif_missed_text, count, count.toString())
     private fun skipped(n: Int) = has(SafeLine.of(WdLines.BG_RULE_SKIPPED, Arg.count(n)))
-    private fun unknown(n: Int, why: RuleDoubt) = has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(n), Arg.code(why)))
+    private fun inDoubt(n: Int, why: RuleDoubt) = has(SafeLine.of(WdLines.BG_COUNTED_IN_DOUBT, Arg.count(n), Arg.code(why)))
 
     @Test fun `record only selected contacts - calls from other people are not told, and are marked so Home does not raise them`() {
         prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ONLY_SELECTED)
@@ -131,25 +131,25 @@ class BootUnlockRulesRunTest : BootUnlockRunBase() {
         assertTrue(log(), skipped(1))
     }
 
-    @Test fun `a call within a second or two of the minimum length is unknown, not guessed`() {
+    @Test fun `a call within a second or two of the minimum length is told, with the doubt said`() {
         prefs.setMinDurationSeconds(60)
         val near = LogCall(boot + 10_000, seconds = 61, number = other)
         logOf(near)
         run()
-        assertTrue(posted().isEmpty())
-        assertFalse("an unknown call is not marked: ${observed()}", observed().contains(endOf(near)))
-        assertTrue(log(), unknown(1, RuleDoubt.LENGTH_NEAR_LIMIT))
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertTrue(observed().contains(endOf(near)))
+        assertTrue(log(), inDoubt(1, RuleDoubt.LENGTH_NEAR_LIMIT))
     }
 
-    @Test fun `a number the log does not hold is unknown when a rule goes by the number`() {
+    @Test fun `a number the log does not hold is told when a rule goes by the number - the live path records it`() {
         prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ONLY_SELECTED)
         prefs.setRecordOnlyContactsIncoming(setOf(listed))
         val noNumber = LogCall(boot + 10_000, number = "")
         logOf(noNumber)
         run()
-        assertTrue(posted().isEmpty())
-        assertFalse(observed().contains(endOf(noNumber)))
-        assertTrue(log(), unknown(1, RuleDoubt.NUMBER_UNREAD))
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertTrue(observed().contains(endOf(noNumber)))
+        assertTrue(log(), inDoubt(1, RuleDoubt.NUMBER_UNREAD))
     }
 
     @Test fun `a missing number is not a doubt when no rule goes by the number`() {
@@ -158,13 +158,13 @@ class BootUnlockRulesRunTest : BootUnlockRunBase() {
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
     }
 
-    @Test fun `ignoring saved contacts without the contacts permission is unknown, not told`() {
+    @Test fun `ignoring saved contacts without the contacts permission is told - the live path records every call then`() {
         prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
         logOf(LogCall(boot + 10_000, number = other))
         run()
-        assertTrue(posted().isEmpty())
-        assertTrue(observed().isEmpty())
-        assertTrue(log(), unknown(1, RuleDoubt.RULE_INPUT_MISSING))
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertEquals(1, observed().size)
+        assertTrue(log(), inDoubt(1, RuleDoubt.RULE_INPUT_MISSING))
     }
 
     @Test fun `a call that matches the list is told and nothing is in doubt`() {
@@ -173,6 +173,6 @@ class BootUnlockRulesRunTest : BootUnlockRunBase() {
         logOf(LogCall(boot + 10_000, number = listed))
         run()
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
-        assertFalse(log(), log().contains(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(1), Arg.code(RuleDoubt.NUMBER_UNREAD)).render()))
+        assertFalse(log(), log().contains(SafeLine.of(WdLines.BG_COUNTED_IN_DOUBT, Arg.count(1), Arg.code(RuleDoubt.NUMBER_UNREAD)).render()))
     }
 }

@@ -11,13 +11,13 @@ package com.baba.callvault.services.boot
 import android.database.Cursor
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.services.call.RuleDoubt
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -88,16 +88,21 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
         assertEquals(listOf(endOf(call)), observed())
     }
 
-    @Test fun `a call whose rules could not be checked is tried once more with the same window`() {
-        AppPreferences(app).setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
+    @Test fun `a call whose judge threw is tried once more with the same window`() {
         logOf(call)
-        run()
+        var failing = true
+        val flaky = BootUnlockGap.JudgeFactory { c, p ->
+            object : BootUnlockJudge(c, p) {
+                override suspend fun judge(call: com.baba.callvault.data.health.CallLogEntry): CallVerdict =
+                    if (failing) CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, IllegalStateException("judge died")) else super.judge(call)
+            }
+        }
+        runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed, judgeFor = flaky) }
         assertTrue(posted().isEmpty())
-        assertTrue(log(), has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(1), Arg.code(RuleDoubt.RULE_INPUT_MISSING))))
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(1), Arg.code(RuleDoubt.JUDGE_FAILED))))
         assertTrue(log(), queued(BootUnlockGap.Skip.CALLS_UNKNOWN))
-        // The user gave the contacts permission meanwhile; the number is on no contact, so the call is told.
-        shadowOf(app).grantPermissions(android.Manifest.permission.READ_CONTACTS)
-        retry()
+        failing = false
+        runBlocking { BootUnlockGap.retryPending(app, now + 60_000L, judgeFor = flaky) }
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
     }
 

@@ -25,13 +25,17 @@ import com.baba.callvault.utils.runCatchingSuspend
 
 /** What the user's own rules say about one call from before the first unlock. */
 internal sealed interface CallVerdict {
-    /** No rule skips it: CallVault would have recorded it, so it counts as "not recorded". */
-    data object Counted : CallVerdict
+    /**
+     * No rule skips it: CallVault would have recorded it, so it counts as "not recorded". [doubts] says what could not be checked while the live
+     * path's "when in doubt, record" let it through (a permission missing, an unsure match, a call at the edge of the minimum length): the live
+     * path records such a call, so it counts, and the doubt is said in the always-on log.
+     */
+    data class Counted(val doubts: List<RuleDoubt> = emptyList()) : CallVerdict
 
     /** A rule of the user's keeps it from being recorded ([rule] is the rule's word): it is left out of the count and marked as seen, as the live path does. */
     data class SkippedByRule(val rule: String) : CallVerdict
 
-    /** A rule could not be checked for it: nothing is claimed either way. [cause] is the failure behind [RuleDoubt.JUDGE_FAILED]. */
+    /** Judging the call threw: nothing is claimed either way. [cause] is the failure behind [RuleDoubt.JUDGE_FAILED]. */
     data class Unknown(val why: RuleDoubt, val cause: Throwable? = null) : CallVerdict
 }
 
@@ -41,13 +45,13 @@ internal sealed interface CallVerdict {
  * unlock, so nothing marked the calls a rule skipped (the live path's `noteSkippedCallSeen`); this count is the only judge, and a call is never
  * told as "not recorded" when the user's own rule would have skipped it. A rule that cannot be checked is [CallVerdict.Unknown]: never guessed.
  */
-internal class BootUnlockJudge(private val context: Context, private val preferences: AppPreferences) {
+internal open class BootUnlockJudge(private val context: Context, private val preferences: AppPreferences) {
     private val rules = AutoRecordRules(context, preferences)
     private val minSeconds: Int = preferences.getMinDurationSeconds()
     private val frozen: Boolean = DistributionFreeze.active(preferences)
 
     /** Never throws (a cancellation excepted). Reads the contacts provider in the mode that ignores saved contacts: off the main thread. */
-    suspend fun judge(call: CallLogEntry): CallVerdict = runCatchingSuspend { judgeChecked(call) }
+    open suspend fun judge(call: CallLogEntry): CallVerdict = runCatchingSuspend { judgeChecked(call) }
         .getOrElse { CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, it) }
 
     private suspend fun judgeChecked(call: CallLogEntry): CallVerdict {
@@ -64,10 +68,10 @@ internal class BootUnlockJudge(private val context: Context, private val prefere
         )
         val answer: AutoRecord = rules.evaluate(metadata, evidence)
         if (!answer.record) return CallVerdict.SkippedByRule(answer.ruleSkip ?: RULE_AUTO_RECORD_OFF)
-        // The recording starts a moment after the answer, so a call this close to the limit is decided by the recording's own length.
-        if (isNearMinimum(call)) return CallVerdict.Unknown(RuleDoubt.LENGTH_NEAR_LIMIT)
-        answer.doubts.firstOrNull()?.let { return CallVerdict.Unknown(it) }
-        return CallVerdict.Counted
+        // The live path would have recorded it. A call this close to the minimum may still have been discarded by the recording's own length: it
+        // met the user's minimum and no recording exists, so it counts, and the edge is said.
+        val nearLimit = if (isNearMinimum(call)) listOf(RuleDoubt.LENGTH_NEAR_LIMIT) else emptyList()
+        return CallVerdict.Counted(answer.doubts + nearLimit)
     }
 
     private fun isNearMinimum(call: CallLogEntry): Boolean =
