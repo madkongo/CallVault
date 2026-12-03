@@ -69,6 +69,9 @@ object CallSwitchLog {
         L.CALL_SUMMARY, Arg.count(s.segments), Arg.count(s.swaps), Arg.count(s.probes), Arg.count(s.failures), n(s.maxOffsetMs), Arg.code(s.shape), Arg.code(s.verdict), Arg.code(s.gate),
     )
 
+    /** The loopback policy's arm state at each arm point (D3-1): the reason it is wanted or not, and whether the recorder did what was asked. Outside any call. */
+    fun armState(why: com.baba.callvault.services.recording.LoopbackArmPolicy.Why, ok: Boolean) = SafeLine.of(L.ARM_STATE, Arg.code(why), Arg.flag(ok))
+
     fun levelGate(why: LevelGateReason) = SafeLine.of(L.LEVEL_GATE, Arg.code(why))
 
     enum class NearLabel { LIVE_IS_FAR, LIVE_IS_NEAR, UNSURE, SPEAKER, ROUTE_UNREADABLE }

@@ -10,12 +10,15 @@ package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.RecordingState
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.RecorderBackend
+import com.baba.callvault.services.recording.callswitch.CallSwitchLog
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 
 /**
- * Keeps the daemon's VoIP capture policy armed whenever the feature is on.
+ * Keeps the daemon's loopback capture policy armed whenever it is wanted (app calls on, or carrier recording with Wi-Fi calls recorded with both sides).
  *
  * The policy has to be registered BEFORE a VoIP call's audio track is created — Android fixes a
  * track's routing at creation, so arming once a call is under way leaves it permanently unattached and
@@ -28,21 +31,28 @@ object VoipCaptureController {
     private const val TAG = "CV:VoipCtl"
 
     /**
-     * Brings the policy into line with the preference. Blocking (binder + possibly a daemon launch), so
-     * call it off the main thread.
+     * Brings the policy into line with what is wanted ([LoopbackArmPolicy]: app calls on, or carrier recording on with Wi-Fi calls recorded with both
+     * sides). Blocking (binder + possibly a daemon launch), so call it off the main thread. Says its state in the always-on log, once per call to it.
      *
-     * @return true when the feature is on AND the policy is armed — i.e. VoIP calls can be recorded.
+     * @return true when the policy is wanted AND armed, i.e. VoIP calls (or the far side of a Wi-Fi call) can be recorded.
      */
     fun sync(context: Context): Boolean {
-        val wanted = AppPreferences(context).isVoipRecordingEnabled()
-        if (!wanted) {
-            runCatching { RecorderConnection.service?.disarmVoipCapture() }
+        val answer = LoopbackArmPolicy.read(context)
+        if (!answer.wanted) {
+            val service = RecorderConnection.service
+            val ok = service != null && runCatching { service.disarmVoipCapture() }
                 .onFailure { AppLogger.d(TAG, "disarm skipped: ${it.message}") }
+                .isSuccess
+            tell(context, answer.why, ok)
             return false
         }
+        // Wi-Fi calls only (app calls off): a bonus that never launches or revives the recorder, and never arms what the user stopped. It arms the recorder that is
+        // connected now; a later bind or a setting change asks again (the arm points).
+        if (answer.why == LoopbackArmPolicy.Why.WIFI_BOTH_SIDES) return armConnected(context)
         // The daemon owns the policy, so it has to be up before we can arm anything.
         if (!RecorderBackend.ensureRunning(context)) {
             AppLogger.w(TAG, "VoIP arm deferred: daemon unavailable")
+            tell(context, answer.why, false)
             return false
         }
         val armed = runCatching { RecorderConnection.service?.armVoipCapture() == true }
@@ -51,7 +61,29 @@ object VoipCaptureController {
         if (!armed) {
             AppLogger.w(TAG, "VoIP capture unavailable on this device (policy refused)")
         }
+        tell(context, answer.why, armed)
         return armed
+    }
+
+    private fun armConnected(context: Context): Boolean {
+        if (AppPreferences(context).getRecordingState() == RecordingState.STOPPED) {
+            tell(context, LoopbackArmPolicy.Why.RECORDING_STOPPED, false)
+            return false
+        }
+        val service = RecorderConnection.service
+        if (service == null) {
+            tell(context, LoopbackArmPolicy.Why.NOT_CONNECTED, false)
+            return false
+        }
+        val armed = runCatching { service.armVoipCapture() }
+            .onFailure { AppLogger.w(TAG, "armVoipCapture failed: ${it.message}") }
+            .getOrDefault(false)
+        tell(context, LoopbackArmPolicy.Why.WIFI_BOTH_SIDES, armed)
+        return armed
+    }
+
+    private fun tell(context: Context, why: LoopbackArmPolicy.Why, ok: Boolean) {
+        runCatching { CallEndLog.record(context, CallSwitchLog.armState(why, ok)) }
     }
 
     /** Whether a VoIP recording could start right now — the feature is on and the daemon is reachable. */

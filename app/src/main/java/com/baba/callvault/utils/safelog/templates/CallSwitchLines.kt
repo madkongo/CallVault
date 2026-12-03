@@ -32,6 +32,7 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     NEAR_DECISION("near decision: {} why={}"),
     MIC_PATH("mic path: {} why={}"),
     SINK_PRIVACY("sink privacy: {} zeroed={}ms"),
+    ARM_STATE("loopback arm: {} ok={}"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
 

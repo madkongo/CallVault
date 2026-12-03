@@ -107,6 +107,8 @@ class AppPreferences(context: Context) {
             "summary_confirm_requirements", "summary_language",
             // App (VoIP) calls policy
             "voip_recording_enabled", "voip_auto_start", "voip_excluded_packages",
+            // G02-D3 (#393): "Record Wi-Fi calls with both sides", on by default.
+            "wifi_both_sides",
             // G03-C: the apps the user marked "Treat as a calling app" (a user choice, exported like the exclusion set).
             "voip_user_call_apps",
             // Updates
@@ -330,6 +332,9 @@ class AppPreferences(context: Context) {
         // the ring + encodes — so a recording SURVIVES the daemon being killed mid-call.
         const val HANDOFF_PERSIST_ENABLED = false
         const val VOIP_RECORDING_ENABLED = false
+        // True = the loopback capture policy is armed whenever carrier recording is on (Android 14+), so a Wi-Fi call whose far side is missing from the call
+        // source can be recorded with both sides (G02-D3, D3-1). False = the user's opt-out: such a call stays one-sided and is declared so.
+        const val WIFI_BOTH_SIDES = true
         // True = start an app call's recording by itself, which is what VoIP recording has always
         // done. False = detect the call and offer a Record button instead. Only consulted when
         // VOIP_RECORDING_ENABLED is on.
@@ -494,6 +499,7 @@ class AppPreferences(context: Context) {
         HANDOFF_PERSIST_ENABLED("handoff_persist_enabled"),
         VOIP_RECORDING_ENABLED("voip_recording_enabled"),
         VOIP_AUTO_START("voip_auto_start"),
+        WIFI_BOTH_SIDES("wifi_both_sides"),
         
         // --- Automation ---
         CARRIER_RECORDING_ENABLED("carrier_recording_enabled"),
@@ -985,6 +991,10 @@ class AppPreferences(context: Context) {
      */
     fun isVoipRecordingEnabled() = getBoolean(Key.VOIP_RECORDING_ENABLED, DefaultsValue.VOIP_RECORDING_ENABLED)
     fun setVoipRecordingEnabled(enabled: Boolean) = setBoolean(Key.VOIP_RECORDING_ENABLED, enabled)
+
+    /** "Record Wi-Fi calls with both sides" (G02-D3, D3-1): on by default; off keeps the policy disarmed for carrier calls and a lost far side is declared. */
+    fun isWifiBothSidesEnabled() = getBoolean(Key.WIFI_BOTH_SIDES, DefaultsValue.WIFI_BOTH_SIDES)
+    fun setWifiBothSidesEnabled(enabled: Boolean) = setBoolean(Key.WIFI_BOTH_SIDES, enabled)
 
     /**
      * Whether a detected app call starts recording by itself (true, the long-standing behaviour) or

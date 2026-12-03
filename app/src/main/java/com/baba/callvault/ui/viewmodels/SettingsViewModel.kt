@@ -251,6 +251,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     override fun setCarrierRecording(enabled: Boolean) {
         preferences.setCarrierRecordingEnabled(enabled)
+        // D3-1: carrier recording is one of the two things that make the loopback policy wanted.
+        com.baba.callvault.services.recording.VoipToggleEffects.resync(appContext)
         refresh()
     }
 

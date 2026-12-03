@@ -67,6 +67,8 @@ object SettingsReconcile {
         val applySync: () -> Unit,
         val applyRetention: () -> Unit,
         val applyUpdates: () -> Unit,
+        /** D3-1: an import may change carrier recording or the Wi-Fi-both-sides choice; the loopback policy is brought into line again (a no-op while the recorder is down). */
+        val resyncLoopbackArm: () -> Unit = {},
         val isHideRecordingsOn: () -> Boolean = { false },
         val applyHideRecordings: () -> Unit = {},
         val isTranscriptSidecarOn: () -> Boolean = { false },
@@ -87,6 +89,7 @@ object SettingsReconcile {
             applySync = { SyncScheduler.apply(app) },
             applyRetention = { RetentionScheduler.apply(app) },
             applyUpdates = { UpdateScheduler.apply(app) },
+            resyncLoopbackArm = { VoipToggleEffects.resync(app) },
             isHideRecordingsOn = { prefs.isHideRecordingsEnabled() },
             applyHideRecordings = { HideRecordings.applyAsync(app) },
             isTranscriptSidecarOn = { prefs.isWriteTranscriptSidecarEnabled() },
@@ -136,6 +139,7 @@ object SettingsReconcile {
             step("sync schedule", effects.applySync)
             step("retention schedule", effects.applyRetention)
             step("update check", effects.applyUpdates)
+            step("loopback arm", effects.resyncLoopbackArm)
         }
     }
 
