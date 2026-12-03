@@ -588,7 +588,7 @@ class AudioRecordingEngine {
 
     /** This session's handoff capture is a carrier VOICE_CALL one, and the route it began on (null when unreadable), for the stored capture shape (#400). */
     private var handoffVoiceCall: Boolean = false
-    private var handoffRoute: com.baba.callvault.services.recording.handoff.RouteClass? = null
+    @Volatile private var handoffRoute: com.baba.callvault.services.recording.handoff.RouteClass? = null
 
     /**
      * True when this session records a Wi-Fi call through the app-call capture (loopback mix + mic)
@@ -1495,6 +1495,7 @@ class AudioRecordingEngine {
                 com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.build(
                     context, service, audioSourceEnum.cliKey,
                     resilientAvailable = { com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING.isAvailable(com.baba.callvault.data.AppPreferences(context).getPrivilegedMode(), android.os.Build.VERSION.SDK_INT) },
+                    part1Route = { handoffRoute },
                 ) { line ->
                     CallEndLog.record(context, line)
                 }

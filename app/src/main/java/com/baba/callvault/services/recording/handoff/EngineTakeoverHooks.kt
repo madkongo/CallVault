@@ -33,7 +33,7 @@ import java.security.MessageDigest
  */
 object EngineTakeoverHooks {
 
-    fun build(context: Context, service: IRecorderService, source: String, resilientAvailable: () -> Boolean, line: (SafeLine) -> Unit): TakeoverHooks {
+    fun build(context: Context, service: IRecorderService, source: String, resilientAvailable: () -> Boolean, part1Route: () -> RouteClass? = { null }, line: (SafeLine) -> Unit): TakeoverHooks {
         val app = context.applicationContext
         return TakeoverHooks(
             resilientAvailable = resilientAvailable,
@@ -54,6 +54,7 @@ object EngineTakeoverHooks {
             countState = { TakeoverCallState.state(SystemClock.elapsedRealtime()) },
             shapeReference = { part1 -> ShapeReference.choose(part1, CaptureShapeStore.read(app), routeClassNow(app), CaptureShapeStore.fingerprintHash()) },
             routeNow = { routeClassNow(app) },
+            part1Route = part1Route,
             referenceForRoute = { route -> ShapeReference.choose(CaptureShape.UNKNOWN, CaptureShapeStore.read(app), route, CaptureShapeStore.fingerprintHash()) },
             // Only the log says "resumed" here. The user is told ONCE, at the end of the call, for every gap of it (r3 H3: GapStatement), because a
             // statement made at the gate could not cover a gap later in the stream or a call that ended before the gate passed.

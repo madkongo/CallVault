@@ -31,6 +31,8 @@ internal class HandoffTakeoverPorts(
     private val tail: (Long) -> Unit,
     private val boottimeNs: () -> Long = SystemClock::elapsedRealtimeNanos,
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val part1Route: RouteClass? = null,
+    private val runAsync: ((Runnable) -> Unit)? = null,
 ) : TakeoverSegment.Ports {
 
     override fun createPipes(): TakeoverSegment.Pipes? {
@@ -75,31 +77,58 @@ internal class HandoffTakeoverPorts(
         }
     }
 
-    /** The route class at the last look (the takeover's start, then each time the gate asked); only the relay thread asks after the first. */
-    @Volatile private var routeAtLastLook: RouteClass? = runCatching { hooks.routeNow() }.getOrNull()
+    /** One look at the route and the reference stored for it. Immutable, so a reader never sees half of one. */
+    private class RouteLook(val route: RouteClass?, val ref: ShapeReference)
+
+    private fun lookNow(): RouteLook {
+        val route = runCatching { hooks.routeNow() }.getOrNull()
+        return RouteLook(route, runCatching { hooks.referenceForRoute(route) }.getOrDefault(ShapeReference.NONE))
+    }
+
+    /** The latest look (the AudioManager and the prefs are read off the relay thread, r4 Kotlin LOW); the first one is taken on the caller's thread. */
+    @Volatile private var look: RouteLook = lookNow()
+    private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The route class judged last. It starts as PART 1's route (the takeover may open after a switch), then moves at each judgement. Relay thread only. */
+    @Volatile private var routeAtLastLook: RouteClass? = part1Route ?: look.route
 
     /**
-     * Asked by a re-armed gate just before it would fail the SHAPE (r3 HIGH): did the route change since the last look (built-in, Bluetooth, wired)?
-     * If so, part 1's shape says nothing about this route, so the reference is re-derived from the phone's stored shape for the NEW route, else
-     * none (the whole-call rule alone), and the answer is logged. An unreadable route is not "unchanged": it is judged by the lenient reference too.
-     * Null when the route is the same: the reference stands.
+     * Starts one refresh of [look] on its own short-lived thread, never two at once. The relay thread only starts it and never waits: a stalled
+     * audio service can delay the answer, never the pipe reads. Refreshes also start at the first frame and at every gap and restore, which come
+     * before the gate's judgements (a route change invalidates the capture, so it arrives as one of them).
+     */
+    private fun refreshRoute() {
+        if (!refreshing.compareAndSet(false, true)) return
+        val task = Runnable { try { look = lookNow() } finally { refreshing.set(false) } }
+        try {
+            (runAsync ?: { r -> Thread(r, "cv-takeover-route").apply { isDaemon = true }.start() })(task)
+        } catch (e: Throwable) {
+            refreshing.set(false)
+        }
+    }
+
+    /**
+     * Asked by the gate just before it would fail the SHAPE (first check and re-arms): did the route change since the last judgement, starting from
+     * part 1's route (built-in, Bluetooth, wired)? If so, part 1's shape says nothing about this route, so the reference is the phone's stored shape
+     * for the NEW route, else none (the whole-call rule alone), and the answer is logged. An unreadable route is not "unchanged": it is judged by the
+     * lenient reference too. Null when the route is the same: the reference stands. Never blocks: it reads the cached look.
      */
     internal fun referenceAfterRoute(): CaptureShape? {
-        val now = runCatching { hooks.routeNow() }.getOrNull()
-        if (now != null && now == routeAtLastLook) return null
-        routeAtLastLook = now
-        val ref = runCatching { hooks.referenceForRoute(now) }.getOrDefault(ShapeReference.NONE)
-        say(TakeoverLog.shapeReference(ref))
-        return ref.shape
+        refreshRoute()
+        val seen = look
+        if (seen.route != null && seen.route == routeAtLastLook) return null
+        routeAtLastLook = seen.route
+        say(TakeoverLog.shapeReference(seen.ref))
+        return seen.ref.shape
     }
 
     override fun markGapNext(frames: Long) { encoder()?.markGapNext(frames) }
     override fun markGapAtStream(streamOutFrame: Long, frames: Long) { encoder()?.markGapAtStream(streamOutFrame, frames) }
     // The always-on log, as typed lines (r2 M3): the gate's result, the gap's clock, a stream gap, a restore, a zero side and the tail are what the
     // OP9 calibration and a field report need, so none of them is debug-only. A line is never allowed to throw into the relay thread.
-    override fun streamGap(kind: TakeoverCtl.GapKind, ms: Long) { say(TakeoverLog.streamGap(kind, ms)) }
-    override fun streamRestored() { say(TakeoverLog.streamRestored()) }
-    override fun firstFrame(gap: FirstGap.Result) { firstFrameSeen = true; say(TakeoverLog.firstFrame(gap)) }
+    override fun streamGap(kind: TakeoverCtl.GapKind, ms: Long) { refreshRoute(); say(TakeoverLog.streamGap(kind, ms)) }
+    override fun streamRestored() { refreshRoute(); say(TakeoverLog.streamRestored()) }
+    override fun firstFrame(gap: FirstGap.Result) { firstFrameSeen = true; refreshRoute(); say(TakeoverLog.firstFrame(gap)) }
     override fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long) {
         say(TakeoverLog.gate(verdict, measured, identicalPercent, countedMs))
     }

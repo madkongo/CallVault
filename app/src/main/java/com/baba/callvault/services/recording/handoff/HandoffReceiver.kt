@@ -1318,6 +1318,7 @@ object HandoffReceiver {
                 }
             },
             tail = { ms -> addTail(session, ms) },
+            part1Route = runCatching { hooks.part1Route() }.getOrNull(),
         )
         try {
             return TakeoverSegment(ports, signal).run()
