@@ -489,8 +489,6 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)
-    // G04-D2 §2.10, §2.9: a successor that stayed as the one host, and a recorder armed by hand-over while a call was up, are told once per fresh binder.
-    RecorderConnection.service?.let { svc -> runCatching { com.baba.callvault.server.SideloadHandoverWiring.onDaemonReady(applicationContext, svc) } }
     // G02-E §2c: the recorder's API level, read once per fresh binder here, so the call start rarely pays the probe. Bounded.
     RecorderConnection.service?.let { svc ->
         com.baba.callvault.server.RecorderApiLevel.prefetch(svc) { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }
@@ -510,6 +508,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
                 .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
     }
+    // G04-D2 §2.10, §2.9: told once per fresh binder, AFTER the VoIP re-arm has started and with its reads off this thread (this runs inside the swap's write lock).
+    RecorderConnection.service?.let { svc -> runCatching { com.baba.callvault.server.SideloadHandoverWiring.onDaemonReady(applicationContext, svc) } }
 }
 
 /**

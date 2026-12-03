@@ -105,20 +105,44 @@ internal object SideloadHandoverWiring {
         HandoverFacts.lateStartOf(p, if (p == CallPhase.Phase.ANSWERED) runCatching(answeredAgeMs).getOrNull() else null)?.let(log)
     }
 
-    /** A fresh recorder binder is ready (`onDaemonReady`, a binder thread): the successor's stay and the late start are told. Two bounded reads, at most. */
+    /**
+     * A fresh recorder binder is ready (`onDaemonReady`): the successor's stay and the late start are told. It runs on a binder thread INSIDE the
+     * swap's write lock, so it does only the arrival flag read (cheap) and posts the rest: the bounded stay read (up to 500 ms) and the phase read
+     * run off that thread (r2 Kotlin M2, L6). [offThread] is a seam; the default runs on the process scope.
+     */
     fun onDaemonReady(context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null) {
         val app = context.applicationContext
         installLog(app)
         val log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(app, it) }
-        reportStayed({ key ->
-            StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
-        }, log)
-        reportLateStart(
-            SideloadHandover.takeArrivedByHandover(),
-            { CallPhaseReader.read(app).phase },
-            { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(SystemClock.elapsedRealtime()) },
-            log,
-        )
+        // Taken NOW, on the arming thread: the flag is cleared when the arm ends, so the posted work must not read it later.
+        val arrivedByHandover = SideloadHandover.takeArrivedByHandover()
+        val arrivedAt = SystemClock.elapsedRealtime()
+        val work = {
+            reportStayed({ key ->
+                StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
+            }, log)
+            reportLateStart(
+                arrivedByHandover,
+                { CallPhaseReader.read(app).phase },
+                { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(arrivedAt) },
+                log,
+            )
+        }
+        (offThread ?: ::postToProcessScope)(work)
+    }
+
+    private fun postToProcessScope(work: () -> Unit) {
+        runCatching {
+            com.baba.callvault.ProcessScope.scope.launch {
+                try {
+                    work()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (t: Exception) {
+                    com.baba.callvault.utils.AppLogger.w("CV:Handover", "hand-over ready step threw ${t.javaClass.simpleName}")
+                }
+            }
+        }.onFailure { com.baba.callvault.utils.AppLogger.w("CV:Handover", "hand-over ready step not posted ${it.javaClass.simpleName}") }
     }
 
     /** The hand-over gave up or the stale recorder cannot do it, for the stale recorder pid below (§2.12). Cleared when the handle goes. */
