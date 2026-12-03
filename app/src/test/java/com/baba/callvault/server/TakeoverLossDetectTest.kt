@@ -1,6 +1,7 @@
 package com.baba.callvault.server
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -56,5 +57,26 @@ class TakeoverLossDetectTest {
         val d = TakeoverLossDetect(rate, 480)
         d.sample(0L, 0L)
         assertEquals("a 90 ms deficit is within the 100 ms floor", 0L, d.sample(48_000L - 4_320L, ns(1_000)))
+    }
+
+    @Test
+    fun `M2 - a clock that runs 150 ppm fast against the reads never reports a loss over an hour (drift is not loss)`() {
+        val d = TakeoverLossDetect(rate, 19_200)
+        var read = 0L; var reported = 0L
+        // 40 ms of audio per read; the HAL's clock (ours) runs 150 ppm fast: 40.006 ms of wall time per 40 ms read
+        for (i in 0..90_000) { read += 1_920; reported += d.sample(read, i * 40_006_000L) }
+        assertEquals("drift alone is not a loss", 0L, reported)
+    }
+
+    @Test
+    fun `M2 - a real loss after a long, drifting call is still reported in full`() {
+        val d = TakeoverLossDetect(rate, 19_200)
+        var read = 0L; var reported = 0L; var now = 0L
+        for (i in 0..45_000) { read += 1_920; now = i * 40_006_000L; reported += d.sample(read, now) }
+        assertEquals(0L, reported)
+        // the reader loses one second of audio (the HAL produced it, the ring overran): the clock moves 1 s, the reads do not
+        now += 1_000_000_000L; read += 1_920
+        reported += d.sample(read, now)
+        assertTrue("the second is found: $reported", reported in 24_000L..50_000L)
     }
 }

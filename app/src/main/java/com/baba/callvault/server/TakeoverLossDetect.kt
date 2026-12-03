@@ -41,15 +41,28 @@ internal class TakeoverLossDetect(
         val expected = (nanos - nanosBase) * sampleRate / 1_000_000_000L
         val deficit = expected - (framesRead - readBase)
         val lost = deficit - toleranceFrames
-        if (lost - reported < minReportFrames) return 0L
-        val newly = lost - reported
-        reported = lost
-        return newly
+        if (lost - reported >= minReportFrames) {
+            val newly = lost - reported
+            reported = lost
+            return newly
+        }
+        // Drift (r2 M2): the HAL's clock and ours differ by tens of ppm, so a deficit measured from ONE baseline grows for the whole call and, after
+        // half an hour or so, would cross the threshold with nothing lost. A loss is a STEP, so the measure is re-anchored every [REANCHOR_NS] while
+        // nothing is pending: what is kept is the part of the deficit the ring can explain (never more than the tolerance), so a real loss after
+        // the anchor still counts in full, and what is dropped is only drift (about 10 frames per 2 s at 100 ppm) and an already reported loss.
+        if (nanos - nanosBase >= REANCHOR_NS) {
+            val keep = deficit.coerceIn(0L, toleranceFrames)
+            nanosBase = nanos; readBase = framesRead + keep; reported = 0L
+        }
+        return 0L
     }
 
     companion object {
         /** The smallest ring tolerance (the same 100 ms as [DirectAudioRecorderSession]'s). */
         const val MIN_TOLERANCE_FRAMES = 4_800L
+
+        /** How often the measure is re-anchored: short enough that drift never adds up, long enough that a stall is far above it. */
+        const val REANCHOR_NS = 2_000_000_000L
 
         /** A loss smaller than this is not worth a gap mark (design: 60 ms). */
         const val MIN_REPORT_MS = 60L

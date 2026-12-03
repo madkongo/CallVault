@@ -38,7 +38,7 @@ internal class TakeoverFeed(
 
     private val slot = RecordSlot<TakeoverRecord> { r -> RecordRelease.run({ r.stop() }, { r.release() }) }
 
-    @Volatile private var run: Run? = null
+    private val runRef = AtomicReference<Run?>(null)
 
     override fun install(record: TakeoverRecord, allowed: () -> Boolean): Boolean = slot.install(record, allowed)
 
@@ -52,24 +52,42 @@ internal class TakeoverFeed(
     /** The thread-starting part, with plain streams so a test drives it with fakes. */
     internal fun startStreams(record: TakeoverRecord, rate: Int, channels: Int, pcm: OutputStream, ctl: OutputStream) {
         val r = Run(record, rate, channels, pcm, ctl)
-        run = r
-        r.start()
+        runRef.set(r)
+        try {
+            r.start()
+        } catch (t: Throwable) {
+            // Thread.start can throw an Error (OOM): the record must not stay started and the pipes must not stay open (r2 Kotlin LOW).
+            trace.note(TakeoverTrace.Event.FEED_END, TakeoverCtl.EndReason.READ_ERROR)
+            r.end(TakeoverCtl.EndReason.READ_ERROR)
+            runCatching { pcm.close() }
+            runCatching { ctl.close() }
+            throw t
+        }
     }
 
+    /**
+     * The stop path: ends the current run (its OWN record), then releases a record that was installed but whose threads never started (a stop
+     * between install and start). Both are take-once; neither can take another run's record (r2 M5).
+     */
     override fun stop() {
-        val r = run
-        if (r != null) r.end(TakeoverCtl.EndReason.STOP) else releaseSlot()
+        runRef.get()?.end(TakeoverCtl.EndReason.STOP)
+        releaseInstalled()
     }
 
     /** The platform restored or re-routed the record's track: a hint that re-arms the app's gate (the loss itself is measured). */
     fun noteRestored() {
         trace.note(TakeoverTrace.Event.RESTORED)
-        run?.noteRestored()
+        runRef.get()?.noteRestored()
     }
 
-    /** Empties the slot and releases what was in it, exactly once; true when this call did it. */
-    private fun releaseSlot(): Boolean {
-        val record = slot.take() ?: return false
+    /** Releases whatever is installed and not owned by a started run, exactly once; true when this call did it. */
+    private fun releaseInstalled(): Boolean = release(slot.take())
+
+    /** Releases exactly [record] when it is still the slot's, exactly once: a run's end touches only its own record (r2 M5, Kotlin M1). */
+    private fun releaseOwn(record: TakeoverRecord): Boolean = release(slot.take(record))
+
+    private fun release(taken: TakeoverRecord?): Boolean {
+        val record = taken ?: return false
         RecordRelease.run({ record.stop() }, { record.release() })
         onEnded()
         return true
@@ -97,14 +115,17 @@ internal class TakeoverFeed(
         private val startedNs = nanoClock()
 
         fun start() {
+            threadStartFault?.invoke()
             Thread(::readLoop, "cv-takeover-read").apply { isDaemon = true }.start()
+            threadStartFault?.invoke()
             Thread(::writeLoop, "cv-takeover-write").apply { isDaemon = true }.start()
         }
 
         /** The first end wins; it takes the record (which also unblocks a read that is waiting). Returns true when this call set the reason. */
         fun end(reason: TakeoverCtl.EndReason): Boolean {
             val first = ended.compareAndSet(null, reason)
-            releaseSlot()
+            releaseOwn(record)
+            runRef.compareAndSet(this, null) // a finished run is not "the current run" any more
             return first
         }
 
@@ -160,13 +181,23 @@ internal class TakeoverFeed(
             }
         }
 
-        /** FIRST: when the first frame was captured on CLOCK_BOOTTIME, MEASURED from the server's position when it can be, else the reader's clock. */
+        /**
+         * FIRST: when the first frame was captured on CLOCK_BOOTTIME. MEASURED from the server's position only when that position is plausible, else
+         * the reader's clock (UNTRUSTED to the app, which then uses its own upper bound). Measured on the OP9 (RingOverrunLedger, 2026-09-05), the
+         * position follows what was READ and twice went negative, so a negative or impossible one (more than we read plus the ring, or a time far from
+         * now) is never called a measurement (r2 M2).
+         */
         private fun first(frames: Long): TakeoverCtl.Event.First {
             val ts = runCatching { record.timestamp() }.getOrNull()
-            if (ts == null) trace.note(TakeoverTrace.Event.TS_UNAVAILABLE)
             val perFrameNs = 1_000_000_000L / rate
-            return if (ts != null) TakeoverCtl.Event.First(ts.nanoTime - ts.framePosition * perFrameNs, true, rate, channels)
-            else TakeoverCtl.Event.First(boottimeNanos() - frames * perFrameNs, false, rate, channels)
+            val now = boottimeNanos()
+            val ringFrames = runCatching { record.bufferSizeInFrames }.getOrDefault(0).toLong().coerceAtLeast(0L)
+            val plausible = ts != null && ts.framePosition in 0L..(frames + ringFrames) && kotlin.math.abs(now - ts.nanoTime) <= FIRST_TS_MAX_SKEW_NS
+            if (ts == null || !plausible) {
+                trace.note(TakeoverTrace.Event.TS_UNAVAILABLE, null, if (ts == null) 0L else 1L)
+                return TakeoverCtl.Event.First(now - frames * perFrameNs, false, rate, channels)
+            }
+            return TakeoverCtl.Event.First(ts.nanoTime - ts.framePosition * perFrameNs, true, rate, channels)
         }
 
         private fun writeLoop() {
@@ -207,21 +238,30 @@ internal class TakeoverFeed(
                 end(TakeoverCtl.EndReason.READ_ERROR)
             } finally {
                 val reason = ended.get() ?: TakeoverCtl.EndReason.STOP
+                // The trace line is written BEFORE the pipes close: the app reads the trace after it sees the stream end, and a line written after
+                // the close could be missed (r2 M4).
+                trace.note(TakeoverTrace.Event.FEED_END, reason, written, queue.droppedChunks)
                 if (!endedByPipe) runCatching { ctl.write(TakeoverCtl.encode(TakeoverCtl.Event.End(written, reason))) }
                 runCatching { pcm.close() }
                 runCatching { ctl.close() }
                 end(TakeoverCtl.EndReason.STOP) // a no-op when a reason is set; frees the slot if the reader never ended it
-                trace.note(TakeoverTrace.Event.FEED_END, reason, written, queue.droppedChunks)
             }
         }
     }
 
     companion object {
         private const val TAG = "CV:TakeoverFeed"
+
+        /** Test seam: called before each thread start, so a test makes `Thread.start` fail with an Error (an OOM). Null in production. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile internal var threadStartFault: (() -> Unit)? = null
         const val CHUNK_MS = 40
         /** About 10 s of 40 ms chunks (design §3.3 step 9): beyond it chunks are dropped and counted. */
         const val QUEUE_CHUNKS = 250
         private const val TAKE_MS = 100L
         private const val MAX_EMPTY_READS = 200
+
+        /** A server timestamp whose clock reading is further than this from now is not trusted for FIRST. */
+        private const val FIRST_TS_MAX_SKEW_NS = 5_000_000_000L
     }
 }
