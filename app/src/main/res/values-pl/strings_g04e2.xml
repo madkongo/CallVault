@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Możesz je wyłączyć w Ustawienia ▸ Połączenie ▸ Debugowanie USB.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Debugowanie USB będzie można tu wyłączyć, gdy nagrywanie poza Wi‑Fi zostanie wyłączone.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault nie może odnowić parowania</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android zapomni parowanie około %1$s, a rozmowy nie będą nagrywane do ponownego sparowania. Dotknij, aby wybrać stałe parowanie.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android zapomina parowanie CallVault około tygodnia po ostatnim pełnym połączeniu. „Zostań sparowany na stałe” utrzymuje zaufanie do każdego sparowanego komputera, jak istniejące ustawienie.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Wybierz ten tryb, a potem zapytaj mnie o stałe parowanie</string>
 </resources>

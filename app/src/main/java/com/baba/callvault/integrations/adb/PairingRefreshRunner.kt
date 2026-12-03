@@ -96,6 +96,13 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
     }
 
     override fun say(key: String, line: SafeLine) = DuringCallsWd.say(context, key, line)
+
+    override fun postNotice(deadlineWall: Long) {
+        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteCannotRefreshPairing(context, deadlineWall) }
+            .onFailure { say("notice-failed", SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
+    }
+
+    override fun clearNotice() = com.baba.callvault.system.health.SilentFailureNotifier.clearCannotRefreshPairing(context)
 }
 
 /** The entry the worker calls (BabApps #496): takes the probe gate, builds the phone's steps and env, runs one pass, and always gives the gate back. */
@@ -131,6 +138,14 @@ internal object PairingRefreshRunner {
         } finally {
             steps.finishGate()
         }
+    }
+
+    /** After a reboot, a clock change or an update: the alarm is planned again whatever the stored plan says (BabApps #496, round 1b). */
+    fun replan(context: Context) {
+        val app = context.applicationContext
+        if (!DuringCallsWd.isActive(app)) return
+        val clock = PairingClockStore(app)
+        PairingRefresh.plan(PairingRefreshEnvReal(app, clock), clock, force = true)
     }
 
     /** Plans the alarm from what is known without a connection (one policy read, no I/O beyond preferences and settings). */

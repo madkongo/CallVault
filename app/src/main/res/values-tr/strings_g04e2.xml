@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Bunu Ayarlar ▸ Bağlantı ▸ USB hata ayıklama bölümünden kapatabilirsiniz.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Wi‑Fi dışı kaydı kapattıktan sonra USB hata ayıklamayı buradan kapatabilirsiniz.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault eşleşmesini yenileyemiyor</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android eşleşmeyi yaklaşık %1$s tarihinde unutacak ve yeniden eşleşene kadar aramalar kaydedilmeyecek. Kalıcı eşleşmeyi seçmek için dokunun.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android, son tam bağlantıdan yaklaşık bir hafta sonra CallVault eşleşmesini unutur. «Eşleşmiş kal» her eşleşmiş bilgisayarı, mevcut ayar gibi güvenilir tutar.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Bu modu seç, sonra eşleşmiş kalmayı bana sor</string>
 </resources>

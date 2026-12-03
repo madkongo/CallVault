@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">می‌توانید آن را از تنظیمات ▸ اتصال ▸ اشکال‌زدایی USB خاموش کنید.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">وقتی ضبط بدون Wi‑Fi خاموش شد، می‌توانید اشکال‌زدایی USB را از اینجا خاموش کنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault نمی‌تواند جفت‌سازی را تمدید کند</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android حدود %1$s جفت‌سازی را فراموش می‌کند و تا جفت‌سازی دوباره، تماس‌ها ضبط نمی‌شوند. برای انتخاب جفت‌ماندن دائمی ضربه بزنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android حدود یک هفته پس از آخرین اتصال کامل، جفت‌سازی CallVault را فراموش می‌کند. «جفت‌ماندن دائمی» همه رایانه‌های جفت‌شده را مورد اعتماد نگه می‌دارد، مانند تنظیم موجود.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">این حالت را انتخاب کن، سپس درباره جفت‌ماندن از من بپرس</string>
 </resources>

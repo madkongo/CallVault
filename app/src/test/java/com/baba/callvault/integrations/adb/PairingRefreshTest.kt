@@ -31,6 +31,12 @@ class PairingRefreshTest {
         var mk = HopMarker(HopStage.NONE, 7)
         var tried = 0L
         var ineffective = 0
+        var noticed = 0L
+        var offer = false
+        override fun noticeFor() = noticed
+        override fun setNoticeFor(last: Long) { noticed = last }
+        override fun offerPending() = offer
+        override fun setOfferPending(pending: Boolean) { offer = pending }
         override fun lastKeyAuthWall() = last
         override fun setLastKeyAuth(wall: Long, source: ClockSource) { last = wall; src = source }
         override fun source() = src
@@ -78,6 +84,10 @@ class PairingRefreshTest {
         val rearmed = mutableListOf<Long>()
         var cancelled = 0
         val said = mutableListOf<String>()
+        val noticeDeadlines = mutableListOf<Long>()
+        var noticeCleared = 0
+        override fun postNotice(deadlineWall: Long) { noticeDeadlines += deadlineWall }
+        override fun clearNotice() { noticeCleared++ }
         var limit = 7 * 24 * PairingRefreshPolicy.HOUR_MS
         override fun inputs(trigger: Trigger, read: PairingRead?) = policy.copy(trigger = trigger, read = read, ineffectiveHops = clock.ineffectiveHops(), lastKeyAuthWall = clock.lastKeyAuthWall())
         override fun closeInputs() = close.copy(marker = clock.marker())
@@ -184,5 +194,52 @@ class PairingRefreshTest {
         assertFalse(steps.calls.contains("close"))
         assertFalse("never a new hop while one is still open", steps.calls.contains("fire"))
         assertTrue(env.said.any { it.startsWith("close-NETWORK") })
+    }
+
+    // ---- the warning layer (BabApps #496, round 1b) ----
+
+    private val lastDayRead get() = PairingRead.Found(now - 6 * day - 12 * PairingRefreshPolicy.HOUR_MS)
+
+    @Test
+    fun aDeclinerWhoseRefreshIsBlockedInTheLastDayIsToldOnceAndTheQuestionIsOfferedAgain() {
+        val (env, _, clock) = go(Trigger.ALARM, lastDayRead) { e, _, _ -> e.policy = e.policy.copy(blocked = true) }
+        assertEquals(listOf(now - 6 * day - 12 * PairingRefreshPolicy.HOUR_MS + 7 * day), env.noticeDeadlines)
+        assertEquals(now - 6 * day - 12 * PairingRefreshPolicy.HOUR_MS, clock.noticed)
+        assertTrue(clock.offer)
+    }
+
+    @Test
+    fun theSameCycleIsNotToldTwice() {
+        val (env, _, _) = go(Trigger.ALARM, lastDayRead) { e, _, c ->
+            e.policy = e.policy.copy(blocked = true)
+            c.noticed = now - 6 * day - 12 * PairingRefreshPolicy.HOUR_MS
+        }
+        assertTrue(env.noticeDeadlines.isEmpty())
+    }
+
+    @Test
+    fun noWarningBeforeTheLastDay() {
+        val (env, _, clock) = go(Trigger.ALARM, PairingRead.Found(now - 2 * day)) { e, _, _ -> e.policy = e.policy.copy(blocked = true) }
+        assertTrue(env.noticeDeadlines.isEmpty())
+        assertFalse(clock.offer)
+    }
+
+    @Test
+    fun aRefreshThatRanAndFailedInTheLastDayIsToldToo() {
+        val (env, _, _) = go(Trigger.ALARM, lastDayRead) { _, s, _ -> s.truthAfter = lastDayRead }
+        assertEquals(1, env.noticeDeadlines.size)
+    }
+
+    @Test
+    fun aRefreshThatWorkedClearsTheNotice() {
+        val (env, _, _) = go(Trigger.ALARM, dueRead) { _, s, _ -> s.truthAfter = PairingRead.Found(now) }
+        assertEquals(1, env.noticeCleared)
+        assertTrue(env.noticeDeadlines.isEmpty())
+    }
+
+    @Test
+    fun aUserNeverAskedIsToldInTheLastDayToo() {
+        val (env, _, _) = go(Trigger.ALARM, lastDayRead) { e, _, _ -> e.policy = e.policy.copy(keepPaired = KeepPairedAnswer.NOT_ASKED) }
+        assertEquals(1, env.noticeDeadlines.size)
     }
 }

@@ -324,4 +324,31 @@ class KeepPairedTest {
     fun `restore confirm is kept when the setting cannot be read`() {
         assertTrue(KeepPaired.needsRestoreConfirm(FakeLimit(null)))
     }
+
+    // ---- BabApps #496 round 1b: asked once more when a notice or the mode dialog asked for it ----
+
+    private fun again(answer: KeepPairedAnswer, pending: Boolean, limit: Long? = 604_800_000L) = KeepPairedPolicy.decideAgain(
+        KeepPairedPolicy.Situation(
+            isStandalone = true, isPaired = true, hasSecureSettingsGrant = true, answer = answer, isRecordingLive = false, limitMs = limit,
+        ),
+        pending,
+    )
+
+    @Test
+    fun aUserWhoKeptTheLimitIsAskedOnceMoreWhenAskedFor() =
+        org.junit.Assert.assertEquals(KeepPairedPolicy.Decision.ASK, again(KeepPairedAnswer.KEEP_LIMIT, pending = true))
+
+    @Test
+    fun withoutARequestAKeptLimitStaysAnswered() =
+        org.junit.Assert.assertEquals(KeepPairedPolicy.Decision.SKIP_ALREADY_ANSWERED, again(KeepPairedAnswer.KEEP_LIMIT, pending = false))
+
+    @Test
+    fun aUserWhoStayedPairedIsNeverAskedAgain() =
+        org.junit.Assert.assertEquals(KeepPairedPolicy.Decision.SKIP_ALREADY_ANSWERED, again(KeepPairedAnswer.STAY_PAIRED, pending = true))
+
+    @Test
+    fun theOrdinaryReasonsNotToAskStillHold() {
+        org.junit.Assert.assertEquals(KeepPairedPolicy.Decision.SKIP_ALREADY_OFF, again(KeepPairedAnswer.KEEP_LIMIT, pending = true, limit = 0L))
+        org.junit.Assert.assertEquals(KeepPairedPolicy.Decision.SKIP_UNREADABLE, again(KeepPairedAnswer.KEEP_LIMIT, pending = true, limit = null))
+    }
 }

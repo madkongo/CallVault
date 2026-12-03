@@ -10,6 +10,7 @@ androidx.appcompat.app.AppLocalesMetadataHolderService	NO_DB	library stub, disab
 .services.call.NewOutgoingCallReceiver	NO_DB	notes the outgoing call only
 .services.recording.KeepAliveBackupReceiver	NO_DB	restarts the keep-alive
 .services.recording.UsbDebuggingActionReceiver	NO_DB	debugging switch action
+.integrations.adb.PairingReplanReceiver	NO_DB	plans the pairing refresh alarm again after boot, clock change and update, no database
 .integrations.adb.PairingAlarmReceiver	NO_DB	pairing refresh alarm: hands a wakelock to the worker, no database
 .services.recording.WirelessDebuggingActionReceiver	NO_DB	debugging switch action
 .system.storage.DriveCopyStopReceiver	NO_DB	stops the copier

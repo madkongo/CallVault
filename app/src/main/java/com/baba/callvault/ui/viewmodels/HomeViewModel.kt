@@ -775,7 +775,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** The dialog is on screen now (it may have waited for another dialog to close). */
-    fun keepPairedShown() = KeepPaired.logAsked()
+    fun keepPairedShown() {
+        KeepPaired.logAsked()
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                KeepPaired.clearOfferRequest(appContext)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.baba.callvault.utils.AppLogger.w("CV:Home", "The Stay-paired request could not be cleared (${e.javaClass.simpleName})")
+            }
+        }
+    }
 
     /** Back or a tap outside: no answer, so the question is asked again, but not before the next app start. */
     fun dismissKeepPaired() {

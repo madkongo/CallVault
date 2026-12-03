@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Μπορείτε να το απενεργοποιήσετε από Ρυθμίσεις ▸ Σύνδεση ▸ Εντοπισμός σφαλμάτων USB.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Μπορείτε να απενεργοποιήσετε τον εντοπισμό σφαλμάτων USB εδώ μόλις απενεργοποιηθεί η εγγραφή εκτός Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">Το CallVault δεν μπορεί να ανανεώσει τη σύζευξη</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Το Android ξεχνά τη σύζευξη γύρω στις %1$s και οι κλήσεις δεν θα εγγράφονται μέχρι να κάνετε ξανά σύζευξη. Πατήστε για να μείνετε μόνιμα συζευγμένοι.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Το Android ξεχνά τη σύζευξη του CallVault περίπου μία εβδομάδα μετά την τελευταία πλήρη σύνδεση. Η επιλογή «Μόνιμη σύζευξη» κρατά αξιόπιστο κάθε συζευγμένο υπολογιστή, όπως η υπάρχουσα ρύθμιση.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Επιλογή αυτής της λειτουργίας και ερώτηση για μόνιμη σύζευξη</string>
 </resources>

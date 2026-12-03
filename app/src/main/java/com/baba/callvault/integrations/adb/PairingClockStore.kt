@@ -55,7 +55,21 @@ internal class PairingClockStore(context: Context) : PairingClock {
         prefs.edit().putLong(KEY_PLANNED, wall).commit()
     }
 
+    override fun noticeFor(): Long = prefs.getLong(KEY_NOTICE, 0L)
+
+    override fun setNoticeFor(last: Long) {
+        prefs.edit().putLong(KEY_NOTICE, last).commit()
+    }
+
+    override fun offerPending(): Boolean = prefs.getBoolean(KEY_OFFER, false)
+
+    override fun setOfferPending(pending: Boolean) {
+        prefs.edit().putBoolean(KEY_OFFER, pending).commit()
+    }
+
     private companion object {
+        const val KEY_NOTICE = "notice_for"
+        const val KEY_OFFER = "offer_pending"
         const val KEY_PLANNED = "planned_at"
         const val FILE = "cv_pairing_clock"
         const val KEY_LAST = "last_key_auth"

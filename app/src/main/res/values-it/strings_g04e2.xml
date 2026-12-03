@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Puoi disattivarlo in Impostazioni ▸ Connessione ▸ Debug USB.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Potrai disattivare il debug USB qui quando la registrazione fuori dal Wi‑Fi sarà disattivata.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault non riesce a rinnovare l’associazione</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android dimentica l’associazione intorno al %1$s e le chiamate non verranno registrate finché non la rifai. Tocca per scegliere di restare associato.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android dimentica l’associazione di CallVault circa una settimana dopo l’ultima connessione completa. «Resta associato» mantiene attendibile ogni computer associato, come l’impostazione esistente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Scegli questa modalità, poi chiedimi di restare associato</string>
 </resources>

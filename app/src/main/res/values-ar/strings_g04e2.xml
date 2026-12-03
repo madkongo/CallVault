@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">يمكنك إيقافه من الإعدادات ◂ الاتصال ◂ تصحيح USB.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">يمكنك إيقاف تصحيح USB من هنا بعد إيقاف التسجيل خارج شبكة Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">لا يستطيع CallVault تجديد الاقتران</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">سيمحو Android الاقتران نحو %1$s، ولن تُسجَّل المكالمات حتى تقترن من جديد. اضغط لاختيار البقاء مقترنًا دائمًا.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">يمحو Android اقتران CallVault بعد نحو أسبوع من آخر اتصال كامل. «البقاء مقترنًا دائمًا» يُبقي كل حاسوب مقترن موثوقًا، مثل الإعداد الحالي.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">اختر هذا الوضع، ثم اسألني عن البقاء مقترنًا</string>
 </resources>

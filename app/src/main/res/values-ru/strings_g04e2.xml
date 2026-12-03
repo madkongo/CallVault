@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Отключить её можно в разделе «Настройки ▸ Подключение ▸ Отладка по USB».</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Отключить отладку по USB здесь можно будет после выключения записи вне Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault не может обновить сопряжение</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android забудет сопряжение примерно %1$s, и звонки не будут записываться, пока вы не выполните сопряжение заново. Нажмите, чтобы сохранить сопряжение навсегда.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android забывает сопряжение CallVault примерно через неделю после последнего полного соединения. «Оставаться сопряжённым» сохраняет доверие к каждому сопряжённому компьютеру, как существующая настройка.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Выбрать этот режим, затем спросить меня о сохранении сопряжения</string>
 </resources>

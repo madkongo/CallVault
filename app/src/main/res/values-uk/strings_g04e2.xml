@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Вимкнути його можна в розділі «Налаштування ▸ Підключення ▸ Налагодження через USB».</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Вимкнути налагодження через USB тут можна буде, коли запис поза Wi‑Fi буде вимкнено.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault не може оновити сполучення</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android забуде сполучення приблизно %1$s, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. Торкніться, щоб зберегти сполучення назавжди.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android забуває сполучення CallVault приблизно за тиждень після останнього повного з’єднання. «Залишатися сполученим» зберігає довіру до кожного сполученого комп’ютера, як наявне налаштування.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Обрати цей режим, а потім запитати мене про збереження сполучення</string>
 </resources>

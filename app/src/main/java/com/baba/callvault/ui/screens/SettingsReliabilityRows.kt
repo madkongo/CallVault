@@ -236,8 +236,19 @@ internal fun WirelessDebuggingModeRow() {
     // BabApps #497: what the choice dialog says about USB debugging, decided off the main thread when the dialog opens.
     var usbOffer by rememberSaveable { mutableStateOf(UsbTurnOffOffer.NONE) }
     var turningOffUsb by rememberSaveable { mutableStateOf(false) }
+    var offerStayPaired by rememberSaveable { mutableStateOf(false) }
+    var askingStayPaired by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(askingDuringCalls) {
-        if (askingDuringCalls) usbOffer = withContext(Dispatchers.IO) { UsbTurnOffRunner.offer(context) }
+        if (askingDuringCalls) {
+            usbOffer = withContext(Dispatchers.IO) { UsbTurnOffRunner.offer(context) }
+            offerStayPaired = withContext(Dispatchers.IO) { UsbTurnOffRunner.offerStayPaired(context) }
+        }
+    }
+    // BabApps #496: the dialog's "ask me about staying paired" asks Home's existing question to open once more (off the main thread).
+    LaunchedEffect(askingStayPaired) {
+        if (!askingStayPaired) return@LaunchedEffect
+        withContext(Dispatchers.IO) { UsbTurnOffRunner.requestStayPairedQuestion(context) }
+        askingStayPaired = false
     }
     // BabApps #497: the dialog's button asks for the turn-off; the write runs here, off the main thread, once.
     LaunchedEffect(turningOffUsb) {
@@ -310,6 +321,15 @@ internal fun WirelessDebuggingModeRow() {
             },
             onDismiss = { askingDuringCalls = false },
             usbOffer = usbOffer,
+            offerStayPaired = offerStayPaired,
+            onConfirmAndAskStayPaired = {
+                askingDuringCalls = false
+                WirelessDebuggingModeStore.apply(prefs, WirelessDebuggingMode.DURING_CALLS)
+                mode = WirelessDebuggingMode.DURING_CALLS
+                if (prefs.isOfflineRecordingEnabled()) OfflineToggleRunner.start(context, OfflineDialogMode.DISABLE)
+                DuringCallsWd.onWifiJoined()
+                askingStayPaired = true
+            },
             onConfirmAndTurnOffUsb = {
                 askingDuringCalls = false
                 mode = WirelessDebuggingMode.DURING_CALLS

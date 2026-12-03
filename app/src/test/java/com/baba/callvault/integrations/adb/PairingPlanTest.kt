@@ -93,4 +93,22 @@ class PairingPlanTest {
         PairingRefresh.plan(env, clock)
         assertEquals(listOf(now + PairingAlarmPlan.RETRY_MS), env.rearmed)
     }
+
+    @Test
+    fun aForcedPlanRearmsEvenWhenAnAlarmLooksPending() {
+        // after a reboot, a clock change or an update the stored plan is still in the future but the alarm itself is gone
+        val clock = Clock(last = now - 2 * day, planned = now + 3 * day)
+        val env = Env(clock)
+        PairingRefresh.plan(env, clock, force = true)
+        assertEquals(listOf(now - 2 * day + 6 * day), env.rearmed)
+        assertEquals(now - 2 * day + 6 * day, clock.planned)
+    }
+
+    @Test
+    fun aForcedPlanWithATerminalVerdictStillCancels() {
+        val clock = Clock(last = now - 2 * day, planned = now + 3 * day)
+        val env = Env(clock).apply { policy = policy.copy(modeActive = false) }
+        PairingRefresh.plan(env, clock, force = true)
+        assertEquals(1, env.cancelled)
+    }
 }

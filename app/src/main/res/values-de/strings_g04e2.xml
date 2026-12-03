@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Sie können es unter Einstellungen ▸ Verbindung ▸ USB-Debugging ausschalten.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Sie können das USB-Debugging hier ausschalten, sobald die Aufnahme außerhalb von WLAN aus ist.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault kann die Kopplung nicht erneuern</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android vergisst die Kopplung etwa am %1$s, und Anrufe werden erst nach erneutem Koppeln aufgezeichnet. Tippen, um dauerhaft gekoppelt zu bleiben.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android vergisst die Kopplung von CallVault etwa eine Woche nach der letzten vollständigen Verbindung. „Dauerhaft gekoppelt bleiben“ hält jeden gekoppelten Computer vertrauenswürdig, wie die vorhandene Einstellung.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Diesen Modus wählen, dann nach dem Gekoppelt-Bleiben fragen</string>
 </resources>

@@ -25,6 +25,19 @@ internal object UsbTurnOffRunner {
         )
     }
 
+    /** Whether the mode dialog offers "Stay paired for good" (BabApps #496): the limit is a real limit and the user has not stayed paired. Off the main thread. */
+    fun offerStayPaired(context: Context): Boolean {
+        val prefs = AppPreferences(context)
+        if (prefs.getPrivilegedMode().needsShizuku) return false
+        val answer = prefs.getKeepPairedAnswer()
+        if (answer != KeepPairedAnswer.NOT_ASKED && answer != KeepPairedAnswer.KEEP_LIMIT) return false
+        val limit = KeepPaired.systemLimit(context).read()
+        return limit != null && limit > 0L
+    }
+
+    /** The dialog's button: Home's question opens once more at its next resume (a user who never answered is asked by Home anyway). */
+    fun requestStayPairedQuestion(context: Context) = PairingClockStore(context).setOfferPending(true)
+
     /** Commits the mode first, then guards and writes. Only a write that landed (or is proven by the read) clears the owner mark. */
     fun turnOff(context: Context): UsbTurnOff.Result {
         val prefs = AppPreferences(context)

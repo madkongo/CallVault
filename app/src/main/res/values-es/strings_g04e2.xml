@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Puede desactivarla en Ajustes ▸ Conexión ▸ Depuración USB.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Podrá desactivar la depuración USB aquí cuando la grabación fuera del Wi‑Fi esté desactivada.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault no puede renovar el emparejamiento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android olvidará el emparejamiento hacia el %1$s y las llamadas no se grabarán hasta que vuelva a emparejar. Toque para elegir mantenerlo siempre.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android olvida el emparejamiento de CallVault una semana después de su última conexión completa. «Mantener emparejado» conserva de confianza cada ordenador emparejado, como el ajuste existente.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Elegir este modo y preguntarme por mantener el emparejamiento</string>
 </resources>

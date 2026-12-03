@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">আপনি সেটিংস ▸ সংযোগ ▸ USB ডিবাগিং থেকে এটি বন্ধ করতে পারেন।</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Wi‑Fi ছাড়া রেকর্ডিং বন্ধ হলে আপনি এখান থেকে USB ডিবাগিং বন্ধ করতে পারবেন।</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault পেয়ারিং নবায়ন করতে পারছে না</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android প্রায় %1$s নাগাদ পেয়ারিং ভুলে যাবে, আর আবার পেয়ার না করা পর্যন্ত কল রেকর্ড হবে না। স্থায়ীভাবে পেয়ার্ড থাকতে ট্যাপ করুন।</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">শেষ পূর্ণ সংযোগের প্রায় এক সপ্তাহ পরে Android CallVault-এর পেয়ারিং ভুলে যায়। «স্থায়ীভাবে পেয়ার্ড থাকুন» বিদ্যমান সেটিংয়ের মতোই প্রতিটি পেয়ার্ড কম্পিউটারকে বিশ্বস্ত রাখে।</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">এই মোড বেছে নিন, তারপর পেয়ার্ড থাকা নিয়ে আমাকে জিজ্ঞাসা করুন</string>
 </resources>

@@ -343,6 +343,19 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- BabApps #496: plans the pairing refresh's alarm again after a reboot, a clock or time-zone change and an app update. Private: system broadcasts only. -->
+        <receiver
+            android:name=".integrations.adb.PairingReplanReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".services.recording.UsbDebuggingActionReceiver"
             android:enabled="true"

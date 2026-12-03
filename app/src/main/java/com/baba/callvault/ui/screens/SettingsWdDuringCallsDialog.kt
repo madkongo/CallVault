@@ -30,6 +30,9 @@ internal fun WdDuringCallsChoiceDialog(
     /** BabApps #497: what the dialog says and offers about USB debugging (decided off the main thread by the row). */
     usbOffer: UsbTurnOffOffer = UsbTurnOffOffer.NONE,
     onConfirmAndTurnOffUsb: () -> Unit = {},
+    /** BabApps #496: the consent that needs no listener is offered first ("Stay paired for good"); its question opens from Home. */
+    offerStayPaired: Boolean = false,
+    onConfirmAndAskStayPaired: () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -42,9 +45,11 @@ internal fun WdDuringCallsChoiceDialog(
                 if (offlineRecordingOn) add(stringResource(R.string.g04e_wd_during_calls_offline))
                 if (usbDebuggingOn) add(stringResource(R.string.g04e_wd_during_calls_usb))
                 if (usbOffer == UsbTurnOffOffer.EXPLAIN_NOT_OURS) add(stringResource(R.string.g04e2_usb_off_not_ours))
+                if (offerStayPaired) add(stringResource(R.string.g04e2_stay_paired_offer))
             }
             Column {
                 Text(parts.joinToString("\n\n"))
+                if (offerStayPaired) TextButton(onClick = onConfirmAndAskStayPaired) { Text(stringResource(R.string.g04e2_stay_paired_button)) }
                 when (usbOffer) {
                     UsbTurnOffOffer.OFFER -> TextButton(onClick = onConfirmAndTurnOffUsb) { Text(stringResource(R.string.g04e2_usb_off_button)) }
                     UsbTurnOffOffer.WAIT_FOR_OFFLINE_OFF -> Text(stringResource(R.string.g04e2_usb_off_wait))

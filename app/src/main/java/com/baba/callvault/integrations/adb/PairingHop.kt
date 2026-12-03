@@ -36,6 +36,14 @@ internal interface PairingClock {
     /** The wall time of the wake-up alarm now pending, 0 when none (so a pass does not keep pushing it out). */
     fun plannedAt(): Long = 0L
     fun setPlannedAt(wall: Long) {}
+
+    /** The pairing time (`last`) the "can't refresh" notice was last posted for; 0 when never. One notice per cycle. */
+    fun noticeFor(): Long = 0L
+    fun setNoticeFor(last: Long) {}
+
+    /** The notice (or the dialog) asked the Home question again: "Stay paired for good?" is offered once more to a user who kept the limit. */
+    fun offerPending(): Boolean = false
+    fun setOfferPending(pending: Boolean) {}
 }
 
 internal enum class RelaunchFail { TIMEOUT, REFUSED }

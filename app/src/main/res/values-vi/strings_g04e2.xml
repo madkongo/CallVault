@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">Bạn có thể tắt trong Cài đặt ▸ Kết nối ▸ Gỡ lỗi USB.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Bạn có thể tắt gỡ lỗi USB tại đây sau khi tắt ghi âm ngoài Wi‑Fi.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault không thể làm mới ghép nối</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android sẽ quên ghép nối vào khoảng %1$s, và cuộc gọi sẽ không được ghi cho đến khi bạn ghép nối lại. Chạm để chọn giữ ghép nối vĩnh viễn.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android quên ghép nối của CallVault khoảng một tuần sau lần kết nối đầy đủ cuối cùng. «Giữ ghép nối vĩnh viễn» giữ mọi máy tính đã ghép nối ở trạng thái tin cậy, như cài đặt hiện có.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Chọn chế độ này, rồi hỏi tôi về việc giữ ghép nối</string>
 </resources>

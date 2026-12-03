@@ -30,6 +30,12 @@ internal interface RefreshEnv {
 
     /** Says [line] once per change of [key] (a repeated verdict is one line). */
     fun say(key: String, line: SafeLine)
+
+    /** The "CallVault can't refresh its pairing; Android forgets it around <date>" notice (posted at most once per cycle by the caller). */
+    fun postNotice(deadlineWall: Long) {}
+
+    /** The refresh worked: any such notice goes. */
+    fun clearNotice() {}
 }
 
 /** When the wake-up alarm next fires (design E2 §1.4): at the due time, an hour after a verdict that may clear, never after a terminal one. */
@@ -71,17 +77,18 @@ internal object PairingRefresh {
      * Plans the alarm from what is known without a connection: our stamp (or "due now" when there is none), the rules, and the pending alarm
      * left alone so a busy phone's passes cannot keep pushing it out.
      */
-    fun plan(env: RefreshEnv, clock: PairingClock) {
+    fun plan(env: RefreshEnv, clock: PairingClock, force: Boolean = false) {
         val now = env.nowWall()
         val d = PairingRefreshPolicy.decide(env.inputs(Trigger.ALARM, null))
         val last = clock.lastKeyAuthWall()
         val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
         val at = if (d.verdict == Verdict.RUN) now + SOON_MS else PairingAlarmPlan.after(d.verdict, due, now)
+        tell(env, clock, d.verdict, false, last)
         if (at == null) {
-            if (clock.plannedAt() != 0L) { clock.setPlannedAt(0L); env.cancelAlarm() }
+            if (force || clock.plannedAt() != 0L) { clock.setPlannedAt(0L); env.cancelAlarm() }
             return
         }
-        if (clock.plannedAt() > now) return
+        if (!force && clock.plannedAt() > now) return
         clock.setPlannedAt(at)
         env.rearmAt(at)
     }
@@ -97,6 +104,7 @@ internal object PairingRefresh {
         if (decision.verdict != Verdict.RUN) {
             env.say("skip-${decision.verdict}", SafeLine.of(WdLines.PR_SKIP, Arg.code(decision.verdict)))
             val last = (read as? PairingRead.Found)?.lastConnectionMs ?: clock.lastKeyAuthWall()
+            tell(env, clock, decision.verdict, false, last)
             val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
             replan(env, PairingAlarmPlan.after(decision.verdict, due, env.nowWall()))
             return
@@ -104,6 +112,12 @@ internal object PairingRefresh {
         val via = if (trigger == Trigger.ALARM) PairingHop.Via.ALARM else PairingHop.Via.CALL_END
         val outcome = PairingHop.run(via, read, steps, clock)
         val newLast = clock.lastKeyAuthWall()
+        if (outcome is PairingHop.Outcome.Done) {
+            env.clearNotice()
+        } else {
+            val failed = outcome is PairingHop.Outcome.Failed || outcome is PairingHop.Outcome.Ineffective
+            tell(env, clock, Verdict.RUN, failed, (read as? PairingRead.Found)?.lastConnectionMs ?: newLast)
+        }
         replan(
             env,
             when {
@@ -146,6 +160,19 @@ internal object PairingRefresh {
             return
         }
         replan(env, clock.lastKeyAuthWall()?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) })
+    }
+
+    /**
+     * The warning layer (design E2 §1.8, coordinator round 1b): in the last day, for a cause the user can fix, once per cycle, and "Stay paired for
+     * good" is offered once more through the Home question (the notice's tap lands there).
+     */
+    private fun tell(env: RefreshEnv, clock: PairingClock, verdict: Verdict, hopFailed: Boolean, last: Long?) {
+        if (last == null) return
+        val deadline = last + env.effectiveLimitMs()
+        if (!PairingNoticePolicy.decide(verdict, hopFailed, deadline - env.nowWall(), clock.noticeFor(), last)) return
+        clock.setNoticeFor(last)
+        clock.setOfferPending(true)
+        env.postNotice(deadline)
     }
 
     private fun replan(env: RefreshEnv, at: Long?) {

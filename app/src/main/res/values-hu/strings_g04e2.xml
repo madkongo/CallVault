@@ -7,4 +7,12 @@
     <string name="g04e2_usb_off_not_ours">A Beállítások ▸ Kapcsolat ▸ USB-hibakeresés menüben kapcsolhatja ki.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_usb_off_wait">Az USB-hibakeresést itt kapcsolhatja ki, miután a Wi‑Fi nélküli rögzítés ki van kapcsolva.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">A CallVault nem tudja megújítani a párosítást</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Az Android körülbelül %1$s körül elfelejti a párosítást, és a hívásokat nem rögzíti, amíg újra nem párosít. Koppintson az állandó párosítás kiválasztásához.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Az Android az utolsó teljes kapcsolat után nagyjából egy héttel elfelejti a CallVault párosítását. Az „Állandó párosítás” minden párosított számítógépet megbízhatóan tart, mint a meglévő beállítás.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Ennek a módnak a kiválasztása, majd kérdezzen rá a párosítás megtartására</string>
 </resources>
