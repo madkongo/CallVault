@@ -101,7 +101,7 @@ class BothSidesGateTest {
         g.feed(stereo(5_000, 0, 0), state = CountState.HELD, clock = clock)
         assertEquals("nothing counted: still pending", GateVerdict.Pending, g.verdict())
         assertEquals(0L, g.countedMs())
-        g.feed(stereo(40_000, 0, 0), state = CountState.HELD, clock = clock) // 45 s of hold in all, past the 20 s cap
+        repeat(40) { g.feed(stereo(1_000, 0, 0), state = CountState.HELD, clock = clock) } // 45 s of hold in all, past the 20 s cap
         assertEquals("hold never ends the takeover", GateVerdict.Pending, g.verdict())
         assertTrue(g.waitingOnMuteOrHold())
         g.feed(stereo(3_000, 5_000, 5_000), clock = clock)
@@ -111,7 +111,7 @@ class BothSidesGateTest {
     @Test(timeout = 30_000)
     fun `r4b - a mute never fails the first check, and a side at zero while NOT muted still fails at the cap`() {
         val c1 = Clock(); val m = gate(CaptureShape.MIXED, clock = c1)
-        m.feed(stereo(45_000, 0, 0), state = CountState.MUTED, clock = c1)
+        repeat(45) { m.feed(stereo(1_000, 0, 0), state = CountState.MUTED, clock = c1) }
         assertEquals(GateVerdict.Pending, m.verdict())
         val c2 = Clock(); val z = gate(CaptureShape.MIXED, clock = c2)
         z.feed(stereo(1_000, 0, 0), state = CountState.UNREADABLE, clock = c2); c2.t = TakeoverThresholds.GATE_CAP_MS; z.feed(stereo(100, 0, 0), state = CountState.UNREADABLE, clock = c2)
