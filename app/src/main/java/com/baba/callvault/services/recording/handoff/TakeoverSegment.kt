@@ -84,6 +84,12 @@ class TakeoverSegment(
         /** The gate said pass or fail, with what it measured on part 2 (shape, identical percent, counted ms): for the log and the calibration. */
         fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long)
 
+        /**
+         * The verdict of the FAR-only gate after a far-source change (G02-D3 §4.4): the far side after a swap. It is the route's to act on (a failed far
+         * gate sends the call back to VOICE_CALL's far), never a segment end. Default: ignored by a world that has no route.
+         */
+        fun farGateVerdict(verdict: GateVerdict, countedMs: Long) {}
+
         /** The recording's clock: CLOCK_BOOTTIME now, and when the last part-1 audio ended on it. */
         fun boottimeNowNs(): Long
         fun audioEndBoottimeNs(): Long
@@ -96,6 +102,12 @@ class TakeoverSegment(
 
         /** The tail of the call that could not be saved when the relay was cancelled at a stop (ms, an upper bound). */
         fun addTail(ms: Long)
+
+        /**
+         * How far the recorder's stream runs behind capture time (G02-D3): a COMPOSITE takeover's output is held back so a foreign player is seen before its audio could
+         * leave. A recorder that DIES loses at most this much of the call's tail; it is counted and logged as a tail, never silent. 0 for a plain takeover.
+         */
+        fun compositeDelayMs(): Long = 0L
 
         /** A both-sides gate passed: "Recording resumed after a gap of N s". [shapeProven] is false when the shape could not be measured (PASS_SHAPE_UNPROVEN). */
         fun resumed(gapMs: Long, shapeProven: Boolean)
@@ -126,6 +138,10 @@ class TakeoverSegment(
             if (verdict is GateVerdict.Fail && firstFail == null) firstFail = verdict
             ports.gateVerdict(verdict, gate.measuredShape(), gate.identicalPercent(), gate.countedMs())
             signal.set(if (verdict is GateVerdict.Pass) TakeoverSignal.GATE_PASS else TakeoverSignal.GATE_FAIL)
+        }
+        override fun onFarGate(verdict: GateVerdict, gate: BothSidesGate) {
+            // The far channel after a swap: told to the route, never a signal (a second verdict is not a segment end).
+            ports.farGateVerdict(verdict, gate.countedMs())
         }
         override fun onStreamEvent(event: TakeoverCtl.Event, atOutFrame: Long) {
             when (event) {
@@ -251,6 +267,8 @@ class TakeoverSegment(
 
     private fun ended(relay: TakeoverStreamRelay, hooks: RelayHooks, resumed: Boolean): TakeoverResult {
         val end = hooks.end ?: RelayEnd.RECORDER_GONE
+        // A recorder that died (no END, no stop) took the composite's held tail with it: at most its delay, said as a tail (bounded, logged), never dropped quietly.
+        if (end == RelayEnd.RECORDER_GONE && !signal.has(TakeoverSignal.STOP)) ports.compositeDelayMs().takeIf { it > 0L }?.let { ports.addTail(it) }
         // The recorder may still hold the record (a sink error, bad control data): stopping is idempotent.
         if (end != RelayEnd.STOP) ports.stopRecorder()
         if (!relay.awaitDone(eofWaitMs)) { relay.cancel(); relay.awaitDone(eofWaitMs) }

@@ -53,6 +53,12 @@ class TakeoverStreamRelay(
         /** A mid-stream gap of [frames] recording frames begins after [streamOutFrame] frames of the stream's output. */
         fun markGapAtStream(streamOutFrame: Long, frames: Long)
         fun onGate(verdict: GateVerdict, gate: BothSidesGate)
+
+        /**
+         * The verdict of the gate after a far-source change ([TakeoverCtl.Event.Swapped]) that came once the first check had passed (G02-D3 §4.4, round 2's
+         * risk): it judges the FAR channel only, so it is the route's to act on and never a reason to end the stream. Default: ignored.
+         */
+        fun onFarGate(verdict: GateVerdict, gate: BothSidesGate) {}
         fun onStreamEvent(event: TakeoverCtl.Event, atOutFrame: Long)
         fun onEnd(end: RelayEnd, streamFrames: Long)
         /** The gate has no verdict and is being muted or held (changes only). Default: ignored. */
@@ -101,6 +107,10 @@ class TakeoverStreamRelay(
             val frameBytes = 2 * first.channels
             var held = 0
             var lastVerdict: GateVerdict = GateVerdict.Pending
+            // After a Swapped the gate judges the far channel alone (a far-only re-arm). Only once the first check has PASSED: until then the segment is
+            // waiting for that verdict and must get it, whatever swapped meanwhile. A gap or a restore re-arms everything again and is the segment's.
+            var firstPassed = false
+            var farOnly = false
             var lastWait = false
             val ctlBuf = ByteArray(TakeoverCtl.RECORD_BYTES * 16)
             var ctlEof = false
@@ -125,7 +135,7 @@ class TakeoverStreamRelay(
                             hooks.markGapAtStream(out.streamOutFrames, frames)
                             out.writeZeroFrames(frames)
                             hooks.onStreamEvent(e, out.streamOutFrames)
-                            gate.rearm(); lastVerdict = GateVerdict.Pending
+                            gate.rearm(); lastVerdict = GateVerdict.Pending; farOnly = false
                         }
                         is TakeoverCtl.Event.Swapped -> {
                             // A far-source change: the zeros of its gap are written and marked at the exact frame (the relay owns zeros and marks, r4-M3); the gate then
@@ -133,9 +143,9 @@ class TakeoverStreamRelay(
                             val frames = e.gapFrames * targetRate / first.rate
                             if (frames > 0L) { hooks.markGapAtStream(out.streamOutFrames, frames); out.writeZeroFrames(frames) }
                             hooks.onStreamEvent(e, out.streamOutFrames)
-                            gate.rearmFar(e.farChannel, e.carryHeard); lastVerdict = GateVerdict.Pending
+                            gate.rearmFar(e.farChannel, e.carryHeard); lastVerdict = GateVerdict.Pending; farOnly = firstPassed
                         }
-                        is TakeoverCtl.Event.Restored -> { hooks.onStreamEvent(e, out.streamOutFrames); gate.rearm(); lastVerdict = GateVerdict.Pending }
+                        is TakeoverCtl.Event.Restored -> { hooks.onStreamEvent(e, out.streamOutFrames); gate.rearm(); lastVerdict = GateVerdict.Pending; farOnly = false }
                         is TakeoverCtl.Event.End -> endEvent = e
                         is TakeoverCtl.Event.First -> return false // a second FIRST is not a thing
                     }
@@ -168,7 +178,10 @@ class TakeoverStreamRelay(
                     val wait = gate.waitingOnMuteOrHold()
                     if (wait != lastWait) { lastWait = wait; hooks.onGateWait(wait) }
                     val v = gate.verdict()
-                    if (v != lastVerdict && v !is GateVerdict.Pending) { lastVerdict = v; hooks.onGate(v, gate) }
+                    if (v != lastVerdict && v !is GateVerdict.Pending) {
+                        lastVerdict = v
+                        if (farOnly) hooks.onFarGate(v, gate) else { if (v is GateVerdict.Pass) firstPassed = true; hooks.onGate(v, gate) }
+                    }
                 }
                 held = total - whole
                 if (held > 0) System.arraycopy(buf, whole, buf, 0, held)
