@@ -1265,10 +1265,8 @@ class DaemonKeepAliveService : Service() {
         // It runs in every mode now (P1a), so there is nothing to stand down for. The ADB daemon guarantee is kept
         // elsewhere: every ADB path here is gated on usesAdb(), which reads the mode each time, so a keep-alive
         // left over from standalone cannot relaunch our daemon in Shizuku mode (the OP9 bug).
-        logDecisionIfChanged(applicationContext)
-        reconcileAdbWatchers(WatchWhy.START_COMMAND)
-        if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTick.arm()
-
+        // BabApps #505: startForeground FIRST, on every start path. Android kills the app 10 s after startForegroundService()
+        // unless it is called, so nothing that can wait (logging, watcher registration) runs before it.
         val startedForeground = runCatching {
             // While a call is recorded the shared notification shows the recording, with its controls;
             // starting here must not swap that for "Ready". See [SharedStatusNotice]. Unless that notice's channel
@@ -1280,6 +1278,9 @@ class DaemonKeepAliveService : Service() {
             )
             logNoticePost("service start (startForeground)")
         }.onFailure { AppLogger.e(TAG, "keep-alive startForeground failed", it) }.isSuccess
+        logDecisionIfChanged(applicationContext)
+        reconcileAdbWatchers(WatchWhy.START_COMMAND)
+        if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTick.arm()
         if (!startedForeground) {
             // Nothing else would start it again (review R3): queue a bounded retry before giving up.
             KeepAliveRetry.schedule(

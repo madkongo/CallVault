@@ -56,7 +56,9 @@ fun PrivilegedModeSubSection(onModeChanged: () -> Unit = {}) {
     // Also on coming back: Shizuku is started (or stopped) in its own app, so leaving to do it is the usual case.
     val resumes = rememberResumeCount()
     val mode = remember(refresh, resumes) { prefs.getPrivilegedMode() }
-    val status = remember(refresh, resumes) { RecorderBackend.shizukuStatus(context) }
+    // Off the main thread: a hung Shizuku server blocks a binder read for as long as it is hung (BabApps #505).
+    val reading by com.baba.callvault.ui.common.rememberShizukuStatusReading(refresh, resumes)
+    val status = (reading as? com.baba.callvault.server.ShizukuStatusReading.Known)?.status
     OnShizukuPermissionAnswer { refresh++ }
 
     SettingsToggleRow(
@@ -64,6 +66,7 @@ fun PrivilegedModeSubSection(onModeChanged: () -> Unit = {}) {
         label = stringResource(R.string.settings_shizuku_mode),
         description = stringResource(
             when (status) {
+                null -> if (reading is com.baba.callvault.server.ShizukuStatusReading.Checking) R.string.g505_shizuku_checking else R.string.g505_shizuku_not_answering
                 // Only worth offering when it could actually work. Saying "use Shizuku" to someone who
                 // does not have it is an instruction to go and install a second app, which is precisely
                 // the trade CallVault exists to avoid — so it is described, not urged.
@@ -77,7 +80,8 @@ fun PrivilegedModeSubSection(onModeChanged: () -> Unit = {}) {
         // unhappy, so it gets the full width instead of the narrow column beside the switch.
         descriptionBelow = true,
         checked = mode == PrivilegedMode.SHIZUKU,
-        enabled = !switchRunning && (status != ShizukuStatus.NOT_INSTALLED || mode == PrivilegedMode.SHIZUKU),
+        // Leaving Shizuku mode stays possible while the status is unknown: the switch must work when Shizuku never answers.
+        enabled = !switchRunning && ((status != null && status != ShizukuStatus.NOT_INSTALLED) || mode == PrivilegedMode.SHIZUKU),
         onCheckedChange = { wantShizuku ->
             // Off the main thread and off this screen: the runner owns the transaction (gate, teardown, bring-up, restore),
             // and "the switch is finished" stays one decision, RecorderBackend.completeSwitch.

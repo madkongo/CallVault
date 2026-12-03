@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #505 (rf/fix-505) strings: the Shizuku status while it is read off the main thread. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/fix-505), needs a native-speaker check -->
+    <string name="g505_shizuku_checking">Vérification de Shizuku…</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/fix-505), needs a native-speaker check -->
+    <string name="g505_shizuku_not_answering">Shizuku ne répond pas. Vous pouvez toujours revenir au mode propre de CallVault.</string>
+</resources>

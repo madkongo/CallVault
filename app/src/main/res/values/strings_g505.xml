@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #505 (rf/fix-505) strings: the Shizuku status while it is read off the main thread. -->
+<resources>
+    <string name="g505_shizuku_checking">Checking Shizuku…</string>
+    <string name="g505_shizuku_not_answering">Shizuku is not answering. You can still switch back to CallVault\'s own mode.</string>
+</resources>

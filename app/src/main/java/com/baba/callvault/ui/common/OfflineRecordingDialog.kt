@@ -19,14 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.integrations.adb.LoopbackArm
-import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.ui.viewmodels.OfflineToggleRunner
 import kotlinx.coroutines.delay
 
@@ -56,7 +55,11 @@ fun OfflineRecordingDialog(
 ) {
     // Read once, when the dialog opens: it decides a sentence in the warning, and a Shizuku that starts or
     // stops while the user reads it would make the text change under them for no benefit.
-    val shizukuRunning = remember { runCatching { ShizukuBackend.isRunning() }.getOrDefault(false) }
+    // Off the main thread (BabApps #505); false until the bounded read answers, and false when the server does not.
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val shizukuRunning by androidx.compose.runtime.produceState(false) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.server.ShizukuStatusRead.isRunning(appContext) }
+    }
 
     // Auto-close a short moment after a successful enable; the OK button can close it sooner.
     if (view is OfflineToggleRunner.DialogView.Succeeded) {

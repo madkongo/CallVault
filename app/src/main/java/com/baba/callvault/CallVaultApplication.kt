@@ -402,6 +402,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         runCatching {
             val startPrefs = AppPreferences(applicationContext)
             val startMode = startPrefs.getPrivilegedMode()
+            // stop() moves itself off the main thread (its ping is bounded but can take a second; BabApps #505).
             if (!startMode.needsShizuku) ShizukuBackend.stop(remove = true)
             // Standalone too (owner decision 2026-11-22): a force-stop cancels the keep-alive's sticky restart, and Android
             // revives the process only to re-bind a listener; without this it stayed without its foreground service and
