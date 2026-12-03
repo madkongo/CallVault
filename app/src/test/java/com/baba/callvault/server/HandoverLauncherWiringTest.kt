@@ -122,6 +122,10 @@ class HandoverLauncherWiringTest {
         assertFalse("nothing was launched", launch.launchedThisRun)
         verify(exactly = 0) { AdbShell.ensureConnected(any()) }
         assertTrue("the hand-over was not cancelled by the wait", RespawnHandshake.shared.isPending(RespawnHandshake.Kind.HANDOVER))
+        assertTrue(
+            "r2 M7: the wait is told in the always-on setup log, with how long and how it ended",
+            org.robolectric.shadows.ShadowLog.getLogs().any { it.msg.contains("ms for a sideload hand-over in flight before launching: ") && it.msg.contains("CONNECTED") },
+        )
     }
 
     @Test
