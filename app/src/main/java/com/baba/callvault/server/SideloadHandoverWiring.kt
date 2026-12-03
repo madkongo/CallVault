@@ -108,6 +108,7 @@ internal object SideloadHandoverWiring {
     /** A fresh recorder binder is ready (`onDaemonReady`, a binder thread): the successor's stay and the late start are told. Two bounded reads, at most. */
     fun onDaemonReady(context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null) {
         val app = context.applicationContext
+        installLog(app)
         val log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(app, it) }
         reportStayed({ key ->
             StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
@@ -150,8 +151,12 @@ internal object SideloadHandoverWiring {
         if (tickShouldRun(hasHandle(), held)) post(context)
     }
 
+    /** The stale calls' give-ups are said in the always-on log. */
+    private fun installLog(app: Context) { StaleBinderCalls.log = { line -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) } }
+
     fun post(context: Context) {
         val app = context.applicationContext
+        installLog(app)
         if (handle == null) return
         if (!running.compareAndSet(false, true)) return
         // The process scope (IO): nothing runs on the caller's thread (a provider call, a ring, a tick). The pass is bounded (about 16 s) and holds no lock.
@@ -177,7 +182,6 @@ internal object SideloadHandoverWiring {
     private class Reply(val text: String?)
 
     private class RealDeps(private val app: Context) : SideloadHandoverRunner.Deps {
-        init { StaleBinderCalls.log = { line -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) } }
         private val boot get() = RecorderTrustStore.bootCount(app)
 
         override fun snapshot(): SideloadHandoverRunner.Snapshot {
@@ -223,10 +227,8 @@ internal object SideloadHandoverWiring {
 
         override fun ask(installedApk: String, nonce: String): SideloadHandoverRunner.Answer {
             val b = handle?.binder ?: return SideloadHandoverRunner.Answer.NoAnswer
-            // The level read and the ask are one bounded worker (1 s): a recorder below level 2 is never sent the transaction (HandoverAsk).
-            return SwapStartGate.bounded(SideloadHandoverRunner.ASK_BOUND_MS) {
-                HandoverAsk.ask(IRecorderService.Stub.asInterface(b), installedApk, nonce)
-            } ?: SideloadHandoverRunner.Answer.NoAnswer
+            // A recorder below level 2 is never sent the transaction (HandoverAsk); the level read and the transaction have their own bounds.
+            return HandoverAsk.ask(IRecorderService.Stub.asInterface(b), installedApk, nonce)
         }
 
         override fun successorArrived(): Boolean {

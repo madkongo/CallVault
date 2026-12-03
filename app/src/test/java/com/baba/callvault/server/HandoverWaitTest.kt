@@ -39,7 +39,7 @@ class HandoverWaitTest {
     }
 
     @Test fun `a hand-over that never arms ends at its budget, never longer`() {
-        assertEquals(Result.NONE, await({ true }, budget = 1_000L))
+        assertEquals(Result.BUDGET, await({ true }, budget = 1_000L))
         assertTrue(t in 1_000L..1_100L)
     }
 
@@ -49,7 +49,13 @@ class HandoverWaitTest {
         assertEquals(Result.NONE, await({ if (++n > 2) flight = false; flight }))
     }
 
-    @Test fun `the budget is the ask bound plus the arrival wait`() = assertEquals(11_000L, HandoverWait.BUDGET_MS)
+    @Test fun `the budget covers the runner's real longest pass, so the launcher never stops waiting mid-swap`() {
+        val stages = SideloadHandoverRunner.RECHECK_MS + SideloadHandoverRunner.LEVEL_BOUND_MS + SideloadHandoverRunner.TRANSACT_BOUND_MS +
+            SideloadHandoverRunner.ARRIVE_WAIT_MS + SideloadHandoverRunner.SWAP_WAIT_MS
+        assertEquals(stages, SideloadHandoverRunner.MAX_IN_FLIGHT_MS)
+        assertTrue("budget ${HandoverWait.BUDGET_MS} >= runner max ${SideloadHandoverRunner.MAX_IN_FLIGHT_MS}", HandoverWait.BUDGET_MS >= SideloadHandoverRunner.MAX_IN_FLIGHT_MS)
+        assertEquals(19_000L, HandoverWait.BUDGET_MS)
+    }
 
     @Test fun `the launcher's withdraw sets the live flag and cancels a pending hand-over only`() {
         assertFalse(SideloadHandover.launcherAboutToKill())

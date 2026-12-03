@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.integrations.adb.BoundedResult
+
 /**
  * The one place the app asks a stale recorder to start its successor (`handoverToInstalled`, AIDL first+48). [MIN_LEVEL] is the recorder API
  * level that has the method; a recorder that reports less is never sent the transaction (an older recorder would answer an unknown code with
@@ -17,15 +19,30 @@ internal object HandoverAsk {
     /** `RecorderServiceImpl.RECORDER_API_LEVEL` 2 is the first level with `handoverToInstalled`. */
     const val MIN_LEVEL = 2
 
-    fun ask(service: IRecorderService, installedApk: String, nonce: String): SideloadHandoverRunner.Answer {
-        // A level read that throws is NO ANSWER (counted, tried again at the next trigger), never "unsupported" for the pid's lifetime.
-        val level = try { service.recorderApiLevel() } catch (e: Exception) { return SideloadHandoverRunner.Answer.NoAnswer }
+    private class Reply(val text: String?)
+
+    /**
+     * The level read and the transaction have their OWN bounds (r2 Kotlin M5): the daemon's `ProcessBuilder.start()` can pass one second on a loaded
+     * phone, and a start that is merely slow is not "no answer" (a counted failure that withdraws the nonce while the child already runs). A level
+     * read that does not finish, throws or is refused is NO ANSWER (counted, tried again); a transaction that does not finish in its bound may have
+     * started the child, so it is [SideloadHandoverRunner.Answer.StartUnconfirmed] and the arrival decides. A transaction that THROWS is no answer.
+     */
+    fun ask(
+        service: IRecorderService, installedApk: String, nonce: String,
+        calls: StaleCalls = StaleBinderCalls,
+    ): SideloadHandoverRunner.Answer {
+        val level = (calls.run(SideloadHandoverRunner.LEVEL_BOUND_MS) { service.recorderApiLevel() } as? BoundedResult.Done)?.value
+            ?: return SideloadHandoverRunner.Answer.NoAnswer
         if (level < MIN_LEVEL) return SideloadHandoverRunner.Answer.Unsupported
-        val text = runCatching { service.handoverToInstalled(installedApk, nonce) }.getOrElse { "threw" }
+        val reply = when (val r = calls.run(SideloadHandoverRunner.TRANSACT_BOUND_MS) { Reply(service.handoverToInstalled(installedApk, nonce)) }) {
+            is BoundedResult.Done -> r.value
+            BoundedResult.TimedOut -> return SideloadHandoverRunner.Answer.StartUnconfirmed
+            else -> return SideloadHandoverRunner.Answer.NoAnswer // refused (an earlier call hangs), threw, no value
+        }
+        val text = reply.text
         return when {
             text == null -> SideloadHandoverRunner.Answer.Unsupported
             text == HandoverRefusal.ANSWER_STARTED -> SideloadHandoverRunner.Answer.Started
-            text == "threw" -> SideloadHandoverRunner.Answer.NoAnswer
             else -> SideloadHandoverRunner.Answer.Refused(HandoverRefusal.codeOf(text))
         }
     }

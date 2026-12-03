@@ -88,10 +88,14 @@ internal object SideloadHandover {
  * hand-over wins; on Wi-Fi a hand-over that has not armed in time loses to the launcher, which withdraws it at SHELL_READY.
  */
 internal object HandoverWait {
+    /** [BUDGET]: the wait ran out while the hand-over was still in flight. */
     enum class Result { CONNECTED, STOPPED, NONE, BUDGET }
 
-    /** 1 s ask + 10 s arrival wait, the runner's own budget. */
-    const val BUDGET_MS = SideloadHandoverRunner.ASK_BOUND_MS + SideloadHandoverRunner.ARRIVE_WAIT_MS
+    /**
+     * The runner's real longest pass (r2 Kotlin M4): 1 s recheck + 1 s level read + 2 s transaction + 10 s arrival + 5 s swap = 19 s. A shorter budget let
+     * the launcher stop waiting and kill during a consumed, mid-swap hand-over (two hosts raced). The wait still ends at once when the hand-over ends.
+     */
+    const val BUDGET_MS = SideloadHandoverRunner.MAX_IN_FLIGHT_MS
     const val POLL_MS = 100L
 
     fun await(
@@ -106,6 +110,6 @@ internal object HandoverWait {
             if (!inFlight()) return Result.NONE
             sleep(POLL_MS)
         }
-        return if (isConnected()) Result.CONNECTED else Result.NONE
+        return if (isConnected()) Result.CONNECTED else Result.BUDGET
     }
 }

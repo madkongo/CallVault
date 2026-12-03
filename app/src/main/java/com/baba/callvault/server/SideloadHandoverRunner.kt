@@ -225,13 +225,16 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     }
 
     companion object {
-        /** The ask's own bound is [ASK_BOUND_MS] (in the wiring); the wait for the successor's arrival. */
+        /** The wait for the successor's arrival (the ask's own bounds are [LEVEL_BOUND_MS] and [TRANSACT_BOUND_MS]). */
         const val ARRIVE_WAIT_MS = 10_000L
         const val SWAP_WAIT_MS = 5_000L
-        const val ASK_BOUND_MS = 1_000L
+        /** The level read of the ask (a binder call into the stale daemon). */
         const val LEVEL_BOUND_MS = 1_000L
+        /** The `handoverToInstalled` transaction: the daemon spawns the child inside it (r2 Kotlin M5). */
         const val TRANSACT_BOUND_MS = 2_000L
+        /** The second policy read before the ask (the stale busy read is capped at 500 ms, the rest is in-process). */
         const val RECHECK_MS = 1_000L
+        /** The longest a pass can be in flight: the recheck, the ask, the arrival wait and the swap wait. The launcher's wait budget must cover it. */
         const val MAX_IN_FLIGHT_MS = RECHECK_MS + LEVEL_BOUND_MS + TRANSACT_BOUND_MS + ARRIVE_WAIT_MS + SWAP_WAIT_MS
     }
 }

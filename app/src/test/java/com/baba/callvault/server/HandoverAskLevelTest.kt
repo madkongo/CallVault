@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import com.baba.callvault.server.SideloadHandoverRunner.Answer
+import com.baba.callvault.integrations.adb.BoundedResult
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -52,5 +53,38 @@ class HandoverAskLevelTest {
         assertEquals(Answer.Refused(HandoverRefusal.Code.BUSY), HandoverAsk.ask(service(2, HandoverRefusal.answer(HandoverRefusal.Code.BUSY)), "/n/base.apk", nonce))
         val throwing = mockk<IRecorderService>(relaxed = true) { every { recorderApiLevel() } returns 2; every { handoverToInstalled(any(), any()) } throws RuntimeException("x") }
         assertEquals(Answer.NoAnswer, HandoverAsk.ask(throwing, "/n/base.apk", nonce))
+    }
+
+    // ---- r2 Kotlin M5: the level read and the transaction have their own bounds; a slow child start is not "no answer" ----
+    private class Bounds(val timesOutOn: Set<Int> = emptySet()) : StaleCalls {
+        val asked = mutableListOf<Long>()
+        override fun <T : Any> run(ms: Long, block: () -> T): BoundedResult<T> {
+            asked += ms
+            if (asked.size in timesOutOn) return BoundedResult.TimedOut
+            return BoundedResult.Done(block())
+        }
+    }
+
+    @Test fun `the level read and the transaction are bounded separately, the transaction gets the longer bound`() {
+        val b = Bounds()
+        assertEquals(Answer.Started, HandoverAsk.ask(service(2), "/new/base.apk", nonce, b))
+        assertEquals(listOf(SideloadHandoverRunner.LEVEL_BOUND_MS, SideloadHandoverRunner.TRANSACT_BOUND_MS), b.asked)
+        assertEquals(true, SideloadHandoverRunner.TRANSACT_BOUND_MS > SideloadHandoverRunner.LEVEL_BOUND_MS)
+    }
+
+    @Test fun `a transaction that outlives its bound may have started the child, so it is StartUnconfirmed, not NoAnswer`() {
+        assertEquals(Answer.StartUnconfirmed, HandoverAsk.ask(service(2), "/new/base.apk", nonce, Bounds(timesOutOn = setOf(2))))
+    }
+
+    @Test fun `a level read that outlives its bound is no answer and nothing is sent`() {
+        val s = service(2)
+        assertEquals(Answer.NoAnswer, HandoverAsk.ask(s, "/new/base.apk", nonce, Bounds(timesOutOn = setOf(1))))
+        verify(exactly = 0) { s.handoverToInstalled(any(), any()) }
+    }
+
+    // ---- r2 Kotlin L4: a typed result, not a magic string ----
+    @Test fun `a daemon that answers the word threw is a closed refusal reading, not a thrown call`() {
+        val s = service(2, reply = "threw")
+        assertEquals(Answer.Refused(null), HandoverAsk.ask(s, "/new/base.apk", nonce))
     }
 }

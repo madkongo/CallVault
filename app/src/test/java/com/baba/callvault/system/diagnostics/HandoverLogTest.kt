@@ -24,6 +24,8 @@ class HandoverLogTest {
         SideloadHandoverRunner.Event.Answered(SideloadHandoverRunner.Answer.Started),
         SideloadHandoverRunner.Event.Answered(SideloadHandoverRunner.Answer.Refused(null)),
         SideloadHandoverRunner.Event.Answered(SideloadHandoverRunner.Answer.Refused(HandoverRefusal.Code.BUSY)),
+        SideloadHandoverRunner.Event.Answered(SideloadHandoverRunner.Answer.StartUnconfirmed),
+        SideloadHandoverRunner.Event.Done(SideloadHandoverRunner.Outcome.REFUSED_AT_ARRIVAL),
         SideloadHandoverRunner.Event.Done(SideloadHandoverRunner.Outcome.WITHDRAWN_BY_LAUNCHER),
         SideloadHandoverRunner.Event.GaveUp,
         SideloadHandoverRunner.Event.PhaseUnreadable,
