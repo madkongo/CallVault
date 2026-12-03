@@ -23,6 +23,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_WD_RECORDS("cv-wd-records"),
     BC_SHUTDOWN_WD("cv-shutdown-wd"),
     BC_RECORDER_LEVEL("cv-recorder-level"),
+    BC_HANDOVER_STALE("cv-handover-stale"),
     BC_WD_LEDGER_INIT("cv-wd-ledger-init"),
     BC_WD_LATCH_INIT("cv-wd-latch-init"),
     BC_LAUNCHER_SCAN("cv-launcher-scan"),

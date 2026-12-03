@@ -110,7 +110,7 @@ internal object SideloadHandoverWiring {
         val app = context.applicationContext
         val log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(app, it) }
         reportStayed({ key ->
-            SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
+            StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
         }, log)
         reportLateStart(
             SideloadHandover.takeArrivedByHandover(),
@@ -177,6 +177,7 @@ internal object SideloadHandoverWiring {
     private class Reply(val text: String?)
 
     private class RealDeps(private val app: Context) : SideloadHandoverRunner.Deps {
+        init { StaleBinderCalls.log = { line -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) } }
         private val boot get() = RecorderTrustStore.bootCount(app)
 
         override fun snapshot(): SideloadHandoverRunner.Snapshot {
@@ -208,7 +209,7 @@ internal object SideloadHandoverWiring {
 
         override fun staleBusy(): Boolean? {
             val b = handle?.binder ?: return null
-            val dump = SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
+            val dump = StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) {
                 Reply(runCatching { IRecorderService.Stub.asInterface(b).diagnosticDump(RecorderBusy.DUMP_KEY, null).orEmpty() }.getOrNull())
             }?.text
             return when (HandoverArrivalBusy.readOf(dump)) {
@@ -246,7 +247,7 @@ internal object SideloadHandoverWiring {
         override fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = SideloadHandover.arrivalRefusalFor(nonce)
         override fun staleChild(): String? {
             val b = handle?.binder ?: return null
-            return SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
+            return StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) {
                 Reply(runCatching { IRecorderService.Stub.asInterface(b).diagnosticDump(RecorderServiceImpl.HANDOVER_CHILD_DUMP_KEY, null) }.getOrNull())
             }?.text
         }

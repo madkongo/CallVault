@@ -119,6 +119,7 @@ internal object ThreadNames {
         "cv-stale-scan",
         "cv-startup-read",
         "cv-startup-sync",
+        "cv-handover-stale",
         "cv-swap-bound",
         "cv-switch-destroy",
         "cv-switch-gate-isrec",

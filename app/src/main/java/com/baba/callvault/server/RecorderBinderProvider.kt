@@ -292,17 +292,17 @@ class RecorderBinderProvider : ContentProvider() {
      */
     private fun handoverBusyReason(): SuccessorArrival.RefuseWhy? {
         val ctx = context ?: return SuccessorArrival.RefuseWhy.CALL_ANSWERED
-        fun read(svc: IBinder?): HandoverArrivalBusy.Read {
+        // The held recorder is read on the swap's worker; the STALE handle on its own bounded call, so a wedged stale daemon never blocks a swap (r2 Kotlin M1).
+        fun read(svc: IBinder?, stale: Boolean): HandoverArrivalBusy.Read {
             if (svc == null) return HandoverArrivalBusy.Read.ABSENT
-            val dump = SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
-                runCatching { IRecorderService.Stub.asInterface(svc).diagnosticDump(RecorderBusy.DUMP_KEY, null).orEmpty() }.getOrElse { BUSY_UNREADABLE }
-            }
+            val work = { runCatching { IRecorderService.Stub.asInterface(svc).diagnosticDump(RecorderBusy.DUMP_KEY, null).orEmpty() }.getOrElse { BUSY_UNREADABLE } }
+            val dump = if (stale) StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS, work) else SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS, work)
             return HandoverArrivalBusy.readOf(dump)
         }
         return HandoverArrivalBusy.reasonRechecked(
             phase = { CallPhaseReader.read(ctx).phase },
-            held = { read(RecorderConnection.service?.asBinder()) },
-            stale = { read(SideloadHandoverWiring.staleBinder()) },
+            held = { read(RecorderConnection.service?.asBinder(), stale = false) },
+            stale = { read(SideloadHandoverWiring.staleBinder(), stale = true) },
         )
     }
 
