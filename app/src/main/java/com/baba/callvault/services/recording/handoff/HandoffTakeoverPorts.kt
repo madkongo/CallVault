@@ -65,9 +65,7 @@ internal class HandoffTakeoverPorts(
                 ParcelFileDescriptor.AutoCloseInputStream(pcmIn), ParcelFileDescriptor.AutoCloseInputStream(ctlIn), writer,
                 targetChannels, targetRate,
                 { ch, rate ->
-                    BothSidesGate(ch, rate, reference.shape, nowMs) { channel, ms ->
-                        AppLogger.w("CV:HandoffTakeover", "takeover stream: channel $channel at exact zero for $ms ms (judged by the end-of-call verdict)")
-                    }
+                    BothSidesGate(ch, rate, reference.shape, nowMs) { channel, ms -> say(TakeoverLog.streamZero(channel, ms)) }
                 },
                 this.hooks.countState, hooks,
             )
@@ -79,17 +77,22 @@ internal class HandoffTakeoverPorts(
 
     override fun markGapNext(frames: Long) { encoder()?.markGapNext(frames) }
     override fun markGapAtStream(streamOutFrame: Long, frames: Long) { encoder()?.markGapAtStream(streamOutFrame, frames) }
-    override fun streamEvent(event: TakeoverCtl.Event, atOutFrame: Long) { AppLogger.i("CV:HandoffTakeover", "takeover stream event ${event.javaClass.simpleName} at output frame $atOutFrame") }
+    // The always-on log, as typed lines (r2 M3): the gate's result, the gap's clock, a stream gap, a restore, a zero side and the tail are what the
+    // OP9 calibration and a field report need, so none of them is debug-only. A line is never allowed to throw into the relay thread.
+    override fun streamGap(kind: TakeoverCtl.GapKind, ms: Long) { say(TakeoverLog.streamGap(kind, ms)) }
+    override fun streamRestored() { say(TakeoverLog.streamRestored()) }
+    override fun firstFrame(gap: FirstGap.Result) { say(TakeoverLog.firstFrame(gap)) }
     override fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long) {
-        AppLogger.i("CV:HandoffTakeover", "takeover gate: ${verdict.javaClass.simpleName} measured=${measured.name} identical=$identicalPercent% counted=${countedMs}ms")
+        say(TakeoverLog.gate(verdict, measured, identicalPercent, countedMs))
     }
+    private fun say(line: com.baba.callvault.utils.safelog.SafeLine) { runCatching { hooks.line(line) } }
 
     override fun boottimeNowNs(): Long = boottimeNs()
     override fun audioEndBoottimeNs(): Long = audioEndNs()
     override fun targetRate(): Int = targetRate
     override fun registerCancel(cancel: (() -> Unit)?) = register(cancel)
-    override fun addTail(ms: Long) = tail(ms)
-    override fun resumed(gapMs: Long) { runCatching { hooks.resumed(gapMs) } }
+    override fun addTail(ms: Long) { say(TakeoverLog.tail(ms)); tail(ms) }
+    override fun resumed(gapMs: Long, shapeProven: Boolean) { runCatching { hooks.resumed(gapMs, shapeProven) } }
     override fun log(event: String) { AppLogger.i("CV:HandoffTakeover", event) }
 
     private companion object { const val TAG = "CV:HandoffTakeover" }

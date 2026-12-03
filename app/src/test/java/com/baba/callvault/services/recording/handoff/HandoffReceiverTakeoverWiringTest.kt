@@ -34,7 +34,7 @@ class HandoffReceiverTakeoverWiringTest {
     private fun hooks(said: Said, recorder: RecorderRead = RecorderRead.OLD, call: CallRead = CallRead.UP) = TakeoverHooks(
         resilientAvailable = { true }, recorder = { recorder }, callRead = { call }, shizukuHost = { false }, appCallRecording = { false },
         ask = { _, _, _, _, _, _ -> null }, stopRecorder = { said.stops++ }, source = "voice_call", token = 7L, countState = { CountState.COUNT },
-        shapeReference = { ShapeReference.NONE }, resumed = {}, recorderTrace = { null }, line = { said.lines += it.render() },
+        shapeReference = { ShapeReference.NONE }, resumed = { _, _ -> }, recorderTrace = { null }, line = { said.lines += it.render() },
     )
 
     private fun begin(said: Said, h: TakeoverHooks?) {

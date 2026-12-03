@@ -16,7 +16,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** How the relay ended (design §3.2 step 8). */
-enum class RelayEnd { STOP, READ_ERROR, APP_GONE, RECORDER_GONE, CTL_INVALID, SINK_BROKEN, CANCELLED, GO_LATE }
+enum class RelayEnd {
+    STOP, READ_ERROR, APP_GONE, RECORDER_GONE, CTL_INVALID, SINK_BROKEN, CANCELLED, GO_LATE,
+
+    /** The both-sides gate failed after a restore or a lost-audio re-arm: part 2 had passed and then lost a side or its shape (design §3.5). */
+    SIDES_LOST_AFTER_RESTORE,
+}
 
 /**
  * Carries the recorder's takeover stream into the recording (G02-D2, design W5-G02-D2 r3.1 §3.2 step 7, §3.4). Runs on `cv-takeover-relay`.

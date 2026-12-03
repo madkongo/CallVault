@@ -42,25 +42,25 @@ class BothSidesGateTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `reference SEPARATED - a separated part 2 with both sides passes, and the shape is proven`() {
         val g = gate(CaptureShape.SEPARATED); g.feed(stereo(4_000, 8_000, 2_000))
         assertEquals(GateVerdict.Pass(shapeProven = true), g.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `reference SEPARATED - a mixed part 2 is a shape change and fails`() {
         val g = gate(CaptureShape.SEPARATED); g.feed(stereo(4_000, 5_000, 5_000, identical = true))
         assertEquals(GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), g.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `reference SEPARATED - a mono part 2 can never show separated, so it fails at once`() {
         val g = gate(CaptureShape.SEPARATED, channels = 1); g.feed(mono(2_500, 4_000))
         assertEquals(GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MONO), g.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `reference SEPARATED - a shape still unknown at the cap, both sides non-zero, passes as unproven`() {
         val clock = Clock(); val g = gate(CaptureShape.SEPARATED, clock = clock)
         g.feed(stereo(2_500, 8_000, 2_000), clock = clock) // 2.5 s: levels met, shape (3 s) not yet knowable
@@ -70,7 +70,7 @@ class BothSidesGateTest {
         assertEquals(GateVerdict.Pass(shapeProven = false), g.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `reference MIXED - a mixed, a mono and a separated part 2 all pass on the level rule`() {
         for ((ch, pcm) in listOf(2 to stereo(2_500, 5_000, 5_000, identical = true), 1 to mono(2_500, 5_000), 2 to stereo(2_500, 8_000, 2_000))) {
             val g = gate(CaptureShape.MIXED, channels = ch); g.feed(pcm)
@@ -78,14 +78,14 @@ class BothSidesGateTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `reference MONO and no reference - the level rule only`() {
         for (ref in listOf(CaptureShape.MONO, CaptureShape.UNKNOWN)) {
             val g = gate(ref); g.feed(stereo(2_500, 5_000, 5_000, identical = true)); assertTrue(g.verdict() is GateVerdict.Pass)
         }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `one channel at exact zero is SIDES_ZERO under every reference, and both zero too`() {
         for (ref in CaptureShape.entries) {
             val one = gate(ref); one.feed(stereo(2_500, 8_000, 0))
@@ -95,7 +95,7 @@ class BothSidesGateTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `muted and held windows are not counted, so a call on hold does not pass on nothing`() {
         val clock = Clock(); val g = gate(CaptureShape.MIXED, clock = clock)
         g.feed(stereo(5_000, 0, 0), state = CountState.HELD, clock = clock)
@@ -106,7 +106,7 @@ class BothSidesGateTest {
         assertEquals(GateVerdict.Fail(GateFail.SIDES_TIMEOUT_HELD), g.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a gate that only ever saw mute times out as muted, and one that saw zeros as zero`() {
         val c1 = Clock(); val m = gate(CaptureShape.MIXED, clock = c1)
         m.feed(stereo(1_000, 0, 0), state = CountState.MUTED, clock = c1); c1.t = TakeoverThresholds.GATE_CAP_MS; m.feed(stereo(100, 0, 0), state = CountState.MUTED, clock = c1)
@@ -116,14 +116,14 @@ class BothSidesGateTest {
         assertEquals(GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO), z.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a re-arm judges the new capture from the start and keeps the reference`() {
         val g = gate(CaptureShape.MIXED); g.feed(stereo(2_500, 5_000, 5_000, identical = true)); assertTrue(g.verdict() is GateVerdict.Pass)
         g.rearm(); assertEquals(GateVerdict.Pending, g.verdict())
         g.feed(stereo(2_500, 5_000, 0)); assertEquals(GateVerdict.Fail(GateFail.SIDES_ZERO, 1), g.verdict())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `after PASS a mid-call zero span is reported once and never ends the stream (R5-M4)`() {
         val zeros = ArrayList<Pair<Int, Long>>()
         val g = gate(CaptureShape.MIXED, zeros = zeros); g.feed(stereo(2_500, 5_000, 5_000, identical = true))

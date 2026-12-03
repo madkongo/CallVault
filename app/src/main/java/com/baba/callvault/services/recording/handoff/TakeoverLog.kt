@@ -20,7 +20,8 @@ enum class TraceCode {
     NONE, NOT_A_TAKEOVER_WORD,
     TAKEN, REFUSED_NO_TOKEN, REFUSED_NOT_OPEN, REFUSED_ALREADY, REFUSED_OTHER_CAPTURE, REFUSED_BUSY, REFUSED_STOPPED, REFUSED_LATE_OPEN,
     REFUSED_NO_CALL, REFUSED_MODE_UNKNOWN, REFUSED_BAD_ARGS, RELEASE_UNPROVEN, OPEN_FAILED, START_FAILED, ERROR,
-    STILL_LISTED, UNPARSEABLE, READ_TIMEOUT, OVERRUN, DROP, STOP, READ_ERROR, APP_GONE;
+    STILL_LISTED, UNPARSEABLE, READ_TIMEOUT, OVERRUN, DROP, STOP, READ_ERROR, APP_GONE,
+    OPEN_TIMEOUT, REFUSED_STALE_CALL;
 
     companion object { fun of(word: String): TraceCode = entries.firstOrNull { it.name == word } ?: NOT_A_TAKEOVER_WORD }
 }
@@ -49,6 +50,35 @@ object TakeoverLog {
         is TakeoverResult.Ended -> SafeLine.of(L.CONT_ENDED, Arg.code(r.end), Arg.flag(r.resumed), n(r.streamedMs))
         is TakeoverResult.Stopped -> SafeLine.of(L.CONT_STOPPED, Arg.flag(r.resumed), n(r.streamedMs), Arg.flag(r.tailBounded))
     }
+
+    /** What the both-sides gate said: PASS, PASS with the shape never proven, or FAIL (the code is a separate argument). */
+    enum class GateWord { PASS, PASS_SHAPE_UNPROVEN, FAIL }
+
+    /** Why the gate failed, or NONE for a pass: [GateFail] plus the word for "no failure", so the line's position is always a code. */
+    enum class GateWhy {
+        NONE, SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO, SIDES_TIMEOUT_MUTED, SIDES_TIMEOUT_HELD, SIDES_TIMEOUT_ZERO;
+
+        companion object {
+            fun of(verdict: GateVerdict): GateWhy = (verdict as? GateVerdict.Fail)?.let { entries.firstOrNull { w -> w.name == it.code.name } } ?: NONE
+        }
+    }
+
+    fun gate(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long): SafeLine {
+        val word = when (verdict) {
+            is GateVerdict.Pass -> if (verdict.shapeProven) GateWord.PASS else GateWord.PASS_SHAPE_UNPROVEN
+            else -> GateWord.FAIL
+        }
+        val fail = (verdict as? GateVerdict.Fail)
+        return SafeLine.of(
+            L.CONT_GATE, Arg.code(word), Arg.code(GateWhy.of(verdict)), n((fail?.channel ?: 0).toLong()), Arg.code(measured), n(identicalPercent.toLong()), n(countedMs),
+        )
+    }
+
+    fun firstFrame(gap: FirstGap.Result): SafeLine = SafeLine.of(L.CONT_FIRST, n(gap.ms), Arg.code(gap.clock))
+    fun streamGap(kind: TakeoverCtl.GapKind, ms: Long): SafeLine = SafeLine.of(L.CONT_STREAM_GAP, Arg.code(kind), n(ms))
+    fun streamRestored(): SafeLine = SafeLine.of(L.CONT_STREAM_RESTORED)
+    fun streamZero(channel: Int, ms: Long): SafeLine = SafeLine.of(L.CONT_STREAM_ZERO, n(channel.toLong()), n(ms))
+    fun tail(ms: Long): SafeLine = SafeLine.of(L.CONT_TAIL, n(ms))
 
     fun shapeReference(ref: ShapeReference): SafeLine = SafeLine.of(L.CONT_SHAPE_REF, Arg.code(ref.shape), Arg.code(ref.source))
 

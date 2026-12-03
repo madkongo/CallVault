@@ -30,14 +30,17 @@ class TakeoverSegmentTest {
             TakeoverStreamRelay(pcm, ctl, sink, 1, 48_000, { ch, r -> BothSidesGate(ch, r, reference, System::currentTimeMillis) }, { CountState.COUNT }, hooks)
         override fun markGapNext(frames: Long) { gapNext += frames }
         override fun markGapAtStream(streamOutFrame: Long, frames: Long) { midGaps += streamOutFrame to frames }
-        override fun streamEvent(event: TakeoverCtl.Event, atOutFrame: Long) {}
+        val resumedProven = ArrayList<Boolean>(); val streamGaps = ArrayList<Pair<TakeoverCtl.GapKind, Long>>(); var restores = 0; val firsts = ArrayList<FirstGap.Result>()
+        override fun streamGap(kind: TakeoverCtl.GapKind, ms: Long) { streamGaps += kind to ms }
+        override fun streamRestored() { restores++ }
+        override fun firstFrame(gap: FirstGap.Result) { firsts += gap }
         override fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long) { gates += verdict }
         override fun boottimeNowNs() = nowNs
         override fun audioEndBoottimeNs() = audioEndNs
         override fun targetRate() = 48_000
         override fun registerCancel(cancel: (() -> Unit)?) { if (cancel != null) cancelRegistered++ else cancelCleared++ }
         override fun addTail(ms: Long) { tails += ms }
-        override fun resumed(gapMs: Long) { resumed += gapMs }
+        override fun resumed(gapMs: Long, shapeProven: Boolean) { resumed += gapMs; resumedProven += shapeProven }
         override fun log(event: String) {}
     }
 
@@ -47,7 +50,7 @@ class TakeoverSegmentTest {
     private fun segment(p: Ports, signal: TakeoverSignal = TakeoverSignal(), firstMs: Long = 400, eofMs: Long = 300, gateMs: Long = 5_000) =
         TakeoverSegment(p, signal, firstMs, eofMs, gateMs) to signal
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a refusal closes the read ends, never stops the recorder and gives today's tail`() {
         val p = Ports(TakeoverReply.refused(TakeoverCode.REFUSED_NOT_OPEN).encode())
         val r = segment(p).first.run()
@@ -57,14 +60,14 @@ class TakeoverSegmentTest {
         verify { p.pipes.pcmWrite.close() }; verify { p.pipes.ctlWrite.close() }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `the pipes that cannot be made are a refusal and nothing is asked`() {
         val p = Ports(taken()); p.pipesOk = false
         assertTrue(segment(p).first.run() is TakeoverResult.Refused)
         assertEquals(0, p.asks.get())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `no answer, or an answer that does not parse, is UNKNOWN - the recorder is told to stop and the pipes close`() {
         for (reply in listOf(null, "garbage", "v1;TAKEN;rate=0;ch=2")) {
             val p = Ports(reply)
@@ -75,7 +78,7 @@ class TakeoverSegmentTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `no FIRST within its bound stops the recorder and cancels the relay`() {
         val p = Ports(taken())
         val r = segment(p, firstMs = 150).first.run()
@@ -84,7 +87,7 @@ class TakeoverSegmentTest {
         assertEquals(1, p.cancelRegistered); assertEquals(1, p.cancelCleared)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a stop signalled before FIRST ends normally, stopping the recorder`() {
         val p = Ports(taken())
         val (seg, signal) = segment(p, firstMs = 5_000)
@@ -95,7 +98,7 @@ class TakeoverSegmentTest {
         assertEquals(1, p.stops.get())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `TAKEN with one channel is accepted and streamed, and a passing gate claims resumed with the measured gap`() {
         val p = Ports(taken(ch = 1)); p.audioEndNs = 1_000_000_000L
         val (seg, signal) = segment(p)
@@ -111,7 +114,7 @@ class TakeoverSegmentTest {
         assertEquals(1, p.cancelRegistered); assertEquals(1, p.cancelCleared)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `nothing is claimed before the gate - a stream of exact zeros fails it, stops the recorder and cancels the relay`() {
         val p = Ports(taken())
         val (seg, _) = segment(p)
@@ -123,7 +126,7 @@ class TakeoverSegmentTest {
         assertEquals(1, p.stops.get())
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a stream that ends without a stop is a loud early end with its reason`() {
         for ((end, expected) in listOf(TakeoverCtl.EndReason.APP_GONE to RelayEnd.APP_GONE, TakeoverCtl.EndReason.READ_ERROR to RelayEnd.READ_ERROR)) {
             val p = Ports(taken())
@@ -136,7 +139,7 @@ class TakeoverSegmentTest {
         }
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `EOF with no END is the recorder gone`() {
         val p = Ports(taken()); val (seg, _) = segment(p)
         p.ctl.push(first()); p.pcm.push(patternMono(100)); p.pcm.eof(); p.ctl.eof()
@@ -144,7 +147,7 @@ class TakeoverSegmentTest {
         assertTrue(r is TakeoverResult.Ended && r.end == RelayEnd.RECORDER_GONE)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a relay that does not finish within the EOF bound after a stop is cancelled and the tail is counted`() {
         val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
         val (seg, signal) = segment(p, eofMs = 200)
@@ -155,7 +158,7 @@ class TakeoverSegmentTest {
         assertEquals(listOf(200L), p.tails)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `an unmeasured first frame uses the app's own upper bound for the gap, never a guess below it`() {
         val p = Ports(taken()); p.audioEndNs = 1_000_000_000L; p.nowNs = 3_000_000_000L
         val (seg, signal) = segment(p)
@@ -163,5 +166,91 @@ class TakeoverSegmentTest {
         Thread { Thread.sleep(400); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
         seg.run()
         assertEquals(listOf(96_000L), p.gapNext) // now - audioEnd = 2 s
+    }
+
+    // ---- round 2 (H1): a gate that fails after a re-arm ends the recording loudly ----
+
+    private fun soundThenRestoredThenZeros(p: Ports, restoredAt: Long = 144_000L, zeroFrames: Int = 144_000) {
+        p.ctl.push(first())
+        p.pcm.push(patternMono(144_000)) // 3 s of sound: the gate passes (reference MIXED)
+        p.ctl.push(TakeoverCtl.Event.Restored(restoredAt)) // a route change: the gate re-arms
+        p.pcm.push(ByteArray(zeroFrames * 2)) // the new route is exact zero on its one channel
+    }
+
+    @Test(timeout = 20_000)
+    fun `H1 - a fail after a restore re-arm ends the recording loudly instead of streaming a silent part 2 as resumed`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        soundThenRestoredThenZeros(p)
+        // Fallback only: on today's code the segment waits for a stop for 12 h, so the test ends it after 3 s and reads what it did.
+        Thread { Thread.sleep(3_000); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertEquals("the claim was made after the first pass", 1, p.resumed.size)
+        assertTrue("a loud early end, not a normal stop: $r", r is TakeoverResult.Ended)
+        r as TakeoverResult.Ended
+        assertEquals("SIDES_LOST_AFTER_RESTORE", r.end.name)
+        assertTrue(r.resumed)
+        assertTrue("the recorder was told to stop", p.stops.get() >= 1)
+        assertTrue("the relay was cancelled", p.cancelCleared >= 1)
+        assertTrue("the gate said FAIL after the PASS: ${p.gates}", p.gates.last() is GateVerdict.Fail)
+    }
+
+    @Test(timeout = 20_000)
+    fun `H1 - a fail after a lost-audio GAP re-arm ends loudly too`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        p.ctl.push(first())
+        p.pcm.push(patternMono(144_000))
+        p.ctl.push(TakeoverCtl.Event.Gap(144_000L, 2_400L, TakeoverCtl.GapKind.OVERRUN))
+        p.pcm.push(ByteArray(144_000 * 2))
+        Thread { Thread.sleep(3_000); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertTrue("$r", r is TakeoverResult.Ended && r.end.name == "SIDES_LOST_AFTER_RESTORE")
+    }
+
+    @Test(timeout = 20_000)
+    fun `a stop after a passed gate is a normal end and keeps the claim`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        p.ctl.push(first()); p.pcm.push(patternMono(144_000))
+        Thread { Thread.sleep(300); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertTrue("$r", r is TakeoverResult.Stopped && r.resumed)
+    }
+
+    @Test(timeout = 20_000)
+    fun `Kotlin M2 - the first failure is kept when a later re-arm turns the live verdict back to Pass, so the gate code is never lost to a cast`() {
+        val p = Ports(taken()); val (seg, _) = segment(p)
+        val hooks = seg.RelayHooks()
+        val gate = BothSidesGate(1, rate, CaptureShape.MIXED, nowMs = { 0L })
+        hooks.onGate(GateVerdict.Fail(GateFail.SIDES_ZERO, 0), gate)
+        hooks.onGate(GateVerdict.Pass(shapeProven = true), gate)
+        assertEquals(GateVerdict.Fail(GateFail.SIDES_ZERO, 0), hooks.firstFail)
+        assertTrue("the live verdict is Pass again", hooks.gate is GateVerdict.Pass)
+    }
+
+    @Test(timeout = 20_000)
+    fun `the first gap and a mid-stream gap reach the ports, with the clock and the length, for the always-on log`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        p.ctl.push(first(boottimeNs = 1_500_000_000L)); p.pcm.push(patternMono(144_000))
+        p.ctl.push(TakeoverCtl.Event.Gap(144_000L, 2_400L, TakeoverCtl.GapKind.OVERRUN)); p.pcm.push(patternMono(48_000))
+        p.ctl.push(TakeoverCtl.Event.Restored(192_000L)); p.pcm.push(patternMono(4_800))
+        Thread { Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
+        seg.run()
+        assertEquals(FirstGap.Clock.MEASURED, p.firsts.single().clock)
+        assertEquals(500L, p.firsts.single().ms)
+        assertEquals(listOf(TakeoverCtl.GapKind.OVERRUN to 50L), p.streamGaps)
+        assertEquals(1, p.restores)
+    }
+
+    @Test(timeout = 20_000)
+    fun `a claim carries the gate's proof flag to the ports, so the log and the notice are told what was proven`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        p.ctl.push(first()); p.pcm.push(patternMono(144_000))
+        Thread { Thread.sleep(400); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
+        seg.run()
+        assertEquals("a MIXED reference proves on levels alone", listOf(true), p.resumedProven)
     }
 }

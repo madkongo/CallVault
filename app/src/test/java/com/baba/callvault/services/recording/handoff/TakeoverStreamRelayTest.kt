@@ -40,7 +40,7 @@ class TakeoverStreamRelayTest {
 
     private fun e(x: TakeoverCtl.Event) = TakeoverCtl.encode(x)
 
-    @Test
+    @Test(timeout = 30_000)
     fun `raw PCM passes byte-exact, no header byte reaches the recording, and a clean END is STOP`() {
         val pcm = patternMono(4_800)
         val (h, sink) = run(listOf(e(first()), e(TakeoverCtl.Event.End(4_800, TakeoverCtl.EndReason.STOP))), pcm)
@@ -49,7 +49,7 @@ class TakeoverStreamRelayTest {
         assertTrue("the sink is closed once the relay is done", sink.closed)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `the first gap is zero frames in the recording's shape, written before any PCM`() {
         val pcm = patternMono(1_000)
         val (_, sink) = run(listOf(e(first()), e(TakeoverCtl.Event.End(1_000, TakeoverCtl.EndReason.STOP))), pcm, Hooks(firstGapFrames = 480))
@@ -59,7 +59,7 @@ class TakeoverStreamRelayTest {
         assertArrayEquals(pcm, out.copyOfRange(960, out.size))
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a GAP lands at its exact stream frame inside one read, zeros are written and the encoder is marked there`() {
         val pcm = patternMono(3_840)
         val gap = TakeoverCtl.Event.Gap(1_920, 480, TakeoverCtl.GapKind.OVERRUN)
@@ -72,7 +72,7 @@ class TakeoverStreamRelayTest {
         assertEquals(listOf(1_920L to 480L), h.gaps)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a gap in a faster recording rate is written in the recording's frames`() {
         val pcm = patternMono(1_600) // 16 kHz stream, 100 ms
         val gap = TakeoverCtl.Event.Gap(800, 160, TakeoverCtl.GapKind.DROP) // 10 ms at 16 kHz = 480 frames at 48 kHz
@@ -81,20 +81,20 @@ class TakeoverStreamRelayTest {
         assertEquals(480L, h.gaps[0].second)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a malformed control record ends as CTL_INVALID`() {
         val bad = e(TakeoverCtl.Event.Restored(5)).also { it[3] = 9 }
         val (h, _) = run(listOf(e(first()), bad), patternMono(1_000))
         assertEquals(RelayEnd.CTL_INVALID, h.end)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `an unfinished record at the end of the control pipe is CTL_INVALID`() {
         val (h, _) = run(listOf(e(first()), e(TakeoverCtl.Event.End(0, TakeoverCtl.EndReason.STOP)).copyOf(7)), patternMono(10))
         assertEquals(RelayEnd.CTL_INVALID, h.end)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a record split across two pieces is parsed once, whole (L1)`() {
         val g = e(TakeoverCtl.Event.Gap(100, 50, TakeoverCtl.GapKind.OVERRUN))
         val end = e(TakeoverCtl.Event.End(1_000, TakeoverCtl.EndReason.STOP))
@@ -103,17 +103,17 @@ class TakeoverStreamRelayTest {
         assertEquals(RelayEnd.STOP, h.end)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `EOF with no END is the recorder gone, and each END reason maps to its end`() {
         assertEquals(RelayEnd.RECORDER_GONE, run(listOf(e(first())), patternMono(100)).first.end)
         assertEquals(RelayEnd.APP_GONE, run(listOf(e(first()), e(TakeoverCtl.Event.End(100, TakeoverCtl.EndReason.APP_GONE))), patternMono(100)).first.end)
         assertEquals(RelayEnd.READ_ERROR, run(listOf(e(first()), e(TakeoverCtl.Event.End(100, TakeoverCtl.EndReason.READ_ERROR))), patternMono(100)).first.end)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a stream that ends before FIRST is the recorder gone`() = assertEquals(RelayEnd.RECORDER_GONE, run(emptyList(), ByteArray(0)).first.end)
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a stereo stream is converted to a mono recording and the gate runs on the stream's own PCM`() {
         val frames = 4_800
         val st = ByteArray(frames * 4)
@@ -123,27 +123,27 @@ class TakeoverStreamRelayTest {
         assertEquals(RelayEnd.STOP, h.end)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a sink that breaks ends as SINK_BROKEN`() {
         val sink = RecordingSink().apply { failWith = java.io.IOException("EPIPE") }
         val (h, _) = run(listOf(e(first()), e(TakeoverCtl.Event.End(1_000, TakeoverCtl.EndReason.STOP))), patternMono(1_000), sink = sink)
         assertEquals(RelayEnd.SINK_BROKEN, h.end)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a restore event is reported at its frame`() {
         val (h, _) = run(listOf(e(first()), e(TakeoverCtl.Event.Restored(500)), e(TakeoverCtl.Event.End(1_000, TakeoverCtl.EndReason.STOP))), patternMono(1_000))
         assertEquals(listOf(TakeoverCtl.Event.Restored(500) to 500L), h.events)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `the gate's verdict reaches the hook once`() {
         val (h, _) = run(listOf(e(first()), e(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP))), patternMono(144_000))
         assertEquals(1, h.gate.size)
         assertTrue(h.gate[0] is GateVerdict.Pass)
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `a relay that is cancelled while it waits for a read ends as CANCELLED and closes its inputs`() {
         val ctlIn = BlockingBytes(); ctlIn.push(e(first()))
         val pcmIn = BlockingBytes() // nothing will ever arrive

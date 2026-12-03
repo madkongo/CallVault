@@ -40,7 +40,7 @@ class TakeoverHooks(
     /** The shape part 2 is held to, from part 1's own shape, the stored shape and the call's route (design §3.5a). */
     val shapeReference: (part1: CaptureShape) -> ShapeReference,
     /** The both-sides gate passed: "Recording resumed after a gap of N s". */
-    val resumed: (gapMs: Long) -> Unit,
+    val resumed: (gapMs: Long, shapeProven: Boolean) -> Unit,
     /** The recorder's own takeover trace (`diagnosticDump("takeover_trace")`), read once when a takeover ends; null when unreadable. */
     val recorderTrace: () -> String?,
     /** An always-on line (the call-end log). */

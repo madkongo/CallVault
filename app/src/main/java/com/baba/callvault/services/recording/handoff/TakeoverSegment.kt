@@ -72,8 +72,14 @@ class TakeoverSegment(
         /** A mid-stream gap of [frames] recording frames begins after [streamOutFrame] frames of the stream's output (the encoder marks it). */
         fun markGapAtStream(streamOutFrame: Long, frames: Long)
 
-        /** The relay applied a stream event (a GAP or a restore): for the always-on log. */
-        fun streamEvent(event: TakeoverCtl.Event, atOutFrame: Long)
+        /** The relay applied a GAP of [ms] ms of lost audio of this [kind]: for the always-on log. */
+        fun streamGap(kind: TakeoverCtl.GapKind, ms: Long)
+
+        /** The relay applied a restore or re-route hint (the gate re-arms): for the always-on log. */
+        fun streamRestored()
+
+        /** The first gap was measured: its length and which clock it came from (MEASURED, UNTRUSTED, NEGATIVE): for the always-on log and the OP9 calibration. */
+        fun firstFrame(gap: FirstGap.Result)
 
         /** The gate said pass or fail, with what it measured on part 2 (shape, identical percent, counted ms): for the log and the calibration. */
         fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long)
@@ -91,8 +97,8 @@ class TakeoverSegment(
         /** The tail of the call that could not be saved when the relay was cancelled at a stop (ms, an upper bound). */
         fun addTail(ms: Long)
 
-        /** A both-sides gate passed: "Recording resumed after a gap of N s". */
-        fun resumed(gapMs: Long)
+        /** A both-sides gate passed: "Recording resumed after a gap of N s". [shapeProven] is false when the shape could not be measured (PASS_SHAPE_UNPROVEN). */
+        fun resumed(gapMs: Long, shapeProven: Boolean)
 
         fun log(event: String)
     }
@@ -103,6 +109,9 @@ class TakeoverSegment(
     inner class RelayHooks : TakeoverStreamRelay.Hooks {
         @Volatile var first: TakeoverCtl.Event.First? = null
         @Volatile var gate: GateVerdict = GateVerdict.Pending
+
+        /** The FIRST failure the gate gave, kept as it was (never overwritten): a later re-arm can turn [gate] to Pass before the drain thread reads it. */
+        @Volatile var firstFail: GateVerdict.Fail? = null
         @Volatile var end: RelayEnd? = null
         @Volatile var streamedMs: Long = 0L
         @Volatile var rate: Int = 0
@@ -111,10 +120,17 @@ class TakeoverSegment(
         override fun markGapAtStream(streamOutFrame: Long, frames: Long) = ports.markGapAtStream(streamOutFrame, frames)
         override fun onGate(verdict: GateVerdict, gate: BothSidesGate) {
             this.gate = verdict
+            if (verdict is GateVerdict.Fail && firstFail == null) firstFail = verdict
             ports.gateVerdict(verdict, gate.measuredShape(), gate.identicalPercent(), gate.countedMs())
             signal.set(if (verdict is GateVerdict.Pass) TakeoverSignal.GATE_PASS else TakeoverSignal.GATE_FAIL)
         }
-        override fun onStreamEvent(event: TakeoverCtl.Event, atOutFrame: Long) = ports.streamEvent(event, atOutFrame)
+        override fun onStreamEvent(event: TakeoverCtl.Event, atOutFrame: Long) {
+            when (event) {
+                is TakeoverCtl.Event.Gap -> ports.streamGap(event.kind, if (rate > 0) event.frames * 1000L / rate else 0L)
+                is TakeoverCtl.Event.Restored -> ports.streamRestored()
+                else -> Unit
+            }
+        }
         override fun onEnd(end: RelayEnd, streamFrames: Long) {
             this.end = end; streamedMs = if (rate > 0) streamFrames * 1000L / rate else 0L
             signal.set(TakeoverSignal.RELAY_END)
@@ -174,6 +190,7 @@ class TakeoverSegment(
 
         // The first gap: from the end of part 1's audio to the first captured frame, on one clock (CLOCK_BOOTTIME).
         val gap = FirstGap.of(first.boottimeNs, first.measured, ports.audioEndBoottimeNs(), ports.boottimeNowNs())
+        ports.firstFrame(gap)
         val gapFrames = gap.ms * ports.targetRate() / 1000L
         ports.markGapNext(gapFrames)
         relay.go(gapFrames)
@@ -183,11 +200,11 @@ class TakeoverSegment(
         when {
             w and TakeoverSignal.STOP != 0 -> return stopped(relay, hooks, resumed = false)
             w and TakeoverSignal.GATE_FAIL != 0 -> {
-                val f = hooks.gate as GateVerdict.Fail
+                val f = hooks.firstFail ?: GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO) // never a cast of the live verdict (it may be Pass again)
                 ports.stopRecorder(); relay.cancel(); relay.awaitDone(eofWaitMs)
                 return TakeoverResult.GateFailed(f.code, f.channel, gap.ms)
             }
-            w and TakeoverSignal.GATE_PASS != 0 -> ports.resumed(gap.ms)
+            w and TakeoverSignal.GATE_PASS != 0 -> ports.resumed(gap.ms, (hooks.gate as? GateVerdict.Pass)?.shapeProven ?: false)
             w and TakeoverSignal.RELAY_END != 0 -> return ended(relay, hooks, resumed = false)
             else -> { // the gate bound itself passed without a verdict: the gate has its own cap, so this is a wedge, never a pass
                 ports.stopRecorder(); relay.cancel(); relay.awaitDone(eofWaitMs)
@@ -195,9 +212,14 @@ class TakeoverSegment(
             }
         }
 
-        // T5b: streaming, until the stop or the stream's end.
-        w = signal.await(TakeoverSignal.STOP or TakeoverSignal.RELAY_END, CALL_CEILING_MS)
-        return if (w and TakeoverSignal.STOP != 0) stopped(relay, hooks, resumed = true) else ended(relay, hooks, resumed = true)
+        // T5b: streaming, until the stop, the stream's end, or a later gate FAIL. The relay re-arms the gate at every GAP and restore (design
+        // §3.5), so a part 2 that lost a side or its shape after the first pass is a loud early end here, never a quiet one-sided "resumed" (r2 H1).
+        w = signal.await(TakeoverSignal.STOP or TakeoverSignal.RELAY_END or TakeoverSignal.GATE_FAIL, CALL_CEILING_MS)
+        return when {
+            w and TakeoverSignal.STOP != 0 -> stopped(relay, hooks, resumed = true)
+            w and TakeoverSignal.RELAY_END != 0 -> ended(relay, hooks, resumed = true)
+            else -> sidesLost(relay, hooks)
+        }
     }
 
     /** A stop: the recorder is told (bounded), then the relay is read to EOF within a bound; past it the relay is cancelled and the tail counted. */
@@ -210,6 +232,12 @@ class TakeoverSegment(
             ports.addTail(eofWaitMs)
         }
         return TakeoverResult.Stopped(resumed, hooks.streamedMs, tailBounded = !finished)
+    }
+
+    /** The gate failed after it had passed: the recorder is stopped, the relay cancelled, and the end is loud (the file keeps what it has). */
+    private fun sidesLost(relay: TakeoverStreamRelay, hooks: RelayHooks): TakeoverResult {
+        ports.stopRecorder(); relay.cancel(); relay.awaitDone(eofWaitMs)
+        return TakeoverResult.Ended(RelayEnd.SIDES_LOST_AFTER_RESTORE, resumed = true, hooks.streamedMs)
     }
 
     private fun ended(relay: TakeoverStreamRelay, hooks: RelayHooks, resumed: Boolean): TakeoverResult {
