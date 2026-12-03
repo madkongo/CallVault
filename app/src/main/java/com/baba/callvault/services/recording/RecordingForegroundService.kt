@@ -1259,6 +1259,7 @@ class RecordingForegroundService : Service() {
         var lastSeen = CallGuardSampler.Seen()
         while (callSerial.get() == serial && currentState is RecordingServiceState.Active && !stopRequested) {
             val seen = sampler.tick()
+            com.baba.callvault.services.recording.handoff.TakeoverCallState.note(seen, android.os.SystemClock.elapsedRealtime()) // #400: no new read, the gate uses this tick
             if (seen != lastSeen) {
                 if (seen.zeroRunUnsupported && !lastSeen.zeroRunUnsupported) {
                     CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_ZERO_RUN_UNREADABLE))

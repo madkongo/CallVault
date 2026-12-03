@@ -163,6 +163,18 @@ class SetupHealthStore(context: Context) {
         remove(KEY_NOTREADY_AT); remove(KEY_NOTREADY_LABEL); remove(KEY_NOTREADY_PREREQUISITE)
     }
 
+    /**
+     * The shape of a finished carrier VOICE_CALL recording on this phone (G02-D2, design §3.5a): the reference a call's continuation is
+     * held to when its own first part is too short to tell. One `apply()`, from the service's finish path; never UNKNOWN.
+     */
+    fun recordCaptureShape(value: com.baba.callvault.services.recording.handoff.StoredShape) = prefs.edit {
+        putString(com.baba.callvault.services.recording.handoff.StoredShape.KEY, value.encode())
+    }
+
+    /** The last stored shape, or null when none is stored or it does not parse. */
+    fun captureShape(): com.baba.callvault.services.recording.handoff.StoredShape? =
+        com.baba.callvault.services.recording.handoff.StoredShape.parse(prefs.getString(com.baba.callvault.services.recording.handoff.StoredShape.KEY, null))
+
     fun recordVerified(atMillis: Long, fingerprint: String) = prefs.edit {
         putLong(KEY_VERIFIED_AT, atMillis)
         putInt(KEY_UNMEASURED_STREAK, 0)
