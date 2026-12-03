@@ -30,6 +30,9 @@ enum class BringUpCaller(val cls: String) {
     MIC_OP_AUTO_HEAL("MicOpAutoHeal"),
     VOIP_CAPTURE_CONTROLLER("VoipCaptureController"),
     DAEMON_KEEP_ALIVE_SERVICE("DaemonKeepAliveService"),
+
+    /** The pairing refresh relaunches a recorder its short adbd restart took down (BabApps #496). */
+    PAIRING_HOP_REAL_STEPS("PairingHopRealSteps"),
     UNKNOWN(""),
     OTHER(""),
     ;
