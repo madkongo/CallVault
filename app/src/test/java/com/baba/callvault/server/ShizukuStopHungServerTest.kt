@@ -8,16 +8,23 @@
 
 package com.baba.callvault.server
 
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Looper
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.utils.SetupLog
 import io.mockk.every
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,18 +37,21 @@ import rikka.shizuku.Shizuku
 /**
  * BabApps #505: leaving Shizuku mode while the Shizuku server is hung (kill -STOP) must not put a Shizuku binder call on the main
  * thread. `unbindUserService` runs on main (Shizuku's connection set is only safe there), so it is asked for only after a bounded
- * ping on a worker says the server answers; a server that does not answer leaves the removal owed, and the next stop pays it.
+ * ping on a worker says the server answers. Three outcomes: answered (unbind), dead (no server: nothing owed, no WARN), hung (owed, WARN).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ShizukuStopHungServerTest {
 
     private val hung = CountDownLatch(1)
+    private val realOffMain = ShizukuBackend.offMain
 
     @Before
     fun setUp() {
-        com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
+        BoundedCall.forgetForTest()
+        ShizukuBackend.resetOwedRemovalForTest()
         mockkStatic(Shizuku::class)
+        mockkObject(SetupLog)
         every { Shizuku.checkSelfPermission() } returns PackageManager.PERMISSION_GRANTED
         every { Shizuku.unbindUserService(any(), any(), any()) } returns Unit
     }
@@ -49,55 +59,135 @@ class ShizukuStopHungServerTest {
     @After
     fun tearDown() {
         hung.countDown()
+        ShizukuBackend.offMain = realOffMain
         unmockkAll()
         ShizukuBackend.resetOwedRemovalForTest()
     }
 
     private fun serverHangsOnPing() {
-        every { Shizuku.pingBinder() } answers { hung.await(30, TimeUnit.SECONDS); false }
+        every { Shizuku.pingBinder() } answers {
+            // A binder call cannot be interrupted: neither can this one, until the server "wakes".
+            while (hung.count > 0) { try { hung.await(30, TimeUnit.SECONDS) } catch (_: InterruptedException) { } }
+            false
+        }
     }
 
-    @Test
-    fun `a stop from the switch worker returns on time and never unbinds on main while the server is hung`() {
-        serverHangsOnPing()
+    /** A stop as the switch worker makes it: off the main thread. Returns whether it came back in time. */
+    private fun stopOnWorker(remove: Boolean = true): Boolean {
         val returned = CountDownLatch(1)
-        Thread { ShizukuBackend.stop(remove = true); returned.countDown() }.apply { isDaemon = true }.start()
-
-        assertTrue("stop() must return although Shizuku never answers", returned.await(10, TimeUnit.SECONDS))
+        Thread { ShizukuBackend.stop(remove); returned.countDown() }.apply { isDaemon = true }.start()
+        val ok = returned.await(10, TimeUnit.SECONDS)
         shadowOf(Looper.getMainLooper()).idle()
-        verify(exactly = 0) { Shizuku.unbindUserService(any(), any(), any()) }
-        assertTrue("the removal is owed, not dropped", ShizukuBackend.removalOwed())
+        return ok
     }
 
     @Test
-    fun `a stop on the main thread with a hung server does not call unbind either`() {
+    fun `a hung server is owed and never unbound on main, and the worker comes back`() {
         serverHangsOnPing()
-        ShizukuBackend.stop(remove = true)
-        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("stop() must return although Shizuku never answers", stopOnWorker())
         verify(exactly = 0) { Shizuku.unbindUserService(any(), any(), any()) }
+        assertTrue(ShizukuBackend.removalOwed())
     }
 
     @Test
-    fun `the owed removal is paid by the next stop once the server answers`() {
+    fun `a dead server (not installed or not running) owes nothing, says nothing and keeps no thread`() {
+        every { Shizuku.pingBinder() } returns false
+        assertTrue(stopOnWorker())
+        assertFalse("a phone without Shizuku must not owe a removal", ShizukuBackend.removalOwed())
+        verify(exactly = 0) { Shizuku.unbindUserService(any(), any(), any()) }
+        verify(exactly = 0) { SetupLog.w(any(), any(), any()) }
+        assertFalse("no ping thread is left behind", BoundedCall.isRunning(BoundedName.SHIZUKU_PING))
+    }
+
+    @Test
+    fun `a dead server after a hung one clears what was owed`() {
         serverHangsOnPing()
-        ShizukuBackend.stop(remove = true)
-        // The server is back: the stuck ping returns and frees its slot.
+        stopOnWorker()
         hung.countDown()
-        com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns false
+        stopOnWorker()
+        assertFalse(ShizukuBackend.removalOwed())
+    }
+
+    @Test
+    fun `repeated stops with the ping still pinned start no second ping thread and stay owed`() {
+        serverHangsOnPing()
+        stopOnWorker()
+        assertTrue(BoundedCall.isRunning(BoundedName.SHIZUKU_PING))
+        assertEquals(1, BoundedCall.runningCount(BoundedName.SHIZUKU_PING))
+        stopOnWorker()
+        stopOnWorker()
+        assertEquals("one pinned ping, never a pile", 1, BoundedCall.runningCount(BoundedName.SHIZUKU_PING))
+        assertTrue(ShizukuBackend.removalOwed())
+        verify(exactly = 0) { Shizuku.unbindUserService(any(), any(), any()) }
+    }
+
+    @Test
+    fun `the owed removal is paid once when the server answers again, and a third stop pays nothing`() {
+        serverHangsOnPing()
+        stopOnWorker()
+        hung.countDown()
+        BoundedCall.forgetForTest()
         every { Shizuku.pingBinder() } returns true
 
-        ShizukuBackend.stop(remove = true)
-        shadowOf(Looper.getMainLooper()).idle()
+        stopOnWorker()
+        stopOnWorker()
 
-        verify(exactly = 1) { Shizuku.unbindUserService(any(), any(), true) }
-        assertEquals(false, ShizukuBackend.removalOwed())
+        verify(exactly = 2) { Shizuku.unbindUserService(any(), any(), true) } // two stops, each one unbind: the owed flag adds none
+        assertFalse(ShizukuBackend.removalOwed())
+    }
+
+    @Test
+    fun `the owed removal also takes the abandoned connection out of Shizuku's set`() {
+        val bound = slot<ServiceConnection>()
+        every { Shizuku.pingBinder() } returns true
+        every { Shizuku.bindUserService(any(), capture(bound)) } returns Unit
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        com.baba.callvault.data.AppPreferences(app).setPrivilegedMode(com.baba.callvault.data.PrivilegedMode.SHIZUKU)
+        ShizukuBackend.attach(app)
+        assertTrue(ShizukuBackend.start().ok)
+        val old = bound.captured
+
+        serverHangsOnPing()
+        stopOnWorker()
+        hung.countDown()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns true
+        stopOnWorker()
+
+        verify(exactly = 1) { Shizuku.unbindUserService(any(), old, true) }
+    }
+
+    @Test
+    fun `a stop from the main thread goes to a worker and does not ping on the calling thread`() {
+        every { Shizuku.pingBinder() } returns true
+        val queued = mutableListOf<Runnable>()
+        ShizukuBackend.offMain = { queued += it }
+
+        ShizukuBackend.stop(remove = true) // the test thread is the main thread
+
+        assertEquals(1, queued.size)
+        verify(exactly = 0) { Shizuku.pingBinder() }
+        verify(exactly = 0) { Shizuku.unbindUserService(any(), any(), any()) }
+    }
+
+    @Test
+    fun `requestPermission on the main thread goes to a worker`() {
+        every { Shizuku.requestPermission(any()) } returns Unit
+        val queued = mutableListOf<Runnable>()
+        ShizukuBackend.offMain = { queued += it }
+
+        ShizukuBackend.requestPermission()
+
+        assertEquals(1, queued.size)
+        verify(exactly = 0) { Shizuku.requestPermission(any()) }
     }
 
     @Test
     fun `a healthy server is unbound as before`() {
         every { Shizuku.pingBinder() } returns true
-        ShizukuBackend.stop(remove = true)
-        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(stopOnWorker())
         verify(exactly = 1) { Shizuku.unbindUserService(any(), any(), true) }
     }
 }

@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
+import kotlinx.coroutines.asExecutor
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
 import com.baba.callvault.utils.safelog.Arg
@@ -173,8 +174,18 @@ object ShizukuBackend {
 
     /** Asks Shizuku for permission. The answer arrives on Shizuku's own listener, not from here. */
     fun requestPermission() {
-        runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
-            .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_REQUEST_FAILED, Arg.failure(it))) }
+        // A binder call: never on the main thread (BabApps #505), and bounded, one in flight (a hung server pins one worker).
+        val ask = Runnable {
+            com.baba.callvault.integrations.adb.BoundedCall.run(
+                com.baba.callvault.integrations.adb.BoundedName.SHIZUKU_PERMISSION, STOP_PING_CAP_MS,
+                log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) },
+            ) {
+                runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
+                    .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_REQUEST_FAILED, Arg.failure(it))) }
+                true
+            }
+        }
+        if (onMainThread()) offMain(ask) else ask.run()
     }
 
     /**
@@ -243,7 +254,9 @@ object ShizukuBackend {
     private val bindLock = Any()
 
     private fun startLocked(said: Said): ShizukuStart {
-        if (!isRunning()) {
+        // Bounded (BabApps #505): a hung server leaves this refused instead of pinning the caller, and the stale unbind below only
+        // follows a ping that was just answered.
+        if (pingServer() != Ping.ANSWERED) {
             said.i(SafeLine.of(SetupLines.SB_NOT_RUNNING))
             return ShizukuStart.Refused
         }
@@ -415,9 +428,17 @@ object ShizukuBackend {
     /** BabApps #505: a removal that could not be asked of an unanswering server, paid by the next [stop] that finds it answering. */
     @Volatile private var owed = false
 
+    /** The connection a skipped unbind left in Shizuku's local set; passed when the owed removal is paid so the set drops it. */
+    private var abandoned: ServiceConnection? = null
+
     internal fun removalOwed(): Boolean = owed
 
-    internal fun resetOwedRemovalForTest() { owed = false }
+    internal fun resetOwedRemovalForTest() { owed = false; abandoned = null }
+
+    /** Test seam: where a main-thread caller's stop/permission work runs. Production: the shared IO executor. */
+    @Volatile internal var offMain: (Runnable) -> Unit = { r -> kotlinx.coroutines.Dispatchers.IO.asExecutor().execute(r) }
+
+    private fun onMainThread() = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
 
     /** How long a stop waits for the server to answer a ping before it gives up and owes the removal. */
     private const val STOP_PING_CAP_MS = 1_000L
@@ -425,57 +446,85 @@ object ShizukuBackend {
     /** An unbind on the main thread slower than this is said (the known gap: the server can hang after the ping). */
     private const val SLOW_UNBIND_MS = 1_000L
 
-    /** True only on a positive answer; a hang, a throw or a busy slot is UNKNOWN and counts as "does not answer". */
-    private fun serverAnswersWithinCap(): Boolean = when (
+    /** What a bounded ping said: answered, dead (no server: not installed or not running, nothing to remove), or UNKNOWN (hung, busy, threw). */
+    internal enum class Ping { ANSWERED, DEAD, UNKNOWN }
+
+    private fun pingServer(): Ping = when (
         val r = com.baba.callvault.integrations.adb.BoundedCall.run(
             com.baba.callvault.integrations.adb.BoundedName.SHIZUKU_PING, STOP_PING_CAP_MS,
             log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) },
         ) { Shizuku.pingBinder() }
     ) {
-        is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
-        else -> false
+        is com.baba.callvault.integrations.adb.BoundedResult.Done -> if (r.value) Ping.ANSWERED else Ping.DEAD
+        else -> Ping.UNKNOWN
     }
 
     /**
      * The unbind is a binder call and runs on the main thread (see [onShizukuThread]), so it is only queued once a bounded ping on a
      * worker has said the server answers (BabApps #505: a hung server blocked main here, then ForegroundServiceDidNotStartInTime).
-     * A server that does not answer is left alone: the local binding is dropped, the removal is owed.
+     * Three outcomes: ANSWERED asks the server; DEAD (no server, the normal standalone phone) has nothing to remove and owes nothing;
+     * UNKNOWN (hung or busy) drops the local binding and owes the removal. A caller on the main thread is moved to a worker: the
+     * ping can take a second and main must not wait for it.
      */
     fun stop(remove: Boolean = true) {
-        val answers = serverAnswersWithinCap()
+        // The local binding goes first and at once, on any thread: a late answer on it is then ignored (the stale-callback rule).
+        val conn = synchronized(bindLock) {
+            val current = connection
+            connection = null
+            delivered = null
+            RecorderConnection.onBinderDied()
+            current
+        }
+        // The ping can take a second: a caller on the main thread does not wait for it.
+        if (onMainThread()) offMain(Runnable { finishStop(remove, conn) }) else finishStop(remove, conn)
+    }
+
+    private fun finishStop(remove: Boolean, conn: ServiceConnection?) {
+        val ping = pingServer()
         synchronized(bindLock) {
-            val paying = answers && owed
-            if (!answers && remove) {
-                owed = true
-                SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_STOP_SERVER_SILENT))
+            // A newer binding began meanwhile: its service is the same one (matched by args), and removing it would kill the new start.
+            if (connection != null) return
+            when (ping) {
+                Ping.ANSWERED -> {
+                    val paying = owed
+                    val old = abandoned
+                    owed = false
+                    abandoned = null
+                    if (paying) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID))
+                    unbindOnMain(conn ?: NO_OP_CONNECTION, remove = remove || paying, alsoRemoveOld = if (paying) old else null)
+                }
+                Ping.DEAD -> {
+                    owed = false
+                    abandoned = null
+                }
+                Ping.UNKNOWN -> if (remove) {
+                    owed = true
+                    abandoned = conn ?: abandoned
+                    SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_STOP_SERVER_SILENT))
+                }
             }
-            if (paying) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID))
-            if (answers) owed = false
-            stopLocked(remove = remove || paying, askServer = answers)
         }
     }
 
-    private fun stopLocked(remove: Boolean, askServer: Boolean) {
-        // NOT `connection ?: return`. A daemon(true) user service outlives the app process, so after any
-        // restart this process has no connection to a service that is still very much running — and
-        // returning early there left it alive while the ADB daemon started alongside it. Measured on the
-        // OP9: two com.baba.callvault:recorder processes AND our own daemon, after a single round trip.
-        //
-        // Shizuku matches user services by their args, not by the connection object, so a throwaway
-        // connection is enough to remove one this process never bound.
-        val conn = connection ?: NO_OP_CONNECTION
-        if (askServer) {
+    // NOT `connection ?: return` before the unbind. A daemon(true) user service outlives the app process, so after any
+    // restart this process has no connection to a service that is still very much running, and returning early there left it
+    // alive while the ADB daemon started alongside it (OP9: two recorder processes AND our own daemon). Shizuku matches user
+    // services by their args, not by the connection object, so a throwaway connection is enough to remove one never bound.
+    private fun unbindOnMain(conn: ServiceConnection, remove: Boolean, alsoRemoveOld: ServiceConnection?) {
+        run {
             onShizukuThread {
                 val startedAt = android.os.SystemClock.elapsedRealtime()
                 runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
                     .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_FAILED, Arg.failure(it))) }
+                // The owed removal also takes its abandoned connection out of Shizuku's local set (it would otherwise keep it for good).
+                if (alsoRemoveOld != null && alsoRemoveOld !== conn) {
+                    runCatching { Shizuku.unbindUserService(userServiceArgs, alsoRemoveOld, remove) }
+                        .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_FAILED, Arg.failure(it))) }
+                }
                 val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
                 if (tookMs > SLOW_UNBIND_MS) SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_SLOW, Arg.ms(tookMs)))
             }
         }
-        connection = null
-        delivered = null
-        RecorderConnection.onBinderDied()
     }
 }
 
