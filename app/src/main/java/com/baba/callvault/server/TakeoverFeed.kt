@@ -36,6 +36,8 @@ internal class TakeoverFeed(
     private val boottimeNanos: () -> Long = android.os.SystemClock::elapsedRealtimeNanos,
     /** Where a K1 composite is registered while its stream runs, so `switchCallSource` finds it (G02-D3). */
     private val holder: CompositeHolder? = null,
+    /** How an end of a pipe becomes a stream. Real by default; a test over a fake audio world gives one that does not need an OS pipe (a JVM test's pipes are not blocking). */
+    private val outputOf: (ParcelFileDescriptor) -> OutputStream = { ParcelFileDescriptor.AutoCloseOutputStream(it) },
 ) : TakeoverFeedPort {
 
     private val slot = RecordSlot<TakeoverRecord> { r -> RecordRelease.run({ r.stop() }, { r.release() }) }
@@ -47,7 +49,7 @@ internal class TakeoverFeed(
     override fun start(capture: OpenedCapture, pcmOut: ParcelFileDescriptor, ctlOut: ParcelFileDescriptor) {
         startStreams(
             capture.record, capture.rate, capture.channels,
-            ParcelFileDescriptor.AutoCloseOutputStream(pcmOut), ParcelFileDescriptor.AutoCloseOutputStream(ctlOut),
+            outputOf(pcmOut), outputOf(ctlOut),
             capture.composite,
         )
     }

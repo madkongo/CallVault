@@ -65,6 +65,8 @@ internal class AndroidTakeoverDeps(
     private val onRestored: () -> Unit = {},
     /** Builds the composite of a K1 takeover (G02-D3 §4.1) for the stereo VOICE_CALL rate and the app's spec; null in a build that has none, which refuses a COMPOSITE source. */
     private val compositeFactory: ((CompositeSpec, Int) -> CallComposite)? = null,
+    /** The recorder's audio world (G02-D3 round 4): real by default; a test fakes the mode and the VOICE_CALL record of a K1 takeover. */
+    private val world: RecorderAudioWorld? = null,
 ) : TakeoverDeps {
 
     override fun isRecording() = isRecordingNow()
@@ -75,6 +77,7 @@ internal class AndroidTakeoverDeps(
 
     /** Bounded 300 ms (design §3.3 step 6): a timeout, a throw or no answer is UNKNOWN, never "no call" and never "a call". */
     override fun readMode(): ModeRead {
+        world?.mode?.let { return it() }
         val answer = BoundedCall.run(BoundedName.TAKEOVER_MODE, MODE_READ_MS) { audio.mode() } as? BoundedResult.Done
         return when (answer?.value) {
             AudioManager.MODE_IN_CALL -> ModeRead.IN_CALL
@@ -120,7 +123,7 @@ internal class AndroidTakeoverDeps(
         val factory = compositeFactory ?: return OpenResult(null, OpenFailure.OPEN_FAILED)
         val composite = factory(spec, rate)
         if (composite.openCandidate(spec.uids, 0L) != SwitchCode.OK) { composite.closeCandidate(); return OpenResult(null, OpenFailure.OPEN_FAILED) }
-        val plain = open(SOURCE_VOICE_CALL, rate, 2)
+        val plain = world?.openVoiceCall?.invoke(rate) ?: open(SOURCE_VOICE_CALL, rate, 2)
         val capture = plain.capture
         if (capture == null || capture.channels != 2) {
             capture?.let { runCatching { RecordRelease.run({ it.record.stop() }, { it.record.release() }) } }
