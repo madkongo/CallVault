@@ -84,6 +84,7 @@ internal object ThreadNames {
         "cv-note-sync",
         "cv-orphan-check",
         "cv-orphan-watch",
+        "cv-pairing-dump",
         "cv-pair-handshake",
         "cv-pending-disarm",
         "cv-phone-profile",
