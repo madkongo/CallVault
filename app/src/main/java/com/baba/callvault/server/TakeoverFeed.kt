@@ -34,6 +34,8 @@ internal class TakeoverFeed(
     private val onEnded: () -> Unit,
     private val nanoClock: () -> Long = System::nanoTime,
     private val boottimeNanos: () -> Long = android.os.SystemClock::elapsedRealtimeNanos,
+    /** Where a K1 composite is registered while its stream runs, so `switchCallSource` finds it (G02-D3). */
+    private val holder: CompositeHolder? = null,
 ) : TakeoverFeedPort {
 
     private val slot = RecordSlot<TakeoverRecord> { r -> RecordRelease.run({ r.stop() }, { r.release() }) }
@@ -46,16 +48,19 @@ internal class TakeoverFeed(
         startStreams(
             capture.record, capture.rate, capture.channels,
             ParcelFileDescriptor.AutoCloseOutputStream(pcmOut), ParcelFileDescriptor.AutoCloseOutputStream(ctlOut),
+            capture.composite,
         )
     }
 
     /** The thread-starting part, with plain streams so a test drives it with fakes. */
-    internal fun startStreams(record: TakeoverRecord, rate: Int, channels: Int, pcm: OutputStream, ctl: OutputStream) {
-        val r = Run(record, rate, channels, pcm, ctl)
+    internal fun startStreams(record: TakeoverRecord, rate: Int, channels: Int, pcm: OutputStream, ctl: OutputStream, composite: CallComposite? = null) {
+        val r = Run(record, rate, channels, pcm, ctl, composite)
         runRef.set(r)
         try {
+            composite?.let { holder?.set(it) }
             r.start()
         } catch (t: Throwable) {
+            composite?.let { c -> holder?.clear(c) ?: c.closeCandidate() }
             // Thread.start can throw an Error (OOM): the record must not stay started and the pipes must not stay open (r2 Kotlin LOW).
             trace.note(TakeoverTrace.Event.FEED_END, TakeoverCtl.EndReason.READ_ERROR)
             r.end(TakeoverCtl.EndReason.READ_ERROR)
@@ -99,7 +104,10 @@ internal class TakeoverFeed(
         private val channels: Int,
         private val pcm: OutputStream,
         private val ctl: OutputStream,
+        private val composite: CallComposite? = null,
     ) {
+        /** The composite's stage between the record and the queue: VOICE_CALL in, composed stereo and its events out (null for a plain takeover). */
+        private val driver = composite?.let { CompositeDriver(it, rate, boottimeNanos) }
         private val frameBytes = 2 * channels
         private val chunkFrames = rate * CHUNK_MS / 1000
         private val chunkBytes = chunkFrames * frameBytes
@@ -131,11 +139,42 @@ internal class TakeoverFeed(
 
         fun noteRestored() { events.add(TakeoverCtl.Event.Restored(framesQueued)) }
 
+        /** What the composite sent out, in order: PCM into the queue (in whole chunks), a far change or a lost span as a control event at the exact frame. */
+        private fun emit(parts: List<DrivenPart>) {
+            for (part in parts) when (part) {
+                is DrivenPart.Pcm -> {
+                    var off = 0
+                    while (off < part.bytes.size) {
+                        val n = minOf(chunkBytes, part.bytes.size - off)
+                        val piece = if (off == 0 && n == part.bytes.size) part.bytes else part.bytes.copyOfRange(off, off + n)
+                        val frames = (n / frameBytes).toLong()
+                        if (queue.offer(piece, n)) framesQueued += frames
+                        else {
+                            trace.note(TakeoverTrace.Event.LOST, TakeoverCtl.GapKind.DROP, frames * 1000L / rate)
+                            events.add(TakeoverCtl.Event.Gap(framesQueued, frames, TakeoverCtl.GapKind.DROP))
+                        }
+                        off += n
+                    }
+                }
+                is DrivenPart.Swap -> events.add(TakeoverCtl.Event.Swapped(framesQueued, part.gapFrames, part.far == FarSrc.SINK, 1 - (composite?.nearCh ?: 0), part.carryHeard))
+                is DrivenPart.Gap -> events.add(TakeoverCtl.Event.Gap(framesQueued, part.frames, TakeoverCtl.GapKind.OVERRUN))
+            }
+        }
+
+        /** The composite's end, once, on the reader thread: one last bounded player read, everything still held leaves (unverified far as zeros), and the sink goes. */
+        private fun finishComposite() {
+            val c = composite ?: return
+            runCatching { c.sinkHostFinalPoll() }
+            runCatching { driver?.finish()?.let { emit(it) } }
+            if (holder != null) holder.clear(c) else c.closeCandidate()
+        }
+
         private fun readLoop() {
             val buf = ByteArray(chunkBytes)
             var framesRead = 0L
             var firstSent = false
             var zeroReads = 0
+            var chunksRead = 0L
             try {
                 while (ended.get() == null) {
                     val n = record.read(buf, 0, chunkBytes)
@@ -163,9 +202,13 @@ internal class TakeoverFeed(
                     val lost = detect.sample(framesRead, now)
                     if (lost > 0L) {
                         trace.note(TakeoverTrace.Event.LOST, TakeoverCtl.GapKind.OVERRUN, lost * 1000L / rate)
-                        events.add(TakeoverCtl.Event.Gap(framesQueued, lost, TakeoverCtl.GapKind.OVERRUN))
+                        // A composite's output runs behind capture time, so a loss goes INTO its timeline (where it happened), not onto the output's current frame.
+                        if (driver != null) driver.gap(lost) else events.add(TakeoverCtl.Event.Gap(framesQueued, lost, TakeoverCtl.GapKind.OVERRUN))
                     }
-                    if (queue.offer(buf, whole)) {
+                    if (driver != null) {
+                        if (chunksRead++ % STAMP_EVERY_CHUNKS == 0L) driver.refreshClock(runCatching { record.timestamp() }.getOrNull()?.let { it.nanoTime to it.framePosition })
+                        emit(driver.push(buf, whole))
+                    } else if (queue.offer(buf, whole)) {
                         framesQueued += frames
                     } else {
                         trace.note(TakeoverTrace.Event.LOST, TakeoverCtl.GapKind.DROP, frames * 1000L / rate)
@@ -176,6 +219,9 @@ internal class TakeoverFeed(
                 AppLogger.w(TAG, "takeover read loop failed: ${e.javaClass.simpleName}")
                 end(TakeoverCtl.EndReason.READ_ERROR)
             } finally {
+                // The composite's tail (everything still held) leaves BEFORE the queue closes, so a stop loses none of the call (design §1b). A recorder that DIES
+                // cannot do this: it loses at most the composite's delay (SwitchThresholds.COMPOSITE_DELAY_MS), which the app counts and logs as a tail.
+                finishComposite()
                 readerDone.set(true)
                 queue.close()
             }
@@ -221,6 +267,7 @@ internal class TakeoverFeed(
                 while (true) {
                     val chunk = queue.take(TAKE_MS)
                     if (chunk != null) { pass(chunk); continue }
+                    drainEvents(written) // events due at the current frame go out now (FIRST must not wait for the first composed PCM, a second away)
                     if (readerDone.get()) {
                         // The reader may have queued a last chunk between our timeout and its flag: drain what is left.
                         while (true) pass(queue.take(0) ?: break)
@@ -256,6 +303,8 @@ internal class TakeoverFeed(
         @androidx.annotation.VisibleForTesting
         @Volatile internal var threadStartFault: (() -> Unit)? = null
         const val CHUNK_MS = 40
+        /** The record's timestamp is read again every this many chunks (about 1 s), as the composite's clock needs (design §4.2a). */
+        private const val STAMP_EVERY_CHUNKS = 25L
         /** About 10 s of 40 ms chunks (design §3.3 step 9): beyond it chunks are dropped and counted. */
         const val QUEUE_CHUNKS = 250
         private const val TAKE_MS = 100L

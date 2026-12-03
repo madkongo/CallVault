@@ -339,7 +339,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     private val takeoverState = TakeoverState()
     private val takeoverTrace = TakeoverTrace()
-    private val takeoverFeed = TakeoverFeed(takeoverTrace, onEnded = { takeover.onFeedEnded() })
+    /** The one live composite (a K1 takeover's or the direct capture's) and the port `switchCallSource` talks to (G02-D3). */
+    private val compositeHolder = CompositeHolder()
+    private val compositeTrace = CompositeTrace()
+    private val takeoverFeed = TakeoverFeed(takeoverTrace, onEnded = { takeover.onFeedEnded() }, holder = compositeHolder)
     private val takeover: CaptureTakeover = CaptureTakeover(
         state = takeoverState,
         captureGate = captureGate,
@@ -350,6 +353,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             hasVoipNow = { recordingActive.get() && voipSlot.holdsOrBuilds },
             proof = ReleaseProofRunner::run,
             onRestored = { takeoverFeed.noteRestored() },
+            compositeFactory = { spec, rate ->
+                val live = LiveCaptureZeroRun.begin()
+                newComposite(rate, spec.nearChannel, nearKnown = true, initialFar = FarSrc.SINK, publish = live::publishComposite)
+            },
         ),
         feed = takeoverFeed,
         trace = takeoverTrace,
@@ -645,7 +652,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun liveAnyChannelZeroRunMs(): Long = LiveCaptureZeroRun.readAny()
 
-    override fun liveZeroRunsMs(): LongArray = longArrayOf(LiveCaptureZeroRun.read(), LiveCaptureZeroRun.readAny())
+    /** Level 4: six values `[all, any, near, farSelected, farVoiceCall, farSink]`; the first two are what an old app reads. The last four are a composite's own (none when no composite runs). */
+    override fun liveZeroRunsMs(): LongArray = longArrayOf(LiveCaptureZeroRun.read(), LiveCaptureZeroRun.readAny()) + LiveCaptureZeroRun.readCompositeRuns()
 
     override fun wdEvidence(atEpochMs: Long): String = WdEvidenceProbe.collect(atEpochMs, com.baba.callvault.BuildConfig.APPLICATION_ID)
 
@@ -735,7 +743,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
         if (key == HANDOVER_CHILD_DUMP_KEY) return handoverChildFact()
         if (key == HandoverStay.DUMP_KEY) return if (HandoverStay.stayed) "1" else "0"
-        if (key == TakeoverTrace.DUMP_KEY) return takeoverTrace.dump()
+        // The takeover's own lines first, then the composite's (its records have another shape, so the app's takeover parser skips them and the composite parser reads them).
+        if (key == TakeoverTrace.DUMP_KEY) return listOf(takeoverTrace.dump(), compositeTrace.dump()).filter { it.isNotEmpty() }.joinToString("\n")
+        if (key == CompositeTrace.DUMP_KEY) return compositeTrace.dump()
         if (key == StartRefusals.ATTEMPT_KEY) return startRefusals.current().toString()
         if (key == StartRefusals.REFUSAL_KEY) return startRefusals.answer()
         if (key == HeldCapturesFact.DUMP_KEY) {
@@ -917,9 +927,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     private val callSourceSwitch = CallSourceSwitch(
         deps = object : SwitchDeps {
             override fun nowMs() = android.os.SystemClock.elapsedRealtime()
-            // The call a token belongs to is open only while its handoff is. A direct-mode composite has no token here yet (owed with the composite).
+            // The call a token belongs to is open only while its handoff is. A direct-mode composite has no handoff: the first token it is asked with is bound to it.
             override fun callGeneration(callToken: Long): Long? =
-                if (takeoverState.handoffOpen.get() && !takeoverState.isStaleToken(callToken)) takeoverState.handoffGen.get() else null
+                if (takeoverState.handoffOpen.get() && !takeoverState.isStaleToken(callToken)) takeoverState.handoffGen.get() else compositeHolder.directGeneration(callToken)
             // Only an app-call (VoIP) session is "another" capture: in direct mode the carrier recording itself is recordingActive, and it is the one that switches.
             override fun otherCaptureRunning() = recordingActive.get() && voipSlot.holdsOrBuilds
             override fun mixState(): MixState {
@@ -934,9 +944,23 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             override fun micNearCleared() = false
         },
         enabled = { com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn() },
-        composite = null,
-        probePort = null,
+        composite = compositeHolder,
+        probePort = SinkProbe(openSink = AndroidSinkSource::open, readUids = VcPlayerUids::readBounded, nowMs = android.os.SystemClock::elapsedRealtime),
     )
+
+    /** The direct capture's composite: VOICE_CALL far until the app selects the sink; the user's channel is unknown until the app tells it with a switch call. */
+    private val directCompositeFactory: (Int, LiveCaptureZeroRun.Session) -> CallComposite = { rate, live ->
+        newComposite(rate, 0, nearKnown = false, initialFar = FarSrc.VC_FAR, publish = live::publishComposite)
+    }
+
+    /** One composite: the real sink host, the live runs published through [publish]. The user's channel is [nearChannel] once [nearKnown] (the app told it). */
+    private fun newComposite(rate: Int, nearChannel: Int, nearKnown: Boolean, initialFar: FarSrc, publish: (LongArray) -> Unit): CallComposite {
+        compositeTrace.clear() // this call's records only
+        val host = SinkReaderHost(rate, openSink = AndroidSinkSource::open, readUids = VcPlayerUids::readBounded, nowMs = android.os.SystemClock::elapsedRealtime)
+        return CallComposite(
+            rate, nearChannel, android.os.SystemClock::elapsedRealtime, host, runs = CompositeRuns(rate, publish), initialFar = initialFar, nearKnown = nearKnown, trace = compositeTrace,
+        )
+    }
 
     override fun switchCallSource(target: String?, callToken: Long, seq: Int, flags: Int): String =
         runCatching { callSourceSwitch.switchCallSource(target, callToken, seq, flags) }
@@ -970,7 +994,13 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
         failedStartRoute = ""
         if (DirectAudioRecorderSession.supports(source, codec)) {
-            val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId, journal = journal)
+            // The composite of a stereo VOICE_CALL capture exists only in a build with the feature on (the enable gate): off, this capture is exactly what it always was.
+            val composed = com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()
+            val direct = DirectAudioRecorderSession(
+                source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId, journal = journal,
+                compositeFactory = if (composed) directCompositeFactory else null,
+                compositeHolder = if (composed) compositeHolder else null,
+            )
             val directStart = runCatching { direct.start() }
                 .onFailure { AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
             if (directStart.isSuccess) {

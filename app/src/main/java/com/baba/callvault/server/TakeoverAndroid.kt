@@ -63,6 +63,8 @@ internal class AndroidTakeoverDeps(
     private val proof: (Set<Int>, () -> Boolean) -> ProofResult,
     private val audio: SystemAudioReader = SystemAudioReader(),
     private val onRestored: () -> Unit = {},
+    /** Builds the composite of a K1 takeover (G02-D3 §4.1) for the stereo VOICE_CALL rate and the app's spec; null in a build that has none, which refuses a COMPOSITE source. */
+    private val compositeFactory: ((CompositeSpec, Int) -> CallComposite)? = null,
 ) : TakeoverDeps {
 
     override fun isRecording() = isRecordingNow()
@@ -83,6 +85,7 @@ internal class AndroidTakeoverDeps(
     }
 
     override fun open(source: String, rate: Int, channels: Int): OpenResult {
+        if (CompositeSource.isComposite(source)) return openComposite(source, rate)
         val androidSource = androidAudioSourceForKey(source) ?: return OpenResult(null, OpenFailure.OPEN_FAILED)
         val masks = if (channels >= 2) intArrayOf(AudioFormat.CHANNEL_IN_STEREO, AudioFormat.CHANNEL_IN_MONO) else intArrayOf(AudioFormat.CHANNEL_IN_MONO)
         var failure = OpenFailure.OPEN_FAILED
@@ -107,7 +110,35 @@ internal class AndroidTakeoverDeps(
         return OpenResult(null, failure)
     }
 
+    /**
+     * K1 (design §4.1): VOICE_CALL in STEREO (the composite needs both channels, whatever shape the file has) plus the loopback sink as the far source from the first
+     * frame. The sink is opened first, so a sink that will not open costs nothing; a VOICE_CALL that will not open closes it again. Any failure is a refusal (the app takes
+     * #400's loud end): never a plain VOICE_CALL continuation that would look like the composite it asked for.
+     */
+    private fun openComposite(source: String, rate: Int): OpenResult {
+        val spec = CompositeSource.parse(source) ?: return OpenResult(null, OpenFailure.OPEN_FAILED)
+        val factory = compositeFactory ?: return OpenResult(null, OpenFailure.OPEN_FAILED)
+        val composite = factory(spec, rate)
+        if (composite.openCandidate(spec.uids, 0L) != SwitchCode.OK) { composite.closeCandidate(); return OpenResult(null, OpenFailure.OPEN_FAILED) }
+        val plain = open(SOURCE_VOICE_CALL, rate, 2)
+        val capture = plain.capture
+        if (capture == null || capture.channels != 2) {
+            capture?.let { runCatching { RecordRelease.run({ it.record.stop() }, { it.record.release() }) } }
+            composite.closeCandidate()
+            return OpenResult(null, plain.failure ?: OpenFailure.OPEN_FAILED)
+        }
+        if (composite.select(FarSrc.SINK, 0L) != SwitchCode.OK) {
+            RecordRelease.run({ capture.record.stop() }, { capture.record.release() })
+            composite.closeCandidate()
+            return OpenResult(null, OpenFailure.OPEN_FAILED)
+        }
+        return OpenResult(OpenedCapture(capture.record, 2, capture.rate, composite), null)
+    }
+
     companion object {
+        /** The scrcpy-style key of the voice-call source (what a plain takeover opens). */
+        private const val SOURCE_VOICE_CALL = "voice-call"
+
         /** The mode read's bound (design §3.7-B). */
         const val MODE_READ_MS = 300L
 
