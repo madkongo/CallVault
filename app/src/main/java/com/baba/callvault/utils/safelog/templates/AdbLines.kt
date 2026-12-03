@@ -386,6 +386,8 @@ enum class AdbLines(override val text: String) : LogTemplate {
     OW_NO_CONNECTION("no ADB connection to read over"),
     OW_ROOT_SERVER("the server runs as root, which shell cannot read"),
     OW_CALL("a call or a recording is up"),
+    OW_CALL_UNREADABLE("the call state could not be read"),
+    OW_NO_SERVER_PID("no Shizuku server process was found to read"),
     OW_NOT_SAMPLED("no sample was taken"),
     OFFLINE_WITH_TRIGGER("{} ({})"),
     OFFLINE_TRIG_TICK("keep-alive tick"),

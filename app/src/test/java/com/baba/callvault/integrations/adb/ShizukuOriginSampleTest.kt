@@ -21,25 +21,50 @@ class ShizukuOriginSampleTest {
     @Test
     fun `a root server is not read and is told as root`() {
         var read = false
-        val o = ShizukuOriginSample.sample(0, null, { listOf(dir) }) { read = true; proven }
+        val o = ShizukuOriginSample.sample({ 0 }, { null }, { listOf(dir) }) { read = true; proven }
         assertEquals(ShizukuOrigin.Unknown(OriginWhy.ROOT_SERVER), o)
         assertFalse(read)
     }
 
     @Test
     fun `a call or recording up skips the read`() {
-        for (block in CallBlock.values()) {
+        for (block in CallBlock.values().filter { it != CallBlock.UNREADABLE }) {
             var read = false
-            val o = ShizukuOriginSample.sample(2000, block, { listOf(dir) }) { read = true; proven }
+            val o = ShizukuOriginSample.sample({ 2000 }, { block }, { listOf(dir) }) { read = true; proven }
             assertEquals("for $block", ShizukuOrigin.Unknown(OriginWhy.CALL), o)
             assertFalse("for $block", read)
         }
     }
 
     @Test
+    fun `a call up is judged before any binder call to Shizuku for its uid`() {
+        // M1: a ringing call must never wait on Shizuku.getUid (a binder call capped at 1.5 s).
+        var uidAsked = false
+        val o = ShizukuOriginSample.sample({ uidAsked = true; 2000 }, { CallBlock.CALL_UP }, { listOf(dir) }) { proven }
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.CALL), o)
+        assertFalse(uidAsked)
+    }
+
+    @Test
+    fun `an unreadable call state is told as unreadable, not as a call that is up`() {
+        var uidAsked = false
+        val o = ShizukuOriginSample.sample({ uidAsked = true; 2000 }, { CallBlock.UNREADABLE }, { listOf(dir) }) { proven }
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.CALL_UNREADABLE), o)
+        assertFalse(uidAsked)
+    }
+
+    @Test
+    fun `a call state read that throws is unreadable and reads nothing`() {
+        var read = false
+        val o = ShizukuOriginSample.sample({ 2000 }, { throw IllegalStateException("x") }, { listOf(dir) }) { read = true; proven }
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.CALL_UNREADABLE), o)
+        assertFalse(read)
+    }
+
+    @Test
     fun `a shell-uid server is read over the candidate dirs`() {
         var asked: List<String>? = null
-        val o = ShizukuOriginSample.sample(2000, null, { listOf(dir) }) { asked = it; proven }
+        val o = ShizukuOriginSample.sample({ 2000 }, { null }, { listOf(dir) }) { asked = it; proven }
         assertEquals(proven, o)
         assertEquals(listOf(dir), asked)
     }
@@ -47,7 +72,7 @@ class ShizukuOriginSampleTest {
     @Test
     fun `an unreadable uid is read anyway, with the cap`() {
         var read = false
-        val o = ShizukuOriginSample.sample(null, null, { listOf(dir) }) { read = true; proven }
+        val o = ShizukuOriginSample.sample({ null }, { null }, { listOf(dir) }) { read = true; proven }
         assertEquals(proven, o)
         assertEquals(true, read)
     }
@@ -55,20 +80,20 @@ class ShizukuOriginSampleTest {
     @Test
     fun `no candidate dirs is unproven without a read`() {
         var read = false
-        val o = ShizukuOriginSample.sample(2000, null, { emptyList() }) { read = true; proven }
+        val o = ShizukuOriginSample.sample({ 2000 }, { null }, { emptyList() }) { read = true; proven }
         assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES), o)
         assertFalse(read)
     }
 
     @Test
     fun `candidate dirs that cannot be listed are unknown, not proven`() {
-        val o = ShizukuOriginSample.sample(2000, null, { throw SecurityException("x") }) { proven }
+        val o = ShizukuOriginSample.sample({ 2000 }, { null }, { throw SecurityException("x") }) { proven }
         assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), o)
     }
 
     @Test
     fun `a read that throws is unknown`() {
-        val o = ShizukuOriginSample.sample(2000, null, { listOf(dir) }) { throw IllegalStateException("x") }
+        val o = ShizukuOriginSample.sample({ 2000 }, { null }, { listOf(dir) }) { throw IllegalStateException("x") }
         assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), o)
     }
 

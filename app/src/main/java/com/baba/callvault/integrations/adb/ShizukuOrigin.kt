@@ -33,6 +33,12 @@ internal enum class OriginWhy(val word: AdbLines) {
     /** A call or a recording is up: no ADB work beyond the restart itself. */
     CALL(AdbLines.OW_CALL),
 
+    /** The call state could not be read: an unreadable state is never "no call", but it is not "a call is up" either. */
+    CALL_UNREADABLE(AdbLines.OW_CALL_UNREADABLE),
+
+    /** No `shizuku_server` process was found to read: nothing to prove, so nothing starts. */
+    NO_SERVER_PID(AdbLines.OW_NO_SERVER_PID),
+
     /** The heal was asked for without a sample (a caller that did not take one). */
     NOT_SAMPLED(AdbLines.OW_NOT_SAMPLED),
 }
