@@ -58,7 +58,7 @@ object BootUnlockGap {
     const val MIN_ANSWERED_SECONDS = 5L
 
     enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED,
-        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN, RETRY_NOT_SAVED }
+        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN, RETRY_NOT_SAVED, NOTICE_RECORD_NOT_SAVED }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -92,6 +92,7 @@ object BootUnlockGap {
         val retryScope: CoroutineScope = ProcessScope.scope,
         val retryDelayMs: Long = RETRY_DELAY_MS,
         val wallClock: () -> Long = System::currentTimeMillis,
+        val elapsedClock: () -> Long = SystemClock::elapsedRealtime,
     )
 
     /** Tries of one window: the count itself, then one more at the next start of the app. */
@@ -124,6 +125,9 @@ object BootUnlockGap {
         gate.withLock {
             runCatchingSuspend { runChecked(app, nowWallMs, nowElapsedMs, hooks) }
                 .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
+            // After the fresh count, and only if it did not tell: the notice of an earlier restart that the restart cleared (N2-019 r3 LEFT-1).
+            runCatchingSuspend { rePostClearedNotice(app, nowWallMs - nowElapsedMs) }
+                .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
         }
     }
 
@@ -134,7 +138,39 @@ object BootUnlockGap {
      */
     internal suspend fun retryPending(context: Context, nowWallMs: Long = System.currentTimeMillis(), hooks: Hooks = Hooks()) {
         val app = context.applicationContext
-        gate.withLock { UnlockCountPending.readAll(app).forEach { retryLocked(app, it, nowWallMs, hooks) } }
+        gate.withLock {
+            forgetSeenNotice(app, nowWallMs - hooks.elapsedClock())
+            UnlockCountPending.readAll(app).forEach { retryLocked(app, it, nowWallMs, hooks) }
+        }
+    }
+
+    private fun sameBoot(a: Long, b: Long) = kotlin.math.abs(a - b) <= CLOCK_TOLERANCE_MS
+
+    /**
+     * A restart clears every notification, while the calls the notice told stay marked as seen (so Home does not raise them twice): a restart before
+     * the user looked would lose them. The record of the last notice ([UnlockToldRecord]) of an EARLIER boot is therefore posted once more at this
+     * boot (it was the only way left to tell them), and then dropped on the next boot. A notice of this boot's own count is left alone.
+     */
+    private fun rePostClearedNotice(app: Context, bootWall: Long) {
+        val record = UnlockToldRecord.read(app) ?: return
+        if (sameBoot(record.bootWallMs, bootWall)) return
+        if (record.reposted) return UnlockToldRecord.clear(app)
+        val notice = SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, record.total, record.capped)
+        if (notice !is SilentFailureNotifier.MissedNoticeResult.Shown) {
+            // Kept: the next boot tries again.
+            return say(app, unknownLine(noticeNotSeen(notice) ?: Skip.POST_FAILED, (notice as? SilentFailureNotifier.MissedNoticeResult.Failed)?.cause))
+        }
+        say(app, SafeLine.of(WdLines.BG_NOTICE_REPOSTED, Arg.count(record.total)))
+        if (!UnlockToldRecord.write(app, record.copy(bootWallMs = bootWall, reposted = true))) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NOTICE_RECORD_NOT_SAVED)))
+    }
+
+    /** The notice of THIS boot is gone from the screen: the user dismissed or opened it, so it needs no second telling. A system that cannot say changes nothing. */
+    private fun forgetSeenNotice(app: Context, bootWall: Long) {
+        val record = UnlockToldRecord.read(app) ?: return
+        if (!sameBoot(record.bootWallMs, bootWall)) return
+        if (SilentFailureNotifier.isMissedNoticeActive(app) != false) return
+        UnlockToldRecord.clear(app)
+        say(app, SafeLine.of(WdLines.BG_NOTICE_GONE))
     }
 
     /**
@@ -279,11 +315,24 @@ object BootUnlockGap {
         // than that would write the same ring. The notice is replaced by a retry, so its total holds the calls told before (kept by their ends) and these.
         val callEnds = calls.map { it.startedAt + it.durationSeconds * 1_000L }
         val toldAll = toldBefore + callEnds
-        val toldTotal = toldAll.size
-        val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, toldTotal, rows.capped) }
+        // The notice of an earlier restart that nobody may have seen (the restart cleared it) is carried into this one, so telling it again never loses it.
+        val earlier = UnlockToldRecord.read(app)
+        val carried = when {
+            earlier == null -> 0
+            sameBoot(earlier.bootWallMs, bootWall) -> maxOf(0, earlier.total - toldBefore.size)
+            earlier.reposted -> 0
+            else -> earlier.total
+        }
+        val capped = rows.capped || (earlier?.capped == true && (carried > 0 || sameBoot(earlier.bootWallMs, bootWall)))
+        val toldTotal = carried + toldAll.size
+        val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, toldTotal, capped) }
             .getOrElse { SilentFailureNotifier.MissedNoticeResult.Failed(it) }
         val shown = notice is SilentFailureNotifier.MissedNoticeResult.Shown
-        if (shown) markSeen(app, callEnds)
+        // The record first, the marks second: a call is marked as seen only once a reboot cannot lose what was said about it. A record that cannot be
+        // written leaves the calls unmarked (Home may raise them as well: a duplicate at worst).
+        val recorded = shown && UnlockToldRecord.write(app, UnlockToldRecord.Record(bootWall, toldTotal, capped, reposted = false))
+        if (shown && !recorded) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NOTICE_RECORD_NOT_SAVED)))
+        if (recorded) markSeen(app, callEnds)
         say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
         val notSeen = noticeNotSeen(notice)
         if (notSeen != null) say(app, unknownLine(notSeen, (notice as? SilentFailureNotifier.MissedNoticeResult.Failed)?.cause))

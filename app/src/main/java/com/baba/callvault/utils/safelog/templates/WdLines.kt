@@ -177,6 +177,8 @@ enum class WdLines(override val text: String) : LogTemplate {
     BG_RULE_SKIPPED("after the first unlock: {} calls before it were left out of the count: a recording rule of the user skips them"),
     BG_RULES_UNKNOWN("after the first unlock: {} calls before it were not claimed: a recording rule could not be checked for them ({})"),
     BG_COUNTED_IN_DOUBT("after the first unlock: {} counted calls were let through by the live path's \"when in doubt, record\" rule ({})"),
+    BG_NOTICE_REPOSTED("after the first unlock: the notice of {} calls from an earlier restart was posted again (a restart clears notifications)"),
+    BG_NOTICE_GONE("after the first unlock: the notice was dismissed or opened, so it will not be posted again"),
     BG_MARKS_FAILED("after the first unlock: {} of {} calls could not be marked as seen ({})"),
     BG_HOLD_RELEASED("after the first unlock: the boot broadcast was released after its hold limit while the count was still running"),
     BG_RETRY_QUEUED("after the first unlock: the count will be tried once more at the next start of the app ({})"),

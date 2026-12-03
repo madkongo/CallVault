@@ -85,7 +85,7 @@ abstract class BootUnlockRunBase {
     protected fun awaitRetries() = runBlocking { retryScope.coroutineContext.job.children.toList().joinAll() }
 
     internal fun hooks(judgeFor: BootUnlockGap.JudgeFactory = BootUnlockGap.JudgeFactory { c, p -> BootUnlockJudge(c, p) }) =
-        BootUnlockGap.Hooks(judgeFor = judgeFor, retryScope = retryScope, wallClock = { now + BootUnlockGap.RETRY_DELAY_MS })
+        BootUnlockGap.Hooks(judgeFor = judgeFor, retryScope = retryScope, wallClock = { now + BootUnlockGap.RETRY_DELAY_MS }, elapsedClock = { elapsed })
 
     internal fun run(hooks: BootUnlockGap.Hooks = hooks()) = runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed, hooks = hooks) }
     internal fun retry(atWallMs: Long = now + 60_000L, hooks: BootUnlockGap.Hooks = hooks()) = runBlocking { BootUnlockGap.retryPending(app, atWallMs, hooks) }

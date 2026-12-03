@@ -381,6 +381,11 @@ object SilentFailureNotifier {
         return if (shown) MissedNoticeResult.Shown else MissedNoticeResult.Failed(failure)
     }
 
+    /** Whether the missed-before-unlock notice (4743) is on screen now; null when the system could not say. Android clears it at a reboot. */
+    fun isMissedNoticeActive(context: Context): Boolean? = runCatching {
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == ID_MISSED_BEFORE_UNLOCK }
+    }.getOrNull()
+
     /** Why a notice on the info channel cannot be seen right now, or null when it can: the permission, the app's notifications, the channel. */
     private fun seenBlock(context: Context): NoticeBlock? {
         if (!PermissionChecks.hasNotificationPermission(context)) return NoticeBlock.PERMISSION_DENIED
