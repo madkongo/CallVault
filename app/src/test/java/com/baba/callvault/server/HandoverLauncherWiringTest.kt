@@ -158,7 +158,7 @@ class HandoverLauncherWiringTest {
         assertEquals("withdrawn only once the shell was live, before the launch ran", false, pendingAtLaunch.get())
         assertEquals("the runner skips LAUNCHER_LIVE while the launcher holds the shell", true, liveAtLaunch.get())
         assertEquals(SideloadHandoverRunner.Outcome.WITHDRAWN_BY_LAUNCHER, pass!!.get(5, TimeUnit.SECONDS))
-        assertTrue("a withdraw is a system act: no try was counted", deps.saved.isEmpty())
+        assertTrue("a withdraw is a system act: no try was counted (the spawn itself is saved, r2b)", deps.saved.all { it.count == 0 })
         assertFalse(SideloadHandover.launcherLive)
     }
 
