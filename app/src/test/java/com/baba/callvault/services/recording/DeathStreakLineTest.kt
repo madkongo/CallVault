@@ -94,20 +94,25 @@ class DeathStreakLineTest {
         s.noteDumpTaken(0)
         assertTrue("outside a streak nothing is remembered", s.psDumpDue(1))
         s.cycle(0, 5_000)
-        assertTrue("the first relaunch of a streak", s.psDumpDue(6_000))
-        s.noteDumpTaken(6_000)
         s.cycle(10_000, 5_000)
-        assertFalse("the second relaunch of the streak", s.psDumpDue(16_000))
-        s.cycle(30_000, DeathStreakLine.SHORT_LIFE_MS)
-        assertTrue("the streak ended", s.psDumpDue(100_000))
+        assertTrue("two short deaths are not a streak: every relaunch takes it", s.psDumpDue(16_000))
+        s.noteDumpTaken(16_000)
+        assertTrue("and taking it is not remembered", s.psDumpDue(17_000))
+        s.cycle(20_000, 5_000)
+        assertTrue("the first relaunch of a streak", s.psDumpDue(26_000))
+        s.noteDumpTaken(26_000)
+        s.cycle(30_000, 5_000)
+        assertFalse("the next relaunch of the streak", s.psDumpDue(36_000))
+        s.cycle(40_000, DeathStreakLine.SHORT_LIFE_MS)
+        assertTrue("the streak ended", s.psDumpDue(110_000))
     }
 
     @Test
     fun `the dump is due again once the window has passed`() {
         val s = DeathStreakLine()
-        s.cycle(0, 5_000)
-        s.noteDumpTaken(6_000)
-        assertFalse(s.psDumpDue(7_000))
-        assertTrue(s.psDumpDue(DeathStreakLine.WINDOW_MS + 6_000))
+        s.cycle(0, 5_000); s.cycle(10_000, 5_000); s.cycle(20_000, 5_000)
+        s.noteDumpTaken(26_000)
+        assertFalse(s.psDumpDue(27_000))
+        assertTrue(s.psDumpDue(DeathStreakLine.WINDOW_MS + 26_000))
     }
 }

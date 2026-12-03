@@ -22,8 +22,8 @@ import com.baba.callvault.utils.safelog.templates.KeepAliveLines
  *
  * A streak ends when a recorder lives [SHORT_LIFE_MS] or more, or when its deaths are all older than [WINDOW_MS].
  *
- * It also answers [psDumpDue]: the shell-user `ps` dump before a relaunch is taken ONCE per streak (the first relaunch after the first death),
- * never again until the streak ends. Outside a streak the dump is taken as it always was. An unknown lifetime (a death of a recorder this
+ * It also answers [psDumpDue]: the shell-user `ps` dump before a relaunch is taken ONCE per streak (the first relaunch after the [STREAK_DEATHS]th short death),
+ * never again until the streak ends. Before the streak is reached (one or two short deaths) it is taken at every relaunch, as it always was. Outside a streak the dump is taken as it always was. An unknown lifetime (a death of a recorder this
  * process never saw arrive) is not counted: UNKNOWN is never a streak.
  *
  * Time is the elapsed-realtime clock, passed in, so a test moves it.
@@ -89,15 +89,18 @@ class DeathStreakLine {
     @Synchronized
     fun psDumpDue(nowMs: Long): Boolean {
         prune(nowMs)
-        return shortDeaths.isEmpty() || !psTaken
+        return !inStreak() || !psTaken
     }
 
     /** The dump was taken. Inside a streak it is not taken again; outside one nothing is remembered. */
     @Synchronized
     fun noteDumpTaken(nowMs: Long) {
         prune(nowMs)
-        if (shortDeaths.isNotEmpty()) psTaken = true
+        if (inStreak()) psTaken = true
     }
+
+    /** A streak is [STREAK_DEATHS] short deaths inside the window; one or two are not (G06-D r2 L3). Caller holds the monitor. */
+    private fun inStreak(): Boolean = shortDeaths.size >= STREAK_DEATHS
 
     /** Deaths counted in the current streak. */
     @Synchronized
