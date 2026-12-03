@@ -326,6 +326,9 @@ object HandoffReceiver {
     /** The session whose one takeover was tried (the cap is one per call). */
     @Volatile private var takeoverTriedSession: Long = -1L
 
+    /** True when [session]'s one takeover was tried (it printed the recorder's trace itself). */
+    fun takeoverWasTried(session: Long): Boolean = session >= 0L && takeoverTriedSession == session
+
     /** CLOCK_BOOTTIME when the last native drain returned: the end of part 1's audio (design §3.2 step 6). */
     @Volatile private var lastDrainEndNs: Long = 0L
 

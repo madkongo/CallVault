@@ -93,6 +93,8 @@ object MetadataSidecar {
         appCallMix: Boolean? = null,
         /** The stretches of this recording a takeover could not capture (G02-D2, #400): `callvault.gaps[]`; empty for a recording without one. */
         gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
+        /** The stretches of a call whose far source changed (G02-D3, #393): `callvault.sources[]`; empty for a call that never switched. */
+        sources: List<com.baba.callvault.services.recording.callswitch.SourceSpan> = emptyList(),
     ) {
         val prefs = AppPreferences(context)
         if (!prefs.isWriteMetadataFileEnabled()) return
@@ -142,6 +144,7 @@ object MetadataSidecar {
                     nearChannel = nearChannel,
                     appCallMix = appCallMix,
                     gaps = gaps,
+                    sources = sources,
                     simSlot = simSlot,
                     appVersionCode = com.baba.callvault.BuildConfig.VERSION_CODE,
                     appVersionName = com.baba.callvault.BuildConfig.VERSION_NAME,

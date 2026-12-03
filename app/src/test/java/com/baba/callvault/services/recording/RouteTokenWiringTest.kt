@@ -54,9 +54,11 @@ class RouteTokenWiringTest {
     private fun serviceWith(engineToken: () -> Long): com.baba.callvault.services.recording.callswitch.CarrierRoutePorts {
         val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
         AppPreferences(service).setPrivilegedMode(PrivilegedMode.STANDALONE)
+        // The phone has learned which VOICE_CALL channel is the user's: without it no switch is asked (R1-3).
+        com.baba.callvault.services.recording.verdict.ChannelMapCache.write(service, com.baba.callvault.data.ChannelMap.A_IS_FAR)
         val engine = mockk<AudioRecordingEngine>(relaxed = true)
         every { engine.isLocalFallback } returns false
-        every { engine.handoffCallToken } answers { engineToken() }
+        every { engine.routeCallToken } answers { engineToken() }
         val active = RecordingServiceState.Active(engine, false, mockk(relaxed = true))
         return service.carrierPorts(active)
     }
@@ -69,7 +71,7 @@ class RouteTokenWiringTest {
         every { RecorderConnection.service } returns recorder { token }
         val ports = serviceWith { token }
         assertEquals(SwitchResult.OK, ports.switchTo(FarChoice.SINK))
-        assertEquals(listOf(0x5A5A5L), asked)
+        assertEquals("the open and the selection both carry it", listOf(0x5A5A5L, 0x5A5A5L), asked)
     }
 
     @Test fun `once the call's handoff is released its token is no longer sent and a new call's token is`() {
@@ -81,7 +83,7 @@ class RouteTokenWiringTest {
         assertEquals(SwitchResult.REFUSED, ports.switchTo(FarChoice.SINK))
         token = 0x222L
         assertEquals(SwitchResult.OK, ports.switchTo(FarChoice.SINK))
-        assertEquals(listOf(0L, 0x222L), asked)
+        assertEquals(listOf(0L, 0x222L, 0x222L), asked)
         assertNotEquals("the released call's token is never presented again", 0x111L, asked.last())
     }
 

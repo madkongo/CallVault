@@ -33,7 +33,10 @@ import java.security.MessageDigest
  */
 object EngineTakeoverHooks {
 
-    fun build(context: Context, service: IRecorderService, source: String, resilientAvailable: () -> Boolean, part1Route: () -> RouteClass? = { null }, line: (SafeLine) -> Unit): TakeoverHooks {
+    fun build(
+        context: Context, service: IRecorderService, source: String, resilientAvailable: () -> Boolean, part1Route: () -> RouteClass? = { null },
+        onGate: (GateVerdict, Boolean) -> Unit = { _, _ -> }, line: (SafeLine) -> Unit,
+    ): TakeoverHooks {
         val app = context.applicationContext
         return TakeoverHooks(
             resilientAvailable = resilientAvailable,
@@ -63,6 +66,7 @@ object EngineTakeoverHooks {
                 (BoundedCall.run(BoundedName.TAKEOVER_TRACE, TRACE_READ_MS) { service.diagnosticDump(TakeoverTrace.DUMP_KEY, null) } as? BoundedResult.Done)?.value
             },
             line = line,
+            onGate = onGate,
         )
     }
 

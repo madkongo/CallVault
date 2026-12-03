@@ -38,6 +38,18 @@ interface RoutePorts {
     fun logProbe(result: ProbeState, why: RouteReason?, count: Int) {}
     fun logSwitchDone(to: FarChoice, gapMs: Long) {}
     fun logSummary(summary: CallSummary) {}
+
+    /** The recorder's own composite records, already typed lines (offset, levels, sink, privacy, far players, ...), told at the call's end. */
+    fun logLines(lines: List<com.baba.callvault.utils.safelog.SafeLine>) {}
+
+    /** A line for the source spans and the end verdict (design §4.6). */
+    fun logSpans(spans: List<SourceSpan>, verdict: SegmentVerdict) {}
+
+    /** The spans of a call whose far source changed, for the details file's `callvault.sources[]`. Never called for a call that did not switch. */
+    fun publishSources(spans: List<SourceSpan>) {}
+
+    /** The last both-sides gate result the takeover told this route, for the summary line; NOT_RUN when none was. */
+    fun gateLabel(): CallSwitchLog.GateLabel = CallSwitchLog.GateLabel.NOT_RUN
 }
 
 /**
@@ -56,6 +68,18 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
     private var failures = 0
     private var lastProbeWhy: RouteReason? = null
 
+    // The spans of the file (design §4.6): one per far-source stretch, on the route's own clock from its first tick (a tick is about 1 s, so the edges are good to that).
+    private val spans = ArrayList<SourceSpan>()
+    private var spanStartMs = 0L
+    private var spanFar = FarChoice.VC_FAR
+    private var spanFarZeroMs = 0L
+    private var firstTickAtMs: Long? = null
+    private var lastNearChannel: Int? = null
+    private var lastNearBasis = NearBasis.MAP
+    private var lastTickAtMs = 0L
+    private val gateFailed = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var epochNow = 0
+
     /** The reason a failure was declared, once; null while none was. A second tick with the same reason says nothing again. */
     val declared: RouteReason? get() = declaredFor
 
@@ -64,21 +88,65 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
         val now = ports.nowMs()
         ports.closeCandidate()
         val result = ports.switchTo(FarChoice.VC_FAR)
+        if (result == SwitchResult.OK && state.far == FarChoice.SINK) { closeSpanAt(FarChoice.VC_FAR); swaps++ }
         // The back switch counts toward the cap even when it was refused: the cap is what keeps a bad phone from flapping.
         state = state.afterForwardGateFail(modeEpoch, now)
         probe = ProbeState.NOT_RUN
         if (result != SwitchResult.OK) lastStay = null
     }
 
-    /** The one end-of-call line's content: segments = far-source spans (swaps + 1). Verdict/shape/gate come from the segment judge when it is wired; until then UNKNOWN, said as such. */
-    fun summary(): CallSummary = CallSummary(
-        segments = swaps + 1, swaps = swaps, probes = state.probesUsed, failures = failures, maxOffsetMs = 0L,
-        shape = CallSwitchLog.ShapeLabel.UNKNOWN, verdict = if (failures > 0) CallSwitchLog.VerdictLabel.FAILED else CallSwitchLog.VerdictLabel.UNKNOWN, gate = CallSwitchLog.GateLabel.NOT_RUN,
+    /** Told from any thread (the relay's): the far-only gate after a swap failed. The route acts on it at its next tick, on `cv-route`, the only writer of the route state. */
+    fun noteForwardGateFailed() { gateFailed.set(true) }
+
+    /**
+     * The one end-of-call line's content: segments = far-source spans (swaps + 1). The verdict is the per-span judge's when the call switched (worst span wins), else a declared failure says
+     * FAILED and anything else is UNKNOWN, never OK by default. [maxOffsetMs] is the composite's largest reported offset, 0 when it reported none.
+     */
+    fun summary(maxOffsetMs: Long = 0L): CallSummary {
+        val closed = closedSpans()
+        // No span (the user's channel was never read, so nothing can have switched) is no verdict, never an empty OK.
+        val judged = if (swaps > 0 && closed.isNotEmpty()) SegmentVerdict.judge(closed) else null
+        val verdict = when {
+            judged is SegmentVerdict.Failed || failures > 0 -> CallSwitchLog.VerdictLabel.FAILED
+            judged is SegmentVerdict.Ok -> CallSwitchLog.VerdictLabel.OK
+            else -> CallSwitchLog.VerdictLabel.UNKNOWN
+        }
+        return CallSummary(
+            segments = swaps + 1, swaps = swaps, probes = state.probesUsed, failures = failures, maxOffsetMs = maxOffsetMs,
+            shape = if (swaps > 0) CallSwitchLog.ShapeLabel.SEPARATED else CallSwitchLog.ShapeLabel.UNKNOWN, verdict = verdict, gate = runCatching { ports.gateLabel() }.getOrDefault(CallSwitchLog.GateLabel.NOT_RUN),
+        )
+    }
+
+    /** The spans so far plus the open one, closed at the last tick. Empty when the user's channel was never known (nothing could have switched). */
+    private fun closedSpans(): List<SourceSpan> {
+        val near = lastNearChannel ?: return emptyList()
+        val all = spans + span(near, spanStartMs, lastTickAtMs, spanFar, spanFarZeroMs)
+        return all
+    }
+
+    private fun span(near: Int, from: Long, to: Long, far: FarChoice, farZero: Long) = SourceSpan(
+        fromMs = from, toMs = maxOf(to, from), near = if (near == 0) SideSource.VC_CH0 else SideSource.VC_CH1,
+        far = if (far == FarChoice.SINK) SideSource.SINK else if (near == 0) SideSource.VC_CH1 else SideSource.VC_CH0,
+        nearBasis = lastNearBasis, farLongestZeroMs = farZero,
     )
 
-    fun finish() { runCatching { ports.logSummary(summary()) } }
+    /**
+     * The call's end: the recorder's own records (already lines) first, then each span and the end verdict, then the one summary line. [recorderLines] come from the composite's trace, read at
+     * the end by the engine; [maxOffsetMs] is the largest offset among them.
+     */
+    fun finish(recorderLines: List<com.baba.callvault.utils.safelog.SafeLine> = emptyList(), maxOffsetMs: Long = 0L) {
+        runCatching { if (recorderLines.isNotEmpty()) ports.logLines(recorderLines) }
+        if (swaps > 0 && closedSpans().isNotEmpty()) runCatching {
+            val closed = closedSpans()
+            ports.logSpans(closed, SegmentVerdict.judge(closed))
+            ports.publishSources(closed)
+        }
+        runCatching { ports.logSummary(summary(maxOffsetMs)) }
+    }
 
     fun tick() {
+        // A far-only gate that failed after a swap (told by the relay): back to VOICE_CALL's far and forward is barred until the mode changes (L2). Acted on HERE, on the route's own thread.
+        if (gateFailed.compareAndSet(true, false) && state.far == FarChoice.SINK) onForwardGateFailed(epochNow)
         val now = ports.nowMs()
         val tickMs = lastTickMs?.let { (now - it).coerceIn(0L, MAX_TICK_MS) } ?: 0L
         lastTickMs = now
@@ -86,7 +154,17 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
         val (d, next) = if (inputs == null) CallSourceRoute.decideSafely(state, FALLBACK_INPUTS.copy(nowMs = now), tickMs) { _, _ -> throw IllegalStateException("inputs") }
         else CallSourceRoute.decideSafely(state, inputs, tickMs)
         state = next
+        if (inputs != null) observeSpan(now, inputs)
         act(d, inputs)
+    }
+
+    /** The span in progress: its longest far zero run so far (the sink's run while the sink is selected), and the user's channel as the map told it. */
+    private fun observeSpan(now: Long, i: RouteInputs) {
+        if (firstTickAtMs == null) { firstTickAtMs = now; spanStartMs = 0L }
+        lastTickAtMs = now - (firstTickAtMs ?: now)
+        epochNow = i.modeEpoch
+        i.nearChannel?.let { lastNearChannel = it; lastNearBasis = if (i.near == NearKnowledge.INFERRED_NEAR) NearBasis.INFERRED else NearBasis.MAP }
+        spanFarZeroMs = maxOf(spanFarZeroMs, if (state.far == FarChoice.SINK) i.sinkFarRunMs else i.vcFarRunMs)
     }
 
     private fun act(d: RouteDecision, inputs: RouteInputs?) {
@@ -108,10 +186,17 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
         val result = runCatching { ports.switchTo(to) }.getOrDefault(SwitchResult.UNKNOWN)
         val now = ports.nowMs()
         when (result) {
-            SwitchResult.OK -> { swaps++; runCatching { ports.logSwitchDone(to, 0L) }; state = state.afterSwitch(to, now); probe = ProbeState.NOT_RUN; lastStay = null; ports.logSwitched(to, d, state.switchesUsed) }
+            SwitchResult.OK -> { closeSpanAt(to); swaps++; runCatching { ports.logSwitchDone(to, 0L) }; state = state.afterSwitch(to, now); probe = ProbeState.NOT_RUN; lastStay = null; ports.logSwitched(to, d, state.switchesUsed) }
             // A refused or unknown switch changed nothing we can rely on: the far source stays what it was, the next CHECK reconciles it, and the attempt is counted as a probe.
             SwitchResult.REFUSED, SwitchResult.UNKNOWN -> { probe = ProbeState.UNAVAILABLE; lastStay = null }
         }
+    }
+
+    /** The far source changed to [to]: the span that ran until now is closed and the next one starts at this tick. */
+    private fun closeSpanAt(to: FarChoice) {
+        val near = lastNearChannel
+        if (near != null) spans += span(near, spanStartMs, lastTickAtMs, spanFar, spanFarZeroMs)
+        spanStartMs = lastTickAtMs; spanFar = to; spanFarZeroMs = 0L
     }
 
     private fun declare(d: RouteDecision, inputs: RouteInputs?) {

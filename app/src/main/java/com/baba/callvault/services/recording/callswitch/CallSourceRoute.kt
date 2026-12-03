@@ -80,6 +80,8 @@ data class RouteInputs(
     val learnedFlip: Boolean = false,
     /** The recorder reported that a voice-communication player outside the carrier set appeared and it deselected the sink (R1-M3). */
     val foreignPlayerSeen: Boolean = false,
+    /** The user's VOICE_CALL channel when known (the learned map or the override); the source spans of the file name it. Null = unknown. */
+    val nearChannel: Int? = null,
 )
 
 /**

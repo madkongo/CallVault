@@ -51,7 +51,7 @@ class CarrierRoutePortsReportTest {
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
         val engine = mockk<AudioRecordingEngine>(relaxed = true)
         every { engine.isLocalFallback } returns false
-        every { engine.handoffCallToken } returns 7L
+        every { engine.routeCallToken } returns 7L
         mockkObject(RecorderConnection)
         every { RecorderConnection.service } returns mockk<IRecorderService>(relaxed = true).also { every { it.recorderApiLevel() } returns 9 }
         val p = service.carrierPorts(RecordingServiceState.Active(engine, false, mockk(relaxed = true)), sink = { lines += it.render() }, notice = { notices += it })
@@ -64,7 +64,9 @@ class CarrierRoutePortsReportTest {
         p.readInputs(RouteState(), ProbeState.NOT_RUN)
         assertEquals(1, lines.count { it.startsWith("call switch start:") })
         assertEquals(1, lines.count { it.startsWith("carrier uids:") })
-        assertEquals(lines.toString(), 1, lines.count { it.startsWith("near decision:") && it.contains("RUNS_UNSUPPORTED") })
+        // No learned map on this phone: the near channel is UNKNOWN (R1-3), said once with its reason, and the near test says it was not run (an earpiece call).
+        assertEquals(lines.toString(), 1, lines.count { it.startsWith("near decision:") && it.contains("NO_MAP") })
+        assertEquals(lines.toString(), 1, lines.count { it.startsWith("near test: no answer") })
     }
 
     @Test fun `with the user's opt-out off the mix reads USER_OFF and the recorder is not asked`() {
@@ -72,7 +74,7 @@ class CarrierRoutePortsReportTest {
         prefs.setWifiBothSidesEnabled(false)
         val i = p.readInputs(RouteState(), ProbeState.NOT_RUN)
         assertEquals(MixAnswer.USER_OFF, i.mix)
-        assertEquals(NearKnowledge.RUNS_UNSUPPORTED, i.near)
+        assertEquals(NearKnowledge.UNKNOWN, i.near)
     }
 
     @Test fun `a declared failure blocked by the opt-out names the setting, any other lost far side keeps the one-sided notice`() {

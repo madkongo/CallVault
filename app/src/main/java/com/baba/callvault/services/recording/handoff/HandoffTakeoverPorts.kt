@@ -135,6 +135,12 @@ internal class HandoffTakeoverPorts(
     override fun firstFrame(gap: FirstGap.Result) { firstFrameSeen = true; refreshRoute(); say(TakeoverLog.firstFrame(gap)) }
     override fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long) {
         say(TakeoverLog.gate(verdict, measured, identicalPercent, countedMs))
+        runCatching { hooks.onGate(verdict, false) }
+    }
+
+    /** The far-only gate after a swap (G02-D3): the route decides what a Fail means (back to VOICE_CALL's far); it is never a segment end. */
+    override fun farGateVerdict(verdict: GateVerdict, countedMs: Long) {
+        runCatching { hooks.onGate(verdict, true) }
     }
     private fun say(line: com.baba.callvault.utils.safelog.SafeLine) { runCatching { hooks.line(line) } }
 
