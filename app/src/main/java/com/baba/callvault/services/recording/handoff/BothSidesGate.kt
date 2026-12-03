@@ -38,6 +38,8 @@ enum class GateFail { SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO,
  *   of COUNTED time (mute, hold and unreadable time excluded) have passed with that side still at zero, never earlier and never by the wall clock.
  *   Mute and hold never fail a re-armed gate at all. A restore may be a ROUTE change (built-in, Bluetooth, wired), whose shape differs from part 1's:
  *   before a shape fail is given, [reroute] is asked whether the route changed and, if so, for the new route's own reference (null = unchanged).
+ * - **The first check asks too (r4):** a takeover opens after a route change just as often (a Bluetooth switch is #104's own trigger), so part 1's shape
+ *   says nothing about part 2's route; [reroute] compares with part 1's route and gives the current route's reference.
  */
 class BothSidesGate(
     private val channels: Int,
@@ -45,7 +47,7 @@ class BothSidesGate(
     reference: CaptureShape,
     private val nowMs: () -> Long,
     private val onStreamZero: (channel: Int, ms: Long) -> Unit = { _, _ -> },
-    /** Asked on a re-armed gate just before a shape fail: the new route's reference when the route changed since the last look, else null. */
+    /** Asked just before any shape fail: the new route's reference when the route changed since the last look, else null. */
     private val reroute: () -> CaptureShape? = { null },
 ) {
     private var reference: CaptureShape = reference
@@ -73,12 +75,18 @@ class BothSidesGate(
     fun identicalPercent(): Int = shapeMeter.identicalPercent
     fun countedMs(): Long = countedMs
 
+    /** The state of the frames last accepted: the segment reads it at its bound to tell a muted or held wait from a dead one. */
+    @Volatile private var lastState = CountState.COUNT
+
+    /** True while the gate has no verdict and the latest frames were muted or held: such a wait is never a wedge and never ends a recording (r4). */
+    fun waitingOnMuteOrHold(): Boolean = verdict == GateVerdict.Pending && (lastState == CountState.MUTED || lastState == CountState.HELD)
+
     /** A known capture change (a GAP or a restore): the gate judges the new capture from the start, by the re-armed rules (class KDoc). The reference stays unless [reroute] says the route changed. */
     fun rearm() {
         rearmed = true
         armedAtMs = nowMs(); countedMs = 0; mutedMs = 0; heldMs = 0
         nonZero.fill(false); shapeMeter.reset(); filled = 0; peaks.fill(0)
-        windowState = CountState.COUNT
+        windowState = CountState.COUNT; lastState = CountState.COUNT
         zeroRunMs.fill(0); zeroReported.fill(false)
         verdict = GateVerdict.Pending
     }
@@ -86,6 +94,7 @@ class BothSidesGate(
     /** Adds whole frames of interleaved PCM-16 from the stream; [state] is what mute and hold said for these frames. */
     fun accept(pcm: ByteArray, length: Int, state: CountState) {
         val whole = (minOf(length, pcm.size) / frameBytes) * frameBytes
+        lastState = state
         if (state != CountState.COUNT) windowState = if (windowState == CountState.COUNT) state else windowState
         shapeMeter.accept(pcm, whole, state == CountState.COUNT)
         var i = 0
@@ -160,7 +169,7 @@ class BothSidesGate(
         if (zeroSide != null && countedMs >= TakeoverThresholds.GATE_CAP_MS) verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, zeroSide)
     }
 
-    /** The shape rule for both sides non-zero: a verdict, or null when the shape is not yet knowable. A re-armed gate asks [reroute] before a shape fail. */
+    /** The shape rule for both sides non-zero: a verdict, or null when the shape is not yet knowable. Both checks ask [reroute] before a shape fail (r4). */
     private fun shapeVerdict(canReroute: Boolean = true): GateVerdict? {
         val shape = shapeMeter.shape()
         return when (reference) {
@@ -175,7 +184,7 @@ class BothSidesGate(
     }
 
     private fun shapeFail(code: GateFail, canReroute: Boolean): GateVerdict? {
-        if (rearmed && canReroute) {
+        if (canReroute) {
             // Asked once per judgement, so a reroute that keeps answering cannot loop.
             val newReference = reroute()
             if (newReference != null) { reference = newReference; return shapeVerdict(canReroute = false) }

@@ -55,6 +55,8 @@ class TakeoverStreamRelay(
         fun onGate(verdict: GateVerdict, gate: BothSidesGate)
         fun onStreamEvent(event: TakeoverCtl.Event, atOutFrame: Long)
         fun onEnd(end: RelayEnd, streamFrames: Long)
+        /** The gate has no verdict and is being muted or held (changes only). Default: ignored. */
+        fun onGateWait(mutedOrHeld: Boolean) {}
     }
 
     private val go = CountDownLatch(1)
@@ -99,6 +101,7 @@ class TakeoverStreamRelay(
             val frameBytes = 2 * first.channels
             var held = 0
             var lastVerdict: GateVerdict = GateVerdict.Pending
+            var lastWait = false
             val ctlBuf = ByteArray(TakeoverCtl.RECORD_BYTES * 16)
             var ctlEof = false
             var endEvent: TakeoverCtl.Event.End? = null
@@ -154,6 +157,8 @@ class TakeoverStreamRelay(
                         }
                         if (!applyUpTo(streamFrames)) return finish(RelayEnd.CTL_INVALID, streamFrames).also { end = it }
                     }
+                    val wait = gate.waitingOnMuteOrHold()
+                    if (wait != lastWait) { lastWait = wait; hooks.onGateWait(wait) }
                     val v = gate.verdict()
                     if (v != lastVerdict && v !is GateVerdict.Pending) { lastVerdict = v; hooks.onGate(v, gate) }
                 }

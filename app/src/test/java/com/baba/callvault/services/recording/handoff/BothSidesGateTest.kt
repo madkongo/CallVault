@@ -197,16 +197,42 @@ class BothSidesGateTest {
     }
 
     @Test(timeout = 30_000)
-    fun `the first check never asks for a reroute and a reroute that keeps answering cannot loop`() {
+    fun `r4 M - the FIRST check takes the current route's reference too - separated part 1, a route change, a good mixed part 2 passes`() {
         var asked = 0
-        val first = gate(CaptureShape.SEPARATED, reroute = { asked++; CaptureShape.UNKNOWN })
-        first.feed(stereo(4_000, 5_000, 5_000, identical = true))
-        assertEquals(GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), first.verdict())
-        assertEquals(0, asked)
+        val g = gate(CaptureShape.SEPARATED, reroute = { asked++; CaptureShape.UNKNOWN }) // the new route has no stored shape: the whole-call rule
+        g.feed(stereo(4_000, 5_000, 5_000, identical = true))
+        assertEquals(GateVerdict.Pass(shapeProven = true), g.verdict())
+        assertEquals(1, asked)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r4 M - on the same route the first check still fails a mixed part 2, after one ask`() {
+        var asked = 0
+        val g = gate(CaptureShape.SEPARATED, reroute = { asked++; null })
+        g.feed(stereo(4_000, 5_000, 5_000, identical = true))
+        assertEquals(GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), g.verdict())
+        assertEquals(1, asked)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a reroute that keeps answering cannot loop`() {
+        var asked = 0
         val rearmed = gate(CaptureShape.SEPARATED, reroute = { asked++; CaptureShape.SEPARATED })
         rearmed.feed(stereo(4_000, 8_000, 2_000)); rearmed.rearm()
         rearmed.feed(stereo(4_000, 5_000, 5_000, identical = true))
         assertEquals("the new reference is still SEPARATED, so it fails, after one ask", GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), rearmed.verdict())
         assertEquals(1, asked)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r4 Kotlin M - a pending gate that is being muted or held says so, and says no once sound counts`() {
+        val g = gate(CaptureShape.MIXED); g.rearm()
+        assertTrue(!g.waitingOnMuteOrHold())
+        g.feed(stereo(500, 5_000, 5_000), state = CountState.MUTED)
+        assertTrue(g.waitingOnMuteOrHold())
+        g.feed(stereo(500, 5_000, 5_000), state = CountState.HELD)
+        assertTrue(g.waitingOnMuteOrHold())
+        g.feed(stereo(500, 5_000, 5_000))
+        assertTrue(!g.waitingOnMuteOrHold())
     }
 }

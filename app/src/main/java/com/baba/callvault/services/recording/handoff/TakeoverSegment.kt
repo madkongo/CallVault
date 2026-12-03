@@ -113,9 +113,12 @@ class TakeoverSegment(
         /** The FIRST failure the gate gave, kept as it was (never overwritten): a later re-arm can turn [gate] to Pass before the drain thread reads it. */
         @Volatile var firstFail: GateVerdict.Fail? = null
         @Volatile var end: RelayEnd? = null
+        /** The gate is pending and the latest frames were muted or held (r4: mute and hold never end a recording). */
+        @Volatile var gateOnMute: Boolean = false
         @Volatile var streamedMs: Long = 0L
         @Volatile var rate: Int = 0
 
+        override fun onGateWait(mutedOrHeld: Boolean) { gateOnMute = mutedOrHeld }
         override fun onFirst(first: TakeoverCtl.Event.First) { this.first = first; rate = first.rate; signal.set(TakeoverSignal.FIRST) }
         override fun markGapAtStream(streamOutFrame: Long, frames: Long) = ports.markGapAtStream(streamOutFrame, frames)
         override fun onGate(verdict: GateVerdict, gate: BothSidesGate) {
@@ -196,7 +199,13 @@ class TakeoverSegment(
         relay.go(gapFrames)
 
         // T5a: the gate. Nothing is claimed until it passes.
-        w = signal.await(TakeoverSignal.STOP or TakeoverSignal.GATE_PASS or TakeoverSignal.GATE_FAIL or TakeoverSignal.RELAY_END, gateBoundMs)
+        // A wait that is only mute or hold is never a wedge (r4, owner: mute and hold never end a recording): the bound is renewed while the gate has no
+        // verdict and the latest frames were muted or held. A non-muted dead side still reaches the bound and ends with its own label, below.
+        var slices = 0L
+        do {
+            w = signal.await(TakeoverSignal.STOP or TakeoverSignal.GATE_PASS or TakeoverSignal.GATE_FAIL or TakeoverSignal.RELAY_END, gateBoundMs)
+            slices++
+        } while (w == 0 && hooks.gateOnMute && slices * gateBoundMs.coerceAtLeast(1L) < CALL_CEILING_MS)
         when {
             w and TakeoverSignal.STOP != 0 -> return stopped(relay, hooks, resumed = false)
             w and TakeoverSignal.GATE_FAIL != 0 -> {

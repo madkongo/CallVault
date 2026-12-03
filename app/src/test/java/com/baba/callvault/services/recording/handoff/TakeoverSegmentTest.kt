@@ -16,7 +16,7 @@ import org.junit.Test
 class TakeoverSegmentTest {
     private val rate = 48_000
 
-    private class Ports(val replyText: String?, val reference: CaptureShape = CaptureShape.MIXED, val reroute: () -> CaptureShape? = { null }) : TakeoverSegment.Ports {
+    private class Ports(val replyText: String?, val reference: CaptureShape = CaptureShape.MIXED, val reroute: () -> CaptureShape? = { null }, val count: () -> CountState = { CountState.COUNT }) : TakeoverSegment.Ports {
         val ctl = BlockingBytes(); val pcm = BlockingBytes(); val sink = RecordingSink()
         val pipes = TakeoverSegment.Pipes(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
         val stops = AtomicInteger(); val asks = AtomicInteger(); val tails = ArrayList<Long>(); val resumed = ArrayList<Long>(); val gapNext = ArrayList<Long>()
@@ -27,7 +27,7 @@ class TakeoverSegmentTest {
         override fun ask(pcmOut: ParcelFileDescriptor, ctlOut: ParcelFileDescriptor): String? { asks.incrementAndGet(); return replyText }
         override fun stopRecorder() { stops.incrementAndGet() }
         override fun newRelay(pcmIn: ParcelFileDescriptor, ctlIn: ParcelFileDescriptor, shape: TakeoverReply, hooks: TakeoverSegment.RelayHooks) =
-            TakeoverStreamRelay(pcm, ctl, sink, 1, 48_000, { ch, r -> BothSidesGate(ch, r, reference, System::currentTimeMillis, { _, _ -> }, reroute) }, { CountState.COUNT }, hooks)
+            TakeoverStreamRelay(pcm, ctl, sink, 1, 48_000, { ch, r -> BothSidesGate(ch, r, reference, System::currentTimeMillis, { _, _ -> }, reroute) }, count, hooks)
         override fun markGapNext(frames: Long) { gapNext += frames }
         override fun markGapAtStream(streamOutFrame: Long, frames: Long) { midGaps += streamOutFrame to frames }
         val resumedProven = ArrayList<Boolean>(); val streamGaps = ArrayList<Pair<TakeoverCtl.GapKind, Long>>(); var restores = 0; val firsts = ArrayList<FirstGap.Result>()
@@ -221,6 +221,36 @@ class TakeoverSegmentTest {
         val r = seg.run()
         assertTrue("resumed and stopped normally, not ended loudly: $r", r is TakeoverResult.Stopped && r.resumed)
         assertTrue("the gate never failed: ${p.gates}", p.gates.none { it is GateVerdict.Fail })
+    }
+
+    @Test(timeout = 20_000)
+    fun `r4 Kotlin M - a re-armed gate, then a long mute, then sound, keeps recording and is resumed (mute never ends a recording)`() {
+        val mode = java.util.concurrent.atomic.AtomicReference(CountState.MUTED)
+        val p = Ports(taken(), count = { mode.get() }); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p, gateMs = 400)
+        p.ctl.push(first()); p.pcm.push(patternMono(14_400))
+        p.ctl.push(TakeoverCtl.Event.Restored(14_400L)) // re-armed inside T5a, before any verdict
+        p.pcm.push(ByteArray(48_000 * 2)) // 1 s muted
+        Thread {
+            Thread.sleep(1_300) // well past the segment's bound (400 ms), still muted
+            mode.set(CountState.COUNT)
+            p.pcm.push(patternMono(144_000, from = 7))
+            Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(206_400, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
+        }.start()
+        val r = seg.run()
+        assertTrue("muted time never ends the takeover, and the sound after it is resumed: $r", r is TakeoverResult.Stopped && r.resumed)
+        assertTrue(p.gates.none { it is GateVerdict.Fail })
+    }
+
+    @Test(timeout = 20_000)
+    fun `r4 - a re-armed gate with no mute and no verdict at the bound still ends, with the zero label (a dead side is not a mute)`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, _) = segment(p, gateMs = 400)
+        p.ctl.push(first()); p.pcm.push(patternMono(14_400))
+        p.ctl.push(TakeoverCtl.Event.Restored(14_400L))
+        p.pcm.push(ByteArray(9_600 * 2)) // 0.2 s of zero, then the stream stalls
+        val r = seg.run()
+        assertTrue("$r", r is TakeoverResult.GateFailed && r.fail == GateFail.SIDES_TIMEOUT_ZERO)
     }
 
     private fun stereoSeparated(ms: Int): ByteArray = stereoWave(ms, 8_000, 2_000, identical = false)
