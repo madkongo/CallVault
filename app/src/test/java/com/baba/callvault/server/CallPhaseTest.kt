@@ -135,5 +135,29 @@ class CallPhaseTest {
         assertEquals(Reading(Phase.NONE, Basis.NO_PHONE_PERMISSION_NONE), CallPhase.read(noPerm))
     }
 
+    // ---- G04-D2 fix r1: the emulator post-merge smoke (2026-12-03), a plain carrier ring in a freshly started process ----
+    // mCallState=1, telecom state=RINGING (isInCall and isInManagedCall true), audio mode NORMAL, no app call, nothing recording.
+    private val carrierRing = clear.copy(telephony = TelephonyRead.RINGING, telecomInCall = true, managedCall = true)
+
+    @Test fun `a plain carrier ring (telephony RINGING, telecom managed call, normal audio) reads RINGING by the ring signal`() {
+        assertEquals(Reading(Phase.RINGING, Basis.RING_SIGNAL), CallPhase.read(carrierRing))
+    }
+
+    @Test fun `a carrier ring that is heard (RINGTONE audio) with a managed call is ringing`() {
+        assertEquals(Phase.RINGING, phase(clear.copy(audio = AudioRead.RINGTONE, managedCall = true, telecomInCall = true)))
+    }
+
+    @Test fun `a carrier ring never hides a real answer signal`() {
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(telephony = TelephonyRead.OFFHOOK)))
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(audio = AudioRead.CALL)))
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(voipRecording = true)))
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(appCallHeld = true)))
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(appAnsweredFresh = true)))
+    }
+
+    @Test fun `a managed call with an unreadable telephony state is still answered`() {
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(telephony = TelephonyRead.UNREAD)))
+    }
+
     private fun Reading(phase: Phase, basis: Basis) = CallPhase.Reading(phase, basis)
 }

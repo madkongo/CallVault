@@ -60,8 +60,10 @@ internal object CallPhase {
             return Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL)
         }
         val ring = s.telephony == TelephonyRead.RINGING || s.appRinging || s.audio == AudioRead.RINGTONE
-        // A managed (self-managed) call with no app ring up is a live call.
-        if (s.managedCall == true && !s.appRinging) return Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL)
+        // A managed call is a live call, but ONLY when no ring signal is up: Telecom's isInManagedCall is true for a carrier call that is still
+        // RINGING, so with the telephony state RINGING (or the ringtone playing) it is a ring, not an answer (G04-D2 fix r1: the emulator smoke read
+        // ANSWERED on every plain carrier ring, because this line came before the ring check).
+        if (s.managedCall == true && !ring) return Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL)
         // Unreadable is ANSWERED. A permission KNOWN to be missing excludes telephony and Telecom from the unknowns (r3 M2).
         val phoneReadsUnknown = s.phonePermissionGranted && (s.telephony == TelephonyRead.UNREAD || s.telecomInCall == null)
         if (phoneReadsUnknown || s.audio == AudioRead.UNREAD) return Reading(Phase.ANSWERED, Basis.UNREADABLE)
