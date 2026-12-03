@@ -251,6 +251,8 @@ class RecorderBinderProvider : ContentProvider() {
                 }
             },
             arm = { SideloadHandover.armingByHandover(isHandover) { RecorderConnection.onBinderReceived(service, callingPid.takeIf { it > 0 }) } },
+            // A hand-over arrival whose busy read THROWS is an answered call (fail closed); a mic-heal arrival keeps today's reading.
+            onBusyThrow = if (isHandover) SuccessorArrival.RefuseWhy.CALL_ANSWERED else null,
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
                 SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
@@ -288,8 +290,6 @@ class RecorderBinderProvider : ContentProvider() {
      */
     private fun handoverBusyReason(): SuccessorArrival.RefuseWhy? {
         val ctx = context ?: return SuccessorArrival.RefuseWhy.CALL_ANSWERED
-        val phase = CallPhaseReader.read(ctx).phase
-        if (phase == CallPhase.Phase.ANSWERED) return HandoverArrivalBusy.reason(phase, HandoverArrivalBusy.Read.ABSENT, HandoverArrivalBusy.Read.ABSENT)
         fun read(svc: IBinder?): HandoverArrivalBusy.Read {
             if (svc == null) return HandoverArrivalBusy.Read.ABSENT
             val dump = SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
@@ -297,7 +297,11 @@ class RecorderBinderProvider : ContentProvider() {
             }
             return HandoverArrivalBusy.readOf(dump)
         }
-        return HandoverArrivalBusy.reason(phase, read(RecorderConnection.service?.asBinder()), read(SideloadHandoverWiring.staleBinder()))
+        return HandoverArrivalBusy.reasonRechecked(
+            phase = { CallPhaseReader.read(ctx).phase },
+            held = { read(RecorderConnection.service?.asBinder()) },
+            stale = { read(SideloadHandoverWiring.staleBinder()) },
+        )
     }
 
     private class Judged(val verdict: TrustVerdict, val recordMatches: Boolean, val equalSecret: Boolean)

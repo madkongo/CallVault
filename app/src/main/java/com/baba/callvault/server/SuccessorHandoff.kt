@@ -207,6 +207,7 @@ internal object SuccessorArrival {
         arm: () -> Unit,
         refuse: (RefuseWhy) -> Unit,
         armFirst: Boolean = false,
+        onBusyThrow: RefuseWhy? = null,
     ): Verdict {
         if (nonce == null) {
             arm()
@@ -229,7 +230,8 @@ internal object SuccessorArrival {
         try {
             // Asked immediately before the kill, never earlier: a ring, an audio mode change or a handoff can begin at any
             // moment. Only a running recording makes the old recorder busy ([RecorderBusy]); the call signals do the rest.
-            val busy = runCatching(busyReason).getOrNull()
+            // A busy read that throws is [onBusyThrow] (a hand-over arrival: CALL_ANSWERED, never "free"); a mic-heal arrival keeps today's reading.
+            val busy = runCatching(busyReason).getOrElse { onBusyThrow }
             if (busy != null) {
                 refuse(busy)
                 return Verdict.REFUSED_BUSY
@@ -353,6 +355,16 @@ internal object HandoverArrivalBusy {
             }
         }
         return null
+    }
+
+    /**
+     * [reason] over lazily taken reads, with the phase read AGAIN after the busy reads (r2 L1): they can take up to 1 s, and a call answered in
+     * that time must still stop the kill. An ANSWERED first read stops before any busy read.
+     */
+    fun reasonRechecked(phase: () -> CallPhase.Phase, held: () -> Read, stale: () -> Read): SuccessorArrival.RefuseWhy? {
+        if (phase() == CallPhase.Phase.ANSWERED) return SuccessorArrival.RefuseWhy.CALL_ANSWERED
+        reason(CallPhase.Phase.NONE, held(), stale())?.let { return it }
+        return if (phase() == CallPhase.Phase.ANSWERED) SuccessorArrival.RefuseWhy.CALL_ANSWERED else null
     }
 
     /** One binder's busy dump as a read: blank is free, the recording text is recording, anything else is a reason of its own; null is unread. */
