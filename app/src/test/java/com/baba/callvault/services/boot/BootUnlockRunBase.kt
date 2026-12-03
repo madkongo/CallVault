@@ -20,7 +20,12 @@ import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.health.WindowProvider
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.safelog.SafeLine
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Before
 import org.robolectric.Shadows.shadowOf
@@ -59,6 +64,7 @@ abstract class BootUnlockRunBase {
     }
 
     @After fun baseTearDown() {
+        retryScope.cancel()
         LockedBootMirror.write(app, false)
         manager.cancelAll()
         manager.deleteNotificationChannel("health_info")
@@ -73,8 +79,16 @@ abstract class BootUnlockRunBase {
         ShadowContentResolver.registerProviderInternal(CallLog.AUTHORITY, (p as ContentProvider).apply { attachInfo(app, null) })
     }
 
-    protected fun run() = runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed) }
-    protected fun retry(atWallMs: Long = now + 60_000L) = runBlocking { BootUnlockGap.retryPending(app, atWallMs) }
+    /** The in-process retry of a count that failed runs on this scope, on virtual time: a test advances it, and none is left on the process scope. */
+    protected val retryScope = TestScope(UnconfinedTestDispatcher())
+    /** Waits for the retries that have started (they hop to a real thread inside the judge) to end; call it after virtual time has passed their delay. */
+    protected fun awaitRetries() = runBlocking { retryScope.coroutineContext.job.children.toList().joinAll() }
+
+    internal fun hooks(judgeFor: BootUnlockGap.JudgeFactory = BootUnlockGap.JudgeFactory { c, p -> BootUnlockJudge(c, p) }) =
+        BootUnlockGap.Hooks(judgeFor = judgeFor, retryScope = retryScope, wallClock = { now + BootUnlockGap.RETRY_DELAY_MS })
+
+    internal fun run(hooks: BootUnlockGap.Hooks = hooks()) = runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed, hooks = hooks) }
+    internal fun retry(atWallMs: Long = now + 60_000L, hooks: BootUnlockGap.Hooks = hooks()) = runBlocking { BootUnlockGap.retryPending(app, atWallMs, hooks) }
     protected fun log(): String = UsbDebuggingEvents.readForReport(app).orEmpty()
     protected fun posted() = shadowOf(manager).allNotifications
     protected fun observed(): List<Long> = SetupHealthStore(app).read().observedCallEnds

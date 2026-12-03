@@ -11,44 +11,60 @@ package com.baba.callvault.services.boot
 import android.content.Context
 
 /**
- * The one count of calls missed before the first unlock that has not finished (BabApps N2-019 r2 MEDIUM-1): the window it covers, how many tries
- * it has had, and which calls were already told (their ends). Written before the call log is read and cleared when the count reaches a conclusion, so a
- * read that failed, a notice that could not be seen, a call that could not be judged, a process that died or a provider that hung leaves the
- * window for [BootUnlockGap.retryPending] at the next start of the app. At most one window is kept: a newer count finds an older one first and
- * finishes it (or says why not) before it writes its own.
+ * The counts of calls missed before the first unlock that have not finished (BabApps N2-019 r2 MEDIUM-1, r3): for each window, the window it
+ * covers, how many tries it has had, and which calls were already told (their ends). A window is written before the call log is read and
+ * cleared when its count reaches a conclusion, so a read that failed, a notice that could not be seen, a call that could not be judged, a process
+ * that died or a provider that hung leaves the window for [BootUnlockGap.retryPending]. Several windows can wait (one per boot): a fresh count
+ * never overwrites an older one, so it can run first and the older one is retried after it (r3 Kotlin MEDIUM-2).
  *
- * Holds two wall-clock times and two small numbers: no call, number or name. Written with `commit()`, off the main thread (a durable fact).
+ * Holds wall-clock times and small numbers: no call, number or name. Written with `commit()`: call only off the main thread (a durable fact).
  */
 internal object UnlockCountPending {
     private const val FILE = "cv_unlock_count_pending"
-    private const val KEY_BOOT = "boot_wall_ms"
-    private const val KEY_UNLOCK = "unlock_wall_ms"
-    private const val KEY_ATTEMPT = "attempt"
-    private const val KEY_TOLD_ENDS = "told_ends"
+    private const val KEY_WINDOWS = "windows"
+
+    /** The windows kept at once; one more evicts the oldest, and the caller says so ([KeepResult.evicted]). */
+    const val MAX_KEPT = 4
 
     /** [bootWallMs] and [unlockWallMs] are the window as the first count saw it (before its edge margins); [attempt] counts the tries so far. */
     data class Window(val bootWallMs: Long, val unlockWallMs: Long, val attempt: Int, val toldEnds: List<Long> = emptyList())
 
+    /** [saved] is true when the window is on disk; [evicted] counts older windows dropped to make room. */
+    data class KeepResult(val saved: Boolean, val evicted: Int)
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    /** The pending window, or null when there is none (or what is stored is not a whole window). */
-    fun read(context: Context): Window? {
-        val p = prefs(context)
-        val boot = p.getLong(KEY_BOOT, 0L)
-        val unlock = p.getLong(KEY_UNLOCK, 0L)
-        if (boot <= 0L || unlock <= boot) return null
-        return Window(boot, unlock, p.getInt(KEY_ATTEMPT, 0), decodeEnds(p.getString(KEY_TOLD_ENDS, null)))
+    /** The pending windows, oldest first (an entry that is not a whole window is left out). */
+    @androidx.annotation.WorkerThread
+    fun readAll(context: Context): List<Window> =
+        prefs(context).getString(KEY_WINDOWS, null).orEmpty().split(';').mapNotNull(::decode).sortedBy { it.bootWallMs }
+
+    /** Writes [window], replacing the one of the same boot. */
+    @androidx.annotation.WorkerThread
+    fun keep(context: Context, window: Window): KeepResult {
+        val all = (readAll(context).filterNot { it.bootWallMs == window.bootWallMs } + window).sortedBy { it.bootWallMs }
+        val kept = all.takeLast(MAX_KEPT)
+        val saved = prefs(context).edit().putString(KEY_WINDOWS, kept.joinToString(";", transform = ::encode)).commit()
+        return KeepResult(saved, all.size - kept.size)
     }
 
-    /** True when the window is on disk. */
-    fun keep(context: Context, window: Window): Boolean = prefs(context).edit()
-        .putLong(KEY_BOOT, window.bootWallMs).putLong(KEY_UNLOCK, window.unlockWallMs).putInt(KEY_ATTEMPT, window.attempt).putString(KEY_TOLD_ENDS, window.toldEnds.joinToString(","))
-        .commit()
+    /** Removes the window of [window]'s boot. */
+    @androidx.annotation.WorkerThread
+    fun clear(context: Context, window: Window) {
+        val rest = readAll(context).filterNot { it.bootWallMs == window.bootWallMs }
+        prefs(context).edit().putString(KEY_WINDOWS, rest.joinToString(";", transform = ::encode)).commit()
+    }
+
+    private fun encode(w: Window) = "${w.bootWallMs}|${w.unlockWallMs}|${w.attempt}|${w.toldEnds.joinToString(",")}"
 
     /** A stored end that is not a number is dropped: the call is then counted again (a duplicate at worst), never lost. */
-    private fun decodeEnds(raw: String?): List<Long> = raw.orEmpty().split(',').mapNotNull { it.toLongOrNull() }
-
-    fun clear(context: Context) {
-        prefs(context).edit().clear().commit()
+    private fun decode(raw: String): Window? {
+        val f = raw.split('|')
+        if (f.size != 4) return null
+        val boot = f[0].toLongOrNull() ?: return null
+        val unlock = f[1].toLongOrNull() ?: return null
+        val attempt = f[2].toIntOrNull() ?: return null
+        if (boot <= 0L || unlock <= boot) return null
+        return Window(boot, unlock, attempt, f[3].split(',').mapNotNull { it.toLongOrNull() })
     }
 }

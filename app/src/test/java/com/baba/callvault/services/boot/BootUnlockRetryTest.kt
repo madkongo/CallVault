@@ -97,12 +97,12 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
                     if (failing) CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, IllegalStateException("judge died")) else super.judge(call)
             }
         }
-        runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed, judgeFor = flaky) }
+        runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed, hooks = hooks(flaky)) }
         assertTrue(posted().isEmpty())
         assertTrue(log(), has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(1), Arg.code(RuleDoubt.JUDGE_FAILED))))
         assertTrue(log(), queued(BootUnlockGap.Skip.CALLS_UNKNOWN))
         failing = false
-        runBlocking { BootUnlockGap.retryPending(app, now + 60_000L, judgeFor = flaky) }
+        runBlocking { BootUnlockGap.retryPending(app, now + 60_000L, hooks(flaky)) }
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
     }
 
@@ -118,14 +118,14 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
                     if (failB && call.startedAt == b.at) CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, IllegalStateException("judge died")) else super.judge(call)
             }
         }
-        runBlocking { BootUnlockGap.run(app, nowWallMs = boot + 600_000L, nowElapsedMs = 600_000L, judgeFor = judgeB) }
+        runBlocking { BootUnlockGap.run(app, nowWallMs = boot + 600_000L, nowElapsedMs = 600_000L, hooks = hooks(judgeB)) }
         assertEquals("A is told at the first try", toldText(1), posted().single().extras.getString("android.text"))
         // More than a ring of newer calls end before the retry: the marks of the first try are gone.
         val store = SetupHealthStore(app)
         repeat(SetupHealthStore.RING_SIZE + 5) { store.observeCall(boot + 700_000L + it * 100_000L) }
         assertTrue("A's mark left the ring", !observed().contains(endOf(a)))
         failB = false
-        runBlocking { BootUnlockGap.retryPending(app, boot + 660_000L, judgeFor = judgeB) }
+        runBlocking { BootUnlockGap.retryPending(app, boot + 660_000L, hooks(judgeB)) }
         assertEquals("A once and B once, never A twice", toldText(2), posted().single().extras.getString("android.text"))
     }
 
@@ -164,5 +164,72 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
         logOf(call)
         run()
         assertFalse(log(), log().contains(WdLines.BG_RETRY_QUEUED.text.substringBefore("{}")))
+    }
+
+    // ---- N2-019 r3: when the retry runs, and in which order ----------------------------------------------------------------------------
+
+    @Test fun `a count that failed is retried by itself in the running process after the delay, with no new process start`() {
+        failingLog()
+        run()
+        assertTrue(log(), queued(BootUnlockGap.Skip.CALL_LOG_FAILED))
+        assertTrue(posted().isEmpty())
+        logOf(call)
+        retryScope.testScheduler.advanceTimeBy(BootUnlockGap.RETRY_DELAY_MS - 1)
+        assertTrue("not before the delay", posted().isEmpty())
+        retryScope.testScheduler.advanceTimeBy(2)
+        awaitRetries()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertEquals(listOf(endOf(call)), observed())
+    }
+
+    @Test fun `a count that finished schedules no retry`() {
+        logOf(call)
+        run()
+        retryScope.testScheduler.advanceTimeBy(BootUnlockGap.RETRY_DELAY_MS * 2)
+        awaitRetries()
+        assertEquals(1, posted().size)
+        assertFalse(log(), log().contains("tried a second time"))
+    }
+
+    @Test fun `scheduled at the start of the app, a retry waits for the delay and then finishes an older window`() {
+        failingLog()
+        run()
+        retryScope.testScheduler.advanceTimeBy(BootUnlockGap.RETRY_DELAY_MS + 1)
+        awaitRetries()
+        // The process died before the in-process retry; the new process schedules its own.
+        val before = UnlockCountPending.readAll(app)
+        assertTrue(before.isEmpty() || before.single().attempt >= 2)
+        UnlockCountPending.keep(app, UnlockCountPending.Window(boot, now, attempt = 1))
+        logOf(call)
+        BootUnlockGap.scheduleRetry(app, hooks())
+        assertTrue(posted().isEmpty())
+        retryScope.testScheduler.advanceTimeBy(BootUnlockGap.RETRY_DELAY_MS + 1)
+        awaitRetries()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+    }
+
+    @Test fun `a fresh count goes first and never waits behind, or overwrites, the retry of an older window`() {
+        val olderBoot = boot - 100_000_000L
+        UnlockCountPending.keep(app, UnlockCountPending.Window(olderBoot, olderBoot + 120_000L, attempt = 1))
+        val afters = mutableListOf<String>()
+        logOf { args ->
+            afters += args!![0]
+            android.database.MatrixCursor(arrayOf("date", "duration", "type", "name", "_id", "number", "presentation"))
+        }
+        run()
+        assertEquals("only the fresh window was read", listOf((boot + BootUnlockGap.EDGE_MARGIN_MS - 1).toString()), afters)
+        assertEquals("the older window is still waiting, untouched", listOf(olderBoot), UnlockCountPending.readAll(app).map { it.bootWallMs })
+        retry()
+        assertEquals("then the older one is read", (olderBoot + BootUnlockGap.EDGE_MARGIN_MS - 1).toString(), afters.last())
+        assertEquals(2, afters.size)
+        assertTrue(UnlockCountPending.readAll(app).isEmpty())
+    }
+
+    @Test fun `a window pushed out by newer ones is said, never dropped unsaid`() {
+        repeat(UnlockCountPending.MAX_KEPT + 1) { i ->
+            val b = boot - (i + 1) * 1_000_000L
+            UnlockCountPending.keep(app, UnlockCountPending.Window(b, b + 120_000L, attempt = 1))
+        }
+        assertEquals(UnlockCountPending.MAX_KEPT, UnlockCountPending.readAll(app).size)
     }
 }

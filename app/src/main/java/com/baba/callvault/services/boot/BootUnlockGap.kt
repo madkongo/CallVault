@@ -23,6 +23,10 @@ import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
+import com.baba.callvault.ProcessScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -78,7 +82,17 @@ object BootUnlockGap {
 
     /** How the judge of a try is built (a test hands in one that fails). */
     internal fun interface JudgeFactory { operator fun invoke(context: Context, prefs: AppPreferences): BootUnlockJudge }
-    private val DEFAULT_JUDGE = JudgeFactory { c, p -> BootUnlockJudge(c, p) }
+
+    /** Wait before a count that could not be finished is tried again in the running process: after the boot storm, never inside the boot hold. */
+    const val RETRY_DELAY_MS = 2 * 60 * 1_000L
+
+    /** What a try leans on that a test replaces: the judge, the scope and delay of the in-process retry, and the wall clock it reads. */
+    internal class Hooks(
+        val judgeFor: JudgeFactory = JudgeFactory { c, p -> BootUnlockJudge(c, p) },
+        val retryScope: CoroutineScope = ProcessScope.scope,
+        val retryDelayMs: Long = RETRY_DELAY_MS,
+        val wallClock: () -> Long = System::currentTimeMillis,
+    )
 
     /** Tries of one window: the count itself, then one more at the next start of the app. */
     private const val MAX_ATTEMPTS = 2
@@ -96,41 +110,54 @@ object BootUnlockGap {
     }
 
     /**
-     * Off the main thread (a call-log query, contact lookups and preference reads). Never throws; every outcome is one always-on line. A window
-     * left over from an earlier boot that never finished is finished first, so a newer count never overwrites it unsaid.
+     * Off the main thread (a call-log query, contact lookups and preference reads). Never throws; every outcome is one always-on line. The fresh
+     * count goes first and alone: an older window that never finished is kept beside it (see [UnlockCountPending]) and retried by [retryPending]
+     * after the delay, so a retry can never eat the boot hold.
      */
     internal suspend fun run(
         context: Context,
         nowWallMs: Long = System.currentTimeMillis(),
         nowElapsedMs: Long = SystemClock.elapsedRealtime(),
-        judgeFor: JudgeFactory = DEFAULT_JUDGE,
+        hooks: Hooks = Hooks(),
     ) {
         val app = context.applicationContext
         gate.withLock {
-            retryLocked(app, nowWallMs, judgeFor)
-            runCatchingSuspend { runChecked(app, nowWallMs, nowElapsedMs, judgeFor) }
+            runCatchingSuspend { runChecked(app, nowWallMs, nowElapsedMs, hooks) }
                 .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
         }
     }
 
     /**
-     * Tries a count that could not be finished once more, over the window it first saw, with today's settings (N2-019 r2 MEDIUM-1). Called at the
-     * start of the app's main process. Nothing pending: nothing is read and nothing is said. A second failure is final and said with its reason;
-     * a window older than [RETRY_MAX_AGE_MS], or one that a process death left mid-retry, is dropped, said. Never throws.
+     * Tries every count that could not be finished once more, oldest first, over the window it first saw, with today's settings (N2-019 r2
+     * MEDIUM-1). Nothing pending: nothing is read and nothing is said. A second failure is final and said with its reason; a window older than
+     * [RETRY_MAX_AGE_MS], or one that a process death left mid-retry, is dropped, said. Never throws.
      */
-    internal suspend fun retryPending(context: Context, nowWallMs: Long = System.currentTimeMillis(), judgeFor: JudgeFactory = DEFAULT_JUDGE) {
+    internal suspend fun retryPending(context: Context, nowWallMs: Long = System.currentTimeMillis(), hooks: Hooks = Hooks()) {
         val app = context.applicationContext
-        gate.withLock { retryLocked(app, nowWallMs, judgeFor) }
+        gate.withLock { UnlockCountPending.readAll(app).forEach { retryLocked(app, it, nowWallMs, hooks) } }
     }
 
-    private suspend fun retryLocked(app: Context, nowWallMs: Long, judgeFor: JudgeFactory) {
-        val pending = UnlockCountPending.read(app) ?: return
+    /**
+     * Schedules [retryPending] after [Hooks.retryDelayMs] on the process scope (a coroutine, no thread of its own). Called at every start of the
+     * app's main process, and again when a try ends without a conclusion, so a count that failed is tried again while the process lives on (the
+     * keep-alive holds it for days) and not only at its next start (N2-019 r3 MEDIUM-A). The delay keeps a retry behind the fresh count of a boot.
+     */
+    internal fun scheduleRetry(context: Context, hooks: Hooks = Hooks()) {
+        val app = context.applicationContext
+        hooks.retryScope.launch {
+            delay(hooks.retryDelayMs)
+            runCatchingSuspend { retryPending(app, hooks.wallClock(), hooks) }
+                .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
+        }
+    }
+
+    private suspend fun retryLocked(app: Context, pending: UnlockCountPending.Window, nowWallMs: Long, hooks: Hooks) {
         if (pending.attempt >= MAX_ATTEMPTS) {
-            UnlockCountPending.clear(app)
+            UnlockCountPending.clear(app, pending)
             return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_ABANDONED)))
         }
         if (nowWallMs - pending.unlockWallMs > RETRY_MAX_AGE_MS) {
-            UnlockCountPending.clear(app)
+            UnlockCountPending.clear(app, pending)
             return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_EXPIRED)))
         }
         // The try is written down first: a process that dies inside it leaves "tried twice", never a window that is retried for ever.
@@ -141,10 +168,10 @@ object BootUnlockGap {
             val expects = ExpectState.fromPreferences(prefs)
             val skip = gateSkip(app, prefs, expects, lockedAndBootWall = null)
             if (skip != null) {
-                UnlockCountPending.clear(app)
+                UnlockCountPending.clear(app, tried)
                 say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(skip)))
             } else {
-                count(app, prefs, expects, tried, judgeFor)
+                count(app, prefs, expects, tried, hooks)
             }
         }.onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
     }
@@ -160,7 +187,7 @@ object BootUnlockGap {
         else -> null
     }
 
-    private suspend fun runChecked(app: Context, nowWallMs: Long, nowElapsedMs: Long, judgeFor: JudgeFactory) {
+    private suspend fun runChecked(app: Context, nowWallMs: Long, nowElapsedMs: Long, hooks: Hooks) {
         val prefs = AppPreferences(app)
         val bootWall = nowWallMs - nowElapsedMs
         val lockedWall = LockedBootMirror.lockedBootWall(app)
@@ -171,7 +198,7 @@ object BootUnlockGap {
         if (skip != null) return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(skip)))
         // Nothing is claimed about a window too short to hold a call outside both margins.
         if (nowWallMs - EDGE_MARGIN_MS <= bootWall + EDGE_MARGIN_MS) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
-        count(app, prefs, expects, UnlockCountPending.Window(bootWall, nowWallMs, attempt = 1), judgeFor)
+        count(app, prefs, expects, UnlockCountPending.Window(bootWall, nowWallMs, attempt = 1), hooks)
     }
 
     /**
@@ -179,25 +206,30 @@ object BootUnlockGap {
      * none found, or a skip that no later try could change): whatever else happens (a failed read, a notice nobody could see, a call that could not
      * be judged, a hung provider, a dead process) leaves it for the next start. The second try that still cannot finish is final, said with why.
      */
-    private suspend fun count(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window, judgeFor: JudgeFactory) {
+    private suspend fun count(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window, hooks: Hooks) {
         keepOrSay(app, window)
-        when (val outcome = countOnce(app, prefs, expects, window, judgeFor)) {
-            Outcome.Settled -> UnlockCountPending.clear(app)
+        when (val outcome = countOnce(app, prefs, expects, window, hooks)) {
+            Outcome.Settled -> UnlockCountPending.clear(app, window)
             is Outcome.Unsettled -> if (window.attempt >= MAX_ATTEMPTS) {
-                UnlockCountPending.clear(app)
+                UnlockCountPending.clear(app, window)
                 say(app, SafeLine.of(WdLines.BG_RETRY_FINAL, Arg.code(outcome.why)))
             } else {
                 keepOrSay(app, window.copy(toldEnds = outcome.toldEnds))
                 say(app, SafeLine.of(WdLines.BG_RETRY_QUEUED, Arg.code(outcome.why)))
+                // Not only at the next start of the app: the process that just failed may live for days.
+                scheduleRetry(app, hooks)
             }
         }
     }
 
     private fun keepOrSay(app: Context, window: UnlockCountPending.Window) {
-        if (!UnlockCountPending.keep(app, window)) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_NOT_SAVED)))
+        val kept = UnlockCountPending.keep(app, window)
+        if (!kept.saved) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_NOT_SAVED)))
+        // A window pushed out by a newer one is dropped, and that is said (never unsaid).
+        repeat(kept.evicted) { say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_EXPIRED))) }
     }
 
-    private suspend fun countOnce(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window, judgeFor: JudgeFactory): Outcome {
+    private suspend fun countOnce(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window, hooks: Hooks): Outcome {
         val bootWall = window.bootWallMs
         val unlockWall = window.unlockWallMs
         val toldBefore = window.toldEnds
@@ -214,7 +246,7 @@ object BootUnlockGap {
         val candidates = missed(rows.entries, SetupHealthStore(app).read().observedCallEnds + toldBefore, bootWall, unlockWall, expects)
         // The user's own rules, by the same functions the live path asks: a call a rule skips is not "not recorded", a call a rule cannot be
         // checked for is not claimed either way (N2-019 r2 HIGH-1).
-        val judge = judgeFor(app, prefs)
+        val judge = hooks.judgeFor(app, prefs)
         val judged = candidates.map { it to judge.judge(it) }
         val calls = judged.filter { it.second is CallVerdict.Counted }.map { it.first }
         val skipped = judged.filter { it.second is CallVerdict.SkippedByRule }.map { it.first }
