@@ -37,8 +37,20 @@ internal object SideloadHandover {
 
     private val arrivedByHandover = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /** The provider armed a recorder that arrived with a HANDOVER nonce: the next fresh-binder step tells `HO_LATE_START` once for it. */
-    fun noteArrivedByHandover() { arrivedByHandover.set(true) }
+    /**
+     * Runs [arm] with the arrival flag set for a recorder that came with a HANDOVER nonce (r2 Kotlin H1). `arm` ends in `onDaemonReady`, which reads the flag
+     * synchronously: set after the arm it was read too early (no `HO_LATE_START` at the real arrival) and then fired at the NEXT unrelated binder. It is
+     * cleared again whatever `arm` does, so it can never outlive the arrival.
+     */
+    fun <T> armingByHandover(isHandover: Boolean, arm: () -> T): T {
+        if (!isHandover) return arm()
+        arrivedByHandover.set(true)
+        try {
+            return arm()
+        } finally {
+            arrivedByHandover.set(false)
+        }
+    }
 
     /** True once per arrival by hand-over. */
     fun takeArrivedByHandover(): Boolean = arrivedByHandover.getAndSet(false)
@@ -65,7 +77,7 @@ internal object SideloadHandover {
  * hand-over wins; on Wi-Fi a hand-over that has not armed in time loses to the launcher, which withdraws it at SHELL_READY.
  */
 internal object HandoverWait {
-    enum class Result { CONNECTED, STOPPED, NONE }
+    enum class Result { CONNECTED, STOPPED, NONE, BUDGET }
 
     /** 1 s ask + 10 s arrival wait, the runner's own budget. */
     const val BUDGET_MS = SideloadHandoverRunner.ASK_BOUND_MS + SideloadHandoverRunner.ARRIVE_WAIT_MS

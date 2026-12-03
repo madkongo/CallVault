@@ -250,7 +250,7 @@ class RecorderBinderProvider : ContentProvider() {
                     throw SuccessorArrival.OldRecorderAlive()
                 }
             },
-            arm = { RecorderConnection.onBinderReceived(service, callingPid.takeIf { it > 0 }) },
+            arm = { SideloadHandover.armingByHandover(isHandover) { RecorderConnection.onBinderReceived(service, callingPid.takeIf { it > 0 }) } },
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
                 SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
@@ -262,7 +262,6 @@ class RecorderBinderProvider : ContentProvider() {
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)
-            if (isHandover) SideloadHandover.noteArrivedByHandover()
             val arrived: SafeLine = SafeLine.of(SwitchLines.SW_MH_ARRIVED)
             context?.let { ctx -> com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, arrived) }
         }
