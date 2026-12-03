@@ -48,4 +48,23 @@ class HandoverToldStatusTest {
         assertEquals(HomeStatus.NEEDS_WIFI, HomeViewModel.pickConfiguredStatus(recorderDown = { HomeStatus.NEEDS_WIFI }, battery = { null }, recoveryStuck = { false }))
         assertEquals(HomeStatus.READY, HomeViewModel.pickConfiguredStatus(recorderDown = { null }, battery = { null }, recoveryStuck = { false }))
     }
+
+    // ---- r2 general M4: the hand-over card names the update as the cause only when Wi-Fi is the blocker ----
+    private fun status(down: HomeStatus?, told: Boolean) = HomeViewModel.pickConfiguredStatus(
+        recorderDown = { down }, battery = { null }, recoveryStuck = { false }, handoverTold = { if (told) HomeStatus.HANDOVER_NEEDS_WIFI else null },
+    )
+
+    @Test fun `told but the recorder is not down (a Wi-Fi user right after the update) shows no hand-over card`() {
+        assertEquals(HomeStatus.READY, status(down = null, told = true))
+    }
+
+    @Test fun `told while a named cause is down shows that cause, never the Wi-Fi card above it`() {
+        assertEquals(HomeStatus.WD_OFF_BY_USER, status(down = HomeStatus.WD_OFF_BY_USER, told = true))
+        assertEquals(HomeStatus.PAIRING_LOST, status(down = HomeStatus.PAIRING_LOST, told = true))
+    }
+
+    @Test fun `told while Wi-Fi is the blocker shows the hand-over card, untold keeps the generic one`() {
+        assertEquals(HomeStatus.HANDOVER_NEEDS_WIFI, status(down = HomeStatus.NEEDS_WIFI, told = true))
+        assertEquals(HomeStatus.NEEDS_WIFI, status(down = HomeStatus.NEEDS_WIFI, told = false))
+    }
 }

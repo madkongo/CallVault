@@ -1807,8 +1807,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             phoneOff: () -> HomeStatus? = { null },
             handoverTold: () -> HomeStatus? = { null },
         ): HomeStatus =
-            // The hand-over's own notice names the cause, so it outranks the generic recorder-down reading (G04-D2 §2.12).
-            handoverTold() ?: recorderDown() ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
+            // The hand-over's own notice names the update as the cause only when Wi-Fi IS the blocker (r2 M4): never on a Wi-Fi phone right after the
+            // update, and never above a named cause (Wireless debugging off by the user, pairing lost, ...), whose own card says what to do.
+            (recorderDown().let { down -> if (down == HomeStatus.NEEDS_WIFI && handoverTold() != null) HomeStatus.HANDOVER_NEEDS_WIFI else down }) ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
 
         /**
          * The card for a live recording (UI-1), or null when none is running and the normal checks decide. Only while the
