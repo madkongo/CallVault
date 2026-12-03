@@ -142,6 +142,42 @@ class RecorderBackendDiagnosisWiringTest {
     }
 
     @Test
+    fun `a call that joined a non-call run that got no binder stops the self-check, which stays due`() {
+        val inLaunch = CountDownLatch(1)
+        val letLaunchEnd = CountDownLatch(1)
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
+            secondArg<LaunchContext>().launchedThisRun = true
+            inLaunch.countDown()
+            letLaunchEnd.await(10, TimeUnit.SECONDS)
+            false
+        }
+        val leader = pool.submit<Boolean> { RecorderBackend.ensureRunning(app) }
+        assertTrue(inLaunch.await(10, TimeUnit.SECONDS))
+        val joiner = pool.submit<Boolean> { BringUpDeadline.withStop({ false }) { RecorderBackend.ensureRunning(app) } }
+        Thread.sleep(300) // the call has joined the run in flight
+        letLaunchEnd.countDown()
+        joiner.get(10, TimeUnit.SECONDS)
+        leader.get(10, TimeUnit.SECONDS)
+        assertEquals("the check was not tried while a call joined the run: " + timeline(), 0, triedLines())
+        assertEquals("and the skip is told", 1, skippedForCallLines())
+        assertTrue("and it was not used up", LaunchSelfCheck.isDue(app.applicationInfo.sourceDir))
+        launcher(launched = true)
+        asNonCall()
+        assertEquals("the next non-call failure is checked", 1, triedLines())
+    }
+
+    @Test
+    fun `a call that is active stops the self-check, which stays due`() {
+        mockkObject(com.baba.callvault.services.recording.CallActivity)
+        every { com.baba.callvault.services.recording.CallActivity.isActive(any<android.content.Context>()) } returns true
+        launcher(launched = true)
+        asNonCall()
+        assertEquals(timeline(), 0, triedLines())
+        assertEquals(timeline(), 1, skippedForCallLines())
+        assertTrue(LaunchSelfCheck.isDue(app.applicationInfo.sourceDir))
+    }
+
+    @Test
     fun `a run the user moved to another mode meanwhile is not self-checked or read`() {
         every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
             secondArg<LaunchContext>().launchedThisRun = true

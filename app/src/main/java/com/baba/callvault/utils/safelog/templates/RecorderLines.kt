@@ -101,6 +101,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     SC_NOT_RUN("launch self-check: not run ({})"),
     SC_WHY_NO_CONNECTION("no live ADB connection to run it on"),
     SC_WHY_UNKNOWN("the check could not run or was cut short"),
+    SC_WHY_CALL("a call is up or starting; the check is left for later"),
     ;
     override val area get() = "RECORDER"
 }

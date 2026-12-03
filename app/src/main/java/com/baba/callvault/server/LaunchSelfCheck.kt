@@ -122,7 +122,7 @@ internal object LaunchSelfCheck {
     fun noteVerdict(apk: String) { verdictGiven.add(apk) }
 
     /** Test hook and [com.baba.callvault.testing.SharedStateReset]. */
-    internal fun forgetForTest() { verdictGiven.clear(); attempts.clear() }
+    internal fun forgetForTest() { verdictGiven.clear(); attempts.clear(); callSkipSaid = false }
 
     /** The line this verdict is told as. */
     fun line(v: Verdict): SafeLine = when {
@@ -131,11 +131,26 @@ internal object LaunchSelfCheck {
         else -> SafeLine.of(RecorderLines.SC_FAILED, Arg.code(v.result), Arg.list(v.shape.map { Arg.code(it) }, ListSep.SPACE))
     }
 
+    @Volatile private var callSkipSaid = false
+
     /**
      * Runs the check over the embedded shell, bounded, and says the verdict through [tell]. Call it with NO lock held. A connection that is not
      * live is not opened for this: told as not run. Returns the verdict, or null when it did not run; only a verdict ends the path ([noteVerdict]).
+     *
+     * [mayRun] answers "may this check go on right now?", false while a call is up or a call took part in the launch (G06-D r2 M1). It is asked
+     * BEFORE anything is opened (a skip uses no attempt and holds no ADB connection), while the output is read, and once more at the end: a check
+     * that ends silent or cut short while a call wants the recorder is not a verdict (the call's own launch can end the check's process, and a
+     * NO_OUTPUT or TIMED_OUT told then would say the build does not start). A conclusive answer (the OK marker, a missing class) stands. The
+     * check holds the ADB connection only while its shell opens (bounded by [READ_CAP_MS]); it never takes the heavy ADB lock.
      */
-    fun run(context: Context, apk: String, tell: (SafeLine) -> Unit): Verdict? {
+    fun run(context: Context, apk: String, mayRun: () -> Boolean = { true }, tell: (SafeLine) -> Unit): Verdict? {
+        if (!mayRun()) {
+            if (!callSkipSaid) {
+                callSkipSaid = true
+                tell(SafeLine.of(RecorderLines.SC_NOT_RUN, Arg.line(SafeLine.of(RecorderLines.SC_WHY_CALL))))
+            }
+            return null
+        }
         if (!beginAttempt(apk)) return null
         if (!AdbShell.hasLiveConnection(context)) {
             tell(SafeLine.of(RecorderLines.SC_NOT_RUN, Arg.line(SafeLine.of(RecorderLines.SC_WHY_NO_CONNECTION))))
@@ -145,7 +160,7 @@ internal object LaunchSelfCheck {
         val result = BoundedCall.runWithResource(
             BoundedName.SELF_CHECK, READ_CAP_MS, log = { SetupLog.w(SetupTag.RECORDER_LAUNCHER, it) },
             open = { AdbShell.openShell(context, command(apk)) },
-        ) { shell -> ShellOutputRead.readInto(shell.openInputStream(), sink) { it.contains(OK_MARKER) }; true }
+        ) { shell -> ShellOutputRead.readInto(shell.openInputStream(), sink) { it.contains(OK_MARKER) || !mayRun() }; true }
         val verdict = when (result) {
             is BoundedResult.Done, BoundedResult.NoValue -> classify(sink.toString(), timedOut = false)
             BoundedResult.TimedOut -> classify(sink.toString(), timedOut = true)
@@ -154,6 +169,11 @@ internal object LaunchSelfCheck {
                 tell(SafeLine.of(RecorderLines.SC_NOT_RUN, Arg.line(SafeLine.of(RecorderLines.SC_WHY_UNKNOWN))))
                 return null
             }
+        }
+        val silent = verdict.result == Result.NO_OUTPUT || verdict.result == Result.TIMED_OUT
+        if (silent && !mayRun()) {
+            tell(SafeLine.of(RecorderLines.SC_NOT_RUN, Arg.line(SafeLine.of(RecorderLines.SC_WHY_CALL))))
+            return null
         }
         noteVerdict(apk)
         tell(line(verdict))

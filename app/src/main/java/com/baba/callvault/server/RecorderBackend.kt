@@ -153,6 +153,9 @@ object RecorderBackend {
     /** R2-M1: non-call callers waiting for the standalone run in flight (the keep-alive, Settings, boot). */
     private val nonCallJoiners = java.util.concurrent.atomic.AtomicInteger(0)
 
+    /** G06-D r2 M1: how many CALL bring-ups ever joined a standalone run; a run that saw this grow had a call take part in it. */
+    private val callJoins = java.util.concurrent.atomic.AtomicInteger(0)
+
     /**
      * R2-M1: the stop the run's leader works under. The leading call's STOP ends the run only when no non-call caller waits for
      * it; otherwise the call detaches (one line) and the run goes on, so the keep-alive never reads a call's STOP as a failure.
@@ -305,12 +308,15 @@ object RecorderBackend {
     /** One shared standalone run (SingleFlight): this caller leads it or joins it. Its whole result, the run's own context included. */
     private fun sharedStandaloneRun(context: Context, caller: BringUpCaller, timeoutMs: Long, isCall: Boolean): LaunchResult {
         val callStop = BringUpDeadline.current()
+        // Sampled BEFORE the run is entered: any call that joins a run this thread then leads joins after this read (G06-D r2 M1).
+        val callJoinsAtStart = callJoins.get()
         val joinedAt = LaunchProgress.clock()
         var countedAsWaiting = false
         var ledThisRun = false
         try {
             val result = adbBringUp.run(
                 onJoin = {
+                    if (isCall) callJoins.incrementAndGet()
                     if (!isCall) {
                         nonCallJoiners.incrementAndGet()
                         countedAsWaiting = true
@@ -339,7 +345,8 @@ object RecorderBackend {
             }
             // G06-D (#277): the diagnosis of a run that sent no binder happens HERE, after the single-flight slot was freed and the result
             // published: a call that joined this run has its answer already and never waits for a self-check or a ring read. Only the leader.
-            if (ledThisRun) selfCheckAfterNoBinder(context, result)
+            // A call that joined this run, or that is up now, keeps the self-check away (G06-D r2 M1): asked again at the moment it would start.
+            if (ledThisRun) selfCheckAfterNoBinder(context, result) { callJoins.get() != callJoinsAtStart || adbBringUp.isRunning || callActive(context) }
             return result
         } finally {
             if (countedAsWaiting) nonCallJoiners.decrementAndGet()
@@ -351,7 +358,7 @@ object RecorderBackend {
      * bring-up (it is a diagnosis, not a start), never while the launcher holds the heavy ADB lock (it has returned), never when the call's STOP
      * ended the run. A recorder that did come up has its earlier start-up failure read instead, on its own thread.
      */
-    private fun selfCheckAfterNoBinder(context: Context, result: LaunchResult) {
+    private fun selfCheckAfterNoBinder(context: Context, result: LaunchResult, callWantsRecorder: () -> Boolean) {
         val launch = result.context
         // A call's bring-up is a start, not a diagnosis: no ring read (up to 1 s) and no self-check (up to 3 s) on it.
         if (launch.isCall) return
@@ -359,15 +366,19 @@ object RecorderBackend {
         val stillStandalone = runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
         if (!stillStandalone) return
         if (result.connected) {
-            RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) }
+                    RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) }
             return
         }
         if (!launch.launchedThisRun || launch.stoppedByCall || launch.sparedDaemon) return
         val apk = context.applicationInfo.sourceDir
         if (!LaunchSelfCheck.isDue(apk)) return
-        runCatching { LaunchSelfCheck.run(context, apk) { timeline(context, it) } }
+        runCatching { LaunchSelfCheck.run(context, apk, { !callWantsRecorder() }) { timeline(context, it) } }
             .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SELF_CHECK_THREW, Arg.failure(it))) }
     }
+
+    /** Any call signal (ring, handoff, VoIP included); an unreadable one counts as "a call" so the diagnosis stays away. */
+    private fun callActive(context: Context): Boolean =
+        runCatching { com.baba.callvault.services.recording.CallActivity.isActive(context) }.getOrDefault(true)
 
     /** One standalone run, led by this thread: the launch, then the clearing of leftovers. */
     private fun standaloneRun(context: Context, launch: LaunchContext, timeoutMs: Long): LaunchResult {
