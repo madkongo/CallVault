@@ -61,6 +61,16 @@ object CallSwitchLog {
     fun probeResult(result: ProbeState, why: RouteReason?, count: Int) = SafeLine.of(L.PROBE_RESULT, Arg.code(result), Arg.code(why ?: RouteReason.PROBE_NEEDED), Arg.count(count))
     fun switchDone(to: FarChoice, gapMs: Long, proof: ProofLabel, gate: GateLabel) = SafeLine.of(L.SWITCH_DONE, Arg.code(to), n(gapMs), Arg.code(proof), Arg.code(gate))
     fun nearDecision(basis: NearBasis, why: NearWhy) = SafeLine.of(L.NEAR_DECISION, Arg.code(basis), Arg.code(why))
+
+    /** The near decision as the app sees it, for the knowledge it passes to the decision. States with no closed code (a test still to run, a lost near side, nothing known) say nothing here. */
+    fun nearLineOf(k: NearKnowledge): SafeLine? = when (k) {
+        NearKnowledge.MAP_LEARNED -> nearDecision(NearBasis.MAP, NearWhy.LEARNED_MAP)
+        NearKnowledge.INFERRED_NEAR -> nearDecision(NearBasis.INFERRED, NearWhy.CORRELATED)
+        NearKnowledge.RUNS_UNSUPPORTED -> nearDecision(NearBasis.INFERRED, NearWhy.RUNS_UNSUPPORTED)
+        NearKnowledge.UNSURE -> nearDecision(NearBasis.INFERRED, NearWhy.UNSURE)
+        NearKnowledge.MIXED_OR_MONO -> nearDecision(NearBasis.INFERRED, NearWhy.MIXED_OR_MONO)
+        NearKnowledge.NEAR_TEST_NEEDED, NearKnowledge.NEAR_LOST, NearKnowledge.UNKNOWN -> null
+    }
     fun micPath(path: MicPath, why: RouteReason?) = SafeLine.of(L.MIC_PATH, Arg.code(path), Arg.code(why ?: RouteReason.NO_SIDE_NO_MIC))
     fun sinkPrivacy(why: SinkPrivacyGuard.CloseReason, zeroedMs: Long) = SafeLine.of(L.SINK_PRIVACY, Arg.code(why), n(zeroedMs))
 
