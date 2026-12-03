@@ -49,6 +49,12 @@ internal interface TakeoverDeps {
     /** Releases the delivered handoff record (an atomic take-once; idempotent). */
     fun releaseHeld()
 
+    /**
+     * The takeover's own release, before the proof only: releases like [releaseHeld] and ALSO finishes collecting the recorder's proxy on this
+     * thread, so the proof does not race it. Never used by [CaptureTakeover.stop] or destroy, which must not wait for a collection.
+     */
+    fun releaseHeldForProof()
+
     /** Waits until the old input is gone from audio policy and AudioFlinger, or says why not. Stops at once on [shouldStop]. */
     fun prove(sessions: Set<Int>, shouldStop: () -> Boolean): ProofResult
 
@@ -159,7 +165,7 @@ internal class CaptureTakeover(
             fun stale() = !state.handoffOpen.get() || state.handoffGen.get() != myGen
             if (stale()) return refuse(TakeoverCode.REFUSED_STOPPED)
 
-            deps.releaseHeld()
+            deps.releaseHeldForProof()
             if (stale()) return refuse(TakeoverCode.REFUSED_STOPPED)
 
             when (val proof = deps.prove(state.sessionsSnapshot(), ::stale)) {

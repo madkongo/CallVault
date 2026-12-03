@@ -243,14 +243,17 @@ object HandoffSource {
         heldBinder = null
         if (weak != null && collectNow) {
             // A takeover proves the input gone right after this returns (G02-D2 fix): the collection is finished first, on this thread.
-            logHostCollection(ProxyCollector.collect(weak))
+            logHostCollection(collector(weak))
         } else if (weak != null) {
             Thread {
-                val freed = ProxyCollector.collect(weak)
+                val freed = collector(weak)
                 logHostCollection(freed)
             }.apply { isDaemon = true; name = "cv-handoff-host-release" }.start()
         }
     }
+
+    /** Test seam: how the host proxy is collected. */
+    @Volatile internal var collector: (java.lang.ref.WeakReference<*>) -> Boolean = { ProxyCollector.collect(it) }
 
     private fun logHostCollection(freed: Boolean) {
         if (freed) AppLogger.i(T, "releaseHeld: host proxy freed")

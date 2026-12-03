@@ -1095,7 +1095,7 @@ object HandoffReceiver {
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
                 // not also throw away the reference that keeps the app's claim on the old one.
-                val oldHeld = held
+                var oldHeld = held
                 val oldCblk = cblk
                 synchronized(stateLock) { held = next.binder; cblk = next.cblk }
                 // STOP the invalidated track before dropping it, for the reason spelled out in
@@ -1123,6 +1123,7 @@ object HandoffReceiver {
                 // The old BinderProxy still holds the native ref until it is collected — same reason
                 // [forceReleaseCaptureInput] exists at end of call.
                 if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
+                oldHeld = null // this loop's frame lives for the whole call: it must not keep the old proxy reachable (G02-D2 fix review L)
                 cblkFdNum = next.cblk.fd
                 geometry = next.geometry
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
@@ -1315,7 +1316,7 @@ object HandoffReceiver {
     /** Collects the app's proxy to the old track on THIS thread and logs the real outcome; the proof at the recorder then decides (never skipped on a failure). */
     private fun collectLeftoverNow(proxy: java.lang.ref.WeakReference<IBinder>?) {
         if (proxy == null) return
-        if (ProxyCollector.collect(proxy)) AppLogger.i(T, "handoff capture input released (IAudioRecord proxy collected)")
+        if (ProxyCollector.collect(proxy)) AppLogger.i(T, "handoff proxy collected (whether the input is released is for the recorder's proof to say)")
         else AppLogger.w(T, "handoff capture input NOT released: the IAudioRecord proxy is still reachable after gc")
     }
 
