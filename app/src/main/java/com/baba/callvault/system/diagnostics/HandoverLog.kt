@@ -18,7 +18,7 @@ import com.baba.callvault.utils.safelog.templates.SwitchLines
 /** The closed, typed always-on lines of the sideload hand-over (W5 G04-D2 §2.13): codes only, no path, no nonce, no name. */
 internal object HandoverLog {
 
-    enum class AnswerKind { NO_ANSWER, UNSUPPORTED, REFUSED, STARTED }
+    enum class AnswerKind { NO_ANSWER, UNSUPPORTED, REFUSED, STARTED, START_UNCONFIRMED }
 
     fun lineOf(e: SideloadHandoverRunner.Event): SafeLine = when (e) {
         is SideloadHandoverRunner.Event.Skip -> SafeLine.of(SwitchLines.HO_SKIP, Arg.code(e.code))
@@ -27,6 +27,7 @@ internal object HandoverLog {
             SideloadHandoverRunner.Answer.NoAnswer -> SafeLine.of(SwitchLines.HO_ANSWER, Arg.code(AnswerKind.NO_ANSWER))
             SideloadHandoverRunner.Answer.Unsupported -> SafeLine.of(SwitchLines.HO_ANSWER, Arg.code(AnswerKind.UNSUPPORTED))
             SideloadHandoverRunner.Answer.Started -> SafeLine.of(SwitchLines.HO_ANSWER, Arg.code(AnswerKind.STARTED))
+            SideloadHandoverRunner.Answer.StartUnconfirmed -> SafeLine.of(SwitchLines.HO_ANSWER, Arg.code(AnswerKind.START_UNCONFIRMED))
             is SideloadHandoverRunner.Answer.Refused ->
                 a.code?.let { SafeLine.of(SwitchLines.HO_REFUSED_CODE, Arg.code(it)) } ?: SafeLine.of(SwitchLines.HO_ANSWER, Arg.code(AnswerKind.REFUSED))
         }

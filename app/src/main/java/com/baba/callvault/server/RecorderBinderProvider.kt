@@ -258,6 +258,8 @@ class RecorderBinderProvider : ContentProvider() {
                 SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
                 val refused: SafeLine = SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))
                 context?.let { ctx -> com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, refused) }
+                // A refusal AFTER the nonce was consumed is told to the hand-over's runner, which must not count it as a failed try.
+                if (isHandover && why != SuccessorArrival.RefuseWhy.NONCE_NOT_ASKED_FOR) SideloadHandover.noteArrivalRefused(arrivalNonce, why)
                 runCatching { service.destroy() }
             },
         )

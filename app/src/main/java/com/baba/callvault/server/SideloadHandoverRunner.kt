@@ -24,10 +24,12 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         data object Unsupported : Answer
         data class Refused(val code: HandoverRefusal.Code?) : Answer
         data object Started : Answer
+        /** The ask timed out after the daemon may have started the child: arrival is awaited, never counted at once. */
+        data object StartUnconfirmed : Answer
     }
 
     /** How the run ended, for the always-on `HO_*` line. */
-    enum class Outcome { SKIPPED, ARRIVED, UNSUPPORTED, REFUSED, NO_ANSWER, TIMED_OUT, WITHDRAWN_BY_LAUNCHER, WITHDRAWN_BY_CALL, CONSUMED_THEN_ARRIVED, CONSUMED_NOT_ARRIVED }
+    enum class Outcome { SKIPPED, ARRIVED, UNSUPPORTED, REFUSED, NO_ANSWER, TIMED_OUT, WITHDRAWN_BY_LAUNCHER, WITHDRAWN_BY_CALL, CONSUMED_THEN_ARRIVED, CONSUMED_NOT_ARRIVED, REFUSED_AT_ARRIVAL }
 
     interface Deps {
         fun snapshot(): Snapshot
@@ -47,6 +49,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         fun nowElapsed(): Long
         /** The stale daemon's `handover_child` dump (bounded), or null when it did not answer. Read only for a daemon this app asked. */
         fun staleChild(): String? = null
+        /** Why the provider refused THIS nonce at arrival, once it consumed it (null when it did not refuse). */
+        fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = null
         fun writeMark(stage: Stage)
         fun log(event: Event)
     }
@@ -80,7 +84,10 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
 
     private val handshake = RespawnHandshake.shared
     @Volatile private var current: RespawnHandshake.Token? = null
+    /** One-way latch for the run: set by [withdraw], never reset until the NEXT run's nonce is about to be made (r2 M5). */
     @Volatile private var withdrawn = false
+    /** The withdraw really cancelled a pending nonce (false: it came too late, the arrival had consumed it). Set BEFORE [withdrawn]. */
+    @Volatile private var withdrawEffective = false
     /** Who withdrew (the launcher or a call's bring-up), for the closed outcome word. */
     @Volatile private var withdrawnBy = Outcome.WITHDRAWN_BY_LAUNCHER
     @Volatile private var inFlightFlag = false
@@ -94,14 +101,17 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     fun inFlight(): Boolean = inFlightFlag
 
     /**
-     * Withdraws a hand-over that has not been consumed yet (two volatile writes): the launcher calls it once it HOLDS a live ADB shell, right
-     * before its kill; a call's bring-up calls it when the call is ANSWERED. A system act: never counted as a failure. True when a pending
+     * Withdraws a hand-over that has not been consumed yet: the launcher calls it once it HOLDS a live ADB shell, right before its kill; a call's
+     * bring-up calls it when the call is ANSWERED. A system act: never counted as a failure. The pending nonce is invalidated FIRST, then the
+     * run's latch is set, so a run that has not yet made its nonce sees the latch and a run that has made it finds it gone. True when a pending
      * nonce was cancelled.
      */
     fun withdraw(by: Outcome = Outcome.WITHDRAWN_BY_LAUNCHER): Boolean {
         withdrawnBy = by
+        val cancelled = handshake.cancel(RespawnHandshake.Kind.HANDOVER)
+        if (cancelled) withdrawEffective = true
         withdrawn = true
-        return handshake.cancel(RespawnHandshake.Kind.HANDOVER)
+        return cancelled
     }
 
     /** One pass. Returns [Outcome.SKIPPED] when the policy said no. */
@@ -113,15 +123,24 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         if (decision != Decision.RUN) { noteSkip(decision); return Outcome.SKIPPED }
         if (unsupportedPid == snap.stalePid) { noteSkip(Decision.NOT_NEEDED); return Outcome.SKIPPED }
         lastSkip = null
-        // Re-run the whole policy right before the ask (a call can ring or answer at any moment).
-        if (decide(deps.snapshot(), tries) != Decision.RUN) { noteSkip(Decision.ANSWERED); return Outcome.SKIPPED }
 
-        val nonce = deps.newNonce()
+        // From here a withdraw can never be lost (r2 M5): the latch is reset once, before the nonce exists, the nonce and the in-flight flag come
+        // BEFORE the second policy read (so a withdraw during that read finds the nonce and cancels it), and nothing resets the latch again.
         withdrawn = false
+        withdrawEffective = false
+        val nonce = deps.newNonce()
+        val token = handshake.expect(nonce, RespawnHandshake.Kind.HANDOVER)
+        current = token
         inFlightFlag = true
+        var markWritten = false
         try {
-            val token = handshake.expect(nonce, RespawnHandshake.Kind.HANDOVER)
-            current = token
+            if (withdrawn) { handshake.cancel(token); return finish(withdrawnBy) }
+            // Re-run the whole policy right before the ask (a call can ring or answer at any moment); our own in-flight flag is not a reason to skip.
+            val again = decide(deps.snapshot(), tries, inFlight = false)
+            if (withdrawn) { handshake.cancel(token); return finish(withdrawnBy) }
+            if (again != Decision.RUN) { handshake.cancel(token); noteSkip(again); return Outcome.SKIPPED }
+
+            markWritten = true
             deps.writeMark(Stage.ASKED)
             deps.log(Event.Asked)
             askedPid = snap.stalePid
@@ -135,25 +154,37 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
                     // A busy daemon is a system act (it finishes its call), never counted.
                     if (answer.code == HandoverRefusal.Code.BUSY) finish(Outcome.REFUSED) else counted(tries, Outcome.REFUSED)
                 }
-                Answer.Started -> waitForSuccessor(token, tries)
+                // The child may be running: its arrival is awaited like a started one (a slow start is not a counted failure by itself).
+                Answer.Started, Answer.StartUnconfirmed -> waitForSuccessor(token, nonce, tries)
             }
         } finally {
             current = null
             inFlightFlag = false
-            deps.writeMark(Stage.NONE)
+            if (markWritten) deps.writeMark(Stage.NONE)
         }
     }
 
-    private fun waitForSuccessor(token: RespawnHandshake.Token, tries: Tries): Outcome {
+    private fun waitForSuccessor(token: RespawnHandshake.Token, nonce: String, tries: Tries): Outcome {
         deps.writeMark(Stage.STARTED)
-        val arrived = deps.waitUntil(ARRIVE_WAIT_MS, { withdrawn }) { deps.successorArrived() }
+        val arrived = deps.waitUntil(ARRIVE_WAIT_MS, { withdrawn || deps.arrivalRefusal(nonce) != null }) { deps.successorArrived() }
         if (arrived) return finish(Outcome.ARRIVED)
-        if (withdrawn) return finish(withdrawnBy)
+        // A withdraw that really cancelled the nonce ends the run; one that came after the arrival consumed it did nothing (L3): the swap is waited for.
+        if (withdrawn && withdrawEffective) return finish(withdrawnBy)
+        deps.arrivalRefusal(nonce)?.let { return refusedAtArrival(it, tries) }
         // Not arrived: withdraw OUR ask only. If it was already consumed, the provider is mid-swap: wait for it (bounded), never kill.
         if (handshake.cancel(token)) return counted(tries, Outcome.TIMED_OUT)
-        val swapped = deps.waitUntil(SWAP_WAIT_MS, { false }) { deps.successorArrived() }
-        return if (swapped) finish(Outcome.CONSUMED_THEN_ARRIVED) else counted(tries, Outcome.CONSUMED_NOT_ARRIVED)
+        val swapped = deps.waitUntil(SWAP_WAIT_MS, { deps.arrivalRefusal(nonce) != null }) { deps.successorArrived() }
+        if (swapped) return finish(Outcome.CONSUMED_THEN_ARRIVED)
+        deps.arrivalRefusal(nonce)?.let { return refusedAtArrival(it, tries) }
+        return counted(tries, Outcome.CONSUMED_NOT_ARRIVED)
     }
+
+    /**
+     * The arrival consumed the nonce and then refused (r2 M1, design §2.4): the call was answered, a recording runs, a start is in progress. Those are
+     * system acts, never a failed try; only an old recorder that could not be ended is counted.
+     */
+    private fun refusedAtArrival(why: SuccessorArrival.RefuseWhy, tries: Tries): Outcome =
+        if (why == SuccessorArrival.RefuseWhy.OLD_NOT_ENDED) counted(tries, Outcome.REFUSED_AT_ARRIVAL) else finish(Outcome.REFUSED_AT_ARRIVAL)
 
     /** `HO_CHILD` at the next trigger after an ask: one bounded read of the stale daemon, told once per change; an unreadable read is told as such. */
     private fun noteChild(snap: Snapshot) {
@@ -164,12 +195,12 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         deps.log(Event.Child(state))
     }
 
-    private fun decide(snap: Snapshot, tries: Tries): Decision {
+    private fun decide(snap: Snapshot, tries: Tries, inFlight: Boolean = inFlightFlag): Decision {
         val phase = deps.phase()
         return SideloadHandoverPolicy.decide(
             SideloadHandoverPolicy.Inputs(
                 snap.standaloneMode, snap.recordingStopped, snap.recorderHeld, snap.handleAlive, snap.installedApk, snap.handleApk,
-                phase, inFlightFlag, snap.launcherLive, tries, deps.nowElapsed(),
+                phase, inFlight, snap.launcherLive, tries, deps.nowElapsed(),
             ),
         ) { deps.staleBusy() }
     }
@@ -198,5 +229,9 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         const val ARRIVE_WAIT_MS = 10_000L
         const val SWAP_WAIT_MS = 5_000L
         const val ASK_BOUND_MS = 1_000L
+        const val LEVEL_BOUND_MS = 1_000L
+        const val TRANSACT_BOUND_MS = 2_000L
+        const val RECHECK_MS = 1_000L
+        const val MAX_IN_FLIGHT_MS = RECHECK_MS + LEVEL_BOUND_MS + TRANSACT_BOUND_MS + ARRIVE_WAIT_MS + SWAP_WAIT_MS
     }
 }

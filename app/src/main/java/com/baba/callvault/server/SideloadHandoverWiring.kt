@@ -71,12 +71,12 @@ internal object SideloadHandoverWiring {
     fun hasHandle(): Boolean = handle != null
 
     /** [proven]: the G13 proof (an EQUAL install secret, or an absent one with a matching fallback record). Anything else is never kept (`HO_SKIP(UNPROVEN)`). */
-    fun keep(context: Context, binder: IBinder, hostApk: String?, pid: Int, startTicks: Long, proven: Boolean): Boolean {
+    fun keep(context: Context, binder: IBinder, hostApk: String?, pid: Int, startTicks: Long, proven: Boolean, onKept: (Context) -> Unit = ::post): Boolean {
         if (!proven || hostApk.isNullOrEmpty() || pid <= 0) return false
         val h = StaleHostHandle(binder, hostApk, pid, startTicks)
         runCatching { binder.linkToDeath({ if (handle?.binder === binder) handle = null }, 0) }.onFailure { return false }
         handle = h
-        post(context)
+        onKept(context)
         return true
     }
 
@@ -106,7 +106,7 @@ internal object SideloadHandoverWiring {
     }
 
     /** A fresh recorder binder is ready (`onDaemonReady`, a binder thread): the successor's stay and the late start are told. Two bounded reads, at most. */
-    fun onDaemonReady(context: Context, service: IRecorderService) {
+    fun onDaemonReady(context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null) {
         val app = context.applicationContext
         val log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(app, it) }
         reportStayed({ key ->
@@ -145,7 +145,7 @@ internal object SideloadHandoverWiring {
     fun tickShouldRun(hasHandle: Boolean, recorderHeld: Boolean): Boolean = hasHandle && !recorderHeld
 
     /** Rides the keep-alive tick on the main looper: two volatile reads and at most one `launch` onto the process scope, never I/O. */
-    fun onKeepAliveTick(context: Context) {
+    fun onKeepAliveTick(context: Context, recorderAlive: Boolean) {
         val held = RecorderConnection.service?.asBinder()?.let { runCatching { it.pingBinder() }.getOrDefault(false) } == true
         if (tickShouldRun(hasHandle(), held)) post(context)
     }
@@ -243,6 +243,7 @@ internal object SideloadHandoverWiring {
         }
 
         override fun nowElapsed() = SystemClock.elapsedRealtime()
+        override fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = SideloadHandover.arrivalRefusalFor(nonce)
         override fun staleChild(): String? {
             val b = handle?.binder ?: return null
             return SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
@@ -258,4 +259,9 @@ internal object SideloadHandoverWiring {
     }
 
     private const val POLL_MS = 100L
+}
+
+/** STUB (red). */
+internal object HandoverPoll {
+    fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean, now: () -> Long, sleep: (Long) -> Unit): Boolean = false
 }

@@ -41,6 +41,8 @@ class SideloadHandoverRunnerTest {
         var childDump: String? = "exit:1"
         var childReads = 0
         override fun staleChild(): String? { childReads++; return childDump }
+        var refusal: SuccessorArrival.RefuseWhy? = null
+        override fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = refusal
         override fun snapshot() = snap
         override fun loadTries(stalePid: Int, staleStartTicks: Long) = tries.forDaemon(stalePid, staleStartTicks, 1)
         override fun saveTries(t: Tries) { tries = t }
@@ -206,5 +208,124 @@ class SideloadHandoverRunnerTest {
         val r = SideloadHandoverRunner(f)
         r.runOnce(); f.now += SideloadHandoverPolicy.MIN_GAP_MS; r.runOnce()
         assertTrue(f.events.contains(Event.Child(HandoverFacts.ChildState.UNREADABLE)))
+    }
+
+    // ---- r2: general M1 (an arrival refusal after the nonce was consumed is not a failed try) ----
+    private fun consumedThenRefused(why: SuccessorArrival.RefuseWhy): Pair<Fake, Outcome> {
+        val f = Fake()
+        val r = SideloadHandoverRunner(object : SideloadHandoverRunner.Deps by f {
+            override fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean): Boolean {
+                f.waits += timeoutMs
+                if (timeoutMs == SideloadHandoverRunner.ARRIVE_WAIT_MS) {
+                    RespawnHandshake.shared.consume("ab".repeat(16)) // the arrival consumed the nonce ...
+                    f.refusal = why                                   // ... and then refused (the call was answered, a recording, ...)
+                }
+                return !cancelled() && isDone()
+            }
+        })
+        return f to r.runOnce()
+    }
+
+    @Test fun `an arrival refused for CALL_ANSWERED after consuming the nonce is not counted and ends at once`() {
+        val (f, outcome) = consumedThenRefused(SuccessorArrival.RefuseWhy.CALL_ANSWERED)
+        assertEquals(Outcome.REFUSED_AT_ARRIVAL, outcome)
+        assertEquals("not a failed try", 0, f.tries.count)
+        assertFalse("no 5 s swap wait for a swap that was refused", f.waits.contains(SideloadHandoverRunner.SWAP_WAIT_MS))
+    }
+
+    @Test fun `a busy refusal at arrival (recording, own reason, start in progress, call signal) is a system act, not counted`() {
+        for (why in listOf(
+            SuccessorArrival.RefuseWhy.RECORDING_RUNNING, SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON,
+            SuccessorArrival.RefuseWhy.START_IN_PROGRESS, SuccessorArrival.RefuseWhy.CALL_SIGNAL_ACTIVE,
+        )) {
+            val (f, outcome) = consumedThenRefused(why)
+            assertEquals(why.name, Outcome.REFUSED_AT_ARRIVAL, outcome)
+            assertEquals(why.name, 0, f.tries.count)
+        }
+    }
+
+    @Test fun `an old recorder that could not be ended is still a counted failure`() {
+        val (f, outcome) = consumedThenRefused(SuccessorArrival.RefuseWhy.OLD_NOT_ENDED)
+        assertEquals(Outcome.REFUSED_AT_ARRIVAL, outcome)
+        assertEquals(1, f.tries.count)
+    }
+
+    // ---- r2: general M5 / Kotlin M3 (a withdraw is never lost to the runner's own re-read) ----
+    @Test fun `a launcher withdraw during the second policy read is not lost, nothing is asked and the nonce is not live`() {
+        val f = Fake()
+        lateinit var r: SideloadHandoverRunner
+        var reads = 0
+        r = SideloadHandoverRunner(object : SideloadHandoverRunner.Deps by f {
+            override fun phase(): CallPhase.Phase { if (++reads == 2) r.withdraw(); return CallPhase.Phase.RINGING }
+        })
+        assertEquals(Outcome.WITHDRAWN_BY_LAUNCHER, r.runOnce())
+        assertEquals("the ask was never sent", 0, f.asked)
+        assertFalse("the nonce must not be live after the launcher withdrew", RespawnHandshake.shared.isPending(RespawnHandshake.Kind.HANDOVER))
+        assertEquals("a withdraw is a system act", 0, f.tries.count)
+        assertFalse(r.inFlight())
+    }
+
+    @Test fun `a withdraw is a latch for the run, a withdraw before the nonce exists still stops the ask`() {
+        val f = Fake()
+        lateinit var r: SideloadHandoverRunner
+        r = SideloadHandoverRunner(object : SideloadHandoverRunner.Deps by f {
+            override fun newNonce(): String { r.withdraw(SideloadHandoverRunner.Outcome.WITHDRAWN_BY_CALL); return "ab".repeat(16) }
+        })
+        assertEquals(Outcome.WITHDRAWN_BY_CALL, r.runOnce())
+        assertEquals(0, f.asked)
+        assertFalse(RespawnHandshake.shared.isPending(RespawnHandshake.Kind.HANDOVER))
+    }
+
+    @Test fun `a withdraw during the ask invalidates the nonce and ends WITHDRAWN without waiting`() {
+        val f = Fake()
+        lateinit var r: SideloadHandoverRunner
+        f.onAsk = { r.withdraw() }
+        r = SideloadHandoverRunner(f)
+        assertEquals(Outcome.WITHDRAWN_BY_LAUNCHER, r.runOnce())
+        assertFalse(RespawnHandshake.shared.isPending(RespawnHandshake.Kind.HANDOVER))
+        assertEquals(0, f.tries.count)
+    }
+
+    @Test fun `a withdraw that found the nonce already consumed does not claim WITHDRAWN, the swap is waited for`() {
+        val f = Fake()
+        lateinit var r: SideloadHandoverRunner
+        val wrapped = object : SideloadHandoverRunner.Deps by f {
+            override fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean): Boolean {
+                f.waits += timeoutMs
+                if (timeoutMs == SideloadHandoverRunner.ARRIVE_WAIT_MS) {
+                    RespawnHandshake.shared.consume("ab".repeat(16))
+                    r.withdraw() // too late: the arrival already took the nonce
+                    return false
+                }
+                f.arrived = true
+                return isDone()
+            }
+        }
+        r = SideloadHandoverRunner(wrapped)
+        assertEquals(Outcome.CONSUMED_THEN_ARRIVED, r.runOnce())
+    }
+
+    // ---- r2: general L2 (the real skip code of the second read) ----
+    @Test fun `a skip at the second read logs the real decision, not always ANSWERED`() {
+        val f = Fake()
+        var snaps = 0
+        val r = SideloadHandoverRunner(object : SideloadHandoverRunner.Deps by f {
+            override fun snapshot() = if (++snaps == 1) f.snap else f.snap.copy(launcherLive = true)
+        })
+        assertEquals(Outcome.SKIPPED, r.runOnce())
+        assertTrue(f.events.contains(Event.Skip(Decision.LAUNCHER_LIVE)))
+        assertFalse(f.events.contains(Event.Skip(Decision.ANSWERED)))
+        assertFalse(RespawnHandshake.shared.isPending(RespawnHandshake.Kind.HANDOVER))
+    }
+
+    // ---- r2: Kotlin M5 (a slow child start is not a counted try) ----
+    @Test fun `an ask that timed out after the child may have started waits for the arrival and counts nothing at once`() {
+        val arrivedF = Fake().apply { answer = Answer.StartUnconfirmed; arrived = true }
+        assertEquals(Outcome.ARRIVED, SideloadHandoverRunner(arrivedF).runOnce())
+        assertEquals(0, arrivedF.tries.count)
+        val lateF = Fake().apply { answer = Answer.StartUnconfirmed }
+        assertEquals(Outcome.TIMED_OUT, SideloadHandoverRunner(lateF).runOnce())
+        assertEquals("counted only because nothing arrived", 1, lateF.tries.count)
+        assertEquals(listOf(SideloadHandoverRunner.ARRIVE_WAIT_MS), lateF.waits)
     }
 }

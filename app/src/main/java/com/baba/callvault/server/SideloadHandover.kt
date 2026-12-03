@@ -52,6 +52,17 @@ internal object SideloadHandover {
         }
     }
 
+    private class Refusal(val nonce: String, val why: SuccessorArrival.RefuseWhy)
+
+    @Volatile private var arrivalRefusal: Refusal? = null
+
+    /** The provider refused a HANDOVER arrival AFTER consuming its nonce: the runner reads why (not a failed try unless the old recorder could not be ended). */
+    fun noteArrivalRefused(nonce: String?, why: SuccessorArrival.RefuseWhy) {
+        if (nonce != null) arrivalRefusal = Refusal(nonce, why)
+    }
+
+    fun arrivalRefusalFor(nonce: String): SuccessorArrival.RefuseWhy? = arrivalRefusal?.takeIf { it.nonce == nonce }?.why
+
     /** True once per arrival by hand-over. */
     fun takeArrivedByHandover(): Boolean = arrivedByHandover.getAndSet(false)
 
