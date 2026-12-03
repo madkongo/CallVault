@@ -1,0 +1,140 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.boot
+
+import android.database.Cursor
+import com.baba.callvault.R
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
+import com.baba.callvault.data.health.SetupHealthStore
+import com.baba.callvault.services.call.RuleDoubt
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * N2-019 r2 MEDIUM-1: no UNKNOWN outcome is final and silent. A count that could not be finished is tried once more at the next start of the
+ * app, over the same window, whatever Home's sweep did in between (a not-ready sweep moves its own window to now). The second failure is final
+ * and says so in the always-on log with its cause.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class BootUnlockRetryTest : BootUnlockRunBase() {
+    private val call = LogCall(boot + 10_000, number = "+14155550102")
+    private fun toldText(count: Int) = app.resources.getQuantityString(R.plurals.g07c_notif_missed_text, count, count.toString())
+    private fun queued(why: BootUnlockGap.Skip) = has(SafeLine.of(WdLines.BG_RETRY_QUEUED, Arg.code(why)))
+    private fun final(why: BootUnlockGap.Skip) = has(SafeLine.of(WdLines.BG_RETRY_FINAL, Arg.code(why)))
+    private fun failingLog(queries: AtomicInteger = AtomicInteger()) = logOf { queries.incrementAndGet(); throw IllegalStateException("provider died") }
+
+    @Test fun `a log that could not be read is counted at the next start, after a not-ready Home sweep moved its own window`() {
+        failingLog()
+        run()
+        assertTrue(posted().isEmpty())
+        assertTrue(log(), queued(BootUnlockGap.Skip.CALL_LOG_FAILED))
+        // Home opened while not ready: its window start moves to now, so its own sweep can never judge the call.
+        SetupHealthStore(app).observationWindowStart(isReady = false, nowMillis = now + 30_000)
+        logOf(call)
+        retry()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertEquals(listOf(endOf(call)), observed())
+    }
+
+    @Test fun `a count that is told is not tried again`() {
+        val queries = AtomicInteger()
+        logOf(call)
+        run()
+        logOf { queries.incrementAndGet(); null }
+        retry()
+        assertEquals("a finished count leaves nothing to retry", 0, queries.get())
+        assertEquals(1, posted().size)
+    }
+
+    @Test fun `a second failure is final, says so with its reason, and is not tried a third time`() {
+        val queries = AtomicInteger()
+        failingLog(queries)
+        run()
+        retry()
+        assertTrue(log(), final(BootUnlockGap.Skip.CALL_LOG_FAILED))
+        val after = queries.get()
+        retry()
+        assertEquals("a third try is never made", after, queries.get())
+        assertTrue(posted().isEmpty())
+    }
+
+    @Test fun `a notice that could not be shown is tried once more, and marks the calls only when it is shown`() {
+        logOf(call)
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        run()
+        assertTrue(observed().isEmpty())
+        assertTrue(log(), queued(BootUnlockGap.Skip.POST_NOTIFICATIONS_DENIED))
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        retry()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertEquals(listOf(endOf(call)), observed())
+    }
+
+    @Test fun `a call whose rules could not be checked is tried once more with the same window`() {
+        AppPreferences(app).setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
+        logOf(call)
+        run()
+        assertTrue(posted().isEmpty())
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(1), Arg.code(RuleDoubt.RULE_INPUT_MISSING))))
+        assertTrue(log(), queued(BootUnlockGap.Skip.CALLS_UNKNOWN))
+        // The user gave the contacts permission meanwhile; the number is on no contact, so the call is told.
+        shadowOf(app).grantPermissions(android.Manifest.permission.READ_CONTACTS)
+        retry()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+    }
+
+    @Test fun `a pending count older than its age bound is dropped with a line, not read`() {
+        val queries = AtomicInteger()
+        failingLog(queries)
+        run()
+        val before = queries.get()
+        retry(atWallMs = now + BootUnlockGap.RETRY_MAX_AGE_MS + 1)
+        assertEquals(before, queries.get())
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(BootUnlockGap.Skip.RETRY_EXPIRED))))
+    }
+
+    @Test fun `a retry judges by the settings of the retry - recording off claims nothing and ends the retry`() {
+        failingLog()
+        run()
+        AppPreferences(app).setAutoRecordIncomingEnabled(false)
+        AppPreferences(app).setAutoRecordOutgoingEnabled(false)
+        logOf(call)
+        retry()
+        assertTrue(posted().isEmpty())
+        assertTrue(observed().isEmpty())
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(BootUnlockGap.Skip.NOTHING_EXPECTED))))
+    }
+
+    @Test fun `nothing pending means nothing is read and nothing is said`() {
+        val queries = AtomicInteger()
+        logOf { queries.incrementAndGet(); null }
+        val before = log()
+        retry()
+        assertEquals(0, queries.get())
+        assertEquals(before, log())
+    }
+
+    @Test fun `a window with no failure leaves no retry behind`() {
+        logOf(call)
+        run()
+        assertFalse(log(), log().contains(WdLines.BG_RETRY_QUEUED.text.substringBefore("{}")))
+    }
+}

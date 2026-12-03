@@ -23,6 +23,8 @@ import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * BabApps N2-019 (designs W1-G04 §6b and W3-G07 §4.3): at BOOT_COMPLETED (after the first unlock) say how many calls started between the
@@ -52,7 +54,7 @@ object BootUnlockGap {
     const val MIN_ANSWERED_SECONDS = 5L
 
     enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED,
-        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN }
+        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN, RETRY_NOT_SAVED }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -74,39 +76,132 @@ object BootUnlockGap {
     fun clockUnmoved(lockedBootWallMs: Long, bootWallMs: Long): Boolean =
         lockedBootWallMs > 0L && kotlin.math.abs(lockedBootWallMs - bootWallMs) <= CLOCK_TOLERANCE_MS
 
-    /** Off the main thread (a call-log query, contact lookups and preference reads). Never throws; every outcome is one always-on line. */
-    suspend fun run(context: Context, nowWallMs: Long = System.currentTimeMillis(), nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
-        runCatchingSuspend { runChecked(context, nowWallMs, nowElapsedMs) }
-            .onFailure { say(context.applicationContext, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
+    /** Tries of one window: the count itself, then one more at the next start of the app. */
+    private const val MAX_ATTEMPTS = 2
+
+    /** A count that could not be finished is tried once more for this long after its window ended; later it is dropped, and that is said. */
+    const val RETRY_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1_000L
+
+    /** One count (or retry) at a time in this process: two windows must never write the one pending record or the one notice together. */
+    private val gate = Mutex()
+
+    /** How one try of a window ended: it reached a conclusion, or it did not and [why] says what is left (the window is then tried again, once). */
+    private sealed interface Outcome {
+        data object Settled : Outcome
+        data class Unsettled(val why: Skip, val toldTotal: Int) : Outcome
     }
 
-    private suspend fun runChecked(context: Context, nowWallMs: Long, nowElapsedMs: Long) {
+    /**
+     * Off the main thread (a call-log query, contact lookups and preference reads). Never throws; every outcome is one always-on line. A window
+     * left over from an earlier boot that never finished is finished first, so a newer count never overwrites it unsaid.
+     */
+    suspend fun run(context: Context, nowWallMs: Long = System.currentTimeMillis(), nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
         val app = context.applicationContext
+        gate.withLock {
+            retryLocked(app, nowWallMs)
+            runCatchingSuspend { runChecked(app, nowWallMs, nowElapsedMs) }
+                .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
+        }
+    }
+
+    /**
+     * Tries a count that could not be finished once more, over the window it first saw, with today's settings (N2-019 r2 MEDIUM-1). Called at the
+     * start of the app's main process. Nothing pending: nothing is read and nothing is said. A second failure is final and said with its reason;
+     * a window older than [RETRY_MAX_AGE_MS], or one that a process death left mid-retry, is dropped, said. Never throws.
+     */
+    suspend fun retryPending(context: Context, nowWallMs: Long = System.currentTimeMillis()) {
+        val app = context.applicationContext
+        gate.withLock { retryLocked(app, nowWallMs) }
+    }
+
+    private suspend fun retryLocked(app: Context, nowWallMs: Long) {
+        val pending = UnlockCountPending.read(app) ?: return
+        if (pending.attempt >= MAX_ATTEMPTS) {
+            UnlockCountPending.clear(app)
+            return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_ABANDONED)))
+        }
+        if (nowWallMs - pending.unlockWallMs > RETRY_MAX_AGE_MS) {
+            UnlockCountPending.clear(app)
+            return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_EXPIRED)))
+        }
+        // The try is written down first: a process that dies inside it leaves "tried twice", never a window that is retried for ever.
+        val tried = pending.copy(attempt = pending.attempt + 1)
+        keepOrSay(app, tried)
+        runCatchingSuspend {
+            val prefs = AppPreferences(app)
+            val expects = ExpectState.fromPreferences(prefs)
+            val skip = gateSkip(app, prefs, expects, lockedAndBootWall = null)
+            if (skip != null) {
+                UnlockCountPending.clear(app)
+                say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(skip)))
+            } else {
+                count(app, prefs, expects, tried)
+            }
+        }.onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
+    }
+
+    /** What stops a count from claiming anything, or null. [lockedAndBootWall] is the locked-boot note and this boot's wall time; null on a retry (that check passed at the first try). */
+    private fun gateSkip(app: Context, prefs: AppPreferences, expects: ExpectState, lockedAndBootWall: Pair<Long, Long>?): Skip? = when {
+        !prefs.isPrivilegedTransportSetUp() -> Skip.NOT_SET_UP
+        !expects.master -> Skip.RECORDING_OFF
+        !expects.expects(incoming = true) && !expects.expects(incoming = false) -> Skip.NOTHING_EXPECTED
+        lockedAndBootWall != null && lockedAndBootWall.first <= 0L -> Skip.LOCKED_STEP_NOT_NOTED
+        lockedAndBootWall != null && !clockUnmoved(lockedAndBootWall.first, lockedAndBootWall.second) -> Skip.CLOCK_MOVED
+        !PermissionChecks.hasCallLogPermission(app) -> Skip.NO_CALL_LOG_PERMISSION
+        else -> null
+    }
+
+    private suspend fun runChecked(app: Context, nowWallMs: Long, nowElapsedMs: Long) {
         val prefs = AppPreferences(app)
         val bootWall = nowWallMs - nowElapsedMs
         val lockedWall = LockedBootMirror.lockedBootWall(app)
         sayLockedBootOutcome(app, lockedWall, bootWall)
         // The one reading of "which calls were expected to be recorded" that Home's own gap sweep uses (ExpectState), so the two cannot drift.
         val expects = ExpectState.fromPreferences(prefs)
-        val skip: Skip? = when {
-            !prefs.isPrivilegedTransportSetUp() -> Skip.NOT_SET_UP
-            !expects.master -> Skip.RECORDING_OFF
-            !expects.expects(incoming = true) && !expects.expects(incoming = false) -> Skip.NOTHING_EXPECTED
-            lockedWall <= 0L -> Skip.LOCKED_STEP_NOT_NOTED
-            !clockUnmoved(lockedWall, bootWall) -> Skip.CLOCK_MOVED
-            !PermissionChecks.hasCallLogPermission(app) -> Skip.NO_CALL_LOG_PERMISSION
-            else -> null
-        }
+        val skip = gateSkip(app, prefs, expects, lockedWall to bootWall)
         if (skip != null) return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(skip)))
         // Nothing is claimed about a window too short to hold a call outside both margins.
         if (nowWallMs - EDGE_MARGIN_MS <= bootWall + EDGE_MARGIN_MS) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
-        val read = CallLogReader.entriesBetween(app, bootWall + EDGE_MARGIN_MS - 1, nowWallMs - EDGE_MARGIN_MS, READ_ROW_CAP, READ_TIMEOUT_MS)
+        count(app, prefs, expects, UnlockCountPending.Window(bootWall, nowWallMs, attempt = 1, told = 0))
+    }
+
+    /**
+     * One try of [window]. The window is written down BEFORE anything is read, and cleared only when the count reaches a conclusion (calls told,
+     * none found, or a skip that no later try could change): whatever else happens (a failed read, a notice nobody could see, a call that could not
+     * be judged, a hung provider, a dead process) leaves it for the next start. The second try that still cannot finish is final, said with why.
+     */
+    private suspend fun count(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window) {
+        keepOrSay(app, window)
+        when (val outcome = countOnce(app, prefs, expects, window)) {
+            Outcome.Settled -> UnlockCountPending.clear(app)
+            is Outcome.Unsettled -> if (window.attempt >= MAX_ATTEMPTS) {
+                UnlockCountPending.clear(app)
+                say(app, SafeLine.of(WdLines.BG_RETRY_FINAL, Arg.code(outcome.why)))
+            } else {
+                keepOrSay(app, window.copy(told = outcome.toldTotal))
+                say(app, SafeLine.of(WdLines.BG_RETRY_QUEUED, Arg.code(outcome.why)))
+            }
+        }
+    }
+
+    private fun keepOrSay(app: Context, window: UnlockCountPending.Window) {
+        if (!UnlockCountPending.keep(app, window)) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.RETRY_NOT_SAVED)))
+    }
+
+    private suspend fun countOnce(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window): Outcome {
+        val bootWall = window.bootWallMs
+        val unlockWall = window.unlockWallMs
+        val toldBefore = window.told
+        val read = CallLogReader.entriesBetween(app, bootWall + EDGE_MARGIN_MS - 1, unlockWall - EDGE_MARGIN_MS, READ_ROW_CAP, READ_TIMEOUT_MS)
         val rows = when (read) {
             is CallLogReader.WindowRead.Rows -> read
-            is CallLogReader.WindowRead.Unknown -> return say(app, unknownLine(unknownReason(read.why), read.cause))
+            is CallLogReader.WindowRead.Unknown -> {
+                val why = unknownReason(read.why)
+                say(app, unknownLine(why, read.cause))
+                return Outcome.Unsettled(why, toldBefore)
+            }
         }
-        val store = SetupHealthStore(app)
-        val candidates = missed(rows.entries, store.read().observedCallEnds, bootWall, nowWallMs, expects)
+        val candidates = missed(rows.entries, SetupHealthStore(app).read().observedCallEnds, bootWall, unlockWall, expects)
         // The user's own rules, by the same functions the live path asks: a call a rule skips is not "not recorded", a call a rule cannot be
         // checked for is not claimed either way (N2-019 r2 HIGH-1).
         val judge = BootUnlockJudge(app, prefs)
@@ -125,34 +220,42 @@ object BootUnlockGap {
         // A judgement that threw says what it threw (the first one; the others are the same kind of failure).
         unknown.firstNotNullOfOrNull { it.second.cause }?.let { say(app, unknownLine(Skip.CALLS_UNKNOWN, it)) }
         // A read cut at its cap that found nothing to tell in what it read cannot say there was nothing.
-        if (calls.isEmpty() && unknown.isEmpty() && rows.capped) return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
+        if (calls.isEmpty() && unknown.isEmpty() && rows.capped) {
+            say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
+            return Outcome.Unsettled(Skip.CALL_LOG_CAPPED, toldBefore)
+        }
         if (calls.isEmpty()) {
             // Said only when nothing at all was found: a skipped or unchecked call has its own line above.
             if (skipped.isEmpty() && unknown.isEmpty()) say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
-            return
+            return if (unknown.isEmpty()) Outcome.Settled else Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldBefore)
         }
-        // Told first, marked second: a notice that could not be shown (no permission) leaves the calls unmarked, so Home's own sweep still raises
-        // them; and a process that dies between the two leaves a duplicate at worst, never a call nobody heard about. The ring keeps the newest
-        // RING_SIZE ends, and these marks are newer than every earlier observation, so more marks than that would write the same ring.
-        val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size, rows.capped) }
+        // Told first, marked second: a notice that nobody could see (no permission, notifications or the channel off) leaves the calls unmarked, so
+        // the next try and Home's own sweep still have them; and a process that dies between the two leaves a duplicate at worst, never a call
+        // nobody heard about. The ring keeps the newest RING_SIZE ends, and these marks are newer than every earlier observation, so more marks
+        // than that would write the same ring. A retry tells the calls of the first try too (they were told, but the notice is replaced).
+        val toldTotal = toldBefore + calls.size
+        val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, toldTotal, rows.capped) }
             .getOrElse { SilentFailureNotifier.MissedNoticeResult.Failed(it) }
-        if (notice is SilentFailureNotifier.MissedNoticeResult.Shown) {
-            markSeen(app, calls.map { it.startedAt + it.durationSeconds * 1_000L })
-        }
+        val shown = notice is SilentFailureNotifier.MissedNoticeResult.Shown
+        if (shown) markSeen(app, calls.map { it.startedAt + it.durationSeconds * 1_000L })
         say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
-        sayNoticeNotSeen(app, notice)
+        val notSeen = noticeNotSeen(notice)
+        if (notSeen != null) say(app, unknownLine(notSeen, (notice as? SilentFailureNotifier.MissedNoticeResult.Failed)?.cause))
+        return when {
+            notSeen != null -> Outcome.Unsettled(notSeen, toldBefore)
+            unknown.isNotEmpty() -> Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldTotal)
+            else -> Outcome.Settled
+        }
     }
 
-    /** Why the notice could not be seen (nothing said when it was shown): the permission, the app's notifications, the channel, or what notify() threw. */
-    private fun sayNoticeNotSeen(app: Context, notice: SilentFailureNotifier.MissedNoticeResult) {
-        when (notice) {
-            SilentFailureNotifier.MissedNoticeResult.Shown -> Unit
-            is SilentFailureNotifier.MissedNoticeResult.Blocked -> say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(when (notice.why) {
-                SilentFailureNotifier.NoticeBlock.PERMISSION_DENIED -> Skip.POST_NOTIFICATIONS_DENIED
-                SilentFailureNotifier.NoticeBlock.NOTIFICATIONS_OFF -> Skip.NOTIFICATIONS_OFF
-                SilentFailureNotifier.NoticeBlock.CHANNEL_OFF -> Skip.CHANNEL_OFF
-            })))
-            is SilentFailureNotifier.MissedNoticeResult.Failed -> say(app, unknownLine(Skip.POST_FAILED, notice.cause))
+    /** Why the notice could not be seen (null when it was shown): the permission, the app's notifications, the channel, or what notify() threw. */
+    private fun noticeNotSeen(notice: SilentFailureNotifier.MissedNoticeResult): Skip? = when (notice) {
+        SilentFailureNotifier.MissedNoticeResult.Shown -> null
+        is SilentFailureNotifier.MissedNoticeResult.Failed -> Skip.POST_FAILED
+        is SilentFailureNotifier.MissedNoticeResult.Blocked -> when (notice.why) {
+            SilentFailureNotifier.NoticeBlock.PERMISSION_DENIED -> Skip.POST_NOTIFICATIONS_DENIED
+            SilentFailureNotifier.NoticeBlock.NOTIFICATIONS_OFF -> Skip.NOTIFICATIONS_OFF
+            SilentFailureNotifier.NoticeBlock.CHANNEL_OFF -> Skip.CHANNEL_OFF
         }
     }
 

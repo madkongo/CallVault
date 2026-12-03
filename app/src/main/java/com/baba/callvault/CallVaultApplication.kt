@@ -136,6 +136,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // N2-019 (G04-E): the app is running, so the phone is unlocked: the lock-screen notice goes, and its one flag is rewritten for the next locked boot.
         com.baba.callvault.services.boot.LockedBootNotice.cancel(applicationContext)
         com.baba.callvault.services.boot.LockedBootMirror.write(applicationContext)
+        // N2-019 r2: a count of calls missed before the first unlock that could not be finished is tried once more now, on IO (nothing pending: nothing read).
+        ProcessScope.scope.launch { com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.services.boot.BootUnlockGap.retryPending(applicationContext) } }
         // G12-A2 (N2-091, N2-088): the settings journal listens from now on, and the settings history of the gap sweep is repaired or
         // seeded off the main thread. The listener is held in a static field (the platform holds listeners weakly).
         com.baba.callvault.system.diagnostics.SettingsChangeJournal.install(applicationContext)
