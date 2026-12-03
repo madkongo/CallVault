@@ -128,4 +128,12 @@ class G06DWiringTest {
         val ok = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.RecorderLines.SC_OK).render()
         assertTrue(ok, ok.contains("not covered"))
     }
+
+    @Test
+    fun `both ring-read sites go through readOrDefer, never readOnce`() {
+        val backend = src("server/RecorderBackend.kt")
+        assertTrue(body(backend, "selfCheckAfterNoBinder").contains("readOrDefer("))
+        assertTrue(body(backend, "ensureShizukuRunning").contains("readOrDefer("))
+        assertTrue("no inline read left in the backend", !backend.contains("RecorderStartupTrace.readOnce("))
+    }
 }

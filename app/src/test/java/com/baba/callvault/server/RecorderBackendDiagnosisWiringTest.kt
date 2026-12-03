@@ -92,10 +92,13 @@ class RecorderBackendDiagnosisWiringTest {
         every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
         every { AdbShell.hasLiveConnection(any()) } returns false
         mockkObject(RecorderServerLauncher)
+        // The stack names the test class (OTHER); a path whose next step does not wait on the ring read stands in for it.
+        RecorderBackend.callerOverride = BringUpCaller.CALL_VAULT_APPLICATION
     }
 
     @After
     fun tearDown() {
+        RecorderBackend.callerOverride = null
         pool.shutdownNow()
         RecorderConnection.forceClear(TestDropReason.R)
         unmockkAll()
@@ -281,5 +284,47 @@ class RecorderBackendDiagnosisWiringTest {
         launcher(launched = true, service = svc)
         asNonCall(); asNonCall()
         assertEquals("inside a streak once", 1, dumps.get())
+    }
+
+    // ---- G06-D r2 L4: the ring read never runs inline on a time-critical leader ----
+
+    private fun dumpReads(svc: IRecorderService) = io.mockk.verify(exactly = 0) { svc.diagnosticDump(RecorderStartupLog.DUMP_KEY, null) }
+
+    @Test
+    fun `the keep-alive's VoIP arming path and the mode switch never read the ring, and say so once per recorder`() {
+        for (critical in listOf(BringUpCaller.DAEMON_KEEP_ALIVE_SERVICE, BringUpCaller.SWITCH_BRING_UP)) {
+            RecorderStartupTrace.forgetForTest()
+            RecorderBackend.callerOverride = critical
+            val svc = recorder(dump = goodRecord)
+            launcher(launched = true, service = svc)
+            assertTrue(asNonCall()); assertTrue(asNonCall())
+            dumpReads(svc)
+        }
+        assertEquals(timeline(), 2, "read deferred".toRegex().findAll(timeline()).count())
+        assertFalse(timeline(), timeline().contains("recorder start-up failure earlier"))
+    }
+
+    @Test
+    fun `a later fresh recorder on a path that may read tells the deferred record once`() {
+        RecorderBackend.callerOverride = BringUpCaller.DAEMON_KEEP_ALIVE_SERVICE
+        val first = recorder(dump = goodRecord)
+        launcher(launched = true, service = first)
+        assertTrue(asNonCall())
+        dumpReads(first)
+        RecorderBackend.callerOverride = BringUpCaller.CALL_VAULT_APPLICATION
+        launcher(launched = true, service = recorder(dump = goodRecord))
+        assertTrue(asNonCall())
+        launcher(launched = true, service = recorder(dump = goodRecord))
+        assertTrue(asNonCall())
+        assertEquals(timeline(), 1, "recorder start-up failure earlier".toRegex().findAll(timeline()).count())
+    }
+
+    @Test
+    fun `an unknown caller is treated as time-critical`() {
+        RecorderBackend.callerOverride = BringUpCaller.OTHER
+        val svc = recorder(dump = goodRecord)
+        launcher(launched = true, service = svc)
+        assertTrue(asNonCall())
+        dumpReads(svc)
     }
 }

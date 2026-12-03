@@ -90,6 +90,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     IDLE_NOT_BACK("idle death: the process is still not running after the delivery; next look in {} s"),
     IDLE_DELIVER_FAILED("idle death: the delivery threw ({})"),
     ST_FAILED("recorder start-up failure earlier: stage={} class={} frames={} ours={} first={} age={}s boot={} older={}"),
+    ST_DEFERRED("recorder start-up trace: read deferred, the caller ({}) must not wait for it; it is read at the next fresh recorder on a path that may"),
     ST_MARK_NOT_SAVED("recorder start-up trace: the told-mark could not be saved; this record may be told again after an app restart"),
     ST_UNPARSED("recorder start-up trace: a record could not be read (unparsed, size={}); it is not skipped past"),
     ST_UNAVAILABLE("recorder start-up trace: not available (this recorder is an older build)"),

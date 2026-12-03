@@ -278,7 +278,7 @@ object RecorderBackend {
         val mode = prefs.getPrivilegedMode()
         return when (BackendChoice.of(mode)) {
             BackendChoice.ADB -> {
-                val caller = RecorderCaller.of(Throwable().stackTrace)
+                val caller = callerOf()
                 // A background pairing probe (review C130) must not delay a call: cancel it and wait, bounded by its own short budget.
                 if (!com.baba.callvault.services.recording.PairingProbeGate.shared.cancelAndAwait(com.baba.callvault.services.recording.PairingProbe.MAX_RUN_MS + 1_000L)) {
                     SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_PROBE_NOT_FINISHED))
@@ -301,10 +301,15 @@ object RecorderBackend {
             }
             BackendChoice.SHIZUKU -> {
                 lastCompletedRun = null
-                ensureShizukuRunning(context, shizukuBindWaitMs, isCall = BringUpDeadline.isSet()) == ShizukuBind.ReadyBound
+                ensureShizukuRunning(context, shizukuBindWaitMs, isCall = BringUpDeadline.isSet(), caller = callerOf()) == ShizukuBind.ReadyBound
             }
         }
     }
+
+    /** Test seam: the caller the stack would name. Null in production. */
+    @Volatile internal var callerOverride: BringUpCaller? = null
+
+    private fun callerOf(): BringUpCaller = callerOverride ?: RecorderCaller.of(Throwable().stackTrace)
 
     /** One shared standalone run (SingleFlight): this caller leads it or joins it. Its whole result, the run's own context included. */
     private fun sharedStandaloneRun(context: Context, caller: BringUpCaller, timeoutMs: Long, isCall: Boolean): LaunchResult {
@@ -368,7 +373,8 @@ object RecorderBackend {
         if (!stillStandalone) return
         if (result.connected) {
             // Cheap insurance on a SUCCESSFUL bring-up's return path: a throw here must never turn it into an exception for the caller (L2).
-            runCatching { RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) } }
+            // L4: never inline on a time-critical leader (the keep-alive's VoIP arming, the mode switch): deferred, told once.
+            runCatching { RecorderStartupTrace.readOrDefer(context, RecorderConnection.service, launch.caller) { timeline(context, it) } }
                 .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_START_TRACE_THREW, Arg.cls(it))) }
             return
         }
@@ -965,7 +971,7 @@ object RecorderBackend {
         isInstalled = ShizukuBackend.isInstalled(context),
     )
 
-    private fun ensureShizukuRunning(context: Context, bindWaitMs: Long, isCall: Boolean): ShizukuBind {
+    private fun ensureShizukuRunning(context: Context, bindWaitMs: Long, isCall: Boolean, caller: BringUpCaller): ShizukuBind {
         threadShizukuBind.set(null)
         val bind = try {
             underShizukuLock(SetupLines.RB_LOCK_START, otherwise = ShizukuBind.LockTimedOut, stop = BringUpDeadline.current(), otherwiseStopped = ShizukuBind.StoppedByCall) {
@@ -982,7 +988,10 @@ object RecorderBackend {
         ShizukuRecorderHealth.onBindOutcome(bind)
         // G06-D (#367): the streak of READY binds that delivered no binder; one always-on line at the third, the fact behind G07's alert.
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(bind, bindWaitMs)?.let { runCatching { timeline(context, it) } }
-        if (bind == ShizukuBind.ReadyBound && !isCall) RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) }
+        if (bind == ShizukuBind.ReadyBound && !isCall) {
+            runCatching { RecorderStartupTrace.readOrDefer(context, RecorderConnection.service, caller) { timeline(context, it) } }
+                .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_START_TRACE_THREW, Arg.cls(it))) }
+        }
         return bind
     }
 

@@ -194,6 +194,32 @@ internal object RecorderStartupTrace {
     private fun appBootId(): String? = runCatching { File(BOOT_ID_FILE).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     /**
+     * Callers whose next step does NOT wait on the read: the app's own start, the update receiver, the pairing and connection services and the
+     * two debugging action receivers. Everyone else (the keep-alive's VoIP arming, the mode switch, the recording service, the call paths, an
+     * unknown caller) is time-critical: its bring-up never reads the ring inline (G06-D r2 L4, "VoIP arming cannot be retried").
+     */
+    private val INLINE_READ_OK = setOf(
+        BringUpCaller.CALL_VAULT_APPLICATION, BringUpCaller.UPDATE_PACKAGE_REPLACED_RECEIVER, BringUpCaller.ADB_PAIRING_SERVICE,
+        BringUpCaller.ADB_CONNECTION_SERVICE, BringUpCaller.USB_DEBUGGING_ACTION_RECEIVER, BringUpCaller.WIRELESS_DEBUGGING_ACTION_RECEIVER,
+    )
+
+    fun mayReadInline(caller: BringUpCaller): Boolean = caller in INLINE_READ_OK
+
+    @Volatile private var deferredFor: Any? = null
+
+    /**
+     * Reads now when [caller]'s next step does not wait on it; otherwise defers: nothing is read, nothing is marked read for this binder, and one
+     * typed line says so (once per binder). The ring file and the saved mark keep the record, so the next fresh binder on a path that may
+     * read tells it, once.
+     */
+    fun readOrDefer(context: Context, service: IRecorderService?, caller: BringUpCaller, tell: (SafeLine) -> Unit) {
+        if (mayReadInline(caller)) return readOnce(context, service, tell)
+        val binder = service?.asBinder() ?: return
+        val first = synchronized(this) { (deferredFor !== binder).also { deferredFor = binder } }
+        if (first) runCatching { tell(SafeLine.of(RecorderLines.ST_DEFERRED, Arg.code(caller))) }
+    }
+
+    /**
      * Reads once per recorder binder, (bounded) and says what it found through [tell]; a read that did not answer is tried again at the next fresh
      * binder. Call it OFF the main thread: it reads and `commit()`s preferences.
      */
@@ -272,6 +298,7 @@ internal object RecorderStartupTrace {
         unavailableSaid = false
         notSavedSaid = false
         readFor = null
+        deferredFor = null
         storeOverride = null
     }
 }
