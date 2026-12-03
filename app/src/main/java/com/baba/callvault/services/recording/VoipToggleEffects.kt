@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -56,6 +57,31 @@ object VoipToggleEffects {
             runCatching(arm).onFailure { AppLogger.e(TAG, "Arming app-call capture failed: ${it.message}", it) }
                 .getOrDefault(false)
         }
+    }
+
+    /**
+     * D3-1: a setting that decides whether the loopback policy is wanted (carrier recording, "Record Wi-Fi calls with both sides") changed, or an import
+     * replaced them. Brings the policy into line NOW when the recorder is up; when it is not, the next recorder bind does it (that is an arm point), so a
+     * setting change never launches the recorder by itself. Off the main thread, in the scope that outlives the screen. Never at call time.
+     *
+     * @return the arm's result, or null when nothing was asked because the recorder is not connected.
+     */
+    fun resync(
+        context: Context,
+        connected: () -> Boolean = { RecorderConnection.isConnected },
+        arm: () -> Boolean = { VoipCaptureController.sync(context.applicationContext) },
+        scope: CoroutineScope = armScope,
+    ): Deferred<Boolean>? {
+        if (!runCatching(connected).getOrDefault(false)) return null
+        return scope.async {
+            runCatching(arm).onFailure { AppLogger.e(TAG, "Re-arming the loopback policy failed: ${it.message}", it) }.getOrDefault(false)
+        }
+    }
+
+    /** The "Record Wi-Fi calls with both sides" row's effect: save the choice, then bring the policy into line. Call on the main thread, from the tap. */
+    fun applyWifiBothSides(context: Context, on: Boolean) {
+        AppPreferences(context.applicationContext).setWifiBothSidesEnabled(on)
+        resync(context)
     }
 
     /** The real effects. Call on the main thread, from the tap. */

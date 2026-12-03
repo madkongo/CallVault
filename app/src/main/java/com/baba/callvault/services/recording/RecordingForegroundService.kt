@@ -1323,20 +1323,30 @@ class RecordingForegroundService : Service() {
         return decision
     }
 
+    /** The ports of one carrier call's route: real settings, the real recorder connection, the call's token. Split from the loop so a test can drive a switch through it. */
+    internal fun carrierPorts(
+        active: RecordingServiceState.Active,
+        sink: ((SafeLine) -> Unit)? = null,
+        notice: ((Int) -> Unit)? = null,
+    ): com.baba.callvault.services.recording.callswitch.CarrierRoutePorts =
+        com.baba.callvault.services.recording.callswitch.CarrierRoutePorts(
+            app = applicationContext,
+            voipSettingOn = { appPreferences.isVoipRecordingEnabled() },
+            engineCanSwitch = { !active.engine.isLocalFallback },
+            // The open handoff's token, read live from THIS call's engine: 0 before the handoff opens and after it is released, so a switch never carries another call's token.
+            callToken = { active.engine.handoffCallToken },
+            showNotice = notice ?: { res -> serviceScope.launch { notificationHelper.showErrorNotice(res, NoticeRoute.PHONE) }; Unit },
+            bothSidesOn = { appPreferences.isWifiBothSidesEnabled() },
+            sink = sink ?: { line -> CallEndLog.decision(applicationContext, line) },
+        )
+
     /** Starts `cv-route` for this carrier call when the build's gate is on. Its ports read, ask the recorder and tell; nothing in them stops the recording. */
     private fun startCarrierRouteLoop() {
         routeLoop?.stop(); routeLoop = null
         if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return
         val active = currentState as? RecordingServiceState.Active ?: return
-        val ports = com.baba.callvault.services.recording.callswitch.CarrierRoutePorts(
-            app = applicationContext,
-            voipSettingOn = { appPreferences.isVoipRecordingEnabled() },
-            engineCanSwitch = { !active.engine.isLocalFallback },
-            callToken = { 0L }, // the open handoff's token is not exposed to this class yet: the recorder refuses with REFUSED_NO_TOKEN, logged (r2 report)
-            showNotice = { res -> serviceScope.launch { notificationHelper.showErrorNotice(res, NoticeRoute.PHONE) } },
-        )
+        val ports = carrierPorts(active)
         val orchestrator = com.baba.callvault.services.recording.callswitch.RouteOrchestrator(ports)
-        ports.logStart()
         routeFinish = { orchestrator.finish() }
         routeLoop = com.baba.callvault.services.recording.callswitch.RouteLoop(
             tick = { orchestrator.tick() },

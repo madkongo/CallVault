@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">ضبط این تماس Wi-Fi ممکن نشد: هیچ‌کدام از دو طرف دریافت نشد. فقط آنچه ضبط شده، اگر چیزی باشد، ذخیره می‌شود.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">ضبط تماس‌های وای‌فای با هر دو طرف</string>
+    <string name="settings_wifi_both_sides_description">به CallVault اجازه می‌دهد به طرف دیگر تماس‌های وای‌فای دسترسی پیدا کند. جز تماس‌هایی که شما ضبط می‌کنید چیزی ضبط نمی‌شود. اگر خاموش باشد، تماس وای‌فایی که طرف دیگرش نمی‌رسد فقط با صدای شما ذخیره می‌شود.</string>
+    <string name="wifi_call_one_sided_setting_off">این تماس وای‌فای فقط با صدای شما ذخیره شد: طرف دیگر نرسید و گزینهٔ «ضبط تماس‌های وای‌فای با هر دو طرف» در تنظیمات خاموش است.</string>
 </resources>

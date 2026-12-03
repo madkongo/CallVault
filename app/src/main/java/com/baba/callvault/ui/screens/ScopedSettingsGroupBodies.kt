@@ -92,6 +92,8 @@ private fun CallsToRecordBody(preferences: AppPreferences, updateTrigger: Int, a
         Column {
             SearchFiltered("AutoRecordIncomingRow") { AutoRecordIncomingRow(preferences, updateTrigger, actions) }
             SearchFiltered("AutoRecordOutgoingRow") { AutoRecordOutgoingRow(preferences, updateTrigger, actions) }
+            // D3-1: only in a build that has the Wi-Fi-call switch; in any other the setting would change nothing, so the row is not drawn.
+            if (com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) SearchFiltered("WifiBothSidesRow") { WifiBothSidesRow() }
         }
     }
 

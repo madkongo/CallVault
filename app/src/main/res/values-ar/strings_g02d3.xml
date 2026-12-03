@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">تعذّر تسجيل مكالمة Wi-Fi هذه: لم يصل أي من الطرفين. يُحفظ فقط ما تم التقاطه، إن وُجد.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">تسجيل مكالمات الواي فاي بالطرفين</string>
+    <string name="settings_wifi_both_sides_description">يتيح لـ CallVault الوصول إلى الطرف الآخر في مكالمات الواي فاي. لا يُسجَّل شيء خارج المكالمات التي تسجّلها. عند الإيقاف، تُحفظ مكالمة الواي فاي التي يغيب عنها الطرف الآخر بصوتك فقط.</string>
+    <string name="wifi_call_one_sided_setting_off">حُفظت مكالمة الواي فاي هذه بصوتك فقط: لم يصل الطرف الآخر، وخيار «تسجيل مكالمات الواي فاي بالطرفين» متوقف في الإعدادات.</string>
 </resources>

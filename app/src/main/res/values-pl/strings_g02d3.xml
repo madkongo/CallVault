@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Nie udało się nagrać tej rozmowy przez Wi-Fi: nie dotarła żadna ze stron. Zapisane jest tylko to, co udało się przechwycić, jeśli cokolwiek.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Nagrywaj połączenia Wi-Fi z obiema stronami</string>
+    <string name="settings_wifi_both_sides_description">Pozwala CallVault dotrzeć do drugiej strony połączeń Wi-Fi. Poza nagrywanymi przez Ciebie połączeniami nic nie jest nagrywane. Po wyłączeniu połączenie Wi-Fi, w którym brakuje drugiej strony, jest zapisywane tylko z Twoją stroną.</string>
+    <string name="wifi_call_one_sided_setting_off">To połączenie Wi-Fi zapisano tylko z Twoją stroną: druga strona nie dotarła, a opcja „Nagrywaj połączenia Wi-Fi z obiema stronami” jest wyłączona w Ustawieniach.</string>
 </resources>

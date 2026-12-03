@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Αυτή η κλήση Wi-Fi δεν μπόρεσε να ηχογραφηθεί: δεν ήρθε καμία από τις δύο πλευρές. Αποθηκεύεται μόνο ό,τι καταγράφηκε, αν υπάρχει.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Εγγραφή κλήσεων Wi-Fi και με τις δύο πλευρές</string>
+    <string name="settings_wifi_both_sides_description">Επιτρέπει στο CallVault να φτάνει την άλλη πλευρά των κλήσεων Wi-Fi. Τίποτα δεν εγγράφεται εκτός από τις κλήσεις που εγγράφετε εσείς. Όταν είναι απενεργοποιημένο, μια κλήση Wi-Fi στην οποία λείπει η άλλη πλευρά αποθηκεύεται μόνο με τη δική σας πλευρά.</string>
+    <string name="wifi_call_one_sided_setting_off">Αυτή η κλήση Wi-Fi αποθηκεύτηκε μόνο με τη δική σας πλευρά: η άλλη πλευρά δεν ακούστηκε και η επιλογή «Εγγραφή κλήσεων Wi-Fi και με τις δύο πλευρές» είναι απενεργοποιημένη στις Ρυθμίσεις.</string>
 </resources>

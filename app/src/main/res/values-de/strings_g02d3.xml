@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Dieser WLAN-Anruf konnte nicht aufgenommen werden: Keine der beiden Seiten kam an. Gespeichert wird nur, was aufgenommen wurde, falls überhaupt etwas.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">WLAN-Anrufe mit beiden Seiten aufnehmen</string>
+    <string name="settings_wifi_both_sides_description">Lässt CallVault die andere Seite von WLAN-Anrufen erreichen. Außerhalb der Anrufe, die Sie aufnehmen, wird nichts aufgenommen. Ausgeschaltet wird ein WLAN-Anruf, dem die andere Seite fehlt, nur mit Ihrer Seite gespeichert.</string>
+    <string name="wifi_call_one_sided_setting_off">Dieser WLAN-Anruf wurde nur mit Ihrer Seite gespeichert: Die andere Seite kam nicht an, und „WLAN-Anrufe mit beiden Seiten aufnehmen“ ist in den Einstellungen ausgeschaltet.</string>
 </resources>

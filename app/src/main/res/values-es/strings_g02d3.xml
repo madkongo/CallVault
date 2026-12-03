@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">No se pudo grabar esta llamada Wi-Fi: no llegó ninguno de los dos lados. Solo se guarda lo que se captó, si se captó algo.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Grabar llamadas Wi-Fi con ambos lados</string>
+    <string name="settings_wifi_both_sides_description">Permite que CallVault alcance el otro lado de las llamadas Wi-Fi. No se graba nada fuera de las llamadas que usted graba. Si se desactiva, una llamada Wi-Fi a la que le falta el otro lado se guarda solo con su lado.</string>
+    <string name="wifi_call_one_sided_setting_off">Esta llamada Wi-Fi se guardó solo con su lado: el otro lado no llegó y «Grabar llamadas Wi-Fi con ambos lados» está desactivado en Ajustes.</string>
 </resources>

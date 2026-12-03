@@ -120,6 +120,10 @@ class SettingDecisionsTest {
         "voip_recording_enabled" to Decision(Wizard(WizardStep.AUTO_RECORD), ModeCapability.VOIP_RECORDING),
         "voip_auto_start" to Decision(Wizard(WizardStep.AUTO_RECORD), ModeCapability.VOIP_RECORDING),
         "voip_excluded_packages" to Decision(SettingsOnly("per-app choice, once app calls are on")),
+        // G02-D3 D3-1 (#393): ON by default, so a new user needs no choice; it is an opt-out for a user who does not want the loopback policy armed for
+        // carrier calls (the wizard cannot be re-run, so it is a Settings row). Not a gated switch: the arm checks the capability itself and the row
+        // greys out below Android 14, but nothing is ever auto-switched off by a mode change.
+        "wifi_both_sides" to Decision(SettingsOnly("D3-1: on by default; the Settings ▸ Recording opt-out keeps the policy disarmed for carrier calls")),
         "voip_user_call_apps" to Decision(SettingsOnly("advanced: only matters after a normal-mode voice pair was seen, and the wizard cannot be re-run; mode-independent")),
         // Updates
         "update_check_enabled" to Decision(Wizard(WizardStep.UPDATES)),

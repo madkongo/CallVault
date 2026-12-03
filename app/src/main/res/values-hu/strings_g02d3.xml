@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Ezt a Wi-Fi-hívást nem sikerült rögzíteni: egyik fél hangja sem érkezett meg. Csak az kerül mentésre, ami esetleg rögzítésre került.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Wi-Fi-hívások rögzítése mindkét féllel</string>
+    <string name="settings_wifi_both_sides_description">Lehetővé teszi, hogy a CallVault elérje a Wi-Fi-hívások másik felét. A saját rögzítésű hívásain kívül semmi nem kerül rögzítésre. Kikapcsolva a másik fél nélküli Wi-Fi-hívás csak az Ön oldalával kerül mentésre.</string>
+    <string name="wifi_call_one_sided_setting_off">Ez a Wi-Fi-hívás csak az Ön oldalával lett mentve: a másik fél nem jött át, és a „Wi-Fi-hívások rögzítése mindkét féllel” ki van kapcsolva a Beállításokban.</string>
 </resources>

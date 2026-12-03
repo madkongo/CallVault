@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="wifi_call_not_recorded">This Wi-Fi call could not be recorded: neither side of it came through. Only what was captured, if anything, is saved.</string>
+    <string name="settings_wifi_both_sides_label">Record Wi-Fi calls with both sides</string>
+    <string name="settings_wifi_both_sides_description">Lets CallVault reach the other side of Wi-Fi calls. Nothing is recorded outside the calls you record. Turned off, a Wi-Fi call whose other side is missing is saved with your side only.</string>
+    <string name="wifi_call_one_sided_setting_off">This Wi-Fi call was saved with your side only: the other side did not come through, and \"Record Wi-Fi calls with both sides\" is turned off in Settings.</string>
 </resources>

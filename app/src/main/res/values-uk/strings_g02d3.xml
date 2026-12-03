@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Не вдалося записати цей дзвінок через Wi-Fi: жодна зі сторін не надійшла. Зберігається лише те, що вдалося захопити, якщо щось було.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Записувати дзвінки через Wi-Fi з обох боків</string>
+    <string name="settings_wifi_both_sides_description">Дає CallVault змогу отримати другий бік дзвінків через Wi-Fi. Поза дзвінками, які ви записуєте, нічого не записується. Якщо вимкнено, дзвінок через Wi-Fi, у якому немає другого боку, зберігається лише з вашим боком.</string>
+    <string name="wifi_call_one_sided_setting_off">Цей дзвінок через Wi-Fi збережено лише з вашим боком: другий бік не надійшов, а параметр «Записувати дзвінки через Wi-Fi з обох боків» вимкнено в налаштуваннях.</string>
 </resources>
