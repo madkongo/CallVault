@@ -307,6 +307,7 @@ object ShizukuBackend {
         connection = conn
         delivered = null
         boundAtMs = android.os.SystemClock.elapsedRealtime()
+        owed = false // a fresh bind supersedes a removal owed from an earlier stop
         // On the main thread like every other change to Shizuku's connection list (see [onShizukuThread]). Its result
         // is waited for briefly, so a bind that throws still answers false; a main thread busy in one of the callbacks
         // above (which take bindLock, held here) makes the wait time out instead of deadlocking, and the bind runs
@@ -411,7 +412,50 @@ object ShizukuBackend {
      * for the next bind — which is what switching back to standalone mode means, and what must happen
      * before the ADB path starts a second recorder that would fight this one for the audio input.
      */
-    fun stop(remove: Boolean = true): Unit = synchronized(bindLock) {
+    /** BabApps #505: a removal that could not be asked of an unanswering server, paid by the next [stop] that finds it answering. */
+    @Volatile private var owed = false
+
+    internal fun removalOwed(): Boolean = owed
+
+    internal fun resetOwedRemovalForTest() { owed = false }
+
+    /** How long a stop waits for the server to answer a ping before it gives up and owes the removal. */
+    private const val STOP_PING_CAP_MS = 1_000L
+
+    /** An unbind on the main thread slower than this is said (the known gap: the server can hang after the ping). */
+    private const val SLOW_UNBIND_MS = 1_000L
+
+    /** True only on a positive answer; a hang, a throw or a busy slot is UNKNOWN and counts as "does not answer". */
+    private fun serverAnswersWithinCap(): Boolean = when (
+        val r = com.baba.callvault.integrations.adb.BoundedCall.run(
+            com.baba.callvault.integrations.adb.BoundedName.SHIZUKU_PING, STOP_PING_CAP_MS,
+            log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) },
+        ) { Shizuku.pingBinder() }
+    ) {
+        is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
+        else -> false
+    }
+
+    /**
+     * The unbind is a binder call and runs on the main thread (see [onShizukuThread]), so it is only queued once a bounded ping on a
+     * worker has said the server answers (BabApps #505: a hung server blocked main here, then ForegroundServiceDidNotStartInTime).
+     * A server that does not answer is left alone: the local binding is dropped, the removal is owed.
+     */
+    fun stop(remove: Boolean = true) {
+        val answers = serverAnswersWithinCap()
+        synchronized(bindLock) {
+            val paying = answers && owed
+            if (!answers && remove) {
+                owed = true
+                SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_STOP_SERVER_SILENT))
+            }
+            if (paying) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID))
+            if (answers) owed = false
+            stopLocked(remove = remove || paying, askServer = answers)
+        }
+    }
+
+    private fun stopLocked(remove: Boolean, askServer: Boolean) {
         // NOT `connection ?: return`. A daemon(true) user service outlives the app process, so after any
         // restart this process has no connection to a service that is still very much running — and
         // returning early there left it alive while the ADB daemon started alongside it. Measured on the
@@ -420,9 +464,14 @@ object ShizukuBackend {
         // Shizuku matches user services by their args, not by the connection object, so a throwaway
         // connection is enough to remove one this process never bound.
         val conn = connection ?: NO_OP_CONNECTION
-        onShizukuThread {
-            runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
-                .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_FAILED, Arg.failure(it))) }
+        if (askServer) {
+            onShizukuThread {
+                val startedAt = android.os.SystemClock.elapsedRealtime()
+                runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
+                    .onFailure { SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_FAILED, Arg.failure(it))) }
+                val tookMs = android.os.SystemClock.elapsedRealtime() - startedAt
+                if (tookMs > SLOW_UNBIND_MS) SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_UNBIND_SLOW, Arg.ms(tookMs)))
+            }
         }
         connection = null
         delivered = null

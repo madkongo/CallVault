@@ -111,6 +111,8 @@ internal object ThreadNames {
         "cv-shizuku-dead",
         "cv-shizuku-heal",
         "cv-shizuku-origin",
+        "cv-shizuku-ping",
+        "cv-shizuku-status",
         "cv-shizuku-probe",
         "cv-shizuku-shell",
         "cv-shutdown-reading",
