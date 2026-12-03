@@ -260,7 +260,9 @@ fun PermissionsContent(
     // Re-read after any change to the backend choice; Shizuku's server can also stop on its own.
     var backendRefresh by remember { mutableIntStateOf(0) }
     val privilegedMode = remember(backendRefresh) { AppPreferences(context).getPrivilegedMode() }
-    val shizukuStatus = remember(backendRefresh) { RecorderBackend.shizukuStatus(context) }
+    // Off the main thread (BabApps #505); null while it is being read or when the server does not answer: the offer card waits.
+    val shizukuReading by com.baba.callvault.ui.common.rememberShizukuStatusReading(backendRefresh)
+    val shizukuStatus = (shizukuReading as? com.baba.callvault.server.ShizukuStatusReading.Known)?.status
 
     // The Shizuku fork is a question, and a question has to be answerable. Standalone is already the
     // mode for anyone who has not chosen otherwise, and RecorderBackend.switchTo returns early when the
@@ -363,7 +365,7 @@ fun PermissionsContent(
                     // Offered ONLY to someone who already runs Shizuku. For everyone else this card does
                     // not exist and setup is exactly what it always was — CallVault must never read as an
                     // instruction to install a second app.
-                    if (shizukuStatus != ShizukuStatus.NOT_INSTALLED && !shizukuOfferDeclined && listed(RepairItem.TRANSPORT)) {
+                    if (shizukuStatus != null && shizukuStatus != ShizukuStatus.NOT_INSTALLED && !shizukuOfferDeclined && listed(RepairItem.TRANSPORT)) {
                         item {
                             ShizukuOfferCard(
                                 status = shizukuStatus,
