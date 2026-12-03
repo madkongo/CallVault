@@ -31,6 +31,8 @@ class ShizukuServerOriginTest {
     private val real = "/data/app/~~AbC==/moe.shizuku.privileged.api-XyZ=="
     private val decoy = "/data/app/~~Q1w==/com.squat.app-Lm0=="
 
+    private fun text(t: String) = ShizukuServerOrigin.ShellAnswer.Text(t)
+
     private fun out(vararg lines: String) = lines.joinToString("\n", postfix = "\n")
 
     // ---- parse -------------------------------------------------------------------------------------------------------
@@ -55,13 +57,26 @@ class ShizukuServerOriginTest {
 
     @Test
     fun `a hit with no end marker is unknown (a cut-off read)`() {
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), ShizukuServerOrigin.parse(out("hit:$real"), listOf(real)))
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_END_MARKER), ShizukuServerOrigin.parse(out("hit:$real"), listOf(real)))
     }
 
     @Test
-    fun `no output at all is unknown`() {
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), ShizukuServerOrigin.parse(null, listOf(real)))
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), ShizukuServerOrigin.parse("", listOf(real)))
+    fun `no output at all is unknown, said as empty output`() {
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.EMPTY_OUTPUT), ShizukuServerOrigin.parse(null, listOf(real)))
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.EMPTY_OUTPUT), ShizukuServerOrigin.parse("", listOf(real)))
+    }
+
+    @Test
+    fun `output with no end marker is a cut-off read, not an empty one`() {
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_END_MARKER), ShizukuServerOrigin.parse("sh: syntax error\n", listOf(real)))
+    }
+
+    @Test
+    fun `an unreadable environ is unknown even beside a hit`() {
+        assertEquals(
+            ShizukuOrigin.Unknown(OriginWhy.UNREADABLE),
+            ShizukuServerOrigin.parse(out("noenv", "hit:$real", "end"), listOf(real)),
+        )
     }
 
     @Test
@@ -83,7 +98,7 @@ class ShizukuServerOriginTest {
     @Test
     fun `no candidate dirs is unproven and runs no shell`() {
         var ran = false
-        val origin = ShizukuServerOrigin.read(emptyList()) { ran = true; "end\n" }
+        val origin = ShizukuServerOrigin.read(emptyList()) { ran = true; text("end\n") }
         assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES), origin)
         assertFalse(ran)
     }
@@ -91,7 +106,7 @@ class ShizukuServerOriginTest {
     @Test
     fun `a dir that is not safe inside single quotes is never given to the shell`() {
         var seen: String? = null
-        val origin = ShizukuServerOrigin.read(listOf("/data/app/x'; rm -rf /; '", "relative/dir", real)) { seen = it; out("end") }
+        val origin = ShizukuServerOrigin.read(listOf("/data/app/x'; rm -rf /; '", "relative/dir", real)) { seen = it; text(out("end")) }
         assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), origin)
         assertTrue(seen!!.contains("'$real'"))
         assertFalse(seen!!.contains("rm -rf"))
@@ -101,18 +116,20 @@ class ShizukuServerOriginTest {
     @Test
     fun `only unsafe dirs left means no candidates`() {
         var ran = false
-        val origin = ShizukuServerOrigin.read(listOf("/x'y")) { ran = true; null }
+        val origin = ShizukuServerOrigin.read(listOf("/x'y")) { ran = true; ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.EMPTY_OUTPUT) }
         assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES), origin)
         assertFalse(ran)
     }
 
     @Test
-    fun `a shell that gives no answer is unknown`() {
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), ShizukuServerOrigin.read(listOf(real)) { null })
+    fun `a shell that fails says its typed reason, never a bare no-answer`() {
+        for (why in listOf(OriginWhy.SHELL_OPEN_FAILED, OriginWhy.TIMED_OUT, OriginWhy.BUSY, OriginWhy.EMPTY_OUTPUT)) {
+            assertEquals(ShizukuOrigin.Unknown(why), ShizukuServerOrigin.read(listOf(real)) { ShizukuServerOrigin.ShellAnswer.Failed(why) })
+        }
     }
 
     @Test
-    fun `a shell that throws is unknown, never proven`() {
+    fun `a shell runner that throws is unknown, never proven`() {
         assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), ShizukuServerOrigin.read(listOf(real)) { throw IllegalStateException("x") })
     }
 
@@ -251,7 +268,26 @@ class ShizukuServerOriginTest {
     }
 
     @Test
-    fun `the read is capped at one and a half seconds`() {
-        assertEquals(1_500L, ShizukuServerOrigin.READ_CAP_MS)
+    fun `the read is capped at four seconds, off the call path`() {
+        assertEquals(4_000L, ShizukuServerOrigin.READ_CAP_MS)
+    }
+
+    @Test
+    fun `a pid whose environ the shell cannot open is said as unreadable, and proves nothing`() {
+        val proc = fakeProc("200" to null)
+        assumeUnreadableFilesExist200(proc)
+        val text = runCommand(listOf(real), proc)
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.UNREADABLE), ShizukuServerOrigin.parse(text, listOf(real)))
+    }
+
+    private fun assumeUnreadableFilesExist200(proc: File) = assumeTrue(File(proc, "200/environ").let { !it.canRead() })
+
+    @Test
+    fun `an environ line that spells a marker cannot forge one`() {
+        // The markers are printed only by the script itself; a server's own environment can never write a hit or an end.
+        val proc = fakeProc("100" to null, "200" to env("hit:$real", "noenv", "end", "nopid"))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real), proc)
+        assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), ShizukuServerOrigin.parse(text, listOf(real)))
     }
 }

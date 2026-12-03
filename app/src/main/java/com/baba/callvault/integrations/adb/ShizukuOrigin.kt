@@ -21,8 +21,29 @@ internal enum class OriginWhy(val word: AdbLines) {
     /** Two or more candidate dirs match: which one hosts the server is not known. */
     AMBIGUOUS(AdbLines.OW_AMBIGUOUS),
 
-    /** The read did not finish in time, returned nothing, or ended without its end marker. */
+    /** The read threw something no typed reason covers. Every known failure has its own word below; this one should stay rare. */
     NO_ANSWER(AdbLines.OW_NO_ANSWER),
+
+    /** The ADB shell could not be opened, or broke while its answer was read. */
+    SHELL_OPEN_FAILED(AdbLines.OW_SHELL_OPEN_FAILED),
+
+    /** The read did not finish within its cap. */
+    TIMED_OUT(AdbLines.OW_TIMED_OUT),
+
+    /** An earlier origin read was still running, so no second one was started. */
+    BUSY(AdbLines.OW_BUSY),
+
+    /** The shell closed without a single byte of output. */
+    EMPTY_OUTPUT(AdbLines.OW_EMPTY_OUTPUT),
+
+    /** There was output, but not the end marker: a cut-off read. */
+    NO_END_MARKER(AdbLines.OW_NO_END_MARKER),
+
+    /** A server pid was found but its environment could not be opened by the shell. */
+    UNREADABLE(AdbLines.OW_UNREADABLE),
+
+    /** The package manager could not list the manager install dirs. */
+    CANDIDATES_FAILED(AdbLines.OW_CANDIDATES_FAILED),
 
     /** There was no open ADB connection to read over (the read never opens one). */
     NO_CONNECTION(AdbLines.OW_NO_CONNECTION),

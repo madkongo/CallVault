@@ -17,11 +17,17 @@ package com.baba.callvault.integrations.adb
  * makes the result unproven, or proves a dir that only shell-level code could have set up.
  */
 internal object ShizukuServerOrigin {
-    const val READ_CAP_MS = 1_500L
+    /**
+     * The cap on the whole read. It was 1.5 s; the emulator smoke of 2026-12-03 could not tell whether that cap was what cut the read
+     * (the log said only "did not answer"), and a loaded phone needs seconds for one adb shell. The read runs before a settings-driven
+     * restart with the call veto asked again right after it, never on the call path, so a longer wait costs the user nothing.
+     */
+    const val READ_CAP_MS = 4_000L
     const val PROC_ROOT = "/proc"
     private const val HIT = "hit:"
     private const val END = "end"
     private const val NO_PID = "nopid"
+    private const val NO_ENV = "noenv"
     const val PID_SOURCE = "pidof shizuku_server"
 
     /**
@@ -37,16 +43,28 @@ internal object ShizukuServerOrigin {
         val words = dirs.joinToString(" ") { "'$it'" }
         return "set -- $words; p=\$($pidSource); " +
             "if [ -z \"\$p\" ]; then printf '$NO_PID\\n'; else " +
-            "for pid in \$p; do { tr '\\0' '\\n' < \"$procRoot/\$pid/environ\"; } 2>/dev/null | " +
-            "while IFS= read -r l; do for d in \"\$@\"; do case \"\$l\" in \"CLASSPATH=\$d/\"*) printf '$HIT%s\\n' \"\$d\";; esac; done; done; done; fi; " +
+            "for pid in \$p; do e=\$({ tr '\\0' '\\n' < \"$procRoot/\$pid/environ\"; } 2>/dev/null) || { printf '$NO_ENV\\n'; continue; }; " +
+            "printf '%s\\n' \"\$e\" | while IFS= read -r l; do for d in \"\$@\"; do case \"\$l\" in \"CLASSPATH=\$d/\"*) printf '$HIT%s\\n' \"\$d\";; esac; done; done; done; fi; " +
             "printf '$END\\n'"
     }
 
-    /** Reads [output] for the questions asked about [dirs]. A missing end marker is a cut-off read: unknown, whatever else it said. */
+    /** What one run of the command gave: the text it printed, or the typed reason there is none. */
+    sealed class ShellAnswer {
+        data class Text(val text: String) : ShellAnswer()
+        data class Failed(val why: OriginWhy) : ShellAnswer()
+    }
+
+    /**
+     * Reads [output] for the questions asked about [dirs]. Every way it can fail to answer has its own reason: nothing at all,
+     * no end marker (a cut-off read), no server pid, an environment the shell could not open. A missing end marker is a
+     * cut-off read: unknown, whatever else it said. An unreadable environment is unknown too, even beside a hit (fail closed).
+     */
     fun parse(output: String?, dirs: List<String>): ShizukuOrigin {
-        val lines = output?.lines()?.map { it.trim() }.orEmpty()
-        if (END !in lines) return ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER)
+        if (output.isNullOrBlank()) return ShizukuOrigin.Unknown(OriginWhy.EMPTY_OUTPUT)
+        val lines = output.lines().map { it.trim() }
+        if (END !in lines) return ShizukuOrigin.Unknown(OriginWhy.NO_END_MARKER)
         if (NO_PID in lines) return ShizukuOrigin.Unknown(OriginWhy.NO_SERVER_PID)
+        if (NO_ENV in lines) return ShizukuOrigin.Unknown(OriginWhy.UNREADABLE)
         val hits = lines.filter { it.startsWith(HIT) }.map { it.removePrefix(HIT) }.filter { it in dirs }.distinct()
         return when (hits.size) {
             0 -> ShizukuOrigin.Unproven(OriginWhy.NO_MATCH)
@@ -55,11 +73,14 @@ internal object ShizukuServerOrigin {
         }
     }
 
-    /** Runs the question over [run] (which has its own cap and returns null when it did not answer). Never throws. */
-    fun read(dirs: List<String>, run: (String) -> String?): ShizukuOrigin {
+    /** Runs the question over [run] (which has its own cap and says why when it did not answer). Never throws. */
+    fun read(dirs: List<String>, run: (String) -> ShellAnswer): ShizukuOrigin {
         val safe = dirs.filter(ShizukuStarterPaths::isShellSafe).distinct()
         if (safe.isEmpty()) return ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES)
-        val output = try { run(command(safe)) } catch (e: Exception) { null }
-        return parse(output, safe)
+        val answer = try { run(command(safe)) } catch (e: Exception) { ShellAnswer.Failed(OriginWhy.NO_ANSWER) }
+        return when (answer) {
+            is ShellAnswer.Failed -> ShizukuOrigin.Unknown(answer.why)
+            is ShellAnswer.Text -> parse(answer.text, safe)
+        }
     }
 }

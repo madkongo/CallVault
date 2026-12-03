@@ -32,7 +32,7 @@ internal object ShizukuOriginSample {
         if (block != null) return ShizukuOrigin.Unknown(OriginWhy.CALL)
         val uid = try { serverUid() } catch (e: Exception) { null }
         if (uid == 0) return ShizukuOrigin.Unknown(OriginWhy.ROOT_SERVER)
-        val candidates = try { dirs() } catch (e: Exception) { return ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER) }
+        val candidates = try { dirs() } catch (e: Exception) { return ShizukuOrigin.Unknown(OriginWhy.CANDIDATES_FAILED) }
         if (candidates.isEmpty()) return ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES)
         return try { read(candidates) } catch (e: Exception) { ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER) }
     }
@@ -51,16 +51,36 @@ internal object ShizukuOriginSample {
         else ShizukuServerOrigin.read(dirs) { cmd -> runOverOpenConnection(context, cmd) }
     }
 
-    private fun runOverOpenConnection(context: Context, command: String): String? {
-        val stream = AtomicReference<io.github.muntashirakon.adb.AdbStream?>(null)
-        val result = BoundedCall.run(
-            BoundedName.ORIGIN_READ, ShizukuServerOrigin.READ_CAP_MS,
-            onTimeout = { runCatching { stream.get()?.close() } },
-        ) {
-            val s = AdbShell.openShell(context, command)
-            stream.set(s)
-            s.use { String(it.openInputStream().readBytes()) }.takeIf { it.isNotEmpty() }
+    /** An opened shell: what it printed, and how to close it (closing unblocks a read that is stuck). */
+    internal class OpenedShell(val input: java.io.InputStream, val close: () -> Unit)
+
+    private fun runOverOpenConnection(context: Context, command: String): ShizukuServerOrigin.ShellAnswer =
+        runShell(command, ShizukuServerOrigin.READ_CAP_MS) { cmd ->
+            val s = AdbShell.openShell(context, cmd)
+            OpenedShell(s.openInputStream()) { s.close() }
         }
-        return (result as? BoundedResult.Done)?.value
+
+    /**
+     * Opens a shell with [open], reads all of it within [capMs], and says WHY when there is no text: the shell would not open or broke,
+     * the cap passed, an earlier read still held the slot, or it closed with nothing. (2026-12-03 the only word was "did not answer".)
+     */
+    internal fun runShell(command: String, capMs: Long, open: (String) -> OpenedShell): ShizukuServerOrigin.ShellAnswer {
+        val opened = AtomicReference<OpenedShell?>(null)
+        val result = BoundedCall.run(
+            BoundedName.ORIGIN_READ, capMs,
+            onTimeout = { runCatching { opened.get()?.close?.invoke() } },
+        ) {
+            val shell = open(command)
+            opened.set(shell)
+            val text = try { String(shell.input.readBytes()) } finally { runCatching { shell.close() } }
+            text.takeIf { it.isNotEmpty() }
+        }
+        return when (result) {
+            is BoundedResult.Done -> ShizukuServerOrigin.ShellAnswer.Text(result.value)
+            BoundedResult.NoValue -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.EMPTY_OUTPUT)
+            BoundedResult.TimedOut -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.TIMED_OUT)
+            BoundedResult.Busy -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.BUSY)
+            is BoundedResult.Threw -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED)
+        }
     }
 }
