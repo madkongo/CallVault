@@ -46,7 +46,10 @@ class LaunchSelfCheckRunTest {
 
     private fun shellSaying(text: String) {
         val stream = mockk<io.github.muntashirakon.adb.AdbStream>(relaxed = true)
-        every { stream.openInputStream() } returns ByteArrayInputStream(text.toByteArray())
+        val input = mockk<io.github.muntashirakon.adb.AdbInputStream>(relaxed = true)
+        val source = java.io.ByteArrayInputStream(text.toByteArray())
+        every { input.read(any<ByteArray>()) } answers { source.read(firstArg<ByteArray>()) }
+        every { stream.openInputStream() } returns input
         every { AdbShell.openShell(any(), any()) } returns stream
     }
 
