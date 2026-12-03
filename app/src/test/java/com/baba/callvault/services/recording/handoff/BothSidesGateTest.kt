@@ -114,7 +114,7 @@ class BothSidesGateTest {
         repeat(45) { m.feed(stereo(1_000, 0, 0), state = CountState.MUTED, clock = c1) }
         assertEquals(GateVerdict.Pending, m.verdict())
         val c2 = Clock(); val z = gate(CaptureShape.MIXED, clock = c2)
-        z.feed(stereo(1_000, 0, 0), state = CountState.UNREADABLE, clock = c2); c2.t = TakeoverThresholds.GATE_CAP_MS; z.feed(stereo(100, 0, 0), state = CountState.UNREADABLE, clock = c2)
+        z.feed(stereo(1_000, 0, 0), state = CountState.COUNT, clock = c2); c2.t = TakeoverThresholds.GATE_CAP_MS; z.feed(stereo(100, 0, 0), state = CountState.COUNT, clock = c2)
         assertEquals(GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO), z.verdict())
     }
 
