@@ -14,7 +14,7 @@ package com.baba.callvault.server
  */
 internal object HandoverRefusal {
 
-    enum class Code { NOT_STANDALONE, BUSY, BAD_NONCE, SAME_APK, NOT_READABLE, NOT_APP_PATH, NOT_BASE_APK, NOT_OWN_APK_PATH, NOT_PROVIDER_APK, COULD_NOT_START }
+    enum class Code { NOT_STANDALONE, BUSY, BAD_NONCE, SAME_APK, NOT_READABLE, NOT_APP_PATH, NOT_BASE_APK, NOT_OWN_APK_PATH, NOT_PROVIDER_APK, PROVIDER_UNREADABLE, COULD_NOT_START }
 
     const val ANSWER_STARTED = "started"
     private const val REFUSED = "refused:"
@@ -42,8 +42,9 @@ internal object HandoverRefusal {
         hasDotDot(installedApk) || !(installedApk.startsWith("/data/app/") || EXPAND_APP.matches(installedApk)) -> Code.NOT_APP_PATH
         !installedApk.endsWith("/base.apk") -> Code.NOT_BASE_APK
         !isOwnApkPath(installedApk) -> Code.NOT_OWN_APK_PATH
-        // The APK must be the one the provider's package runs from now; an unreadable provider path (null) keeps the path checks above.
-        providerSourceDir != null && providerSourceDir != installedApk -> Code.NOT_PROVIDER_APK
+        // The APK must be the one the provider's package runs from now. A provider path that cannot be read is NOT proof: fail closed (r2 Kotlin L5).
+        providerSourceDir == null -> Code.PROVIDER_UNREADABLE
+        providerSourceDir != installedApk -> Code.NOT_PROVIDER_APK
         else -> null
     }
 

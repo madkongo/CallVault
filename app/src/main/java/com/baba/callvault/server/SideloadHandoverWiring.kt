@@ -20,7 +20,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 
 /** The stale recorder the app was handed after an install-over, kept ONLY on a positive proof (W5 G04-D2 §2.2). Never armed, never given recording commands. */
-internal class StaleHostHandle(val binder: IBinder, val hostApk: String, val pid: Int, val startTicks: Long)
+internal class StaleHostHandle(
+    val binder: IBinder, val hostApk: String, val pid: Int, val startTicks: Long,
+    /** The death link made for this binder, so a replaced handle can unlink it. */
+    val onDeath: IBinder.DeathRecipient? = null,
+)
 
 /**
  * The persisted hand-over state (W5 G04-D2 §2.2, §2.4): the try counters for one stale daemon lifetime and the in-flight mark. Written with
@@ -33,10 +37,11 @@ internal object HandoverStore {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun loadTries(context: Context, stalePid: Int, startTicks: Long, boot: Int): SideloadHandoverPolicy.Tries {
-        val p = prefs(context)
-        val saved = SideloadHandoverPolicy.Tries(
-            p.getInt("pid", -1), p.getLong("ticks", -1L), p.getInt("count", 0), p.getLong("last", 0L), p.getInt("boot", -1),
-        )
+        // A wrong-typed value (a corrupt or hand-edited file) reads as a fresh record: a throw here would fail every pass and kill the hand-over for good.
+        val saved = runCatching {
+            val p = prefs(context)
+            SideloadHandoverPolicy.Tries(p.getInt("pid", -1), p.getLong("ticks", -1L), p.getInt("count", 0), p.getLong("last", 0L), p.getInt("boot", -1))
+        }.getOrNull() ?: return SideloadHandoverPolicy.Tries.none(stalePid, startTicks, boot)
         return saved.forDaemon(stalePid, startTicks, boot)
     }
 
@@ -45,9 +50,13 @@ internal object HandoverStore {
             .putLong("last", t.lastFailElapsed).putInt("boot", t.bootCount).commit()
     }
 
-    fun writeMark(context: Context, stage: SideloadHandoverRunner.Stage, stalePid: Int, boot: Int) {
-        prefs(context).edit().putString("stage", stage.name).putInt("mark_pid", stalePid).putInt("mark_boot", boot).commit()
+    /** [procStart] is the writing process's start (elapsedRealtime): a mark written by THIS process is a live hand-over, not a lost one (r2 L4). */
+    fun writeMark(context: Context, stage: SideloadHandoverRunner.Stage, stalePid: Int, boot: Int, procStart: Long = android.os.Process.getStartElapsedRealtime()) {
+        prefs(context).edit().putString("stage", stage.name).putInt("mark_pid", stalePid).putInt("mark_boot", boot).putLong("mark_proc", procStart).commit()
     }
+
+    /** The start of the process that wrote the mark, or -1 when unknown. */
+    fun markProcess(context: Context): Long = runCatching { prefs(context).getLong("mark_proc", -1L) }.getOrDefault(-1L)
 
     /** The stage a previous process left behind (NONE when it ended cleanly). */
     fun leftStage(context: Context): SideloadHandoverRunner.Stage =
@@ -73,9 +82,14 @@ internal object SideloadHandoverWiring {
     /** [proven]: the G13 proof (an EQUAL install secret, or an absent one with a matching fallback record). Anything else is never kept (`HO_SKIP(UNPROVEN)`). */
     fun keep(context: Context, binder: IBinder, hostApk: String?, pid: Int, startTicks: Long, proven: Boolean, onKept: (Context) -> Unit = ::post): Boolean {
         if (!proven || hostApk.isNullOrEmpty() || pid <= 0) return false
-        val h = StaleHostHandle(binder, hostApk, pid, startTicks)
-        runCatching { binder.linkToDeath({ if (handle?.binder === binder) handle = null }, 0) }.onFailure { return false }
-        handle = h
+        val previous = handle
+        // The same binder delivered again keeps its one death link (r2 Kotlin L2): a second link per redelivery only grew the list.
+        if (previous?.binder === binder) { onKept(context); return true }
+        val recipient = IBinder.DeathRecipient { if (handle?.binder === binder) handle = null }
+        runCatching { binder.linkToDeath(recipient, 0) }.onFailure { return false }
+        // A replaced handle's link is removed (r2 L9).
+        previous?.onDeath?.let { old -> runCatching { previous.binder.unlinkToDeath(old, 0) } }
+        handle = StaleHostHandle(binder, hostApk, pid, startTicks, recipient)
         onKept(context)
         return true
     }
@@ -84,8 +98,12 @@ internal object SideloadHandoverWiring {
      * Process start (off the main thread): a mark ASKED or STARTED left by a previous process, with no handle (a new process has none), is told
      * as `HO_HANDLE_LOST`, then cleared so it is told once.
      */
-    fun reportLeftMark(context: Context, log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(context, it) }) {
+    fun reportLeftMark(
+        context: Context, ownProcStart: Long = android.os.Process.getStartElapsedRealtime(), log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(context, it) },
+    ) {
         val at = HandoverFacts.leftAt(HandoverStore.leftStage(context)) ?: return
+        // A mark THIS process wrote (the kept delivery arrives at process start and may already have asked) is a live hand-over, not a lost one (r2 L4).
+        if (HandoverStore.markProcess(context) == ownProcStart) return
         log(SideloadHandoverRunner.Event.HandleLost(at))
         HandoverStore.writeMark(context, SideloadHandoverRunner.Stage.NONE, -1, RecorderTrustStore.bootCount(context))
     }
@@ -263,14 +281,8 @@ internal object SideloadHandoverWiring {
             return held !== handle?.binder && runCatching { held.isBinderAlive }.getOrDefault(false)
         }
 
-        override fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean): Boolean {
-            val end = SystemClock.elapsedRealtime() + timeoutMs
-            while (true) {
-                if (isDone()) return true
-                if (cancelled() || SystemClock.elapsedRealtime() >= end) return false
-                runCatching { Thread.sleep(POLL_MS) }
-            }
-        }
+        override fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean): Boolean =
+            HandoverPoll.waitUntil(timeoutMs, cancelled, isDone, SystemClock::elapsedRealtime, Thread::sleep)
 
         override fun nowElapsed() = SystemClock.elapsedRealtime()
         override fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = SideloadHandover.arrivalRefusalFor(nonce)
@@ -288,10 +300,23 @@ internal object SideloadHandoverWiring {
         }
     }
 
-    private const val POLL_MS = 100L
 }
 
-/** STUB (red). */
+/** The deadline poll of the hand-over's waits. An interrupt ends the wait and is handed back, never swallowed (r2 Kotlin L3). */
 internal object HandoverPoll {
-    fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean, now: () -> Long, sleep: (Long) -> Unit): Boolean = false
+    private const val POLL_MS = 100L
+
+    fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean, now: () -> Long, sleep: (Long) -> Unit): Boolean {
+        val end = now() + timeoutMs
+        while (true) {
+            if (isDone()) return true
+            if (cancelled() || now() >= end) return false
+            try {
+                sleep(POLL_MS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+        }
+    }
 }

@@ -46,10 +46,10 @@ class HandoverFactsTest {
 
     @Test fun `the four new events render as typed lines with a code or a number, no path and no free text`() {
         val lines = listOf(
-            Event.Child(ChildState.EXITED_FAILED), Event.Stayed, Event.HandleLost(LeftAt.AFTER_ASK), Event.LateStart(1_200L), Event.LateStart(null),
+            Event.Child(ChildState.EXITED_FAILED), Event.Stayed, Event.HandleLost(LeftAt.AFTER_STARTED), Event.LateStart(1_200L), Event.LateStart(null),
         ).map { HandoverLog.lineOf(it).render() }
         assertTrue(lines[0], lines[0].contains("EXITED_FAILED"))
-        assertTrue(lines[2], lines[2].contains("AFTER_ASK"))
+        assertTrue(lines[2], lines[2].contains("AFTER_STARTED"))
         assertTrue(lines[3], lines[3].contains("1200"))
         assertTrue(lines[4], lines[4].contains("unknown"))
         lines.forEach { assertTrue(it, it.startsWith("sideload hand-over")); assertFalse(it, it.contains("/data/app")) }
@@ -57,15 +57,15 @@ class HandoverFactsTest {
 
     @Test fun `a mark left by a dead process is told once as handle lost, before or after the ask, and then cleared`() {
         val told = mutableListOf<Event>()
-        HandoverStore.writeMark(app, Stage.STARTED, 10, 1)
+        HandoverStore.writeMark(app, Stage.STARTED, 10, 1, procStart = -5L)
         SideloadHandoverWiring.reportLeftMark(app) { told += it }
-        assertEquals(listOf<Event>(Event.HandleLost(LeftAt.AFTER_ASK)), told)
+        assertEquals(listOf<Event>(Event.HandleLost(LeftAt.AFTER_STARTED)), told)
         SideloadHandoverWiring.reportLeftMark(app) { told += it }
         assertEquals("told once", 1, told.size)
 
-        HandoverStore.writeMark(app, Stage.ASKED, 10, 1)
+        HandoverStore.writeMark(app, Stage.ASKED, 10, 1, procStart = -5L)
         SideloadHandoverWiring.reportLeftMark(app) { told += it }
-        assertEquals(Event.HandleLost(LeftAt.BEFORE_ASK), told.last())
+        assertEquals(Event.HandleLost(LeftAt.BEFORE_ANSWER), told.last())
     }
 
     @Test fun `no mark, no line`() {

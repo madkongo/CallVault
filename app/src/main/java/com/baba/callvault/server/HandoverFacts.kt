@@ -29,13 +29,13 @@ internal object HandoverFacts {
         else -> ChildState.UNREADABLE
     }
 
-    /** Where the app's death left the mark: ASKED = before the daemon said it started a successor, STARTED = after. */
-    enum class LeftAt { BEFORE_ASK, AFTER_ASK }
+    /** Where the app's death left the mark: ASKED = the ask was sent but the daemon's answer was not seen, STARTED = the daemon had said it started a successor. */
+    enum class LeftAt { BEFORE_ANSWER, AFTER_STARTED }
 
     fun leftAt(stage: SideloadHandoverRunner.Stage): LeftAt? = when (stage) {
         SideloadHandoverRunner.Stage.NONE -> null
-        SideloadHandoverRunner.Stage.ASKED -> LeftAt.BEFORE_ASK
-        SideloadHandoverRunner.Stage.STARTED -> LeftAt.AFTER_ASK
+        SideloadHandoverRunner.Stage.ASKED -> LeftAt.BEFORE_ANSWER
+        SideloadHandoverRunner.Stage.STARTED -> LeftAt.AFTER_STARTED
     }
 
     /** The successor's `handover_stayed` dump: true only on a positive `1`. */

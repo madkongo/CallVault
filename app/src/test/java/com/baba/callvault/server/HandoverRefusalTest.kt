@@ -23,7 +23,7 @@ class HandoverRefusalTest {
 
     private fun check(
         canRespawn: Boolean = true, busy: String? = null, n: String? = nonce, apk: String? = installed, readable: Boolean = true,
-        ownCheck: (String) -> Boolean = isOwn, provider: String? = null,
+        ownCheck: (String) -> Boolean = isOwn, provider: String? = apk,
     ) = HandoverRefusal.check(canRespawn, busy, n, apk, own, readable, ownCheck, provider)
 
     @Test fun `a clean request is accepted`() = assertNull(check())
@@ -43,10 +43,10 @@ class HandoverRefusalTest {
         assertEquals(Code.NOT_OWN_APK_PATH, check(apk = "/data/app/~~y==/com.evil.app-NEW==/base.apk"))
     }
 
-    @Test fun `the daemon refuses an apk that is not the one the provider's package runs from, and an unreadable provider keeps the path checks`() {
+    @Test fun `the daemon refuses an apk that is not the one the provider's package runs from, and an unreadable provider is refused`() {
         assertEquals(Code.NOT_PROVIDER_APK, check(provider = "/data/app/~~z==/com.baba.callvault-OTHER==/base.apk"))
         assertNull(check(provider = installed))
-        assertNull("unreadable provider path: the path checks stand", check(provider = null))
+        assertEquals("an unreadable provider path fails closed (r2 Kotlin L5)", Code.PROVIDER_UNREADABLE, check(provider = null))
         assertEquals("the path checks come first", Code.NOT_OWN_APK_PATH, check(apk = "/data/app/~~y==/com.evil.app-NEW==/base.apk", provider = "/data/app/q/base.apk"))
     }
 
