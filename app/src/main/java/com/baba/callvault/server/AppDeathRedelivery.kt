@@ -111,16 +111,19 @@ object AppDeathRedelivery {
 
     /**
      * The §5.2 rules as one pure function. [mainRunning] and [stopped] null = unreadable; each unreadable answer ends in "no delivery",
-     * never in "deliver". The reads are positive: a delivery needs the generation current, no recording, the main process absent AND the
+     * never in "deliver". [apkGone] lets a running app still get ONE delivery (§2.11). The reads are positive: a delivery needs the generation current, no recording, the main process absent AND the
      * stopped state read as false.
      */
     fun idleVerdict(
         current: Boolean, recording: Boolean, mainRunning: Boolean?, stopped: Boolean?, deliveriesThisDeath: Int, deliveriesLifetime: Int,
+        apkGone: Boolean = false,
     ): IdleVerdict = when {
         !current -> IdleVerdict.SUPERSEDED
         recording -> IdleVerdict.RECORDING
         mainRunning == null -> IdleVerdict.PROC_UNREADABLE
-        mainRunning -> IdleVerdict.RUNNING
+        // G04-D2 §2.11: this recorder's APK is gone (an install-over) and the running main process is a NEW one that was never handed this binder:
+        // one delivery per death, every other rule below still applies (stopped, caps). After it, a running app ends the death as before.
+        mainRunning && !(apkGone && deliveriesThisDeath == 0) -> IdleVerdict.RUNNING
         stopped == true -> IdleVerdict.STOPPED
         stopped == null -> IdleVerdict.STOPPED_UNKNOWN
         deliveriesThisDeath >= IDLE_MAX_PER_DEATH -> IdleVerdict.CAP_DEATH

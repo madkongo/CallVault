@@ -48,9 +48,9 @@ class OrphanBeforeIdleWakeTest {
         every { b.linkToDeath(any(), any()) } answers { recipients += firstArg<IBinder.DeathRecipient>() }
     }
 
-    private fun registerStandalone() {
+    private fun registerStandalone(apkPath: String = "/a.apk") {
         // The uid observer cannot register on a JVM (no activity manager); the death watch is registered before it and is what these tests use.
-        AppStartBinderSender.register(mockk(relaxed = true), "auth", "/a.apk", { recording.get() }, {})
+        AppStartBinderSender.register(mockk(relaxed = true), "auth", apkPath, { recording.get() }, {})
         val deliverProvider = BinderDelivery.onProviderBinder
         assertNotNull("the death watch hooks provider deliveries", deliverProvider)
         deliverProvider!!.invoke(provider())
@@ -93,6 +93,25 @@ class OrphanBeforeIdleWakeTest {
         assertFalse("one re-delivering path per generation", first.isCurrent())
         assertTrue(idleEnvs.last().isCurrent())
         assertFalse("its waits end at once", first.sleep(60_000L))
+    }
+
+    @Test
+    fun `the idle env's apkGone reads the registered apk path through the real sender (G04-D2 2_11)`() {
+        registerStandalone() // registered with "/a.apk", which does not exist: this recorder's apk is gone
+        recipients.last().binderDied()
+        assertTrue(idleEnvs.single().apkGone())
+    }
+
+    @Test
+    fun `the idle env's apkGone is false while the registered apk still exists`() {
+        val apk = java.io.File.createTempFile("base", ".apk")
+        try {
+            registerStandalone(apk.path)
+            recipients.last().binderDied()
+            assertFalse(idleEnvs.single().apkGone())
+        } finally {
+            apk.delete()
+        }
     }
 
     @Test

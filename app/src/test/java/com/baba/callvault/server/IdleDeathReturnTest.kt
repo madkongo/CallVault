@@ -34,6 +34,7 @@ class IdleDeathReturnTest {
         var recording: Boolean = false,
         var stopped: Boolean? = false,
         running: List<Boolean?> = listOf(false),
+        var apkGone: Boolean = false,
     ) : IdleDeathReturn.Env {
         private val script = running
         var looks = 0
@@ -47,6 +48,7 @@ class IdleDeathReturnTest {
         override fun isRecording() = recording
         override fun mainProcessRunning(): Boolean? = script[minOf(looks++, script.size - 1)]
         override fun isStopped() = stopped
+        override fun apkGone() = apkGone
         override fun deliver(): Boolean {
             deliveries++
             if (deliverThrows) throw IllegalStateException("provider")
@@ -141,6 +143,51 @@ class IdleDeathReturnTest {
             override fun mainProcessRunning(): Boolean? = throw IllegalStateException("x")
         }
         assertEquals(IdleVerdict.PROC_UNREADABLE, IdleDeathReturn.run(env))
+    }
+
+    // ---- G04-D2 §2.11: a stale recorder (its APK is gone) hands its binder to a running NEW app, once per death ----
+
+    @Test
+    fun `a running app and a recorder whose apk is gone gets exactly one delivery, then RUNNING ends it`() {
+        val world = World(running = listOf(true), apkGone = true)
+        assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(world))
+        assertEquals(1, world.deliveries)
+        assertEquals(1, IdleDeathReturn.lifetimeDeliveries())
+    }
+
+    @Test
+    fun `a running app with this recorder's apk still there is left alone as before`() {
+        val world = World(running = listOf(true), apkGone = false)
+        assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `the stale delivery never reopens a force-stopped app, never runs while recording, and counts against the lifetime cap`() {
+        val stopped = World(running = listOf(true), apkGone = true, stopped = true)
+        assertEquals(IdleVerdict.STOPPED, IdleDeathReturn.run(stopped))
+        assertEquals(0, stopped.deliveries)
+        val rec = World(running = listOf(true), apkGone = true, recording = true)
+        assertEquals(IdleVerdict.RECORDING, IdleDeathReturn.run(rec))
+        assertEquals(0, rec.deliveries)
+        repeat(12) { IdleDeathReturn.run(World(running = listOf(true), apkGone = true)) }
+        val late = World(running = listOf(true), apkGone = true)
+        assertEquals(IdleVerdict.CAP_LIFETIME, IdleDeathReturn.run(late))
+        assertEquals(0, late.deliveries)
+    }
+
+    @Test
+    fun `an unreadable process list is still no delivery even when the apk is gone`() {
+        val world = World(running = listOf(null), apkGone = true)
+        assertEquals(IdleVerdict.PROC_UNREADABLE, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `the pure verdict delivers a running app only on the first look of a death and only when the apk is gone`() {
+        assertEquals(IdleVerdict.DELIVER, AppDeathRedelivery.idleVerdict(true, false, true, false, 0, 0, apkGone = true))
+        assertEquals(IdleVerdict.RUNNING, AppDeathRedelivery.idleVerdict(true, false, true, false, 1, 0, apkGone = true))
+        assertEquals(IdleVerdict.RUNNING, AppDeathRedelivery.idleVerdict(true, false, true, false, 0, 0, apkGone = false))
     }
 
     // ---- the /proc read ----
