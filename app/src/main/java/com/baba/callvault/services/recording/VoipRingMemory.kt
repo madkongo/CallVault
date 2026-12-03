@@ -150,6 +150,17 @@ object VoipRingMemory {
         isRinging(e, now) || (e.answeredAt in 1L..now && now - e.answeredAt <= ANSWER_FRESH_MS)
     }
 
+    /**
+     * Whether any app's ring is still UP right now: the ring only, never "answered recently" (G04-D2 review r3, M1).
+     * [anyRingActive] stays true for [ANSWER_FRESH_MS] after an answer; a swap decision must not take that for a ring.
+     */
+    @Synchronized
+    fun anyRinging(now: Long): Boolean = entries.values.any { isRinging(it, now) }
+
+    /** Whether any app call was answered within [ANSWER_FRESH_MS] (G04-D2 review r3, M1): an ANSWERED call, though the audio mode may not show it yet. */
+    @Synchronized
+    fun anyAnsweredFresh(now: Long): Boolean = entries.values.any { it.answeredAt in 1L..now && now - it.answeredAt <= ANSWER_FRESH_MS }
+
     /** A notification of [pkg] was removed. Removing the ringing one ends the ring. */
     @Synchronized
     fun onRemoved(pkg: String, key: String, now: Long) {

@@ -118,3 +118,39 @@ class VoipRingMemoryTest {
         assertEquals(Verdict.ANSWERED_RING, VoipRingMemory.verdict(wa, 2_100))
     }
 }
+
+/** G04-D2 review r3 M1: the swap needs the ring ONLY, not the 10 s "answered" tail anyRingActive keeps. */
+class VoipRingOnlyTest {
+    private val wa = "com.whatsapp"
+
+    @After fun reset() = VoipRingMemory.clearForTest()
+
+    @Test fun `a ring up is ringing and not answered`() {
+        VoipRingMemory.onPosted(wa, "k", incomingMarker = true, ongoing = false, groupSummary = false, now = 1_000)
+        org.junit.Assert.assertTrue(VoipRingMemory.anyRinging(2_000))
+        org.junit.Assert.assertFalse(VoipRingMemory.anyAnsweredFresh(2_000))
+    }
+
+    @Test fun `an answer 3 s ago is answered fresh and NOT ringing, while anyRingActive still says true`() {
+        VoipRingMemory.onPosted(wa, "k", incomingMarker = true, ongoing = false, groupSummary = false, now = 1_000)
+        VoipRingMemory.onPosted(wa, "k", incomingMarker = false, ongoing = true, groupSummary = false, now = 5_000)
+        org.junit.Assert.assertFalse(VoipRingMemory.anyRinging(8_000))
+        org.junit.Assert.assertTrue(VoipRingMemory.anyAnsweredFresh(8_000))
+        org.junit.Assert.assertTrue("the old predicate stays true for the fresh window (why M1 exists)", VoipRingMemory.anyRingActive(8_000))
+    }
+
+    @Test fun `the answered window ends`() {
+        VoipRingMemory.onPosted(wa, "k", incomingMarker = true, ongoing = false, groupSummary = false, now = 1_000)
+        VoipRingMemory.onPosted(wa, "k", incomingMarker = false, ongoing = true, groupSummary = false, now = 5_000)
+        org.junit.Assert.assertFalse(VoipRingMemory.anyAnsweredFresh(5_000 + VoipRingMemory.ANSWER_FRESH_MS + 1))
+    }
+
+    @Test fun `audio modes group as ring, answered or unread`() {
+        val a = android.media.AudioManager::class.java
+        org.junit.Assert.assertEquals(com.baba.callvault.server.CallPhase.AudioRead.UNREAD, com.baba.callvault.server.CallPhaseReader.audioRead(null))
+        org.junit.Assert.assertEquals(com.baba.callvault.server.CallPhase.AudioRead.NORMAL, com.baba.callvault.server.CallPhaseReader.audioRead(0))
+        org.junit.Assert.assertEquals(com.baba.callvault.server.CallPhase.AudioRead.RINGTONE, com.baba.callvault.server.CallPhaseReader.audioRead(1))
+        for (m in 2..6) org.junit.Assert.assertEquals(com.baba.callvault.server.CallPhase.AudioRead.CALL, com.baba.callvault.server.CallPhaseReader.audioRead(m))
+        org.junit.Assert.assertNotNull(a)
+    }
+}
