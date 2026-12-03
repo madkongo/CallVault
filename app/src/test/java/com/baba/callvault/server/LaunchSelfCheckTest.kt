@@ -112,6 +112,6 @@ class LaunchSelfCheckTest {
 
     @Test
     fun `the process filter does not take a self-check for a host`() {
-        assertFalse(RecorderProcessFilter.isRecorderHost("app_process\u0000/\u0000com.baba.callvault.server.RecorderServer\u0000--selfcheck"))
+        assertEquals(RecorderProcessFilter.Class.NOT_OURS, RecorderProcessFilter.classify("app_process\u0000/\u0000com.baba.callvault.server.RecorderServer\u0000--selfcheck", "com.baba.callvault"))
     }
 }

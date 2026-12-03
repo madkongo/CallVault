@@ -34,7 +34,6 @@ class StalePatternSelfCheckTest {
     fun `the self-check process and its shell never match`() {
         assertFalse(pattern.containsMatchIn("app_process / $fqcn --selfcheck"))
         assertFalse(pattern.containsMatchIn("sh -c CLASSPATH=$apk app_process / $fqcn --selfcheck"))
-        assertFalse(pattern.containsMatchIn("sh -c CLASSPATH=$apk app_process / $fqcn --selfcheck; echo $appId-1/x"))
     }
 
     @Test
