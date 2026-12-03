@@ -40,10 +40,11 @@ class PairingExistingListenerTest {
     }
 
     @Test
-    fun theAlarmTriggerNeedsNoWirelessDebuggingWhenAListenerIsThere() {
+    fun theAlarmTriggerSwitchesWirelessDebuggingOnFirstBecauseAdbdIsDownThenUsesTheListener() {
+        // Round 3 (L1): the port setting outlives adbd, so at the alarm the listener is only believed after adbd is up; it is still never replaced.
         val (_, s, _) = hop(PairingHop.Via.ALARM) {}
-        assertFalse(s.calls.contains("wd"))
-        assertFalse(s.calls.contains("release-wd"))
+        assertTrue(s.calls.indexOf("wd") in 0 until s.calls.indexOf("connect"))
+        assertTrue(s.calls.contains("release-wd"))
         assertFalse(s.calls.contains("fire"))
     }
 

@@ -751,6 +751,8 @@ class DaemonKeepAliveService : Service() {
                 syncShellUsbRead(force = true) // an event: the recorder is asked at once, not at the next due tick (G07-E)
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
                 pairingProbe.nudge() // brings a lost-pairing probe forward (review C130); the next tick may run it
+                // A listener the pairing refresh could not close is tried again now (a stood-down pass at most every 5 min; one preference read otherwise).
+                com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.SCREEN_ON)
             }
         }
     }

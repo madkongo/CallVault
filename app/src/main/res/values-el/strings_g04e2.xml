@@ -12,11 +12,13 @@
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_pairing_notice_text">Το Android ξεχνά τη σύζευξη γύρω στις %1$s και οι κλήσεις δεν θα εγγράφονται μέχρι να κάνετε ξανά σύζευξη. Πατήστε για να μείνετε μόνιμα συζευγμένοι.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Το Android μπορεί να ξεχάσει τη σύζευξη γύρω στις %1$s και οι κλήσεις δεν θα εγγράφονται μέχρι να κάνετε ξανά σύζευξη. Το CallVault δεν μπορεί να επιβεβαιώσει ότι η ανανέωση λειτούργησε. Πατήστε για να μείνετε μόνιμα συζευγμένοι.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_offer">Το Android ξεχνά τη σύζευξη του CallVault περίπου μία εβδομάδα μετά την τελευταία πλήρη σύνδεση. Η επιλογή «Μόνιμη σύζευξη» κρατά αξιόπιστο κάθε συζευγμένο υπολογιστή, όπως η υπάρχουσα ρύθμιση.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Επιλογή αυτής της λειτουργίας και ερώτηση για μόνιμη σύζευξη</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_listener_stuck_title">Το CallVault άφησε ανοιχτή μια θύρα εντοπισμού σφαλμάτων</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
-    <string name="g04e2_listener_stuck_text">Δεν ήταν δυνατό να κλείσει μια σύντομη σύνδεση που άνοιξε το CallVault. Επανεκκινήστε το τηλέφωνο για να κλείσει.</string>
+    <string name="g04e2_listener_stuck_text">Μια σύντομη σύνδεση που άνοιξε το CallVault δεν έχει κλείσει ακόμη. Το CallVault συνεχίζει να προσπαθεί. Για να την κλείσετε μόνοι σας, απενεργοποιήστε τον «Ασύρματο εντοπισμό σφαλμάτων» στις επιλογές για προγραμματιστές ή επανεκκινήστε το τηλέφωνο.</string>
 </resources>

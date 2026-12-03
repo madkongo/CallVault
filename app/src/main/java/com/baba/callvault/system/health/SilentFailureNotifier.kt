@@ -579,19 +579,20 @@ object SilentFailureNotifier {
      * The pairing refresh cannot (or did not) keep the pairing alive and Android forgets it around [deadlineWall] (BabApps #496, design E2 §1.8). The
      * tap opens the app, where the existing "Stay paired for good?" question is offered once more.
      */
-    fun noteCannotRefreshPairing(context: Context, deadlineWall: Long) {
+    fun noteCannotRefreshPairing(context: Context, deadlineWall: Long, exact: Boolean = true) {
         val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(deadlineWall))
         post(
             context,
             id = ID_PAIRING_REFRESH_FAILS,
             title = LocalizedContext.of(context).getString(R.string.g04e2_pairing_notice_title),
-            text = LocalizedContext.of(context).getString(R.string.g04e2_pairing_notice_text, date),
+            // [exact] false: the date comes from our own stamp (Android 12+ never lets us read the true time), so it says "may" (round 3, H1).
+            text = LocalizedContext.of(context).getString(if (exact) R.string.g04e2_pairing_notice_text else R.string.g04e2_pairing_notice_may_text, date),
         )
     }
 
     fun clearCannotRefreshPairing(context: Context) = clear(context, ID_PAIRING_REFRESH_FAILS)
 
-    /** The pairing refresh's short listener could not be closed after its bounded tries (BabApps #496, round 2): a restart closes it. */
+    /** The pairing refresh's short listener could not be closed after its bounded tries (BabApps #496, round 2): told once; CallVault keeps trying, and the text says how to close it by hand. */
     fun noteListenerStuck(context: Context) {
         post(
             context,

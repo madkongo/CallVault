@@ -19,9 +19,9 @@ internal object PairingNoticePolicy {
     /** Wi-Fi that is merely not there yet is not worth a warning until the last half day. */
     private const val NETWORK_LEAD_MS = 12 * PairingRefreshPolicy.HOUR_MS
 
-    fun decide(verdict: Verdict, hopFailed: Boolean, remainingMs: Long, toldFor: Long, last: Long?, proven: Boolean = true, limitAssumed: Boolean = false): Boolean {
-        // Only on proof (round 2 M5): a clock we stamped ourselves is a guess, and a limit we could not read or prove is not seven days.
-        if (!proven || limitAssumed) return false
+    fun decide(verdict: Verdict, hopFailed: Boolean, remainingMs: Long, toldFor: Long, last: Long?, limitAssumed: Boolean = false): Boolean {
+        // A limit we could not read or prove is not seven days (round 2 M5). A clock we stamped ourselves may carry the notice, worded as a guess (round 3).
+        if (limitAssumed) return false
         if (last == null || toldFor == last) return false
         if (remainingMs <= 0L || remainingMs > PairingRefreshPolicy.NOTICE_LEAD_MS) return false
         return when (verdict) {

@@ -58,7 +58,7 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
             wdUnknownNotOurs = wd == WdState.UNKNOWN && !ours,
             offlineRecordingOn = AppPreferences(context).isOfflineRecordingEnabled(),
             failedHops = clock.failedHops(),
-            unknownReads = clock.unknownReads(),
+            networkKnownUntrusted = DuringCallsTrustStore.hashOfCurrent(context)?.let { it in clock.untrustedNetworks() } ?: false,
         )
     }
 
@@ -101,8 +101,8 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
 
     override fun say(key: String, line: SafeLine) = DuringCallsWd.say(context, key, line)
 
-    override fun postNotice(deadlineWall: Long) {
-        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteCannotRefreshPairing(context, deadlineWall) }
+    override fun postNotice(deadlineWall: Long, exact: Boolean) {
+        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteCannotRefreshPairing(context, deadlineWall, exact) }
             .onFailure { say("notice-failed", SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
     }
 
@@ -138,9 +138,8 @@ internal object PairingRefreshRunner {
         val app = context.applicationContext
         val clock = PairingClockStore(app)
         if (clock.marker().stage != HopStage.ARM_SENT) return
-        // A new process gets a fresh bounded sequence: the count that stood the pass down belongs to the process that ran it.
+        // Once per process (the start's own ask). The count is NOT reset here: a stood-down pass keeps its slow tries, and the user is told once.
         if (trigger == CloseTrigger.PROCESS_START && !processStartHandled.compareAndSet(false, true)) return
-        if (trigger == CloseTrigger.PROCESS_START) clock.setCloseTries(0)
         val gate = PairingProbeGate.shared
         if (!gate.tryStart()) return
         val steps = PairingHopRealSteps(app, DuringCallsWd.signalToken(), gate)
@@ -151,7 +150,7 @@ internal object PairingRefreshRunner {
         }
     }
 
-    enum class CloseTrigger { PASS, NETWORK, PROCESS_START }
+    enum class CloseTrigger { PASS, NETWORK, PROCESS_START, SCREEN_ON }
 
     private val processStartHandled = java.util.concurrent.atomic.AtomicBoolean(false)
 

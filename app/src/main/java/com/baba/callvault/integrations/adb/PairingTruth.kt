@@ -30,7 +30,7 @@ internal sealed class PairingRead {
     /** Nothing can be said; never read as "lost" and never as "fresh". */
     data class Unreadable(val why: Why) : PairingRead()
 
-    enum class Why { EMPTY, TRUNCATED, NO_KEYSTORE, MALFORMED, NO_OWN_KEY, SOURCE_FAILED, TIMED_OUT, NO_CONNECTION, IMPLAUSIBLE }
+    enum class Why { EMPTY, TRUNCATED, NO_KEYSTORE, MALFORMED, NO_OWN_KEY, SOURCE_FAILED, TIMED_OUT, NO_CONNECTION, IMPLAUSIBLE, BINARY_KEYSTORE }
 }
 
 /** Finds our entry in the text of `dumpsys adb`. Pure, holds no state, logs nothing. */
@@ -38,6 +38,7 @@ internal object PairingKeystoreParser {
     private const val REGION_OPEN = "<keyStore"
     private const val REGION_CLOSE = "</keyStore>"
     private const val ELEMENT = "<adbKey"
+    private const val ABX_MARK = "keystore=ABX"
     private const val MAX_ELEMENT_CHARS = 4_096
 
     /** A `lastConnection` this far ahead of the clock is skew; further is not a time we wrote or Android recorded (round 2, security M3). */
@@ -53,7 +54,9 @@ internal object PairingKeystoreParser {
         if (dump.isBlank()) return PairingRead.Unreadable(PairingRead.Why.EMPTY)
         if (ownKey.isNullOrBlank()) return PairingRead.Unreadable(PairingRead.Why.NO_OWN_KEY)
         val open = dump.indexOf(REGION_OPEN)
-        if (open < 0) return PairingRead.Unreadable(PairingRead.Why.NO_KEYSTORE)
+        // Android 12+ writes the keystore as binary XML and system_server prints it already decoded as text: the 8-byte time is destroyed before we
+        // see it (the OP9 capture n15/dumpsys-adb-op9-abx.bin). Its own code, so the caller falls back to our own clock (round 3, H1).
+        if (open < 0) return PairingRead.Unreadable(if (dump.contains(ABX_MARK)) PairingRead.Why.BINARY_KEYSTORE else PairingRead.Why.NO_KEYSTORE)
         val close = dump.indexOf(REGION_CLOSE, open).let { if (it < 0) dump.length else it }
         val region = dump.substring(open, close)
         var found: Long? = null

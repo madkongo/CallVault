@@ -55,7 +55,8 @@ class PairingCloseAlwaysTest {
     @Test
     fun afterTheFixedNumberOfFailedClosesThePassStandsDown() {
         assertEquals(Verdict.RUN, v(inputs().copy(closeTries = PairingClosePass.MAX_TRIES - 1, lastTryWall = 0L)))
-        assertEquals(Verdict.STOOD_DOWN, v(inputs().copy(closeTries = PairingClosePass.MAX_TRIES)))
+        // Round 3 (R1): stood down means the quick tries are spent; the next one is the slow try, due an hour after the last.
+        assertEquals(Verdict.STOOD_DOWN, v(inputs().copy(closeTries = PairingClosePass.MAX_TRIES, lastTryWall = now - 10 * 60_000L)))
     }
 
     @Test

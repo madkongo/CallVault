@@ -100,7 +100,7 @@ class PairingRefreshPolicyTest {
         assertEquals(Verdict.NOT_DUE, v(unreadable.copy(lastKeyAuthWall = now - day, trigger = Trigger.CALL_END)))
         assertEquals(Verdict.RUN, v(unreadable.copy(lastKeyAuthWall = now - day, trigger = Trigger.ALARM)))
         assertEquals(Verdict.RUN, v(base().copy(read = null, lastKeyAuthWall = null, trigger = Trigger.ALARM)))
-        assertEquals("a call with no clock and no read has nothing to judge by", Verdict.UNKNOWN_CLOCK, v(unreadable.copy(trigger = Trigger.CALL_END)))
+        assertEquals("round 3: a call with no clock and no readable time is DUE, never a stop", Verdict.RUN, v(unreadable.copy(trigger = Trigger.CALL_END)))
     }
 
     @Test

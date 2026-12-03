@@ -23,7 +23,8 @@ internal class MemClock : PairingClock {
     var offer = false
     var tries = 0
     var failed = 0
-    var unknown = 0
+    var netSkipCount = 0
+    var untrusted: String? = null
     override fun lastKeyAuthWall() = last
     override fun setLastKeyAuth(wall: Long, source: ClockSource) { last = wall; src = source }
     override fun source() = src
@@ -43,8 +44,10 @@ internal class MemClock : PairingClock {
     override fun setCloseTries(count: Int) { tries = count }
     override fun failedHops() = failed
     override fun setFailedHops(count: Int) { failed = count }
-    override fun unknownReads() = unknown
-    override fun setUnknownReads(count: Int) { unknown = count }
+    override fun netSkips() = netSkipCount
+    override fun setNetSkips(count: Int) { netSkipCount = count }
+    override fun untrustedRaw() = untrusted
+    override fun setUntrustedRaw(raw: String?) { untrusted = raw }
 }
 
 /** Scripted phone steps. [nowMs] is a fake clock that only [pause] and the explicit costs move. */
@@ -66,7 +69,9 @@ internal open class ScriptSteps(val clock: PairingClock) : HopSteps {
     var markerAtFire: HopMarker? = null
     var net = PairingNetworkTrust.Verdict.TRUSTED
     var netAsked = 0
+    var netHash: String? = "net-a"
     override fun networkTrust(): PairingNetworkTrust.Verdict { netAsked++; calls += "net"; return net }
+    override fun currentNetworkHash(): String? = netHash
 
     private fun call(n: String) { calls += n }
     override fun vetoed() = vetoed
@@ -92,7 +97,7 @@ internal open class ScriptSteps(val clock: PairingClock) : HopSteps {
 }
 
 /** The refresh's environment with the real policy and a settable world. */
-internal class ScriptEnv(val clock: MemClock, val now: Long) : RefreshEnv {
+internal class ScriptEnv(val clock: MemClock, var now: Long) : RefreshEnv {
     var limit = 7 * 24 * PairingRefreshPolicy.HOUR_MS
     var keepPaired = KeepPairedAnswer.KEEP_LIMIT
     var preConnectRead: PairingRead = PairingRead.Unreadable(PairingRead.Why.NO_CONNECTION)
@@ -103,14 +108,19 @@ internal class ScriptEnv(val clock: MemClock, val now: Long) : RefreshEnv {
     val rearmed = mutableListOf<Long>()
     var cancelled = 0
     val noticeDeadlines = mutableListOf<Long>()
+    val noticeExact = mutableListOf<Boolean>()
+    var wifi = true
+    var gate = false
+    var currentHash: String? = "net-a"
     var noticeCleared = 0
     val said = mutableListOf<String>()
 
     override fun inputs(trigger: Trigger, read: PairingRead?) = PairingRefreshPolicy.Inputs(
         modeActive = true, trigger = trigger, limitMs = limit, keepPaired = keepPaired, stayPairedWritten = false, pairingLost = false, read = read,
         ineffectiveHops = clock.ineffectiveHops(), lastKeyAuthWall = clock.lastKeyAuthWall(), nowWall = now, lastTryWall = clock.lastTryWall(),
-        callBusy = false, gateRefuses = false, wifiConnected = true, networkTrusted = true, blocked = false, wdOnNotOurs = false, wdUnknownNotOurs = false,
-        failedHops = clock.failedHops(), unknownReads = clock.unknownReads(),
+        callBusy = false, gateRefuses = gate, wifiConnected = wifi, networkTrusted = true, blocked = false, wdOnNotOurs = false, wdUnknownNotOurs = false,
+        failedHops = clock.failedHops(),
+        networkKnownUntrusted = currentHash != null && currentHash in clock.untrustedNetworks(),
     )
     override fun closeInputs() = closeIn.copy(marker = clock.marker(), closeTries = clock.closeTries(), lastTryWall = clock.lastTryWall())
     override fun readTruth() = preConnectRead
@@ -119,6 +129,6 @@ internal class ScriptEnv(val clock: MemClock, val now: Long) : RefreshEnv {
     override fun rearmAt(wall: Long) { rearmed += wall; clock.planned = wall }
     override fun cancelAlarm() { cancelled++; clock.planned = 0L }
     override fun say(key: String, line: SafeLine) { said += key + "|" + line.render() }
-    override fun postNotice(deadlineWall: Long) { noticeDeadlines += deadlineWall }
+    override fun postNotice(deadlineWall: Long, exact: Boolean) { noticeDeadlines += deadlineWall; noticeExact += exact }
     override fun clearNotice() { noticeCleared++ }
 }

@@ -12,6 +12,7 @@ import com.baba.callvault.integrations.adb.PairingRefreshPolicy.Trigger
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,28 +60,13 @@ class PairingClockR2Test {
     }
 
     @Test
-    fun anUnreadablePairingTimeWithNoClockIsNotAReasonToHop() {
+    fun anUnreadablePairingTimeWithNoClockIsDueAndTheHopStartsAClock() {
+        // Round 3 (H1): replaces "no clock never hops": on Android 12+ the time can never be read, so absent means due (PairingAbxClockTest has the capture).
         val w = world()
         alarm(w)
-        assertFalse(w.steps.calls.contains("fire"))
-        assertEquals(1, w.clock.unknown)
-        assertEquals("a day later, not an hour", listOf(now + day), w.env.rearmed)
+        assertTrue(w.steps.calls.contains("fire"))
+        assertNotNull(w.clock.last)
         assertTrue(w.steps.calls.contains("release-wd"))
-    }
-
-    @Test
-    fun theUnknownReadsStopAfterTheLimitAndTheAlarmIsCancelled() {
-        val w = world { c, _, _ -> c.unknown = PairingRefreshPolicy.UNKNOWN_READS_LIMIT - 1 }
-        alarm(w)
-        assertEquals(PairingRefreshPolicy.UNKNOWN_READS_LIMIT, w.clock.unknown)
-        assertTrue("no alarm is left to wake the phone for nothing", w.env.rearmed.isEmpty())
-    }
-
-    @Test
-    fun aT1WithNoClockAndNoReadDoesNotHopEither() {
-        val w = world()
-        runBlocking { PairingRefresh.run(Trigger.CALL_END, w.env, w.steps, w.clock) }
-        assertFalse(w.steps.calls.contains("fire"))
     }
 
     // ---- (b) a hop that keeps failing does not retry every hour for ever ----
@@ -130,7 +116,7 @@ class PairingClockR2Test {
     // ---- M5: no notice on the clock guess alone ----
 
     @Test
-    fun aStampedClockNeverPostsTheNotice() {
+    fun aStampedClockPostsTheNoticeButNotAsExact() {
         val w = world { c, _, s ->
             c.last = now - 6 * day - 2 * hour
             c.src = ClockSource.STAMPED
@@ -138,7 +124,8 @@ class PairingClockR2Test {
             s.listenerAfterMs = Long.MAX_VALUE
         }
         alarm(w)
-        assertTrue("a guess is not proof: ${w.env.noticeDeadlines}", w.env.noticeDeadlines.isEmpty())
+        // Round 3 (H1) replaces "never": a guess may warn, worded as a guess.
+        assertEquals(listOf(false), w.env.noticeExact)
     }
 
     @Test
@@ -158,9 +145,8 @@ class PairingClockR2Test {
         val d = PairingRefreshPolicy.decide(limitZero)
         assertEquals("harmless: a hop is allowed", PairingRefreshPolicy.Verdict.RUN, d.verdict)
         assertTrue(d.limitAssumed)
-        assertFalse(PairingNoticePolicy.decide(PairingRefreshPolicy.Verdict.RUN, true, 10 * hour, 0L, 5L, proven = true, limitAssumed = true))
-        assertTrue(PairingNoticePolicy.decide(PairingRefreshPolicy.Verdict.RUN, true, 10 * hour, 0L, 5L, proven = true, limitAssumed = false))
-        assertFalse(PairingNoticePolicy.decide(PairingRefreshPolicy.Verdict.RUN, true, 10 * hour, 0L, 5L, proven = false, limitAssumed = false))
+        assertFalse(PairingNoticePolicy.decide(PairingRefreshPolicy.Verdict.RUN, true, 10 * hour, 0L, 5L, limitAssumed = true))
+        assertTrue(PairingNoticePolicy.decide(PairingRefreshPolicy.Verdict.RUN, true, 10 * hour, 0L, 5L, limitAssumed = false))
         assertTrue(w.env.noticeDeadlines.isEmpty())
     }
 
@@ -179,14 +165,13 @@ class PairingClockR2Test {
 
     @Test
     fun pairingStampsTheClockResetsTheCountersAndDropsTheOldNotice() {
-        val clock = MemClock().apply { last = now - 30 * day; src = ClockSource.READ; ineffective = 2; failed = 3; unknown = 2; noticed = 5L; tries = 2 }
+        val clock = MemClock().apply { last = now - 30 * day; src = ClockSource.READ; ineffective = 2; failed = 3; noticed = 5L; tries = 2 }
         var cleared = 0
         PairingClockReset.onPaired(clock, now) { cleared++ }
         assertEquals(now, clock.last)
         assertEquals(ClockSource.STAMPED, clock.src)
         assertEquals(0, clock.ineffective)
         assertEquals(0, clock.failed)
-        assertEquals(0, clock.unknown)
         assertEquals(0L, clock.noticed)
         assertEquals("an open listener is not forgotten by a re-pair", 2, clock.tries)
         assertEquals(1, cleared)
@@ -194,11 +179,10 @@ class PairingClockR2Test {
 
     @Test
     fun anAppUpdateResetsTheFailureCounters() {
-        val clock = MemClock().apply { ineffective = 2; failed = 3; unknown = 2 }
+        val clock = MemClock().apply { ineffective = 2; failed = 3 }
         PairingClockReset.onAppUpdated(clock)
         assertEquals(0, clock.ineffective)
         assertEquals(0, clock.failed)
-        assertEquals(0, clock.unknown)
     }
 
     // ---- the T1 read is saved ----

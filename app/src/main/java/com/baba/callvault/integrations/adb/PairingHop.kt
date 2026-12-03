@@ -14,7 +14,7 @@ import com.baba.callvault.utils.safelog.templates.WdLines
 import kotlinx.coroutines.CancellationException
 
 /** When our key last made a key-authenticated connection, and where we got the number. */
-internal enum class ClockSource { READ, STAMPED }
+internal enum class ClockSource { READ, STAMPED, HOP_UNCONFIRMED }
 
 /** The one marker of the hop: `tcpip:` was sent and the listener is not known to be closed, for the boot it belongs to (the setting does not survive a reboot). */
 internal enum class HopStage { NONE, ARM_SENT }
@@ -53,9 +53,34 @@ internal interface PairingClock {
     fun failedHops(): Int = 0
     fun setFailedHops(count: Int) {}
 
-    /** Alarm runs in a row that could not read the pairing time and had no clock either. */
-    fun unknownReads(): Int = 0
-    fun setUnknownReads(count: Int) {}
+
+    /** Skips in a row because the network could not carry the listener (not on Android's list, no Wi-Fi); stretches the alarm's wait. */
+    fun netSkips(): Int = 0
+    fun setNetSkips(count: Int) {}
+
+    /** Raw store for [untrustedNetworks]: `cycle|hash,hash`, or null. */
+    fun untrustedRaw(): String? = null
+    fun setUntrustedRaw(raw: String?) {}
+
+    /**
+     * The networks (hashes) judged "not on Android's list" in THIS cycle: the memory belongs to the pairing time it was taken under, so a hop that moves
+     * the clock, a new pairing or a new read forgets it (round 3, M1).
+     */
+    fun untrustedNetworks(): Set<String> {
+        val raw = untrustedRaw() ?: return emptySet()
+        val cycle = raw.substringBefore('|').toLongOrNull() ?: return emptySet()
+        if (cycle != (lastKeyAuthWall() ?: 0L)) return emptySet()
+        return raw.substringAfter('|').split(',').filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun rememberUntrusted(hash: String) {
+        val kept = (untrustedNetworks() + hash).toList().takeLast(MAX_UNTRUSTED_NETWORKS)
+        setUntrustedRaw("${lastKeyAuthWall() ?: 0L}|${kept.joinToString(",")}")
+    }
+
+    companion object {
+        const val MAX_UNTRUSTED_NETWORKS = 8
+    }
 }
 
 internal enum class RelaunchFail { TIMEOUT, REFUSED }
@@ -116,6 +141,9 @@ internal interface HopSteps {
 
     /** Whether this network may carry the listener, read over the connection we hold (never from location); [PairingNetworkTrust.Verdict.TRUSTED] by default for fakes. */
     fun networkTrust(): PairingNetworkTrust.Verdict = PairingNetworkTrust.Verdict.TRUSTED
+
+    /** The probe's hash of the network we are on now (never the BSSID itself), or null when it cannot be told. */
+    fun currentNetworkHash(): String? = null
 
     /** The close pass gave up after [PairingClosePass.MAX_TRIES] tries: the user is told once. */
     fun tellListenerStuck() {}
@@ -232,8 +260,6 @@ internal object PairingHop {
         try {
             // Set first: a hop that fails anywhere (even before the fire) backs off from here, never re-tries on the hour for ever (round 2 H1b).
             clock.setLastTryWall(steps.nowWall())
-            // H2: adbd already listens on a tcp port: it is not ours to replace or close. Connect over it, or say why not.
-            if (steps.foreignTcpListener()) return viaExistingListener(before, steps, clock)
             var earlier = before
             if (via == Via.ALARM) {
                 wdTouched = true
@@ -247,6 +273,9 @@ internal object PairingHop {
                 }
                 earlier = fresh
             }
+            // H2: adbd already listens on a tcp port: it is not ours to replace or close. Connect over it, or say why not. Asked AFTER the alarm's
+            // Wireless-debugging connect: the port setting outlives adbd, so with adbd down at the alarm nothing listens yet (round 3, LOW L1).
+            if (steps.foreignTcpListener()) return viaExistingListener(earlier, steps, clock)
             recorderAtStart = steps.recorderState() == RecorderState.ALIVE
             if (steps.vetoed()) return cancelled(steps, Stage.BEFORE_FIRE)
             // Round 2b: a listener on 0.0.0.0 is opened only on a network Android itself trusts for Wireless debugging (read as the shell over the
@@ -254,6 +283,8 @@ internal object PairingHop {
             val net = steps.networkTrust()
             if (net != PairingNetworkTrust.Verdict.TRUSTED) {
                 steps.say(SafeLine.of(WdLines.PR_NO_LISTENER_HERE, Arg.code(net)))
+                // A verdict about the network itself (not a read that failed) is remembered for the cycle, so the next alarm does not look again (M1).
+                if (net != PairingNetworkTrust.Verdict.UNREADABLE) steps.currentNetworkHash()?.let { clock.rememberUntrusted(it) }
                 return Outcome.Skipped(PairingRefreshPolicy.Verdict.NETWORK)
             }
             if (steps.elapsedMs() > HOP_BUDGET_MS) return cancelled(steps, Stage.BUDGET)
@@ -354,7 +385,9 @@ internal object PairingHop {
                 Outcome.Ineffective
             }
             null -> {
-                clock.setLastKeyAuth(steps.nowWall(), ClockSource.STAMPED)
+                // The proof cannot be read (Android 12+ prints the keystore as text it already destroyed): our own clock starts here, as its own source
+                // so a later expiry can be counted against the hop (PairingClockReset.onPaired).
+                clock.setLastKeyAuth(steps.nowWall(), ClockSource.HOP_UNCONFIRMED)
                 steps.say(SafeLine.of(WdLines.PR_DONE, Arg.code(Proof.UNVERIFIED)))
                 Outcome.Done(moved = null)
             }

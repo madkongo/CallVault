@@ -12,11 +12,13 @@
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_pairing_notice_text">Android zapomni parowanie około %1$s, a rozmowy nie będą nagrywane do ponownego sparowania. Dotknij, aby wybrać stałe parowanie.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android może zapomnieć parowanie około %1$s, a rozmowy nie będą nagrywane do ponownego sparowania. CallVault nie może potwierdzić, że odnowienie się powiodło. Dotknij, aby wybrać stałe parowanie.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_offer">Android zapomina parowanie CallVault około tygodnia po ostatnim pełnym połączeniu. „Zostań sparowany na stałe” utrzymuje zaufanie do każdego sparowanego komputera, jak istniejące ustawienie.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Wybierz ten tryb, a potem zapytaj mnie o stałe parowanie</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_listener_stuck_title">CallVault zostawił otwarty port debugowania</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
-    <string name="g04e2_listener_stuck_text">Nie udało się zamknąć krótkiego połączenia otwartego przez CallVault. Uruchom telefon ponownie, aby je zamknąć.</string>
+    <string name="g04e2_listener_stuck_text">Nie udało się jeszcze zamknąć krótkiego połączenia otwartego przez CallVault. CallVault próbuje dalej. Aby zamknąć je samodzielnie, wyłącz „Debugowanie bezprzewodowe” w opcjach programisty lub uruchom telefon ponownie.</string>
 </resources>

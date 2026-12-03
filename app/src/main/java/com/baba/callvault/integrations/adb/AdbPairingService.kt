@@ -317,7 +317,11 @@ class AdbPairingService : Service() {
                 PairingProof.noteClaimed(applicationContext)
                 // A new pairing is a new entry in Android's keystore: the pairing clock starts over (BabApps #496, round 2 H1).
                 try {
-                    PairingClockReset.onPaired(PairingClockStore(applicationContext), System.currentTimeMillis()) {
+                    PairingClockReset.onPaired(
+                        PairingClockStore(applicationContext),
+                        System.currentTimeMillis(),
+                        limitMs = KeepPaired.systemLimit(applicationContext).read()?.takeIf { it > 0L } ?: PairingRefreshPolicy.ANDROID_DEFAULT_LIMIT_MS,
+                    ) {
                         com.baba.callvault.system.health.SilentFailureNotifier.clearCannotRefreshPairing(applicationContext)
                     }
                     PairingRefreshRunner.replan(applicationContext)

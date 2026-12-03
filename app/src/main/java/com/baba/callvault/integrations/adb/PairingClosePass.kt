@@ -29,8 +29,14 @@ internal object PairingClosePass {
     /** A failed pass waits this long before the next (shorter than the hop's hour: an open listener should not wait for the next join). */
     const val BACKOFF_MS = 5 * 60_000L
 
-    /** Failed closes after which the pass stands down and tells the user (a fixed small number, never an endless loop). */
+    /** Failed closes after which the quick tries end and the user is told (once). The pass then goes on slowly, see [SLOW_SPACING_MS]. */
     const val MAX_TRIES = 4
+
+    /** After the quick tries a listener that may still be open is tried again this long after the last try, until it is closed (round 3, security R1). */
+    const val SLOW_SPACING_MS = 60 * 60_000L
+
+    /** A network change, screen-on or process start asks a stood-down pass at most this often. */
+    const val SLOW_URGENT_SPACING_MS = 5 * 60_000L
 
     /** After a network change or the process start the gap between two tries is this short (the exposure has just changed). */
     const val URGENT_SPACING_MS = 10_000L
@@ -77,6 +83,12 @@ internal object PairingClosePass {
      * a longer wait, then it stands down (told). Worst time open with adbd up: the in-hop closes (about 10 s), then tries at +30 s, +2.5 min and +12.5 min
      * (every keep-alive tick is a minute apart, and a network change or the process start may ask sooner), about 13 minutes, then the user is told.
      */
+    /**
+     * Round 3 (security R1): STOOD_DOWN no longer ends the tries. After [MAX_TRIES] it only means "the quick tries are spent": the next try is due
+     * [SLOW_SPACING_MS] after the last (or [SLOW_URGENT_SPACING_MS] on a network change, screen-on or process start), and goes on until the listener is
+     * closed. Worst time open with the phone awake: about 13 min to the notice, then one try an hour. In Doze the retry alarm is
+     * `setAndAllowWhileIdle`, which the platform spaces about 9 min apart or more, so a try is late by that much at most (📐 from the documentation).
+     */
     fun decide(i: Inputs): Decision {
         fun stop(v: Verdict) = Decision(v, false)
         if (i.marker.stage != HopStage.ARM_SENT) return stop(Verdict.NOTHING_TO_CLOSE)
@@ -84,14 +96,15 @@ internal object PairingClosePass {
         // The port setting does not survive a reboot, so a marker of another boot has nothing left to close.
         if (i.marker.bootCount != i.bootCount) return stop(Verdict.CLEAR_MARKER)
         if (i.callBusy) return stop(Verdict.CALL)
-        if (i.closeTries >= MAX_TRIES) return stop(Verdict.STOOD_DOWN)
+        val standDown = i.closeTries >= MAX_TRIES
         val needsWd = !i.adbdUp
         val spacing = when {
+            standDown -> maxOf(if (i.urgent) SLOW_URGENT_SPACING_MS else SLOW_SPACING_MS, if (needsWd) BACKOFF_MS else 0L)
             needsWd -> maxOf(backoffMs(i.closeTries), BACKOFF_MS) // a Wireless-debugging on/off is never repeated faster than this
             i.urgent -> minOf(backoffMs(i.closeTries), URGENT_SPACING_MS)
             else -> backoffMs(i.closeTries)
         }
-        if (i.nowWall - i.lastTryWall in 0 until spacing) return stop(Verdict.BACKING_OFF)
+        if (i.nowWall - i.lastTryWall in 0 until spacing) return stop(if (standDown) Verdict.STOOD_DOWN else Verdict.BACKING_OFF)
         if (needsWd) {
             if (!i.modeActive) return stop(Verdict.NOT_THIS_MODE)
             if (!i.wifiConnected || !i.networkTrusted) return stop(Verdict.NETWORK)

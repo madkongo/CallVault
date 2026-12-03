@@ -31,8 +31,11 @@ internal interface RefreshEnv {
     /** Says [line] once per change of [key] (a repeated verdict is one line). */
     fun say(key: String, line: SafeLine)
 
-    /** The "CallVault can't refresh its pairing; Android forgets it around <date>" notice (posted at most once per cycle by the caller). */
-    fun postNotice(deadlineWall: Long) {}
+    /**
+     * The "CallVault can't refresh its pairing; Android forgets it around <date>" notice (posted at most once per cycle by the caller). [exact] false:
+     * the date comes from our own stamp, so the words say "may" (round 3, H1).
+     */
+    fun postNotice(deadlineWall: Long, exact: Boolean = true) {}
 
     /** The refresh worked: any such notice goes. */
     fun clearNotice() {}
@@ -45,18 +48,34 @@ internal object PairingAlarmPlan {
     /** The refresh starts a day before Android forgets the key. */
     fun dueAt(lastWall: Long, limitMs: Long): Long = lastWall + limitMs - PairingRefreshPolicy.NOTICE_LEAD_MS
 
-    /** An alarm run that could not read the time and had no clock tries again a day later, [PairingRefreshPolicy.UNKNOWN_READS_LIMIT] times. */
-    const val UNKNOWN_RETRY_MS = 24 * PairingRefreshPolicy.HOUR_MS
+    /** The last moment worth waking the phone for, this long before the deadline (a hop needs minutes; [PairingRefreshPolicy.TOO_CLOSE_MS] is the hard stop). */
+    const val LAST_CHANCE_MARGIN_MS = 30 * 60_000L
 
-    fun after(verdict: Verdict, dueAt: Long?, nowWall: Long, unknownReads: Int = 0): Long? = when (verdict) {
+    fun lastChanceAt(lastWall: Long?, limitMs: Long): Long? = lastWall?.let { it + limitMs - LAST_CHANCE_MARGIN_MS }
+
+    /**
+     * [netSkips]: skips in a row because the network could not carry the listener. The wait doubles with each (1, 2, 4, then 8 h), so a day that
+     * can never succeed wakes the phone about 6 times instead of 24 (round 3, M1), and never later than [lastChanceAt].
+     */
+    fun after(verdict: Verdict, dueAt: Long?, nowWall: Long, netSkips: Int = 0, lastChanceAt: Long? = null): Long? = when (verdict) {
         Verdict.NOT_DUE -> dueAt
-        Verdict.UNKNOWN_CLOCK -> if (unknownReads >= PairingRefreshPolicy.UNKNOWN_READS_LIMIT) null else nowWall + UNKNOWN_RETRY_MS
-        Verdict.CALL, Verdict.GATE, Verdict.NETWORK, Verdict.BLOCKED, Verdict.NOT_OUR_ON, Verdict.HIDDEN, Verdict.BACKING_OFF -> nowWall + RETRY_MS
+        Verdict.NETWORK -> networkRetry(nowWall, netSkips, lastChanceAt)
+        Verdict.CALL, Verdict.GATE, Verdict.BLOCKED, Verdict.NOT_OUR_ON, Verdict.HIDDEN, Verdict.BACKING_OFF -> nowWall + RETRY_MS
         else -> null
     }
 
-    /** The close pass retries the same way for the same reasons. */
-    fun afterClose(verdict: PairingClosePass.Verdict, nowWall: Long): Long? = when (verdict) {
+    private fun networkRetry(nowWall: Long, netSkips: Int, lastChanceAt: Long?): Long? {
+        val at = nowWall + PairingRefreshPolicy.backoffMs(netSkips)
+        if (lastChanceAt == null) return at
+        return if (lastChanceAt <= nowWall) null else minOf(at, lastChanceAt)
+    }
+
+    /**
+     * The close pass retries the same way for the same reasons; a stood-down pass waits [PairingClosePass.SLOW_SPACING_MS] after its last try
+     * ([lastTryWall]), never less than the retry alarm's own spacing.
+     */
+    fun afterClose(verdict: PairingClosePass.Verdict, nowWall: Long, lastTryWall: Long = 0L): Long? = when (verdict) {
+        PairingClosePass.Verdict.STOOD_DOWN -> maxOf(nowWall + PairingClosePass.RETRY_ALARM_MS, lastTryWall + PairingClosePass.SLOW_SPACING_MS)
         PairingClosePass.Verdict.CALL, PairingClosePass.Verdict.BACKING_OFF -> nowWall + PairingClosePass.RETRY_ALARM_MS
         PairingClosePass.Verdict.NETWORK, PairingClosePass.Verdict.GATE, PairingClosePass.Verdict.BLOCKED, PairingClosePass.Verdict.NOT_OUR_ON -> nowWall + RETRY_MS
         else -> null
@@ -70,6 +89,9 @@ internal object PairingAlarmPlan {
 internal object PairingRefresh {
     /** An alarm for "judge it now": a clock that is absent is due, and the first read of the true time decides. */
     const val SOON_MS = 60_000L
+
+    /** The skip count stops growing here (the wait is capped at 8 h by then). */
+    private const val MAX_NET_SKIPS = 4
 
     /** A worker pass or a join: a leftover listener is closed (never a new one opened), and nothing else. */
     suspend fun closeOnly(env: RefreshEnv, steps: HopSteps, clock: PairingClock) {
@@ -86,13 +108,13 @@ internal object PairingRefresh {
         val d = PairingRefreshPolicy.decide(env.inputs(Trigger.ALARM, null))
         val last = clock.lastKeyAuthWall()
         val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
-        // A clock that is absent (an upgrade, a phone that never read) plans a READ in an hour, never a hop in a minute: the alarm reads the true time
-        // after it connects and fires only if that says it is due (round 2 H1).
+        // A clock that is absent (an upgrade, a phone whose time can never be read) is DUE: the first hop is planned in an hour, not in a minute (an
+        // update's or a boot's other work goes first), and its connect starts a clock of ours (round 3, H1).
         val at = when {
             d.verdict == Verdict.RUN && last == null -> now + PairingRefreshPolicy.HOUR_MS
             d.verdict == Verdict.RUN -> now + SOON_MS
             d.verdict == Verdict.BACKING_OFF -> backingOffUntil(env, clock, now)
-            else -> PairingAlarmPlan.after(d.verdict, due, now, clock.unknownReads())
+            else -> PairingAlarmPlan.after(d.verdict, due, now, clock.netSkips(), PairingAlarmPlan.lastChanceAt(last, env.effectiveLimitMs()))
         }
         tell(env, clock, d.verdict, false, last, d.limitAssumed, readFound = false)
         if (at == null) {
@@ -123,7 +145,8 @@ internal object PairingRefresh {
             val last = (read as? PairingRead.Found)?.lastConnectionMs ?: clock.lastKeyAuthWall()
             tell(env, clock, decision.verdict, false, last, decision.limitAssumed, read is PairingRead.Found)
             val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
-            replan(env, nextAfterSkip(env, clock, decision.verdict, due))
+            if (decision.verdict == Verdict.NETWORK) countNetSkip(trigger, clock)
+            replan(env, nextAfterSkip(env, clock, decision.verdict, due, last))
             return
         }
         val via = if (trigger == Trigger.ALARM) PairingHop.Via.ALARM else PairingHop.Via.CALL_END
@@ -132,14 +155,14 @@ internal object PairingRefresh {
         when (outcome) {
             is PairingHop.Outcome.Done -> {
                 clock.setFailedHops(0)
-                clock.setUnknownReads(0)
+                clock.setNetSkips(0)
                 env.clearNotice()
             }
             is PairingHop.Outcome.Skipped -> {
-                if (outcome.verdict == Verdict.UNKNOWN_CLOCK) clock.setUnknownReads(clock.unknownReads() + 1)
                 val due = newLast?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
+                if (outcome.verdict == Verdict.NETWORK) countNetSkip(trigger, clock)
                 tell(env, clock, outcome.verdict, false, newLast, decision.limitAssumed, readFound = newLast != null && clock.source() == ClockSource.READ)
-                replan(env, nextAfterSkip(env, clock, outcome.verdict, due))
+                replan(env, nextAfterSkip(env, clock, outcome.verdict, due, newLast))
                 return
             }
             else -> {
@@ -159,9 +182,14 @@ internal object PairingRefresh {
         )
     }
 
-    private fun nextAfterSkip(env: RefreshEnv, clock: PairingClock, verdict: Verdict, due: Long?): Long? =
+    private fun nextAfterSkip(env: RefreshEnv, clock: PairingClock, verdict: Verdict, due: Long?, last: Long?): Long? =
         if (verdict == Verdict.BACKING_OFF) backingOffUntil(env, clock, env.nowWall())
-        else PairingAlarmPlan.after(verdict, due, env.nowWall(), clock.unknownReads())
+        else PairingAlarmPlan.after(verdict, due, env.nowWall(), clock.netSkips(), PairingAlarmPlan.lastChanceAt(last, env.effectiveLimitMs()))
+
+    /** Only an alarm run counts a network skip: a call that ends off Wi-Fi is not the alarm failing, and must not stretch its wait. */
+    private fun countNetSkip(trigger: Trigger, clock: PairingClock) {
+        if (trigger == Trigger.ALARM) clock.setNetSkips(minOf(clock.netSkips() + 1, MAX_NET_SKIPS))
+    }
 
     /** True when the marker was only stale (another boot) and the pass goes on as an ordinary one. */
     private suspend fun closeLeftover(trigger: Trigger, env: RefreshEnv, steps: HopSteps, clock: PairingClock): Boolean {
@@ -192,12 +220,10 @@ internal object PairingRefresh {
     private fun planAfterClose(env: RefreshEnv, clock: PairingClock) {
         val marker = clock.marker()
         if (marker.stage == HopStage.ARM_SENT) {
+            // Round 3, R1: a stood-down pass is not given up on: its alarm is the slow try, an hour after the last one.
             val verdict = PairingClosePass.decide(env.closeInputs()).verdict
-            // A stood-down close pass must not take the refresh's alarm with it: the refresh itself waits for the marker, the alarm stays planned.
-            if (verdict != PairingClosePass.Verdict.STOOD_DOWN) {
-                replan(env, PairingAlarmPlan.afterClose(verdict, env.nowWall()))
-                return
-            }
+            replan(env, PairingAlarmPlan.afterClose(verdict, env.nowWall(), clock.lastTryWall()))
+            return
         }
         replan(env, clock.lastKeyAuthWall()?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) })
     }
@@ -209,13 +235,14 @@ internal object PairingRefresh {
     private fun tell(env: RefreshEnv, clock: PairingClock, verdict: Verdict, hopFailed: Boolean, last: Long?, limitAssumed: Boolean, readFound: Boolean) {
         if (last == null) return
         val deadline = last + env.effectiveLimitMs()
-        // The user is told only on proof (round 2 M5): the time came from our own key's entry in dumpsys adb, and the limit is a real setting.
-        val proven = readFound || clock.source() == ClockSource.READ
+        // The time is exact when it came from our own key's entry in dumpsys adb. On Android 12+ it never does, so a stamp of ours may carry the notice
+        // too, worded as "may" (round 3, H1). A limit we could not read or prove still posts nothing (round 2, M5).
+        val exact = readFound || clock.source() == ClockSource.READ
         val failing = hopFailed || clock.failedHops() >= PairingRefreshPolicy.FAILED_NOTICE_AFTER
-        if (!PairingNoticePolicy.decide(verdict, failing, deadline - env.nowWall(), clock.noticeFor(), last, proven, limitAssumed)) return
+        if (!PairingNoticePolicy.decide(verdict, failing, deadline - env.nowWall(), clock.noticeFor(), last, limitAssumed)) return
         clock.setNoticeFor(last)
         clock.setOfferPending(true)
-        env.postNotice(deadline)
+        env.postNotice(deadline, exact)
     }
 
     private fun replan(env: RefreshEnv, at: Long?) {

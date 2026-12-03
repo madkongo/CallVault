@@ -57,6 +57,8 @@ internal class PairingHopRealSteps(
 
     override fun foreignTcpListener(): Boolean = AdbShell.pairingForeignTcpListener()
 
+    override fun currentNetworkHash(): String? = runCatching { DuringCallsTrustStore.hashOfCurrent(context) }.getOrNull()
+
     override fun tellListenerStuck() {
         runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteListenerStuck(context) }
             .onFailure { say(SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }

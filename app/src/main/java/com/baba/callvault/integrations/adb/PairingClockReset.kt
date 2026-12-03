@@ -14,14 +14,21 @@ package com.baba.callvault.integrations.adb
  */
 internal object PairingClockReset {
     /**
-     * `pair()` worked: Android's entry for our key is new, so whatever the clock held (a read of the old entry included) is wrong. Stamped (a guess, never
-     * proof for a notice) until the first read; the counters and the old notice start over. An open listener (the close count) is not forgotten.
+     * `pair()` worked: Android's entry for our key is new, so whatever the clock held (a read of the old entry included) is wrong. Stamped (a guess)
+     * until the first read; the counters and the old notice start over. An open listener (the close count) is not forgotten.
+     *
+     * The one thing kept is evidence against the hop (round 3, H1): when the clock we held was set by a hop whose proof could not be read, the key
+     * has expired since, and no hop failed or was skipped for its network in between, the hops did not keep it alive. That counts as an ineffective
+     * hop, up to the cap, so the safety net works on phones where the time cannot be read.
      */
-    fun onPaired(clock: PairingClock, nowWall: Long, clearNotice: () -> Unit) {
+    fun onPaired(clock: PairingClock, nowWall: Long, limitMs: Long = PairingRefreshPolicy.ANDROID_DEFAULT_LIMIT_MS, clearNotice: () -> Unit) {
+        val previous = clock.lastKeyAuthWall()
+        val blamesHop = clock.source() == ClockSource.HOP_UNCONFIRMED && previous != null && nowWall >= previous + limitMs &&
+            clock.failedHops() == 0 && clock.netSkips() == 0
+        clock.setIneffectiveHops(if (blamesHop) minOf(clock.ineffectiveHops() + 1, PairingRefreshPolicy.INEFFECTIVE_LIMIT) else 0)
         clock.setLastKeyAuth(nowWall, ClockSource.STAMPED)
-        clock.setIneffectiveHops(0)
         clock.setFailedHops(0)
-        clock.setUnknownReads(0)
+        clock.setNetSkips(0)
         clock.setNoticeFor(0L)
         clearNotice()
     }
@@ -30,6 +37,6 @@ internal object PairingClockReset {
     fun onAppUpdated(clock: PairingClock) {
         clock.setIneffectiveHops(0)
         clock.setFailedHops(0)
-        clock.setUnknownReads(0)
+        clock.setNetSkips(0)
     }
 }

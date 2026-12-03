@@ -12,11 +12,13 @@
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_pairing_notice_text">Android 大约在 %1$s 忘记配对，之后在重新配对前不会录制通话。点按即可选择永久保持配对。</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android 可能会在约 %1$s 忘记配对，之后在重新配对前不会录制通话。CallVault 无法确认配对刷新是否生效。点按即可选择永久保持配对。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_offer">Android 会在最后一次完整连接约一周后忘记 CallVault 的配对。“永久保持配对”会让每台已配对的电脑保持受信任，与现有设置相同。</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">选择此模式，然后询问我是否保持配对</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_listener_stuck_title">CallVault 遗留了一个打开的调试端口</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
-    <string name="g04e2_listener_stuck_text">CallVault 打开的短暂连接无法关闭。请重启手机以将其关闭。</string>
+    <string name="g04e2_listener_stuck_text">CallVault 打开的短暂连接暂时无法关闭，CallVault 会继续尝试。如需自行关闭，请在开发者选项中关闭“无线调试”，或重启手机。</string>
 </resources>

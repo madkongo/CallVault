@@ -12,11 +12,13 @@
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_pairing_notice_text">Android забуде сполучення приблизно %1$s, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. Торкніться, щоб зберегти сполучення назавжди.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android може забути сполучення приблизно %1$s, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. CallVault не може підтвердити, що оновлення сполучення спрацювало. Торкніться, щоб зберегти сполучення назавжди.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_offer">Android забуває сполучення CallVault приблизно за тиждень після останнього повного з’єднання. «Залишатися сполученим» зберігає довіру до кожного сполученого комп’ютера, як наявне налаштування.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Обрати цей режим, а потім запитати мене про збереження сполучення</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_listener_stuck_title">CallVault залишив відкритим порт налагодження</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
-    <string name="g04e2_listener_stuck_text">Не вдалося закрити коротке з\'єднання, відкрите CallVault. Перезавантажте телефон, щоб закрити його.</string>
+    <string name="g04e2_listener_stuck_text">Коротке з’єднання, відкрите CallVault, поки не вдалося закрити. CallVault продовжує спроби. Щоб закрити його самостійно, вимкніть «Налагодження через Wi‑Fi» у розділі «Для розробників» або перезавантажте телефон.</string>
 </resources>

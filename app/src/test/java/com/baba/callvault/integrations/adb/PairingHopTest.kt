@@ -198,7 +198,7 @@ class PairingHopTest {
     fun anUnreadableProofStampsOurClockAsUnverified() {
         val (out, _, clock) = run(before = PairingRead.Unreadable(PairingRead.Why.TIMED_OUT)) { }
         assertEquals(PairingHop.Outcome.Done(moved = null), out)
-        assertEquals(ClockSource.STAMPED, clock.src)
+        assertEquals(ClockSource.HOP_UNCONFIRMED, clock.src)
         assertEquals(0, clock.ineffective)
     }
 
