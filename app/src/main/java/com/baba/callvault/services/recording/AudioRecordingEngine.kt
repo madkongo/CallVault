@@ -591,6 +591,14 @@ class AudioRecordingEngine {
     @Volatile private var handoffRoute: com.baba.callvault.services.recording.handoff.RouteClass? = null
 
     /**
+     * The token of this call's open handoff takeover (G02-D3 r3): the one the recorder checks on `switchCallSource`, so a switch is only ever asked of the
+     * call that is recording. 0 = none: no carrier VOICE_CALL handoff is open on this engine (another source, a daemon or local capture, not started yet,
+     * or already released). It is set when the handoff begins and cleared when it is released, so a later call's route can never carry this one's token.
+     */
+    @Volatile var handoffCallToken: Long = 0L
+        private set
+
+    /**
      * True when this session records a Wi-Fi call through the app-call capture (loopback mix + mic)
      * instead of VOICE_CALL (#45). The daemon owns it like any daemon-mode recording.
      */
@@ -1009,7 +1017,7 @@ class AudioRecordingEngine {
                 appGetsPaused = appGetsPaused,
             ) &&
             startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled).also { ok ->
-                if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null }
+                if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null; handoffCallToken = 0L }
             }
         ) {
             handoffMode = true
@@ -1458,6 +1466,18 @@ class AudioRecordingEngine {
         // without a journal (its raw would go to the parser repair, raw kept).
         val handoffJournal = takeJournalSink(context)
         handoffJournalForFallback = handoffJournal
+        // #400: a SOURCE end of this capture may be taken over by a new recorder-side capture (carrier VOICE_CALL only: the same
+        // recorder, so the platform's own restore rules apply to it). Null for every other source: today's end, byte for byte.
+        val takeoverHooks = if (audioSourceEnum == ScrcpyAudioSource.VOICE_CALL) {
+            com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.build(
+                context, service, audioSourceEnum.cliKey,
+                resilientAvailable = { com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING.isAvailable(com.baba.callvault.data.AppPreferences(context).getPrivilegedMode(), android.os.Build.VERSION.SDK_INT) },
+                part1Route = { handoffRoute },
+            ) { line ->
+                CallEndLog.record(context, line)
+            }
+        } else null
+
         HandoffReceiver.begin(
             HandoffReceiver.Target(
                 outputFd = outFd,
@@ -1489,19 +1509,10 @@ class AudioRecordingEngine {
             onSnapshot = { label -> appContext?.let { com.baba.callvault.system.diagnostics.MicOpDiagnostics.snapshotAsync(it, label) } },
             onCaptureEnded = { line -> handoffCaptureEnded(line) },
             callUp = { appContext?.let { CallActivity.deviceCallStillUp(it) } },
-            // #400: a SOURCE end of this capture may be taken over by a new recorder-side capture (carrier VOICE_CALL only: the same
-            // recorder, so the platform's own restore rules apply to it). Null for every other source: today's end, byte for byte.
-            takeover = if (audioSourceEnum == ScrcpyAudioSource.VOICE_CALL) {
-                com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.build(
-                    context, service, audioSourceEnum.cliKey,
-                    resilientAvailable = { com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING.isAvailable(com.baba.callvault.data.AppPreferences(context).getPrivilegedMode(), android.os.Build.VERSION.SDK_INT) },
-                    part1Route = { handoffRoute },
-                ) { line ->
-                    CallEndLog.record(context, line)
-                }
-            } else null,
+            takeover = takeoverHooks,
         )
         handoffVoiceCall = audioSourceEnum == ScrcpyAudioSource.VOICE_CALL
+        handoffCallToken = takeoverHooks?.token ?: 0L
         handoffRoute = if (handoffVoiceCall) com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.routeClassNow(context) else null
         handoffSession = HandoffReceiver.currentSession
         AppLogger.i(TAG, "Handoff: calling daemon startHandoff(${audioSourceEnum.cliKey}, $HANDOFF_SAMPLE_RATE, $preferredChannels)")
@@ -1526,6 +1537,7 @@ class AudioRecordingEngine {
         }
         AppLogger.w(TAG, "Handoff did not establish (delivered=$delivered); releasing + falling back to daemon path")
         HandoffReceiver.abort()
+        handoffCallToken = 0L // not established: the fallback path's call has no handoff token
         runCatching { service.stopHandoff() }
         return false
     }
@@ -1572,6 +1584,7 @@ class AudioRecordingEngine {
             // which is exactly the case this path exists to survive).
             // Before the wait: an end the receiver reports while stop() is waiting is the hang-up, not an early end.
             handoffRecordingFlag.set(false)
+            handoffCallToken = 0L
             val stopResult = runCatching { HandoffReceiver.stop(handoffStopJoinMs) }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
             droppedTailMs = 0L

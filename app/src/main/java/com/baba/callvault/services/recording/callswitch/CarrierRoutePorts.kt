@@ -23,8 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * typed always-on lines, and the loud notice posted by [showNotice] on the main thread.
  *
  * What it cannot read yet, it says so and never guesses: the per-channel far runs are not published by the recorder (liveZeroRunsMs has two values), so
- * [readInputs] answers RUNS_UNSUPPORTED and the decision stays put (ROUTE_RUNS_UNSUPPORTED). The call token of the open handoff is not exposed to the app
- * either, so every switch call carries token 0 and the recorder refuses it with REFUSED_NO_TOKEN, logged. Both are the integration owed (r2 report).
+ * [readInputs] answers RUNS_UNSUPPORTED and the decision stays put (ROUTE_RUNS_UNSUPPORTED), owed with the recorder's run publication.
+ * [callToken] is the open handoff's token of THIS call (the engine's, 0 when none is open): the recorder refuses 0 (REFUSED_NO_TOKEN) and a token of an earlier
+ * call (REFUSED_STALE_CALL), and either answer is a refused switch here, never a done one.
  */
 internal class CarrierRoutePorts(
     private val app: Context,
