@@ -101,8 +101,19 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
 
     override fun say(key: String, line: SafeLine) = DuringCallsWd.say(context, key, line)
 
-    override fun postNotice(deadlineWall: Long, exact: Boolean) {
-        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteCannotRefreshPairing(context, deadlineWall, exact) }
+    override fun postNotice(deadlineWall: Long, kind: NoticeKind) {
+        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteCannotRefreshPairing(context, deadlineWall, textRes(kind)) }
+            .onFailure { say("notice-failed", SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
+    }
+
+    private fun textRes(kind: NoticeKind): Int = when (kind) {
+        NoticeKind.EXACT -> com.baba.callvault.R.string.g04e2_pairing_notice_text
+        NoticeKind.MAY_UNCONFIRMED -> com.baba.callvault.R.string.g04e2_pairing_notice_may_text
+        NoticeKind.MAY_NOT_REFRESHED -> com.baba.callvault.R.string.g04e2_pairing_notice_may_skipped_text
+    }
+
+    override fun postUndatedNotice() {
+        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteCannotRefreshPairingUndated(context) }
             .onFailure { say("notice-failed", SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
     }
 

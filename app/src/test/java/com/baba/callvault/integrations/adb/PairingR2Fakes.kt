@@ -25,6 +25,7 @@ internal class MemClock : PairingClock {
     var failed = 0
     var netSkipCount = 0
     var untrusted: String? = null
+    var stuckToldFlag = false
     override fun lastKeyAuthWall() = last
     override fun setLastKeyAuth(wall: Long, source: ClockSource) { last = wall; src = source }
     override fun source() = src
@@ -46,6 +47,8 @@ internal class MemClock : PairingClock {
     override fun setFailedHops(count: Int) { failed = count }
     override fun netSkips() = netSkipCount
     override fun setNetSkips(count: Int) { netSkipCount = count }
+    override fun listenerStuckTold() = stuckToldFlag
+    override fun setListenerStuckTold(told: Boolean) { stuckToldFlag = told }
     override fun untrustedRaw() = untrusted
     override fun setUntrustedRaw(raw: String?) { untrusted = raw }
 }
@@ -109,6 +112,8 @@ internal class ScriptEnv(val clock: MemClock, var now: Long) : RefreshEnv {
     var cancelled = 0
     val noticeDeadlines = mutableListOf<Long>()
     val noticeExact = mutableListOf<Boolean>()
+    val noticeKinds = mutableListOf<NoticeKind>()
+    var undatedNotices = 0
     var wifi = true
     var gate = false
     var currentHash: String? = "net-a"
@@ -129,6 +134,7 @@ internal class ScriptEnv(val clock: MemClock, var now: Long) : RefreshEnv {
     override fun rearmAt(wall: Long) { rearmed += wall; clock.planned = wall }
     override fun cancelAlarm() { cancelled++; clock.planned = 0L }
     override fun say(key: String, line: SafeLine) { said += key + "|" + line.render() }
-    override fun postNotice(deadlineWall: Long, exact: Boolean) { noticeDeadlines += deadlineWall; noticeExact += exact }
+    override fun postNotice(deadlineWall: Long, kind: NoticeKind) { noticeDeadlines += deadlineWall; noticeExact += (kind == NoticeKind.EXACT); noticeKinds += kind }
+    override fun postUndatedNotice() { undatedNotices++ }
     override fun clearNotice() { noticeCleared++ }
 }

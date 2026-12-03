@@ -49,7 +49,7 @@ internal object PairingClosePass {
     /** The alarm that wakes a close retry while the phone sleeps. */
     const val RETRY_ALARM_MS = 5 * 60_000L
 
-    enum class Verdict { NOT_THIS_MODE, OFFLINE_RECORDING, NOTHING_TO_CLOSE, CLEAR_MARKER, CALL, NETWORK, GATE, BLOCKED, NOT_OUR_ON, BACKING_OFF, STOOD_DOWN, RUN }
+    enum class Verdict { NOT_THIS_MODE, OFFLINE_RECORDING, NOTHING_TO_CLOSE, CLEAR_MARKER, CALL, NETWORK, GATE, BLOCKED, NOT_OUR_ON, BACKING_OFF, STOOD_DOWN, ADBD_DOWN, RUN }
 
     data class Inputs(
         val modeActive: Boolean,
@@ -88,6 +88,10 @@ internal object PairingClosePass {
      * [SLOW_SPACING_MS] after the last (or [SLOW_URGENT_SPACING_MS] on a network change, screen-on or process start), and goes on until the listener is
      * closed. Worst time open with the phone awake: about 13 min to the notice, then one try an hour. In Doze the retry alarm is
      * `setAndAllowWhileIdle`, which the platform spaces about 9 min apart or more, so a try is late by that much at most (📐 from the documentation).
+     *
+     * Round 4 (M1, security N1): that was too much. A listener can only be open while adbd is up, so with adbd DOWN a stood-down pass does nothing
+     * ([Verdict.ADBD_DOWN]: no Wireless-debugging switch-on, no alarm faster than the daily check). With adbd UP the try needs no switch and runs at the
+     * triggers (keep-alive tick, network change, screen-on, process start) with the spacings above. The duty belongs to the marker, not the mode.
      */
     fun decide(i: Inputs): Decision {
         fun stop(v: Verdict) = Decision(v, false)
@@ -95,11 +99,14 @@ internal object PairingClosePass {
         if (i.offlineRecordingOn) return stop(Verdict.OFFLINE_RECORDING)
         // The port setting does not survive a reboot, so a marker of another boot has nothing left to close.
         if (i.marker.bootCount != i.bootCount) return stop(Verdict.CLEAR_MARKER)
-        if (i.callBusy) return stop(Verdict.CALL)
         val standDown = i.closeTries >= MAX_TRIES
         val needsWd = !i.adbdUp
+        // Round 4 (M1, security N1): a listener can only be open while adbd is up. After the stand-down, with adbd down, nothing listens and nothing
+        // is switched on just to look: the close waits for adbd to come up (a trigger) or for the daily check.
+        if (standDown && needsWd) return stop(Verdict.ADBD_DOWN)
+        if (i.callBusy) return stop(Verdict.CALL)
         val spacing = when {
-            standDown -> maxOf(if (i.urgent) SLOW_URGENT_SPACING_MS else SLOW_SPACING_MS, if (needsWd) BACKOFF_MS else 0L)
+            standDown -> if (i.urgent) SLOW_URGENT_SPACING_MS else SLOW_SPACING_MS
             needsWd -> maxOf(backoffMs(i.closeTries), BACKOFF_MS) // a Wireless-debugging on/off is never repeated faster than this
             i.urgent -> minOf(backoffMs(i.closeTries), URGENT_SPACING_MS)
             else -> backoffMs(i.closeTries)

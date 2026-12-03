@@ -49,6 +49,10 @@ internal interface PairingClock {
     fun closeTries(): Int = 0
     fun setCloseTries(count: Int) {}
 
+    /** The "listener could not be closed" notice (4753) was posted for the marker standing now; once per marker, reset when a new marker is set and when the listener is closed. */
+    fun listenerStuckTold(): Boolean = false
+    fun setListenerStuckTold(told: Boolean) {}
+
     /** Hops in a row that failed to connect, fire or hear the listener (not the ones a call stopped); drives the back-off and the told stand-down. */
     fun failedHops(): Int = 0
     fun setFailedHops(count: Int) {}
@@ -291,6 +295,7 @@ internal object PairingHop {
             val startWall = steps.nowWall()
             val marker = HopMarker(HopStage.ARM_SENT, steps.bootCount())
             clock.setCloseTries(0)
+            clock.setListenerStuckTold(false)
             clock.setMarker(marker)
             armed = true
             when (steps.fireTcpip()) {
@@ -417,7 +422,7 @@ internal object PairingHop {
         when (result) {
             CloseResult.CLOSED, CloseResult.NOT_OURS, CloseResult.NO_LISTENER -> {
                 clock.setMarker(HopMarker(HopStage.NONE, marker.bootCount))
-                if (clock.closeTries() >= PairingClosePass.MAX_TRIES) steps.clearListenerStuck()
+                clearStuckIfTold(steps, clock)
                 clock.setCloseTries(0)
             }
             CloseResult.BUSY, CloseResult.FAILED -> {
@@ -428,14 +433,26 @@ internal object PairingHop {
         }
     }
 
-    /** One failed close pass; the last allowed one stands the pass down, says so in the log and tells the user once. */
+    /** One failed close pass; from the last allowed one on, the pass has stood down: the user is told once per marker (round 4: not only at an exact count). */
     internal fun countFailedClose(steps: HopSteps, clock: PairingClock) {
         val count = clock.closeTries() + 1
         clock.setCloseTries(count)
-        if (count == PairingClosePass.MAX_TRIES) {
-            steps.say(SafeLine.of(WdLines.PR_CLOSE_STOOD_DOWN, Arg.count(count)))
-            steps.tellListenerStuck()
-        }
+        if (count >= PairingClosePass.MAX_TRIES) tellStuckOnce(steps, clock, count)
+    }
+
+    /** Tells the user (4753) once for the marker standing now; the flag is reset by a new marker and by a close. */
+    internal fun tellStuckOnce(steps: HopSteps, clock: PairingClock, count: Int = clock.closeTries()) {
+        if (clock.listenerStuckTold()) return
+        steps.say(SafeLine.of(WdLines.PR_CLOSE_STOOD_DOWN, Arg.count(count)))
+        steps.tellListenerStuck()
+        clock.setListenerStuckTold(true)
+    }
+
+    /** The marker ended (closed, rebooted, the user's now): a notice that was posted for it goes. */
+    internal fun clearStuckIfTold(steps: HopSteps, clock: PairingClock) {
+        if (!clock.listenerStuckTold() && clock.closeTries() < PairingClosePass.MAX_TRIES) return
+        steps.clearListenerStuck()
+        clock.setListenerStuckTold(false)
     }
 
     /**

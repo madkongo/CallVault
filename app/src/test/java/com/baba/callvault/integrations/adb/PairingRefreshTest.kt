@@ -89,7 +89,7 @@ class PairingRefreshTest {
         val said = mutableListOf<String>()
         val noticeDeadlines = mutableListOf<Long>()
         var noticeCleared = 0
-        override fun postNotice(deadlineWall: Long, exact: Boolean) { noticeDeadlines += deadlineWall }
+        override fun postNotice(deadlineWall: Long, kind: NoticeKind) { noticeDeadlines += deadlineWall }
         override fun clearNotice() { noticeCleared++ }
         var limit = 7 * 24 * PairingRefreshPolicy.HOUR_MS
         override fun inputs(trigger: Trigger, read: PairingRead?) = policy.copy(trigger = trigger, read = read, ineffectiveHops = clock.ineffectiveHops(), lastKeyAuthWall = clock.lastKeyAuthWall())

@@ -92,10 +92,16 @@ object DuringCallsWd {
         alarmWake.getAndSet(wake)?.release()
     }
 
+    /** What the pairing alarm does when it fires (round 4): the refresh, or only the close of a leftover listener when the mode is not ours any more. */
+    internal enum class AlarmRoute { REFRESH, CLOSE_ONLY }
+
+    internal fun alarmRoute(modeActive: Boolean): AlarmRoute = if (modeActive) AlarmRoute.REFRESH else AlarmRoute.CLOSE_ONLY
+
     /** The alarm fired: the worker runs the alarm refresh on its next pass. False (and the wakelock released) when the mode is not active. */
     internal fun requestAlarmWork(context: Context, wake: PairingWake?): Boolean {
-        if (!isActive(context)) {
-            wake?.release()
+        if (alarmRoute(isActive(context)) == AlarmRoute.CLOSE_ONLY) {
+            // Round 4: the alarm is the marker's too. A mode left since the hop must not drop the close retry; nothing else runs.
+            requestPairingClose(context, PairingRefreshRunner.CloseTrigger.PASS, wake)
             return false
         }
         stageAlarmWake(wake)
@@ -107,7 +113,7 @@ object DuringCallsWd {
      * A network change or loss, or the process start: a listener the refresh left open is closed now, not at the next trusted join (round 2, security
      * HIGH). Never blocks the caller (the process scope on IO); one preference read when there is nothing to close.
      */
-    internal fun requestPairingClose(context: Context, trigger: PairingRefreshRunner.CloseTrigger) {
+    internal fun requestPairingClose(context: Context, trigger: PairingRefreshRunner.CloseTrigger, wake: PairingWake? = null) {
         val app = context.applicationContext
         com.baba.callvault.ProcessScope.scope.launch(Dispatchers.IO) {
             try {
@@ -116,6 +122,8 @@ object DuringCallsWd {
                 throw e
             } catch (e: Exception) {
                 say(app, "close-request-failed", SafeLine.of(WdLines.DC_WORK_FAILED, Arg.cls(e)))
+            } finally {
+                wake?.release()
             }
         }
     }

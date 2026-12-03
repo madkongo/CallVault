@@ -73,6 +73,12 @@ internal class PairingClockStore(context: Context) : PairingClock {
         prefs.edit().putInt(KEY_CLOSE_TRIES, count).commit()
     }
 
+    override fun listenerStuckTold(): Boolean = prefs.getBoolean(KEY_STUCK_TOLD, false)
+
+    override fun setListenerStuckTold(told: Boolean) {
+        prefs.edit().putBoolean(KEY_STUCK_TOLD, told).commit()
+    }
+
     override fun failedHops(): Int = prefs.getInt(KEY_FAILED, 0)
 
     override fun setFailedHops(count: Int) {
@@ -93,6 +99,7 @@ internal class PairingClockStore(context: Context) : PairingClock {
 
     private companion object {
         const val KEY_CLOSE_TRIES = "close_tries"
+        const val KEY_STUCK_TOLD = "stuck_told"
         const val KEY_FAILED = "failed_hops"
         const val KEY_NET_SKIPS = "net_skips"
         const val KEY_UNTRUSTED = "untrusted_networks"

@@ -579,14 +579,24 @@ object SilentFailureNotifier {
      * The pairing refresh cannot (or did not) keep the pairing alive and Android forgets it around [deadlineWall] (BabApps #496, design E2 §1.8). The
      * tap opens the app, where the existing "Stay paired for good?" question is offered once more.
      */
-    fun noteCannotRefreshPairing(context: Context, deadlineWall: Long, exact: Boolean = true) {
+    fun noteCannotRefreshPairing(context: Context, deadlineWall: Long, @androidx.annotation.StringRes textRes: Int = R.string.g04e2_pairing_notice_text) {
         val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(deadlineWall))
         post(
             context,
             id = ID_PAIRING_REFRESH_FAILS,
             title = LocalizedContext.of(context).getString(R.string.g04e2_pairing_notice_title),
-            // [exact] false: the date comes from our own stamp (Android 12+ never lets us read the true time), so it says "may" (round 3, H1).
-            text = LocalizedContext.of(context).getString(if (exact) R.string.g04e2_pairing_notice_text else R.string.g04e2_pairing_notice_may_text, date),
+            // Only the first text names a date Android itself reported; the others say "may" and say what really happened (round 4, L2).
+            text = LocalizedContext.of(context).getString(textRes, date),
+        )
+    }
+
+    /** The same notice when no pairing time is known at all (round 4, M2): no date, no claim about a refresh. */
+    fun noteCannotRefreshPairingUndated(context: Context) {
+        post(
+            context,
+            id = ID_PAIRING_REFRESH_FAILS,
+            title = LocalizedContext.of(context).getString(R.string.g04e2_pairing_notice_title),
+            text = LocalizedContext.of(context).getString(R.string.g04e2_pairing_notice_undated_text),
         )
     }
 

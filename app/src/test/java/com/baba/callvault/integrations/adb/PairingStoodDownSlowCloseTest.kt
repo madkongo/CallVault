@@ -48,10 +48,10 @@ class PairingStoodDownSlowCloseTest {
     @Test
     fun theSlowTryAnswersToACallAndToTheGatesLikeAnyOther() {
         assertEquals(Verdict.CALL, v(inputs().copy(callBusy = true, lastTryWall = 0L)))
+        // Round 4 (M1): with adbd down a stood-down pass switches nothing on; it waits for adbd (see PairingR4Test).
         val down = inputs(adbdUp = false).copy(lastTryWall = 0L)
-        assertEquals(Verdict.RUN, v(down))
-        assertTrue("a Wireless-debugging switch-on is needed with adbd down", PairingClosePass.decide(down).needsWirelessDebugging)
-        assertEquals(Verdict.NETWORK, v(down.copy(networkTrusted = false)))
+        assertEquals(Verdict.ADBD_DOWN, v(down))
+        assertFalse(PairingClosePass.decide(down).needsWirelessDebugging)
     }
 
     private fun armed(tries: Int, lastTry: Long) = MemClock().apply { mk = HopMarker(HopStage.ARM_SENT, 7); this.tries = tries; tried = lastTry }
@@ -75,20 +75,20 @@ class PairingStoodDownSlowCloseTest {
     }
 
     @Test
-    fun aFailedSlowTryIsNotToldAgainAndPlansTheNextOneAnHourAfterIt() {
-        val clock = armed(PairingClosePass.MAX_TRIES, now - 61 * minute)
+    fun aFailedSlowTryIsNotToldAgainAndPlansTheDailyCheck() {
+        val clock = armed(PairingClosePass.MAX_TRIES, now - 61 * minute).apply { stuckToldFlag = true } // told at the stand-down already
         val (env, steps) = pass(clock, List(3) { CloseResult.FAILED })
         assertEquals("still open: the marker stays", HopStage.ARM_SENT, clock.mk.stage)
         assertEquals("the user was told at the stand-down, once", 0, steps.stuckTold)
-        assertEquals("the next slow try is an hour after this one began: ${env.rearmed}", listOf(clock.tried + 60 * minute), env.rearmed)
+        assertEquals("round 4: the next check is the daily one, triggers cover the rest: ${env.rearmed}", listOf(now + 24 * 60 * minute), env.rearmed)
     }
 
     @Test
-    fun aStoodDownPassThatIsNotYetDuePlansItsAlarmAtTheSlowTryAndNotAtTheRefresh() {
+    fun aStoodDownPassThatIsNotYetDuePlansTheDailyCheckAndNotTheRefresh() {
         val clock = armed(PairingClosePass.MAX_TRIES, now - 10 * minute).apply { last = now - 2 * 24 * 3_600_000L; src = ClockSource.READ }
         val (env, steps) = pass(clock, emptyList())
         assertFalse("nothing is tried before it is due", steps.calls.contains("close"))
-        assertEquals(listOf(now - 10 * minute + 60 * minute), env.rearmed)
+        assertEquals(listOf(now + 24 * 60 * minute), env.rearmed)
     }
 
     @Test
