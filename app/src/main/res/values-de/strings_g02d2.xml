@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the notice that a recording resumed after a gap. -->
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_title">Aufnahme fortgesetzt</string>
+    <string name="g02d2_gap_title">Aufnahme hat eine Lücke</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_text">Die Aufnahme wurde nach einer Lücke von %1$d s fortgesetzt. Dieser Teil des Gesprächs ist nicht in der Datei.</string>
+    <string name="g02d2_gap_text">Die Aufnahme Ihres letzten Anrufs hat eine Lücke von %1$d s. Dieser Teil des Gesprächs ist nicht in der Datei.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">Die Aufnahme Ihres letzten Anrufs hat eine Lücke von %1$d s. Dieser Teil des Gesprächs ist nicht in der Datei, und der Rest konnte nicht geprüft werden.</string>
 </resources>

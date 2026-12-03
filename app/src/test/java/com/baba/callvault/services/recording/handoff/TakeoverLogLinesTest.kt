@@ -68,4 +68,31 @@ class TakeoverLogLinesTest {
         val p = HandoffTakeoverPorts(hooks, -1, 1, 48_000, { null }, ShapeReference.NONE, { 0L }, {}, {})
         p.streamRestored(); p.addTail(1)
     }
+
+    @Test
+    fun `r3 H3 - a gap whose both-sides check never passed is unchecked, one that passed is not, and none at all is neither`() {
+        val none = ports(ArrayList())
+        assertEquals("no capture was taken over", false, none.gapUnchecked())
+        val ended = ports(ArrayList())
+        ended.firstFrame(FirstGap.of(1_500_000_000L, true, 1_000_000_000L, 2_000_000_000L))
+        assertEquals("the call ended before the check passed", true, ended.gapUnchecked())
+        val passed = ports(ArrayList())
+        passed.firstFrame(FirstGap.of(1_500_000_000L, true, 1_000_000_000L, 2_000_000_000L)); passed.resumed(500L, true)
+        assertEquals("the check passed", false, passed.gapUnchecked())
+    }
+
+    @Test
+    fun `r3 H3 - the end of a takeover that left an unchecked gap marks the call's encoder, once, and a clean one marks nothing`() {
+        val marked = java.util.concurrent.atomic.AtomicInteger()
+        val hooks = TakeoverHooks(
+            resilientAvailable = { true }, recorder = { RecorderRead.OK }, callRead = { CallRead.UP }, shizukuHost = { false }, appCallRecording = { false },
+            ask = { _, _, _, _, _, _ -> null }, stopRecorder = {}, source = "voice_call", token = 1L, countState = { CountState.COUNT },
+            shapeReference = { ShapeReference.NONE }, resumed = { _, _ -> }, recorderTrace = { null }, line = {},
+        )
+        val enc = io.mockk.mockk<HandoffEncoder>(relaxed = true) { io.mockk.every { noteTakeoverUnchecked() } answers { marked.incrementAndGet(); Unit } }
+        val p = HandoffTakeoverPorts(hooks, -1, 1, 48_000, { enc }, ShapeReference.NONE, { 0L }, {}, {})
+        p.noteEnd(); assertEquals("no gap: nothing marked", 0, marked.get())
+        p.firstFrame(FirstGap.of(1_500_000_000L, true, 1_000_000_000L, 2_000_000_000L))
+        p.noteEnd(); assertEquals(1, marked.get())
+    }
 }

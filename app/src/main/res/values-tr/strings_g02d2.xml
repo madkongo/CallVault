@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the notice that a recording resumed after a gap. -->
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_title">Kayıt yeniden başladı</string>
+    <string name="g02d2_gap_title">Kayıtta bir boşluk var</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_text">Kayıt, %1$d sn\'lik bir boşluktan sonra yeniden başladı. Görüşmenin bu kısmı dosyada yok.</string>
+    <string name="g02d2_gap_text">Son görüşmenizin kaydında %1$d sn\'lik bir boşluk var. Görüşmenin bu kısmı dosyada yok.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">Son görüşmenizin kaydında %1$d sn\'lik bir boşluk var. Görüşmenin bu kısmı dosyada yok ve geri kalanı denetlenemedi.</string>
 </resources>

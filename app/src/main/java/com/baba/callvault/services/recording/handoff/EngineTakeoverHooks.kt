@@ -55,11 +55,9 @@ object EngineTakeoverHooks {
             shapeReference = { part1 -> ShapeReference.choose(part1, CaptureShapeStore.read(app), routeClassNow(app), CaptureShapeStore.fingerprintHash()) },
             routeNow = { routeClassNow(app) },
             referenceForRoute = { route -> ShapeReference.choose(CaptureShape.UNKNOWN, CaptureShapeStore.read(app), route, CaptureShapeStore.fingerprintHash()) },
-            resumed = { gapMs, proven ->
-                line(SafeLine.of(MiscLines.CONT_STARTED, TakeoverLog.n(gapMs), Arg.flag(proven)))
-                // The user is told, per recording (r2 H3); the details file's gaps[] and the verdict say it again after the call.
-                if (!TakeoverNotice.post(app, gapMs)) line(SafeLine.of(MiscLines.CONT_NOTICE_SKIPPED))
-            },
+            // Only the log says "resumed" here. The user is told ONCE, at the end of the call, for every gap of it (r3 H3: GapStatement), because a
+            // statement made at the gate could not cover a gap later in the stream or a call that ended before the gate passed.
+            resumed = { gapMs, proven -> line(SafeLine.of(MiscLines.CONT_STARTED, TakeoverLog.n(gapMs), Arg.flag(proven))) },
             recorderTrace = {
                 (BoundedCall.run(BoundedName.TAKEOVER_TRACE, TRACE_READ_MS) { service.diagnosticDump(TakeoverTrace.DUMP_KEY, null) } as? BoundedResult.Done)?.value
             },

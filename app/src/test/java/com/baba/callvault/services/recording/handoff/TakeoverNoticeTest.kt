@@ -24,8 +24,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * G02-D2 round 2, H3: every recording a takeover resumed after a gap tells the user so, at once, in a notice that names the gap. The hooks the
- * engine builds are the real ones; only the posting seam is replaced where a test needs to see the call.
+ * G02-D2 round 3, H3: every recording with a takeover gap tells the user so ONCE, at the end of the call, in a notice that names the total gap (and, for a
+ * call that ended before the both-sides check passed, that the rest could not be checked). The hooks the engine builds are the real ones; only the posting
+ * seam is replaced where a test needs to see the call.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -51,20 +52,51 @@ class TakeoverNoticeTest {
     @Test
     fun `the real notice is a silent notification that says the gap and that part of the call is not in the file`() {
         shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        assertTrue(RecordingNotificationHelper(app).showResumedNotice(3))
-        val n = shadowOf(manager).getNotification("takeover-resumed", RecordingNotificationHelper.ERROR_NOTIFICATION_ID)
+        assertTrue(RecordingNotificationHelper(app).showGapNotice(3, unchecked = false))
+        val n = shadowOf(manager).getNotification("takeover-gap", RecordingNotificationHelper.ERROR_NOTIFICATION_ID)
         assertNotNull(n)
-        assertEquals(app.getString(R.string.g02d2_resumed_title), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(app.getString(R.string.g02d2_gap_title), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         val text = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
-        assertEquals(app.getString(R.string.g02d2_resumed_text, 3), text)
+        assertEquals(app.getString(R.string.g02d2_gap_text, 3), text)
         assertTrue(text, text.contains("3 s"))
+        assertFalse("the plain wording does not claim an unchecked rest", text.contains("could not be checked"))
         assertTrue("clears on a tap", n.flags and Notification.FLAG_AUTO_CANCEL != 0)
     }
 
     @Test
+    fun `a call that ended before the check passed says so - the gap and that the rest could not be checked`() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(RecordingNotificationHelper(app).showGapNotice(2, unchecked = true))
+        val text = shadowOf(manager).getNotification("takeover-gap", RecordingNotificationHelper.ERROR_NOTIFICATION_ID)
+            .extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString()
+        assertEquals(app.getString(R.string.g02d2_gap_unchecked_text, 2), text)
+        assertTrue(text, text.contains("2 s") && text.contains("could not be checked"))
+    }
+
+    @Test
+    fun `a second statement of the same call replaces the first, never a second notification`() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val helper = RecordingNotificationHelper(app)
+        helper.showGapNotice(2, false); helper.showGapNotice(9, true)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+    }
+
+    @Test
     fun `without notification permission nothing is posted and the caller is told`() {
-        assertFalse(RecordingNotificationHelper(app).showResumedNotice(3))
+        assertFalse(RecordingNotificationHelper(app).showGapNotice(3, false))
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `the seam receives the seconds and the unchecked flag, and a notice that could not be shown is false, never an exception`() {
+        val seen = ArrayList<Pair<Int, Boolean>>()
+        TakeoverNotice.poster = { _, seconds, unchecked -> seen += seconds to unchecked; true }
+        assertTrue(TakeoverNotice.post(app, 7, true))
+        assertEquals(listOf(7 to true), seen)
+        TakeoverNotice.poster = { _, _, _ -> false }
+        assertFalse(TakeoverNotice.post(app, 7, false))
+        TakeoverNotice.poster = { _, _, _ -> error("boom") }
+        assertFalse("a poster that throws is not allowed to break the call path", TakeoverNotice.post(app, 7, false))
     }
 
     private fun hooks(lines: MutableList<String>): TakeoverHooks {
@@ -73,29 +105,13 @@ class TakeoverNoticeTest {
     }
 
     @Test
-    fun `a passing gate through the engine's hooks logs the claim with the proof flag and posts the notice with the gap`() {
+    fun `r3 H3 - a passing gate logs the claim with the proof flag and posts NOTHING - the one statement is made at the end of the call, for every gap`() {
         val posted = ArrayList<Int>()
-        TakeoverNotice.poster = { _, seconds -> posted += seconds; true }
+        TakeoverNotice.poster = { _, seconds, _ -> posted += seconds; true }
         val lines = ArrayList<String>()
         hooks(lines).resumed(2_400L, true)
-        assertEquals(listOf(3), posted)
+        assertEquals("no notice at the gate: a later gap or an early end would not be in it", emptyList<Int>(), posted)
         assertEquals(listOf("recording resumed after a gap of 2400ms (shape proven=true)"), lines)
     }
 
-    @Test
-    fun `a notice that could not be shown is said in the always-on log, never dropped`() {
-        TakeoverNotice.poster = { _, _ -> false }
-        val lines = ArrayList<String>()
-        hooks(lines).resumed(500L, false)
-        assertTrue(lines.toString(), lines.any { it.contains("shape proven=false") })
-        assertTrue(lines.toString(), lines.any { it.contains("the resume notice could not be shown") })
-    }
-
-    @Test
-    fun `a poster that throws is not allowed to break the call path`() {
-        TakeoverNotice.poster = { _, _ -> error("boom") }
-        val lines = ArrayList<String>()
-        hooks(lines).resumed(500L, true)
-        assertTrue(lines.toString(), lines.any { it.contains("could not be shown") })
-    }
 }

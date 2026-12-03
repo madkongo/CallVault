@@ -35,6 +35,12 @@ class SessionKeyedHolder<T : Any>(private val nowMs: () -> Long = { System.nanoT
         entries.remove(session)?.value
     }
 
+    /** The session's entry WITHOUT removing it (for a fact several steps of one call's end read); null when it has none or it is too old. */
+    fun peek(session: Long): T? = synchronized(entries) {
+        prune()
+        entries[session]?.value
+    }
+
     fun clear(session: Long) {
         synchronized(entries) { entries.remove(session) }
     }

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the notice that a recording resumed after a gap. -->
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_title">Η ηχογράφηση συνεχίστηκε</string>
+    <string name="g02d2_gap_title">Η ηχογράφηση έχει κενό</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_text">Η ηχογράφηση συνεχίστηκε μετά από κενό %1$d δ. Αυτό το μέρος της κλήσης δεν υπάρχει στο αρχείο.</string>
+    <string name="g02d2_gap_text">Η ηχογράφηση της τελευταίας σας κλήσης έχει κενό %1$d δ. Αυτό το μέρος της κλήσης δεν υπάρχει στο αρχείο.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">Η ηχογράφηση της τελευταίας σας κλήσης έχει κενό %1$d δ. Αυτό το μέρος της κλήσης δεν υπάρχει στο αρχείο, και το υπόλοιπο δεν μπόρεσε να ελεγχθεί.</string>
 </resources>

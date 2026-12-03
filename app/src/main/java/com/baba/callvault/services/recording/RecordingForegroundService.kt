@@ -2250,6 +2250,20 @@ class RecordingForegroundService : Service() {
         if (mix.lost(daemonLossNotified)) return
         // The notice is the verdict's, the same one the Home card is built from (BabApps #432).
         VerdictNotice.noticeRes(judged.outcome)?.let { notificationHelper.showErrorNotice(it, NoticeRoute.PHONE) }
+        // The post is bounded (0.5 s) but is still a wait, and this may run on the thread that routes the file (which may be main): off it.
+        lateFinishScope.launch { sayGaps(judged, mix) }
+    }
+
+    /**
+     * The one statement about the gaps a takeover left in this file (G02-D2, #400, r3 H3), for every gap of the call: made here, at the end, from the same
+     * level record the verdict read. A notice that cannot be shown (notifications blocked or the channel off) is said in the always-on log, and the Home
+     * card states the same text in the app ([recordHealth]), so it never depends on the notification alone.
+     */
+    private fun sayGaps(judged: JudgedCall, mix: MixResult) {
+        val say = com.baba.callvault.services.recording.verdict.GapStatement.of(judged.outcome, judged.facts.track, mix.gapUncheckedNow()) ?: return
+        if (!com.baba.callvault.services.recording.handoff.TakeoverNotice.post(applicationContext, say.seconds, say.unchecked)) {
+            CallEndLog.record(applicationContext, SafeLine.of(com.baba.callvault.utils.safelog.templates.MiscLines.CONT_NOTICE_SKIPPED))
+        }
     }
 
     private val noSoundReasons = setOf(
@@ -2403,8 +2417,9 @@ class RecordingForegroundService : Service() {
             val dead = track?.let { CallVerdict.deadChannel(it, 0, it.windows) }
             // Prefs I/O: never on the thread that routes the file (that may be main).
             lateFinishScope.launch { noteDeadChannel(dead) }
+            val gap = com.baba.callvault.services.recording.verdict.GapStatement.of(judged.outcome, judged.facts.track, mix.gapUncheckedNow())
             SetupHealthStore(applicationContext)
-                .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs)
+                .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs, gapSeconds = gap?.seconds ?: 0, gapUnchecked = gap?.unchecked == true)
             NoticeClearing.afterOutcome(applicationContext, NoticeRoute.PHONE, judged.outcome)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
@@ -2576,6 +2591,9 @@ internal data class MixResult(
 ) {
     /** The gaps taken at the stop, or, when a late encoder finished after it, that call's own entry (never another call's). */
     fun gapsNow(): List<com.baba.callvault.data.health.CapturedGap> = gaps.ifEmpty { com.baba.callvault.data.health.CapturedGaps.take(captureSessionId) }
+
+    /** Whether the takeover's both-sides check never passed for this call (the audio after its first gap was not checked); read, never taken (r3 H3). */
+    fun gapUncheckedNow(): Boolean = com.baba.callvault.data.health.CapturedGaps.uncheckedNow(captureSessionId)
 
     /** The turns taken at the stop, or, when a late encoder finished after it, that call's own entry (never another call's). */
     fun turnsNow(): String = speakerTurns.ifBlank { CapturedSpeakerTurns.take(captureSessionId) }

@@ -101,6 +101,9 @@ class HandoffEncoder(
     /** A mid-stream gap that begins after [streamOutFrame] frames of the takeover stream's output; made exact against the encoder's own frame count. */
     fun markGapAtStream(streamOutFrame: Long, frames: Long) = gapPlan.markAtStream(streamOutFrame, frames)
 
+    /** The takeover's both-sides check never passed: what follows the first gap was not checked (said at the end of the call). */
+    fun noteTakeoverUnchecked() { runCatching { com.baba.callvault.data.health.CapturedGaps.markUnchecked(captureSessionId) } }
+
     @Volatile private var shapeSnapshot: CaptureShape = CaptureShape.UNKNOWN
 
     /** This capture's shape as of about half a second ago: an in-process volatile read, taken by the drain thread when a takeover begins. */

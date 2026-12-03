@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the notice that a recording resumed after a gap. -->
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_title">Registrazione ripresa</string>
+    <string name="g02d2_gap_title">La registrazione ha un\'interruzione</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
-    <string name="g02d2_resumed_text">La registrazione è ripresa dopo un\'interruzione di %1$d s. Quella parte della chiamata non è nel file.</string>
+    <string name="g02d2_gap_text">La registrazione della tua ultima chiamata ha un\'interruzione di %1$d s. Quella parte della chiamata non è nel file.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">La registrazione della tua ultima chiamata ha un\'interruzione di %1$d s. Quella parte della chiamata non è nel file e il resto non ha potuto essere verificato.</string>
 </resources>

@@ -3277,8 +3277,12 @@ private fun healthMessage(health: SetupHealth): String {
                 stringResource(R.string.home_health_verified, relativeTime(health.atMillis))
             }
         is SetupHealth.Unverified -> stringResource(R.string.home_health_unverified)
-        is SetupHealth.RecordedUnchecked ->
-            stringResource(if (health.phoneLevel) R.string.home_health_recorded_unchecked_phone else R.string.home_health_recorded_unchecked)
+        // A call with a takeover gap says so on the card, in the app, whatever the notification did (G02-D2, r3 H3); the other unchecked calls keep their line.
+        is SetupHealth.RecordedUnchecked -> when {
+            health.gapSeconds > 0 -> stringResource(if (health.gapUnchecked) R.string.g02d2_gap_unchecked_text else R.string.g02d2_gap_text, health.gapSeconds)
+            health.phoneLevel -> stringResource(R.string.home_health_recorded_unchecked_phone)
+            else -> stringResource(R.string.home_health_recorded_unchecked)
+        }
         is SetupHealth.StaleAfterChange -> stringResource(R.string.home_health_setup_changed)
         is SetupHealth.CallNotRecorded -> {
             val missed = health.label?.let {

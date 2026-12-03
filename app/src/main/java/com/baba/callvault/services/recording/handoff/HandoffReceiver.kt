@@ -1319,7 +1319,11 @@ object HandoffReceiver {
             },
             tail = { ms -> addTail(session, ms) },
         )
-        return TakeoverSegment(ports, signal).run()
+        try {
+            return TakeoverSegment(ports, signal).run()
+        } finally {
+            ports.noteEnd() // a gap whose both-sides check never passed is said at the end of the call ("the rest could not be checked")
+        }
     }
 
     /** Polls FIONREAD on a duplicate of the encoder's read end, taken now and closed at once (never held: a held read end would hide a dead encoder's EPIPE). */

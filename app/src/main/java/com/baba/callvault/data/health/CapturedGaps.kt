@@ -20,8 +20,18 @@ data class CapturedGap(val startMs: Long, val lengthMs: Long)
  */
 object CapturedGaps {
     private val holder = SessionKeyedHolder<List<CapturedGap>>()
+    private val unchecked = SessionKeyedHolder<Boolean>()
 
-    fun clear(session: Long) = holder.clear(session)
+    fun clear(session: Long) { holder.clear(session); unchecked.clear(session) }
+
+    /**
+     * The takeover's both-sides check never passed for this call's takeover (the call ended, or the check failed, first), so the audio after the first
+     * gap was not checked. Read by every step of the call's end that tells the user ([uncheckedNow]); it is not taken, so the notice, the Home card and the
+     * log all see it.
+     */
+    fun markUnchecked(session: Long) = unchecked.publish(session, true)
+
+    fun uncheckedNow(session: Long): Boolean = unchecked.peek(session) == true
 
     fun publish(session: Long, gaps: List<CapturedGap>) = holder.publish(session, gaps)
 

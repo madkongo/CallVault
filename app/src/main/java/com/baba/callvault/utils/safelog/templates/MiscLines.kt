@@ -124,7 +124,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     CONT_SHAPE_REF("takeover shape reference: {} from {}"),
     CONT_FAILED("takeover failed unexpectedly; the recorder was told to stop"),
     CONT_STARTED("recording resumed after a gap of {}ms (shape proven={})"),
-    CONT_NOTICE_SKIPPED("takeover: the resume notice could not be shown (no notification permission, or the post failed)"),
+    CONT_NOTICE_SKIPPED("takeover: the gap notice could not be shown (no notification permission, or the post failed)"),
     CONT_NO_REASON("none"),
     TKO_TRACE("recorder takeover: {} {} a={} b={}"),
     BC_TAKEOVER_TRACE("cv-takeover-trace"),

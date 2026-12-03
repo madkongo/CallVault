@@ -99,7 +99,7 @@ internal class HandoffTakeoverPorts(
     // OP9 calibration and a field report need, so none of them is debug-only. A line is never allowed to throw into the relay thread.
     override fun streamGap(kind: TakeoverCtl.GapKind, ms: Long) { say(TakeoverLog.streamGap(kind, ms)) }
     override fun streamRestored() { say(TakeoverLog.streamRestored()) }
-    override fun firstFrame(gap: FirstGap.Result) { say(TakeoverLog.firstFrame(gap)) }
+    override fun firstFrame(gap: FirstGap.Result) { firstFrameSeen = true; say(TakeoverLog.firstFrame(gap)) }
     override fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long) {
         say(TakeoverLog.gate(verdict, measured, identicalPercent, countedMs))
     }
@@ -110,7 +110,16 @@ internal class HandoffTakeoverPorts(
     override fun targetRate(): Int = targetRate
     override fun registerCancel(cancel: (() -> Unit)?) = register(cancel)
     override fun addTail(ms: Long) { say(TakeoverLog.tail(ms)); tail(ms) }
-    override fun resumed(gapMs: Long, shapeProven: Boolean) { runCatching { hooks.resumed(gapMs, shapeProven) } }
+    override fun resumed(gapMs: Long, shapeProven: Boolean) { claimed = true; runCatching { hooks.resumed(gapMs, shapeProven) } }
+
+    @Volatile private var firstFrameSeen = false
+    @Volatile private var claimed = false
+
+    /** True when a capture was taken over (a first gap was made) but its both-sides check never passed: what follows the gap was never checked. */
+    internal fun gapUnchecked(): Boolean = firstFrameSeen && !claimed
+
+    /** Called once when the takeover is over, whatever it ended in: an unchecked gap is recorded for the end-of-call statement. Never throws. */
+    internal fun noteEnd() { if (gapUnchecked()) encoder()?.noteTakeoverUnchecked() }
     override fun log(event: String) { AppLogger.i("CV:HandoffTakeover", event) }
 
     private companion object { const val TAG = "CV:HandoffTakeover" }

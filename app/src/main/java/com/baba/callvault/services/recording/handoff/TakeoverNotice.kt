@@ -14,23 +14,23 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 
 /**
- * The notice that tells the user a recording resumed after a gap (G02-D2, BabApps #400, r2 H3): "Recording resumed after a gap of N s. That part
- * of the call is not in the file." Posted once per call, when the both-sides gate passes, because from that moment the file is the user's recording
- * with a hole in it. A takeover turns today's loud early end into a partial success, and a partial success the user is not told about is a file that
- * looks complete and is not. Silent (no sound, no vibration): it is posted in the middle of a call.
+ * The notice that tells the user a recording has a gap (G02-D2, BabApps #400, r3 H3): "A gap of N s: that part of the call is not in the file", or, for a
+ * call that ended before the both-sides check passed, "... and the rest could not be checked". Posted ONCE per call, at the END of the call, by the call-end
+ * code, for every gap the file holds ([com.baba.callvault.services.recording.verdict.GapStatement]); a takeover turns today's loud early end into a partial
+ * success, and a partial success the user is not told about is a file that looks complete and is not. Silent (no sound, no vibration). When it cannot be
+ * shown (notifications blocked), the caller says so in the always-on log and the Home card still states it (same text, in the app).
  */
 object TakeoverNotice {
     /** The seconds shown: the gap rounded UP to a whole second, at least 1 (a gap is never shown as "0 s"). */
-    fun seconds(gapMs: Long): Int = ((gapMs.coerceAtLeast(0L) + 999L) / 1000L).coerceIn(1L, 99_999L).toInt()
+    fun seconds(gapMs: Long): Int = com.baba.callvault.services.recording.verdict.GapStatement.secondsOf(gapMs)
 
     /** Posting seam for tests. True when the notice was shown. */
     @androidx.annotation.VisibleForTesting
-    internal var poster: (Context, Int) -> Boolean = { context, seconds -> RecordingNotificationHelper(context).showResumedNotice(seconds) }
+    internal var poster: (Context, Int, Boolean) -> Boolean = { context, seconds, unchecked -> RecordingNotificationHelper(context).showGapNotice(seconds, unchecked) }
 
-    /** True when shown. Bounded (the drain thread waits at most [POST_BOUND_MS]); never throws. */
-    fun post(context: Context, gapMs: Long): Boolean {
-        val seconds = seconds(gapMs)
-        val answer = runCatching { BoundedCall.run(BoundedName.TAKEOVER_NOTICE, POST_BOUND_MS) { poster(context, seconds) } }.getOrNull()
+    /** True when shown. Bounded (the caller waits at most [POST_BOUND_MS]); never throws. */
+    fun post(context: Context, seconds: Int, unchecked: Boolean): Boolean {
+        val answer = runCatching { BoundedCall.run(BoundedName.TAKEOVER_NOTICE, POST_BOUND_MS) { poster(context, seconds, unchecked) } }.getOrNull()
         return (answer as? BoundedResult.Done)?.value == true
     }
 
