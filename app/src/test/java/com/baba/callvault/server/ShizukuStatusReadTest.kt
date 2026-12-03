@@ -39,7 +39,7 @@ class ShizukuStatusReadTest {
     @After
     fun tearDown() {
         release.countDown()
-        ShizukuStatusRead.reader = { RecorderBackend.shizukuStatus(it) }
+        ShizukuStatusRead.forgetForTest()
         BoundedCall.forgetForTest()
     }
 

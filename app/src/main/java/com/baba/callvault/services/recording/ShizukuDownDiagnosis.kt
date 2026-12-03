@@ -42,7 +42,7 @@ object ShizukuDownDiagnosis {
         // Dated when the read BEGAN (G07-B r2 L4): a read that started before Shizuku died cannot outdate the death's mark.
         // A failed read records nothing: the cache ages into unknown, which claims no cause.
         val takenAt = nowMs()
-        readStatus()?.let { ShizukuStatusCache.record(it, takenAt) }
+        readStatus()?.takeIf { it != ShizukuStatus.NOT_ANSWERING }?.let { ShizukuStatusCache.record(it, takenAt) } // unknown names no cause
         logCause(context, nowMs())
     }
 

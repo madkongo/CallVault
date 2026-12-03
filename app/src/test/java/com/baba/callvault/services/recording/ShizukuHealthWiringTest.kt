@@ -60,6 +60,7 @@ class ShizukuHealthWiringTest {
 
     @Before
     fun setUp() {
+        com.baba.callvault.server.ShizukuStatusRead.forgetForTest() // the status cache must not carry the last test's answer
         workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )

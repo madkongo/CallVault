@@ -541,7 +541,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // screen — so without this the "Pairing expired" card waited for the next resume to appear, and
             // stayed up after a successful re-pair (seen on the OP9, 2026-09-29).
             if (key == AppPreferences.PAIRING_REFUSALS_KEY) {
-                _uiState.update { it.copy(status = computeStatus()) }
+                viewModelScope.launch { val status = statusOffMain(); _uiState.update { it.copy(status = status) } }
             }
         }
 
@@ -607,7 +607,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 RecorderConnection.connected, wifiChanges, RecordingFolderCheck.changes, SharedStatusNotice.liveFlow,
                 downAlert = com.baba.callvault.services.recording.RecorderDownState.alertedFlow,
             ).collect {
-                _uiState.update { state -> state.copy(status = computeStatus()) }
+                // Off the main thread: the checks read Shizuku's binder (BabApps #505: a stopped server froze the app here).
+                val status = statusOffMain()
+                _uiState.update { state -> state.copy(status = status) }
             }
         }
     }
@@ -638,7 +640,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 DaemonKeepAliveService.stuckRecovery.stuckState.drop(1),
                 DaemonKeepAliveService.shizukuRecovery.stuckState.drop(1),
             ).collect {
-                _uiState.update { state -> state.copy(status = computeStatus()) }
+                run { val status = statusOffMain(); _uiState.update { state -> state.copy(status = status) } }
             }
         }
     }
@@ -993,7 +995,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     .onFailure { AppLogger.w(TAG, SafeLine.of(UiLines.HOME_MIC_TOGGLE_READ_FAILED, Arg.failure(it)).render()) }
                 before != MicPrivacy.isBlocked()
             }
-            if (changed) _uiState.update { it.copy(status = computeStatus()) }
+            if (changed) { val status = statusOffMain(); _uiState.update { it.copy(status = status) } }
         }
     }
 
@@ -1037,6 +1039,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 riskUnchecked = riskCard.unchecked,
             )
         }
+        // On main the status above came from the last worker reading (Shizuku's is never asked here); the exact one follows from a worker.
+        if (preferences.getPrivilegedMode().needsShizuku) viewModelScope.launch { val exact = statusOffMain(); _uiState.update { it.copy(status = exact) } }
         evaluateKeepPairedAsk()
         reloadOptionalCards()
         reloadStoppedByUserCard()
@@ -1047,7 +1051,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (SetupPrerequisites.shouldHealGrant(AdbShell.hasWriteSecureSettings(appContext), preferences.getPrivilegedMode())) {
             viewModelScope.launch {
                 val healed = withContext(Dispatchers.IO) { AdbShell.tryHealWriteSecureSettings(appContext) }
-                if (healed) _uiState.update { it.copy(status = computeStatus()) }
+                if (healed) { val status = statusOffMain(); _uiState.update { it.copy(status = status) } }
             }
         }
         // Coalesce rather than skip. refresh() is also how a delete gets the row off the screen, so
@@ -1100,7 +1104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun lookAtFolderIfStale(trigger: SafeLine = SafeLine.of(RescueLines.FOLDER_TRIGGER_HOME)) {
         HomeFolderLook.onVisible(appContext, trigger) {
-            viewModelScope.launch { _uiState.update { it.copy(status = computeStatus()) } }
+            viewModelScope.launch { val status = statusOffMain(); _uiState.update { it.copy(status = status) } }
         }
     }
 
@@ -1152,7 +1156,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             if (listReloadPending) {
                 listReloadPending = false
                 // Hidden meanwhile: the resume refresh does this pass for a user who can see it.
-                if (quietReloadGate.mayReloadQuietly()) startListPass(computeStatus())
+                if (quietReloadGate.mayReloadQuietly()) startListPass(statusOffMain())
             }
         }
     }
@@ -1387,6 +1391,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * All checks are synchronous, cheap reads (AppPreferences + one Settings.Global int); none
      * launch the daemon or do I/O.
      */
+    /** [computeStatus] on a worker: its checks read Shizuku's binder (BabApps #505), which must never be waited on from the main thread. */
+    private suspend fun statusOffMain(): HomeStatus = withContext(Dispatchers.IO) { computeStatus() }
+
     private fun computeStatus(): HomeStatus {
         // The master switch is the user's explicit intent and outranks everything else: when they have
         // turned recording off, say so plainly (and don't record) rather than showing a setup state they

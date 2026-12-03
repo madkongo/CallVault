@@ -9,11 +9,13 @@
 package com.baba.callvault.server
 
 import android.content.Context
+import android.os.Looper
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** What a screen knows about Shizuku (BabApps #505): not yet read, read, or the server did not answer in time. */
 sealed class ShizukuStatusReading {
@@ -27,22 +29,92 @@ sealed class ShizukuStatusReading {
 }
 
 /**
- * The Shizuku status for the screens, read on a bounded worker. `Shizuku.pingBinder()` and `checkSelfPermission()` are binder
- * transactions: on a hung server they block for as long as it is hung, and a screen that read them while composing blocked the main
- * thread (BabApps #505, ANR). Callers run this off the main thread; it never returns later than the cap plus the queue wait.
+ * The only way to read Shizuku's status. `Shizuku.pingBinder()` and `checkSelfPermission()` are binder transactions: on a hung
+ * server (kill -STOP) they block for as long as it is hung, and a caller on the main thread froze the app (BabApps #505, #506).
+ * So the read runs on a bounded worker, a hung server is [ShizukuStatusReading.NotAnswering], and an answer is kept for [CACHE_MS].
+ * A caller on the main thread never waits at all: it gets the last reading (up to [MAIN_STALE_MS] old) and a background refresh is started.
  */
 internal object ShizukuStatusRead {
 
     const val CAP_MS = 1_500L
 
-    /** Test seam: the read itself. */
-    @Volatile internal var reader: (Context) -> ShizukuStatus = { RecorderBackend.shizukuStatus(it) }
+    /** A reading this young answers a [status] call without asking the server again. */
+    const val CACHE_MS = 1_000L
 
-    fun read(context: Context): ShizukuStatusReading =
-        when (val r = BoundedCall.run(BoundedName.SHIZUKU_STATUS, CAP_MS, log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) }, queueMs = CAP_MS) { reader(context) }) {
+    /** The oldest reading a main-thread caller may be given. */
+    const val MAIN_STALE_MS = 30_000L
+
+    /** Test seam: the read itself. Defaults to the raw, blocking read, which only this object may call (always on a bounded worker). */
+    @Volatile internal var reader: (Context) -> ShizukuStatus = { RecorderBackend.shizukuStatusBlocking(it) }
+
+    /** Test seam: whether the calling thread is the main thread. */
+    @Volatile internal var onMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() }
+
+    /** Test seam: where a main-thread caller's refresh runs. */
+    @Volatile internal var offMain: (Runnable) -> Unit = { ShizukuBackend.offMain(it) }
+
+    private class Taken(val reading: ShizukuStatusReading, val atMs: Long)
+
+    @Volatile private var taken: Taken? = null
+    private val refreshing = AtomicBoolean(false)
+
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000L
+
+    internal fun forgetForTest() {
+        taken = null
+        refreshing.set(false)
+        reader = { RecorderBackend.shizukuStatusBlocking(it) }
+        onMainThread = { Looper.myLooper() == Looper.getMainLooper() }
+        offMain = { ShizukuBackend.offMain(it) }
+    }
+
+    /** A real read on a bounded worker (never cached on the way in); the result is remembered. Callers run off the main thread. */
+    fun read(context: Context): ShizukuStatusReading {
+        val reading = when (val r = BoundedCall.run(BoundedName.SHIZUKU_STATUS, CAP_MS, log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) }, queueMs = CAP_MS) { reader(context) }) {
             is BoundedResult.Done -> ShizukuStatusReading.Known(r.value)
             else -> ShizukuStatusReading.NotAnswering
         }
+        taken = Taken(reading, nowMs())
+        return reading
+    }
+
+    /**
+     * The status for code that needs a [ShizukuStatus] (the setup checks, the keep-alive, the mode switch). Never blocks the main thread
+     * and never longer than the cap plus the queue wait elsewhere. A server that does not answer reads as [ShizukuStatus.NOT_ANSWERING]:
+     * UNKNOWN, never "not running" (the read itself already logged the silence). A caller treats it as not READY and never
+     * starts, stops or kills on it.
+     */
+    fun status(context: Context): ShizukuStatus {
+        val now = nowMs()
+        val last = taken
+        if (onMainThread()) {
+            refreshInBackground(context)
+            return last?.takeIf { now - it.atMs in 0..MAIN_STALE_MS }?.reading.toStatus()
+        }
+        if (last != null && now - last.atMs in 0..CACHE_MS) return last.reading.toStatus()
+        return read(context).toStatus()
+    }
+
+    /**
+     * For the call path's bring-up (a worker, under the Shizuku lock): never answers from a main-thread guess, and never waits longer than
+     * the cap plus the queue wait, even if a caller is wrongly on main. A cold "not answering" there would refuse a start that could work.
+     */
+    fun statusBounded(context: Context): ShizukuStatus {
+        val now = nowMs()
+        val last = taken
+        if (last != null && now - last.atMs in 0..CACHE_MS) return last.reading.toStatus()
+        return read(context).toStatus()
+    }
+
+    private fun refreshInBackground(context: Context) {
+        val last = taken
+        if (last != null && nowMs() - last.atMs in 0..CACHE_MS) return
+        if (!refreshing.compareAndSet(false, true)) return
+        runCatching { offMain(Runnable { try { read(context) } finally { refreshing.set(false) } }) }
+            .onFailure { refreshing.set(false) }
+    }
+
+    private fun ShizukuStatusReading?.toStatus(): ShizukuStatus = (this as? ShizukuStatusReading.Known)?.status ?: ShizukuStatus.NOT_ANSWERING
 
     /** Whether a server answers: true only on a positive answer within the cap. */
     fun isRunning(context: Context): Boolean = (read(context) as? ShizukuStatusReading.Known)?.status?.let { it != ShizukuStatus.NOT_RUNNING && it != ShizukuStatus.NOT_INSTALLED } == true

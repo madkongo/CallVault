@@ -90,6 +90,8 @@ internal class SwitchTransaction(
             ShizukuStatus.READY -> return null
             ShizukuStatus.NOT_INSTALLED -> ModeSwitchResult.ShizukuNotInstalled
             ShizukuStatus.NOT_RUNNING -> ModeSwitchResult.ShizukuNotRunning
+            // Unknown, not "stopped" (BabApps #505): refused as unreadable, nothing started, stopped or killed; the line below names the status.
+            ShizukuStatus.NOT_ANSWERING -> ModeSwitchResult.RefusedUnknown
             ShizukuStatus.NO_PERMISSION -> ModeSwitchResult.ShizukuNotPermitted.also { ShizukuBackend.requestPermission() }
         }
         SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_SHIZUKU_STATUS, Arg.seq(id.toInt()), Arg.code(status)))

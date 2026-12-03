@@ -74,6 +74,7 @@ fun PrivilegedModeSubSection(onModeChanged: () -> Unit = {}) {
                 ShizukuStatus.NOT_RUNNING -> R.string.settings_shizuku_not_running
                 ShizukuStatus.NO_PERMISSION -> R.string.settings_shizuku_no_permission
                 ShizukuStatus.READY -> R.string.settings_shizuku_ready
+                ShizukuStatus.NOT_ANSWERING -> R.string.g505_shizuku_not_answering
             }
         ),
         // The status line is the longest description in Settings and it grows when Shizuku is

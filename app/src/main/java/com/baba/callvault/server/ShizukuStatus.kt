@@ -20,7 +20,10 @@ enum class ShizukuStatus {
     NO_PERMISSION,
 
     /** Running and permitted. */
-    READY;
+    READY,
+
+    /** The server did not answer in time (hung, stopped by a signal, busy): UNKNOWN. Never "not running"; nobody starts, stops or kills on it. */
+    NOT_ANSWERING;
 
     companion object {
 
