@@ -1,0 +1,67 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording.callswitch
+
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallSwitchLines as L
+
+/** Builds the typed always-on lines of #393 (design r1.1 §3.2 step 1, §4.2a, §4.5). No free text: closed enums, counts, durations and flags only. */
+object CallSwitchLog {
+    private fun n(v: Long): Arg = Arg.count(v.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+
+    fun carrierUids(set: CarrierUidSet) = SafeLine.of(L.CARRIER_UIDS, Arg.count(set.uids.size), Arg.flag(set.imsFound))
+    fun stay(d: RouteDecision) = SafeLine.of(L.ROUTE_STAY, Arg.code(d.reason), Arg.code(d.blockedBy ?: RouteReason.FAR_NOT_LOST))
+    fun switched(to: FarChoice, d: RouteDecision, used: Int) = SafeLine.of(L.ROUTE_SWITCH, Arg.code(to), Arg.code(d.reason), Arg.count(used))
+    fun failed(d: RouteDecision, lostMs: Long, switches: Int) = SafeLine.of(L.ROUTE_FAILED, Arg.code(d.reason), Arg.code(d.blockedBy ?: d.reason), n(lostMs), Arg.count(switches))
+    fun sinkClosed(why: SinkPrivacyGuard.CloseReason, zeroed: Int, held: Int) = SafeLine.of(L.SINK_CLOSED, Arg.code(why), Arg.count(zeroed), Arg.count(held))
+
+    fun nearTest(r: NearResult): SafeLine = when (r) {
+        is NearResult.LiveIsFar -> SafeLine.of(L.NEAR_TEST, Arg.code(NearLabel.LIVE_IS_FAR), Arg.count((r.r * 100).toInt()), Arg.ms(r.lagMs.toLong()))
+        is NearResult.LiveIsNear -> SafeLine.of(L.NEAR_TEST, Arg.code(NearLabel.LIVE_IS_NEAR), Arg.count((r.r * 100).toInt().coerceAtLeast(0)), Arg.ms(r.lagMs.toLong()))
+        is NearResult.Unsure -> SafeLine.of(L.NEAR_TEST, Arg.code(NearLabel.UNSURE), Arg.count(((r.r ?: 0.0) * 100).toInt().coerceAtLeast(0)), Arg.ms((r.lagMs ?: 0).toLong()))
+        is NearResult.Unknown -> SafeLine.of(L.NEAR_TEST_UNKNOWN, Arg.code(if (r.why == "SPEAKER") NearLabel.SPEAKER else NearLabel.ROUTE_UNREADABLE))
+    }
+
+    fun compositeOffset(near: SideSource, far: SideSource, offsetMs: Long, driftPpm: Double, slotsNear: Int, slotsFar: Int) =
+        SafeLine.of(L.COMPOSITE_OFFSET, Arg.code(near), Arg.code(far), Arg.ms(offsetMs), Arg.count(driftPpm.toInt().coerceIn(0, 1_000_000)), Arg.count(slotsNear), Arg.count(slotsFar))
+
+    fun clockStep(ms: Long) = SafeLine.of(L.CLOCK_STEP, Arg.ms(ms))
+    fun k2Shift(ms: Long, measured: Boolean) = SafeLine.of(L.K2_SHIFT, Arg.ms(ms), Arg.flag(measured))
+    fun timestampUnavailable() = SafeLine.of(L.TS_UNAVAILABLE)
+
+    /** [failedMask]: bit i set when term i of [ShippedClearance.terms] was false, so a field report shows which term failed. */
+    fun micClearance(c: ShippedClearance) = SafeLine.of(L.MIC_CLEARANCE, Arg.flag(c.cleared), Arg.count(c.terms.withIndex().sumOf { (i, t) -> if (t.second) 0 else 1 shl i }))
+
+    fun sourceSpan(s: SourceSpan) = SafeLine.of(L.SOURCE_SPAN, Arg.code(s.far), Arg.code(s.near), Arg.code(s.nearBasis), Arg.ms(s.toMs - s.fromMs))
+    fun verdict(v: SegmentVerdict): SafeLine = when (v) {
+        SegmentVerdict.Ok -> SafeLine.of(L.VERDICT_SPAN, Arg.code(VerdictLabel.OK), Arg.count(0), Arg.code(SegmentVerdict.Side.FAR), Arg.ms(0))
+        is SegmentVerdict.Failed -> SafeLine.of(L.VERDICT_SPAN, Arg.code(VerdictLabel.FAILED), Arg.count(v.index), Arg.code(v.side), Arg.ms(v.ms))
+        is SegmentVerdict.Unknown -> SafeLine.of(L.VERDICT_SPAN, Arg.code(VerdictLabel.UNKNOWN), Arg.count(v.index), Arg.code(SegmentVerdict.Side.FAR), Arg.ms(0))
+    }
+
+    fun levelGate(why: LevelGateReason) = SafeLine.of(L.LEVEL_GATE, Arg.code(why))
+
+    enum class NearLabel { LIVE_IS_FAR, LIVE_IS_NEAR, UNSURE, SPEAKER, ROUTE_UNREADABLE }
+    enum class VerdictLabel { OK, FAILED, UNKNOWN }
+}
+
+/** Why the app sent nothing of #393 to the recorder (the enable gate, an old recorder, or an unreadable level). */
+enum class LevelGateReason { DISABLED_BUILD, RECORDER_OLD, LEVEL_UNREADABLE }
+
+/** The app's one gate for every #393 recorder call (L4): nothing is sent to a recorder below level 4, to an unreadable level, or from a build with the feature off. */
+object CallSwitchLevelGate {
+    /** Null = allowed. [level] is null when it could not be read: that is OLD, never OK. */
+    fun refusal(level: Int?, buildOn: Boolean = CallSwitchEnable.isOn()): LevelGateReason? = when {
+        !buildOn -> LevelGateReason.DISABLED_BUILD
+        level == null -> LevelGateReason.LEVEL_UNREADABLE
+        level < SwitchThresholds.MIN_RECORDER_LEVEL -> LevelGateReason.RECORDER_OLD
+        else -> null
+    }
+}

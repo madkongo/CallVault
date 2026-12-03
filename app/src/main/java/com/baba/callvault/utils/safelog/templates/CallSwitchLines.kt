@@ -1,0 +1,31 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.utils.safelog.templates
+
+/** The always-on lines of the Wi-Fi-call far-side switch (G02-D3, BabApps #393). Typed: every value is a code, a count, a duration or a flag; no name, number or message. */
+enum class CallSwitchLines(override val text: String) : LogTemplate {
+    CARRIER_UIDS("carrier uids: count={} imsfound={}"),
+    ROUTE_STAY("route stays reason={} cause={}"),
+    ROUTE_SWITCH("route switch: {} because {} used={}"),
+    ROUTE_FAILED("route failed reason={} cause={} lost={}ms switches={}"),
+    SINK_CLOSED("sink closed: {} zeroed={} held={}"),
+    NEAR_TEST("near test: {} r100={} lag={}ms"),
+    NEAR_TEST_UNKNOWN("near test: no answer ({})"),
+    COMPOSITE_OFFSET("composite offset: near={} far={} offset={}ms drift={}ppm slotsnear={} slotsfar={}"),
+    CLOCK_STEP("clock step: {}ms, conversion re-based"),
+    K2_SHIFT("far shift {}ms measured={}"),
+    TS_UNAVAILABLE("stream timestamp unavailable: pairing untrusted"),
+    MIC_CLEARANCE("mic clearance: shipped cleared={} failed={}"),
+    SOURCE_SPAN("source span: far={} near={} basis={} ms={}"),
+    VERDICT_SPAN("span verdict: {} span={} side={} ms={}"),
+    LEVEL_GATE("call switch not sent: {}"),
+    ;
+
+    override val area get() = "CALLSWITCH"
+}
