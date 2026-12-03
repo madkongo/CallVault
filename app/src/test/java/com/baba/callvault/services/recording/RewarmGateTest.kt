@@ -108,4 +108,25 @@ class RewarmGateTest {
 
         assertTrue(gate.tryEnter(now = 0L, force = false))
     }
+
+    @Test
+    fun `an attempt given back unused does not start the throttle (a Shizuku that was not ready spends no pacing)`() {
+        val gate = gate()
+        gate.tryEnter(now = 0L, force = false)
+
+        gate.leaveUnused()
+
+        assertTrue("the next tick may try at once", gate.tryEnter(now = 1_000L, force = false))
+    }
+
+    @Test
+    fun `giving back an attempt leaves the throttle measured from the last real one`() {
+        val gate = gate()
+        gate.tryEnter(now = 0L, force = false)
+        gate.leave()
+        gate.tryEnter(now = throttleMs, force = false)
+        gate.leaveUnused()
+
+        assertTrue("the given-back try spent nothing: measured from the real attempt at 0", gate.tryEnter(now = throttleMs + 1L, force = false))
+    }
 }
