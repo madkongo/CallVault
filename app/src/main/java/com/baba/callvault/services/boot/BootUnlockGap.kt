@@ -114,7 +114,7 @@ object BootUnlockGap {
     /** How one try of a window ended: it reached a conclusion, or it did not and [why] says what is left (the window is then tried again, once). */
     private sealed interface Outcome {
         data object Settled : Outcome
-        data class Unsettled(val why: Skip, val toldEnds: List<Long>) : Outcome
+        data class Unsettled(val why: Skip, val toldEnds: List<Long>, val skippedEnds: List<Long>) : Outcome
     }
 
     /**
@@ -270,7 +270,7 @@ object BootUnlockGap {
                 UnlockCountPending.clear(app, window)
                 say(app, SafeLine.of(WdLines.BG_RETRY_FINAL, Arg.code(outcome.why)))
             } else {
-                keepOrSay(app, window.copy(toldEnds = outcome.toldEnds))
+                keepOrSay(app, window.copy(toldEnds = outcome.toldEnds, skippedEnds = outcome.skippedEnds))
                 say(app, SafeLine.of(WdLines.BG_RETRY_QUEUED, Arg.code(outcome.why)))
                 // Not only at the next start of the app: the process that just failed may live for days.
                 scheduleRetry(app, hooks)
@@ -295,13 +295,14 @@ object BootUnlockGap {
             is CallLogReader.WindowRead.Unknown -> {
                 val why = unknownReason(read.why)
                 say(app, unknownLine(why, read.cause))
-                return Outcome.Unsettled(why, toldBefore)
+                return Outcome.Unsettled(why, toldBefore, window.skippedEnds)
             }
         }
         // Calls told at an earlier try are skipped by their own ends, not by the ring: more than a ring of newer calls may have pushed their marks out.
         // The ring also holds this window's own marks (the ends told at an earlier try): they must not hide a NEIGHBOUR call within the ring's 90 s tolerance, so
         // they are taken out of it and the told calls are skipped by their exact end instead (N2-019 r4: a retry of calls the budget left unjudged).
-        val observedByRecorder = SetupHealthStore(app).read().observedCallEnds.filterNot { it in toldBefore }
+        val skippedBefore = window.skippedEnds
+        val observedByRecorder = SetupHealthStore(app).read().observedCallEnds.filterNot { it in toldBefore || it in skippedBefore }
         val candidates = missed(rows.entries, observedByRecorder, bootWall, unlockWall, expects)
             .filterNot { (it.startedAt + it.durationSeconds * 1_000L) in toldBefore }
         // The user's own rules, by the same functions the live path asks: a call a rule skips is not "not recorded", a call a rule cannot be
@@ -315,6 +316,8 @@ object BootUnlockGap {
         }
         val calls = judged.filter { it.second is CallVerdict.Counted }.map { it.first }
         val skipped = judged.filter { it.second is CallVerdict.SkippedByRule }.map { it.first }
+        // The ends of the calls a rule skipped are kept beside the told ones: their marks are ours, so a retry takes them out of the ring and judges them again.
+        val skippedAll = (skippedBefore + skipped.map { it.startedAt + it.durationSeconds * 1_000L }).distinct()
         val doubtful = judged.mapNotNull { (it.second as? CallVerdict.Counted)?.doubts }.flatten()
         val unknown = judged.mapNotNull { (call, verdict) -> (verdict as? CallVerdict.Unknown)?.let { call to it } }
         // Marked at once, as the live path marks a skipped call: Home's sweep knows no per-number rule and would raise them as gaps.
@@ -331,12 +334,12 @@ object BootUnlockGap {
         // A read cut at its cap that found nothing to tell in what it read cannot say there was nothing.
         if (calls.isEmpty() && unknown.isEmpty() && rows.capped) {
             say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
-            return Outcome.Unsettled(Skip.CALL_LOG_CAPPED, toldBefore)
+            return Outcome.Unsettled(Skip.CALL_LOG_CAPPED, toldBefore, skippedAll)
         }
         if (calls.isEmpty()) {
             // Said only when nothing at all was found: a skipped or unchecked call has its own line above.
             if (skipped.isEmpty() && unknown.isEmpty()) say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
-            return if (unknown.isEmpty()) Outcome.Settled else Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldBefore)
+            return if (unknown.isEmpty()) Outcome.Settled else Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldBefore, skippedAll)
         }
         // Told first, marked second: a notice that nobody could see (no permission, notifications or the channel off) leaves the calls unmarked, so
         // the next try and Home's own sweep still have them; and a process that dies between the two leaves a duplicate at worst, never a call
@@ -373,8 +376,8 @@ object BootUnlockGap {
         val notSeen = noticeNotSeen(notice)
         if (notSeen != null) say(app, unknownLine(notSeen, (notice as? SilentFailureNotifier.MissedNoticeResult.Failed)?.cause))
         return when {
-            notSeen != null -> Outcome.Unsettled(notSeen, toldBefore)
-            unknown.isNotEmpty() -> Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldAll)
+            notSeen != null -> Outcome.Unsettled(notSeen, toldBefore, skippedAll)
+            unknown.isNotEmpty() -> Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldAll, skippedAll)
             else -> Outcome.Settled
         }
     }

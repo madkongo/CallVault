@@ -129,6 +129,26 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
         assertEquals("A once and B once, never A twice", toldText(2), posted().single().extras.getString("android.text"))
     }
 
+    @Test fun `a retry tells a missed call that ends within 90 s of a call a rule skipped at the first try`() {
+        com.baba.callvault.data.AppPreferences(app).setIgnoreAnonymousIncomingEnabled(true)
+        // S: withheld number, skipped by ignore-anonymous (marked as seen at once). M: a real missed call whose end is 50 s from S's end.
+        val s = LogCall(boot + 10_000, presentation = android.provider.CallLog.Calls.PRESENTATION_RESTRICTED)
+        val m = LogCall(boot + 60_000, number = "+14155550103")
+        logOf(s, m)
+        var failM = true
+        val judge = BootUnlockGap.JudgeFactory { c, p ->
+            object : BootUnlockJudge(c, p) {
+                override suspend fun judge(call: com.baba.callvault.data.health.CallLogEntry): CallVerdict =
+                    if (failM && call.startedAt == m.at) CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, IllegalStateException("judge died")) else super.judge(call)
+            }
+        }
+        run(hooks(judge))
+        assertTrue(posted().isEmpty())
+        failM = false
+        retry(atWallMs = now + 60_000L, hooks = hooks(judge, atWallMs = now + 60_000L))
+        assertEquals("M is told, not hidden by S's mark", toldText(1), posted().single().extras.getString("android.text"))
+    }
+
     @Test fun `a pending count older than its age bound is dropped with a line, not read`() {
         val queries = AtomicInteger()
         failingLog(queries)
