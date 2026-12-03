@@ -16,7 +16,7 @@ import org.junit.Test
 class TakeoverSegmentTest {
     private val rate = 48_000
 
-    private class Ports(val replyText: String?, val reference: CaptureShape = CaptureShape.MIXED) : TakeoverSegment.Ports {
+    private class Ports(val replyText: String?, val reference: CaptureShape = CaptureShape.MIXED, val reroute: () -> CaptureShape? = { null }) : TakeoverSegment.Ports {
         val ctl = BlockingBytes(); val pcm = BlockingBytes(); val sink = RecordingSink()
         val pipes = TakeoverSegment.Pipes(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
         val stops = AtomicInteger(); val asks = AtomicInteger(); val tails = ArrayList<Long>(); val resumed = ArrayList<Long>(); val gapNext = ArrayList<Long>()
@@ -27,7 +27,7 @@ class TakeoverSegmentTest {
         override fun ask(pcmOut: ParcelFileDescriptor, ctlOut: ParcelFileDescriptor): String? { asks.incrementAndGet(); return replyText }
         override fun stopRecorder() { stops.incrementAndGet() }
         override fun newRelay(pcmIn: ParcelFileDescriptor, ctlIn: ParcelFileDescriptor, shape: TakeoverReply, hooks: TakeoverSegment.RelayHooks) =
-            TakeoverStreamRelay(pcm, ctl, sink, 1, 48_000, { ch, r -> BothSidesGate(ch, r, reference, System::currentTimeMillis) }, { CountState.COUNT }, hooks)
+            TakeoverStreamRelay(pcm, ctl, sink, 1, 48_000, { ch, r -> BothSidesGate(ch, r, reference, System::currentTimeMillis, { _, _ -> }, reroute) }, { CountState.COUNT }, hooks)
         override fun markGapNext(frames: Long) { gapNext += frames }
         override fun markGapAtStream(streamOutFrame: Long, frames: Long) { midGaps += streamOutFrame to frames }
         val resumedProven = ArrayList<Boolean>(); val streamGaps = ArrayList<Pair<TakeoverCtl.GapKind, Long>>(); var restores = 0; val firsts = ArrayList<FirstGap.Result>()
@@ -170,7 +170,8 @@ class TakeoverSegmentTest {
 
     // ---- round 2 (H1): a gate that fails after a re-arm ends the recording loudly ----
 
-    private fun soundThenRestoredThenZeros(p: Ports, restoredAt: Long = 144_000L, zeroFrames: Int = 144_000) {
+    /** [zeroFrames] defaults to a bit over the counted cap (20 s): a side that stays exact zero for that long after a re-arm is the only case that ends the call (r3). */
+    private fun soundThenRestoredThenZeros(p: Ports, restoredAt: Long = 144_000L, zeroFrames: Int = 1_056_000) {
         p.ctl.push(first())
         p.pcm.push(patternMono(144_000)) // 3 s of sound: the gate passes (reference MIXED)
         p.ctl.push(TakeoverCtl.Event.Restored(restoredAt)) // a route change: the gate re-arms
@@ -202,10 +203,50 @@ class TakeoverSegmentTest {
         p.ctl.push(first())
         p.pcm.push(patternMono(144_000))
         p.ctl.push(TakeoverCtl.Event.Gap(144_000L, 2_400L, TakeoverCtl.GapKind.OVERRUN))
-        p.pcm.push(ByteArray(144_000 * 2))
+        p.pcm.push(ByteArray(1_056_000 * 2)) // 22 s of exact zero after the re-arm: past the counted cap
         Thread { Thread.sleep(3_000); signal.set(TakeoverSignal.STOP); p.pcm.eof(); p.ctl.eof() }.start()
         val r = seg.run()
         assertTrue("$r", r is TakeoverResult.Ended && r.end.name == "SIDES_LOST_AFTER_RESTORE")
+    }
+
+    @Test(timeout = 20_000)
+    fun `r3 HIGH - 2_5 s of exact zero after a restore and then sound is a good call that keeps recording, never a loud end`() {
+        val p = Ports(taken()); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        p.ctl.push(first()); p.pcm.push(patternMono(144_000))
+        p.ctl.push(TakeoverCtl.Event.Restored(144_000L))
+        p.pcm.push(ByteArray(120_000 * 2)) // 2.5 s of digital zero while the route settles
+        p.pcm.push(patternMono(144_000, from = 7)) // then sound
+        Thread { Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(408_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertTrue("resumed and stopped normally, not ended loudly: $r", r is TakeoverResult.Stopped && r.resumed)
+        assertTrue("the gate never failed: ${p.gates}", p.gates.none { it is GateVerdict.Fail })
+    }
+
+    private fun stereoSeparated(ms: Int): ByteArray = stereoWave(ms, 8_000, 2_000, identical = false)
+    private fun stereoMixed(ms: Int): ByteArray = stereoWave(ms, 5_000, 5_000, identical = true)
+    private fun stereoWave(ms: Int, l: Int, r: Int, identical: Boolean): ByteArray {
+        val frames = rate * ms / 1000
+        val out = ByteArray(frames * 4)
+        for (i in 0 until frames) {
+            val sl = if ((i / 50) % 2 == 0) l else -l
+            val sr = if (identical) sl else if (((i + 25) / 50) % 2 == 0) r else -r
+            out[4 * i] = sl.toByte(); out[4 * i + 1] = (sl shr 8).toByte(); out[4 * i + 2] = sr.toByte(); out[4 * i + 3] = (sr shr 8).toByte()
+        }
+        return out
+    }
+
+    @Test(timeout = 20_000)
+    fun `r3 HIGH - separated on the built-in route, then mixed on Bluetooth after a restore, is a good call (route change)`() {
+        val p = Ports(taken(ch = 2), reference = CaptureShape.SEPARATED, reroute = { CaptureShape.UNKNOWN }); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p)
+        p.ctl.push(TakeoverCtl.Event.First(1_500_000_000L, true, rate, 2))
+        p.pcm.push(stereoSeparated(4_000))
+        p.ctl.push(TakeoverCtl.Event.Restored(192_000L)) // earbuds connected: the new route is MIXED
+        p.pcm.push(stereoMixed(4_000))
+        Thread { Thread.sleep(900); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(384_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertTrue("a route change is judged by the new route's own reference: $r", r is TakeoverResult.Stopped && r.resumed)
     }
 
     @Test(timeout = 20_000)

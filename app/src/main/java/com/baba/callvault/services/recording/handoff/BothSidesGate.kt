@@ -33,14 +33,23 @@ enum class GateFail { SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO,
  *   dominant reason (muted, held, or nothing but zeros). It is never read as "fine".
  * - **After PASS:** nothing ends the stream (R5-M4); a channel at exact zero for [TakeoverThresholds.GATE_COUNTED_MS] is reported once per
  *   run through [onStreamZero] and left to the end-of-call verdict, exactly as for part 1. The gate re-arms only at [rearm].
+ * - **After a re-arm (r3, D-7: never stricter than part 1):** the call has already been claimed, and ending it loses everything after, so the bar is
+ *   the one the first check has at its END, not at its start. A side at exact zero is waited out: it fails only when [TakeoverThresholds.GATE_CAP_MS]
+ *   of COUNTED time (mute, hold and unreadable time excluded) have passed with that side still at zero, never earlier and never by the wall clock.
+ *   Mute and hold never fail a re-armed gate at all. A restore may be a ROUTE change (built-in, Bluetooth, wired), whose shape differs from part 1's:
+ *   before a shape fail is given, [reroute] is asked whether the route changed and, if so, for the new route's own reference (null = unchanged).
  */
 class BothSidesGate(
     private val channels: Int,
     private val sampleRate: Int,
-    private val reference: CaptureShape,
+    reference: CaptureShape,
     private val nowMs: () -> Long,
     private val onStreamZero: (channel: Int, ms: Long) -> Unit = { _, _ -> },
+    /** Asked on a re-armed gate just before a shape fail: the new route's reference when the route changed since the last look, else null. */
+    private val reroute: () -> CaptureShape? = { null },
 ) {
+    private var reference: CaptureShape = reference
+    private var rearmed = false
     private val windowFrames = maxOf(1, sampleRate * TakeoverThresholds.WINDOW_MS / 1000)
     private val frameBytes = 2 * channels
     private val shapeMeter = CaptureShapeMeter(channels, sampleRate)
@@ -64,8 +73,9 @@ class BothSidesGate(
     fun identicalPercent(): Int = shapeMeter.identicalPercent
     fun countedMs(): Long = countedMs
 
-    /** A known capture change (a GAP or a restore): the gate judges the new capture from the start. The reference stays. */
+    /** A known capture change (a GAP or a restore): the gate judges the new capture from the start, by the re-armed rules (class KDoc). The reference stays unless [reroute] says the route changed. */
     fun rearm() {
+        rearmed = true
         armedAtMs = nowMs(); countedMs = 0; mutedMs = 0; heldMs = 0
         nonZero.fill(false); shapeMeter.reset(); filled = 0; peaks.fill(0)
         windowState = CountState.COUNT
@@ -102,7 +112,7 @@ class BothSidesGate(
             CountState.HELD -> heldMs += ms
             CountState.UNREADABLE -> {}
         }
-        if (verdict is GateVerdict.Pass) trackStreamZero(ms)
+        if (verdict is GateVerdict.Pass || rearmed) trackStreamZero(ms)
         filled = 0; peaks.fill(0); windowState = CountState.COUNT
     }
 
@@ -117,18 +127,14 @@ class BothSidesGate(
     }
 
     private fun evaluate() {
-        val shape = shapeMeter.shape()
+        if (rearmed) evaluateRearmed() else evaluateFirst()
+    }
+
+    /** The first check: 2 s of counted sound, or the wall cap. */
+    private fun evaluateFirst() {
         if (countedMs >= TakeoverThresholds.GATE_COUNTED_MS) {
             for (c in 0 until channels) if (!nonZero[c]) { verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, c); return }
-            when (reference) {
-                CaptureShape.SEPARATED -> when {
-                    channels == 1 -> { verdict = GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MONO); return }
-                    shape == CaptureShape.SEPARATED -> { verdict = GateVerdict.Pass(shapeProven = true); return }
-                    shape == CaptureShape.MIXED -> { verdict = GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED); return }
-                    else -> {} // UNKNOWN: more sound, or the cap
-                }
-                else -> { verdict = GateVerdict.Pass(shapeProven = true); return }
-            }
+            shapeVerdict()?.let { verdict = it; return }
         }
         if (nowMs() - armedAtMs >= TakeoverThresholds.GATE_CAP_MS) {
             verdict = when {
@@ -138,5 +144,42 @@ class BothSidesGate(
                 else -> GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO)
             }
         }
+    }
+
+    /**
+     * After a re-arm (r3): a side still at zero is waited out until the counted cap; mute and hold neither count nor fail. Both sides showing sound
+     * with the shape unknowable by the cap is a pass with the shape unproven, as in the first check.
+     */
+    private fun evaluateRearmed() {
+        val zeroSide = (0 until channels).firstOrNull { !nonZero[it] }
+        if (zeroSide == null && countedMs >= TakeoverThresholds.GATE_COUNTED_MS) {
+            shapeVerdict()?.let { verdict = it; return }
+            if (countedMs >= TakeoverThresholds.GATE_CAP_MS) verdict = GateVerdict.Pass(shapeProven = false)
+            return
+        }
+        if (zeroSide != null && countedMs >= TakeoverThresholds.GATE_CAP_MS) verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, zeroSide)
+    }
+
+    /** The shape rule for both sides non-zero: a verdict, or null when the shape is not yet knowable. A re-armed gate asks [reroute] before a shape fail. */
+    private fun shapeVerdict(canReroute: Boolean = true): GateVerdict? {
+        val shape = shapeMeter.shape()
+        return when (reference) {
+            CaptureShape.SEPARATED -> when {
+                channels == 1 -> shapeFail(GateFail.SHAPE_CHANGED_TO_MONO, canReroute)
+                shape == CaptureShape.SEPARATED -> GateVerdict.Pass(shapeProven = true)
+                shape == CaptureShape.MIXED -> shapeFail(GateFail.SHAPE_CHANGED_TO_MIXED, canReroute)
+                else -> null // UNKNOWN: more sound, or the cap
+            }
+            else -> GateVerdict.Pass(shapeProven = true)
+        }
+    }
+
+    private fun shapeFail(code: GateFail, canReroute: Boolean): GateVerdict? {
+        if (rearmed && canReroute) {
+            // Asked once per judgement, so a reroute that keeps answering cannot loop.
+            val newReference = reroute()
+            if (newReference != null) { reference = newReference; return shapeVerdict(canReroute = false) }
+        }
+        return GateVerdict.Fail(code)
     }
 }

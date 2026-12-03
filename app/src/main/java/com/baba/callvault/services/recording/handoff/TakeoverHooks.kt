@@ -39,6 +39,10 @@ class TakeoverHooks(
     val countState: () -> CountState,
     /** The shape part 2 is held to, from part 1's own shape, the stored shape and the call's route (design §3.5a). */
     val shapeReference: (part1: CaptureShape) -> ShapeReference,
+    /** The call's route class now, or null when it cannot be told (r3: a restore may be a route change, whose shape differs from part 1's). */
+    val routeNow: () -> RouteClass? = { null },
+    /** The reference for [route]: the phone's stored shape for that route and this build, else [ShapeReference.NONE] (the whole-call rule alone). Never part 1's. */
+    val referenceForRoute: (route: RouteClass?) -> ShapeReference = { ShapeReference.NONE },
     /** The both-sides gate passed: "Recording resumed after a gap of N s". */
     val resumed: (gapMs: Long, shapeProven: Boolean) -> Unit,
     /** The recorder's own takeover trace (`diagnosticDump("takeover_trace")`), read once when a takeover ends; null when unreadable. */

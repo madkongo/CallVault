@@ -65,7 +65,7 @@ internal class HandoffTakeoverPorts(
                 ParcelFileDescriptor.AutoCloseInputStream(pcmIn), ParcelFileDescriptor.AutoCloseInputStream(ctlIn), writer,
                 targetChannels, targetRate,
                 { ch, rate ->
-                    BothSidesGate(ch, rate, reference.shape, nowMs) { channel, ms -> say(TakeoverLog.streamZero(channel, ms)) }
+                    BothSidesGate(ch, rate, reference.shape, nowMs, { channel, ms -> say(TakeoverLog.streamZero(channel, ms)) }, ::referenceAfterRoute)
                 },
                 this.hooks.countState, hooks,
             )
@@ -73,6 +73,24 @@ internal class HandoffTakeoverPorts(
             runCatching { own?.close() }
             throw e
         }
+    }
+
+    /** The route class at the last look (the takeover's start, then each time the gate asked); only the relay thread asks after the first. */
+    @Volatile private var routeAtLastLook: RouteClass? = runCatching { hooks.routeNow() }.getOrNull()
+
+    /**
+     * Asked by a re-armed gate just before it would fail the SHAPE (r3 HIGH): did the route change since the last look (built-in, Bluetooth, wired)?
+     * If so, part 1's shape says nothing about this route, so the reference is re-derived from the phone's stored shape for the NEW route, else
+     * none (the whole-call rule alone), and the answer is logged. An unreadable route is not "unchanged": it is judged by the lenient reference too.
+     * Null when the route is the same: the reference stands.
+     */
+    internal fun referenceAfterRoute(): CaptureShape? {
+        val now = runCatching { hooks.routeNow() }.getOrNull()
+        if (now != null && now == routeAtLastLook) return null
+        routeAtLastLook = now
+        val ref = runCatching { hooks.referenceForRoute(now) }.getOrDefault(ShapeReference.NONE)
+        say(TakeoverLog.shapeReference(ref))
+        return ref.shape
     }
 
     override fun markGapNext(frames: Long) { encoder()?.markGapNext(frames) }

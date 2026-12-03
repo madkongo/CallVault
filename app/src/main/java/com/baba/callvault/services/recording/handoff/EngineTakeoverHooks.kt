@@ -53,6 +53,8 @@ object EngineTakeoverHooks {
             token = TakeoverToken.next(SystemClock.elapsedRealtime()),
             countState = { TakeoverCallState.state(SystemClock.elapsedRealtime()) },
             shapeReference = { part1 -> ShapeReference.choose(part1, CaptureShapeStore.read(app), routeClassNow(app), CaptureShapeStore.fingerprintHash()) },
+            routeNow = { routeClassNow(app) },
+            referenceForRoute = { route -> ShapeReference.choose(CaptureShape.UNKNOWN, CaptureShapeStore.read(app), route, CaptureShapeStore.fingerprintHash()) },
             resumed = { gapMs, proven ->
                 line(SafeLine.of(MiscLines.CONT_STARTED, TakeoverLog.n(gapMs), Arg.flag(proven)))
                 // The user is told, per recording (r2 H3); the details file's gaps[] and the verdict say it again after the call.

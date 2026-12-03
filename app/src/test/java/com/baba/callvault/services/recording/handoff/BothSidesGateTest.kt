@@ -28,8 +28,8 @@ class BothSidesGateTest {
         return out
     }
 
-    private fun gate(ref: CaptureShape, channels: Int = 2, clock: Clock = Clock(), zeros: MutableList<Pair<Int, Long>> = ArrayList()) =
-        BothSidesGate(channels, rate, ref, { clock.t }, { c, ms -> zeros += c to ms })
+    private fun gate(ref: CaptureShape, channels: Int = 2, clock: Clock = Clock(), zeros: MutableList<Pair<Int, Long>> = ArrayList(), reroute: () -> CaptureShape? = { null }) =
+        BothSidesGate(channels, rate, ref, { clock.t }, { c, ms -> zeros += c to ms }, reroute)
 
     private fun BothSidesGate.feed(pcm: ByteArray, state: CountState = CountState.COUNT, clock: Clock? = null, stepMs: Int = 100) {
         val chunk = rate * stepMs / 1000 * 4 // 100 ms of stereo; a multiple of the mono frame too
@@ -120,7 +120,41 @@ class BothSidesGateTest {
     fun `a re-arm judges the new capture from the start and keeps the reference`() {
         val g = gate(CaptureShape.MIXED); g.feed(stereo(2_500, 5_000, 5_000, identical = true)); assertTrue(g.verdict() is GateVerdict.Pass)
         g.rearm(); assertEquals(GateVerdict.Pending, g.verdict())
-        g.feed(stereo(2_500, 5_000, 0)); assertEquals(GateVerdict.Fail(GateFail.SIDES_ZERO, 1), g.verdict())
+        g.feed(stereo(2_500, 5_000, 0)); assertEquals("a side at exact zero is not yet a failure after a re-arm (r3: no stricter than part 1)", GateVerdict.Pending, g.verdict())
+        g.feed(stereo(1_000, 5_000, 4_000)); assertTrue("the quiet side showed sound: pass", g.verdict() is GateVerdict.Pass)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r3 HIGH - after a re-arm 2_5 s of exact zero on one side and then sound is a good call, not an end`() {
+        for (ref in listOf(CaptureShape.MIXED, CaptureShape.SEPARATED)) {
+            val g = gate(ref); g.feed(stereo(4_000, 8_000, 2_000)); assertTrue(ref.name, g.verdict() is GateVerdict.Pass)
+            g.rearm()
+            g.feed(stereo(2_500, 8_000, 0)) // the HAL is reconfiguring: one side is digital zero for a moment
+            assertEquals(ref.name, GateVerdict.Pending, g.verdict())
+            g.feed(stereo(4_000, 8_000, 2_000))
+            assertTrue("$ref: ${g.verdict()}", g.verdict() is GateVerdict.Pass)
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun `r3 HIGH - after a re-arm a side that stays exact zero fails only at the counted cap, the same as the first check`() {
+        val g = gate(CaptureShape.MIXED); g.feed(stereo(2_500, 5_000, 5_000, identical = true)); assertTrue(g.verdict() is GateVerdict.Pass)
+        g.rearm()
+        g.feed(stereo(19_000, 5_000, 0)); assertEquals("19 s counted: still waiting", GateVerdict.Pending, g.verdict())
+        g.feed(stereo(1_100, 5_000, 0)); assertEquals(GateVerdict.Fail(GateFail.SIDES_ZERO, 1), g.verdict())
+    }
+
+    @Test(timeout = 30_000)
+    fun `r3 HIGH - after a re-arm muted or held time never counts toward the cap and never fails by the wall clock`() {
+        for (state in listOf(CountState.MUTED, CountState.HELD, CountState.UNREADABLE)) {
+            val clock = Clock(); val g = gate(CaptureShape.MIXED, clock = clock)
+            g.feed(stereo(2_500, 5_000, 5_000, identical = true), clock = clock); assertTrue(g.verdict() is GateVerdict.Pass)
+            g.rearm()
+            g.feed(stereo(30_000, 0, 0), state = state, clock = clock)
+            clock.t += TakeoverThresholds.GATE_CAP_MS * 3
+            g.feed(stereo(100, 0, 0), state = state, clock = clock)
+            assertEquals(state.name, GateVerdict.Pending, g.verdict())
+        }
     }
 
     @Test(timeout = 30_000)
@@ -131,5 +165,48 @@ class BothSidesGateTest {
         g.feed(stereo(5_000, 5_000, 0)) // the right side goes to exact zero for 5 s
         assertTrue("still a pass", g.verdict() is GateVerdict.Pass)
         assertEquals("reported once, for the right channel", listOf(1 to TakeoverThresholds.GATE_COUNTED_MS), zeros)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r3 HIGH - a route change after a re-arm is judged by the new route's reference, so separated then mixed passes`() {
+        var asked = 0
+        val g = gate(CaptureShape.SEPARATED, reroute = { asked++; CaptureShape.UNKNOWN }) // the new route has no stored shape: the whole-call rule
+        g.feed(stereo(4_000, 8_000, 2_000)); assertEquals(GateVerdict.Pass(shapeProven = true), g.verdict())
+        g.rearm()
+        g.feed(stereo(4_000, 5_000, 5_000, identical = true))
+        assertTrue("${g.verdict()}", g.verdict() is GateVerdict.Pass)
+        assertEquals("asked once, before the shape fail", 1, asked)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r3 HIGH - a route change to a route whose stored shape is separated holds the new capture to separated`() {
+        val g = gate(CaptureShape.MIXED, reroute = { CaptureShape.SEPARATED })
+        g.feed(stereo(2_500, 5_000, 5_000, identical = true)); assertTrue(g.verdict() is GateVerdict.Pass)
+        g.rearm()
+        // MIXED reference never fails a shape, so the route's own reference is not consulted; the level rule only.
+        g.feed(stereo(4_000, 5_000, 5_000, identical = true)); assertTrue(g.verdict() is GateVerdict.Pass)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r3 HIGH - on the same route (the reroute answers null) a shape change from separated to mixed still fails after a re-arm`() {
+        val g = gate(CaptureShape.SEPARATED)
+        g.feed(stereo(4_000, 8_000, 2_000)); assertTrue(g.verdict() is GateVerdict.Pass)
+        g.rearm()
+        g.feed(stereo(4_000, 5_000, 5_000, identical = true))
+        assertEquals(GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), g.verdict())
+    }
+
+    @Test(timeout = 30_000)
+    fun `the first check never asks for a reroute and a reroute that keeps answering cannot loop`() {
+        var asked = 0
+        val first = gate(CaptureShape.SEPARATED, reroute = { asked++; CaptureShape.UNKNOWN })
+        first.feed(stereo(4_000, 5_000, 5_000, identical = true))
+        assertEquals(GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), first.verdict())
+        assertEquals(0, asked)
+        val rearmed = gate(CaptureShape.SEPARATED, reroute = { asked++; CaptureShape.SEPARATED })
+        rearmed.feed(stereo(4_000, 8_000, 2_000)); rearmed.rearm()
+        rearmed.feed(stereo(4_000, 5_000, 5_000, identical = true))
+        assertEquals("the new reference is still SEPARATED, so it fails, after one ask", GateVerdict.Fail(GateFail.SHAPE_CHANGED_TO_MIXED), rearmed.verdict())
+        assertEquals(1, asked)
     }
 }
