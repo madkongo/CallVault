@@ -53,14 +53,16 @@ internal class BootUnlockJudge(private val context: Context, private val prefere
     private suspend fun judgeChecked(call: CallLogEntry): CallVerdict {
         // The minimum length: the recording of a shorter call is discarded when it is finished (both capture paths, [MinDurationPolicy]).
         if (MinDurationPolicy.shouldDiscard(call.durationSeconds * MS_PER_SECOND, minSeconds, frozen)) return CallVerdict.SkippedByRule(RULE_MIN_LENGTH)
+        val evidence = evidenceOf(call)
         val metadata = RecordingMetadata.enrichMetadata(
             context,
             RecordingMetadata(
-                rawPhoneNumber = call.number?.takeIf { it.isNotBlank() },
+                // A number the phone withheld is no number, whatever an OEM row holds (as the live path's resolved number).
+                rawPhoneNumber = (evidence as? NumberEvidence.Known)?.number,
                 direction = if (call.isIncoming) RecordingDirection.INCOMING else RecordingDirection.OUTGOING,
             ),
         )
-        val answer: AutoRecord = rules.evaluate(metadata, evidenceOf(call))
+        val answer: AutoRecord = rules.evaluate(metadata, evidence)
         if (!answer.record) return CallVerdict.SkippedByRule(answer.ruleSkip ?: RULE_AUTO_RECORD_OFF)
         // The recording starts a moment after the answer, so a call this close to the limit is decided by the recording's own length.
         if (isNearMinimum(call)) return CallVerdict.Unknown(RuleDoubt.LENGTH_NEAR_LIMIT)
