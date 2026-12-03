@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import com.baba.callvault.services.recording.SharedStatusNotice
+import com.baba.callvault.system.diagnostics.HandoverLog
 import com.baba.callvault.services.recording.VoipArmState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.services.recording.VoipRingMemory
@@ -39,11 +40,42 @@ internal object CallPhaseReader {
             appRinging = VoipRingMemory.anyRinging(now),
             appAnsweredFresh = VoipRingMemory.anyAnsweredFresh(now),
             appCallHeld = VoipArmState.snapshot().phase != VoipArmState.Phase.IDLE,
-            recordingNoticeHeld = SharedStatusNotice.isHeldByRecording,
+            // The carrier notice is claimed at the RING too (a Standby notice), so "a claim is held" says nothing about an answer (G04-D2 fix r1).
+            // Only a live recording state (RECORDING or PAUSED, set after the line went OFFHOOK and the recorder started) counts.
+            recordingNoticeHeld = SharedStatusNotice.live != SharedStatusNotice.Live.NONE,
+            carrierOffhookSeen = com.baba.callvault.services.call.CallSessionManager.carrierOffhookSeen,
+            voiceCommPlayback = voiceCommPlayback(context),
         )
     }
 
+    /**
+     * Another app plays voice-communication audio. The framework may anonymise other apps' playback usage for an ordinary app (VoipCallDetector's
+     * note), then this reads false: it is an extra answer signal, never the only one, and a failed read is false (the other reads still decide).
+     */
+    private fun voiceCommPlayback(context: Context): Boolean = runCatching {
+        context.getSystemService(AudioManager::class.java)?.activePlaybackConfigurations
+            ?.any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION } == true
+    }.getOrDefault(false)
+
     fun read(context: Context): CallPhase.Reading = CallPhase.read(signals(context))
+
+    private data class Told(val signals: CallPhase.Signals, val reading: CallPhase.Reading)
+    @Volatile private var lastTold: Told? = null
+
+    /**
+     * [read], and the decision is told in the always-on log with every input (typed codes and flags only), once per change: a phase read
+     * runs on every ring and every keep-alive tick, and the same answer would only repeat. Used by every hand-over phase read.
+     */
+    fun readLogged(context: Context): CallPhase.Reading {
+        val s = signals(context)
+        val r = CallPhase.read(s)
+        val now = Told(s, r)
+        if (now != lastTold) {
+            lastTold = now
+            runCatching { HandoverLog.recordLine(context, HandoverLog.phaseLine(s, r)) }
+        }
+        return r
+    }
 
     /** Normal = no call; RINGTONE rings; every other mode (in call, in communication, screening, the redirects) is an answered call. */
     internal fun audioRead(mode: Int?): CallPhase.AudioRead = when (mode) {

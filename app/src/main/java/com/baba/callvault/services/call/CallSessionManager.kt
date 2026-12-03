@@ -65,6 +65,15 @@ class CallSessionManager private constructor(context: Context) {
         /** Design §8 A1-5: the lines the debug flood posts when the fault carries no number. */
         private const val DEBUG_FLOOD_LINES = 600L
 
+        /**
+         * True from the first OFFHOOK of a call until the next IDLE: a carrier call was picked up (or dialled) and has not ended. A call-waiting
+         * ring on top of it still reports telephony RINGING, so this is the positive answer signal that needs no audio mode (G04-D2 fix r1b).
+         * A missed IDLE leaves it true, which only blocks a hand-over (the safe direction).
+         */
+        @Volatile
+        var carrierOffhookSeen: Boolean = false
+            private set
+
         // Singleton instance management
         @Volatile
         private var INSTANCE: CallSessionManager? = null
@@ -73,6 +82,9 @@ class CallSessionManager private constructor(context: Context) {
          * Provides a thread-safe singleton instance of [CallSessionManager].
          * The first call initializes the instance with the provided context, and subsequent calls return the same instance.
          */
+        /** Test seam for [carrierOffhookSeen]. */
+        internal fun resetOffhookForTest() { carrierOffhookSeen = false }
+
         fun getInstance(context: Context): CallSessionManager {
             return INSTANCE ?: synchronized(this) {
                 // We use applicationContext so we don't accidentally leak an Activity or Service context, causing memory leaks.
@@ -314,6 +326,9 @@ class CallSessionManager private constructor(context: Context) {
         }
 
         AppLogger.i(TAG, "Received new phone state: $stateString (TelephonyManagerINT:$receivedCallState) | Number: ${phoneNumber}")
+
+        if (receivedCallState == TelephonyManager.CALL_STATE_OFFHOOK) carrierOffhookSeen = true
+        if (receivedCallState == TelephonyManager.CALL_STATE_IDLE) carrierOffhookSeen = false
 
         // A dialled number belongs to the outgoing call that follows it, never to a ringing call or the next call.
         if (receivedCallState != TelephonyManager.CALL_STATE_OFFHOOK) {

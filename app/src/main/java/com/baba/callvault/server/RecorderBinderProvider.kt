@@ -305,7 +305,7 @@ class RecorderBinderProvider : ContentProvider() {
             return HandoverArrivalBusy.readOf(dump)
         }
         return HandoverArrivalBusy.reasonRechecked(
-            phase = { CallPhaseReader.read(ctx).phase },
+            phase = { CallPhaseReader.readLogged(ctx).phase },
             held = { read(RecorderConnection.service?.asBinder(), stale = false) },
             stale = { read(SideloadHandoverWiring.staleBinder(), stale = true) },
         )
