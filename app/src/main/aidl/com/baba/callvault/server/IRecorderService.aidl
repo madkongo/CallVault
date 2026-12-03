@@ -484,4 +484,13 @@ interface IRecorderService {
      * Appended last: transaction codes are positional.
      */
     String[] wdWatchSince(int bootId, long seq);
+
+    /**
+     * G04-D2 (BabApps #492, #116 part b): asks THIS (possibly stale, after an install-over) recorder to start a successor from the
+     * INSTALLED apk [installedApk], with the one-time [nonce] the app made itself. Answers `started` or a closed refusal
+     * `refused:<CODE>` (see HandoverRefusal); never starts anything while a recording runs. A daemon from an older APK lacks this
+     * transaction: its onTransact returns false and the proxy reads null, so null means "not supported", never "refused".
+     * Slot first+48 (AIDL-SLOTS.md). Appended last: transaction codes are positional.
+     */
+    String handoverToInstalled(String installedApk, String nonce);
 }

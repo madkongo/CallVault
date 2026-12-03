@@ -71,6 +71,8 @@ object RecorderServer {
         val uid = Process.myUid()
         // W3-G06 §5.3 (#277): first of all, so a recorder that dies while it starts leaves a line the next one can report.
         RecorderStartupLog.install(uid, pid)
+        // G04-D2 §2.10: the parent at start, read first thing: for a hand-over successor it is the stale daemon (the stay rule reads it).
+        val parentAtStart = runCatching { android.system.Os.getppid() }.getOrDefault(-1)
 
         // W3-G13 §3.1, §16.3: the launch secret and certificate hash arrive in the environment (never on a command line). Read once,
         // removed from the native environment, kept in memory. A recorder with neither a secret nor the fallback marker would deliver
@@ -121,11 +123,22 @@ object RecorderServer {
             if (successorNonce != null) AppLogger.i(TAG, "started as a successor (nonce ${successorNonce.take(8)}…)")
             stage = RecorderStartupLog.Stage.DELIVERY
             val delivered = if (successorNonce != null) {
-                val accepted = BinderDelivery.deliverSuccessorBinder(stub.asBinder(), authority, successorNonce)
+                val result = BinderDelivery.deliverSuccessorResult(stub.asBinder(), authority, successorNonce)
+                val accepted = result == DeliveryResult.ACCEPTED
                 if (SuccessorExit.mustExit(successorNonce, accepted)) {
-                    // Nobody is waiting for this successor (timed out, app restarted, or a call began): never run beside the old one.
-                    AppLogger.w(TAG, "the app did not take this successor recorder; exiting")
-                    kotlin.system.exitProcess(0)
+                    // G04-D2 §2.10: a hand-over successor whose app died after the old recorder was killed is the one host left; it stays.
+                    val why = SuccessorStay.decide(
+                        result, parsed.handover, parsed.stalePid, parentAtStart,
+                        parentChangedWithin = { awaitReparented(parentAtStart) },
+                        otherHosts = { StaleRecorderScan(pid, kill = {}, log = {}, warn = {}).otherHostCountOrNull() },
+                    )
+                    if (why != SuccessorStay.Why.STAY) {
+                        // Nobody is waiting for this successor (timed out, app restarted, or a call began): never run beside the old one.
+                        AppLogger.w(TAG, "the app did not take this successor recorder; exiting (${why.name})")
+                        kotlin.system.exitProcess(0)
+                    }
+                    HandoverStay.stayed = true
+                    AppLogger.w(TAG, "the app did not take this hand-over successor and the stale recorder is gone; staying as the one recorder")
                 }
                 accepted
             } else {
@@ -158,4 +171,24 @@ object RecorderServer {
             AppLogger.e(TAG, "RecorderServer fatal: ${t.message}", t)
         }
     }
+
+    /** Polls up to 1 s for `getppid()` to stop being [parentAtStart]: the stale daemon is gone and this process was re-parented. */
+    private fun awaitReparented(parentAtStart: Int): Boolean {
+        val deadline = android.os.SystemClock.elapsedRealtime() + REPARENT_WAIT_MS
+        while (true) {
+            val now = runCatching { android.system.Os.getppid() }.getOrNull() ?: return false
+            if (now != parentAtStart) return true
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) return false
+            runCatching { Thread.sleep(REPARENT_POLL_MS) }
+        }
+    }
+
+    private const val REPARENT_WAIT_MS = 1_000L
+    private const val REPARENT_POLL_MS = 100L
+}
+
+/** Set once by a hand-over successor that stayed as the one host; read by `diagnosticDump(handover_stayed)` (the app logs `HO_STAYED`). */
+internal object HandoverStay {
+    const val DUMP_KEY = "handover_stayed"
+    @Volatile var stayed: Boolean = false
 }

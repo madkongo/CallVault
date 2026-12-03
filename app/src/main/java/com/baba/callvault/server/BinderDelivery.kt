@@ -64,11 +64,21 @@ internal object BinderDelivery {
      * (refused, no answer) means the successor must exit.
      */
     fun deliverSuccessorBinder(binder: IBinder, authority: String, nonce: String): Boolean =
-        call(authority, METHOD_SEND_BINDER, Bundle().apply {
+        deliverSuccessorResult(binder, authority, nonce) == DeliveryResult.ACCEPTED
+
+    /**
+     * [deliverSuccessorBinder] with a three-way answer (G04-D2 §2.10): a held delivery guard (nothing was sent) is told apart from a
+     * transport that failed (no reply on either path), which only the hand-over's stay rule reads.
+     */
+    fun deliverSuccessorResult(binder: IBinder, authority: String, nonce: String): DeliveryResult {
+        if (!DeliveryGuard.mayDeliver(authority)) return DeliveryResults.classify(guardAllows = false, replyAccepted = null)
+        val reply = call(authority, METHOD_SEND_BINDER, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
             putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, nonce)
             putTrustExtras()
-        })?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false) == true
+        })
+        return DeliveryResults.classify(guardAllows = true, replyAccepted = reply?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false))
+    }
 
     /**
      * Sends the binder again because the app's process started. Marked, so the app takes it only when it is the right

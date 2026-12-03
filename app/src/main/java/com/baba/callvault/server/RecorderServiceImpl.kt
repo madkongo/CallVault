@@ -686,6 +686,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun diagnosticDump(key: String?, arg: String?): String? {
         if (key == null) return null
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
+        if (key == HANDOVER_CHILD_DUMP_KEY) return handoverChildFact()
+        if (key == HandoverStay.DUMP_KEY) return if (HandoverStay.stayed) "1" else "0"
         if (key == StartRefusals.ATTEMPT_KEY) return startRefusals.current().toString()
         if (key == StartRefusals.REFUSAL_KEY) return startRefusals.answer()
         if (key == HeldCapturesFact.DUMP_KEY) {
@@ -750,6 +752,39 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             AppLogger.w(TAG, "respawnSuccessor: could not start: ${it.message}")
             "refused: could not start the successor: ${it.javaClass.simpleName}: ${it.message}"
         }
+    }
+
+    /** What the last hand-over child did, for [HANDOVER_CHILD_DUMP_KEY]: empty until one was started. */
+    @Volatile private var handoverChild: Process? = null
+
+    override fun handoverToInstalled(installedApk: String?, nonce: String?): String {
+        val readable = installedApk != null && runCatching { java.nio.file.Files.isReadable(java.nio.file.Paths.get(installedApk)) }.getOrDefault(false)
+        val code = HandoverRefusal.check(
+            canRespawn, busyReason(), nonce, installedApk, apkPath, readable,
+            OwnProcessNames(com.baba.callvault.BuildConfig.APPLICATION_ID)::isOwnApkPath,
+        )
+        if (code != null) {
+            AppLogger.i(TAG, "handoverToInstalled refused: ${code.name}")
+            return HandoverRefusal.answer(code)
+        }
+        // Still needed (G13-D1's clear() no longer ends scrcpy): a stray child is ended here, before the old process goes.
+        val strays = runCatching { ScrcpyChildren.killAll() }.getOrDefault(0)
+        if (strays > 0) AppLogger.w(TAG, "handoverToInstalled: killed $strays stray scrcpy child(ren)")
+        return runCatching {
+            val cmd = SuccessorSpawn.handoverCommand(installedApk!!, deliveryAuthority, nonce!!, android.os.Process.myPid())
+            handoverChild = ChildEnv.forSuccessor(ProcessBuilder(cmd), DaemonTrust.current).redirectErrorStream(true).start()
+            AppLogger.i(TAG, "handoverToInstalled: started a successor from pid=${android.os.Process.myPid()}")
+            HandoverRefusal.ANSWER_STARTED
+        }.getOrElse {
+            AppLogger.w(TAG, "handoverToInstalled: could not start: ${it.javaClass.simpleName}")
+            HandoverRefusal.answer(HandoverRefusal.Code.COULD_NOT_START)
+        }
+    }
+
+    /** `handover_child`: how the hand-over's child process ended (`none`, `running` or `exit:<n>`), one closed word for the app's `HO_CHILD` line. */
+    private fun handoverChildFact(): String {
+        val p = handoverChild ?: return "none"
+        return runCatching { "exit:${p.exitValue()}" }.getOrDefault("running")
     }
 
     override fun releaseStrayCaptures(): String {
@@ -888,6 +923,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
          */
         /** The dump key of the daemon's last self-stop; answered here, not by [DiagnosticDumps]. */
         const val SELF_STOP_DUMP_KEY = "self_stop"
+        const val HANDOVER_CHILD_DUMP_KEY = "handover_child"
         const val CALL_EPISODES_DUMP_KEY = "call_episodes"
         const val CALL_EPISODES_DETAIL_DUMP_KEY = "call_episodes_detail"
         const val SHIZUKU_DESTROY_TRANSACTION = 16777114

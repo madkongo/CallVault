@@ -141,6 +141,16 @@ internal class StaleRecorderScan(
      */
     fun clearScrcpy(): String = run(Scope.SCRCPY_ONLY)
 
+    /**
+     * READ-ONLY (G04-D2 §2.10 stay rule): how many OTHER recorder hosts of ours are running now, self excluded, or null when that is
+     * unknown (a walk that timed out, threw, or could not read an entry). Never kills, never touches [last].
+     */
+    fun otherHostCountOrNull(): Int? {
+        val r = BoundedCall.run(BoundedName.STALE_SCAN, capMs, log = warn) { walk(Scope.ALL) }
+        val found = (r as? BoundedResult.Done)?.value ?: return null
+        return if (found.unreadable > 0) null else found.victims.size
+    }
+
     private fun run(scope: Scope): String {
         val progress = Progress()
         val r = BoundedCall.run(BoundedName.STALE_SCAN, capMs, log = warn, onTimeout = { progress.giveUp() }) { walkAndKill(progress, scope) }
