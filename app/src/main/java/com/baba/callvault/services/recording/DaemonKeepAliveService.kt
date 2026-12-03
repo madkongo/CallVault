@@ -864,6 +864,8 @@ class DaemonKeepAliveService : Service() {
             // Can change the answer: a backed-off relaunch loop starts over at once (BabApps item 143).
             endBackoff(BackoffEnd.WIFI_LOST)
             wifiLostSinceRegistration = true
+            // A listener the pairing refresh left open is closed over loopback now, whatever network is left (BabApps #496, round 2).
+            com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.NETWORK)
         }
 
         // Addresses or routes: a real change moves the generation (it can end a refusal); an IPv6 RA or DNS refresh does not.
@@ -883,6 +885,7 @@ class DaemonKeepAliveService : Service() {
 
         override fun onAvailable(network: Network) {
             if (!usesAdb()) return
+            com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.NETWORK)
             linkChanges.note(SystemClock.elapsedRealtime(), "onAvailable")
             // Let Android finish its own "Wi-Fi changed" handling of the switch first.
             // Never sooner than 30 s after the last approval began (R16); a join inside that window is delayed, not dropped.
@@ -1248,6 +1251,8 @@ class DaemonKeepAliveService : Service() {
         // The proof starts empty with every watch, and a baseline read says where the switch stands now; both on the watch
         // thread, in order with any change that arrives next (BabApps #407).
         if (watchersForAdb) wdWatch.post(Runnable { baselineWirelessDebugging() })
+        // The process just started (or the service did): a listener left open by an earlier hop is closed once, now (BabApps #496, round 2).
+        if (watchersForAdb) com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.PROCESS_START)
         // Partly registered is worse than not at all (a retry would double-register): undo, and retry next reconcile.
         if (!watchersForAdb) unregisterAdbWatchers()
     }

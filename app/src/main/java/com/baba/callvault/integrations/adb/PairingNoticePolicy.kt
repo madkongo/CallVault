@@ -19,13 +19,15 @@ internal object PairingNoticePolicy {
     /** Wi-Fi that is merely not there yet is not worth a warning until the last half day. */
     private const val NETWORK_LEAD_MS = 12 * PairingRefreshPolicy.HOUR_MS
 
-    fun decide(verdict: Verdict, hopFailed: Boolean, remainingMs: Long, toldFor: Long, last: Long?): Boolean {
+    fun decide(verdict: Verdict, hopFailed: Boolean, remainingMs: Long, toldFor: Long, last: Long?, proven: Boolean = true, limitAssumed: Boolean = false): Boolean {
+        // Only on proof (round 2 M5): a clock we stamped ourselves is a guess, and a limit we could not read or prove is not seven days.
+        if (!proven || limitAssumed) return false
         if (last == null || toldFor == last) return false
         if (remainingMs <= 0L || remainingMs > PairingRefreshPolicy.NOTICE_LEAD_MS) return false
         return when (verdict) {
             Verdict.GATE, Verdict.NOT_OUR_ON, Verdict.HIDDEN, Verdict.BLOCKED, Verdict.HOP_INEFFECTIVE, Verdict.TOO_CLOSE, Verdict.KEEP_PAIRED_FIRST -> true
             Verdict.NETWORK -> remainingMs <= NETWORK_LEAD_MS
-            Verdict.RUN -> hopFailed
+            Verdict.RUN, Verdict.BACKING_OFF -> hopFailed
             else -> false
         }
     }

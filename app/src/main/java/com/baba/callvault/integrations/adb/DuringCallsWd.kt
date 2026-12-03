@@ -103,6 +103,23 @@ object DuringCallsWd {
         return true
     }
 
+    /**
+     * A network change or loss, or the process start: a listener the refresh left open is closed now, not at the next trusted join (round 2, security
+     * HIGH). Never blocks the caller (the process scope on IO); one preference read when there is nothing to close.
+     */
+    internal fun requestPairingClose(context: Context, trigger: PairingRefreshRunner.CloseTrigger) {
+        val app = context.applicationContext
+        com.baba.callvault.ProcessScope.scope.launch(Dispatchers.IO) {
+            try {
+                PairingRefreshRunner.closeOnly(app, trigger)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(app, "close-request-failed", SafeLine.of(WdLines.DC_WORK_FAILED, Arg.cls(e)))
+            }
+        }
+    }
+
     /** What was last said, so a repeated verdict is one line. */
     private val lastSaid = AtomicReference<String?>(null)
 

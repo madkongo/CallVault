@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Az Android az utolsó teljes kapcsolat után nagyjából egy héttel elfelejti a CallVault párosítását. Az „Állandó párosítás” minden párosított számítógépet megbízhatóan tart, mint a meglévő beállítás.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Ennek a módnak a kiválasztása, majd kérdezzen rá a párosítás megtartására</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">A CallVault nyitva hagyott egy hibakeresési portot</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">A CallVault által megnyitott rövid kapcsolatot nem sikerült lezárni. A lezáráshoz indítsa újra a telefont.</string>
 </resources>

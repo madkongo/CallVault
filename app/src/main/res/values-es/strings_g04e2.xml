@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android olvida el emparejamiento de CallVault una semana después de su última conexión completa. «Mantener emparejado» conserva de confianza cada ordenador emparejado, como el ajuste existente.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Elegir este modo y preguntarme por mantener el emparejamiento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault dejó abierto un puerto de depuración</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">No se pudo cerrar una conexión breve que abrió CallVault. Reinicia el teléfono para cerrarla.</string>
 </resources>

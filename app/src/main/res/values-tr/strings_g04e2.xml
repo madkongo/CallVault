@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android, son tam bağlantıdan yaklaşık bir hafta sonra CallVault eşleşmesini unutur. «Eşleşmiş kal» her eşleşmiş bilgisayarı, mevcut ayar gibi güvenilir tutar.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Bu modu seç, sonra eşleşmiş kalmayı bana sor</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault bir hata ayıklama bağlantı noktasını açık bıraktı</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">CallVault\'un açtığı kısa bir bağlantı kapatılamadı. Kapatmak için telefonu yeniden başlatın.</string>
 </resources>

@@ -8,4 +8,6 @@
     <string name="g04e2_pairing_notice_text">Android forgets the pairing around %1$s, and calls aren\'t recorded until you pair again. Tap to choose to stay paired for good.</string>
     <string name="g04e2_stay_paired_offer">Android forgets CallVault\'s pairing about a week after its last full connection. Stay paired for good keeps every paired computer trusted, like the existing setting.</string>
     <string name="g04e2_stay_paired_button">Choose this mode, then ask me about staying paired</string>
+    <string name="g04e2_listener_stuck_title">CallVault left a debugging port open</string>
+    <string name="g04e2_listener_stuck_text">A short connection that CallVault opened could not be closed. Restart the phone to close it.</string>
 </resources>

@@ -51,6 +51,9 @@ class PairingRefreshTest {
     private class Steps(val clock: PairingClock, val nowWall: Long) : HopSteps {
         val calls = mutableListOf<String>()
         var truthAfter: PairingRead = PairingRead.Found(Long.MAX_VALUE / 2)
+
+        /** What the alarm reads right after it connects (round 2 H1); the proof read after the fire is [truthAfter]. */
+        var firstRead: PairingRead? = null
         override fun vetoed() = false
         override fun elapsedMs() = 0L
         override fun nowWall() = nowWall
@@ -60,7 +63,7 @@ class PairingRefreshTest {
         override fun fireTcpip(): FireResult { calls += "fire"; return FireResult.FIRED }
         override fun connectLoopbackOnce(): Boolean { calls += "connect"; return true }
         override fun recorderState(): RecorderState { calls += "recorder"; return RecorderState.ALIVE }
-        override fun readTruth(): PairingRead { calls += "read"; return truthAfter }
+        override fun readTruth(): PairingRead { calls += "read"; val f = firstRead; firstRead = null; return f ?: truthAfter }
         override fun closeUsb(): CloseResult { calls += "close"; return CloseResult.CLOSED }
         override fun awaitAdbdBack(): Boolean { calls += "adbd-back"; return true }
         override fun finishGate() {}
@@ -112,7 +115,7 @@ class PairingRefreshTest {
 
     @Test
     fun aDuePairingRunsTheHopAndRearmsAtTheNewDueTime() {
-        val (env, steps, clock) = go(Trigger.ALARM, dueRead) { _, s, _ -> s.truthAfter = PairingRead.Found(now) }
+        val (env, steps, clock) = go(Trigger.ALARM, dueRead) { _, s, _ -> s.firstRead = dueRead; s.truthAfter = PairingRead.Found(now) }
         assertTrue(steps.calls.contains("fire"))
         assertEquals(now, clock.last)
         assertEquals(listOf(now + 6 * day), env.rearmed)
@@ -189,7 +192,7 @@ class PairingRefreshTest {
 
     @Test
     fun aClosePassThatTheRulesRefuseLeavesTheMarkerAndRunsNoHop() {
-        val (env, steps, clock) = go(Trigger.ALARM, dueRead) { e, _, c -> c.mk = HopMarker(HopStage.ARM_SENT, 7); e.close = e.close.copy(networkTrusted = false) }
+        val (env, steps, clock) = go(Trigger.ALARM, dueRead) { e, _, c -> c.mk = HopMarker(HopStage.ARM_SENT, 7); e.close = e.close.copy(networkTrusted = false, adbdUp = false) }
         assertEquals(HopStage.ARM_SENT, clock.mk.stage)
         assertFalse(steps.calls.contains("close"))
         assertFalse("never a new hop while one is still open", steps.calls.contains("fire"))
@@ -232,7 +235,7 @@ class PairingRefreshTest {
 
     @Test
     fun aRefreshThatWorkedClearsTheNotice() {
-        val (env, _, _) = go(Trigger.ALARM, dueRead) { _, s, _ -> s.truthAfter = PairingRead.Found(now) }
+        val (env, _, _) = go(Trigger.ALARM, dueRead) { _, s, _ -> s.firstRead = dueRead; s.truthAfter = PairingRead.Found(now) }
         assertEquals(1, env.noticeCleared)
         assertTrue(env.noticeDeadlines.isEmpty())
     }

@@ -67,7 +67,28 @@ internal class PairingClockStore(context: Context) : PairingClock {
         prefs.edit().putBoolean(KEY_OFFER, pending).commit()
     }
 
+    override fun closeTries(): Int = prefs.getInt(KEY_CLOSE_TRIES, 0)
+
+    override fun setCloseTries(count: Int) {
+        prefs.edit().putInt(KEY_CLOSE_TRIES, count).commit()
+    }
+
+    override fun failedHops(): Int = prefs.getInt(KEY_FAILED, 0)
+
+    override fun setFailedHops(count: Int) {
+        prefs.edit().putInt(KEY_FAILED, count).commit()
+    }
+
+    override fun unknownReads(): Int = prefs.getInt(KEY_UNKNOWN, 0)
+
+    override fun setUnknownReads(count: Int) {
+        prefs.edit().putInt(KEY_UNKNOWN, count).commit()
+    }
+
     private companion object {
+        const val KEY_CLOSE_TRIES = "close_tries"
+        const val KEY_FAILED = "failed_hops"
+        const val KEY_UNKNOWN = "unknown_reads"
         const val KEY_NOTICE = "notice_for"
         const val KEY_OFFER = "offer_pending"
         const val KEY_PLANNED = "planned_at"

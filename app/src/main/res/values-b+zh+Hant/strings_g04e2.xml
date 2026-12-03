@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android 會在最後一次完整連線約一週後遺忘 CallVault 的配對。「永久保持配對」會讓每台已配對的電腦保持受信任，與現有設定相同。</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">選擇此模式，然後詢問我是否保持配對</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault 留下了一個開啟的偵錯連接埠</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">CallVault 開啟的短暫連線無法關閉。請重新啟動手機以關閉它。</string>
 </resources>

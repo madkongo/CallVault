@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">O Android esquece o pareamento do CallVault cerca de uma semana após a última conexão completa. «Manter pareado» mantém cada computador pareado como confiável, como a configuração existente.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Escolher este modo e depois me perguntar sobre manter o pareamento</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">O CallVault deixou uma porta de depuração aberta</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Não foi possível fechar uma conexão curta aberta pelo CallVault. Reinicie o telefone para fechá-la.</string>
 </resources>

@@ -114,13 +114,16 @@ object SilentFailureNotifier {
     /** G04-E2 (#496): "CallVault can't refresh its pairing; Android forgets it around <date>". Not in AIDL-SLOTS.md yet: the coordinator records it. */
     internal const val ID_PAIRING_REFRESH_FAILS = 4752
 
+    /** G04-E2 round 2: the short listener could not be closed and the close pass gave up. Not in AIDL-SLOTS.md yet: the coordinator records it. */
+    internal const val ID_PAIRING_LISTENER_STUCK = 4753
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
         ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK, ID_MIC_HELD_BY_OTHER,
         ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER, ID_KEEPALIVE_DOWN, ID_DRIVE_MARKED_DELETED, ID_DRIVE_WAITING_WIFI,
-        ID_DURING_CALLS_NOT_RECORDED, ID_MISSED_BEFORE_UNLOCK, ID_PAIRING_REFRESH_FAILS,
+        ID_DURING_CALLS_NOT_RECORDED, ID_MISSED_BEFORE_UNLOCK, ID_PAIRING_REFRESH_FAILS, ID_PAIRING_LISTENER_STUCK,
     )
 
     /**
@@ -587,6 +590,18 @@ object SilentFailureNotifier {
     }
 
     fun clearCannotRefreshPairing(context: Context) = clear(context, ID_PAIRING_REFRESH_FAILS)
+
+    /** The pairing refresh's short listener could not be closed after its bounded tries (BabApps #496, round 2): a restart closes it. */
+    fun noteListenerStuck(context: Context) {
+        post(
+            context,
+            id = ID_PAIRING_LISTENER_STUCK,
+            title = LocalizedContext.of(context).getString(R.string.g04e2_listener_stuck_title),
+            text = LocalizedContext.of(context).getString(R.string.g04e2_listener_stuck_text),
+        )
+    }
+
+    fun clearListenerStuck(context: Context) = clear(context, ID_PAIRING_LISTENER_STUCK)
 
     /** The recorder came up. Clears any standing warning. */
     /** Whether the recorder-down alert (4716) is on screen now; null when the notification list cannot be read. */

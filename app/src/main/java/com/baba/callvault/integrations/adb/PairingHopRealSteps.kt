@@ -13,7 +13,9 @@ import android.os.SystemClock
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.PairingProbeGate
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
 import kotlinx.coroutines.delay
 
 /**
@@ -50,7 +52,19 @@ internal class PairingHopRealSteps(
         return AdbShell.pairingFireTcpip(context) { stopFor(waitStart) }
     }
 
-    override fun connectLoopbackOnce(): Boolean = AdbShell.pairingConnectLoopbackOnce(context)
+    /** Asks the call veto first (M2): a ring that came since the last try ends the hop's connecting at once, and the try itself is one second at most. */
+    override fun connectLoopbackOnce(): Boolean = !vetoed() && AdbShell.pairingConnectLoopbackOnce(context)
+
+    override fun foreignTcpListener(): Boolean = AdbShell.pairingForeignTcpListener()
+
+    override fun tellListenerStuck() {
+        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.noteListenerStuck(context) }
+            .onFailure { say(SafeLine.of(WdLines.DC_NOTICE_FAILED, Arg.cls(it))) }
+    }
+
+    override fun clearListenerStuck() {
+        runCatching { com.baba.callvault.system.health.SilentFailureNotifier.clearListenerStuck(context) }
+    }
 
     /** No binder or a dead one is lost; a live one must answer a ping within [PING_CAP_MS], else unknown (a relaunch is idempotent, so unknown is treated as lost). */
     override fun recorderState(): RecorderState {

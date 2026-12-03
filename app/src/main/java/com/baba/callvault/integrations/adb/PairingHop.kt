@@ -44,6 +44,18 @@ internal interface PairingClock {
     /** The notice (or the dialog) asked the Home question again: "Stay paired for good?" is offered once more to a user who kept the limit. */
     fun offerPending(): Boolean = false
     fun setOfferPending(pending: Boolean) {}
+
+    /** Closes of the open listener that failed since it was opened (a pass that was only vetoed by a call does not count); [PairingClosePass.MAX_TRIES] stands the close pass down. */
+    fun closeTries(): Int = 0
+    fun setCloseTries(count: Int) {}
+
+    /** Hops in a row that failed to connect, fire or hear the listener (not the ones a call stopped); drives the back-off and the told stand-down. */
+    fun failedHops(): Int = 0
+    fun setFailedHops(count: Int) {}
+
+    /** Alarm runs in a row that could not read the pairing time and had no clock either. */
+    fun unknownReads(): Int = 0
+    fun setUnknownReads(count: Int) {}
 }
 
 internal enum class RelaunchFail { TIMEOUT, REFUSED }
@@ -98,23 +110,62 @@ internal interface HopSteps {
     fun askRecovery()
     fun releaseWirelessDebugging()
     fun say(line: SafeLine)
+
+    /** True when adbd already listens on a tcp port (the user's, another app's, or one left by an earlier hop): never replaced and never closed by the hop. */
+    fun foreignTcpListener(): Boolean = false
+
+    /** The close pass gave up after [PairingClosePass.MAX_TRIES] tries: the user is told once. */
+    fun tellListenerStuck() {}
+    fun clearListenerStuck() {}
 }
+
+/** How a hop ended, for the always-on line every hop writes at its end (the owner's audit trail of a short open window). */
+internal enum class HopEnd { DONE, INEFFECTIVE, FAILED, CANCELLED, SKIPPED, ABORTED }
 
 /**
  * The hop (BabApps #496, design E2 §1.5, round 3): one short classic key-authenticated connect, so Android's 7-day clock moves for a user
  * who declined "Stay paired for good". `tcpip:` opens a listener, a loopback connect authenticates our key, the proof is read over THAT connection
  * (round 3 M1), then `usb:` closes the listener. The recorder is checked after each adbd restart and relaunched after the close if the restart
  * took it (the measured emulator death).
+ *
+ * Round 2: adbd that already listens on a tcp port is never replaced or closed (H2); the alarm reads the true time after it connects and decides
+ * again (H1); the close is tried again inside the hop and then left to a bounded close pass (security HIGH, M3, M4); every hop says its start and end.
  */
 internal object PairingHop {
     const val LISTENER_WAIT_MS = 12_000L
     const val SLICE_MS = 1_000L
-    const val HOP_BUDGET_MS = 47_000L
+
+    /** One loopback connect (the budget of [AdbShell.pairingConnectLoopbackOnce]); a listener is only waited for while one more try still fits. */
+    const val LOOPBACK_TRY_MS = 1_000L
+
+    /** The wait for an adbd that already listens: it answers at once or not at all. */
+    const val EXISTING_WAIT_MS = 3_000L
+
+    /** Past this much elapsed time before the fire (a slow Wireless-debugging connect), the hop is not fired: the rest could outrun the wakelock. */
+    const val HOP_BUDGET_MS = 15_000L
+
+    /** A second in-hop close try only starts before this. */
+    const val CLOSE_RETRY_UNTIL_MS = 40_000L
+
+    /**
+     * Everything after the fire, every step at its bound (📐 by code): lock 5 + fire 3, listener 12, proof read 2, closes (the second starts before 40 s
+     * and takes at most 5 + 1 + 3), adbd back 3, C2 ping 0.5, relaunch 10: the last one begins by 40 + 9 + 3.5 and ends within 48 s of the budget cutoff.
+     */
+    const val POST_FIRE_WORST_MS = 48_000L
+
+    /**
+     * The longest a ring that lands right after the veto passed is held up by the hop: the fire's own cap 3 + one connect already in flight 1 +
+     * the recorder ping 0.5 + the recorder's bring-up 5 (measured on the emulator, 4.9 s). Every later step asks the veto first.
+     */
+    const val WORST_CALL_DELAY_MS = 9_500L
+
+    /** Closes tried inside the hop itself before the listener is left to the close pass. */
+    const val HOP_CLOSE_TRIES = 3
 
     /** A found pairing time within this of the hop's start counts as new when there is no earlier reading to compare. */
     private const val SKEW_MS = 60_000L
 
-    enum class FailCode { NO_CONNECT, BUSY, NOT_SENT, NO_LISTENER, THREW }
+    enum class FailCode { NO_CONNECT, BUSY, NOT_SENT, NO_LISTENER, THREW, EXISTING_LISTENER }
 
     enum class Stage { BEFORE_FIRE, BUDGET, LISTENER }
 
@@ -128,20 +179,77 @@ internal object PairingHop {
         object Ineffective : Outcome()
         data class Failed(val code: FailCode) : Outcome()
         data class Cancelled(val stage: Stage) : Outcome()
+
+        /** The read taken after connecting says the hop is not needed (or cannot be judged): nothing was fired. */
+        data class Skipped(val verdict: PairingRefreshPolicy.Verdict) : Outcome()
     }
 
-    suspend fun run(via: Via, before: PairingRead, steps: HopSteps, clock: PairingClock): Outcome {
+    suspend fun run(
+        via: Via,
+        before: PairingRead,
+        steps: HopSteps,
+        clock: PairingClock,
+        recheck: (PairingRead) -> PairingRefreshPolicy.Verdict? = { null },
+    ): Outcome {
+        steps.say(SafeLine.of(WdLines.PR_START, Arg.code(via)))
+        val outcome = try {
+            attempt(via, before, steps, clock, recheck)
+        } catch (e: CancellationException) {
+            steps.say(SafeLine.of(WdLines.PR_END, Arg.code(HopEnd.ABORTED)))
+            throw e
+        }
+        steps.say(
+            SafeLine.of(
+                WdLines.PR_END,
+                Arg.code(
+                    when (outcome) {
+                        is Outcome.Done -> HopEnd.DONE
+                        Outcome.Ineffective -> HopEnd.INEFFECTIVE
+                        is Outcome.Failed -> HopEnd.FAILED
+                        is Outcome.Cancelled -> HopEnd.CANCELLED
+                        is Outcome.Skipped -> HopEnd.SKIPPED
+                    },
+                ),
+            ),
+        )
+        return outcome
+    }
+
+    private suspend fun attempt(
+        via: Via,
+        before: PairingRead,
+        steps: HopSteps,
+        clock: PairingClock,
+        recheck: (PairingRead) -> PairingRefreshPolicy.Verdict?,
+    ): Outcome {
         var armed = false
         var closeTried = false
+        var recorderAtStart = false
+        var wdTouched = false
         try {
-            steps.say(SafeLine.of(WdLines.PR_START, Arg.code(via)))
-            if (via == Via.ALARM && !steps.connectViaWirelessDebugging()) return failed(steps, FailCode.NO_CONNECT)
-            val recorderAtStart = steps.recorderState() == RecorderState.ALIVE
+            // Set first: a hop that fails anywhere (even before the fire) backs off from here, never re-tries on the hour for ever (round 2 H1b).
+            clock.setLastTryWall(steps.nowWall())
+            // H2: adbd already listens on a tcp port: it is not ours to replace or close. Connect over it, or say why not.
+            if (steps.foreignTcpListener()) return viaExistingListener(before, steps, clock)
+            var earlier = before
+            if (via == Via.ALARM) {
+                wdTouched = true
+                if (!steps.connectViaWirelessDebugging()) return failed(steps, FailCode.NO_CONNECT)
+                // H1: the alarm's own read is taken before any connection exists, so it knows nothing. Read the truth now, keep it, and decide again.
+                val fresh = steps.readTruth()
+                commitRead(fresh, clock)
+                recheck(fresh)?.let { verdict ->
+                    steps.say(SafeLine.of(WdLines.PR_SKIP, Arg.code(verdict)))
+                    return Outcome.Skipped(verdict)
+                }
+                earlier = fresh
+            }
+            recorderAtStart = steps.recorderState() == RecorderState.ALIVE
             if (steps.vetoed()) return cancelled(steps, Stage.BEFORE_FIRE)
             if (steps.elapsedMs() > HOP_BUDGET_MS) return cancelled(steps, Stage.BUDGET)
             val startWall = steps.nowWall()
-            clock.setLastTryWall(startWall)
             val marker = HopMarker(HopStage.ARM_SENT, steps.bootCount())
+            clock.setCloseTries(0)
             clock.setMarker(marker)
             armed = true
             when (steps.fireTcpip()) {
@@ -153,7 +261,7 @@ internal object PairingHop {
             val afterTcpip = steps.recorderState()
             steps.say(SafeLine.of(WdLines.PR_RECORDER_C1, Arg.code(afterTcpip)))
             // Round 3 M1: the proof is read over the connection that just authenticated, BEFORE the close ends it.
-            val proof = if (connected) judge(before, steps.readTruth(), startWall, steps, clock) else null
+            val proof = if (connected) judge(earlier, steps.readTruth(), startWall, steps, clock) else null
             closeTried = true
             val closed = closeAndMark(steps, clock, marker)
             val afterUsb = if (closed == CloseResult.CLOSED) {
@@ -165,29 +273,53 @@ internal object PairingHop {
             repairIfLost(steps, recorderAtStart, afterTcpip, afterUsb)
             return proof ?: if (steps.vetoed() && !connected) cancelled(steps, Stage.LISTENER) else failed(steps, FailCode.NO_LISTENER)
         } catch (e: CancellationException) {
-            throw e // the marker stays: the close-only resume (or the close pass) closes it
+            throw e // the marker stays: the close pass closes it
         } catch (e: Exception) {
-            if (armed && !closeTried) bestEffort(steps) { steps.closeUsb() }
             steps.say(SafeLine.of(WdLines.PR_FAILED_THREW, Arg.cls(e)))
+            if (armed) {
+                if (!closeTried) bestEffort(steps) { runBlockingClose(steps, clock) }
+                // L1: the restart already happened, so the recorder is repaired here too (a relaunch is idempotent).
+                bestEffort(steps) { repairIfLost(steps, recorderAtStart, RecorderState.UNKNOWN) }
+            }
             return Outcome.Failed(FailCode.THREW)
         } finally {
             steps.finishGate()
-            if (via == Via.ALARM) bestEffort(steps) { steps.releaseWirelessDebugging() }
+            if (wdTouched) bestEffort(steps) { steps.releaseWirelessDebugging() }
         }
     }
 
-    private suspend fun awaitListener(steps: HopSteps): Boolean {
+    /** A close in the failure tail: one try, counted like any other, without the pauses of the retry loop. */
+    private fun runBlockingClose(steps: HopSteps, clock: PairingClock) {
+        val result = steps.closeUsb()
+        steps.say(SafeLine.of(WdLines.PR_CLOSED, Arg.code(result)))
+        applyCloseResult(steps, clock, result, clock.marker())
+    }
+
+    private suspend fun viaExistingListener(before: PairingRead, steps: HopSteps, clock: PairingClock): Outcome {
+        steps.say(SafeLine.of(WdLines.PR_USED_EXISTING))
+        val startWall = steps.nowWall()
+        if (!awaitListener(steps, EXISTING_WAIT_MS)) return if (steps.vetoed()) cancelled(steps, Stage.LISTENER) else failed(steps, FailCode.EXISTING_LISTENER)
+        return judge(before, steps.readTruth(), startWall, steps, clock)
+    }
+
+    private suspend fun awaitListener(steps: HopSteps, waitMs: Long = LISTENER_WAIT_MS): Boolean {
         val start = steps.elapsedMs()
-        do {
+        // A try is only started while one more still fits the wait, and never while a call signal is up (M2).
+        while (steps.elapsedMs() - start + LOOPBACK_TRY_MS <= waitMs) {
             if (steps.vetoed()) return false
             if (steps.connectLoopbackOnce()) {
                 steps.say(SafeLine.of(WdLines.PR_LISTENER_UP, Arg.ms(steps.elapsedMs() - start)))
                 return true
             }
             steps.pause(SLICE_MS)
-        } while (steps.elapsedMs() - start < LISTENER_WAIT_MS)
-        steps.say(SafeLine.of(WdLines.PR_LISTENER_NONE, Arg.ms(LISTENER_WAIT_MS)))
+        }
+        steps.say(SafeLine.of(WdLines.PR_LISTENER_NONE, Arg.ms(waitMs)))
         return false
+    }
+
+    /** What a read says is kept as the clock whenever it is a time (the read wins over a stamp or an older read, a re-pair included). */
+    internal fun commitRead(read: PairingRead, clock: PairingClock) {
+        if (read is PairingRead.Found) clock.setLastKeyAuth(read.lastConnectionMs, ClockSource.READ)
     }
 
     /** Compares the proof with the earlier reading and commits what is true: a moved value is the clock, an unmoved one is counted, an unreadable one is our stamp. */
@@ -199,12 +331,13 @@ internal object PairingHop {
         }
         return when (moved) {
             true -> {
-                clock.setLastKeyAuth((after as PairingRead.Found).lastConnectionMs, ClockSource.READ)
+                commitRead(after, clock)
                 clock.setIneffectiveHops(0)
                 steps.say(SafeLine.of(WdLines.PR_DONE, Arg.code(Proof.MOVED)))
                 Outcome.Done(moved = true)
             }
             false -> {
+                commitRead(after, clock)
                 val count = clock.ineffectiveHops() + 1
                 clock.setIneffectiveHops(count)
                 steps.say(SafeLine.of(WdLines.PR_INEFFECTIVE, Arg.count(count), Arg.count(PairingRefreshPolicy.INEFFECTIVE_LIMIT)))
@@ -218,15 +351,48 @@ internal object PairingHop {
         }
     }
 
-    /** The close, and what it leaves in the marker: a listener that is gone (or was never ours) clears it, a busy or failed close keeps it for the resume. */
-    internal fun closeAndMark(steps: HopSteps, clock: PairingClock, marker: HopMarker): CloseResult {
-        val result = steps.closeUsb()
-        steps.say(SafeLine.of(WdLines.PR_CLOSED, Arg.code(result)))
-        when (result) {
-            CloseResult.CLOSED, CloseResult.NOT_OURS, CloseResult.NO_LISTENER -> clock.setMarker(HopMarker(HopStage.NONE, marker.bootCount))
-            CloseResult.BUSY, CloseResult.FAILED -> steps.say(SafeLine.of(WdLines.PR_RESUME_WAIT, Arg.code(result)))
+    /**
+     * The close, tried again inside the hop while it only FAILED (never while a call is up), and what it leaves in the marker: a listener that is
+     * gone (or was never ours) clears it and the count; a busy or failed close keeps it for the close pass, which stands down after
+     * [PairingClosePass.MAX_TRIES] failed passes and tells the user.
+     */
+    internal suspend fun closeAndMark(steps: HopSteps, clock: PairingClock, marker: HopMarker): CloseResult {
+        var result = steps.closeUsb()
+        var tries = 1
+        while (result == CloseResult.FAILED && tries < HOP_CLOSE_TRIES && !steps.vetoed() && steps.elapsedMs() < CLOSE_RETRY_UNTIL_MS) {
+            steps.say(SafeLine.of(WdLines.PR_CLOSE_RETRY, Arg.count(tries)))
+            steps.pause(SLICE_MS)
+            result = steps.closeUsb()
+            tries++
         }
+        steps.say(SafeLine.of(WdLines.PR_CLOSED, Arg.code(result)))
+        applyCloseResult(steps, clock, result, marker)
         return result
+    }
+
+    private fun applyCloseResult(steps: HopSteps, clock: PairingClock, result: CloseResult, marker: HopMarker) {
+        when (result) {
+            CloseResult.CLOSED, CloseResult.NOT_OURS, CloseResult.NO_LISTENER -> {
+                clock.setMarker(HopMarker(HopStage.NONE, marker.bootCount))
+                if (clock.closeTries() >= PairingClosePass.MAX_TRIES) steps.clearListenerStuck()
+                clock.setCloseTries(0)
+            }
+            CloseResult.BUSY, CloseResult.FAILED -> {
+                steps.say(SafeLine.of(WdLines.PR_RESUME_WAIT, Arg.code(result)))
+                // A call in the way is the call's, not a failed close: the listener is closed after it.
+                if (!(result == CloseResult.BUSY && steps.vetoed())) countFailedClose(steps, clock)
+            }
+        }
+    }
+
+    /** One failed close pass; the last allowed one stands the pass down, says so in the log and tells the user once. */
+    internal fun countFailedClose(steps: HopSteps, clock: PairingClock) {
+        val count = clock.closeTries() + 1
+        clock.setCloseTries(count)
+        if (count == PairingClosePass.MAX_TRIES) {
+            steps.say(SafeLine.of(WdLines.PR_CLOSE_STOOD_DOWN, Arg.count(count)))
+            steps.tellListenerStuck()
+        }
     }
 
     /**

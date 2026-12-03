@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android забывает сопряжение CallVault примерно через неделю после последнего полного соединения. «Оставаться сопряжённым» сохраняет доверие к каждому сопряжённому компьютеру, как существующая настройка.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Выбрать этот режим, затем спросить меня о сохранении сопряжения</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault оставил открытым порт отладки</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Не удалось закрыть короткое соединение, открытое CallVault. Перезагрузите телефон, чтобы закрыть его.</string>
 </resources>

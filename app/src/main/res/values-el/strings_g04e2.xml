@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Το Android ξεχνά τη σύζευξη του CallVault περίπου μία εβδομάδα μετά την τελευταία πλήρη σύνδεση. Η επιλογή «Μόνιμη σύζευξη» κρατά αξιόπιστο κάθε συζευγμένο υπολογιστή, όπως η υπάρχουσα ρύθμιση.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Επιλογή αυτής της λειτουργίας και ερώτηση για μόνιμη σύζευξη</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">Το CallVault άφησε ανοιχτή μια θύρα εντοπισμού σφαλμάτων</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Δεν ήταν δυνατό να κλείσει μια σύντομη σύνδεση που άνοιξε το CallVault. Επανεκκινήστε το τηλέφωνο για να κλείσει.</string>
 </resources>

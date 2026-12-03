@@ -17,7 +17,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
 
 /** The phone's reads for the refresh rules (BabApps #496, design E2 §1.3); every read answers "unknown" rather than throwing. */
-internal class PairingRefreshEnvReal(private val context: Context, private val clock: PairingClock) : RefreshEnv {
+internal class PairingRefreshEnvReal(private val context: Context, private val clock: PairingClock, private val urgent: Boolean = false) : RefreshEnv {
     private val trustStore = DuringCallsTrustStore(context)
 
     private fun limitMs(): Long? = KeepPaired.systemLimit(context).read()
@@ -26,7 +26,7 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
 
     private fun wifiConnected(): Boolean = WifiState.of(context) == WifiState.CONNECTED
 
-    private fun trusted(): Boolean = trustStore.trustOf(DuringCallsTrustStore.hashOfCurrent(context)) == DuringCallsWdPolicy.Trust.TRUSTED
+    private fun trusted(): Boolean = PairingNetworkTrust.isTrusted(context, trustStore)
 
     private fun blocked(): Boolean =
         AutoBlocker.cachedVerdict().blocking || AdbSettingsWriter.appWriteState(context) == AppWriteState.BLOCKED
@@ -57,6 +57,8 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
             wdOnNotOurs = wd == WdState.ON && !ours,
             wdUnknownNotOurs = wd == WdState.UNKNOWN && !ours,
             offlineRecordingOn = AppPreferences(context).isOfflineRecordingEnabled(),
+            failedHops = clock.failedHops(),
+            unknownReads = clock.unknownReads(),
         )
     }
 
@@ -76,6 +78,8 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
             lastTryWall = clock.lastTryWall(),
             nowWall = nowWall(),
             offlineRecordingOn = AppPreferences(context).isOfflineRecordingEnabled(),
+            closeTries = clock.closeTries(),
+            urgent = urgent,
         )
     }
 
@@ -125,20 +129,31 @@ internal object PairingRefreshRunner {
         }
     }
 
-    /** A worker pass or a join: closes a leftover listener, opens nothing. Cheap when there is none (one preference read). */
-    suspend fun closeOnly(context: Context) {
+    /**
+     * Closes a leftover listener, opens nothing. Cheap when there is none (one preference read). Asked by every worker pass and, since round 2, by
+     * a network change or loss and by the process start, whatever the mode ([PairingClosePass.decide] keeps the mode and the trusted-Wi-Fi rule for
+     * a pass that must switch Wireless debugging on; closing over loopback needs neither).
+     */
+    suspend fun closeOnly(context: Context, trigger: CloseTrigger = CloseTrigger.PASS) {
         val app = context.applicationContext
         val clock = PairingClockStore(app)
-        if (clock.marker().stage != HopStage.ARM_SENT || !DuringCallsWd.isActive(app)) return
+        if (clock.marker().stage != HopStage.ARM_SENT) return
+        // A new process gets a fresh bounded sequence: the count that stood the pass down belongs to the process that ran it.
+        if (trigger == CloseTrigger.PROCESS_START && !processStartHandled.compareAndSet(false, true)) return
+        if (trigger == CloseTrigger.PROCESS_START) clock.setCloseTries(0)
         val gate = PairingProbeGate.shared
         if (!gate.tryStart()) return
         val steps = PairingHopRealSteps(app, DuringCallsWd.signalToken(), gate)
         try {
-            PairingRefresh.closeOnly(PairingRefreshEnvReal(app, clock), steps, clock)
+            PairingRefresh.closeOnly(PairingRefreshEnvReal(app, clock, urgent = trigger != CloseTrigger.PASS), steps, clock)
         } finally {
             steps.finishGate()
         }
     }
+
+    enum class CloseTrigger { PASS, NETWORK, PROCESS_START }
+
+    private val processStartHandled = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** After a reboot, a clock change or an update: the alarm is planned again whatever the stored plan says (BabApps #496, round 1b). */
     fun replan(context: Context) {

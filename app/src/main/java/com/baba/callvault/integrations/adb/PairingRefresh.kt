@@ -45,16 +45,20 @@ internal object PairingAlarmPlan {
     /** The refresh starts a day before Android forgets the key. */
     fun dueAt(lastWall: Long, limitMs: Long): Long = lastWall + limitMs - PairingRefreshPolicy.NOTICE_LEAD_MS
 
-    fun after(verdict: Verdict, dueAt: Long?, nowWall: Long): Long? = when (verdict) {
+    /** An alarm run that could not read the time and had no clock tries again a day later, [PairingRefreshPolicy.UNKNOWN_READS_LIMIT] times. */
+    const val UNKNOWN_RETRY_MS = 24 * PairingRefreshPolicy.HOUR_MS
+
+    fun after(verdict: Verdict, dueAt: Long?, nowWall: Long, unknownReads: Int = 0): Long? = when (verdict) {
         Verdict.NOT_DUE -> dueAt
+        Verdict.UNKNOWN_CLOCK -> if (unknownReads >= PairingRefreshPolicy.UNKNOWN_READS_LIMIT) null else nowWall + UNKNOWN_RETRY_MS
         Verdict.CALL, Verdict.GATE, Verdict.NETWORK, Verdict.BLOCKED, Verdict.NOT_OUR_ON, Verdict.HIDDEN, Verdict.BACKING_OFF -> nowWall + RETRY_MS
         else -> null
     }
 
     /** The close pass retries the same way for the same reasons. */
     fun afterClose(verdict: PairingClosePass.Verdict, nowWall: Long): Long? = when (verdict) {
-        PairingClosePass.Verdict.CALL, PairingClosePass.Verdict.NETWORK, PairingClosePass.Verdict.GATE, PairingClosePass.Verdict.BLOCKED,
-        PairingClosePass.Verdict.NOT_OUR_ON, PairingClosePass.Verdict.BACKING_OFF -> nowWall + RETRY_MS
+        PairingClosePass.Verdict.CALL, PairingClosePass.Verdict.BACKING_OFF -> nowWall + PairingClosePass.RETRY_ALARM_MS
+        PairingClosePass.Verdict.NETWORK, PairingClosePass.Verdict.GATE, PairingClosePass.Verdict.BLOCKED, PairingClosePass.Verdict.NOT_OUR_ON -> nowWall + RETRY_MS
         else -> null
     }
 }
@@ -82,8 +86,15 @@ internal object PairingRefresh {
         val d = PairingRefreshPolicy.decide(env.inputs(Trigger.ALARM, null))
         val last = clock.lastKeyAuthWall()
         val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
-        val at = if (d.verdict == Verdict.RUN) now + SOON_MS else PairingAlarmPlan.after(d.verdict, due, now)
-        tell(env, clock, d.verdict, false, last)
+        // A clock that is absent (an upgrade, a phone that never read) plans a READ in an hour, never a hop in a minute: the alarm reads the true time
+        // after it connects and fires only if that says it is due (round 2 H1).
+        val at = when {
+            d.verdict == Verdict.RUN && last == null -> now + PairingRefreshPolicy.HOUR_MS
+            d.verdict == Verdict.RUN -> now + SOON_MS
+            d.verdict == Verdict.BACKING_OFF -> backingOffUntil(env, clock, now)
+            else -> PairingAlarmPlan.after(d.verdict, due, now, clock.unknownReads())
+        }
+        tell(env, clock, d.verdict, false, last, d.limitAssumed, readFound = false)
         if (at == null) {
             if (force || clock.plannedAt() != 0L) { clock.setPlannedAt(0L); env.cancelAlarm() }
             return
@@ -93,6 +104,10 @@ internal object PairingRefresh {
         env.rearmAt(at)
     }
 
+    /** The earliest the back-off lets another try start (never sooner than five minutes from now: a wake-up for nothing is not worth it). */
+    private fun backingOffUntil(env: RefreshEnv, clock: PairingClock, now: Long): Long =
+        maxOf(now + PairingClosePass.RETRY_ALARM_MS, clock.lastTryWall() + PairingRefreshPolicy.backoffMs(clock.failedHops()))
+
     suspend fun run(trigger: Trigger, env: RefreshEnv, steps: HopSteps, clock: PairingClock) {
         if (clock.marker().stage == HopStage.ARM_SENT && !closeLeftover(trigger, env, steps, clock)) {
             // Never a new listener while one may still be open; whatever the close pass left, the alarm is planned from it.
@@ -100,32 +115,53 @@ internal object PairingRefresh {
             return
         }
         val read = env.readTruth()
+        // The read taken here is the truth, whatever the rest of this pass decides: it is saved (T1, round 2 H1).
+        PairingHop.commitRead(read, clock)
         val decision = PairingRefreshPolicy.decide(env.inputs(trigger, read))
         if (decision.verdict != Verdict.RUN) {
             env.say("skip-${decision.verdict}", SafeLine.of(WdLines.PR_SKIP, Arg.code(decision.verdict)))
             val last = (read as? PairingRead.Found)?.lastConnectionMs ?: clock.lastKeyAuthWall()
-            tell(env, clock, decision.verdict, false, last)
+            tell(env, clock, decision.verdict, false, last, decision.limitAssumed, read is PairingRead.Found)
             val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
-            replan(env, PairingAlarmPlan.after(decision.verdict, due, env.nowWall()))
+            replan(env, nextAfterSkip(env, clock, decision.verdict, due))
             return
         }
         val via = if (trigger == Trigger.ALARM) PairingHop.Via.ALARM else PairingHop.Via.CALL_END
-        val outcome = PairingHop.run(via, read, steps, clock)
+        val outcome = PairingHop.run(via, read, steps, clock) { fresh -> PairingRefreshPolicy.clockVerdict(env.inputs(trigger, fresh)) }
         val newLast = clock.lastKeyAuthWall()
-        if (outcome is PairingHop.Outcome.Done) {
-            env.clearNotice()
-        } else {
-            val failed = outcome is PairingHop.Outcome.Failed || outcome is PairingHop.Outcome.Ineffective
-            tell(env, clock, Verdict.RUN, failed, (read as? PairingRead.Found)?.lastConnectionMs ?: newLast)
+        when (outcome) {
+            is PairingHop.Outcome.Done -> {
+                clock.setFailedHops(0)
+                clock.setUnknownReads(0)
+                env.clearNotice()
+            }
+            is PairingHop.Outcome.Skipped -> {
+                if (outcome.verdict == Verdict.UNKNOWN_CLOCK) clock.setUnknownReads(clock.unknownReads() + 1)
+                val due = newLast?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
+                tell(env, clock, outcome.verdict, false, newLast, decision.limitAssumed, readFound = newLast != null && clock.source() == ClockSource.READ)
+                replan(env, nextAfterSkip(env, clock, outcome.verdict, due))
+                return
+            }
+            else -> {
+                val failed = outcome is PairingHop.Outcome.Failed || outcome is PairingHop.Outcome.Ineffective
+                if (outcome is PairingHop.Outcome.Failed) clock.setFailedHops(clock.failedHops() + 1)
+                tell(env, clock, Verdict.RUN, failed, (read as? PairingRead.Found)?.lastConnectionMs ?: newLast, decision.limitAssumed, read is PairingRead.Found)
+            }
         }
         replan(
             env,
             when {
                 outcome is PairingHop.Outcome.Done && newLast != null -> PairingAlarmPlan.dueAt(newLast, env.effectiveLimitMs())
+                outcome is PairingHop.Outcome.Failed || outcome is PairingHop.Outcome.Ineffective ->
+                    env.nowWall() + PairingRefreshPolicy.backoffMs(clock.failedHops())
                 else -> env.nowWall() + PairingAlarmPlan.RETRY_MS
             },
         )
     }
+
+    private fun nextAfterSkip(env: RefreshEnv, clock: PairingClock, verdict: Verdict, due: Long?): Long? =
+        if (verdict == Verdict.BACKING_OFF) backingOffUntil(env, clock, env.nowWall())
+        else PairingAlarmPlan.after(verdict, due, env.nowWall(), clock.unknownReads())
 
     /** True when the marker was only stale (another boot) and the pass goes on as an ordinary one. */
     private suspend fun closeLeftover(trigger: Trigger, env: RefreshEnv, steps: HopSteps, clock: PairingClock): Boolean {
@@ -156,8 +192,12 @@ internal object PairingRefresh {
     private fun planAfterClose(env: RefreshEnv, clock: PairingClock) {
         val marker = clock.marker()
         if (marker.stage == HopStage.ARM_SENT) {
-            replan(env, PairingAlarmPlan.afterClose(PairingClosePass.decide(env.closeInputs()).verdict, env.nowWall()))
-            return
+            val verdict = PairingClosePass.decide(env.closeInputs()).verdict
+            // A stood-down close pass must not take the refresh's alarm with it: the refresh itself waits for the marker, the alarm stays planned.
+            if (verdict != PairingClosePass.Verdict.STOOD_DOWN) {
+                replan(env, PairingAlarmPlan.afterClose(verdict, env.nowWall()))
+                return
+            }
         }
         replan(env, clock.lastKeyAuthWall()?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) })
     }
@@ -166,10 +206,13 @@ internal object PairingRefresh {
      * The warning layer (design E2 §1.8, coordinator round 1b): in the last day, for a cause the user can fix, once per cycle, and "Stay paired for
      * good" is offered once more through the Home question (the notice's tap lands there).
      */
-    private fun tell(env: RefreshEnv, clock: PairingClock, verdict: Verdict, hopFailed: Boolean, last: Long?) {
+    private fun tell(env: RefreshEnv, clock: PairingClock, verdict: Verdict, hopFailed: Boolean, last: Long?, limitAssumed: Boolean, readFound: Boolean) {
         if (last == null) return
         val deadline = last + env.effectiveLimitMs()
-        if (!PairingNoticePolicy.decide(verdict, hopFailed, deadline - env.nowWall(), clock.noticeFor(), last)) return
+        // The user is told only on proof (round 2 M5): the time came from our own key's entry in dumpsys adb, and the limit is a real setting.
+        val proven = readFound || clock.source() == ClockSource.READ
+        val failing = hopFailed || clock.failedHops() >= PairingRefreshPolicy.FAILED_NOTICE_AFTER
+        if (!PairingNoticePolicy.decide(verdict, failing, deadline - env.nowWall(), clock.noticeFor(), last, proven, limitAssumed)) return
         clock.setNoticeFor(last)
         clock.setOfferPending(true)
         env.postNotice(deadline)

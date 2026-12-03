@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">শেষ পূর্ণ সংযোগের প্রায় এক সপ্তাহ পরে Android CallVault-এর পেয়ারিং ভুলে যায়। «স্থায়ীভাবে পেয়ার্ড থাকুন» বিদ্যমান সেটিংয়ের মতোই প্রতিটি পেয়ার্ড কম্পিউটারকে বিশ্বস্ত রাখে।</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">এই মোড বেছে নিন, তারপর পেয়ার্ড থাকা নিয়ে আমাকে জিজ্ঞাসা করুন</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault একটি ডিবাগিং পোর্ট খোলা রেখে গেছে</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">CallVault যে সংক্ষিপ্ত সংযোগটি খুলেছিল তা বন্ধ করা যায়নি। এটি বন্ধ করতে ফোনটি রিস্টার্ট করুন।</string>
 </resources>

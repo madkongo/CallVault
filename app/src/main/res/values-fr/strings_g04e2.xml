@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android oublie l’appairage de CallVault environ une semaine après sa dernière connexion complète. « Rester appairé » garde chaque ordinateur appairé de confiance, comme le réglage existant.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Choisir ce mode, puis me demander de rester appairé</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault a laissé un port de débogage ouvert</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Une courte connexion ouverte par CallVault n\'a pas pu être fermée. Redémarrez le téléphone pour la fermer.</string>
 </resources>

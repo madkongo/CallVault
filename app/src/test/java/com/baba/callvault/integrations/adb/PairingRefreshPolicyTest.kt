@@ -96,8 +96,11 @@ class PairingRefreshPolicyTest {
     fun ourStampIsUsedWhenTheReadIsUnreadableAndAbsentMeansDue() {
         val unreadable = base().copy(read = PairingRead.Unreadable(PairingRead.Why.TIMED_OUT))
         assertEquals(Verdict.RUN, v(unreadable))
-        assertEquals(Verdict.NOT_DUE, v(unreadable.copy(lastKeyAuthWall = now - day)))
-        assertEquals(Verdict.RUN, v(base().copy(read = null, lastKeyAuthWall = null)))
+        // A call's read that could not read falls back to our stamp; the alarm judges after it connects (round 2 H1), so it goes on.
+        assertEquals(Verdict.NOT_DUE, v(unreadable.copy(lastKeyAuthWall = now - day, trigger = Trigger.CALL_END)))
+        assertEquals(Verdict.RUN, v(unreadable.copy(lastKeyAuthWall = now - day, trigger = Trigger.ALARM)))
+        assertEquals(Verdict.RUN, v(base().copy(read = null, lastKeyAuthWall = null, trigger = Trigger.ALARM)))
+        assertEquals("a call with no clock and no read has nothing to judge by", Verdict.UNKNOWN_CLOCK, v(unreadable.copy(trigger = Trigger.CALL_END)))
     }
 
     @Test

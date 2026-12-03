@@ -49,8 +49,9 @@ class PairingClosePassTest {
     @Test fun aCallInTheWayWaits() = assertEquals(Verdict.CALL, v(inputs().copy(callBusy = true)))
 
     @Test
-    fun trustedWifiIsRequiredEvenWhenAdbdIsUp() {
-        for (adbdUp in listOf(false, true)) {
+    fun trustedWifiIsRequiredForAWirelessDebuggingWriteOnly() {
+        // Round 2: with adbd up the close is a loopback connect and needs no network (PairingCloseAlwaysTest); only a write is gated.
+        for (adbdUp in listOf(false)) {
             assertEquals(Verdict.NETWORK, v(inputs().copy(adbdUp = adbdUp, wifiConnected = false)))
             assertEquals(Verdict.NETWORK, v(inputs().copy(adbdUp = adbdUp, networkTrusted = false)))
         }

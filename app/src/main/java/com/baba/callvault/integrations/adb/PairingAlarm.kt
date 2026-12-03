@@ -54,8 +54,8 @@ internal class PairingWake(private val onRelease: () -> Unit) {
     }
 
     companion object {
-        /** Under the 90 s the worker may take and over the hop's 47 s budget. */
-        const val WAKELOCK_MS = 60_000L
+        /** Over the hop's worst case by code: the 15 s cutoff before the fire plus [PairingHop.POST_FIRE_WORST_MS]. */
+        const val WAKELOCK_MS = 90_000L
 
         fun acquire(context: Context): PairingWake? {
             val pm = context.getSystemService(PowerManager::class.java) ?: return null

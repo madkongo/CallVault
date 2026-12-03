@@ -29,6 +29,7 @@ class PairingReplanReceiver : BroadcastReceiver() {
         val pending = goAsync()
         ProcessScope.scope.launch(Dispatchers.IO) {
             try {
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) PairingClockReset.onAppUpdated(PairingClockStore(app))
                 PairingRefreshRunner.replan(app)
             } catch (e: CancellationException) {
                 throw e

@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android quên ghép nối của CallVault khoảng một tuần sau lần kết nối đầy đủ cuối cùng. «Giữ ghép nối vĩnh viễn» giữ mọi máy tính đã ghép nối ở trạng thái tin cậy, như cài đặt hiện có.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Chọn chế độ này, rồi hỏi tôi về việc giữ ghép nối</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault để mở một cổng gỡ lỗi</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Không thể đóng một kết nối ngắn mà CallVault đã mở. Hãy khởi động lại điện thoại để đóng nó.</string>
 </resources>

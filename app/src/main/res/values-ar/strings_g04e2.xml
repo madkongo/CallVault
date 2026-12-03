@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">يمحو Android اقتران CallVault بعد نحو أسبوع من آخر اتصال كامل. «البقاء مقترنًا دائمًا» يُبقي كل حاسوب مقترن موثوقًا، مثل الإعداد الحالي.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">اختر هذا الوضع، ثم اسألني عن البقاء مقترنًا</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">تركت CallVault منفذ تصحيح مفتوحًا</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">تعذّر إغلاق اتصال قصير فتحته CallVault. أعد تشغيل الهاتف لإغلاقه.</string>
 </resources>

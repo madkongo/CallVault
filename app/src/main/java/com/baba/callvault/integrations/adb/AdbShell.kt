@@ -70,6 +70,8 @@ object AdbShell {
 
     /** The pairing refresh's connect over Wireless debugging (design E2 step 1). */
     private const val PAIRING_CONNECT_BUDGET_MS = 3_000L
+    /** One loopback try inside the pairing refresh: a listener that is there answers at once, a stalled handshake is the next slice's job (round 2 M2). */
+    internal const val PAIRING_LOOPBACK_BUDGET_MS = 1_000L
     /** Max time to wait for an armed-but-restarting loopback listener to reappear before re-arming via WD. */
     private const val LOOPBACK_SELFHEAL_MS = 12_000L
     /**
@@ -1270,13 +1272,16 @@ object AdbShell {
      * reacts to the daemon's AUTH-vs-STLS message dynamically, so the same identity authenticates over
      * this plain RSA-AUTH port. Holds no lock itself — callers order locks (heavy → connect).
      */
-    private fun connectLoopback(context: Context): Boolean {
+    private fun connectLoopback(context: Context): Boolean = connectLoopbackWithin(context, CONNECT_BUDGET_MS)
+
+    /** [connectLoopback] with its own per-port budget (the pairing refresh's is one second); the one-argument form stays for callers that find it by name. */
+    private fun connectLoopbackWithin(context: Context, budgetMs: Long): Boolean {
         val ourPort = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
         // Another app (a Shizuku fork's TCP mode) may have moved adbd to its own port. Use that one rather
         // than re-arming ours: re-arming restarts adbd and stops that app, and its watchdog moves adbd back.
         for (port in LoopbackPorts.candidates(ourPort, adbdTcpPort())) {
-            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port))) { mgr.connect("127.0.0.1", port) }) {
+            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port)), budgetMs = budgetMs) { mgr.connect("127.0.0.1", port) }) {
                 SetupLog.i(
                     SetupTag.ADB_SHELL,
                     SafeLine.of(if (port == ourPort) SetupLines.LOOPBACK_CONNECTED else SetupLines.LOOPBACK_CONNECTED_OTHER_APP, Arg.port(port)),
@@ -1597,7 +1602,11 @@ object AdbShell {
         }
 
     /** One bounded loopback connect (a classic key-authenticated one), never queueing for the connect lock. */
-    internal fun pairingConnectLoopbackOnce(context: Context): Boolean = connectLock.withLockIfFree(onBusy = { false }) { connectLoopback(context) }
+    internal fun pairingConnectLoopbackOnce(context: Context): Boolean =
+        connectLock.withLockIfFree(onBusy = { false }) { connectLoopbackWithin(context, PAIRING_LOOPBACK_BUDGET_MS) }
+
+    /** True when adbd already listens on a tcp port (any: the user's, another app's, an earlier hop's); the property is read, nothing is sent. */
+    internal fun pairingForeignTcpListener(): Boolean = LoopbackPorts.isListening(adbdTcpPort())
 
     /**
      * `usb:` on the connection that exists, only when the listening port is ours (another app's listener is left alone), with the same stop as the
@@ -1609,7 +1618,9 @@ object AdbShell {
             when {
                 !LoopbackPorts.isListening(adbdTcpPort()) -> CloseResult.NO_LISTENER
                 !isOwnLoopbackArmed(context) -> CloseResult.NOT_OURS
-                !mgr.isConnected -> CloseResult.FAILED
+                // No connection (the hop's own died with adbd's restart, or the process is new): a fresh one over loopback, which works on any
+                // network, so a close never waits for a Wi-Fi (round 2, security HIGH). Never queueing for the connect lock.
+                !mgr.isConnected && !connectLock.withLockIfFree(onBusy = { false }) { connectLoopbackWithin(context, PAIRING_LOOPBACK_BUDGET_MS) } -> CloseResult.FAILED
                 else -> {
                     AdbdChurnNotice.around(
                         context, "closing the pairing refresh listener",

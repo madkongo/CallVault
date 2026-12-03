@@ -62,11 +62,11 @@ class PairingPlanTest {
     }
 
     @Test
-    fun anAbsentClockPlansASoonAlarmSoTheTruthIsReadAndJudged() {
+    fun anAbsentClockPlansAReadInAnHourNotAHopInAMinute() {
         val clock = Clock(last = null)
         val env = Env(clock)
         PairingRefresh.plan(env, clock)
-        assertEquals(listOf(now + PairingRefresh.SOON_MS), env.rearmed)
+        assertEquals(listOf(now + PairingRefreshPolicy.HOUR_MS), env.rearmed)
     }
 
     @Test

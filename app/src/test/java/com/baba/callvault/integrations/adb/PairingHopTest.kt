@@ -181,7 +181,9 @@ class PairingHopTest {
         val (out, _, clock) = run(before = PairingRead.Found(500L)) { truth = ArrayDeque(listOf(PairingRead.Found(500L))) }
         assertEquals(PairingHop.Outcome.Ineffective, out)
         assertEquals(1, clock.ineffective)
-        assertNull("an unmoved value is not a new clock", clock.last)
+        // Round 2 H1: every read that is a time is the clock (the truth wins), moved or not.
+        assertEquals(500L, clock.last)
+        assertEquals(ClockSource.READ, clock.src)
     }
 
     @Test

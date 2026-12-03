@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android vergisst die Kopplung von CallVault etwa eine Woche nach der letzten vollständigen Verbindung. „Dauerhaft gekoppelt bleiben“ hält jeden gekoppelten Computer vertrauenswürdig, wie die vorhandene Einstellung.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">Diesen Modus wählen, dann nach dem Gekoppelt-Bleiben fragen</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault hat einen Debugging-Port offen gelassen</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Eine kurze Verbindung, die CallVault geöffnet hat, ließ sich nicht schließen. Starten Sie das Telefon neu, um sie zu schließen.</string>
 </resources>

@@ -15,4 +15,8 @@
     <string name="g04e2_stay_paired_offer">Android حدود یک هفته پس از آخرین اتصال کامل، جفت‌سازی CallVault را فراموش می‌کند. «جفت‌ماندن دائمی» همه رایانه‌های جفت‌شده را مورد اعتماد نگه می‌دارد، مانند تنظیم موجود.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">این حالت را انتخاب کن، سپس درباره جفت‌ماندن از من بپرس</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault یک درگاه اشکال‌زدایی را باز گذاشته است</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">بستن یک اتصال کوتاه که CallVault باز کرده بود ممکن نشد. برای بستن آن گوشی را دوباره راه‌اندازی کنید.</string>
 </resources>

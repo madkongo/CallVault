@@ -26,17 +26,28 @@ internal object PairingRefreshPolicy {
     /** Closer than this to the end, a hop cannot finish in time and is not tried. */
     const val TOO_CLOSE_MS = 10 * 60_000L
 
-    /** One try an hour at most. */
+    /** One try an hour at most (a hop that keeps failing waits longer: see [backoffMs]). */
     const val BACKOFF_MS = HOUR_MS
 
     /** Two hops in a row that connected but moved nothing stop the feature on this phone (one odd hop is not proof, round 3 L2). */
     const val INEFFECTIVE_LIMIT = 2
 
+    /** Alarm runs in a row without a clock and without a readable pairing time, after which the alarm stops. */
+    const val UNKNOWN_READS_LIMIT = 3
+
+    /** After this many failed hops in a row the user is told once (in the last day, on proof). */
+    const val FAILED_NOTICE_AFTER = 3
+
+    /** The wait after a hop that was tried, [failedHops] of them failed in a row: an hour, then longer, never more than [MAX_BACKOFF_MS]. */
+    fun backoffMs(failedHops: Int): Long = minOf(BACKOFF_MS shl failedHops.coerceIn(0, 3), MAX_BACKOFF_MS)
+
+    const val MAX_BACKOFF_MS = 8 * HOUR_MS
+
     enum class Trigger { CALL_END, ALARM }
 
     enum class Verdict {
         NOT_THIS_MODE, OFFLINE_RECORDING, LIMIT_OFF, LIMIT_TOO_SHORT, KEEP_PAIRED_FIRST, ALREADY_LOST, HOP_INEFFECTIVE, NOT_DUE, TOO_CLOSE, BACKING_OFF,
-        CALL, GATE, NETWORK, BLOCKED, NOT_OUR_ON, HIDDEN, RUN,
+        CALL, GATE, NETWORK, BLOCKED, NOT_OUR_ON, HIDDEN, UNKNOWN_CLOCK, RUN,
     }
 
     data class Inputs(
@@ -68,10 +79,32 @@ internal object PairingRefreshPolicy {
          * and the listener it keeps open is the user's, never ours to open or close.
          */
         val offlineRecordingOn: Boolean = false,
+        /** Hops in a row that failed; stretches the back-off (see [backoffMs]). */
+        val failedHops: Int = 0,
+        /** Alarm runs in a row that had no clock and could not read one. */
+        val unknownReads: Int = 0,
     )
 
     /** [limitAssumed]: the limit was 0 without our write, or unreadable, and the run goes on as if it were seven days. */
     data class Decision(val verdict: Verdict, val limitAssumed: Boolean)
+
+    private fun effectiveLimit(i: Inputs): Long {
+        val limit = i.limitMs
+        return if (limit == null || limit == 0L) ANDROID_DEFAULT_LIMIT_MS else limit
+    }
+
+    /**
+     * What the pairing time itself says, from a read taken over a connection that exists (the alarm's, after it connected): null when the hop may
+     * go on. A read that is not a time falls back to our own clock; with neither there is nothing to judge by, so no hop (round 2 H1).
+     */
+    fun clockVerdict(i: Inputs): Verdict? {
+        if (i.pairingLost || i.read == PairingRead.NoEntry) return Verdict.ALREADY_LOST
+        val last = (i.read as? PairingRead.Found)?.lastConnectionMs ?: i.lastKeyAuthWall ?: return Verdict.UNKNOWN_CLOCK
+        val effective = effectiveLimit(i)
+        if (i.nowWall < last + effective - NOTICE_LEAD_MS) return Verdict.NOT_DUE
+        if (i.nowWall > last + effective - TOO_CLOSE_MS) return Verdict.TOO_CLOSE
+        return null
+    }
 
     fun decide(i: Inputs): Decision {
         fun stop(v: Verdict, assumed: Boolean = false) = Decision(v, assumed)
@@ -87,11 +120,20 @@ internal object PairingRefreshPolicy {
         if (i.pairingLost || i.read == PairingRead.NoEntry) return stop(Verdict.ALREADY_LOST, assumed)
         if (i.ineffectiveHops >= INEFFECTIVE_LIMIT) return stop(Verdict.HOP_INEFFECTIVE, assumed)
         val last = (i.read as? PairingRead.Found)?.lastConnectionMs ?: i.lastKeyAuthWall
-        if (last != null) {
-            if (i.nowWall < last + effective - NOTICE_LEAD_MS) return stop(Verdict.NOT_DUE, assumed)
-            if (i.nowWall > last + effective - TOO_CLOSE_MS) return stop(Verdict.TOO_CLOSE, assumed)
+        // An alarm that has not connected yet has no true time to judge by (its stored clock may be a re-pair's stale one): the clock is judged after
+        // it connects and reads (round 2 H1). Everything else judges now.
+        val clockAfterConnect = i.trigger == Trigger.ALARM && i.read != null && i.read !is PairingRead.Found
+        if (last == null && i.unknownReads >= UNKNOWN_READS_LIMIT) return stop(Verdict.UNKNOWN_CLOCK, assumed)
+        if (!clockAfterConnect) {
+            if (last == null) {
+                // A call's read that could not read, with no clock: nothing says the pairing is due, so no hop (the alarm reads it).
+                if (i.trigger == Trigger.CALL_END) return stop(Verdict.UNKNOWN_CLOCK, assumed)
+            } else {
+                if (i.nowWall < last + effective - NOTICE_LEAD_MS) return stop(Verdict.NOT_DUE, assumed)
+                if (i.nowWall > last + effective - TOO_CLOSE_MS) return stop(Verdict.TOO_CLOSE, assumed)
+            }
         }
-        if (i.nowWall - i.lastTryWall in 0 until BACKOFF_MS) return stop(Verdict.BACKING_OFF, assumed)
+        if (i.nowWall - i.lastTryWall in 0 until backoffMs(i.failedHops)) return stop(Verdict.BACKING_OFF, assumed)
         if (i.callBusy) return stop(Verdict.CALL, assumed)
         if (i.trigger == Trigger.ALARM && i.gateRefuses) return stop(Verdict.GATE, assumed)
         if (!i.wifiConnected || !i.networkTrusted) return stop(Verdict.NETWORK, assumed)

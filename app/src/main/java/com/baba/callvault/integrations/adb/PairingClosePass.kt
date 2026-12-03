@@ -29,7 +29,21 @@ internal object PairingClosePass {
     /** A failed pass waits this long before the next (shorter than the hop's hour: an open listener should not wait for the next join). */
     const val BACKOFF_MS = 5 * 60_000L
 
-    enum class Verdict { NOT_THIS_MODE, OFFLINE_RECORDING, NOTHING_TO_CLOSE, CLEAR_MARKER, CALL, NETWORK, GATE, BLOCKED, NOT_OUR_ON, BACKING_OFF, RUN }
+    /** Failed closes after which the pass stands down and tells the user (a fixed small number, never an endless loop). */
+    const val MAX_TRIES = 4
+
+    /** After a network change or the process start the gap between two tries is this short (the exposure has just changed). */
+    const val URGENT_SPACING_MS = 10_000L
+
+    /** The wait before try number [tries] + 1: at once, then 30 s, 2 min, 10 min (the pass is also asked by every keep-alive tick, a minute apart). */
+    fun backoffMs(tries: Int): Long = SCHEDULE_MS[tries.coerceIn(0, SCHEDULE_MS.size - 1)]
+
+    private val SCHEDULE_MS = longArrayOf(0L, 30_000L, 2 * 60_000L, 10 * 60_000L)
+
+    /** The alarm that wakes a close retry while the phone sleeps. */
+    const val RETRY_ALARM_MS = 5 * 60_000L
+
+    enum class Verdict { NOT_THIS_MODE, OFFLINE_RECORDING, NOTHING_TO_CLOSE, CLEAR_MARKER, CALL, NETWORK, GATE, BLOCKED, NOT_OUR_ON, BACKING_OFF, STOOD_DOWN, RUN }
 
     data class Inputs(
         val modeActive: Boolean,
@@ -47,23 +61,40 @@ internal object PairingClosePass {
         val nowWall: Long,
         /** Off-Wi-Fi recording is on: the open listener is the user's now, so it is never closed here and the marker is dropped. */
         val offlineRecordingOn: Boolean = false,
+        /** Failed closes since the listener was opened; at [MAX_TRIES] the pass stands down. */
+        val closeTries: Int = 0,
+        /** A network change or loss, or the process start: the spacing is short, because the exposure has just changed. */
+        val urgent: Boolean = false,
     )
 
     /** [needsWirelessDebugging]: the pass must switch Wireless debugging on (and put it back); only then do the gate, Auto Blocker and "not ours" apply. */
     data class Decision(val verdict: Verdict, val needsWirelessDebugging: Boolean)
 
+    /**
+     * Round 2 (coordinator): a listener that may be open is closed whatever the network. With adbd already up the close is a loopback connect and
+     * a `usb:`, which write no setting and need no Wi-Fi at all, so the trusted-Wi-Fi rule applies only to a pass that must switch Wireless
+     * debugging on (adbd down means nothing listens, and nothing is open to the network). The pass is bounded: [MAX_TRIES] failed closes, each after
+     * a longer wait, then it stands down (told). Worst time open with adbd up: the in-hop closes (about 10 s), then tries at +30 s, +2.5 min and +12.5 min
+     * (every keep-alive tick is a minute apart, and a network change or the process start may ask sooner), about 13 minutes, then the user is told.
+     */
     fun decide(i: Inputs): Decision {
         fun stop(v: Verdict) = Decision(v, false)
-        if (!i.modeActive) return stop(Verdict.NOT_THIS_MODE)
         if (i.marker.stage != HopStage.ARM_SENT) return stop(Verdict.NOTHING_TO_CLOSE)
         if (i.offlineRecordingOn) return stop(Verdict.OFFLINE_RECORDING)
         // The port setting does not survive a reboot, so a marker of another boot has nothing left to close.
         if (i.marker.bootCount != i.bootCount) return stop(Verdict.CLEAR_MARKER)
         if (i.callBusy) return stop(Verdict.CALL)
-        if (!i.wifiConnected || !i.networkTrusted) return stop(Verdict.NETWORK)
-        if (i.nowWall - i.lastTryWall in 0 until BACKOFF_MS) return stop(Verdict.BACKING_OFF)
+        if (i.closeTries >= MAX_TRIES) return stop(Verdict.STOOD_DOWN)
         val needsWd = !i.adbdUp
+        val spacing = when {
+            needsWd -> maxOf(backoffMs(i.closeTries), BACKOFF_MS) // a Wireless-debugging on/off is never repeated faster than this
+            i.urgent -> minOf(backoffMs(i.closeTries), URGENT_SPACING_MS)
+            else -> backoffMs(i.closeTries)
+        }
+        if (i.nowWall - i.lastTryWall in 0 until spacing) return stop(Verdict.BACKING_OFF)
         if (needsWd) {
+            if (!i.modeActive) return stop(Verdict.NOT_THIS_MODE)
+            if (!i.wifiConnected || !i.networkTrusted) return stop(Verdict.NETWORK)
             if (i.wdOnNotOurs) return stop(Verdict.NOT_OUR_ON)
             if (i.blocked) return stop(Verdict.BLOCKED)
             if (i.gateRefuses) return stop(Verdict.GATE)
@@ -78,7 +109,10 @@ internal object PairingClosePass {
             if (steps.vetoed()) return PairingHop.cancelledOutcome(steps, PairingHop.Stage.BEFORE_FIRE)
             clock.setLastTryWall(steps.nowWall())
             wdStarted = needsWirelessDebugging
-            if (needsWirelessDebugging && !steps.connectViaWirelessDebugging()) return PairingHop.failedOutcome(steps, PairingHop.FailCode.NO_CONNECT)
+            if (needsWirelessDebugging && !steps.connectViaWirelessDebugging()) {
+                PairingHop.countFailedClose(steps, clock)
+                return PairingHop.failedOutcome(steps, PairingHop.FailCode.NO_CONNECT)
+            }
             val recorderAtStart = steps.recorderState() == RecorderState.ALIVE
             val startWall = steps.nowWall()
             val connected = PairingHop.waitForListener(steps)
