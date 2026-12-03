@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">Non è stato possibile registrare questa chiamata Wi-Fi: nessuno dei due lati è arrivato. Viene salvato solo ciò che è stato acquisito, se c\'è.</string>
+</resources>

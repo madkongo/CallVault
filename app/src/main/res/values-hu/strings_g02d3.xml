@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">Ezt a Wi-Fi-hívást nem sikerült rögzíteni: egyik fél hangja sem érkezett meg. Csak az kerül mentésre, ami esetleg rögzítésre került.</string>
+</resources>

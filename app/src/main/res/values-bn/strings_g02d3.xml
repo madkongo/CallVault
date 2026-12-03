@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">এই Wi-Fi কলটি রেকর্ড করা যায়নি: কোনো পক্ষের কণ্ঠই আসেনি। কিছু ধরা পড়ে থাকলে শুধু সেটুকুই সংরক্ষিত হয়েছে।</string>
+</resources>

@@ -343,6 +343,10 @@ class RecordingForegroundService : Service() {
 
     private var routeWatcher: WifiCallRouteWatcher? = null
 
+    /** #393 (G02-D3): the `cv-route` loop of this carrier call. Exists only when [CallSwitchEnable] is on; then it owns the call's route and [runSwitch] never runs. */
+    @Volatile private var routeFinish: (() -> Unit)? = null
+    @Volatile private var routeLoop: com.baba.callvault.services.recording.callswitch.RouteLoop? = null
+
     /** One-way latch: set when the app-call capture is chosen, cleared only by the next START. */
     @Volatile
     private var switchedToMix = false
@@ -1319,9 +1323,31 @@ class RecordingForegroundService : Service() {
         return decision
     }
 
+    /** Starts `cv-route` for this carrier call when the build's gate is on. Its ports read, ask the recorder and tell; nothing in them stops the recording. */
+    private fun startCarrierRouteLoop() {
+        routeLoop?.stop(); routeLoop = null
+        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return
+        val active = currentState as? RecordingServiceState.Active ?: return
+        val ports = com.baba.callvault.services.recording.callswitch.CarrierRoutePorts(
+            app = applicationContext,
+            voipSettingOn = { appPreferences.isVoipRecordingEnabled() },
+            engineCanSwitch = { !active.engine.isLocalFallback },
+            callToken = { 0L }, // the open handoff's token is not exposed to this class yet: the recorder refuses with REFUSED_NO_TOKEN, logged (r2 report)
+            showNotice = { res -> serviceScope.launch { notificationHelper.showErrorNotice(res, NoticeRoute.PHONE) } },
+        )
+        val orchestrator = com.baba.callvault.services.recording.callswitch.RouteOrchestrator(ports)
+        ports.logStart()
+        routeFinish = { orchestrator.finish() }
+        routeLoop = com.baba.callvault.services.recording.callswitch.RouteLoop(
+            tick = { orchestrator.tick() },
+            onTickFailed = { t -> AppLogger.w(WifiCallRoute.TAG, "route tick failed: ${t.javaClass.simpleName}") },
+        ).also { it.start() }
+    }
+
     private fun startRouteWatch() {
         if (isShuttingDown || currentState !is RecordingServiceState.Active) return
         routeWatcher?.stop()
+        startCarrierRouteLoop()
         routeWatcher = WifiCallRouteWatcher(this) {
             try {
                 onRouteEvent()
@@ -1336,6 +1362,9 @@ class RecordingForegroundService : Service() {
         val active = currentState as? RecordingServiceState.Active ?: return
         noteCallRoute()
         if (stopRequested || isShuttingDown) return
+        // THE RULE (G02-D3 r2): with the enable gate ON the new orchestration owns the call and runSwitch is never started; with it OFF everything below
+        // is 2.5.1's shipped Samsung route, unchanged. The two never run in one build.
+        if (com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) { routeLoop?.poke(); return }
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         val decision = routeDecision(
             "change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart
@@ -1490,6 +1519,9 @@ class RecordingForegroundService : Service() {
         // The finished recording keeps showing as it was until the notification goes.
         isShuttingDown = true
         isAppMixSession = false
+        routeLoop?.stop()
+        routeLoop = null
+        routeFinish?.let { f -> routeFinish = null; serviceScope.launch(Dispatchers.IO) { f() } } // the one summary line, off the main thread
         routeWatcher?.stop()
         routeWatcher = null
         // No low-space tick for this call from here on; the session line is written on the watch's own thread.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">這通 Wi-Fi 通話無法錄音：雙方的聲音都沒有進來。若有擷取到內容，只會儲存已擷取的部分。</string>
+</resources>

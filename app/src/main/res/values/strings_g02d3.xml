@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wifi_call_not_recorded">This Wi-Fi call could not be recorded: neither side of it came through. Only what was captured, if anything, is saved.</string>
+</resources>
