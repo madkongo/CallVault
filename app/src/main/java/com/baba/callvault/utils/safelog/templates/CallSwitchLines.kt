@@ -8,7 +8,6 @@
 
 package com.baba.callvault.utils.safelog.templates
 
-/** The always-on lines of the Wi-Fi-call far-side switch (G02-D3, BabApps #393). Typed: every value is a code, a count, a duration or a flag; no name, number or message. */
 enum class CallSwitchLines(override val text: String) : LogTemplate {
     CARRIER_UIDS("carrier uids: count={} imsfound={}"),
     ROUTE_STAY("route stays reason={} cause={}"),
@@ -37,6 +36,5 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     FAR_PLAYER("far player class: {} players={}"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
-
     override val area get() = "CALLSWITCH"
 }
