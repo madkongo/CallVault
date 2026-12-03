@@ -30,32 +30,59 @@ internal sealed class PairingRead {
     /** Nothing can be said; never read as "lost" and never as "fresh". */
     data class Unreadable(val why: Why) : PairingRead()
 
-    enum class Why { EMPTY, TRUNCATED, NO_KEYSTORE, MALFORMED, NO_OWN_KEY, SOURCE_FAILED, TIMED_OUT, NO_CONNECTION }
+    enum class Why { EMPTY, TRUNCATED, NO_KEYSTORE, MALFORMED, NO_OWN_KEY, SOURCE_FAILED, TIMED_OUT, NO_CONNECTION, IMPLAUSIBLE }
 }
 
 /** Finds our entry in the text of `dumpsys adb`. Pure, holds no state, logs nothing. */
 internal object PairingKeystoreParser {
+    private const val REGION_OPEN = "<keyStore"
+    private const val REGION_CLOSE = "</keyStore>"
     private const val ELEMENT = "<adbKey"
     private const val MAX_ELEMENT_CHARS = 4_096
 
-    fun parse(dump: String, ownKey: String?, truncated: Boolean): PairingRead {
+    /** A `lastConnection` this far ahead of the clock is skew; further is not a time we wrote or Android recorded (round 2, security M3). */
+    const val FUTURE_SKEW_MS = 10 * 60_000L
+
+    /**
+     * Reads our own key's `lastConnection`. Anchored (round 2): only the keystore's own XML region is read, an `<adbKey` counts only where an element
+     * can start (the line start, or right after a `>`), an element that holds another `<` is malformed, and two entries for our key are ambiguous.
+     * A label someone else's key carries cannot become our time; the first match in free text elsewhere in the dump is never used.
+     */
+    fun parse(dump: String, ownKey: String?, truncated: Boolean, nowWall: Long = System.currentTimeMillis()): PairingRead {
         if (truncated) return PairingRead.Unreadable(PairingRead.Why.TRUNCATED)
         if (dump.isBlank()) return PairingRead.Unreadable(PairingRead.Why.EMPTY)
         if (ownKey.isNullOrBlank()) return PairingRead.Unreadable(PairingRead.Why.NO_OWN_KEY)
-        if (!dump.contains("keyStore") && !dump.contains(ELEMENT)) return PairingRead.Unreadable(PairingRead.Why.NO_KEYSTORE)
+        val open = dump.indexOf(REGION_OPEN)
+        if (open < 0) return PairingRead.Unreadable(PairingRead.Why.NO_KEYSTORE)
+        val close = dump.indexOf(REGION_CLOSE, open).let { if (it < 0) dump.length else it }
+        val region = dump.substring(open, close)
+        var found: Long? = null
         var from = 0
-        while (from < dump.length) {
-            val at = dump.indexOf(ELEMENT, from)
-            if (at < 0) return PairingRead.NoEntry
-            val end = dump.indexOf('>', at).let { if (it < 0) minOf(dump.length, at + MAX_ELEMENT_CHARS) else minOf(it, at + MAX_ELEMENT_CHARS) }
-            val element = dump.substring(at, end)
+        while (from < region.length) {
+            val at = region.indexOf(ELEMENT, from)
+            if (at < 0) break
             from = at + ELEMENT.length
+            if (!startsElement(region, at)) continue
+            val end = region.indexOf('>', at).let { if (it < 0) minOf(region.length, at + MAX_ELEMENT_CHARS) else minOf(it, at + MAX_ELEMENT_CHARS) }
+            val element = region.substring(at, end)
+            // A second `<` inside one element: a label that tries to start another one. Nothing in this dump can be told from it.
+            if (element.indexOf('<', ELEMENT.length) >= 0) return PairingRead.Unreadable(PairingRead.Why.MALFORMED)
             val key = attribute(element, "key") ?: continue
             if (key.substringBefore(' ').trim() != ownKey) continue
+            if (found != null) return PairingRead.Unreadable(PairingRead.Why.MALFORMED)
             val number = attribute(element, "lastConnection")?.trim()?.toLongOrNull()
-            return if (number == null || number < 0L) PairingRead.Unreadable(PairingRead.Why.MALFORMED) else PairingRead.Found(number)
+            if (number == null || number < 0L) return PairingRead.Unreadable(PairingRead.Why.MALFORMED)
+            if (number > nowWall + FUTURE_SKEW_MS) return PairingRead.Unreadable(PairingRead.Why.IMPLAUSIBLE)
+            found = number
         }
-        return PairingRead.NoEntry
+        return found?.let { PairingRead.Found(it) } ?: PairingRead.NoEntry
+    }
+
+    /** True when only blanks lie between [at] and the previous line break or `>` (or the region's start): a real element, not text inside a value. */
+    private fun startsElement(text: String, at: Int): Boolean {
+        var i = at - 1
+        while (i >= 0 && (text[i] == ' ' || text[i] == '\t')) i--
+        return i < 0 || text[i] == '\n' || text[i] == '\r' || text[i] == '>'
     }
 
     /** The value of `name="…"` (or single quotes, or a backslash-escaped quote) inside one element, or null. */
@@ -93,6 +120,7 @@ internal class PairingTruth(
     private val source: DumpSource,
     private val ownKey: () -> String?,
     private val log: (SafeLine) -> Unit,
+    private val nowWall: () -> Long = System::currentTimeMillis,
 ) {
     fun read(): PairingRead {
         val result = try {
@@ -104,7 +132,7 @@ internal class PairingTruth(
         } ?: return unreadable(PairingRead.Why.NO_CONNECTION, null)
         val key = ownKey()
         val parsed = try {
-            PairingKeystoreParser.parse(String(result.bytes, Charsets.UTF_8), key, result.truncated)
+            PairingKeystoreParser.parse(String(result.bytes, Charsets.UTF_8), key, result.truncated, nowWall())
         } catch (e: Exception) {
             return unreadable(PairingRead.Why.MALFORMED, e)
         }
