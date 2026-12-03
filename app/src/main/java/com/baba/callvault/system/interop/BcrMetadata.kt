@@ -74,6 +74,8 @@ object BcrMetadata {
         val appVersionName: String? = null,
         /** Stretches of the recording that were not captured (a takeover's gap), in ms on the file's timeline; empty when none. */
         val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
+        /** G02-D3 (#393): the stretches of a call whose far or near source changed; empty (the key is absent) for a call that never switched. */
+        val sources: List<com.baba.callvault.services.recording.callswitch.SourceSpan> = emptyList(),
     )
 
     private const val KEY_APP_CALL_MIX = "app_call_mix"
@@ -167,6 +169,8 @@ object BcrMetadata {
                 input.gaps.forEach { arr.put(JSONObject().put("start_ms", it.startMs).put("length_ms", it.lengthMs)) }
             })
         }
+        // Absent when the call never changed source: the key's presence says the file mixes sources and the verdict was judged per span.
+        if (input.sources.isNotEmpty()) callvault.put("sources", com.baba.callvault.services.recording.callswitch.SourceSpan.toJson(input.sources))
         root.put("callvault", callvault)
 
         return root.toString(4)
