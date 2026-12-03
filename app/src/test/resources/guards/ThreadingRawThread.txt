@@ -10,13 +10,19 @@ integrations/adb/ShizukuRestarter.kt 2 # 2 raw Thread/HandlerThread/Executor sta
 integrations/scrcpy/ScrcpyLauncher.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/AppStartBinderSender.kt 3 # 3 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/BoundedProcess.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
+server/DeliveryPackageCheck.kt 1 # cv-delivery-read: the single worker for the recorder's delivery package reads (one overall budget per decision, W3-G13 round 1 finding 4); never shared with the identity reads; process lifetime, daemon thread
 server/DirectAudioRecorderSession.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/RecorderClientPolicy.kt 1 # cv-identity-read: the single worker for the recorder's bounded package reads (1 s per caller read, W3-G13 §3.2, §17.4); process lifetime, daemon thread
 server/RecorderServer.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/RecorderServerLauncher.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/RecorderServiceImpl.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/RecorderSession.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/RecorderWdWatchHost.kt 1 # the Wireless debugging watch's own looper thread (BabApps #454, G04-A r7): never the shared recorder-worker
 server/ShizukuBackend.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/ShizukuLifecycleWatcher.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/SwapStartGate.kt 1 # cv-swap-bound: the single worker that caps the swap's busy read (500 ms) and kill (2 s) inside the write lock (W3-G13 §3.6); process lifetime, daemon thread
+server/TakeoverFeed.kt 2 # 2 raw daemon threads (cv-takeover-read, cv-takeover-write), G02-D2 BabApps #400: the blocking AudioRecord read must never wait on a pipe the app drains slowly (the ring holds ~80 ms), so the read and the pipe write are two owned threads; each ends when its record is released and is named in ThreadNames
 server/VoipCaptureSession.kt 4 # 4 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/WifiJoinHost.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/WirelessDebuggingApproval.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
@@ -41,6 +47,8 @@ services/recording/aftercall/AfterCallSettings.kt 1 # 1 raw Thread/HandlerThread
 services/recording/handoff/HandoffReceiver.kt 4 # 4 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 services/recording/handoff/HandoffSource.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 services/recording/handoff/PcmChannelRelay.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/handoff/TakeoverStreamRelay.kt 1 # 1 raw daemon thread (cv-takeover-relay), G02-D2 BabApps #400: the app's blocking read of the takeover pipes must not run on the drain thread, which waits on TakeoverSignal and must wake on a stop at once; it ends when the stream ends or is cancelled and is named in ThreadNames
+system/diagnostics/AlwaysOnWriter.kt 1 # cv-always-on: the always-on files' one writer thread (a single-thread executor, process lifetime, owned by AlwaysOnWriter; G12-A1, BabApps #442; threading-policy.md)
 system/diagnostics/MicOpDiagnostics.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/DriveCopyService.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/FolderProtection.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
@@ -51,9 +59,3 @@ system/storage/RecordingFolderCheck.kt 2 # 2 raw Thread/HandlerThread/Executor s
 system/storage/SyncScheduler.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/updates/UpdatePackageReplacedReceiver.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 transcription/TranscriptionEngine.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
-server/RecorderWdWatchHost.kt 1 # the Wireless debugging watch's own looper thread (BabApps #454, G04-A r7): never the shared recorder-worker
-server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
-system/diagnostics/AlwaysOnWriter.kt 1 # cv-always-on: the always-on files' one writer thread (a single-thread executor, process lifetime, owned by AlwaysOnWriter; G12-A1, BabApps #442; threading-policy.md)
-server/SwapStartGate.kt 1 # cv-swap-bound: the single worker that caps the swap's busy read (500 ms) and kill (2 s) inside the write lock (W3-G13 §3.6); process lifetime, daemon thread
-server/RecorderClientPolicy.kt 1 # cv-identity-read: the single worker for the recorder's bounded package reads (1 s per caller read, W3-G13 §3.2, §17.4); process lifetime, daemon thread
-server/DeliveryPackageCheck.kt 1 # cv-delivery-read: the single worker for the recorder's delivery package reads (one overall budget per decision, W3-G13 round 1 finding 4); never shared with the identity reads; process lifetime, daemon thread
