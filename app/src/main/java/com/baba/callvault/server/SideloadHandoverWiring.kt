@@ -197,7 +197,7 @@ internal object SideloadHandoverWiring {
     }
 
     /** The stale calls' give-ups are said in the always-on log. */
-    private fun installLog(app: Context) { StaleBinderCalls.log = { line -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) } }
+    private fun installLog(app: Context) { StaleBinderCalls.log = { line -> HandoverLog.recordLine(app, line) } }
 
     fun post(context: Context) {
         val app = context.applicationContext
@@ -308,15 +308,16 @@ internal object HandoverPoll {
 
     fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean, now: () -> Long, sleep: (Long) -> Unit): Boolean {
         val end = now() + timeoutMs
-        while (true) {
+        do {
             if (isDone()) return true
-            if (cancelled() || now() >= end) return false
+            if (cancelled()) return false
             try {
                 sleep(POLL_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return false
             }
-        }
+        } while (now() < end)
+        return isDone()
     }
 }

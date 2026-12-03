@@ -41,6 +41,11 @@ internal object HandoverLog {
             e.ms?.let { SafeLine.of(SwitchLines.HO_LATE_START, Arg.ms(it)) } ?: SafeLine.of(SwitchLines.HO_LATE_START_UNKNOWN)
     }
 
+    /** A typed line from the stale calls (a give-up, a refusal because an earlier call hangs): the app-side sink, so the daemon-side wiring calls none. */
+    fun recordLine(context: Context, line: SafeLine) {
+        CallEndLog.record(context, line)
+    }
+
     fun record(context: Context, e: SideloadHandoverRunner.Event) {
         CallEndLog.record(context, lineOf(e))
     }
