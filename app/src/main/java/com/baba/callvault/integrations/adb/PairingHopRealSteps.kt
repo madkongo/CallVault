@@ -77,6 +77,13 @@ internal class PairingHopRealSteps(
 
     override fun readTruth(): PairingRead = truth.read()
 
+    /** Two bounded shell reads (2 s each, 64 KB at most), off the main thread, never kept: only the verdict's closed code leaves this. */
+    override fun networkTrust(): PairingNetworkTrust.Verdict {
+        val status = PairingTruthReaders.BoundedDumpSource(context, "cmd wifi status").text(MAX_WIFI_STATUS_BYTES)
+        val dump = PairingTruthReaders.BoundedDumpSource(context, "dumpsys adb").text(PairingTruth.MAX_BYTES)
+        return PairingNetworkTrust.judge(status, dump)
+    }
+
     override fun closeUsb(): CloseResult {
         val waitStart = elapsedMs()
         return AdbShell.pairingCloseUsb(context) { stopFor(waitStart) }
@@ -123,6 +130,7 @@ internal class PairingHopRealSteps(
     companion object {
         const val LOCK_WAIT_MS = 5_000L
         private const val PING_CAP_MS = 500L
+        private const val MAX_WIFI_STATUS_BYTES = 32 * 1024
         private const val ADBD_BACK_MS = 3_000L
         private const val ADBD_POLL_MS = 250L
         private const val RELAUNCH_MS = 10_000L
@@ -141,12 +149,18 @@ internal object PairingTruthReaders {
         log = { runCatching { TransportTimeline.event(context, it) } },
     )
 
-    private class BoundedDumpSource(private val context: Context) : DumpSource {
+    internal class BoundedDumpSource(private val context: Context, private val command: String = "dumpsys adb") : DumpSource {
+        /** The output as text, or null when the read failed, timed out or was cut short (a cut-short list could miss the entry). */
+        fun text(maxBytes: Int): String? {
+            val r = try { read(maxBytes) } catch (e: Exception) { return null }
+            return if (r == null || r.truncated) null else String(r.bytes, Charsets.UTF_8)
+        }
+
         override fun read(maxBytes: Int): DumpResult? {
             if (!AdbConnectionManager.getInstance(context).isConnected) return null
             val open = java.util.concurrent.atomic.AtomicReference<java.io.InputStream?>(null)
             val result = BoundedCall.run(BoundedName.PAIRING_DUMP, READ_CAP_MS, onTimeout = { runCatching { open.get()?.close() } }) {
-                StreamDumpSource { AdbShell.openShell(context, "dumpsys adb").openInputStream().also { open.set(it) } }.read(maxBytes)
+                StreamDumpSource { AdbShell.openShell(context, command).openInputStream().also { open.set(it) } }.read(maxBytes)
             }
             return when (result) {
                 is BoundedResult.Done -> result.value

@@ -14,6 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -50,5 +51,84 @@ class PairingNetworkTrustTest {
     fun theHashIsTheSameOneTheTrustStoreKeepsForThatBssid() {
         // The probe stores RefusalLatchStore.hashOf(bssid); the hop must look up the same key or no network could ever be trusted.
         assertEquals(RefusalLatchStore.hashOf("aa:bb:cc:dd:ee:01"), PairingNetworkTrust.hashIfTrustable(Facts("aa:bb:cc:dd:ee:01", psk)))
+    }
+
+    // ---- round 2b: the signal is read as the shell over the connection we hold (cmd wifi status + Android's own trusted list) ----
+
+    /** `cmd wifi status` on the OP9 (OxygenOS 14), 2026-10-21, as WirelessDebuggingApprovalTest keeps it. */
+    private fun status(bssid: String = "b0:a7:b9:4c:70:29", security: Int = 2) =
+        "Wifi is enabled\nWifi is connected to \"Home-5G\"\nWifiInfo: SSID: \"Home-5G\", BSSID: $bssid, MAC: b2:a0:07:e6:23:2f, IP: /192.168.1.199, Security type: $security, Supplicant state: COMPLETED\n"
+
+    private fun dump(vararg bssids: String) =
+        "ADB MANAGER STATE (dumpsys adb):\n  debugging_manager={\n    keystore=<keyStore version=\"1\">" + bssids.joinToString("") { "<wifiAP bssid=\"$it\" />" } + "</keyStore>\n  }\n"
+
+    @Test
+    fun aNetworkAndroidItselfTrustsForWirelessDebuggingIsTrusted() {
+        assertEquals(PairingNetworkTrust.Verdict.TRUSTED, PairingNetworkTrust.judge(status(), dump("aa:bb:cc:dd:ee:01", "b0:a7:b9:4c:70:29")))
+    }
+
+    @Test
+    fun aNetworkAndroidDoesNotListIsNotTrusted() {
+        assertEquals(PairingNetworkTrust.Verdict.NOT_IN_ANDROID_LIST, PairingNetworkTrust.judge(status(), dump("aa:bb:cc:dd:ee:01")))
+        assertEquals("an empty list trusts nothing", PairingNetworkTrust.Verdict.NOT_IN_ANDROID_LIST, PairingNetworkTrust.judge(status(), dump()))
+    }
+
+    @Test
+    fun anOpenNetworkIsNotTrustedEvenWhenAndroidListsIt() {
+        for (type in listOf(0, 1, 6, -1)) {
+            assertEquals("type $type", PairingNetworkTrust.Verdict.OPEN_OR_UNKNOWN_SECURITY, PairingNetworkTrust.judge(status(security = type), dump("b0:a7:b9:4c:70:29")))
+        }
+    }
+
+    @Test
+    fun aRedactedOrMissingBssidIsNotTrusted() {
+        assertEquals(PairingNetworkTrust.Verdict.NO_BSSID, PairingNetworkTrust.judge(status(bssid = "02:00:00:00:00:00"), dump("02:00:00:00:00:00")))
+        assertEquals(PairingNetworkTrust.Verdict.NO_BSSID, PairingNetworkTrust.judge("Wifi is disabled\n", dump("b0:a7:b9:4c:70:29")))
+    }
+
+    @Test
+    fun anUnreadableAnswerIsNotTrusted() {
+        assertEquals(PairingNetworkTrust.Verdict.UNREADABLE, PairingNetworkTrust.judge(null, dump("b0:a7:b9:4c:70:29")))
+        assertEquals(PairingNetworkTrust.Verdict.UNREADABLE, PairingNetworkTrust.judge(status(), null))
+        assertEquals(PairingNetworkTrust.Verdict.UNREADABLE, PairingNetworkTrust.judge(status(), "not an adb dump"))
+    }
+
+    // ---- the hop asks it before it fires, and not for a listener that already exists ----
+
+    private fun hop(via: PairingHop.Via, setup: ScriptSteps.() -> Unit): Triple<PairingHop.Outcome, ScriptSteps, MemClock> {
+        val clock = MemClock()
+        val steps = ScriptSteps(clock).apply { truth = ArrayDeque(listOf(PairingRead.Found(1_000_300L))); setup() }
+        val out = kotlinx.coroutines.runBlocking { PairingHop.run(via, PairingRead.Found(100L), steps, clock) }
+        return Triple(out, steps, clock)
+    }
+
+    @Test
+    fun anUntrustedNetworkOpensNoListenerAndSaysWhyWithoutNamingIt() {
+        for (v in PairingNetworkTrust.Verdict.values().filter { it != PairingNetworkTrust.Verdict.TRUSTED }) {
+            val (out, s, clock) = hop(PairingHop.Via.CALL_END) { net = v }
+            assertEquals(PairingHop.Outcome.Skipped(PairingRefreshPolicy.Verdict.NETWORK), out)
+            assertFalse("no tcpip on $v", s.calls.contains("fire"))
+            assertEquals(HopStage.NONE, clock.mk.stage)
+            assertTrue("the line says why: ${s.said}", s.said.any { it.contains("no listener") })
+        }
+    }
+
+    @Test
+    fun anUntrustedNetworkOnTheAlarmStillPutsTheSwitchBack() {
+        val (_, s, _) = hop(PairingHop.Via.ALARM) { net = PairingNetworkTrust.Verdict.UNREADABLE; truth = ArrayDeque(listOf(PairingRead.Found(1L))) }
+        assertTrue(s.calls.contains("release-wd"))
+        assertFalse(s.calls.contains("fire"))
+    }
+
+    @Test
+    fun aTrustedNetworkFiresAsBefore() {
+        val (_, s, _) = hop(PairingHop.Via.CALL_END) {}
+        assertTrue(s.calls.contains("fire"))
+    }
+
+    @Test
+    fun anExistingListenerNeedsNoNetworkJudgement() {
+        val (_, s, _) = hop(PairingHop.Via.CALL_END) { foreign = true; net = PairingNetworkTrust.Verdict.NO_BSSID }
+        assertEquals(0, s.netAsked)
     }
 }

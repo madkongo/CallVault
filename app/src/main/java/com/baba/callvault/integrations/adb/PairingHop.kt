@@ -114,6 +114,9 @@ internal interface HopSteps {
     /** True when adbd already listens on a tcp port (the user's, another app's, or one left by an earlier hop): never replaced and never closed by the hop. */
     fun foreignTcpListener(): Boolean = false
 
+    /** Whether this network may carry the listener, read over the connection we hold (never from location); [PairingNetworkTrust.Verdict.TRUSTED] by default for fakes. */
+    fun networkTrust(): PairingNetworkTrust.Verdict = PairingNetworkTrust.Verdict.TRUSTED
+
     /** The close pass gave up after [PairingClosePass.MAX_TRIES] tries: the user is told once. */
     fun tellListenerStuck() {}
     fun clearListenerStuck() {}
@@ -246,6 +249,13 @@ internal object PairingHop {
             }
             recorderAtStart = steps.recorderState() == RecorderState.ALIVE
             if (steps.vetoed()) return cancelled(steps, Stage.BEFORE_FIRE)
+            // Round 2b: a listener on 0.0.0.0 is opened only on a network Android itself trusts for Wireless debugging (read as the shell over the
+            // connection we hold). Unreadable is not trusted; the feature then falls back to the notice and the Stay paired offer.
+            val net = steps.networkTrust()
+            if (net != PairingNetworkTrust.Verdict.TRUSTED) {
+                steps.say(SafeLine.of(WdLines.PR_NO_LISTENER_HERE, Arg.code(net)))
+                return Outcome.Skipped(PairingRefreshPolicy.Verdict.NETWORK)
+            }
             if (steps.elapsedMs() > HOP_BUDGET_MS) return cancelled(steps, Stage.BUDGET)
             val startWall = steps.nowWall()
             val marker = HopMarker(HopStage.ARM_SENT, steps.bootCount())

@@ -8,47 +8,50 @@
 
 package com.baba.callvault.integrations.adb
 
-import android.content.Context
-
 /**
- * Which network the pairing refresh may open its short listener (and write Wireless debugging) on (BabApps #496, round 2 security MEDIUM): one whose
- * BSSID the platform lets us read, and which is not open. An unreadable BSSID is not trusted, and the address-and-route signature the
- * "only during calls" probe falls back to is NOT used here: a café that happens to hand out the same private range as home would pass it.
- *
- * Note: without a location permission Android redacts the BSSID of every app ("02:00:00:00:00:00"), and CallVault holds none, so on such a phone no
- * network is trusted for the refresh and the hop never runs. That is the rule as decided; the report names the consequence.
+ * Which network the pairing refresh may open its short listener on (BabApps #496, round 2 security MEDIUM; coordinator ruling 2b: no location
+ * permission). Both signals are read as the SHELL over the connection CallVault already holds:
+ *  - `cmd wifi status` names the access point we are on, unredacted (the shell holds the location permissions; measured on the OP9, OxygenOS 14,
+ *    2026-10-21: see WirelessDebuggingApprovalTest) with its "Security type";
+ *  - `dumpsys adb` holds Android's OWN per-network Wireless-debugging trust, the `<wifiAP bssid>` list ("Always allow on this network").
+ * The network is trusted when its BSSID is on Android's list and its security needs authentication. Anything unreadable is not trusted, and there is
+ * no fallback to addresses or routes. Only a hash of the BSSID is ever kept, and nothing here is logged but a closed code.
  */
 internal object PairingNetworkTrust {
-    /** What the platform says about the Wi-Fi we are on; null where it cannot be read. */
+    /** What `cmd wifi status` says about the Wi-Fi we are on. */
     data class Facts(val bssid: String?, val securityType: Int?)
 
     private const val REDACTED_BSSID = "02:00:00:00:00:00"
 
-    /**
-     * WifiInfo.SECURITY_TYPE_*: only a network with real authentication counts (PSK 2, EAP 3, SAE 4, EAP WPA3 192-bit 5, WPA3 enterprise 9 and 10,
-     * Passpoint 11 and 12, DPP 13). Unknown (-1), open (0), WEP (1), OWE (6, encrypted but anyone may join) and WAPI are out.
-     */
+    /** The security-type numbers are WifiInfo.SECURITY_TYPE_* (the shell prints the same constants). */
     private val AUTHENTICATED = setOf(2, 3, 4, 5, 9, 10, 11, 12, 13)
 
-    /** The trust store's key for this network (the same short hash of the BSSID the probe stores), or null when it cannot be trusted at all. */
+    /** The trust store's key for this network (a short hash of the BSSID, as the probe stores), or null when it cannot be trusted at all. */
     fun hashIfTrustable(facts: Facts): String? {
         val bssid = facts.bssid?.trim()?.takeIf { it.isNotEmpty() && it != REDACTED_BSSID } ?: return null
         if (facts.securityType == null || facts.securityType !in AUTHENTICATED) return null
         return RefusalLatchStore.hashOf(bssid).takeIf { it.isNotEmpty() }
     }
 
-    @Suppress("DEPRECATION")
-    fun current(context: Context): Facts = runCatching {
-        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return Facts(null, null)
-        val infos = cm.allNetworks
-            .filter { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
-            .mapNotNull { cm.getNetworkCapabilities(it)?.transportInfo as? android.net.wifi.WifiInfo }
-        val info = infos.singleOrNull() ?: return Facts(null, null) // two Wi-Fi networks at once: cannot tell which, so not trusted
-        Facts(info.bssid, if (android.os.Build.VERSION.SDK_INT >= 31) info.currentSecurityType else null)
-    }.getOrDefault(Facts(null, null))
+    /** Why the listener may or may not be opened on this network (closed codes: nothing here names a network). */
+    enum class Verdict { TRUSTED, NO_BSSID, OPEN_OR_UNKNOWN_SECURITY, NOT_IN_ANDROID_LIST, UNREADABLE }
 
-    fun isTrusted(context: Context, store: DuringCallsTrustStore): Boolean {
-        val hash = hashIfTrustable(current(context)) ?: return false
-        return store.trustOf(hash) == DuringCallsWdPolicy.Trust.TRUSTED
+    private val SECURITY by lazy { Regex("""Security type: (-?\d+)""") }
+
+    /** The access point and security type of `cmd wifi status`; both null when there is no connected network it names. */
+    fun factsOf(wifiStatus: String): Facts {
+        val identity = com.baba.callvault.server.WirelessDebuggingApproval.parseWifiStatus(wifiStatus)
+        val security = SECURITY.find(wifiStatus)?.groupValues?.get(1)?.toIntOrNull()
+        return Facts(identity?.bssid, security)
+    }
+
+    /** [wifiStatus] is `cmd wifi status`, [adbDump] is `dumpsys adb`; a null is a read that did not complete. */
+    fun judge(wifiStatus: String?, adbDump: String?): Verdict {
+        if (wifiStatus == null || adbDump == null) return Verdict.UNREADABLE
+        val trusted = com.baba.callvault.server.WirelessDebuggingApproval.parseTrustedBssids(adbDump) ?: return Verdict.UNREADABLE
+        val facts = factsOf(wifiStatus)
+        val bssid = facts.bssid ?: return Verdict.NO_BSSID
+        if (hashIfTrustable(facts) == null) return Verdict.OPEN_OR_UNKNOWN_SECURITY
+        return if (bssid.lowercase() in trusted) Verdict.TRUSTED else Verdict.NOT_IN_ANDROID_LIST
     }
 }

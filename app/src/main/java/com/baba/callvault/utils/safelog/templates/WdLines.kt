@@ -189,6 +189,7 @@ enum class WdLines(override val text: String) : LogTemplate {
     PR_MARKER_CLEARED_OFFLINE("pairing refresh: off-Wi-Fi recording was turned on, so the open listener is the user's now; the marker is dropped"),
     PR_RECOVERY_ASKED("pairing refresh: the keep-alive service is asked to recover the recorder"),
     PR_RECOVERY_STAND_DOWN("pairing refresh: no recorder recovery asked: this mode stands down between calls ({})"),
+    PR_NO_LISTENER_HERE("pairing refresh: no listener is opened on this network ({}); the pairing is not refreshed here"),
     PR_END("pairing refresh: ended ({})"),
     PR_USED_EXISTING("pairing refresh: adbd already listens on a tcp port that is not ours; it is used as it is and is never replaced or closed"),
     PR_CLOSE_RETRY("pairing refresh: the close failed, trying again (try {})"),

@@ -64,6 +64,9 @@ internal open class ScriptSteps(val clock: PairingClock) : HopSteps {
     var stuckTold = 0
     var stuckCleared = 0
     var markerAtFire: HopMarker? = null
+    var net = PairingNetworkTrust.Verdict.TRUSTED
+    var netAsked = 0
+    override fun networkTrust(): PairingNetworkTrust.Verdict { netAsked++; calls += "net"; return net }
 
     private fun call(n: String) { calls += n }
     override fun vetoed() = vetoed

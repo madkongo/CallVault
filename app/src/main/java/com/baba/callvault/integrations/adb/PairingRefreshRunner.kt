@@ -26,7 +26,7 @@ internal class PairingRefreshEnvReal(private val context: Context, private val c
 
     private fun wifiConnected(): Boolean = WifiState.of(context) == WifiState.CONNECTED
 
-    private fun trusted(): Boolean = PairingNetworkTrust.isTrusted(context, trustStore)
+    private fun trusted(): Boolean = trustStore.trustOf(DuringCallsTrustStore.hashOfCurrent(context)) == DuringCallsWdPolicy.Trust.TRUSTED
 
     private fun blocked(): Boolean =
         AutoBlocker.cachedVerdict().blocking || AdbSettingsWriter.appWriteState(context) == AppWriteState.BLOCKED
