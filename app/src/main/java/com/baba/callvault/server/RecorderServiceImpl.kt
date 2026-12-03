@@ -762,6 +762,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         val code = HandoverRefusal.check(
             canRespawn, busyReason(), nonce, installedApk, apkPath, readable,
             OwnProcessNames(com.baba.callvault.BuildConfig.APPLICATION_ID)::isOwnApkPath,
+            SystemPackageReads.providerSourceDir(deliveryAuthority),
         )
         if (code != null) {
             AppLogger.i(TAG, "handoverToInstalled refused: ${code.name}")
