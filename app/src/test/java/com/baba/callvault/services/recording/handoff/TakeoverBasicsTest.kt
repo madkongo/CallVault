@@ -14,9 +14,9 @@ class TakeoverBasicsTest {
 
     @Test(timeout = 30_000)
     fun `source ends are taken over, sink ends keep today's loud end (D-1)`() {
-        for (c in listOf(EndCause.REBUILD_REFUSED, EndCause.REBUILD_LATE, EndCause.REBUILD_THREW, EndCause.BUDGET, EndCause.CONVERT_OPEN)) assertEquals(c.name, EndClass.SOURCE, TakeoverClass.of(c))
+        for (c in listOf(EndCause.REBUILD_REFUSED, EndCause.REBUILD_LATE, EndCause.REBUILD_THREW, EndCause.BUDGET, EndCause.CONVERT_OPEN, EndCause.SEGMENT_END)) assertEquals(c.name, EndClass.SOURCE, TakeoverClass.of(c))
         for (c in listOf(EndCause.RELAY_NOT_DONE, EndCause.PIPE_BROKEN, EndCause.STAGE_FULL, EndCause.ENCODER_DEAD)) assertEquals(c.name, EndClass.SINK, TakeoverClass.of(c))
-        assertEquals(EndCause.values().size, 9)
+        assertEquals(EndCause.values().size, 10) // G02-D3 added SEGMENT_END (a source end: K1's own segment end)
     }
 
     @Test(timeout = 30_000)

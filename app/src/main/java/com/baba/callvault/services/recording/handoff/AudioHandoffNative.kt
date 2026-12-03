@@ -98,10 +98,10 @@ object AudioHandoffNative {
     ): Int
 
     /**
-     * Bytes needed for the [nativeDrainToPipe] stats buffer: six int64s (BabApps #432 round 2: [4] the final flush was abandoned,
-     * [5] the bytes it left unwritten).
+     * Bytes needed for the [nativeDrainToPipe] stats buffer: seven int64s (BabApps #432 round 2: [4] the final flush was abandoned,
+     * [5] the bytes it left unwritten; G02-D3: [6] the BOOTTIME of the last frame read).
      */
-    const val STATS_BYTES = 48
+    const val STATS_BYTES = 56
 
     /** What one drain segment actually did, read back from the stats buffer. */
     data class DrainStats(
@@ -112,6 +112,8 @@ object AudioHandoffNative {
         /** The final flush was abandoned (its 3 s cap or the stop's abandon flag): [unwrittenBytes] of the tail were dropped. */
         val flushAbandoned: Boolean = false,
         val unwrittenBytes: Long = 0L,
+        /** CLOCK_BOOTTIME of the last frame the drain read (0 when it read none or the native side predates it): where a segment's audio ends (G02-D3 K1). */
+        val lastReadBoottimeNs: Long = 0L,
     ) {
         /** How much audio the dropped tail held, in ms; 0 when nothing was dropped or the geometry is unknown. */
         fun droppedTailMs(sampleRate: Int, frameSize: Int): Long =
@@ -130,6 +132,7 @@ object AudioHandoffNative {
                 return DrainStats(
                     l.get(0), l.get(1), l.get(2), l.get(3),
                     flushAbandoned = more && l.get(4) != 0L, unwrittenBytes = if (more) l.get(5) else 0L,
+                    lastReadBoottimeNs = if (l.capacity() >= 7) l.get(6) else 0L,
                 )
             }
         }
@@ -153,6 +156,7 @@ object AudioHandoffNative {
         MAX_SECONDS(4, "hit the safety cap without a stop signal", false, "max_seconds"),
         PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false, "pipe_broken"),
         STAGE_FULL(6, "the encoder stopped reading and 30 s of audio were waiting; the drain gave up", false, "stage_full"),
+        SEGMENT_END(7, "this segment was ended on purpose (the far-side switch): the recording goes on", false, "segment_end"),
         UNKNOWN(-1, "unrecognised exit code", false, "unknown");
 
         companion object {

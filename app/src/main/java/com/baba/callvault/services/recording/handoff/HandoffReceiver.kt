@@ -51,6 +51,9 @@ object HandoffReceiver {
     /** Byte offset of the stop buffer's second int: "abandon the final flush" (read by audiohandoff.cpp). */
     private const val ABANDON_FLUSH_OFFSET = 4
 
+    /** Byte offset of the stop buffer's third int: "end this segment only" (G02-D3 K1, read by audiohandoff.cpp). */
+    private const val SEGMENT_END_OFFSET = 8
+
     /** Output target the engine hands over (via [begin]) before starting the handoff. */
     /** A session's file written straight into the user's folder (no staging file): what the stuck-mic heal catalogues after it stopped the session (#403). */
     data class DirectOutput(val uri: android.net.Uri, val displayName: String, val startedAtMillis: Long)
@@ -300,6 +303,22 @@ object HandoffReceiver {
 
     /** The engine's takeover hooks for the current session (G02-D2); null = no takeover, today's end. */
     @Volatile private var takeoverHooks: TakeoverHooks? = null
+
+    /** The COMPOSITE source text of the K1 takeover this session was asked to make (G02-D3 §4.3); set with the segment-end flag, under [stateLock], for one session. */
+    @Volatile private var compositeSourceFor: Pair<Long, String>? = null
+
+    /**
+     * K1 (G02-D3 design §4.3): ends THIS capture segment on purpose, so the recorder's composite takes the call over through #400's takeover with `source =` [compositeSource].
+     * Set only through here, under [stateLock], for the CURRENT session that is not stopping and that has takeover hooks; anything else is refused (false) and nothing changes.
+     * The native drain then reads no more, flushes within 1 s, keeps the pipe open and returns SEGMENT_END; the drain thread runs the takeover from there.
+     */
+    fun requestSegmentEnd(session: Long, compositeSource: String): Boolean = synchronized(stateLock) {
+        val flag = stopFlag ?: return false
+        if (session != sessionId || isStoppingFor(session) || flag.getInt(0) != 0 || takeoverHooks == null || takeoverTriedSession == session) return false
+        compositeSourceFor = session to compositeSource
+        flag.putInt(SEGMENT_END_OFFSET, 1)
+        true
+    }
 
     /** What the drain thread waits on during a takeover; [stopInternal] sets its STOP flag (design §3.2 step 5, L5). */
     @Volatile private var takeoverSignal: TakeoverSignal? = null
@@ -867,7 +886,7 @@ object HandoffReceiver {
             runCatching { onEvent?.invoke(SafeLine.of(L.HO_ENCODER_NO_OPEN, why?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(M.MICDIAG_PS_NONE)))) }
             return false
         }
-        val flag = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()) // [0]=stop, [1]=abandon the final flush
+        val flag = ByteBuffer.allocateDirect(12).order(ByteOrder.nativeOrder()) // [0]=stop, [1]=abandon the final flush, [2]=end this segment only (G02-D3 K1)
         stopFlag = flag
         val writeFd = pipe[1].detachFd()             // ownership → native (closes on a clean stop); else HandoffPipeOwner (EOF either way)
         AppLogger.i(T, "handoff capture → SAF fd (pipe writeFd=$writeFd frameSize=${geometry.frameSize} rate=${geometry.sampleRate} ch=${geometry.channels})")
@@ -1027,6 +1046,14 @@ object HandoffReceiver {
                 }
                 // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
                 if (code != null) rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, s.elapsedMs)
+
+                // K1 (G02-D3): the segment was ended on purpose. Its audio ends at the last frame the drain READ (when native could say), the pipe is still open and the recorder's
+                // composite takes the call over; a stop that landed meanwhile, or any refusal, ends exactly as a source end does today.
+                if (exit == AudioHandoffNative.DrainExit.SEGMENT_END) {
+                    if (s.lastReadBoottimeNs > 0L) lastDrainEndNs = s.lastReadBoottimeNs
+                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms, session, EndCause.SEGMENT_END)
+                    return
+                }
 
                 // Abnormal. Say so in the app's own log — the native side's identical message goes only to
                 // logcat, whose ring rotates long before a user exports a report.
@@ -1338,8 +1365,9 @@ object HandoffReceiver {
         runCatching { hooks.line(TakeoverLog.shapeReference(reference)) }
         val writeFd = recordingWriteFdNow
         val cancelHolder = arrayOfNulls<() -> Unit>(1)
+        val composite = compositeSourceFor?.takeIf { it.first == session }?.second
         val ports = HandoffTakeoverPorts(
-            hooks = hooks, recordingWriteFd = writeFd, targetChannels = recordingChannels, targetRate = recordingRate,
+            hooks = hooks, askSourceText = composite, recordingWriteFd = writeFd, targetChannels = recordingChannels, targetRate = recordingRate,
             encoder = { encoderOnce }, reference = reference, audioEndNs = { lastDrainEndNs },
             register = { cancel ->
                 synchronized(this) {

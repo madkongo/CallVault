@@ -33,7 +33,11 @@ internal class HandoffTakeoverPorts(
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
     private val part1Route: RouteClass? = null,
     private val runAsync: ((Runnable) -> Unit)? = null,
+    /** What the ask names as the source: null for the call's own VOICE_CALL key, or a K1 `COMPOSITE;near=..;uids=..` text (G02-D3). */
+    askSourceText: String? = null,
 ) : TakeoverSegment.Ports {
+    private val askSource: String = askSourceText ?: hooks.source
+
 
     override fun createPipes(): TakeoverSegment.Pipes? {
         var pcm: Array<ParcelFileDescriptor>? = null
@@ -51,7 +55,7 @@ internal class HandoffTakeoverPorts(
     }
 
     override fun ask(pcmOut: ParcelFileDescriptor, ctlOut: ParcelFileDescriptor): String? =
-        runCatching { hooks.ask(pcmOut, ctlOut, hooks.source, targetRate, targetChannels, hooks.token) }.getOrNull()
+        runCatching { hooks.ask(pcmOut, ctlOut, askSource, targetRate, targetChannels, hooks.token) }.getOrNull()
 
     override fun stopRecorder() { runCatching { hooks.stopRecorder() } }
 
@@ -138,6 +142,8 @@ internal class HandoffTakeoverPorts(
     override fun audioEndBoottimeNs(): Long = audioEndNs()
     override fun targetRate(): Int = targetRate
     override fun registerCancel(cancel: (() -> Unit)?) = register(cancel)
+    override fun compositeDelayMs(): Long =
+        if (com.baba.callvault.server.CompositeSource.isComposite(askSource)) com.baba.callvault.services.recording.callswitch.SwitchThresholds.COMPOSITE_DELAY_MS else 0L
     override fun addTail(ms: Long) { say(TakeoverLog.tail(ms)); tail(ms) }
     override fun resumed(gapMs: Long, shapeProven: Boolean) { claimed = true; runCatching { hooks.resumed(gapMs, shapeProven) } }
 
