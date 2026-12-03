@@ -248,6 +248,38 @@ class AutoRecordRulesTest {
         assertFalse(a.doubts.contains(RuleDoubt.LOOKUP_FAILED))
     }
 
+    /**
+     * A contacts query that answers after [answerAfterMs] like a real provider under a cancellation signal: it stops with OperationCanceledException
+     * as soon as the signal it was handed is cancelled (what ContentResolver does). One handed no signal can never be cancelled.
+     */
+    private fun slowQuery(answerAfterMs: Long, answer: () -> Cursor?): (Uri, android.os.CancellationSignal?) -> Cursor? = { _, signal ->
+        val end = System.nanoTime() + answerAfterMs * 1_000_000L
+        while (System.nanoTime() < end) {
+            signal?.throwIfCanceled()
+            Thread.sleep(20)
+        }
+        answer()
+    }
+
+    @Test fun `LIVE decision - a slow contacts provider that does answer still skips the saved contact, as before the bound existed`() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
+        // 3 s: past the boot count's 2 s bound. The live call path builds its rules with the default (no bound), so it waits and honours the rule.
+        val slow = slowQuery(3_000) { MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf<Any>(1L)) } }
+        // The very construction CallSessionManager uses, plus the query seam.
+        val a = AutoRecordRules(app, prefs, queryContacts = slow).evaluate(meta(other, RecordingDirection.INCOMING), known)
+        assertSkips(a, AutoRecord.RULE_CONTACTS)
+    }
+
+    @Test fun `BOOT judge bound - the same slow provider is cut at the bound, the call records and the timeout is said`() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
+        val slow = slowQuery(3_000) { MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf<Any>(1L)) } }
+        val a = AutoRecordRules(app, prefs, lookupTimeoutMs = 100L, queryContacts = slow).evaluate(meta(other, RecordingDirection.INCOMING), known)
+        assertRecords(a)
+        assertTrue(a.doubts.toString(), a.doubts.contains(RuleDoubt.LOOKUP_TIMED_OUT))
+    }
+
     @Test fun `ignore-saved-contacts never asks the provider for a withheld or an unread number`() {
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
         prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
@@ -256,5 +288,95 @@ class AutoRecordRulesTest {
         assertRecords(incoming(NumberEvidence.Withheld, number = ""))
         assertRecords(incoming(unread, number = ""))
         assertEquals(0, asked)
+    }
+
+    // ---- the outgoing side, withheld numbers and the matcher (r4: pins that a mutation of the live table must fail) ------------------------
+
+    @Test fun `the outgoing contact rule reads the OUTGOING mode, not the incoming one`() {
+        // Incoming: ignore a list. Outgoing: record only a list. A skip of an unlisted outgoing number must carry the outgoing mode's rule word.
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.SELECTED)
+        prefs.setIgnoredContactsIncoming(setOf(listed))
+        prefs.setIgnoreContactsModeOutgoing(IgnoreContactsMode.ONLY_SELECTED)
+        prefs.setRecordOnlyContactsOutgoing(setOf(listed))
+        assertSkips(outgoing(known), AutoRecord.RULE_RECORD_ONLY)
+        // And the other way round: outgoing ignore-list, incoming record-only.
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ONLY_SELECTED)
+        prefs.setRecordOnlyContactsIncoming(setOf(listed))
+        prefs.setIgnoreContactsModeOutgoing(IgnoreContactsMode.SELECTED)
+        prefs.setIgnoredContactsOutgoing(setOf(other))
+        assertSkips(outgoing(known), AutoRecord.RULE_CONTACTS)
+    }
+
+    @Test fun `outgoing record-only-selected skips an unlisted or withheld number and records the list`() {
+        prefs.setIgnoreContactsModeOutgoing(IgnoreContactsMode.ONLY_SELECTED)
+        prefs.setRecordOnlyContactsOutgoing(setOf(listed))
+        assertSkips(outgoing(known), AutoRecord.RULE_RECORD_ONLY)
+        assertSkips(outgoing(NumberEvidence.Withheld, number = ""), AutoRecord.RULE_RECORD_ONLY)
+        assertRecords(outgoing(NumberEvidence.Known(listed)))
+        val unreadOut = outgoing(unread, number = "")
+        assertRecords(unreadOut)
+        assertTrue(unreadOut.doubts.contains(RuleDoubt.NUMBER_UNREAD))
+    }
+
+    @Test fun `outgoing ignore-saved-contacts skips a saved contact, records an unsaved one, and records without the permission`() {
+        prefs.setIgnoreContactsModeOutgoing(IgnoreContactsMode.ALL)
+        val noPermission = outgoing(known)
+        assertRecords(noPermission)
+        assertTrue(noPermission.doubts.contains(RuleDoubt.RULE_INPUT_MISSING))
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
+        contactsProvider { MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf<Any>(1L)) } }
+        assertSkips(outgoing(known), AutoRecord.RULE_CONTACTS)
+        contactsProvider { MatrixCursor(arrayOf("_id")) }
+        assertRecords(outgoing(known))
+        // The incoming mode is not the one asked: incoming stays NONE, so an incoming call from the same saved number records.
+        contactsProvider { MatrixCursor(arrayOf("_id")).apply { addRow(arrayOf<Any>(1L)) } }
+        assertRecords(incoming(known))
+    }
+
+    @Test fun `an outgoing filter that cannot be read records the call and says so`() {
+        app.getSharedPreferences("callvault_prefs", 0).edit().putInt("ignore_contacts_mode_outgoing", 1).commit()
+        val a = outgoing(known)
+        assertRecords(a)
+        assertTrue(a.doubts.contains(RuleDoubt.FILTER_UNREADABLE))
+    }
+
+    @Test fun `a withheld number on a cross-country call is skipped by the cross-country rule when anonymous is not ignored`() {
+        prefs.setIgnoreCrossCountryIncomingEnabled(true)
+        assertSkips(incoming(NumberEvidence.Withheld, number = "", crossCountry = true), AutoRecord.RULE_CROSS_COUNTRY)
+        assertRecords(incoming(NumberEvidence.Withheld, number = "", crossCountry = false))
+        prefs.setIgnoreCrossCountryOutgoingEnabled(true)
+        assertSkips(outgoing(NumberEvidence.Withheld, number = "", crossCountry = true), AutoRecord.RULE_CROSS_COUNTRY)
+    }
+
+    @Test fun `a local number saved without its country code is unsure against a record-only list - the call records with MATCH_UNSURE`() {
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ONLY_SELECTED)
+        prefs.setRecordOnlyContactsIncoming(setOf("0501234567"))
+        val a = incoming(NumberEvidence.Known("+972501234567"))
+        assertRecords(a)
+        assertTrue(a.doubts.toString(), a.doubts.contains(RuleDoubt.MATCH_UNSURE))
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.SELECTED)
+        prefs.setIgnoredContactsIncoming(setOf("0501234567"))
+        val ignoreList = incoming(NumberEvidence.Known("+972501234567"))
+        assertRecords(ignoreList)
+        assertTrue(ignoreList.doubts.toString(), ignoreList.doubts.contains(RuleDoubt.MATCH_UNSURE))
+    }
+
+    /** A context whose application context cannot be read, so the number library's manager cannot be built (the fallback of [AutoRecordRules.numberMatcher]). */
+    private class NoApplicationContext(base: android.content.Context) : android.content.ContextWrapper(base) {
+        override fun getApplicationContext(): android.content.Context? = null
+    }
+
+    @Test fun `when the number library cannot be built every listed number is unsure - the call records with MATCH_UNSURE, never skipped`() {
+        com.baba.callvault.utils.PhoneNumberManager.resetForTest()
+        try {
+            prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ONLY_SELECTED)
+            prefs.setRecordOnlyContactsIncoming(setOf(listed))
+            // With the library, an unlisted number is skipped (see the record-only test above); without it, the answer is UNSURE and records.
+            val a = AutoRecordRules(NoApplicationContext(app), prefs).evaluate(meta(other, RecordingDirection.INCOMING), known)
+            assertRecords(a)
+            assertTrue(a.doubts.toString(), a.doubts.contains(RuleDoubt.MATCH_UNSURE))
+        } finally {
+            com.baba.callvault.utils.PhoneNumberManager.resetForTest()
+        }
     }
 }

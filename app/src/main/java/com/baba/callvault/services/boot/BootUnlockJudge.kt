@@ -46,7 +46,7 @@ internal sealed interface CallVerdict {
  * told as "not recorded" when the user's own rule would have skipped it. A rule that cannot be checked is [CallVerdict.Unknown]: never guessed.
  */
 internal open class BootUnlockJudge(private val context: Context, private val preferences: AppPreferences) {
-    private val rules = AutoRecordRules(context, preferences)
+    private val rules = AutoRecordRules(context, preferences, lookupTimeoutMs = CONTACTS_LOOKUP_TIMEOUT_MS)
     private val minSeconds: Int = preferences.getMinDurationSeconds()
     private val frozen: Boolean = DistributionFreeze.active(preferences)
 
@@ -96,6 +96,9 @@ internal open class BootUnlockJudge(private val context: Context, private val pr
     }
 
     companion object {
+        /** The bound of one saved-contact lookup of the count. The live call decision has none. */
+        const val CONTACTS_LOOKUP_TIMEOUT_MS = 2_000L
+
         /** Word of the minimum-length rule in the always-on count (the other rules keep the words of [AutoRecord]). */
         const val RULE_MIN_LENGTH = "minimum-length"
 

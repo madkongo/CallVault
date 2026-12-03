@@ -40,8 +40,16 @@ import com.baba.callvault.utils.safelog.templates.SessionLines
 internal class AutoRecordRules(
     private val appContext: Context,
     private val preferences: AppPreferences,
-    /** The saved-contact lookup is cancelled after this long: a hung provider records the call and never holds the caller (the count's process-wide lock). */
-    private val lookupTimeoutMs: Long = CONTACTS_LOOKUP_TIMEOUT_MS,
+    /**
+     * The saved-contact lookup is cancelled after this long, or never when null. The LIVE call path passes nothing: its decision waits for a slow
+     * provider exactly as it always did (a bound there would record a call from a contact the user chose not to record, N2-019 r4 MEDIUM-D). Only
+     * the unlock count passes a bound, so a hung provider cannot hold its process-wide lock.
+     */
+    private val lookupTimeoutMs: Long? = null,
+    /** The provider query itself (a test hands in one that honours the cancellation signal like a real provider; the shadow resolver does not carry it). */
+    private val queryContacts: (Uri, android.os.CancellationSignal?) -> android.database.Cursor? = { uri, signal ->
+        appContext.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null, signal)
+    },
 ) {
 
     /** Determines whether a call should be automatically recorded based on user preferences. */
@@ -238,19 +246,14 @@ internal class AutoRecordRules(
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
             Uri.encode(normalisedNumber)
         )
-        // Bounded (N2-019 r3): a provider that hangs is cancelled, the rule records the call, and the timeout is said.
-        return BoundedQuery.within(lookupTimeoutMs) { signal ->
-            val cursor = appContext.contentResolver.query(lookupUri, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null, signal)
-            // A contact was found if the cursor has a first row; a null cursor means the provider gave us
-            // nothing, which is not a match either.
-            cursor?.use { it.moveToFirst() } ?: false
-        }
+        // A contact was found if the cursor has a first row; a null cursor means the provider gave us nothing, which is not a match either.
+        fun found(signal: android.os.CancellationSignal?): Boolean = queryContacts(lookupUri, signal)?.use { it.moveToFirst() } ?: false
+        // Bounded only for the unlock count (N2-019 r3): a provider that hangs is cancelled, the rule records the call, and the timeout is said.
+        val bound = lookupTimeoutMs ?: return found(null)
+        return BoundedQuery.within(bound) { signal -> found(signal) }
     }
 
     private companion object {
         const val TAG = "CV:CallSessionManager"
-
-        /** The bound of one saved-contact lookup. */
-        const val CONTACTS_LOOKUP_TIMEOUT_MS = 2_000L
     }
 }
