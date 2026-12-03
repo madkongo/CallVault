@@ -68,6 +68,8 @@ internal object ThreadNames {
         "cv-keepalive-start-log",
         "cv-late-finish-read",
         "cv-late-start-players",
+        "cv-sink-players",
+        "cv-sink-read",
         "cv-launcher-kill",
         "cv-launcher-scan",
         "cv-level-decode",

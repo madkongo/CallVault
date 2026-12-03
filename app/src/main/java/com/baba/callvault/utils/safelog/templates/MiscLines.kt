@@ -16,6 +16,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     BC_SWITCH_VOIP_ARM("cv-switch-voip-arm"),
     BC_SWITCH_GATE_ISREC("cv-switch-gate-isrec"),
     BC_LATE_START_PLAYERS("cv-late-start-players"),
+    BC_SINK_PLAYERS("cv-sink-players"),
     BC_TAKEOVER_MODE("cv-takeover-mode"),
     BC_TAKEOVER_ASK("cv-takeover-ask"),
     BC_TAKEOVER_STOP("cv-takeover-stop"),

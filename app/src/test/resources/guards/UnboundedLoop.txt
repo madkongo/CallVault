@@ -20,3 +20,4 @@ services/recording/handoff/HandoffEncoder.kt 1 # the read loop ends when readFul
 services/recording/handoff/HandoffReceiver.kt 1 # each pass drains one native segment and ends on that drain's exit code (clean stop, error or call end), not on a clock
 services/recording/handoff/PcmChannelRelay.kt 1 # ends at end of the segment (read returns < 0); an IOException is caught by the caller
 services/recording/handoff/TakeoverStreamRelay.kt 2 # the relay's read loops end at end of stream (read returns -1: the recorder closes both pipes at its end, and cancel() closes the inputs), on a sink IOException, or on a bad control record
+server/SinkReaderHost.kt 1 # the sink read loop (cv-sink-read): ends when close() sets the stop flag AND releases the record (read() then returns -1), or when a read fails; one thread per open sink, never joined, and the stale open is disposed by its own thread (G02-D3)
