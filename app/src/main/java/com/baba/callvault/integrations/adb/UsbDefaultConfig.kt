@@ -327,14 +327,19 @@ object UsbDefaultConfig {
         // already open. This caller opens none before `around` (runShell does, a moment later), so connect first: otherwise the read
         // would answer "no connection", and a server we are about to stop could not be put back. The recording check is asked again
         // after the read.
-        runCatching { AdbShell.ensureConnected(context) }
-        val applied = AdbdChurnNotice.around(
-            context, "changing the Default USB Configuration",
-            recheck = { if (isRecordingLive()) CallBlock.RECORDING_LIVE else null },
-            onVetoed = { null },
-        ) {
-            runShell(context, UsbCmd.SetFunctions(mode), ensure = true)
-            true
+        //
+        // The connect can switch Wireless debugging on, so it runs in ONE ADB lease with `around` (R2-M1): whatever happens inside
+        // (a veto, a throw), the lease's release runs and switches off what we switched on.
+        val applied = AdbShell.asAdbUser(context, "changing the Default USB Configuration") {
+            runCatching { AdbShell.ensureConnected(context) }
+            AdbdChurnNotice.around(
+                context, "changing the Default USB Configuration",
+                recheck = { if (isRecordingLive()) CallBlock.RECORDING_LIVE else null },
+                onVetoed = { null },
+            ) {
+                runShell(context, UsbCmd.SetFunctions(mode), ensure = true)
+                true
+            }
         }
         if (applied == null) {
             SetupLog.w(TAG, SafeLine.of(SetupLines.USB_RECORDING_LIVE))
