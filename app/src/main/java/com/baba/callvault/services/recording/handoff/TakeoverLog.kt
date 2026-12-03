@@ -78,6 +78,7 @@ object TakeoverLog {
     fun streamGap(kind: TakeoverCtl.GapKind, ms: Long): SafeLine = SafeLine.of(L.CONT_STREAM_GAP, Arg.code(kind), n(ms))
     fun streamRestored(): SafeLine = SafeLine.of(L.CONT_STREAM_RESTORED)
     fun streamZero(channel: Int, ms: Long): SafeLine = SafeLine.of(L.CONT_STREAM_ZERO, n(channel.toLong()), n(ms))
+    fun muteUnreadable(): SafeLine = SafeLine.of(L.CONT_MUTE_UNREADABLE)
     fun tail(ms: Long): SafeLine = SafeLine.of(L.CONT_TAIL, n(ms))
 
     fun shapeReference(ref: ShapeReference): SafeLine = SafeLine.of(L.CONT_SHAPE_REF, Arg.code(ref.shape), Arg.code(ref.source))

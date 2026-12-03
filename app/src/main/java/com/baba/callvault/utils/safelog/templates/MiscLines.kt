@@ -120,6 +120,7 @@ enum class MiscLines(override val text: String) : LogTemplate {
     CONT_STREAM_GAP("takeover stream gap: {} {}ms"),
     CONT_STREAM_RESTORED("takeover stream: the capture was restored or re-routed; the both-sides check is re-armed"),
     CONT_STREAM_ZERO("takeover stream: channel {} at exact zero for {}ms (judged by the end-of-call verdict)"),
+    CONT_MUTE_UNREADABLE("takeover: the mute or hold state could not be read; the both-sides check waits and never ends the recording for it (judged by the end-of-call verdict)"),
     CONT_TAIL("takeover tail of up to {}ms could not be saved at the stop"),
     CONT_SHAPE_REF("takeover shape reference: {} from {}"),
     CONT_FAILED("takeover failed unexpectedly; the recorder was told to stop"),

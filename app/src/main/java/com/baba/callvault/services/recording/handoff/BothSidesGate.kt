@@ -49,6 +49,8 @@ class BothSidesGate(
     private val onStreamZero: (channel: Int, ms: Long) -> Unit = { _, _ -> },
     /** Asked just before any shape fail: the new route's reference when the route changed since the last look, else null. */
     private val reroute: () -> CaptureShape? = { null },
+    /** Called once, the first time a window's mute or hold state could not be read (r4c): the always-on log says so. */
+    private val onUnreadable: () -> Unit = {},
 ) {
     private var reference: CaptureShape = reference
     private var rearmed = false
@@ -62,6 +64,8 @@ class BothSidesGate(
     private var countedMs = 0L
     private var mutedMs = 0L
     private var heldMs = 0L
+    private var unreadableMs = 0L
+    private var unreadableSaid = false
     private val nonZero = BooleanArray(2)
     private var verdict: GateVerdict = GateVerdict.Pending
     private val zeroRunMs = LongArray(2)
@@ -79,12 +83,12 @@ class BothSidesGate(
     @Volatile private var lastState = CountState.COUNT
 
     /** True while the gate has no verdict and the latest frames were muted or held: such a wait is never a wedge and never ends a recording (r4). */
-    fun waitingOnMuteOrHold(): Boolean = verdict == GateVerdict.Pending && (lastState == CountState.MUTED || lastState == CountState.HELD)
+    fun waitingOnMuteOrHold(): Boolean = verdict == GateVerdict.Pending && (lastState == CountState.MUTED || lastState == CountState.HELD || lastState == CountState.UNREADABLE)
 
     /** A known capture change (a GAP or a restore): the gate judges the new capture from the start, by the re-armed rules (class KDoc). The reference stays unless [reroute] says the route changed. */
     fun rearm() {
         rearmed = true
-        armedAtMs = nowMs(); countedMs = 0; mutedMs = 0; heldMs = 0
+        armedAtMs = nowMs(); countedMs = 0; mutedMs = 0; heldMs = 0; unreadableMs = 0
         nonZero.fill(false); shapeMeter.reset(); filled = 0; peaks.fill(0)
         windowState = CountState.COUNT; lastState = CountState.COUNT
         zeroRunMs.fill(0); zeroReported.fill(false)
@@ -119,7 +123,13 @@ class BothSidesGate(
             }
             CountState.MUTED -> mutedMs += ms
             CountState.HELD -> heldMs += ms
-            CountState.UNREADABLE -> {}
+            CountState.UNREADABLE -> {
+                // r4c: an unreadable mute or hold state is treated like mute for ENDING (never ends the recording), but sound seen in it is still proof of that
+                // side, so both sides with sound pass; a side at zero in it is NOT judged dead (it may be muted), it leaves the gate Pending.
+                unreadableMs += ms; countedMs += ms
+                for (c in 0 until channels) if (peaks[c] > 0) nonZero[c] = true
+                if (!unreadableSaid) { unreadableSaid = true; runCatching { onUnreadable() } }
+            }
         }
         if (verdict is GateVerdict.Pass || rearmed) trackStreamZero(ms)
         filled = 0; peaks.fill(0); windowState = CountState.COUNT
@@ -142,12 +152,13 @@ class BothSidesGate(
     /** The first check: 2 s of counted sound, or the wall cap. */
     private fun evaluateFirst() {
         if (countedMs >= TakeoverThresholds.GATE_COUNTED_MS) {
-            for (c in 0 until channels) if (!nonZero[c]) { verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, c); return }
-            shapeVerdict()?.let { verdict = it; return }
+            val zeroSide = (0 until channels).firstOrNull { !nonZero[it] }
+            if (zeroSide == null) { shapeVerdict()?.let { verdict = it; return } }
+            else if (unreadableMs == 0L) { verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, zeroSide); return }
         }
         // The cap runs on time that was NOT muted or held (r4b: mute and hold never end a recording, as in part 1; D-7). A muted or held gate stays
         // Pending and the segment renews its bound; only a side that is dead while live ends here.
-        if (nowMs() - armedAtMs - mutedMs - heldMs >= TakeoverThresholds.GATE_CAP_MS) {
+        if (nowMs() - armedAtMs - mutedMs - heldMs - unreadableMs >= TakeoverThresholds.GATE_CAP_MS) {
             verdict = if (countedMs >= TakeoverThresholds.GATE_COUNTED_MS) GateVerdict.Pass(shapeProven = false) // levels passed above; the shape never became knowable
             else GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO)
         }
@@ -164,7 +175,7 @@ class BothSidesGate(
             if (countedMs >= TakeoverThresholds.GATE_CAP_MS) verdict = GateVerdict.Pass(shapeProven = false)
             return
         }
-        if (zeroSide != null && countedMs >= TakeoverThresholds.GATE_CAP_MS) verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, zeroSide)
+        if (zeroSide != null && unreadableMs == 0L && countedMs >= TakeoverThresholds.GATE_CAP_MS) verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, zeroSide)
     }
 
     /** The shape rule for both sides non-zero: a verdict, or null when the shape is not yet knowable. Both checks ask [reroute] before a shape fail (r4). */

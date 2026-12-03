@@ -286,6 +286,27 @@ class TakeoverSegmentTest {
         assertEquals("the recording holds the muted second", (24_000 + 48_000) * 2, p.sink.snapshot().size)
     }
 
+    @Test(timeout = 20_000)
+    fun `r4c - an unreadable mute state with both sides alive is resumed, never ended`() {
+        val p = Ports(taken(ch = 2), count = { CountState.UNREADABLE }); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p, gateMs = 400)
+        p.ctl.push(TakeoverCtl.Event.First(1_500_000_000L, true, rate, 2)); p.pcm.push(stereoSeparated(3_000))
+        Thread { Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertTrue("$r", r is TakeoverResult.Stopped && r.resumed)
+    }
+
+    @Test(timeout = 20_000)
+    fun `r4c - an unreadable mute state with one side dead keeps the recording, claims nothing, and ends only with the call`() {
+        val p = Ports(taken(ch = 2), count = { CountState.UNREADABLE }); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p, gateMs = 400)
+        p.ctl.push(TakeoverCtl.Event.First(1_500_000_000L, true, rate, 2)); p.pcm.push(stereoWave(3_000, 8_000, 0, identical = false))
+        Thread { Thread.sleep(1_300); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(144_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof() }.start()
+        val r = seg.run()
+        assertTrue("$r", r is TakeoverResult.Stopped && !r.resumed)
+        assertTrue(p.resumed.isEmpty()); assertTrue(p.gates.none { it is GateVerdict.Fail })
+    }
+
     private fun stereoSeparated(ms: Int): ByteArray = stereoWave(ms, 8_000, 2_000, identical = false)
     private fun stereoMixed(ms: Int): ByteArray = stereoWave(ms, 5_000, 5_000, identical = true)
     private fun stereoWave(ms: Int, l: Int, r: Int, identical: Boolean): ByteArray {

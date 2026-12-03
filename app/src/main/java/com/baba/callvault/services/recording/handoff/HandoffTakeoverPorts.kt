@@ -67,7 +67,7 @@ internal class HandoffTakeoverPorts(
                 ParcelFileDescriptor.AutoCloseInputStream(pcmIn), ParcelFileDescriptor.AutoCloseInputStream(ctlIn), writer,
                 targetChannels, targetRate,
                 { ch, rate ->
-                    BothSidesGate(ch, rate, reference.shape, nowMs, { channel, ms -> say(TakeoverLog.streamZero(channel, ms)) }, ::referenceAfterRoute)
+                    BothSidesGate(ch, rate, reference.shape, nowMs, { channel, ms -> say(TakeoverLog.streamZero(channel, ms)) }, ::referenceAfterRoute, { say(TakeoverLog.muteUnreadable()) })
                 },
                 this.hooks.countState, hooks,
             )

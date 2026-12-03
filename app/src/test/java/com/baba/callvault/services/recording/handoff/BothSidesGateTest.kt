@@ -237,4 +237,25 @@ class BothSidesGateTest {
         g.feed(stereo(500, 5_000, 5_000))
         assertTrue(!g.waitingOnMuteOrHold())
     }
+
+    @Test(timeout = 30_000)
+    fun `r4c - a mute reading that is unavailable for the whole check never ends it - both sides with sound pass, and the line is said once`() {
+        val clock = Clock(); var said = 0
+        val g = BothSidesGate(2, rate, CaptureShape.MIXED, { clock.t }, { _, _ -> }, { null }, { said++ })
+        repeat(25) { g.feed(stereo(1_000, 8_000, 2_000), state = CountState.UNREADABLE, clock = clock) } // 25 s, past the 20 s cap
+        assertEquals(GateVerdict.Pass(shapeProven = true), g.verdict())
+        assertEquals(1, said)
+    }
+
+    @Test(timeout = 30_000)
+    fun `r4c - a mute reading that is unavailable and a side at zero stays pending, never fails and never passes, even after the cap`() {
+        val clock = Clock()
+        val g = gate(CaptureShape.MIXED, clock = clock)
+        repeat(25) { g.feed(stereo(1_000, 8_000, 0), state = CountState.UNREADABLE, clock = clock) }
+        assertEquals(GateVerdict.Pending, g.verdict())
+        assertTrue(g.waitingOnMuteOrHold())
+        val r = gate(CaptureShape.MIXED, clock = Clock()); r.rearm()
+        repeat(25) { r.feed(stereo(1_000, 8_000, 0), state = CountState.UNREADABLE) }
+        assertEquals("a re-armed gate waits as well", GateVerdict.Pending, r.verdict())
+    }
 }
