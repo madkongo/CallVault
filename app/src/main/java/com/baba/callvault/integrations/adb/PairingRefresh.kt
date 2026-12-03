@@ -74,8 +74,10 @@ internal object PairingAlarmPlan {
      */
     fun after(verdict: Verdict, dueAt: Long?, nowWall: Long, netSkips: Int = 0, lastChanceAt: Long? = null): Long? = when (verdict) {
         Verdict.NOT_DUE -> dueAt
-        Verdict.NETWORK -> networkRetry(nowWall, netSkips, lastChanceAt)
-        Verdict.CALL, Verdict.GATE, Verdict.BLOCKED, Verdict.NOT_OUR_ON, Verdict.HIDDEN, Verdict.BACKING_OFF -> nowWall + RETRY_MS
+        // Round 5 (M2): every refusal the user or the phone may clear backs off the same way (1, 2, 4, 8 h), capped by the last chance, and with no pairing
+        // time at all stops after a few. A call ends by itself, so it keeps the hour.
+        Verdict.NETWORK, Verdict.GATE, Verdict.BLOCKED, Verdict.NOT_OUR_ON, Verdict.HIDDEN -> networkRetry(nowWall, netSkips, lastChanceAt)
+        Verdict.CALL, Verdict.BACKING_OFF -> nowWall + RETRY_MS
         else -> null
     }
 
@@ -109,6 +111,9 @@ internal object PairingRefresh {
 
     /** The skip count stops growing here (the wait is capped at 8 h by then). */
     private const val MAX_NET_SKIPS = PairingAlarmPlan.NO_CLOCK_MAX_NET_SKIPS
+
+    /** The skips an alarm run counts in a row ([PairingClock.netSkips]): the refusals that may clear by themselves. */
+    private val BACKOFF_VERDICTS = setOf(Verdict.NETWORK, Verdict.GATE, Verdict.BLOCKED, Verdict.NOT_OUR_ON, Verdict.HIDDEN)
 
     /** A worker pass or a join: a leftover listener is closed (never a new one opened), and nothing else. */
     suspend fun closeOnly(env: RefreshEnv, steps: HopSteps, clock: PairingClock) {
@@ -162,7 +167,7 @@ internal object PairingRefresh {
             val last = (read as? PairingRead.Found)?.lastConnectionMs ?: clock.lastKeyAuthWall()
             tell(env, clock, decision.verdict, false, last, decision.limitAssumed, read is PairingRead.Found)
             val due = last?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
-            if (decision.verdict == Verdict.NETWORK) countNetSkip(trigger, clock)
+            if (decision.verdict in BACKOFF_VERDICTS) countNetSkip(trigger, clock)
             replan(env, nextAfterSkip(env, clock, decision.verdict, due, last))
             return
         }
@@ -177,7 +182,7 @@ internal object PairingRefresh {
             }
             is PairingHop.Outcome.Skipped -> {
                 val due = newLast?.let { PairingAlarmPlan.dueAt(it, env.effectiveLimitMs()) }
-                if (outcome.verdict == Verdict.NETWORK) countNetSkip(trigger, clock)
+                if (outcome.verdict in BACKOFF_VERDICTS) countNetSkip(trigger, clock)
                 tell(env, clock, outcome.verdict, false, newLast, decision.limitAssumed, readFound = newLast != null && clock.source() == ClockSource.READ)
                 replan(env, nextAfterSkip(env, clock, outcome.verdict, due, newLast))
                 return
@@ -188,22 +193,22 @@ internal object PairingRefresh {
                 tell(env, clock, Verdict.RUN, failed, (read as? PairingRead.Found)?.lastConnectionMs ?: newLast, decision.limitAssumed, read is PairingRead.Found)
             }
         }
-        replan(
-            env,
-            when {
+        val planned = when {
                 outcome is PairingHop.Outcome.Done && newLast != null -> PairingAlarmPlan.dueAt(newLast, env.effectiveLimitMs())
                 outcome is PairingHop.Outcome.Failed || outcome is PairingHop.Outcome.Ineffective ->
                     env.nowWall() + PairingRefreshPolicy.backoffMs(clock.failedHops())
                 else -> env.nowWall() + PairingAlarmPlan.RETRY_MS
-            },
-        )
+            }
+        // Round 5 (security N3): a hop that ended with its listener still open (the close failed, the process died) plans the close retry, never the
+        // refresh a week away: with the keep-alive dead this alarm is the only thing that closes it.
+        replan(env, if (clock.marker().stage == HopStage.ARM_SENT) minOf(planned, env.nowWall() + PairingClosePass.RETRY_ALARM_MS) else planned)
     }
 
     private fun nextAfterSkip(env: RefreshEnv, clock: PairingClock, verdict: Verdict, due: Long?, last: Long?): Long? {
         if (verdict == Verdict.BACKING_OFF) return backingOffUntil(env, clock, env.nowWall())
         val at = PairingAlarmPlan.after(verdict, due, env.nowWall(), clock.netSkips(), PairingAlarmPlan.lastChanceAt(last, env.effectiveLimitMs()))
         // Round 4 (M2): with no pairing time at all the retries end here (told once, logged); a trusted network later plans a new one from the tick.
-        if (at == null && last == null && verdict == Verdict.NETWORK) env.say("no-clock-gave-up", SafeLine.of(WdLines.PR_NO_CLOCK_GAVE_UP))
+        if (at == null && last == null && verdict in BACKOFF_VERDICTS) env.say("no-clock-gave-up", SafeLine.of(WdLines.PR_NO_CLOCK_GAVE_UP))
         return at
     }
 
@@ -239,7 +244,8 @@ internal object PairingRefresh {
                 if (decision.verdict == PairingClosePass.Verdict.ADBD_DOWN) env.say("close-adbd-down", SafeLine.of(WdLines.PR_CLOSE_ADBD_DOWN))
                 else env.say("close-${decision.verdict}", SafeLine.of(WdLines.PR_CLOSE_PASS, Arg.code(decision.verdict)))
                 // Round 4: a pass that has stood down tells the user whatever the counter says, once per marker.
-                if (decision.verdict == PairingClosePass.Verdict.STOOD_DOWN || decision.verdict == PairingClosePass.Verdict.ADBD_DOWN) PairingHop.tellStuckOnce(steps, clock)
+                // Not for ADBD_DOWN (round 5): nothing listens while adbd is down, so "a port is open" would not be true; the failed close itself told.
+                if (decision.verdict == PairingClosePass.Verdict.STOOD_DOWN) PairingHop.tellStuckOnce(steps, clock)
             }
         }
         return false

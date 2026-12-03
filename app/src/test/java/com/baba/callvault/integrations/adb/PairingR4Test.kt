@@ -139,17 +139,18 @@ class PairingR4Test {
     }
 
     @Test
-    fun theUserIsToldWhileAdbdIsDownToo() {
+    fun nothingIsToldWhileAdbdIsDownAndNothingWasToldBefore() {
+        // Round 5 (security LOW): "a port is open" is not true while adbd is down; the notice comes from the failed close itself.
         val clock = armed(PairingClosePass.MAX_TRIES)
         val (_, steps) = pass(clock, inputs(adbdUp = false))
-        assertEquals(1, steps.stuckTold)
+        assertEquals(0, steps.stuckTold)
     }
 
     @Test
     fun theNoticeIsNotRepeatedWithinOneMarker() {
         val clock = armed(PairingClosePass.MAX_TRIES)
-        val first = pass(clock, inputs(adbdUp = false)).second
-        val second = pass(clock, inputs(adbdUp = true), List(3) { CloseResult.FAILED }).second
+        val first = pass(clock, inputs(adbdUp = true), List(3) { CloseResult.FAILED }).second
+        val second = pass(clock, inputs(adbdUp = false)).second
         assertEquals(1, first.stuckTold)
         assertEquals(0, second.stuckTold)
     }

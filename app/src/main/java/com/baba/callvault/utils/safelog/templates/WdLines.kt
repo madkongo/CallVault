@@ -195,7 +195,7 @@ enum class WdLines(override val text: String) : LogTemplate {
     PR_CLOSE_RETRY("pairing refresh: the close failed, trying again (try {})"),
     PR_CLOSE_STOOD_DOWN("pairing refresh: the listener could not be closed after {} tries; the close pass gave up and the user is told"),
     PR_CLOSE_ADBD_DOWN("pairing refresh: the close pass has stood down and adbd is down, so nothing can be listening; no Wireless debugging is switched on, the close waits for adbd to come up (or the daily check)"),
-    PR_NO_CLOCK_GAVE_UP("pairing refresh: no pairing time is known and no network can carry the listener after several tries; the alarm stops until a network that can, the user is told"),
+    PR_NO_CLOCK_GAVE_UP("pairing refresh: no pairing time is known and the refresh was refused several times in a row (see the skip line); the alarm stops until the cause clears, the user is told"),
     PR_NOTICE_UNDATED("pairing refresh: no pairing time is known and no refresh can run, so the user is told without a date"),
     PR_MARKER_CLEARED_BOOT("pairing refresh: a listener marker from an earlier boot is cleared (the port setting does not survive a reboot)"),
     BG_NOTICE_POSTED("before the first unlock: notice posted"),

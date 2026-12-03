@@ -116,6 +116,8 @@ internal class ScriptEnv(val clock: MemClock, var now: Long) : RefreshEnv {
     var undatedNotices = 0
     var wifi = true
     var gate = false
+    var blockedIn = false
+    var notOursIn = false
     var currentHash: String? = "net-a"
     var noticeCleared = 0
     val said = mutableListOf<String>()
@@ -123,7 +125,7 @@ internal class ScriptEnv(val clock: MemClock, var now: Long) : RefreshEnv {
     override fun inputs(trigger: Trigger, read: PairingRead?) = PairingRefreshPolicy.Inputs(
         modeActive = true, trigger = trigger, limitMs = limit, keepPaired = keepPaired, stayPairedWritten = false, pairingLost = false, read = read,
         ineffectiveHops = clock.ineffectiveHops(), lastKeyAuthWall = clock.lastKeyAuthWall(), nowWall = now, lastTryWall = clock.lastTryWall(),
-        callBusy = false, gateRefuses = gate, wifiConnected = wifi, networkTrusted = true, blocked = false, wdOnNotOurs = false, wdUnknownNotOurs = false,
+        callBusy = false, gateRefuses = gate, wifiConnected = wifi, networkTrusted = true, blocked = blockedIn, wdOnNotOurs = notOursIn, wdUnknownNotOurs = false,
         failedHops = clock.failedHops(),
         networkKnownUntrusted = currentHash != null && currentHash in clock.untrustedNetworks(),
     )

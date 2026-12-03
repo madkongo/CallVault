@@ -155,13 +155,22 @@ internal object PairingRefreshRunner {
         if (!gate.tryStart()) return
         val steps = PairingHopRealSteps(app, DuringCallsWd.signalToken(), gate)
         try {
-            PairingRefresh.closeOnly(PairingRefreshEnvReal(app, clock, urgent = trigger != CloseTrigger.PASS), steps, clock)
+            PairingRefresh.closeOnly(PairingRefreshEnvReal(app, clock, urgent = trigger.urgent), steps, clock)
         } finally {
             steps.finishGate()
         }
     }
 
-    enum class CloseTrigger { PASS, NETWORK, PROCESS_START, SCREEN_ON }
+    /** [urgent]: the exposure has just changed (a network, a switch, the app opening), so the stood-down spacing is 5 minutes, not an hour. */
+    enum class CloseTrigger(val urgent: Boolean) {
+        PASS(false), NETWORK(true), PROCESS_START(true), SCREEN_ON(true),
+
+        /** USB debugging or Wireless debugging was switched (round 5): adbd may just have come up. */
+        SWITCH_CHANGED(true),
+
+        /** The app was opened (round 5): the keep-alive may be dead and the mode away. */
+        APP_START(true),
+    }
 
     private val processStartHandled = java.util.concurrent.atomic.AtomicBoolean(false)
 

@@ -428,7 +428,11 @@ internal object PairingHop {
             CloseResult.BUSY, CloseResult.FAILED -> {
                 steps.say(SafeLine.of(WdLines.PR_RESUME_WAIT, Arg.code(result)))
                 // A call in the way is the call's, not a failed close: the listener is closed after it.
-                if (!(result == CloseResult.BUSY && steps.vetoed())) countFailedClose(steps, clock)
+                // Round 5 (security N3): the user is told at the first failed close of the marker (one notice per marker), not only at the stand-down.
+                if (!(result == CloseResult.BUSY && steps.vetoed())) {
+                    countFailedClose(steps, clock)
+                    tellStuckOnce(steps, clock)
+                }
             }
         }
     }

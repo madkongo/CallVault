@@ -215,6 +215,8 @@ class MainActivity : AppCompatActivity() {
         com.baba.callvault.system.battery.BatteryAllowList.requestPass(applicationContext)
         // G04-E (#124): "only during calls" asks a refused network again soon after the user is back (the "allow this Wi-Fi" notice lands here). No-op in any other mode.
         com.baba.callvault.integrations.adb.DuringCallsWd.onUserReturned(applicationContext)
+        // A listener a hop left open is closed when the app opens, whatever the mode (the keep-alive may be dead; one marker read on IO, nothing when none).
+        com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.APP_START)
         requestOutgoingCallsPermissionOnce()
     }
 
