@@ -306,6 +306,16 @@ class ScopedSettingsScreenTest {
     }
 
     @Test
+    fun `the Wi-Fi both-sides row sits in the phone-calls block and is drawn only in a build that has the Wi-Fi-call switch`() {
+        val body = bodyOf("CallsToRecordBody", source("ScopedSettingsGroupBodies.kt"))
+        val row = body.indexOf("WifiBothSidesRow()")
+        assertTrue("row missing", row >= 0)
+        assertTrue(row > body.indexOf("R.string.settings_subsection_phone_calls") && row < body.indexOf("R.string.settings_subheader_app_calls"))
+        val guard = body.lastIndexOf("CallSwitchEnable.isOn()", row)
+        assertTrue("an inert row must not be drawn in a build without the switch", guard >= 0 && row - guard < 200)
+    }
+
+    @Test
     fun `only the new screen calls the app-call automatic switch by its longer name`() {
         assertTrue(source("ScopedSettingsGroupBodies.kt").contains("VoipAutoStartRow(label = stringResource(R.string.settings_voip_auto_start_record_label))"))
         // The wizard uses the default label.

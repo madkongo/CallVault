@@ -126,6 +126,9 @@ class AudioRecordingEngine {
         /** The release's ping of the recorder is bounded at this; no answer means the recorder is not alive for this call. */
         private const val RELEASE_PING_CAP_MS = 1_500L
 
+        /** The bound of the end-of-call read of the recorder's composite records (the same kind of read as the takeover trace). */
+        private const val COMPOSITE_TRACE_READ_MS = 1_500L
+
         /** How long a just-dispatched app-call capture is watched for a failed open. */
         private const val VOIP_START_CONFIRM_MS = 1_000L
         private const val VOIP_START_POLL_MS = 100L
@@ -591,6 +594,38 @@ class AudioRecordingEngine {
     @Volatile private var handoffRoute: com.baba.callvault.services.recording.handoff.RouteClass? = null
 
     /**
+     * The token of this call's open handoff takeover (G02-D3 r3): the one the recorder checks on `switchCallSource`, so a switch is only ever asked of the
+     * call that is recording. 0 = none: no carrier VOICE_CALL handoff is open on this engine (another source, a daemon or local capture, not started yet,
+     * or already released). It is set when the handoff begins and cleared when it is released, so a later call's route can never carry this one's token.
+     */
+    @Volatile var handoffCallToken: Long = 0L
+        private set
+
+    /**
+     * The token of THIS call in DIRECT mode (G02-D3 r4): a daemon-direct carrier call has no handoff and so no handoff token, but its composite lives in the recorder, which
+     * binds the first non-zero token a call presents and refuses any other (REFUSED_STALE_CALL). One per engine, so one per call; never 0.
+     */
+    private val directCallToken: Long = com.baba.callvault.services.recording.handoff.TakeoverToken.next(android.os.SystemClock.elapsedRealtime())
+
+    /**
+     * The token a route ask carries NOW: the open handoff's when there is one, else this call's direct token; 0 once the call is released, so a released call never
+     * presents a token that could be mistaken for a later call's. The recorder answers a token it does not know with REFUSED_STALE_CALL, which the route reads as a refusal.
+     */
+    val routeCallToken: Long get() = if (released) 0L else handoffCallToken.takeIf { it != 0L } ?: directCallToken
+
+    /** True while an open handoff owns this call's capture: a far-side change then goes through K1 (the segment end), not through the composite directly. */
+    val isHandoffCall: Boolean get() = handoffCallToken != 0L && handoffRecordingFlag.get()
+
+    /**
+     * The call's route hears every both-sides gate verdict of a takeover here (G02-D3 r4): `true` for the far-only gate after a change of the far source. Set by the service
+     * when it starts the route, cleared with it. Called on the relay thread: the listener only records and wakes the route, it never does work.
+     */
+    @Volatile var routeGateListener: ((com.baba.callvault.services.recording.handoff.GateVerdict, Boolean) -> Unit)? = null
+
+    /** The receiver session of this call's open handoff, for K1's segment end (-1 when there is none). */
+    val handoffSessionId: Long get() = handoffSession
+
+    /**
      * True when this session records a Wi-Fi call through the app-call capture (loopback mix + mic)
      * instead of VOICE_CALL (#45). The daemon owns it like any daemon-mode recording.
      */
@@ -1009,7 +1044,7 @@ class AudioRecordingEngine {
                 appGetsPaused = appGetsPaused,
             ) &&
             startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled).also { ok ->
-                if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null }
+                if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null; handoffCallToken = 0L }
             }
         ) {
             handoffMode = true
@@ -1458,6 +1493,19 @@ class AudioRecordingEngine {
         // without a journal (its raw would go to the parser repair, raw kept).
         val handoffJournal = takeJournalSink(context)
         handoffJournalForFallback = handoffJournal
+        // #400: a SOURCE end of this capture may be taken over by a new recorder-side capture (carrier VOICE_CALL only: the same
+        // recorder, so the platform's own restore rules apply to it). Null for every other source: today's end, byte for byte.
+        val takeoverHooks = if (audioSourceEnum == ScrcpyAudioSource.VOICE_CALL) {
+            com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.build(
+                context, service, audioSourceEnum.cliKey,
+                resilientAvailable = { com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING.isAvailable(com.baba.callvault.data.AppPreferences(context).getPrivilegedMode(), android.os.Build.VERSION.SDK_INT) },
+                part1Route = { handoffRoute },
+                onGate = { verdict, farOnly -> routeGateListener?.invoke(verdict, farOnly) },
+            ) { line ->
+                CallEndLog.record(context, line)
+            }
+        } else null
+
         HandoffReceiver.begin(
             HandoffReceiver.Target(
                 outputFd = outFd,
@@ -1489,19 +1537,10 @@ class AudioRecordingEngine {
             onSnapshot = { label -> appContext?.let { com.baba.callvault.system.diagnostics.MicOpDiagnostics.snapshotAsync(it, label) } },
             onCaptureEnded = { line -> handoffCaptureEnded(line) },
             callUp = { appContext?.let { CallActivity.deviceCallStillUp(it) } },
-            // #400: a SOURCE end of this capture may be taken over by a new recorder-side capture (carrier VOICE_CALL only: the same
-            // recorder, so the platform's own restore rules apply to it). Null for every other source: today's end, byte for byte.
-            takeover = if (audioSourceEnum == ScrcpyAudioSource.VOICE_CALL) {
-                com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.build(
-                    context, service, audioSourceEnum.cliKey,
-                    resilientAvailable = { com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING.isAvailable(com.baba.callvault.data.AppPreferences(context).getPrivilegedMode(), android.os.Build.VERSION.SDK_INT) },
-                    part1Route = { handoffRoute },
-                ) { line ->
-                    CallEndLog.record(context, line)
-                }
-            } else null,
+            takeover = takeoverHooks,
         )
         handoffVoiceCall = audioSourceEnum == ScrcpyAudioSource.VOICE_CALL
+        handoffCallToken = takeoverHooks?.token ?: 0L
         handoffRoute = if (handoffVoiceCall) com.baba.callvault.services.recording.handoff.EngineTakeoverHooks.routeClassNow(context) else null
         handoffSession = HandoffReceiver.currentSession
         AppLogger.i(TAG, "Handoff: calling daemon startHandoff(${audioSourceEnum.cliKey}, $HANDOFF_SAMPLE_RATE, $preferredChannels)")
@@ -1526,8 +1565,26 @@ class AudioRecordingEngine {
         }
         AppLogger.w(TAG, "Handoff did not establish (delivered=$delivered); releasing + falling back to daemon path")
         HandoffReceiver.abort()
+        handoffCallToken = 0L // not established: the fallback path's call has no handoff token
         runCatching { service.stopHandoff() }
         return false
+    }
+
+    /**
+     * Reads the recorder's composite records for this call (`composite_trace`, bounded, off the main thread: release runs on the finish worker) and keeps them under this capture session.
+     * [withGaps]: in direct mode the composite covers the whole file, so its GAP records are the file's own `callvault.gaps[]` (a handoff call's come from its relay). A dump that is
+     * unreadable or empty changes nothing: the lines it would have made are simply absent, and the summary says UNKNOWN for what it could not read.
+     */
+    private fun readCompositeRecords(service: IRecorderService, withGaps: Boolean) {
+        // A build without the feature asks the recorder for nothing of it: a release call end costs exactly what it did in 2.5.1.
+        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return
+        val dump = (com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.TAKEOVER_TRACE, COMPOSITE_TRACE_READ_MS) {
+            service.diagnosticDump(com.baba.callvault.server.CompositeTrace.DUMP_KEY, null)
+        } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
+        if (dump.isNullOrBlank()) return
+        com.baba.callvault.data.health.CapturedCompositeTrace.publish(captureSessionId, dump)
+        if (withGaps) com.baba.callvault.services.recording.callswitch.CompositeTraceLines.gaps(dump).takeIf { it.isNotEmpty() }
+            ?.let { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, it) }
     }
 
     /**
@@ -1572,8 +1629,13 @@ class AudioRecordingEngine {
             // which is exactly the case this path exists to survive).
             // Before the wait: an end the receiver reports while stop() is waiting is the hang-up, not an early end.
             handoffRecordingFlag.set(false)
+            handoffCallToken = 0L
             val stopResult = runCatching { HandoffReceiver.stop(handoffStopJoinMs) }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
+            // A probe before K1 leaves records (the far players' class). A call that took K1 printed them with its takeover trace already: not read twice.
+            if (handoffVoiceCall && !HandoffReceiver.takeoverWasTried(handoffSession)) {
+                RecorderConnection.service?.let { svc -> runCatching { readCompositeRecords(svc, withGaps = false) } }
+            }
             droppedTailMs = 0L
             takeDroppedTail()
             val finalised = stopResult.getOrDefault(false) && !HandoffReceiver.isLive
@@ -1688,6 +1750,8 @@ class AudioRecordingEngine {
                     runCatching { daemon.speakerTurns().orEmpty() }.getOrDefault("")
                         .takeIf { it.isNotBlank() }
                         ?.let { CapturedSpeakerTurns.publish(captureSessionId, it) }
+                    // The composite's own records of THIS call (direct mode, G02-D3 r4): read now for the same reason, kept for the route's end lines, and its gaps go to the details file.
+                    if (!isAppCallMix) readCompositeRecords(daemon, withGaps = true)
                 }
                 diagnostics
                     ?.let { CaptureLevels.strip(it) }
@@ -1768,7 +1832,7 @@ class AudioRecordingEngine {
         return finishRelease(discard)
     }
 
-    private var released = false
+    @Volatile private var released = false
 
     private fun finishRelease(discard: Boolean): Boolean {
         // The recorder's session is stopped (or never was ours): it no longer belongs to this process.

@@ -88,6 +88,7 @@ enum class LoggedSetting(val key: String, val kind: Kind, val words: ((String) -
     VOIP_RECORDING("voip_recording_enabled", Kind.SWITCH),
     VOIP_AUTO_START("voip_auto_start", Kind.SWITCH),
     VOIP_EXCLUDED_PACKAGES("voip_excluded_packages", Kind.ITEMS),
+    WIFI_BOTH_SIDES("wifi_both_sides", Kind.SWITCH),
     VOIP_USER_CALL_APPS("voip_user_call_apps", Kind.ITEMS),
     UPDATE_CHECK("update_check_enabled", Kind.SWITCH),
 

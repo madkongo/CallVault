@@ -61,7 +61,18 @@ internal class DirectAudioRecorderSession(
     private val finishId: Long = 0L,
     /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
     private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
+    /**
+     * G02-D3 (BabApps #393): builds the composite of a STEREO VOICE_CALL carrier capture (the recorder's own, with the sink host and the live runs it is given); null in a
+     * build with the feature off or for any other source, which leaves this capture byte for byte as it was.
+     */
+    private val compositeFactory: ((rate: Int, liveRun: LiveCaptureZeroRun.Session) -> CallComposite)? = null,
+    private val compositeHolder: CompositeHolder? = null,
 ) : RecordingSession {
+
+    /** Set at start when this capture is composed; the one live-run session of this capture (see [encodeLoop]). */
+    @Volatile private var composite: CallComposite? = null
+    @Volatile private var compositeDriver: CompositeDriver? = null
+    @Volatile private var liveRunSession: LiveCaptureZeroRun.Session? = null
 
     /**
      * How the encoder thread ended (BabApps #432, §2c); null while it is still finishing the file. Written once by the encoder
@@ -150,6 +161,15 @@ internal class DirectAudioRecorderSession(
         val (record, captureChannels) = openAudioRecord(androidSource)
         auditId = CaptureAudit.opened("direct capture (source=$androidSource, ch=$captureChannels)")
         audioRecord = record
+        if (compositeFactory != null && captureChannels == 2 && source == ScrcpyAudioSource.VOICE_CALL) {
+            // One live-run session for this capture, made here so the composite's runs and the meter's share it (a later capture makes it stale, N2-066).
+            val live = LiveCaptureZeroRun.begin()
+            liveRunSession = live
+            val c = compositeFactory.invoke(SAMPLE_RATE, live)
+            composite = c
+            compositeDriver = CompositeDriver(c, SAMPLE_RATE)
+            compositeHolder?.set(c)
+        }
 
         // ...but ENCODE MONO unless the user asked for stereo (#74). Encoding the captured stereo at the
         // user's mono bit rate splits it across the two channels — at the default 24 kbps that leaves
@@ -269,6 +289,7 @@ internal class DirectAudioRecorderSession(
         val listening = runCatching { record.addOnRoutingChangedListener(routeListener, null) }
             .onFailure { AppLogger.d(TAG, "routing listener not registered: ${it.javaClass.simpleName}") }.isSuccess
         var framesRead = 0L
+        var chunksRead = 0L
         var sinceSample = 0
         // Counts failed reads and says the first; it never waits and never ends the loop, so the capture behaves as before.
         val faults = ReadFaultTally()
@@ -281,7 +302,13 @@ internal class DirectAudioRecorderSession(
                 }
                 if (read <= 0) continue
                 framesRead += read / captureBytesPerFrame
-                queue.offer(pcm, read) // counted inside; never blocks
+                val driver = compositeDriver
+                if (driver == null) {
+                    queue.offer(pcm, read) // counted inside; never blocks
+                } else {
+                    if (chunksRead++ % COMPOSITE_STAMP_EVERY == 0L) driver.refreshClock(runCatching { timestampOf(record) }.getOrNull())
+                    offerComposed(queue, driver.push(pcm, read))
+                }
 
                 if (++sinceSample < LEDGER_SAMPLE_CHUNKS) continue
                 sinceSample = 0
@@ -296,6 +323,8 @@ internal class DirectAudioRecorderSession(
                 readFaultLine = line
                 reportFault("direct capture read faults: $line")
             }
+            // The composite's tail leaves before the queue closes (everything held is verified or zeroed), and its sink goes with it.
+            finishComposite(queue)
             // In the finally (BabApps #432, S3 note): a read loop that threw must still tell the encoder that nothing more is coming.
             readerFinished.set(true)
             queue.close()
@@ -323,6 +352,38 @@ internal class DirectAudioRecorderSession(
         }
     }
 
+    /** The composite's output into the queue: PCM in chunk-sized pieces; a lost span as zeros (the timeline stays whole); a far change needs nothing here (the zeros of its gap are already in the PCM). */
+    private fun offerComposed(queue: CaptureChunkQueue, parts: List<DrivenPart>) {
+        for (part in parts) when (part) {
+            is DrivenPart.Pcm -> {
+                var off = 0
+                while (off < part.bytes.size) {
+                    val n = minOf(READ_CHUNK_BYTES, part.bytes.size - off)
+                    queue.offer(if (off == 0 && n == part.bytes.size) part.bytes else part.bytes.copyOfRange(off, off + n), n)
+                    off += n
+                }
+            }
+            is DrivenPart.Gap -> {
+                var left = part.frames * 4
+                while (left > 0) { val n = minOf(left, READ_CHUNK_BYTES.toLong()).toInt(); queue.offer(ByteArray(n), n); left -= n }
+            }
+            is DrivenPart.Swap -> {}
+        }
+    }
+
+    private fun finishComposite(queue: CaptureChunkQueue) {
+        val c = composite ?: return
+        runCatching { c.sinkHostFinalPoll() }
+        runCatching { compositeDriver?.finish()?.let { offerComposed(queue, it) } }
+        if (compositeHolder != null) compositeHolder.clear(c) else c.closeCandidate()
+        composite = null
+    }
+
+    private fun timestampOf(record: AudioRecord): Pair<Long, Long>? {
+        val ts = android.media.AudioTimestamp()
+        return if (record.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS) ts.nanoTime to ts.framePosition else null
+    }
+
     /**
      * Takes PCM from [queue], feeds it to [enc], and muxes the encoded output into [mux] until the reader
      * has finished and the queue is drained. Standard synchronous MediaCodec drive: queue input with a
@@ -348,8 +409,8 @@ internal class DirectAudioRecorderSession(
         // Loudness per channel, from the same buffer and before the same downmix (review N28): whether the call
         // was heard at all. One pass over bytes already in memory.
         // One live-run session per capture: a later capture makes this one's publishes stale (N2-066).
-        val liveRun = LiveCaptureZeroRun.begin()
-        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE, liveRun::publish, liveRun::publishAny)
+        val liveRun = liveRunSession ?: LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE, liveRun::publish, liveRun::publishAny, liveRun::publishChannels)
         var totalFrames = 0L
         if (faults.has(DebugFaults.Fault.ENC_FEED_STALL)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_FEED_STALL)) }
         // PCM-16: 2 bytes per sample per channel, matching what we feed the encoder. Getting this wrong
@@ -461,6 +522,8 @@ internal class DirectAudioRecorderSession(
         runCatching { muxer?.release() }
         CaptureAudit.assertNoneLive("after stopping direct capture") // MediaMuxer.release() does NOT close the fd — outFd stays usable
         audioRecord = null; encoder = null; muxer = null
+        composite?.let { compositeHolder?.clear(it) }
+        composite = null; compositeDriver = null
     }
 
     /** Ledger id for the capture this session holds, so a leak names itself in the report. */
@@ -490,6 +553,7 @@ internal class DirectAudioRecorderSession(
         private const val SAMPLE_RATE = 48_000
 
         private const val READ_CHUNK_BYTES = 4096
+        private const val COMPOSITE_STAMP_EVERY = 25L
 
         private const val MAX_INPUT_SIZE = 16_384
         private const val BUFFER_FACTOR = 4

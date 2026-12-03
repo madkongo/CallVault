@@ -9,7 +9,7 @@ package com.baba.callvault.services.recording.handoff
 
 
 /** Why a capture's end was reached (design §2). */
-enum class EndCause { REBUILD_REFUSED, REBUILD_LATE, REBUILD_THREW, BUDGET, CONVERT_OPEN, RELAY_NOT_DONE, PIPE_BROKEN, STAGE_FULL, ENCODER_DEAD }
+enum class EndCause { REBUILD_REFUSED, REBUILD_LATE, REBUILD_THREW, BUDGET, CONVERT_OPEN, RELAY_NOT_DONE, PIPE_BROKEN, STAGE_FULL, ENCODER_DEAD, SEGMENT_END }
 
 /** SOURCE: the capture itself went away, so a new one may take over. SINK: the reader or the file is the problem; a new capture would feed a broken sink. */
 enum class EndClass { SOURCE, SINK }
@@ -21,7 +21,7 @@ enum class EndClass { SOURCE, SINK }
  */
 object TakeoverClass {
     fun of(cause: EndCause): EndClass = when (cause) {
-        EndCause.REBUILD_REFUSED, EndCause.REBUILD_LATE, EndCause.REBUILD_THREW, EndCause.BUDGET, EndCause.CONVERT_OPEN -> EndClass.SOURCE
+        EndCause.REBUILD_REFUSED, EndCause.REBUILD_LATE, EndCause.REBUILD_THREW, EndCause.BUDGET, EndCause.CONVERT_OPEN, EndCause.SEGMENT_END -> EndClass.SOURCE
         EndCause.RELAY_NOT_DONE, EndCause.PIPE_BROKEN, EndCause.STAGE_FULL, EndCause.ENCODER_DEAD -> EndClass.SINK
     }
 

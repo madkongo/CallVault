@@ -26,7 +26,10 @@ internal sealed class ProofResult {
 }
 
 /** What the takeover opened: a started record, in the shape the HAL gave. */
-internal class OpenedCapture(val record: TakeoverRecord, val channels: Int, val rate: Int)
+internal class OpenedCapture(val record: TakeoverRecord, val channels: Int, val rate: Int, val composite: CallComposite? = null) {
+    /** Closes what a composite capture opened beside the record (the sink); the record itself is released by whoever owns it. Never throws. */
+    fun disposeComposite() { runCatching { composite?.closeCandidate() } }
+}
 
 /** Why an open failed, so the answer says which (the record, if any, was already released by the opener). */
 internal enum class OpenFailure { OPEN_FAILED, START_FAILED }
@@ -124,7 +127,9 @@ internal class CaptureTakeover(
         channels: Int,
         callToken: Long,
     ): TakeoverReply {
-        if (pcmOut == null || ctlOut == null || source == null || sampleRate <= 0 || channels !in 1..2) {
+        // A COMPOSITE source without the user's channel or the carrier set is refused before anything is released: a sink on a guessed side would overwrite the user.
+        val badComposite = CompositeSource.isComposite(source) && CompositeSource.parse(source) == null
+        if (pcmOut == null || ctlOut == null || source == null || sampleRate <= 0 || channels !in 1..2 || badComposite) {
             closeBoth(pcmOut, ctlOut)
             return refuse(TakeoverCode.REFUSED_BAD_ARGS)
         }
@@ -154,6 +159,7 @@ internal class CaptureTakeover(
         var installed = false
         var streaming = false // the feed owns both pipes and the busy flag once it started
         var locked = false
+        var composedOpen: OpenedCapture? = null
         try {
             locked = lock.tryLock(lockWaitMs, TimeUnit.MILLISECONDS)
             if (!locked) {
@@ -190,6 +196,7 @@ internal class CaptureTakeover(
                 return refuse(TakeoverCode.OPEN_TIMEOUT)
             }
             val capture = opened.capture
+            composedOpen = capture
             if (capture == null) {
                 trace.note(TakeoverTrace.Event.OPEN, opened.failure ?: OpenFailure.OPEN_FAILED)
                 return refuse(if (opened.failure == OpenFailure.START_FAILED) TakeoverCode.START_FAILED else TakeoverCode.OPEN_FAILED)
@@ -199,6 +206,7 @@ internal class CaptureTakeover(
             if (!accepted) {
                 // stopHandoff itself grows the generation, so "same generation" can never be seen after a stop. What tells a plain stop
                 // from a NEW call (R5-M1) is whether a handoff is open again: open + another generation = this open came late.
+                capture.disposeComposite()
                 val newCallBegan = state.handoffOpen.get()
                 if (newCallBegan) trace.note(TakeoverTrace.Event.LATE_OPEN_DISPOSED)
                 return refuse(if (newCallBegan) TakeoverCode.REFUSED_LATE_OPEN else TakeoverCode.REFUSED_STOPPED)
@@ -220,6 +228,8 @@ internal class CaptureTakeover(
                 runCatching { feed.stop() }
                 onFeedEnded()
             }
+            // A composite opened beside the record but never handed to the feed: its sink goes with it.
+            if (!streaming) runCatching { composedOpen?.disposeComposite() }
             return refuse(TakeoverCode.ERROR)
         } finally {
             if (locked) lock.unlock()
@@ -252,6 +262,7 @@ internal class CaptureTakeover(
     }
 
     private fun disposeLate(result: OpenResult) {
+        result.capture?.disposeComposite()
         val record = result.capture?.record ?: return
         RecordRelease.run({ record.stop() }, { record.release() })
         trace.note(TakeoverTrace.Event.LATE_OPEN_DISPOSED)

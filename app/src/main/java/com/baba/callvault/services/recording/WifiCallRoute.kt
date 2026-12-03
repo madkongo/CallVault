@@ -130,6 +130,9 @@ object WifiCallRoute {
         return inputs to seen
     }
 
+    /** The voice network class for the #393 start line: IWLAN, UNKNOWN or the rest. */
+    fun voiceNetworkClass(context: Context): String = voiceNetworkName(context).let { if (it == "IWLAN") "IWLAN" else if (it.startsWith("unknown", true) || it.isEmpty()) "UNKNOWN" else "MOBILE" }
+
     /** Log only: IWLAN is the hint that the call runs over Wi-Fi. Never a decision input. */
     @SuppressLint("MissingPermission") // READ_PHONE_STATE is held; a refusal is caught below.
     private fun voiceNetworkName(context: Context): String = runCatching {

@@ -28,8 +28,8 @@ class RecorderApiLevelTest {
     }
 
     @Test
-    fun `this recorder answers 3 (takeOverCapture exists after G04-D2's handoverToInstalled, G02-D2)`() {
-        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 3)
+    fun `this recorder answers 4 (switchCallSource exists after takeOverCapture, G02-D3)`() {
+        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 4)
         assertTrue("a level-3 recorder still has the level-2 method the app asks for", RecorderServiceImpl.RECORDER_API_LEVEL >= HandoverAsk.MIN_LEVEL)
     }
 

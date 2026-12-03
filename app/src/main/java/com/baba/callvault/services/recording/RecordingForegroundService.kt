@@ -343,6 +343,12 @@ class RecordingForegroundService : Service() {
 
     private var routeWatcher: WifiCallRouteWatcher? = null
 
+    /** The route's end for the call in progress: told the recorder's composite records (the `composite_trace` dump, null when unreadable). Run once, after the capture is released. */
+    @Volatile private var routeFinish: ((String?) -> Unit)? = null
+
+    /** #393 (G02-D3): the `cv-route` loop of this carrier call. Exists only when [CallSwitchEnable] is on; then it owns the call's route and [runSwitch] never runs. */
+    @Volatile private var routeLoop: com.baba.callvault.services.recording.callswitch.RouteLoop? = null
+
     /** One-way latch: set when the app-call capture is chosen, cleared only by the next START. */
     @Volatile
     private var switchedToMix = false
@@ -1319,9 +1325,80 @@ class RecordingForegroundService : Service() {
         return decision
     }
 
+    /** The ports of one carrier call's route: real settings, the real recorder connection, the call's token. Split from the loop so a test can drive a switch through it. */
+    internal fun carrierPorts(
+        active: RecordingServiceState.Active,
+        sink: ((SafeLine) -> Unit)? = null,
+        notice: ((Int) -> Unit)? = null,
+        seams: com.baba.callvault.services.recording.callswitch.RouteSeams? = null,
+    ): com.baba.callvault.services.recording.callswitch.CarrierRoutePorts =
+        com.baba.callvault.services.recording.callswitch.CarrierRoutePorts(
+            app = applicationContext,
+            voipSettingOn = { appPreferences.isVoipRecordingEnabled() },
+            engineCanSwitch = { !active.engine.isLocalFallback },
+            // The open handoff's token, else this call's direct token, read live from THIS call's engine: 0 once it is released, so a switch never carries another call's token.
+            callToken = { active.engine.routeCallToken },
+            showNotice = notice ?: { res -> serviceScope.launch { notificationHelper.showErrorNotice(res, NoticeRoute.PHONE) }; Unit },
+            bothSidesOn = { appPreferences.isWifiBothSidesEnabled() },
+            sink = sink ?: { line -> CallEndLog.decision(applicationContext, line) },
+            clock = seams?.clock ?: android.os.SystemClock::elapsedRealtime,
+            // The user's channel from the learned map or the override (blocking prefs read: the route thread only); null = unknown, and then nothing is switched.
+            nearChannel = { resolveNearChannel()?.first },
+            isHandoffCall = { active.engine.isHandoffCall },
+            endSegment = seams?.endSegment ?: { source -> com.baba.callvault.services.recording.handoff.HandoffReceiver.requestSegmentEnd(active.engine.handoffSessionId, source) },
+            pause = seams?.pause ?: { ms -> Thread.sleep(ms) },
+            publishSpans = { spans -> com.baba.callvault.data.health.CapturedSources.publish(active.engine.captureSessionId, spans) },
+        )
+
+    /** One carrier call's route, wired: its ports, its orchestrator, the engine's gate listener and the call's end. [finish] is told the recorder's `composite_trace` dump (null when unreadable). */
+    internal class CarrierRoute(
+        val ports: com.baba.callvault.services.recording.callswitch.CarrierRoutePorts,
+        val orchestrator: com.baba.callvault.services.recording.callswitch.RouteOrchestrator,
+        val finish: (String?) -> Unit,
+    )
+
+    /**
+     * Wires one carrier call's route (G02-D3 r4): every both-sides gate verdict of a takeover reaches the route through the engine's listener, the summary line names the last one, and a
+     * far-only fail after a swap sends the call back to VOICE_CALL's far ([poke] wakes the route to act on it at once).
+     */
+    internal fun carrierRoute(
+        active: RecordingServiceState.Active,
+        sink: ((SafeLine) -> Unit)? = null,
+        notice: ((Int) -> Unit)? = null,
+        seams: com.baba.callvault.services.recording.callswitch.RouteSeams? = null,
+        poke: () -> Unit = { routeLoop?.poke() },
+    ): CarrierRoute {
+        val ports = carrierPorts(active, sink, notice, seams)
+        val orchestrator = com.baba.callvault.services.recording.callswitch.RouteOrchestrator(ports)
+        active.engine.routeGateListener = { verdict, farOnly ->
+            ports.noteGate(verdict)
+            if (farOnly && verdict is com.baba.callvault.services.recording.handoff.GateVerdict.Fail) { orchestrator.noteForwardGateFailed(); poke() }
+        }
+        val finish: (String?) -> Unit = { dump ->
+            val lines = com.baba.callvault.services.recording.callswitch.CompositeTraceLines.parse(dump)
+            val maxOffset = com.baba.callvault.services.recording.callswitch.CompositeTraceLines.maxOffsetMs(dump)
+            orchestrator.finish(lines, maxOffset)
+        }
+        return CarrierRoute(ports, orchestrator, finish)
+    }
+
+    /** Starts `cv-route` for this carrier call when the build's gate is on. Its ports read, ask the recorder and tell; nothing in them stops the recording. */
+    private fun startCarrierRouteLoop() {
+        routeLoop?.stop(); routeLoop = null
+        if (!com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) return
+        val active = currentState as? RecordingServiceState.Active ?: return
+        val route = carrierRoute(active)
+        routeFinish = route.finish
+        routeLoop = com.baba.callvault.services.recording.callswitch.RouteLoop(
+            tick = { route.orchestrator.tick() },
+            onTickFailed = { t -> AppLogger.w(WifiCallRoute.TAG, "route tick failed: ${t.javaClass.simpleName}") },
+        ).also { it.start() }
+    }
+
     private fun startRouteWatch() {
         if (isShuttingDown || currentState !is RecordingServiceState.Active) return
         routeWatcher?.stop()
+        startCarrierRouteLoop()
         routeWatcher = WifiCallRouteWatcher(this) {
             try {
                 onRouteEvent()
@@ -1336,6 +1413,9 @@ class RecordingForegroundService : Service() {
         val active = currentState as? RecordingServiceState.Active ?: return
         noteCallRoute()
         if (stopRequested || isShuttingDown) return
+        // THE RULE (G02-D3 r2): with the enable gate ON the new orchestration owns the call and runSwitch is never started; with it OFF everything below
+        // is 2.5.1's shipped Samsung route, unchanged. The two never run in one build.
+        if (com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn()) { routeLoop?.poke(); return }
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         val decision = routeDecision(
             "change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart
@@ -1490,6 +1570,11 @@ class RecordingForegroundService : Service() {
         // The finished recording keeps showing as it was until the notification goes.
         isShuttingDown = true
         isAppMixSession = false
+        routeLoop?.stop()
+        routeLoop = null
+        // The route's end runs once the capture is RELEASED (the recorder's composite has flushed and its records are complete): in the finish below. With no session to finish it runs here, off the main thread.
+        val routeFinishAtStop = routeFinish
+        routeFinish = null
         routeWatcher?.stop()
         routeWatcher = null
         // No low-space tick for this call from here on; the session line is written on the watch's own thread.
@@ -1498,7 +1583,9 @@ class RecordingForegroundService : Service() {
         // call's marks from this one's start.
         recordingClock.reset()
         val activeSession = (currentState as? RecordingServiceState.Active)?.engine
+        activeSession?.routeGateListener = null
         if (activeSession == null) {
+            routeFinishAtStop?.let { f -> serviceScope.launch(Dispatchers.IO) { f(null) } }
             if (lateFinishesPending.get() > 0) {
                 // A call is still being finished off the main thread (#279): its own end stops the service, never this one.
                 AppLogger.i(TAG, "No active session, but a call is still being saved; the service stays up until it is done")
@@ -1563,6 +1650,8 @@ class RecordingForegroundService : Service() {
         } finally {
             job?.markCaptureStopped() // phase A is over: the recorder is free for the next capture
         }
+        // The route's end lines (the recorder's composite records, the spans, the verdict, the one summary line), now that the recorder has flushed. Before the call's mix is built, so the spans are in it.
+        routeFinishAtStop?.let { f -> runCatching { f(com.baba.callvault.data.health.CapturedCompositeTrace.take(activeSession.captureSessionId)) } }
         val farHeard = activeSession.farPartyHeard
         // What the carrier capture measured (review N28): published by the handoff encoder, or read from the
         // direct capture's diagnostics by release(). Null on the app-call capture, which has its own check, and
@@ -1585,7 +1674,7 @@ class RecordingForegroundService : Service() {
         val connected = connectionAtStart is Connection.Yes
         // The one per-call snapshot, built at release time, before anything late runs: a call that starts during "Saving..." resets
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
-        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, speakerTurns = CapturedSpeakerTurns.take(activeSession.captureSessionId), gaps = com.baba.callvault.data.health.CapturedGaps.take(activeSession.captureSessionId), captureSessionId = activeSession.captureSessionId, route = routeAtStop,
+        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, speakerTurns = CapturedSpeakerTurns.take(activeSession.captureSessionId), gaps = com.baba.callvault.data.health.CapturedGaps.take(activeSession.captureSessionId), sources = com.baba.callvault.data.health.CapturedSources.take(activeSession.captureSessionId), captureSessionId = activeSession.captureSessionId, route = routeAtStop,
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
@@ -1937,7 +2026,10 @@ class RecordingForegroundService : Service() {
      * Everything it reports is read back out of the final file name rather than carried down from
      * the call, so the two capture paths derive it identically and neither can drift from the other.
      */
-    private suspend fun writeMetadataSidecar(name: String, lastModified: Long, packageName: String, appCallMix: Boolean, gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList()) {
+    private suspend fun writeMetadataSidecar(
+        name: String, lastModified: Long, packageName: String, appCallMix: Boolean, gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
+        sources: List<com.baba.callvault.services.recording.callswitch.SourceSpan> = emptyList(),
+    ) {
         // The local call-family mark (#320, #45), kept whether or not the details file is on: display, share and save read
         // it instead of listing the folder.
         com.baba.callvault.data.transcripts.CallFamilyMarks.record(applicationContext, name, appCallMix)
@@ -1964,6 +2056,7 @@ class RecordingForegroundService : Service() {
             // Marked where the near channel is decided, so a reader knows the channel layout's family (#320).
             appCallMix = appCallMix,
             gaps = gaps,
+            sources = sources,
         )
     }
 
@@ -2092,7 +2185,7 @@ class RecordingForegroundService : Service() {
                 // name, after any call-log rename: a sidecar written against the pre-rename name would
                 // sit beside nothing and be invisible to every tool that looks for it. After the turns
                 // above, so the `callvault` block can carry them.
-                writeMetadataSidecar(name, lastModified, "com.android.phone", mix.appCallMix, mix.gapsNow())
+                writeMetadataSidecar(name, lastModified, "com.android.phone", mix.appCallMix, mix.gapsNow(), mix.sources)
                 // While a keep-or-delete answer is pending, neither hand-off runs: AfterCallDecision.keep
                 // runs both (and the Drive route below) once the user says keep.
                 if (!isHeld) {
@@ -2586,6 +2679,8 @@ internal data class MixResult(
     val speakerTurns: String = "",
     /** The takeover gaps this call's file holds, taken at the stop (r2 H3); a late encoder's are taken by [gapsNow]. */
     val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
+    /** The source spans of a call whose far source changed (G02-D3, `callvault.sources[]`); empty for a call that never switched. */
+    val sources: List<com.baba.callvault.services.recording.callswitch.SourceSpan> = emptyList(),
     /** The capture session the turns of a late finish are published under. */
     val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
 ) {

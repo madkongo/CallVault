@@ -74,6 +74,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- G02-D3 (#393, F4): the packages that serve the phone's own IMS (Wi-Fi calling). Without this entry Android 11+ hides them, the carrier
+             uid set misses an IMS package that runs under an app uid, and its far player would be read as another app's. Grants no access to their data. -->
+        <intent>
+            <action android:name="android.telephony.ims.ImsService" />
+        </intent>
         <!-- G03-C: apps that declare a Telecom ConnectionService (WhatsApp, Telegram, Meet) are calling apps even with no launcher
              entry; the per-app list and the normal-mode judge find them by this, never by brand. Grants no access to their data. -->
         <intent>

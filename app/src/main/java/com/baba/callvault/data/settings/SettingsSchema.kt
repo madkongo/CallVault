@@ -81,7 +81,7 @@ object SettingsSchema {
         "vibration_enabled", "retention_linked", "write_metadata_file", "write_transcript_sidecar", "hide_recordings",
         "keep_originals_after_merge", "backup_other_audio", "drive_wifi_only", "transcription_requires_charging",
         "transcription_confirm_before_run", "transcription_ask_language", "summary_confirm_requirements",
-        "voip_recording_enabled", "voip_auto_start", "update_check_enabled",
+        "voip_recording_enabled", "voip_auto_start", "wifi_both_sides", "update_check_enabled",
     )
 
     private val ENUM_KEYS: Map<String, Set<String>> = mapOf(

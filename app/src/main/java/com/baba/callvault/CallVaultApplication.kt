@@ -505,7 +505,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     com.baba.callvault.services.recording.VoipStartRecovery.recorderConnected()
     // The recorder may put CallVault on the battery allow-list when the user did not turn it off (BabApps #421). Queued: this runs on a binder thread.
     com.baba.callvault.system.battery.BatteryAllowList.requestPass(applicationContext, throttled = false)
-    if (AppPreferences(applicationContext).isVoipRecordingEnabled()) {
+    // D3-1: re-armed on every fresh binder when app calls are on, or when carrier recording wants the loopback policy for Wi-Fi calls (never at call time).
+    if (com.baba.callvault.services.recording.LoopbackArmPolicy.read(applicationContext).wanted) {
         Thread {
             runCatching { VoipCaptureController.sync(applicationContext) }
                 .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }

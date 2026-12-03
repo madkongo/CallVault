@@ -30,13 +30,21 @@ internal object VcPlayerIds {
 
     private const val USAGE_VOICE_COMMUNICATION = 2
 
-    /** [activeOnly]: only tracks that are playing (the live list); the arm snapshot takes every registered one. */
-    fun read(activeOnly: Boolean): Set<Int>? = runCatching {
+    /**
+     * The audio service's live playback configurations (hidden API, reflection), or null when anything about the lookup fails. Shared by [read] and
+     * [VcPlayerUids] so the audio service is reached in ONE place.
+     */
+    internal fun activeConfigurations(): List<*>? = runCatching {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "audio")
             ?: return null
         val service = Class.forName("android.media.IAudioService\$Stub")
             .getMethod("asInterface", Class.forName("android.os.IBinder")).invoke(null, binder) ?: return null
-        val list = service.javaClass.getMethod("getActivePlaybackConfigurations").invoke(service) as? List<*> ?: return null
+        service.javaClass.getMethod("getActivePlaybackConfigurations").invoke(service) as? List<*>
+    }.getOrNull()
+
+    /** [activeOnly]: only tracks that are playing (the live list); the arm snapshot takes every registered one. */
+    fun read(activeOnly: Boolean): Set<Int>? = runCatching {
+        val list = activeConfigurations() ?: return null
         pick(list.filterNotNull().map { c ->
             val attrs = c.javaClass.getMethod("getAudioAttributes").invoke(c)
             val usage = attrs?.javaClass?.getMethod("getUsage")?.invoke(attrs) as? Int

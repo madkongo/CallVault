@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
+    <string name="wifi_call_not_recorded">這通 Wi-Fi 通話無法錄音：雙方的聲音都沒有進來。若有擷取到內容，只會儲存已擷取的部分。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">以雙方聲音錄製 Wi-Fi 通話</string>
+    <string name="settings_wifi_both_sides_description">讓 CallVault 能取得 Wi-Fi 通話的對方聲音。不會錄下您所錄製通話以外的任何內容。關閉後，若 Wi-Fi 通話缺少對方聲音，只會儲存您這一方。</string>
+    <string name="wifi_call_one_sided_setting_off">這通 Wi-Fi 通話只儲存了您這一方：對方的聲音沒有傳入，而且「設定」中的「以雙方聲音錄製 Wi-Fi 通話」已關閉。</string>
+</resources>

@@ -238,4 +238,23 @@ class BcrMetadataTest {
         val callvault = JSONObject(BcrMetadata.build(input())).getJSONObject("callvault")
         assertTrue(!callvault.has("gaps"))
     }
+
+    // ---- G02-D3 (#393): callvault.sources[] ----
+
+    @Test
+    fun `a call that changed source lists each span under callvault sources`() {
+        val spans = listOf(
+            com.baba.callvault.services.recording.callswitch.SourceSpan(0, 60_000, com.baba.callvault.services.recording.callswitch.SideSource.VC_CH0, com.baba.callvault.services.recording.callswitch.SideSource.VC_CH1, com.baba.callvault.services.recording.callswitch.NearBasis.MAP),
+            com.baba.callvault.services.recording.callswitch.SourceSpan(60_000, 90_000, com.baba.callvault.services.recording.callswitch.SideSource.VC_CH0, com.baba.callvault.services.recording.callswitch.SideSource.SINK, com.baba.callvault.services.recording.callswitch.NearBasis.MAP),
+        )
+        val arr = JSONObject(BcrMetadata.build(input().copy(sources = spans))).getJSONObject("callvault").getJSONArray("sources")
+        assertEquals(2, arr.length())
+        assertEquals("SINK", arr.getJSONObject(1).getString("far"))
+        assertEquals(60_000L, arr.getJSONObject(1).getLong("from_ms"))
+    }
+
+    @Test
+    fun `a call that never changed source has no sources key at all`() {
+        assertTrue(!JSONObject(BcrMetadata.build(input())).getJSONObject("callvault").has("sources"))
+    }
 }

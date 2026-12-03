@@ -51,4 +51,9 @@ class TakeoverHooks(
     val recorderTrace: () -> String?,
     /** An always-on line (the call-end log). */
     val line: (SafeLine) -> Unit,
+    /**
+     * A both-sides gate verdict, told to the call's route (G02-D3 r4): the second argument is true for the FAR-ONLY gate that follows a change of the far source (a Fail there is the route's
+     * to act on: back to VOICE_CALL's far, forward barred), false for the segment's first check. Never throws into the relay thread; the default hears nothing.
+     */
+    val onGate: (GateVerdict, Boolean) -> Unit = { _, _ -> },
 )

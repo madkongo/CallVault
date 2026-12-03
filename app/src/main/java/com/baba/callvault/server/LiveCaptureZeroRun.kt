@@ -34,7 +34,14 @@ object LiveCaptureZeroRun {
 
     private const val FRESH_MS = 3_000L
 
-    private data class Stamp(val sessionId: Long, val zeroMs: Long, val anyMs: Long, val atElapsedMs: Long)
+    private val NO_RUNS = longArrayOf(NONE, NONE, NONE, NONE)
+    private val NO_CHANNELS = longArrayOf(NONE, NONE)
+
+    /** [composite]: `[near, farSelected, farVoiceCall, farSink]` from a composite (G02-D3); [channels]: each VOICE_CALL channel's own run (a plain capture). Arrays are never changed after publishing. */
+    private data class Stamp(
+        val sessionId: Long, val zeroMs: Long, val anyMs: Long, val atElapsedMs: Long,
+        val composite: LongArray = NO_RUNS, val channels: LongArray = NO_CHANNELS,
+    )
 
     private val nextId = java.util.concurrent.atomic.AtomicLong(0L)
 
@@ -44,6 +51,12 @@ object LiveCaptureZeroRun {
     class Session internal constructor(private val id: Long) {
         fun publish(zeroMs: Long) = update(id) { it.copy(zeroMs = zeroMs, atElapsedMs = SystemClock.elapsedRealtime()) }
         fun publishAny(anyMs: Long) = update(id) { it.copy(anyMs = anyMs, atElapsedMs = SystemClock.elapsedRealtime()) }
+
+        /** A composite's four runs, `[near, farSelected, farVoiceCall, farSink]` (the array is copied). */
+        fun publishComposite(runs: LongArray) = update(id) { it.copy(composite = runs.copyOf(4), atElapsedMs = SystemClock.elapsedRealtime()) }
+
+        /** A plain capture's two channel runs (-1 for a channel it does not have). */
+        fun publishChannels(ch0Ms: Long, ch1Ms: Long) = update(id) { it.copy(channels = longArrayOf(ch0Ms, ch1Ms), atElapsedMs = SystemClock.elapsedRealtime()) }
     }
 
     /** A capture begins: every earlier session is stale from now on, and nothing is published until this one does. */
@@ -58,6 +71,29 @@ object LiveCaptureZeroRun {
             val current = stamp
             if (current.sessionId == id) stamp = change(current)
         }
+    }
+
+    /**
+     * The six runs the app's trigger reads, `[all, any, near, farSelected, farVoiceCall, farSink]` (G02-D3 §2.1), in ms, [NONE] for one that is unknown. A composite's
+     * own four win; a plain stereo capture gives its two channels, with [nearChannel] saying which is the user's (the far channel is then both the selected and VOICE_CALL's
+     * far, and there is no sink). Older readers use the first two only.
+     */
+    fun readSix(nearChannel: Int): LongArray {
+        val s = stamp
+        val fresh = SystemClock.elapsedRealtime() - s.atElapsedMs <= FRESH_MS
+        val base = longArrayOf(read(), readAny())
+        if (!fresh) return base + longArrayOf(NONE, NONE, NONE, NONE)
+        if (s.composite.any { it >= 0 }) return base + s.composite
+        val nearIdx = if (nearChannel == 1) 1 else 0
+        val near = s.channels[nearIdx]; val far = s.channels[1 - nearIdx]
+        return base + longArrayOf(near.takeIf { it >= 0 } ?: NONE, far.takeIf { it >= 0 } ?: NONE, far.takeIf { it >= 0 } ?: NONE, NONE)
+    }
+
+    /** A composite's own four runs only (the recorder's answer: it never guesses the user's channel for a plain capture), [NONE] each when unknown or stale. */
+    fun readCompositeRuns(): LongArray {
+        val s = stamp
+        val fresh = SystemClock.elapsedRealtime() - s.atElapsedMs <= FRESH_MS
+        return if (fresh) s.composite.copyOf() else longArrayOf(NONE, NONE, NONE, NONE)
     }
 
     fun read(): Long = fresh { it.zeroMs }

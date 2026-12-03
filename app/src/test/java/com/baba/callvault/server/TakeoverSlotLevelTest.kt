@@ -11,6 +11,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,10 +37,10 @@ class TakeoverSlotLevelTest {
         EngineTakeoverHooks.build(ApplicationProvider.getApplicationContext(), service, "voice_call", { true }) {}
 
     @Test
-    fun `takeOverCapture is the slot first+49 and this recorder answers level 3`() {
+    fun `takeOverCapture is the slot first+49 and this recorder answers level 4 (G02-D3 added switchCallSource)`() {
         assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
-        assertEquals(3, RecorderServiceImpl.RECORDER_API_LEVEL)
-        assertEquals("the app asks only a recorder that has the method", RecorderServiceImpl.RECORDER_API_LEVEL, TakeoverThresholds.MIN_RECORDER_LEVEL)
+        assertEquals(4, RecorderServiceImpl.RECORDER_API_LEVEL)
+        assertTrue("the app asks only a recorder that has the method", RecorderServiceImpl.RECORDER_API_LEVEL >= TakeoverThresholds.MIN_RECORDER_LEVEL)
     }
 
     @Test

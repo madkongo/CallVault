@@ -100,6 +100,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 48, IRecorderService.Stub.TRANSACTION_handoverToInstalled)
         // G02-D2 (BabApps #400): the recorder takeover, first+49 with recorder API level 3 (AIDL-SLOTS.md, 2026-12-03: G04-D2 merges first).
         assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
+        // G02-D3 (BabApps #393): the call-source switch, first+50 with recorder API level 4 (AIDL-SLOTS.md, 2026-12-03).
+        assertEquals(first + 50, IRecorderService.Stub.TRANSACTION_switchCallSource)
     }
 
     @Test
