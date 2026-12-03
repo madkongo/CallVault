@@ -9,23 +9,24 @@
 package com.baba.callvault.services.recording.verdict
 
 import com.baba.callvault.data.health.CallOutcome
-import com.baba.callvault.data.health.UnverifiedReason
 
 /**
  * The ONE statement a finished call makes about the gaps a takeover left in its file (G02-D2, BabApps #400, r3 H3). It is made at the end of the call,
  * from the same level record the verdict read, so it covers every gap of the call: the first one, a gap later in the stream, and a call that ended
  * before the both-sides check passed (then "the rest could not be checked"). Pure.
  *
- * It is made only for a call whose verdict is `Unverified(GAP_RESUMED)`. Every failure rule outranks that verdict, so a call that also failed says the
- * failure, not this.
+ * It is made for any `Unverified` verdict of a call whose level record holds gap windows (r4: a gapped file that was also unfinished or unmeasured must
+ * still say so). Every failure rule outranks these verdicts, so a call that also failed says the failure, not this; `Verified` cannot hold a gap.
  */
 object GapStatement {
     /** What to say: the total length of every gap in whole seconds (rounded up, at least 1) and whether the audio after the first gap was never checked. */
     data class Say(val seconds: Int, val unchecked: Boolean)
 
     fun of(outcome: CallOutcome, track: CaptureLevelTrack?, unchecked: Boolean): Say? {
-        if (outcome != CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED) || track == null) return null
-        val gapMs = track.gapWindows(0, track.windows).toLong() * CaptureLevelTrack.WINDOW_MS
+        if (outcome !is CallOutcome.Unverified || track == null) return null
+        val gapWindows = track.gapWindows(0, track.windows)
+        if (gapWindows <= 0) return null
+        val gapMs = gapWindows.toLong() * CaptureLevelTrack.WINDOW_MS
         return Say(secondsOf(gapMs), unchecked)
     }
 

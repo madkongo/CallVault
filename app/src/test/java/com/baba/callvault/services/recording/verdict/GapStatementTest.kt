@@ -40,7 +40,16 @@ class GapStatementTest {
         val t = track { sound(10); repeat(20) { addGap() }; sound(10) }
         assertNull(GapStatement.of(CallOutcome.Verified, t, false))
         assertNull(GapStatement.of(CallOutcome.NotConnected, t, false))
-        assertNull(GapStatement.of(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), t, false))
+        assertNull(GapStatement.of(CallOutcome.Failed(com.baba.callvault.data.health.FailureReason.ONE_SIDED), t, false))
         assertNull(GapStatement.of(gapped, null, false))
+        assertNull("a call with no gap windows has nothing to say", GapStatement.of(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), track { sound(30) }, false))
+    }
+
+    @Test
+    fun `r4 LOW - a gapped file whose verdict is unfinished, unmeasured or otherwise unchecked still gets the gap wording`() {
+        val t = track { sound(10); repeat(20) { addGap() }; sound(10) }
+        for (reason in listOf(UnverifiedReason.FINISH_UNFINALISED, UnverifiedReason.FINISH_UNKNOWN, UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED)) {
+            assertEquals("$reason", GapStatement.Say(2, unchecked = false), GapStatement.of(CallOutcome.Unverified(reason), t, false))
+        }
     }
 }

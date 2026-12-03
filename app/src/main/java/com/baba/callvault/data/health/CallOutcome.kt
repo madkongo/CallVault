@@ -68,10 +68,10 @@ fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?
         is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label, callAt)
         // Finished and of real size but not checked: recorded, not verified, and it clears no failure. Every other unknown leaves the card as it was.
         is CallOutcome.Unverified -> when (outcome.reason) {
-            UnverifiedReason.NOT_MEASURED -> recordRecorded(atMillis, unmeasurable = true)
-            UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED -> recordRecorded(atMillis, unmeasurable = false)
-            // The gap is stated in the app, on the card, whatever the notification did (r3 H3).
-            UnverifiedReason.GAP_RESUMED -> recordRecorded(atMillis, unmeasurable = false, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
+            // A gap is stated in the app, on the card, whatever the notification did (r3 H3), whichever of these verdicts the gapped file got (r4).
+            UnverifiedReason.NOT_MEASURED -> recordRecorded(atMillis, unmeasurable = true, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
+            UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED, UnverifiedReason.GAP_RESUMED ->
+                recordRecorded(atMillis, unmeasurable = false, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
             else -> Unit
         }
         is CallOutcome.NotConnected -> Unit
