@@ -1,0 +1,143 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.content.Context
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.integrations.adb.PairingRefreshPolicy.Trigger
+import com.baba.callvault.services.recording.PairingProbeGate
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WdLines
+
+/** The phone's reads for the refresh rules (BabApps #496, design E2 §1.3); every read answers "unknown" rather than throwing. */
+internal class PairingRefreshEnvReal(private val context: Context, private val clock: PairingClock) : RefreshEnv {
+    private val trustStore = DuringCallsTrustStore(context)
+
+    private fun limitMs(): Long? = KeepPaired.systemLimit(context).read()
+
+    private fun callBusy(): Boolean = runCatching { CallBlockReason.nowInLock(context) != null }.getOrDefault(true)
+
+    private fun wifiConnected(): Boolean = WifiState.of(context) == WifiState.CONNECTED
+
+    private fun trusted(): Boolean = trustStore.trustOf(DuringCallsTrustStore.hashOfCurrent(context)) == DuringCallsWdPolicy.Trust.TRUSTED
+
+    private fun blocked(): Boolean =
+        AutoBlocker.cachedVerdict().blocking || AdbSettingsWriter.appWriteState(context) == AppWriteState.BLOCKED
+
+    private fun ledgerOurs(): Boolean = runCatching { WdLedger.of(context).mayReleaseOwnOn }.getOrDefault(false)
+
+    override fun inputs(trigger: Trigger, read: PairingRead?): PairingRefreshPolicy.Inputs {
+        val memory = KeepPaired.memory(context)
+        val wd = runCatching { WirelessDebuggingReading.state(context) }.getOrDefault(WdState.UNKNOWN)
+        val ours = ledgerOurs()
+        return PairingRefreshPolicy.Inputs(
+            modeActive = DuringCallsWd.isActive(context),
+            trigger = trigger,
+            limitMs = limitMs(),
+            keepPaired = memory.answer(),
+            stayPairedWritten = memory.answer() == KeepPairedAnswer.STAY_PAIRED && memory.originalMs() != null,
+            pairingLost = PairingLoss.isLost(context),
+            read = read,
+            ineffectiveHops = clock.ineffectiveHops(),
+            lastKeyAuthWall = clock.lastKeyAuthWall(),
+            nowWall = nowWall(),
+            lastTryWall = clock.lastTryWall(),
+            callBusy = callBusy(),
+            gateRefuses = trigger == Trigger.ALARM && DuringCallsWd.whileOwnEnableAllowed { AdbShell.pairingGateRefuses(context) },
+            wifiConnected = wifiConnected(),
+            networkTrusted = trusted(),
+            blocked = blocked(),
+            wdOnNotOurs = wd == WdState.ON && !ours,
+            wdUnknownNotOurs = wd == WdState.UNKNOWN && !ours,
+            offlineRecordingOn = AppPreferences(context).isOfflineRecordingEnabled(),
+        )
+    }
+
+    override fun closeInputs(): PairingClosePass.Inputs {
+        val wd = runCatching { WirelessDebuggingReading.state(context) }.getOrDefault(WdState.UNKNOWN)
+        return PairingClosePass.Inputs(
+            modeActive = DuringCallsWd.isActive(context),
+            marker = clock.marker(),
+            bootCount = runCatching { BootCount.now(context) }.getOrDefault(-1),
+            callBusy = callBusy(),
+            wifiConnected = wifiConnected(),
+            networkTrusted = trusted(),
+            adbdUp = AdbShell.adbdState() == AdbdState.RUNNING,
+            gateRefuses = DuringCallsWd.whileOwnEnableAllowed { AdbShell.pairingGateRefuses(context) },
+            blocked = blocked(),
+            wdOnNotOurs = wd == WdState.ON && !ledgerOurs(),
+            lastTryWall = clock.lastTryWall(),
+            nowWall = nowWall(),
+            offlineRecordingOn = AppPreferences(context).isOfflineRecordingEnabled(),
+        )
+    }
+
+    override fun readTruth(): PairingRead = PairingTruthReaders.real(context).read()
+
+    override fun nowWall(): Long = System.currentTimeMillis()
+
+    override fun effectiveLimitMs(): Long = limitMs()?.takeIf { it > 0L } ?: PairingRefreshPolicy.ANDROID_DEFAULT_LIMIT_MS
+
+    override fun rearmAt(wall: Long) {
+        clock.setPlannedAt(wall)
+        PairingAlarm.set(context, wall)
+    }
+
+    override fun cancelAlarm() {
+        clock.setPlannedAt(0L)
+        PairingAlarm.cancel(context)
+    }
+
+    override fun say(key: String, line: SafeLine) = DuringCallsWd.say(context, key, line)
+}
+
+/** The entry the worker calls (BabApps #496): takes the probe gate, builds the phone's steps and env, runs one pass, and always gives the gate back. */
+internal object PairingRefreshRunner {
+
+    suspend fun run(context: Context, trigger: Trigger) {
+        val app = context.applicationContext
+        if (!DuringCallsWd.isActive(app)) return
+        val gate = PairingProbeGate.shared
+        if (!gate.tryStart()) {
+            DuringCallsWd.say(app, "refresh-busy", SafeLine.of(WdLines.PR_SKIP, Arg.code(PairingRefreshPolicy.Verdict.CALL)))
+            return
+        }
+        val steps = PairingHopRealSteps(app, DuringCallsWd.signalToken(), gate)
+        try {
+            val clock = PairingClockStore(app)
+            PairingRefresh.run(trigger, PairingRefreshEnvReal(app, clock), steps, clock)
+        } finally {
+            steps.finishGate()
+        }
+    }
+
+    /** A worker pass or a join: closes a leftover listener, opens nothing. Cheap when there is none (one preference read). */
+    suspend fun closeOnly(context: Context) {
+        val app = context.applicationContext
+        val clock = PairingClockStore(app)
+        if (clock.marker().stage != HopStage.ARM_SENT || !DuringCallsWd.isActive(app)) return
+        val gate = PairingProbeGate.shared
+        if (!gate.tryStart()) return
+        val steps = PairingHopRealSteps(app, DuringCallsWd.signalToken(), gate)
+        try {
+            PairingRefresh.closeOnly(PairingRefreshEnvReal(app, clock), steps, clock)
+        } finally {
+            steps.finishGate()
+        }
+    }
+
+    /** Plans the alarm from what is known without a connection (one policy read, no I/O beyond preferences and settings). */
+    fun plan(context: Context) {
+        val app = context.applicationContext
+        if (!DuringCallsWd.isActive(app)) return
+        val clock = PairingClockStore(app)
+        PairingRefresh.plan(PairingRefreshEnvReal(app, clock), clock)
+    }
+}

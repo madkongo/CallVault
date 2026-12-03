@@ -61,6 +61,48 @@ object DuringCallsWd {
     /** The keep-alive's delayed request (set by it, cleared on its teardown): posts [requestWork] after the given milliseconds. */
     @Volatile var postDelayed: ((Long) -> Unit)? = null
 
+    /** Counts call signals, so a pairing refresh can tell that a ring, a dial or an off-hook came since it began (memory only). */
+    private val signalSeq = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** The alarm's wakelock, waiting for the worker to take the run it was acquired for. */
+    private val alarmWake = AtomicReference<PairingWake?>(null)
+
+    /** The value to remember at the start of a run; [signalSince] tells whether a call signal came after it. */
+    fun signalToken(): Long = signalSeq.get()
+
+    fun signalSince(token: Long): Boolean = signalSeq.get() != token
+
+    /**
+     * Lets the pairing refresh's own Wireless-debugging write through the mode's idle block, as the trust probe's is. Restores what it found on every
+     * exit. The refresh asks it only after its own rules passed (trusted Wi-Fi, no call, the enable gate), and the writer's call veto is untouched.
+     */
+    internal fun <T> whileOwnEnableAllowed(block: () -> T): T {
+        val before = probing.getAndSet(true)
+        try {
+            return block()
+        } finally {
+            probing.set(before)
+        }
+    }
+
+    internal fun ownEnableAllowedNow(): Boolean = probing.get()
+
+    /** Keeps [wake] for the next worker pass; a wakelock already waiting is released (the newer alarm covers the same work). */
+    internal fun stageAlarmWake(wake: PairingWake?) {
+        alarmWake.getAndSet(wake)?.release()
+    }
+
+    /** The alarm fired: the worker runs the alarm refresh on its next pass. False (and the wakelock released) when the mode is not active. */
+    internal fun requestAlarmWork(context: Context, wake: PairingWake?): Boolean {
+        if (!isActive(context)) {
+            wake?.release()
+            return false
+        }
+        stageAlarmWake(wake)
+        requestWork(context)
+        return true
+    }
+
     /** What was last said, so a repeated verdict is one line. */
     private val lastSaid = AtomicReference<String?>(null)
 
@@ -81,6 +123,7 @@ object DuringCallsWd {
 
     /** A ring, a dial or an off-hook: our own switch-on for this call is allowed for [DuringCallsWdPolicy.ARM_WINDOW_MS]. */
     fun onCallSignal(nowElapsed: Long = SystemClock.elapsedRealtime()) {
+        signalSeq.incrementAndGet()
         armWindowUntil = nowElapsed + DuringCallsWdPolicy.ARM_WINDOW_MS
         lastActivityAt = nowElapsed
     }
@@ -223,9 +266,42 @@ object DuringCallsWd {
     internal suspend fun runWork(steps: WorkSteps, afterReturn: Boolean, readBackDelayMs: Long = DuringCallsWdPolicy.PROBE_READBACK_MS) {
         refreshTrust(steps)
         noteUserOn(steps)
+        steps.pairingClosePass()
+        runStagedAlarm(steps)
         probeIfDue(steps, System.currentTimeMillis(), afterReturn, readBackDelayMs)
-        releaseIfIdle(steps, SystemClock.elapsedRealtime())
+        releaseWithPairingRefresh(steps, SystemClock.elapsedRealtime())
         refreshTrust(steps)
+        steps.pairingPlan()
+    }
+
+    /** The alarm's run (BabApps #496 T2), once, with the wakelock it was staged with released on every exit. */
+    private suspend fun runStagedAlarm(steps: WorkSteps) {
+        val wake = alarmWake.getAndSet(null) ?: return
+        try {
+            steps.pairingAlarmRefresh()
+        } finally {
+            wake.release()
+        }
+    }
+
+    /**
+     * The release (T1, BabApps #496): once the hold has cleared the pairing refresh runs FIRST, over the call's own connection and with the switch
+     * still ours; the release follows as before. A held release (a call, a recording, an unreadable state, a user's switch) runs neither.
+     */
+    internal suspend fun releaseWithPairingRefresh(steps: WorkSteps, nowElapsed: Long) {
+        if (releaseHoldNow(steps, nowElapsed) == null) steps.pairingRefreshBeforeRelease()
+        releaseIfIdle(steps, nowElapsed)
+    }
+
+    private fun releaseHoldNow(steps: WorkSteps, nowElapsed: Long): DuringCallsWdPolicy.ReleaseHold? {
+        val ownOn = steps.ledgerMayReleaseOwnOn() && steps.wdNow() == WdState.ON
+        return DuringCallsWdPolicy.releaseHold(
+            modeActive = steps.modeActive(),
+            waiting = ownOn,
+            callUp = steps.callUp(),
+            recorderRecording = steps.recorderRecording(),
+            idleMs = nowElapsed - lastActivityAt,
+        )
     }
 
     private fun refreshTrust(steps: WorkSteps) {
@@ -353,5 +429,7 @@ object DuringCallsWd {
         cachedTrust = null
         unreadableNetwork = false
         onStatusChanged = null
+        signalSeq.set(0L)
+        alarmWake.getAndSet(null)?.release()
     }
 }

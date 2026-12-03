@@ -10,6 +10,7 @@ androidx.appcompat.app.AppLocalesMetadataHolderService	NO_DB	library stub, disab
 .services.call.NewOutgoingCallReceiver	NO_DB	notes the outgoing call only
 .services.recording.KeepAliveBackupReceiver	NO_DB	restarts the keep-alive
 .services.recording.UsbDebuggingActionReceiver	NO_DB	debugging switch action
+.integrations.adb.PairingAlarmReceiver	NO_DB	pairing refresh alarm: hands a wakelock to the worker, no database
 .services.recording.WirelessDebuggingActionReceiver	NO_DB	debugging switch action
 .system.storage.DriveCopyStopReceiver	NO_DB	stops the copier
 .services.recording.aftercall.AfterCallDecisionReceiver	CONTAINED	onReceive runs in a Thread with try/catch(Exception) (AfterCallDecisionReceiver.kt:34-37)

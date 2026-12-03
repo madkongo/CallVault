@@ -12,6 +12,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- BabApps #496: the pairing refresh holds a partial wakelock of at most 60 s while its alarm runs (WorkManager merges the same permission). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Optional: only meaningful when the user has chosen Shizuku mode. Absent Shizuku, this
          permission simply never gets granted and nothing in the app asks for it. -->
@@ -332,6 +334,12 @@
         <!-- G07-A #362: the keep-alive backup alarm (an explicit, non-wakeup AlarmManager broadcast). Not exported. -->
         <receiver
             android:name=".services.recording.KeepAliveBackupReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- BabApps #496: the pairing refresh's wake-up alarm. Internal only; it hands a wakelock to the worker. -->
+        <receiver
+            android:name=".integrations.adb.PairingAlarmReceiver"
             android:enabled="true"
             android:exported="false" />
 
