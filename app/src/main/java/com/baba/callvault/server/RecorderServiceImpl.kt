@@ -909,8 +909,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         private val OUR_LISTENER: String =
             com.baba.callvault.BuildConfig.APPLICATION_ID + "/" + com.baba.callvault.services.recording.VoipRingListenerService::class.java.name
 
-        /** What [recorderApiLevel] answers (G02-E §2c): 1 = startRecording2 / startVoipRecording2 exist. */
-        const val RECORDER_API_LEVEL = 1
+        /** What [recorderApiLevel] answers (G02-E §2c): 1 = startRecording2 / startVoipRecording2 exist; 2 = handoverToInstalled (G04-D2, first+48) exists. */
+        const val RECORDER_API_LEVEL = 2
 
         private const val TAG = "CV:RecorderServer"
 

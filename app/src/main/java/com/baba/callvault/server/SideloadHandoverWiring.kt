@@ -152,16 +152,10 @@ internal object SideloadHandoverWiring {
 
         override fun ask(installedApk: String, nonce: String): SideloadHandoverRunner.Answer {
             val b = handle?.binder ?: return SideloadHandoverRunner.Answer.NoAnswer
-            val reply = SwapStartGate.bounded(SideloadHandoverRunner.ASK_BOUND_MS) {
-                Reply(runCatching { IRecorderService.Stub.asInterface(b).handoverToInstalled(installedApk, nonce) }.getOrElse { "threw" })
-            } ?: return SideloadHandoverRunner.Answer.NoAnswer
-            val text = reply.text
-            return when {
-                text == null -> SideloadHandoverRunner.Answer.Unsupported
-                text == HandoverRefusal.ANSWER_STARTED -> SideloadHandoverRunner.Answer.Started
-                text == "threw" -> SideloadHandoverRunner.Answer.NoAnswer
-                else -> SideloadHandoverRunner.Answer.Refused(HandoverRefusal.codeOf(text))
-            }
+            // The level read and the ask are one bounded worker (1 s): a recorder below level 2 is never sent the transaction (HandoverAsk).
+            return SwapStartGate.bounded(SideloadHandoverRunner.ASK_BOUND_MS) {
+                HandoverAsk.ask(IRecorderService.Stub.asInterface(b), installedApk, nonce)
+            } ?: SideloadHandoverRunner.Answer.NoAnswer
         }
 
         override fun successorArrived(): Boolean {
