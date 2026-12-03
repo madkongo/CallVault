@@ -61,11 +61,11 @@ object EngineTakeoverHooks {
         )
     }
 
-    /** Alive and at API level 2. An unreadable level is OLD (no takeover), never OK. */
+    /** Alive and at API level 3 or more (the one with `takeOverCapture`, slot first+49). An unreadable level is OLD (no takeover), never OK. */
     private fun recorderRead(service: IRecorderService): RecorderRead {
         if (!runCatching { service.asBinder().isBinderAlive }.getOrDefault(false)) return RecorderRead.DOWN
         val level = (BoundedCall.run(BoundedName.RECORDER_LEVEL, LEVEL_READ_MS) { RecorderApiLevel.of(service) {} } as? BoundedResult.Done)?.value ?: 0
-        return if (level >= 2) RecorderRead.OK else RecorderRead.OLD
+        return if (level >= TakeoverThresholds.MIN_RECORDER_LEVEL) RecorderRead.OK else RecorderRead.OLD
     }
 
     /** `takeOverCapture` through a bounded call; null on a timeout, a throw or no answer (UNKNOWN to the caller). */

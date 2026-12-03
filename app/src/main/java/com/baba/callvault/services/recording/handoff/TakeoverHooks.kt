@@ -18,7 +18,7 @@ import com.baba.callvault.utils.safelog.SafeLine
  * Null (the default) means no takeover: today's end, byte for byte.
  */
 class TakeoverHooks(
-    /** The recorder: alive and new enough (`recorderApiLevel() >= 2`), down, or too old. An unreadable level is OLD, never OK. */
+    /** The recorder: alive and new enough (`recorderApiLevel() >= 3`, slot first+49), down, or too old. An unreadable level is OLD, never OK. */
     val recorder: () -> RecorderRead,
     /** Resilient recording is available here: the very capability check the handoff itself passed (`ModeCapability.RESILIENT_RECORDING`), never an SDK test of ours. */
     val resilientAvailable: () -> Boolean,

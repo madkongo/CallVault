@@ -900,6 +900,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         callToken: Long,
     ): String = takeover.takeOver(pcmOut, ctlOut, source, sampleRate, channels, callToken).encode()
 
+    /**
+     * PLACEHOLDER for G04-D2's slot first+48 (AIDL-SLOTS.md): this branch is built before G04-D2 merges, and transaction codes are positional,
+     * so the declaration is here and answers "not supported". On the merge this body is replaced by G04-D2's real one; nothing else changes.
+     */
+    override fun handoverToInstalled(installedApk: String?, nonce: String?): String = "refused:UNSUPPORTED"
+
     override fun stopHandoff() {
         AppLogger.i(TAG, "stopHandoff requested")
         // Never waits (design §3.3): a CAS, the takeover record taken through the slot, then the held record's take-once release.
@@ -981,8 +987,11 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         private val OUR_LISTENER: String =
             com.baba.callvault.BuildConfig.APPLICATION_ID + "/" + com.baba.callvault.services.recording.VoipRingListenerService::class.java.name
 
-        /** What [recorderApiLevel] answers (G02-E §2c): 1 = startRecording2 / startVoipRecording2 exist; 2 = handoverToInstalled (G04-D2, first+48) exists. */
-        const val RECORDER_API_LEVEL = 2
+        /**
+         * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
+         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         */
+        const val RECORDER_API_LEVEL = 3
 
         private const val TAG = "CV:RecorderServer"
 

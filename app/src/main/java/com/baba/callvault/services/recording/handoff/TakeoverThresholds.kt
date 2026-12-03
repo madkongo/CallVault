@@ -42,6 +42,9 @@ object TakeoverThresholds {
     const val SINK_POLL_MS = 50L
     const val SINK_WAIT_MS = 1_000L
 
+    /** The recorder API level that has `takeOverCapture` (slot first+49): the app sends nothing to a lower one. Equal to `RecorderServiceImpl.RECORDER_API_LEVEL`. */
+    const val MIN_RECORDER_LEVEL = 3
+
     /** A first gap above this is not a measurement (`GAP_UNTRUSTED`). */
     const val GAP_MAX_MS = 30_000L
 }
