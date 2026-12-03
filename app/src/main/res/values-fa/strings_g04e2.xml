@@ -11,14 +11,18 @@
     <string name="g04e2_pairing_notice_title">CallVault نمی‌تواند جفت‌سازی را تمدید کند</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_pairing_notice_text">Android حدود %1$s جفت‌سازی را فراموش می‌کند و تا جفت‌سازی دوباره، تماس‌ها ضبط نمی‌شوند. برای انتخاب جفت‌ماندن دائمی ضربه بزنید.</string>
-    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
-    <string name="g04e2_pairing_notice_may_text">Android ممکن است حدود %1$s جفت‌سازی را فراموش کند و تا جفت‌سازی دوباره، تماس‌ها ضبط نمی‌شوند. CallVault نمی‌تواند تأیید کند که تازه‌سازی کار کرده است. برای انتخاب جفت‌ماندن دائمی ضربه بزنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android ممکن است جفت‌سازی را حدود %1$s فراموش کند و تماس‌ها تا جفت‌سازی دوباره ضبط نمی‌شوند. آخرین تمدید CallVault تأیید نشد. برای انتخاب جفت‌ماندن دائمی ضربه بزنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android ممکن است جفت‌سازی را حدود %1$s فراموش کند و تماس‌ها تا جفت‌سازی دوباره ضبط نمی‌شوند. CallVault اکنون نمی‌تواند آن را تمدید کند. برای انتخاب جفت‌ماندن دائمی ضربه بزنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android ممکن است جفت‌سازی CallVault را ظرف یک هفته فراموش کند و تماس‌ها تا جفت‌سازی دوباره ضبط نمی‌شوند. CallVault اکنون نمی‌تواند آن را تمدید کند. برای انتخاب جفت‌ماندن دائمی ضربه بزنید.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_offer">Android حدود یک هفته پس از آخرین اتصال کامل، جفت‌سازی CallVault را فراموش می‌کند. «جفت‌ماندن دائمی» همه رایانه‌های جفت‌شده را مورد اعتماد نگه می‌دارد، مانند تنظیم موجود.</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_stay_paired_button">این حالت را انتخاب کن، سپس درباره جفت‌ماندن از من بپرس</string>
     <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
     <string name="g04e2_listener_stuck_title">CallVault یک درگاه اشکال‌زدایی را باز گذاشته است</string>
-    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
-    <string name="g04e2_listener_stuck_text">هنوز نتوانستیم یک اتصال کوتاه را که CallVault باز کرده بود ببندیم و CallVault به تلاش ادامه می‌دهد. برای بستن دستی آن، «اشکال‌زدایی بی‌سیم» را در گزینه‌های برنامه‌نویس خاموش کنید یا گوشی را دوباره راه‌اندازی کنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">یک اتصال کوتاه که CallVault باز کرده هنوز بسته نشده و CallVault به تلاش ادامه می‌دهد. برای بستن قطعی آن، گوشی را راه‌اندازی مجدد کنید. تا وقتی عیب‌یابی USB روشن است، خاموش کردن عیب‌یابی بی‌سیم ممکن است کافی نباشد.</string>
 </resources>
