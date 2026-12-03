@@ -14,6 +14,8 @@ import android.os.Looper
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedName
 import com.baba.callvault.utils.SetupLog
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SetupLines
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
@@ -161,6 +163,39 @@ class ShizukuStopHungServerTest {
         stopOnWorker()
 
         verify(exactly = 1) { Shizuku.unbindUserService(any(), old, true) }
+    }
+
+    @Test
+    fun `a removal owed is paid and said when the server answers and a fresh bind replaces the service`() {
+        every { Shizuku.bindUserService(any(), any()) } returns Unit
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        com.baba.callvault.data.AppPreferences(app).setPrivilegedMode(com.baba.callvault.data.PrivilegedMode.SHIZUKU)
+        ShizukuBackend.attach(app)
+        serverHangsOnPing()
+        stopOnWorker()
+        assertTrue(ShizukuBackend.removalOwed())
+        hung.countDown()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns true
+
+        assertTrue(ShizukuBackend.start().ok)
+
+        assertFalse("a fresh bind settles the debt", ShizukuBackend.removalOwed())
+        verify(exactly = 1) { SetupLog.i(any(), match { l -> l.render() == SafeLine.of(SetupLines.SB_OWED_PAID_BY_BIND).render() }, any()) }
+    }
+
+    @Test
+    fun `a debt dropped because the server is gone for good is said, not silent`() {
+        serverHangsOnPing()
+        stopOnWorker()
+        hung.countDown()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns false
+
+        stopOnWorker()
+
+        assertFalse(ShizukuBackend.removalOwed())
+        verify(exactly = 1) { SetupLog.i(any(), match { l -> l.render() == SafeLine.of(SetupLines.SB_OWED_DROPPED_DEAD).render() }, any()) }
     }
 
     @Test

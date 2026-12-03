@@ -320,7 +320,13 @@ object ShizukuBackend {
         connection = conn
         delivered = null
         boundAtMs = android.os.SystemClock.elapsedRealtime()
-        owed = false // a fresh bind supersedes a removal owed from an earlier stop
+        // A fresh bind supersedes a removal owed from an earlier stop: the server answered the start's ping just now, and the bind
+        // replaces the service. Said, never silent (BabApps #505: the debt used to vanish here without a line). The abandoned old
+        // connections stay in the list; the next answered stop drops them from Shizuku's set.
+        if (owed) {
+            owed = false
+            SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID_BY_BIND))
+        }
         // On the main thread like every other change to Shizuku's connection list (see [onShizukuThread]). Its result
         // is waited for briefly, so a bind that throws still answers false; a main thread busy in one of the callbacks
         // above (which take bindLock, held here) makes the wait time out instead of deadlocking, and the bind runs
@@ -495,6 +501,7 @@ object ShizukuBackend {
                     unbindOnMain(conn ?: NO_OP_CONNECTION, remove = remove || paying, alsoRemoveOld = old)
                 }
                 Ping.DEAD -> {
+                    if (owed) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_DROPPED_DEAD))
                     owed = false
                     abandoned.clear()
                 }
