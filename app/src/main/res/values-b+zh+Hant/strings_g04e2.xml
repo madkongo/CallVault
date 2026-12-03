@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">選擇此模式並關閉 USB 偵錯</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">您可以在「設定 ▸ 連線 ▸ USB 偵錯」中關閉它。</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">關閉「離開 Wi‑Fi 錄音」後，即可在此關閉 USB 偵錯。</string>
+</resources>

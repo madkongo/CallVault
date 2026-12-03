@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">این حالت را انتخاب و اشکال‌زدایی USB را خاموش کنید</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">می‌توانید آن را از تنظیمات ▸ اتصال ▸ اشکال‌زدایی USB خاموش کنید.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">وقتی ضبط بدون Wi‑Fi خاموش شد، می‌توانید اشکال‌زدایی USB را از اینجا خاموش کنید.</string>
+</resources>

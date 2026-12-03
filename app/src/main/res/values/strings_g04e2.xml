@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <string name="g04e2_usb_off_button">Choose this mode and turn off USB debugging</string>
+    <string name="g04e2_usb_off_not_ours">You can turn it off in Settings ▸ Connection ▸ USB debugging.</string>
+    <string name="g04e2_usb_off_wait">You can turn off USB debugging here once off-Wi-Fi recording is off.</string>
+</resources>

@@ -593,6 +593,19 @@ class DaemonKeepAliveService : Service() {
      * window opening right now, so the observation window restarts immediately.
      */
     private fun onUsbDebuggingProvenOff() {
+        // BabApps #497: a proven off ends any claim that the switch was ours to turn off.
+        runCatching { com.baba.callvault.integrations.adb.UsbOnOwnerStore(applicationContext).clear() }
+        // In "only during calls" adbd is meant to be down between calls: the user's off opens no unrecordable window, and nothing is restored,
+        // revived or relaunched for it. During a call (or when the call state cannot be read) the ordinary reaction stays.
+        val reaction = com.baba.callvault.integrations.adb.UsbOffReaction.decide(
+            duringCallsMode = com.baba.callvault.integrations.adb.DuringCallsWd.isActive(applicationContext),
+            callUp = com.baba.callvault.integrations.adb.DuringCallsWd.callUpNow(applicationContext),
+        )
+        if (reaction == com.baba.callvault.integrations.adb.UsbOffReaction.Reaction.LEAVE_ALONE_IN_MODE) {
+            AppLogger.i(TAG, "USB debugging switched off in 'only during calls': left alone between calls")
+            updateNotification(isDaemonAlive())
+            return
+        }
         restartObservationWindow("USB debugging switched off")
         AppLogger.i(TAG, "USB debugging switched off — adbd stops with it; restarting it once the USB change settles")
         updateNotification(isDaemonAlive())

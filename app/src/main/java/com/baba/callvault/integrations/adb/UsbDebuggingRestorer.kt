@@ -60,6 +60,8 @@ object UsbDebuggingRestorer {
             recentRestores = UsbDebuggingEvents.recentRestores(context),
             now = now,
             autoBlocked = autoBlocked,
+            // BabApps #497: in "only during calls" a USB debugging switched off is never switched back on by us.
+            duringCallsMode = DuringCallsWd.isActive(context),
         )
         if (autoBlocked) {
             val verdict: AutoBlockerVerdict = AutoBlocker.cachedVerdict()
@@ -115,6 +117,12 @@ object UsbDebuggingRestorer {
         if (why == AUTOMATIC && blockedNow(context)) return false
         val write = AdbSettingsWriter.write(context, AdbSettingsWriter.USB, "1")
         val wrote = write.written || write.alreadySet // already on: nothing to write
+        // BabApps #497: only our own automatic write makes the switch ours to offer to turn off; the user's tap makes it theirs.
+        when (UsbOwnerMark.afterTurnOn(automatic = why == AUTOMATIC, written = write.written)) {
+            UsbOwnerMark.Action.MARK_OURS -> UsbOnOwnerStore(context).markOurs(BootCount.now(context))
+            UsbOwnerMark.Action.CLEAR -> UsbOnOwnerStore(context).clear()
+            UsbOwnerMark.Action.NONE -> Unit
+        }
         if (!wrote) AppLogger.w(TAG, "Could not write adb_enabled: ${write.outcome} (${write.trail})")
 
         val deadline = System.currentTimeMillis() + CONFIRM_WAIT_MS

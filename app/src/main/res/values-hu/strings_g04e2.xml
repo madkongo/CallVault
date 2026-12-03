@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Ennek a módnak a kiválasztása és az USB-hibakeresés kikapcsolása</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">A Beállítások ▸ Kapcsolat ▸ USB-hibakeresés menüben kapcsolhatja ki.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Az USB-hibakeresést itt kapcsolhatja ki, miután a Wi‑Fi nélküli rögzítés ki van kapcsolva.</string>
+</resources>
