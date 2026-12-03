@@ -187,6 +187,8 @@ enum class WdLines(override val text: String) : LogTemplate {
     PR_CLOSE_PASS("pairing refresh: close pass: {}"),
     PR_RESIDUAL("pairing refresh: the listener stayed open for a call; it is closed now"),
     PR_MARKER_CLEARED_OFFLINE("pairing refresh: off-Wi-Fi recording was turned on, so the open listener is the user's now; the marker is dropped"),
+    PR_RECOVERY_ASKED("pairing refresh: the keep-alive service is asked to recover the recorder"),
+    PR_RECOVERY_STAND_DOWN("pairing refresh: no recorder recovery asked: this mode stands down between calls ({})"),
     PR_MARKER_CLEARED_BOOT("pairing refresh: a listener marker from an earlier boot is cleared (the port setting does not survive a reboot)"),
     BG_NOTICE_POSTED("before the first unlock: notice posted"),
     BG_NOTICE_NOT_POSTED("before the first unlock: the notice was not posted ({})"),

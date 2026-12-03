@@ -83,13 +83,18 @@ internal class PairingHopRealSteps(
 
     override fun relaunchRecorder(): Relaunch {
         val t0 = SystemClock.elapsedRealtime()
-        val back = runCatching { RecorderBackend.ensureRunning(context, RELAUNCH_MS) }.getOrDefault(false)
+        // The relaunch waits for the heavy lock only while no call is up (round 1b): V ends the launcher's wait within one slice.
+        val back = runCatching { com.baba.callvault.server.RelaunchLockStop.withStop({ vetoed() }) { RecorderBackend.ensureRunning(context, RELAUNCH_MS) } }.getOrDefault(false)
         return if (back) Relaunch.Back(SystemClock.elapsedRealtime() - t0) else Relaunch.NotBack(RelaunchFail.TIMEOUT)
     }
 
-    /** The keep-alive's own tick is the recovery (it relaunches a down recorder and shows the recorder-down status); this only makes it look soon. */
+    /** One bounded ask for the keep-alive service's own recovery, only where the mode allows a relaunch ([PairingRecovery]). */
     override fun askRecovery() {
-        DuringCallsWd.postDelayed?.invoke(RECOVERY_LOOK_MS)
+        PairingRecovery.run(
+            verdict = DuringCallsWd.relaunchVerdict(context),
+            startKeepAlive = { com.baba.callvault.services.recording.DaemonKeepAliveService.start(context) },
+            say = { line -> say(line) },
+        )
     }
 
     override fun releaseWirelessDebugging() {
@@ -107,7 +112,6 @@ internal class PairingHopRealSteps(
         private const val ADBD_BACK_MS = 3_000L
         private const val ADBD_POLL_MS = 250L
         private const val RELAUNCH_MS = 10_000L
-        private const val RECOVERY_LOOK_MS = 1_000L
     }
 }
 
