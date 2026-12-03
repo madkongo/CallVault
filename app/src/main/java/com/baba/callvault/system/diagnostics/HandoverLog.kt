@@ -48,7 +48,7 @@ internal object HandoverLog {
     fun phaseLine(s: CallPhase.Signals, r: CallPhase.Reading): SafeLine = SafeLine.of(
         SwitchLines.HO_PHASE, Arg.code(r.phase), Arg.code(r.basis), Arg.flag(s.phonePermissionGranted), Arg.code(s.telephony),
         Arg.code(CallPhase.tri(s.telecomInCall)), Arg.code(CallPhase.tri(s.managedCall)), Arg.code(s.audio), Arg.flag(s.voipRecording),
-        Arg.flag(s.appRinging), Arg.flag(s.appAnsweredFresh), Arg.flag(s.appCallHeld), Arg.flag(s.recordingNoticeHeld),
+        Arg.flag(s.appRinging), Arg.flag(s.appAnsweredFresh), Arg.flag(s.appCallHeld), Arg.flag(s.recordingNoticeHeld), Arg.flag(s.carrierOffhookSeen), Arg.flag(s.voiceCommPlayback),
     )
 
     /** A typed line from the stale calls (a give-up, a refusal because an earlier call hangs): the app-side sink, so the daemon-side wiring calls none. */

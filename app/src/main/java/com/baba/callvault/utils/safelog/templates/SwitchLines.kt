@@ -125,7 +125,7 @@ enum class SwitchLines(override val text: String) : LogTemplate {
     SW_LSR_ENDED_EARLY("{} ended early: {} (read {} chars)"),
     HO_SKIP("sideload hand-over: skipped, {}"),
     HO_SKIP_PHASE("sideload hand-over: skipped, {}; the call phase was read as {} by {}"),
-    HO_PHASE("sideload hand-over: call phase {} by {} (permission={} telephony={} telecom={} managed={} audio={} voipRec={} appRing={} appAnswered={} appHeld={} liveRec={})"),
+    HO_PHASE("sideload hand-over: call phase {} by {} (permission={} telephony={} telecom={} managed={} audio={} voipRec={} appRing={} appAnswered={} appHeld={} liveRec={} offhookSeen={} voiceCommPlayback={})"),
     HO_ASKED("sideload hand-over: asked the stale recorder to start a successor from the installed apk"),
     HO_ANSWER("sideload hand-over: the stale recorder answered {}"),
     HO_REFUSED_CODE("sideload hand-over: the stale recorder refused, {}"),

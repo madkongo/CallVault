@@ -40,8 +40,12 @@ internal object CallPhase {
         val appAnsweredFresh: Boolean,
         /** The in-process detector holds an app call (an answered one, whatever the audio mode says). */
         val appCallHeld: Boolean = false,
-        /** A carrier call is LIVE-recording (the service state is Active, which follows OFFHOOK; a Standby notice posted at the ring does not count); an answer signal only without the phone permission. */
+        /** A carrier call is LIVE-recording (any live recording state, RECORDING or PAUSED, which follows OFFHOOK; a Standby notice posted at the ring does not count); an answer signal only without the phone permission. */
         val recordingNoticeHeld: Boolean = false,
+        /** The call session saw OFFHOOK and no IDLE since: a live carrier call, even when a waiting call rings and the audio mode is not CALL. */
+        val carrierOffhookSeen: Boolean = false,
+        /** Another app plays USAGE_VOICE_COMMUNICATION audio: an app call that does not use the call system (an answer signal). */
+        val voiceCommPlayback: Boolean = false,
     )
 
     /** Why the phase is what it is, for the log (closed list). */
@@ -60,7 +64,7 @@ internal object CallPhase {
         // known missing, the carrier service's held recording notice (no telephony read exists then) are answered calls too.
         val carrierHeldWithoutPermission = !s.phonePermissionGranted && s.recordingNoticeHeld
         if (s.telephony == TelephonyRead.OFFHOOK || s.audio == AudioRead.CALL || s.voipRecording || s.appAnsweredFresh ||
-            s.appCallHeld || carrierHeldWithoutPermission
+            s.appCallHeld || carrierHeldWithoutPermission || s.carrierOffhookSeen || s.voiceCommPlayback
         ) {
             return Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL)
         }

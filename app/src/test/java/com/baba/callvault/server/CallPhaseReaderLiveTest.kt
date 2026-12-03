@@ -32,6 +32,7 @@ class CallPhaseReaderLiveTest {
     @After fun reset() {
         VoipArmState.resetForTest()
         SharedStatusNotice.resetForTest()
+        com.baba.callvault.services.call.CallSessionManager.resetOffhookForTest()
     }
 
     private fun ringCarrierCall() {
@@ -51,6 +52,22 @@ class CallPhaseReaderLiveTest {
         SharedStatusNotice.claim(SharedStatusNotice.Owner.CARRIER, Notification())
         SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.RECORDING)
         assertEquals(CallPhase.Phase.ANSWERED, CallPhaseReader.read(app).phase)
+    }
+
+    @Test fun `a PAUSED carrier recording, without the phone permission, is answered`() {
+        shadowOf(app).denyPermissions(Manifest.permission.READ_PHONE_STATE)
+        SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.PAUSED)
+        assertEquals(CallPhase.Phase.ANSWERED, CallPhaseReader.read(app).phase)
+    }
+
+    @Test fun `call waiting through the real reader reads ANSWERED with the audio mode NORMAL, and a plain ring after IDLE reads RINGING`() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_PHONE_STATE)
+        val sessions = com.baba.callvault.services.call.CallSessionManager.getInstance(app)
+        sessions.handlePhoneState(TelephonyManager.EXTRA_STATE_OFFHOOK, null)
+        ringCarrierCall() // the waiting call: telephony reports RINGING on top of the live call
+        assertEquals(CallPhase.Phase.ANSWERED, CallPhaseReader.read(app).phase)
+        sessions.handlePhoneState(TelephonyManager.EXTRA_STATE_IDLE, null)
+        assertEquals(CallPhase.Phase.RINGING, CallPhaseReader.read(app).phase)
     }
 
     @Test fun `a plain carrier ring with the Standby notice held reads RINGING`() {

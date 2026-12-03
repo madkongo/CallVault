@@ -26,7 +26,7 @@ class CallPhaseLogTest {
         val text = HandoverLog.phaseLine(ring, CallPhase.read(ring)).render()
         assertTrue(text, text.startsWith("sideload hand-over: call phase RINGING by RING_SIGNAL"))
         for (part in listOf("permission=true", "telephony=RINGING", "telecom=YES", "managed=YES", "audio=NORMAL", "voipRec=false",
-            "appRing=false", "appAnswered=false", "appHeld=false", "liveRec=false")) {
+            "appRing=false", "appAnswered=false", "appHeld=false", "liveRec=false", "offhookSeen=false", "voiceCommPlayback=false")) {
             assertTrue("$part in $text", text.contains(part))
         }
     }

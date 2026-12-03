@@ -41,10 +41,21 @@ internal object CallPhaseReader {
             appAnsweredFresh = VoipRingMemory.anyAnsweredFresh(now),
             appCallHeld = VoipArmState.snapshot().phase != VoipArmState.Phase.IDLE,
             // The carrier notice is claimed at the RING too (a Standby notice), so "a claim is held" says nothing about an answer (G04-D2 fix r1).
-            // Only the live recording state (Active, set after the line went OFFHOOK and the recorder started) counts.
+            // Only a live recording state (RECORDING or PAUSED, set after the line went OFFHOOK and the recorder started) counts.
             recordingNoticeHeld = SharedStatusNotice.live != SharedStatusNotice.Live.NONE,
+            carrierOffhookSeen = com.baba.callvault.services.call.CallSessionManager.carrierOffhookSeen,
+            voiceCommPlayback = voiceCommPlayback(context),
         )
     }
+
+    /**
+     * Another app plays voice-communication audio. The framework may anonymise other apps' playback usage for an ordinary app (VoipCallDetector's
+     * note), then this reads false: it is an extra answer signal, never the only one, and a failed read is false (the other reads still decide).
+     */
+    private fun voiceCommPlayback(context: Context): Boolean = runCatching {
+        context.getSystemService(AudioManager::class.java)?.activePlaybackConfigurations
+            ?.any { it.audioAttributes.usage == android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION } == true
+    }.getOrDefault(false)
 
     fun read(context: Context): CallPhase.Reading = CallPhase.read(signals(context))
 

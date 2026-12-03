@@ -159,5 +159,24 @@ class CallPhaseTest {
         assertEquals(Phase.ANSWERED, phase(carrierRing.copy(telephony = TelephonyRead.UNREAD)))
     }
 
+    // ---- G04-D2 fix r1b: call waiting with the audio mode not CALL (Kotlin review MEDIUM) ----
+    @Test fun `call waiting with a NORMAL audio mode reads ANSWERED when the session saw OFFHOOK and no IDLE`() {
+        val waiting = carrierRing.copy(carrierOffhookSeen = true)
+        assertEquals(Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL), CallPhase.read(waiting))
+    }
+
+    @Test fun `call waiting with the audio mode still CALL stays answered`() {
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(audio = AudioRead.CALL)))
+    }
+
+    @Test fun `the same ring with no OFFHOOK seen is still a plain ring`() {
+        assertEquals(Phase.RINGING, phase(carrierRing.copy(carrierOffhookSeen = false)))
+    }
+
+    @Test fun `another app voice-communication playback is answered while a carrier call rings`() {
+        assertEquals(Phase.ANSWERED, phase(carrierRing.copy(voiceCommPlayback = true)))
+        assertEquals(Phase.ANSWERED, phase(noPerm.copy(voiceCommPlayback = true)))
+    }
+
     private fun Reading(phase: Phase, basis: Basis) = CallPhase.Reading(phase, basis)
 }
