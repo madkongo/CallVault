@@ -113,7 +113,7 @@ class BootUnlockGapRunTest {
 
     @Test fun `a hold released at the deadline writes its own typed line`() {
         BootUnlockGap.sayHoldReleased(app)
-        assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(BootUnlockGap.Skip.HOLD_RELEASED))))
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_HOLD_RELEASED)))
     }
 
     @Test fun `an unreadable log claims nothing and marks nothing`() {
@@ -121,7 +121,8 @@ class BootUnlockGapRunTest {
         run()
         assertTrue(posted().isEmpty())
         assertTrue(observed().isEmpty())
-        assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(BootUnlockGap.Skip.CALL_LOG_FAILED))))
+        // r2 MEDIUM-3: the reason now carries its cause (the failure class), so the line is the "failed" template, not the bare "unknown" one.
+        assertTrue(log(), log().contains("could not be counted (CALL_LOG_FAILED: IllegalStateException"))
     }
 
     @Test fun `a clock set before the unlock claims nothing and marks nothing`() {

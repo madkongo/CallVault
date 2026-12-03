@@ -75,15 +75,18 @@ class CallLogWindowReadTest {
 
     @Test fun `no permission is unknown`() {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).denyPermissions(android.Manifest.permission.READ_CALL_LOG)
-        assertEquals(CallLogReader.WindowRead.Unknown(CallLogReader.WindowUnknown.NO_PERMISSION), CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000))
+        assertEquals(CallLogReader.WindowUnknown.NO_PERMISSION, (CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000) as CallLogReader.WindowRead.Unknown).why)
     }
 
     @Test fun `a provider that throws, or answers null, is unknown`() {
         grant()
         register(object : WindowProvider(emptyList()) { override fun answer(projection: Array<out String>?, selectionArgs: Array<out String>?): Cursor? = throw IllegalStateException("provider died") })
-        assertEquals(CallLogReader.WindowRead.Unknown(CallLogReader.WindowUnknown.FAILED), CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000))
+        val threw = CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000) as CallLogReader.WindowRead.Unknown
+        assertEquals(CallLogReader.WindowUnknown.FAILED, threw.why)
+        assertTrue("the failure is kept: ${threw.cause}", threw.cause is IllegalStateException)
         register(object : WindowProvider(emptyList()) { override fun answer(projection: Array<out String>?, selectionArgs: Array<out String>?): Cursor? = null })
-        assertEquals(CallLogReader.WindowRead.Unknown(CallLogReader.WindowUnknown.FAILED), CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000))
+        val nullCursor = CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000) as CallLogReader.WindowRead.Unknown
+        assertEquals(CallLogReader.WindowUnknown.FAILED, nullCursor.why)
     }
 
     /** A provider that never answers: the read gives up at its own deadline and says TIMED_OUT, with the query cancelled (not left running). */
@@ -98,7 +101,30 @@ class CallLogWindowReadTest {
                 throw android.os.OperationCanceledException()
             }
         })
-        assertEquals(CallLogReader.WindowRead.Unknown(CallLogReader.WindowUnknown.TIMED_OUT), CallLogReader.entriesBetween(context, 0, 5_000, 200, timeoutMs = 50))
+        assertEquals(CallLogReader.WindowUnknown.TIMED_OUT, (CallLogReader.entriesBetween(context, 0, 5_000, 200, timeoutMs = 50) as CallLogReader.WindowRead.Unknown).why)
         assertEquals("the hung query was cancelled", 0L, cancelled.count)
+    }
+
+    @Test fun `a refused read is no permission with its failure, and a failure after no timeout is not a timeout`() {
+        grant()
+        register(object : WindowProvider(emptyList()) { override fun answer(projection: Array<out String>?, selectionArgs: Array<out String>?): Cursor? = throw SecurityException("revoked") })
+        val refused = CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000) as CallLogReader.WindowRead.Unknown
+        assertEquals(CallLogReader.WindowUnknown.NO_PERMISSION, refused.why)
+        assertTrue(refused.cause is SecurityException)
+    }
+
+    @Test fun `the number and its presentation are read, and the query keeps to answered calls so other rows do not use the row cap`() {
+        grant()
+        var selection: String? = null
+        register(object : WindowProvider(rows(2_000), mapOf(2_000L to ("+14155550101" to CallLog.Calls.PRESENTATION_ALLOWED))) {
+            override fun query(uri: Uri, projection: Array<out String>?, selection0: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? {
+                selection = selection0
+                return super.query(uri, projection, selection0, selectionArgs, sortOrder)
+            }
+        })
+        val read = CallLogReader.entriesBetween(context, 0, 5_000, 200, 5_000) as CallLogReader.WindowRead.Rows
+        assertEquals("+14155550101", read.entries.single().number)
+        assertEquals(CallLog.Calls.PRESENTATION_ALLOWED, read.entries.single().presentation)
+        assertTrue("selection was: $selection", selection!!.contains("${CallLog.Calls.TYPE} IN (${CallLog.Calls.INCOMING_TYPE}, ${CallLog.Calls.OUTGOING_TYPE})"))
     }
 }

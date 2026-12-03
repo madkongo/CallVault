@@ -80,7 +80,8 @@ object CallLogReader {
     /** What a bounded window read found: the rows (and whether the row cap cut them), or that it could not tell. */
     sealed interface WindowRead {
         data class Rows(val entries: List<CallLogEntry>, val capped: Boolean) : WindowRead
-        data class Unknown(val why: WindowUnknown) : WindowRead
+        /** [cause] is the failure behind [why] when there was one (its class and first frame go to the always-on line); null for a missing permission or a null cursor. */
+        data class Unknown(val why: WindowUnknown, val cause: Throwable? = null) : WindowRead
     }
 
     /**
@@ -115,7 +116,14 @@ object CallLogReader {
             )?.use { cursor -> readRows(cursor, maxRows) }
             read ?: WindowRead.Unknown(WindowUnknown.FAILED)
         } catch (e: Exception) {
-            WindowRead.Unknown(if (timedOut.get()) WindowUnknown.TIMED_OUT else WindowUnknown.FAILED)
+            when {
+                // Our own cancellation at the deadline is the only thing called a timeout; any other failure keeps its class, even one that
+                // arrives after the timer fired (a cancelled query can also fail for another reason).
+                timedOut.get() && e is android.os.OperationCanceledException -> WindowRead.Unknown(WindowUnknown.TIMED_OUT)
+                // The provider refused the read: the permission went between the check above and the query.
+                e is SecurityException -> WindowRead.Unknown(WindowUnknown.NO_PERMISSION, e)
+                else -> WindowRead.Unknown(WindowUnknown.FAILED, e)
+            }
         } finally {
             timer.cancel()
         }

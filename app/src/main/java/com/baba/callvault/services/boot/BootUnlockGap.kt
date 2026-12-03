@@ -51,7 +51,7 @@ object BootUnlockGap {
     /** Answered calls shorter than this are ignored, as in the Home sweep. */
     const val MIN_ANSWERED_SECONDS = 5L
 
-    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, HOLD_RELEASED,
+    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED,
         POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
@@ -77,7 +77,7 @@ object BootUnlockGap {
     /** Off the main thread (a call-log query, contact lookups and preference reads). Never throws; every outcome is one always-on line. */
     suspend fun run(context: Context, nowWallMs: Long = System.currentTimeMillis(), nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
         runCatchingSuspend { runChecked(context, nowWallMs, nowElapsedMs) }
-            .onFailure { say(context.applicationContext, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.FAILED))) }
+            .onFailure { say(context.applicationContext, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
     }
 
     private suspend fun runChecked(context: Context, nowWallMs: Long, nowElapsedMs: Long) {
@@ -103,7 +103,7 @@ object BootUnlockGap {
         val read = CallLogReader.entriesBetween(app, bootWall + EDGE_MARGIN_MS - 1, nowWallMs - EDGE_MARGIN_MS, READ_ROW_CAP, READ_TIMEOUT_MS)
         val rows = when (read) {
             is CallLogReader.WindowRead.Rows -> read
-            is CallLogReader.WindowRead.Unknown -> return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(unknownReason(read.why))))
+            is CallLogReader.WindowRead.Unknown -> return say(app, unknownLine(unknownReason(read.why), read.cause))
         }
         val store = SetupHealthStore(app)
         val candidates = missed(rows.entries, store.read().observedCallEnds, bootWall, nowWallMs, expects)
@@ -117,12 +117,13 @@ object BootUnlockGap {
         // Marked at once, as the live path marks a skipped call: Home's sweep knows no per-number rule and would raise them as gaps.
         if (skipped.isNotEmpty()) {
             say(app, SafeLine.of(WdLines.BG_RULE_SKIPPED, Arg.count(skipped.size)))
-            skipped.map { it.startedAt + it.durationSeconds * 1_000L }.sortedDescending().take(SetupHealthStore.RING_SIZE)
-                .forEach { runCatching { store.observeCall(it) } }
+            markSeen(app, skipped.map { it.startedAt + it.durationSeconds * 1_000L })
         }
         unknown.groupBy({ it.second.why }, { it.first }).forEach { (why, group) ->
             say(app, SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(group.size), Arg.code(why)))
         }
+        // A judgement that threw says what it threw (the first one; the others are the same kind of failure).
+        unknown.firstNotNullOfOrNull { it.second.cause }?.let { say(app, unknownLine(Skip.CALLS_UNKNOWN, it)) }
         // A read cut at its cap that found nothing to tell in what it read cannot say there was nothing.
         if (calls.isEmpty() && unknown.isEmpty() && rows.capped) return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
         if (calls.isEmpty()) {
@@ -136,8 +137,7 @@ object BootUnlockGap {
         val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size, rows.capped) }
             .getOrElse { SilentFailureNotifier.MissedNoticeResult.Failed(it) }
         if (notice is SilentFailureNotifier.MissedNoticeResult.Shown) {
-            calls.sortedByDescending { it.startedAt }.take(SetupHealthStore.RING_SIZE)
-                .forEach { runCatching { store.observeCall(it.startedAt + it.durationSeconds * 1_000L) } }
+            markSeen(app, calls.map { it.startedAt + it.durationSeconds * 1_000L })
         }
         say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
         sayNoticeNotSeen(app, notice)
@@ -152,8 +152,25 @@ object BootUnlockGap {
                 SilentFailureNotifier.NoticeBlock.NOTIFICATIONS_OFF -> Skip.NOTIFICATIONS_OFF
                 SilentFailureNotifier.NoticeBlock.CHANNEL_OFF -> Skip.CHANNEL_OFF
             })))
-            is SilentFailureNotifier.MissedNoticeResult.Failed -> say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.POST_FAILED)))
+            is SilentFailureNotifier.MissedNoticeResult.Failed -> say(app, unknownLine(Skip.POST_FAILED, notice.cause))
         }
+    }
+
+    /** An unknown outcome as one typed line: with the failure class and our first frame when there was a failure behind it, never `e.message`. */
+    private fun unknownLine(why: Skip, cause: Throwable?): SafeLine =
+        if (cause != null) SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(why), Arg.failure(cause)) else SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(why))
+
+    /**
+     * Marks the calls whose ends are [ends] as seen by the recorder (so Home does not raise them), newest first, at most the ring. A mark that
+     * fails does not stop the rest, and says how many failed and why in one line: a call left unmarked may be raised by Home as well (a duplicate).
+     */
+    internal fun markSeen(context: Context, ends: List<Long>, observe: (Long) -> Unit = SetupHealthStore(context.applicationContext)::observeCall) {
+        var failed = 0
+        var firstFailure: Exception? = null
+        ends.sortedDescending().take(SetupHealthStore.RING_SIZE).forEach { end ->
+            try { observe(end) } catch (e: Exception) { failed++; if (firstFailure == null) firstFailure = e }
+        }
+        firstFailure?.let { say(context.applicationContext, SafeLine.of(WdLines.BG_MARKS_FAILED, Arg.count(failed), Arg.count(ends.size), Arg.failure(it))) }
     }
 
     private fun unknownReason(why: CallLogReader.WindowUnknown): Skip = when (why) {
@@ -179,7 +196,7 @@ object BootUnlockGap {
 
     /** The boot broadcast was released at its deadline while the count was still running (a provider that ignores its cancellation): said once, always on. */
     fun sayHoldReleased(context: Context) =
-        say(context.applicationContext, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.HOLD_RELEASED)))
+        say(context.applicationContext, SafeLine.of(WdLines.BG_HOLD_RELEASED))
 
     private fun say(context: Context, line: SafeLine) {
         runCatching { UsbDebuggingEvents.record(context, line) }
