@@ -112,11 +112,33 @@ class RecorderBackendDiagnosisWiringTest {
         assertEquals(timeline(), 1, "launch self-check:".toRegex().findAll(timeline()).count())
     }
 
+    private fun shellSaying(text: String) {
+        val stream = mockk<io.github.muntashirakon.adb.AdbStream>(relaxed = true)
+        every { stream.openInputStream() } returns java.io.ByteArrayInputStream(text.toByteArray())
+        every { AdbShell.openShell(any(), any()) } returns stream
+    }
+
+    private fun selfCheckLines(): Int = "launch self-check:".toRegex().findAll(timeline()).count()
+
+    /** Lines that say the check was tried (no live connection in these tests) and lines that say a call stopped it. */
+    private fun triedLines(): Int = "no live ADB connection".toRegex().findAll(timeline()).count()
+    private fun skippedForCallLines(): Int = "a call is up or starting".toRegex().findAll(timeline()).count()
+
     @Test
-    fun `the self-check runs once per process, not at every failed launch`() {
+    fun `a check that did not run is tried once more, then not again in this process`() {
         launcher(launched = true)
-        asNonCall(); asNonCall()
-        assertEquals(timeline(), 1, "launch self-check:".toRegex().findAll(timeline()).count())
+        repeat(3) { asNonCall() }
+        assertEquals(timeline(), 2, selfCheckLines())
+    }
+
+    @Test
+    fun `a verdict is told once per process, not at every failed launch`() {
+        every { AdbShell.hasLiveConnection(any()) } returns true
+        shellSaying("cv-selfcheck ok api=34\n")
+        launcher(launched = true)
+        repeat(3) { asNonCall() }
+        assertEquals(timeline(), 1, selfCheckLines())
+        assertTrue(timeline(), timeline().contains("classes load"))
     }
 
     @Test

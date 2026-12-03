@@ -74,10 +74,24 @@ class LaunchSelfCheckTest {
     }
 
     @Test
-    fun `it runs once per app process and APK path`() {
-        assertTrue(LaunchSelfCheck.shouldRun("/data/app/a/base.apk"))
-        assertFalse(LaunchSelfCheck.shouldRun("/data/app/a/base.apk"))
-        assertTrue("another path is another APK", LaunchSelfCheck.shouldRun("/data/app/b/base.apk"))
+    fun `a path stays due after a check that did not run, for one more attempt only`() {
+        val a = "/data/app/a/base.apk"
+        assertTrue(LaunchSelfCheck.isDue(a))
+        assertTrue(LaunchSelfCheck.beginAttempt(a))
+        assertTrue("one check that did not run leaves the path free", LaunchSelfCheck.isDue(a))
+        assertTrue(LaunchSelfCheck.beginAttempt(a))
+        assertFalse("a second one that did not run ends it for this process", LaunchSelfCheck.isDue(a))
+        assertFalse(LaunchSelfCheck.beginAttempt(a))
+    }
+
+    @Test
+    fun `a verdict ends the path at once, and another APK path is another path`() {
+        val a = "/data/app/a/base.apk"
+        LaunchSelfCheck.beginAttempt(a)
+        LaunchSelfCheck.noteVerdict(a)
+        assertFalse(LaunchSelfCheck.isDue(a))
+        assertFalse(LaunchSelfCheck.beginAttempt(a))
+        assertTrue(LaunchSelfCheck.isDue("/data/app/b/base.apk"))
     }
 
     @Test

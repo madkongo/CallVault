@@ -283,7 +283,7 @@ class SharedStateResetTest {
         streak.onDeath(1_000L) { com.baba.callvault.services.recording.DeathStreakLine.Facts(null, com.baba.callvault.integrations.adb.UsbDefaultMode.UNKNOWN, com.baba.callvault.services.recording.DeathStreakLine.ScreenFact.STEADY) }
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(com.baba.callvault.server.ShizukuBind.BindTimedOut, 10_000L)
         com.baba.callvault.integrations.adb.AdbShell.lastReleaseDecisionLine = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.KeepAliveLines.DS_NO_DECISION)
-        com.baba.callvault.server.LaunchSelfCheck.shouldRun("/x/base.apk")
+        com.baba.callvault.server.LaunchSelfCheck.noteVerdict("/x/base.apk")
         org.junit.Assert.assertEquals(1, streak.streakDeaths())
         org.junit.Assert.assertEquals(1, com.baba.callvault.services.recording.ShizukuNoBinderStreak.count())
 
@@ -292,6 +292,6 @@ class SharedStateResetTest {
         org.junit.Assert.assertEquals(0, streak.streakDeaths())
         org.junit.Assert.assertEquals(0, com.baba.callvault.services.recording.ShizukuNoBinderStreak.count())
         org.junit.Assert.assertNull(com.baba.callvault.integrations.adb.AdbShell.lastReleaseDecisionLine)
-        org.junit.Assert.assertTrue("the self-check may run again for the same APK", com.baba.callvault.server.LaunchSelfCheck.shouldRun("/x/base.apk"))
+        org.junit.Assert.assertTrue("the self-check may run again for the same APK", com.baba.callvault.server.LaunchSelfCheck.isDue("/x/base.apk"))
     }
 }

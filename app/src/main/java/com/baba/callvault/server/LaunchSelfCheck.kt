@@ -21,13 +21,16 @@ import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RecorderLines
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * W3-G06 §5.3 (b) (G06-D, BabApps #277): a launch that sent no binder says nothing about WHY. This runs the same class through the same
  * `app_process` with `--selfcheck` (RecorderServer's main answers it before any state, looper or delivery) and says what came back.
  *
  * - **When:** after a bring-up that launched and got no binder, never on a call's bring-up, never while the heavy ADB lock is held (the
- *   caller runs it after the launcher returned), and only once per app process per APK path ([shouldRun]).
+ *   caller runs it after the launcher returned), and until it has given a VERDICT, once per app process per APK path ([isDue]). A check that
+ *   did not run to a verdict (no live connection, the shell busy or cut short) uses an attempt, and at most [MAX_ATTEMPTS] are made, so one
+ *   "not run" never uses up the only check, and none repeats without end (G06-D r2 M3, checklist Q1).
  * - **What it reads:** at most [READ_CAP_MS], and at most [SHAPE_BYTES] characters of output reach [shape].
  * - **Result:** OK, CLASS_NOT_FOUND, NO_OUTPUT, TIMED_OUT or UNRECOGNISED_OUTPUT. The last keeps a TOKEN SHAPE (Q27): up to [MAX_WORDS] tokens, each a
  *   closed word ([Token]): a known word (`Error`, `Exception`, `denied`, `not`, `found`, `avc`), the owner of a class name (`java.`, `android.`,
@@ -38,6 +41,9 @@ internal object LaunchSelfCheck {
     const val READ_CAP_MS = 3_000L
     const val SHAPE_BYTES = 4_096
     const val MAX_WORDS = 12
+
+    /** Attempts that did not reach a verdict, per APK path and process: the first one and one more. */
+    const val MAX_ATTEMPTS = 2
     private const val FQCN = "com.baba.callvault.server.RecorderServer"
     private const val OK_MARKER = "cv\u002dselfcheck ok"
 
@@ -98,13 +104,25 @@ internal object LaunchSelfCheck {
         return if (word.any { it.isDigit() }) Token.NUMBER else Token.WORD
     }
 
-    private val checked: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val verdictGiven: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val attempts = ConcurrentHashMap<String, AtomicInteger>()
 
-    /** True once per app process and APK path. The caller has already judged the rest (no binder after a launch, not a call). */
-    fun shouldRun(apk: String): Boolean = checked.add(apk)
+    /** True while this APK path has no verdict yet and has attempts left. The caller has already judged the rest (no binder after a launch, not a call). */
+    fun isDue(apk: String): Boolean = apk !in verdictGiven && (attempts[apk]?.get() ?: 0) < MAX_ATTEMPTS
+
+    /** Takes one attempt for [apk]; false when it already has a verdict or has used them all. */
+    @Synchronized
+    fun beginAttempt(apk: String): Boolean {
+        if (!isDue(apk)) return false
+        attempts.getOrPut(apk) { AtomicInteger(0) }.incrementAndGet()
+        return true
+    }
+
+    /** The check reached a verdict for [apk]: it is not due again in this process. */
+    fun noteVerdict(apk: String) { verdictGiven.add(apk) }
 
     /** Test hook and [com.baba.callvault.testing.SharedStateReset]. */
-    internal fun forgetForTest() = checked.clear()
+    internal fun forgetForTest() { verdictGiven.clear(); attempts.clear() }
 
     /** The line this verdict is told as. */
     fun line(v: Verdict): SafeLine = when {
@@ -115,9 +133,10 @@ internal object LaunchSelfCheck {
 
     /**
      * Runs the check over the embedded shell, bounded, and says the verdict through [tell]. Call it with NO lock held. A connection that is not
-     * live is not opened for this: told as not run. Returns the verdict, or null when it did not run.
+     * live is not opened for this: told as not run. Returns the verdict, or null when it did not run; only a verdict ends the path ([noteVerdict]).
      */
     fun run(context: Context, apk: String, tell: (SafeLine) -> Unit): Verdict? {
+        if (!beginAttempt(apk)) return null
         if (!AdbShell.hasLiveConnection(context)) {
             tell(SafeLine.of(RecorderLines.SC_NOT_RUN, Arg.line(SafeLine.of(RecorderLines.SC_WHY_NO_CONNECTION))))
             return null
@@ -136,6 +155,7 @@ internal object LaunchSelfCheck {
                 return null
             }
         }
+        noteVerdict(apk)
         tell(line(verdict))
         return verdict
     }

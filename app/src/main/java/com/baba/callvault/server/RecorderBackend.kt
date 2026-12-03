@@ -364,7 +364,7 @@ object RecorderBackend {
         }
         if (!launch.launchedThisRun || launch.stoppedByCall || launch.sparedDaemon) return
         val apk = context.applicationInfo.sourceDir
-        if (!LaunchSelfCheck.shouldRun(apk)) return
+        if (!LaunchSelfCheck.isDue(apk)) return
         runCatching { LaunchSelfCheck.run(context, apk) { timeline(context, it) } }
             .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SELF_CHECK_THREW, Arg.failure(it))) }
     }
