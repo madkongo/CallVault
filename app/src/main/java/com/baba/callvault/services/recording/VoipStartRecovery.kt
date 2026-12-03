@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -24,6 +25,9 @@ internal object VoipStartRecovery {
     data class Waiting(val episode: Int, val manual: Boolean)
 
     private val waiting = AtomicReference<Waiting?>(null)
+
+    /** The episode whose start a late recorder was handed (0 = none): the one general "late start" mark (BabApps #500). */
+    private val lateEpisode = AtomicInteger(0)
 
     /** Set by the detector while it runs: start [Waiting.episode] again if it is still live. Called on a binder thread. */
     @Volatile var onRecorderReady: ((Waiting) -> Unit)? = null
@@ -42,17 +46,34 @@ internal object VoipStartRecovery {
         if (recorderUp()) recorderConnected()
     }
 
-    /** The episode ended: nothing waits for it any more. */
+    /** The episode ended: nothing waits for it any more, and it is no longer marked late. */
     fun clear(episode: Int) {
+        lateEpisode.compareAndSet(episode, 0)
         val w = waiting.get() ?: return
         if (w.episode == episode) waiting.compareAndSet(w, null)
     }
 
-    /** A recorder binder arrived: the waiting episode, if any, is handed over exactly once. */
+    /**
+     * A recorder binder arrived: the waiting episode, if any, is handed over exactly once.
+     *
+     * BabApps #500, the ONE gate for every late recorder (a handed-over successor, a relaunch, a reconnect, a pairing hop):
+     * the episode is marked LATE before its start runs. A recorder that connects after the call began armed its VoIP capture
+     * policy after the call's audio track existed, so the far side can be missing. The recorder refuses a start it can PROVE too
+     * late ([com.baba.callvault.server.LateStartCheck], told as "this call started before recording was ready"); a start it cannot
+     * prove either way goes ahead, marked late, and [isLateStart] makes the end verdict require proof of the far side
+     * ([com.baba.callvault.services.recording.verdict.VoipFacts.lateStart]): unproven is a told failure, never a quiet near-only file.
+     */
     fun recorderConnected() {
         val w = waiting.getAndSet(null) ?: return
+        lateEpisode.set(w.episode)
         onRecorderReady?.invoke(w)
     }
+
+    /**
+     * True when [episode]'s start was handed over by [recorderConnected] (a late recorder). Read by the start, which snapshots it
+     * for the call's end. False for null, 0 (no episode) and any other episode.
+     */
+    fun isLateStart(episode: Int?): Boolean = episode != null && episode != 0 && lateEpisode.get() == episode
 
     internal fun peekForTest(): Waiting? = waiting.get()
 }

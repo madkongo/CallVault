@@ -33,8 +33,15 @@ sealed interface Connection {
     data object Unknown : Connection
 }
 
-/** What an app-call capture measured about its two sides. */
-data class VoipFacts(val farHeard: Boolean?)
+/**
+ * What an app-call capture measured about its two sides.
+ *
+ * [lateStart] (BabApps #500): the recording was started by a recorder that connected AFTER the call began
+ * ([com.baba.callvault.services.recording.VoipStartRecovery]). Its far side must then be PROVEN, never assumed: [farMeasured] is
+ * false when the recorder could not answer "was the far party heard" (an unread answer reads as heard for an ordinary start, "never
+ * cry wolf"), and for a late start that is not proof. Both default to today's meaning.
+ */
+data class VoipFacts(val farHeard: Boolean?, val lateStart: Boolean = false, val farMeasured: Boolean = true)
 
 /**
  * One immutable per-call snapshot, taken when the call ends and read by nothing else but [CallVerdict.judge]. All times are

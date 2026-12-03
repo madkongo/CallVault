@@ -56,7 +56,13 @@ data class AppCallEvidence(
  * the finish all come from the call. A capture that sent no record leaves the near side unmeasured, so the call is Unverified, never Verified.
  */
 object AppCallVerdict {
-    fun facts(sizeBytes: Long, daemonDied: Boolean, farHeard: Boolean, e: AppCallEvidence): CallFacts = CallFacts(
+    fun facts(
+        sizeBytes: Long, daemonDied: Boolean, farHeard: Boolean, e: AppCallEvidence,
+        /** BabApps #500: the recorder connected after the call began, so the far side must be proven. */
+        lateStart: Boolean = false,
+        /** The recorder itself answered the far-side question (see [VoipFacts.farMeasured]). */
+        farMeasured: Boolean = true,
+    ): CallFacts = CallFacts(
         path = CapturePath.VOIP,
         finish = e.finish,
         sizeBytes = sizeBytes,
@@ -67,7 +73,7 @@ object AppCallVerdict {
         micBlockedAtMs = e.micBlockedAtMs,
         micAllowedAtMs = e.micAllowedAtMs,
         micReads = e.micReads,
-        voip = VoipFacts(farHeard = farHeard),
+        voip = VoipFacts(farHeard = farHeard, lateStart = lateStart, farMeasured = farMeasured),
         legacyLoudest = e.levels?.loudest ?: -1,
         legacyMillis = e.levels?.millis ?: 0L,
         offsetSource = "app-call",

@@ -157,6 +157,9 @@ object VoipRecordingCoordinator {
     /** The running recording was started from the call-voice audio, not the mode (BabApps item 108). */
     @Volatile private var startedViaNormalMode = false
 
+    /** The running recording was started by a recorder that connected after the call began (BabApps #500): its far side must be proven. */
+    @Volatile private var startedLate = false
+
     /** "Start when they answer" was on for a normal-mode call that therefore could not be held (audit #8). */
     @Volatile private var normalModeAnswerWanted = false
 
@@ -532,6 +535,8 @@ object VoipRecordingCoordinator {
             }
         }
         startedViaNormalMode = viaNormalMode
+        startedLate = VoipStartRecovery.isLateStart(start?.episode)
+        if (startedLate) CallEndLog.record(context, SafeLine.of(VoipLines.CO_LATE_START_NEEDS_FAR_PROOF, Arg.seq(start?.episode ?: 0)))
         normalModeAnswerWanted = viaNormalMode && callPackage != null && prefs.isRecordFromAnswerEnabled()
         pending = saf
         // The rescue must never take this file for an abandoned one while the call goes on (C12): a pause stops
@@ -1457,6 +1462,7 @@ object VoipRecordingCoordinator {
             discardLate = discardLate.also { discardLate = null },
             discardApp = (discardLateApp ?: callPkg).also { discardLateApp = null },
             wasNormalMode = startedViaNormalMode.also { startedViaNormalMode = false },
+            lateStart = startedLate.also { startedLate = false },
             answerWaitedOnNormalMode = normalModeAnswerWanted.also { normalModeAnswerWanted = false },
             answerSeen = answeredByRing.get(), codecMime = codecMime,
             diedAtMs = startWatch?.diedAtMs(), startedAtMs = startWatch?.startedAtMs, callEndedAtMs = callEndedAtMs,
@@ -1531,6 +1537,8 @@ object VoipRecordingCoordinator {
         val startedAtMs: Long?,
         val callEndedAtMs: Long,
         val startHostIsCurrent: Boolean,
+        /** Started by a recorder that connected after the call began (BabApps #500). */
+        val lateStart: Boolean,
         val farHeardRead: Boolean?,
         /** The call's marks, taken at the stop (N2-007). */
         val marks: List<Long>,
@@ -1953,7 +1961,7 @@ object VoipRecordingCoordinator {
                             AppLogger.i(TAG, "VoIP file size unknown for '$name' (SAF reported $size); skipping the setup-health write")
                         } else {
                             runCatching {
-                                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard, appEvidence)
+                                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard, appEvidence, c.lateStart, verdict.farMeasured)
                                 SetupHealthStore(context).record(
                                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
@@ -2071,14 +2079,17 @@ object VoipRecordingCoordinator {
      * What this app call proved, from the one verdict. One always-on line carries the evidence; a failure the verdict names gets its
      * notice (the lost-side and microphone-off wording is the carrier path's).
      */
-    private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean, evidence: AppCallEvidence): CallOutcome {
+    private fun appCallOutcome(
+        context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean, evidence: AppCallEvidence,
+        lateStart: Boolean = false, farMeasured: Boolean = true,
+    ): CallOutcome {
         // The read was started at the stop and has been running in parallel with the publish; this joins it, bounded. Not finished, failed or
         // cancelled is NO reading (never "allowed"); a reading stamped when it returned, and one past 3 s after the stop is dropped and logged.
         val endMs = evidence.levels?.track?.millis ?: 0L
         val taken = evidence.micRead?.await(MIC_JOIN_MS)
         CallEndLog.record(context, SafeLine.of(VoipLines.CO_END_MIC, Arg.line(EndMicRead.describe(taken, evidence.endedAtElapsedMs))))
         val withMic = if (taken == null) evidence else evidence.withMicReading(taken.state, endMs, taken.takenAtElapsedMs - evidence.endedAtElapsedMs)
-        val facts = AppCallVerdict.facts(size, daemonDied, farHeard, withMic)
+        val facts = AppCallVerdict.facts(size, daemonDied, farHeard, withMic, lateStart, farMeasured)
         val outcome = CallVerdict.judge(facts)
         CallEndLog.record(context, SafeLine.of(VoipLines.CO_VERDICT, Arg.recording(name), Arg.line(CallVerdict.evidence(facts, outcome))))
         if (!daemonDied) {

@@ -219,6 +219,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     CO_ADOPT_KEEP("app call start: the recorder is already recording this call for the process the phone killed; keeping that recording"),
     CO_STILL_BUSY("app call start: recorder still busy ({}); the start will be refused and reported"),
     CO_ENDED_WHILE_DECIDED("app call start #{} ({}): the call ended while its start was decided; not starting"),
+    CO_LATE_START_NEEDS_FAR_PROOF("app call #{}: started by a recorder that connected after the call began; its far side must be proven at the end, or the call is told as one-sided (BabApps #500)"),
     CO_NOT_CONNECTED("app call start: the recorder is not connected; whether the call went unrecorded is decided when it ends"),
     CO_BUSY_OWN_OTHER("app call start: the recorder is busy with this app's own other recording; the start will be refused"),
     CO_NOT_LIVE_BEFORE_OPEN("app call start #{} ({}): no longer live just before the capture opened; not starting"),
