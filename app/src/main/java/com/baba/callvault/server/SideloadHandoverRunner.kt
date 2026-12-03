@@ -51,6 +51,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         fun staleChild(): String? = null
         /** Why the provider refused THIS nonce at arrival, once it consumed it (null when it did not refuse). */
         fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = null
+        /** The provider finished its arrival handling of THIS nonce (accepted, refused or threw). */
+        fun arrivalEnded(nonce: String): Boolean = false
         fun writeMark(stage: Stage)
         fun log(event: Event)
     }
@@ -97,8 +99,11 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     private var askedPid = -1
     private var lastChild: HandoverFacts.ChildState? = null
 
-    /** True while a hand-over is ASKED or STARTED: the launcher waits (bounded, stop-aware) instead of cancelling it. */
-    fun inFlight(): Boolean = inFlightFlag
+    /**
+     * True while a hand-over is ASKED or STARTED: the launcher waits (bounded, stop-aware) instead of cancelling it. It turns false AT ONCE after a withdraw
+     * that really cancelled the nonce (r2b R2-M2): the runner may still be inside a bounded step, but nothing is left to wait for.
+     */
+    fun inFlight(): Boolean = inFlightFlag && !(withdrawn && withdrawEffective)
 
     /**
      * Withdraws a hand-over that has not been consumed yet: the launcher calls it once it HOLDS a live ADB shell, right before its kill; a call's
@@ -155,7 +160,13 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
                     if (answer.code == HandoverRefusal.Code.BUSY) finish(Outcome.REFUSED) else counted(tries, Outcome.REFUSED)
                 }
                 // The child may be running: its arrival is awaited like a started one (a slow start is not a counted failure by itself).
-                Answer.Started, Answer.StartUnconfirmed -> waitForSuccessor(token, nonce, tries)
+                Answer.Started, Answer.StartUnconfirmed -> {
+                    // A child may run now: this spawn is counted whatever its outcome and saved before the wait (cap and 60 s gap, r2b R2-M1).
+                    val spawned = tries.spawned(deps.nowElapsed())
+                    deps.saveTries(spawned)
+                    if (spawned.spawns >= SideloadHandoverPolicy.MAX_SPAWNS) deps.log(Event.GaveUp)
+                    waitForSuccessor(token, nonce, spawned)
+                }
             }
         } finally {
             current = null
@@ -166,14 +177,14 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
 
     private fun waitForSuccessor(token: RespawnHandshake.Token, nonce: String, tries: Tries): Outcome {
         deps.writeMark(Stage.STARTED)
-        val arrived = deps.waitUntil(ARRIVE_WAIT_MS, { withdrawn || deps.arrivalRefusal(nonce) != null }) { deps.successorArrived() }
+        val arrived = deps.waitUntil(ARRIVE_WAIT_MS, { withdrawn || deps.arrivalRefusal(nonce) != null || deps.arrivalEnded(nonce) }) { deps.successorArrived() }
         if (arrived) return finish(Outcome.ARRIVED)
         // A withdraw that really cancelled the nonce ends the run; one that came after the arrival consumed it did nothing (L3): the swap is waited for.
         if (withdrawn && withdrawEffective) return finish(withdrawnBy)
         deps.arrivalRefusal(nonce)?.let { return refusedAtArrival(it, tries) }
         // Not arrived: withdraw OUR ask only. If it was already consumed, the provider is mid-swap: wait for it (bounded), never kill.
         if (handshake.cancel(token)) return counted(tries, Outcome.TIMED_OUT)
-        val swapped = deps.waitUntil(SWAP_WAIT_MS, { deps.arrivalRefusal(nonce) != null }) { deps.successorArrived() }
+        val swapped = deps.waitUntil(SWAP_WAIT_MS, { deps.arrivalRefusal(nonce) != null || deps.arrivalEnded(nonce) }) { deps.successorArrived() }
         if (swapped) return finish(Outcome.CONSUMED_THEN_ARRIVED)
         deps.arrivalRefusal(nonce)?.let { return refusedAtArrival(it, tries) }
         return counted(tries, Outcome.CONSUMED_NOT_ARRIVED)

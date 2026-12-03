@@ -23,11 +23,17 @@ internal object SideloadHandoverPolicy {
     const val MAX_COUNTED_TRIES = 3
     const val MIN_GAP_MS = 60_000L
 
+    /** Successor spawns per stale daemon per boot, counted or not: each costs a full app process start (r2b R2-M1). */
+    const val MAX_SPAWNS = 6
+
     /**
      * The persisted try record for one stale daemon lifetime (`@DurablePrefs`): keyed by the stale daemon's pid + start ticks and by the
      * boot, so another daemon or a new boot starts again at zero. [lastFailElapsed] is on `elapsedRealtime`, valid only within [bootCount].
      */
-    data class Tries(val stalePid: Int, val staleStartTicks: Long, val count: Int, val lastFailElapsed: Long, val bootCount: Int) {
+    data class Tries(
+        val stalePid: Int, val staleStartTicks: Long, val count: Int, val lastFailElapsed: Long, val bootCount: Int,
+        val spawns: Int = 0, val lastSpawnElapsed: Long = 0L,
+    ) {
         companion object {
             fun none(stalePid: Int, staleStartTicks: Long, bootCount: Int) = Tries(stalePid, staleStartTicks, 0, 0L, bootCount)
         }
@@ -37,6 +43,9 @@ internal object SideloadHandoverPolicy {
             if (pid == stalePid && ticks == staleStartTicks && boot == bootCount) this else none(pid, ticks, boot)
 
         /** One counted failure at [now] (refused by the daemon, no answer, timeout, OLD_NOT_ENDED). System acts are never counted. */
+        /** A successor was spawned at [now] (the daemon said started, or may have): counted whatever its outcome (r2b R2-M1). */
+        fun spawned(now: Long): Tries = copy(spawns = spawns + 1, lastSpawnElapsed = now)
+
         fun failed(now: Long): Tries = copy(count = count + 1, lastFailElapsed = now)
     }
 
@@ -67,8 +76,10 @@ internal object SideloadHandoverPolicy {
         i.phase == CallPhase.Phase.ANSWERED -> Decision.ANSWERED
         i.inFlight -> Decision.IN_FLIGHT
         i.launcherLive -> Decision.LAUNCHER_LIVE
-        i.tries.count >= MAX_COUNTED_TRIES -> Decision.GAVE_UP
+        i.tries.count >= MAX_COUNTED_TRIES || i.tries.spawns >= MAX_SPAWNS -> Decision.GAVE_UP
         i.tries.count > 0 && i.nowElapsed - i.tries.lastFailElapsed < MIN_GAP_MS -> Decision.BACKING_OFF
+        // At least 60 s between spawns, whatever the last one ended in (a refusal that repeats on every tick must not spawn every tick).
+        i.tries.spawns > 0 && i.nowElapsed - i.tries.lastSpawnElapsed < MIN_GAP_MS -> Decision.BACKING_OFF
         staleBusy() != false -> Decision.STALE_BUSY
         else -> Decision.RUN
     }

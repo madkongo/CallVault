@@ -40,14 +40,18 @@ internal object HandoverStore {
         // A wrong-typed value (a corrupt or hand-edited file) reads as a fresh record: a throw here would fail every pass and kill the hand-over for good.
         val saved = runCatching {
             val p = prefs(context)
-            SideloadHandoverPolicy.Tries(p.getInt("pid", -1), p.getLong("ticks", -1L), p.getInt("count", 0), p.getLong("last", 0L), p.getInt("boot", -1))
+            SideloadHandoverPolicy.Tries(
+                p.getInt("pid", -1), p.getLong("ticks", -1L), p.getInt("count", 0), p.getLong("last", 0L), p.getInt("boot", -1),
+                p.getInt("spawns", 0), p.getLong("spawn_last", 0L),
+            )
         }.getOrNull() ?: return SideloadHandoverPolicy.Tries.none(stalePid, startTicks, boot)
         return saved.forDaemon(stalePid, startTicks, boot)
     }
 
     fun saveTries(context: Context, t: SideloadHandoverPolicy.Tries) {
         prefs(context).edit().putInt("pid", t.stalePid).putLong("ticks", t.staleStartTicks).putInt("count", t.count)
-            .putLong("last", t.lastFailElapsed).putInt("boot", t.bootCount).commit()
+            .putLong("last", t.lastFailElapsed).putInt("boot", t.bootCount)
+            .putInt("spawns", t.spawns).putLong("spawn_last", t.lastSpawnElapsed).commit()
     }
 
     /** [procStart] is the writing process's start (elapsedRealtime): a mark written by THIS process is a live hand-over, not a lost one (r2 L4). */
@@ -128,23 +132,28 @@ internal object SideloadHandoverWiring {
      * swap's write lock, so it does only the arrival flag read (cheap) and posts the rest: the bounded stay read (up to 500 ms) and the phase read
      * run off that thread (r2 Kotlin M2, L6). [offThread] is a seam; the default runs on the process scope.
      */
-    fun onDaemonReady(context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null) {
+    fun onDaemonReady(
+        context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null,
+        phaseOf: (Context) -> CallPhase.Phase = { CallPhaseReader.read(it).phase }, logTo: ((SideloadHandoverRunner.Event) -> Unit)? = null,
+    ) {
         val app = context.applicationContext
         installLog(app)
-        val log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(app, it) }
+        val log: (SideloadHandoverRunner.Event) -> Unit = logTo ?: { HandoverLog.record(app, it) }
         // Taken NOW, on the arming thread: the flag is cleared when the arm ends, so the posted work must not read it later.
         val arrivedByHandover = SideloadHandover.takeArrivedByHandover()
         val arrivedAt = SystemClock.elapsedRealtime()
+        // The late-start line is DECIDED here, on the arming thread, at the arrival (r2b Kotlin N1: a call that starts after the arrival must not be
+        // told as a late start). The phase read is in-process; only the writing of the line is posted.
+        var lateLine: SideloadHandoverRunner.Event? = null
+        reportLateStart(
+            arrivedByHandover, { phaseOf(app) }, { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(arrivedAt) },
+        ) { lateLine = it }
         val work = {
             reportStayed({ key ->
                 StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
             }, log)
-            reportLateStart(
-                arrivedByHandover,
-                { CallPhaseReader.read(app).phase },
-                { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(arrivedAt) },
-                log,
-            )
+            lateLine?.let(log)
+            Unit
         }
         (offThread ?: ::postToProcessScope)(work)
     }
@@ -286,6 +295,7 @@ internal object SideloadHandoverWiring {
 
         override fun nowElapsed() = SystemClock.elapsedRealtime()
         override fun arrivalRefusal(nonce: String): SuccessorArrival.RefuseWhy? = SideloadHandover.arrivalRefusalFor(nonce)
+        override fun arrivalEnded(nonce: String): Boolean = SideloadHandover.arrivalEndedFor(nonce)
         override fun staleChild(): String? {
             val b = handle?.binder ?: return null
             return StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS) {

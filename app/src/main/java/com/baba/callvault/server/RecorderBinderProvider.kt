@@ -222,7 +222,8 @@ class RecorderBinderProvider : ContentProvider() {
         val arrivalNonce = extras.getString(EXTRA_RESPAWN_NONCE)
         val isHandover = RespawnHandshake.shared.peekKind(arrivalNonce) == RespawnHandshake.Kind.HANDOVER
         val handoverOk = !isHandover || StaleHandleProof.handoverArrivalOk(judged.equalSecret, judged.recordMatches, hostApk, installedApk)
-        val verdict = SuccessorArrival.handle(
+        val verdict = try {
+            SuccessorArrival.handle(
             nonce = arrivalNonce,
             // A HANDOVER nonce is consumed only with its proof (equal secret or fallback record, and a present, equal host apk).
             consume = { n -> handoverOk && RespawnHandshake.shared.consume(n) },
@@ -263,6 +264,10 @@ class RecorderBinderProvider : ContentProvider() {
                 runCatching { service.destroy() }
             },
         )
+        } finally {
+            // However the arrival ended (armed, refused or threw), the runner's wait for it ends now (r2b R2-M2).
+            if (isHandover) SideloadHandover.noteArrivalEnded(arrivalNonce)
+        }
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)

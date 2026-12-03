@@ -37,7 +37,7 @@ class HandoverDaemonReadyTest {
         val service = mockk<IRecorderService>(relaxed = true) { every { diagnosticDump(HandoverStay.DUMP_KEY, any()) } returns "0" }
         val posted = mutableListOf<() -> Unit>()
 
-        SideloadHandoverWiring.onDaemonReady(app, service) { posted += it }
+        SideloadHandoverWiring.onDaemonReady(app, service, offThread = { posted += it })
 
         verify(exactly = 0) { service.diagnosticDump(HandoverStay.DUMP_KEY, any()) }
         assertEquals("one posted step", 1, posted.size)
@@ -48,9 +48,24 @@ class HandoverDaemonReadyTest {
     @Test fun `the arrival flag is taken at once, so it can never reach a later binder`() {
         val service = mockk<IRecorderService>(relaxed = true) { every { diagnosticDump(any(), any()) } returns "0" }
         SideloadHandover.armingByHandover(true) {
-            SideloadHandoverWiring.onDaemonReady(app, service) { /* posted work not run yet */ }
+            SideloadHandoverWiring.onDaemonReady(app, service, offThread = { /* posted work not run yet */ })
             assertFalse("taken inside the arm, not left for the posted work", SideloadHandover.takeArrivedByHandover())
         }
+    }
+
+    @Test fun `the call phase for the late-start line is read on the arming thread at arrival, only the line is posted`() {
+        val service = mockk<IRecorderService>(relaxed = true) { every { diagnosticDump(any(), any()) } returns "0" }
+        val posted = mutableListOf<() -> Unit>()
+        var phaseReads = 0
+        val told = mutableListOf<SideloadHandoverRunner.Event>()
+        SideloadHandover.armingByHandover(true) {
+            SideloadHandoverWiring.onDaemonReady(app, service, { posted += it }, phaseOf = { phaseReads++; CallPhase.Phase.RINGING }, logTo = { told += it })
+        }
+        assertEquals("read at the arrival, before the posted work runs", 1, phaseReads)
+        assertTrue(told.isEmpty())
+        posted.single().invoke()
+        assertEquals("the posted work does not read the phase again", 1, phaseReads)
+        assertEquals(listOf<SideloadHandoverRunner.Event>(SideloadHandoverRunner.Event.LateStart(0L)), told)
     }
 
     @Test fun `the application starts the VoIP re-arm before it posts the hand-over step`() {

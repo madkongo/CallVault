@@ -61,6 +61,13 @@ internal object SideloadHandover {
         if (nonce != null) arrivalRefusal = Refusal(nonce, why)
     }
 
+    @Volatile private var arrivalEndedNonce: String? = null
+
+    /** The provider finished handling the HANDOVER arrival of [nonce] (accepted, refused or threw): the runner's wait ends at once (r2b R2-M2). */
+    fun noteArrivalEnded(nonce: String?) { arrivalEndedNonce = nonce }
+
+    fun arrivalEndedFor(nonce: String): Boolean = arrivalEndedNonce == nonce
+
     fun arrivalRefusalFor(nonce: String): SuccessorArrival.RefuseWhy? = arrivalRefusal?.takeIf { it.nonce == nonce }?.why
 
     /** True once per arrival by hand-over. */
