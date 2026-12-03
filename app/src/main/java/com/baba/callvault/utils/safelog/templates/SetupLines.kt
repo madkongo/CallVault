@@ -291,7 +291,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     RB_LOCK_RETIRE_PROBED("retiring the Shizuku recorder that does not answer"),
     RB_LOCK_STOP_TARGET("stopping the Shizuku target for a restore"),
     RB_LOCK_START("starting the Shizuku recorder"),
-    RB_SELF_CHECK_THREW("launch self-check threw ({}); no verdict"),
+    RB_START_TRACE_THREW("start-up trace read threw ({}); the bring-up result stands"),
     RB_RECORDING_STOPPED("Recording is STOPPED by the user: not bringing the recorder up"),
     RB_PROBE_NOT_FINISHED("a pairing probe did not finish within its bound; bringing the recorder up anyway"),
     RB_MODE_CHANGED_MID_LAUNCH("The mode changed to Shizuku while a standalone launch ran; its result is not used"),

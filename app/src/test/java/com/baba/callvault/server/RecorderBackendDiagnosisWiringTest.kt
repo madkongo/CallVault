@@ -178,6 +178,24 @@ class RecorderBackendDiagnosisWiringTest {
     }
 
     @Test
+    fun `a self-check that throws is told in the always-on log, and the bring-up still returns`() {
+        mockkObject(LaunchSelfCheck)
+        every { LaunchSelfCheck.isDue(any()) } returns true
+        every { LaunchSelfCheck.run(any(), any(), any(), any()) } throws IllegalStateException("boom")
+        launcher(launched = true)
+        assertFalse(asNonCall())
+        assertTrue(timeline(), timeline().contains("launch self-check: not run (it threw"))
+    }
+
+    @Test
+    fun `a start-up ring read that throws never turns a successful bring-up into a failure`() {
+        mockkObject(RecorderStartupTrace)
+        every { RecorderStartupTrace.readOnce(any(), any(), any()) } throws IllegalStateException("boom")
+        launcher(launched = true, service = recorder())
+        assertTrue(asNonCall())
+    }
+
+    @Test
     fun `a run the user moved to another mode meanwhile is not self-checked or read`() {
         every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
             secondArg<LaunchContext>().launchedThisRun = true

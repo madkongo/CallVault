@@ -28,6 +28,7 @@ import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 import com.baba.callvault.utils.safelog.templates.SetupLines
 import com.baba.callvault.utils.safelog.templates.SwitchLines
 import com.baba.callvault.integrations.adb.BoundedName
@@ -366,14 +367,17 @@ object RecorderBackend {
         val stillStandalone = runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
         if (!stillStandalone) return
         if (result.connected) {
-                    RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) }
+            // Cheap insurance on a SUCCESSFUL bring-up's return path: a throw here must never turn it into an exception for the caller (L2).
+            runCatching { RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) } }
+                .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_START_TRACE_THREW, Arg.cls(it))) }
             return
         }
         if (!launch.launchedThisRun || launch.stoppedByCall || launch.sparedDaemon) return
         val apk = context.applicationInfo.sourceDir
         if (!LaunchSelfCheck.isDue(apk)) return
         runCatching { LaunchSelfCheck.run(context, apk, { !callWantsRecorder() }) { timeline(context, it) } }
-            .onFailure { SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SELF_CHECK_THREW, Arg.failure(it))) }
+            // Always on (L1): the setup journal ends at the first binder, so a throw told only there would never be seen.
+            .onFailure { runCatching { timeline(context, SafeLine.of(RecorderLines.SC_THREW, Arg.cls(it))) } }
     }
 
     /** Any call signal (ring, handoff, VoIP included); an unreadable one counts as "a call" so the diagnosis stays away. */
