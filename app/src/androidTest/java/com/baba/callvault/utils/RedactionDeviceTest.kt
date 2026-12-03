@@ -16,6 +16,9 @@ import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +48,9 @@ class RedactionDeviceTest {
     private fun export(s: String) = Redaction.clean(s, Redaction.Target.EXPORT, "0123456789abcdef0123456789abcdef")
 
     private val number = "0544557278"
+
+    /** The sinks take only a [SafeLine] now (#484); foreign text enters as a skeleton argument, the way SafeWire carries untrusted text. */
+    private fun typed(line: String) = SafeLine.of(RecorderLines.UNTRUSTED_TEXT, Arg.skeleton(line))
 
     /** (line, a private fragment that may not survive). */
     private val mustRedact = listOf(
@@ -103,16 +109,16 @@ class RedactionDeviceTest {
         val file = File(context.filesDir, "usb_debugging_events.txt")
         mustRedact.forEach { (line, secret) ->
             file.delete()
-            UsbDebuggingEvents.record(context, line)
-            TransportTimeline.event(context, line)
-            CallEndLog.record(context, line)
+            UsbDebuggingEvents.record(context, typed(line))
+            TransportTimeline.event(context, typed(line))
+            CallEndLog.record(context, typed(line))
             val stored = UsbDebuggingEvents.readForReport(context).orEmpty()
             assertFalse("'$secret' stored: $stored", stored.contains(secret))
         }
         file.delete()
         SetupJournal.init(context)
         SetupJournal.clear()
-        mustRedact.forEach { (line, _) -> SetupJournal.record("CV:SetupReport", "2026-11-26 10:12:34.123 [I] CV:SetupReport: $line") }
+        mustRedact.forEach { (line, _) -> SetupJournal.write(SetupTag.SETUP_REPORT, 'I', typed(line)) }
         val journal = SetupJournal.readForReport().orEmpty()
         mustRedact.forEach { (_, secret) -> assertFalse("'$secret' in the setup journal", journal.contains(secret)) }
         SetupJournal.clear()
