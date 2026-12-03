@@ -41,6 +41,7 @@ internal object SettingLabels {
         "voip_apply_ignored_contacts" -> R.string.settings_voip_ignore_contacts_label
         "voip_excluded_packages" -> R.string.settings_voip_apps_label
         "voip_user_call_apps" -> R.string.g03c_voip_user_call_apps_label
+        "wifi_both_sides" -> R.string.settings_wifi_both_sides_label
         "record_stereo" -> R.string.settings_audio_channels
         "show_sim_label" -> R.string.settings_sim_label_label
         "dynamic_color" -> R.string.settings_dynamic_color
