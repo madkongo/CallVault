@@ -91,13 +91,15 @@ class ShizukuOriginSampleTest {
     @Test
     fun `candidate dirs that cannot be listed are unknown, not proven, and say so`() {
         val o = ShizukuOriginSample.sample({ 2000 }, { null }, { throw SecurityException("x") }) { proven }
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.CANDIDATES_FAILED), o)
+        assertEquals(OriginWhy.CANDIDATES_FAILED, o.whyNot)
+        assertEquals(SecurityException::class.java, (o as ShizukuOrigin.Unknown).cause?.javaClass)
     }
 
     @Test
     fun `a read that throws is unknown`() {
         val o = ShizukuOriginSample.sample({ 2000 }, { null }, { listOf(dir) }) { throw IllegalStateException("x") }
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), o)
+        assertEquals(OriginWhy.NO_ANSWER, o.whyNot)
+        assertEquals(IllegalStateException::class.java, (o as ShizukuOrigin.Unknown).cause?.javaClass)
     }
 
     @Test
@@ -122,16 +124,18 @@ class ShizukuOriginSampleTest {
 
     @Test
     fun `a shell that cannot be opened is a shell failure`() {
-        val a = ShizukuOriginSample.runShell("c", 2_000) { throw java.io.IOException("closed") }
-        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED), a)
+        val boom = java.io.IOException("closed")
+        val a = ShizukuOriginSample.runShell("c", 2_000) { throw boom }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED, boom), a)
     }
 
     @Test
-    fun `a shell that breaks while read is a shell failure`() {
+    fun `a shell that breaks while read is a read failure carrying the exception`() {
         val a = ShizukuOriginSample.runShell("c", 2_000) {
             ShizukuOriginSample.OpenedShell(object : java.io.InputStream() { override fun read(): Int = throw java.io.IOException("reset") }) {}
-        }
-        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED), a)
+        } as ShizukuServerOrigin.ShellAnswer.Failed
+        assertEquals(OriginWhy.SHELL_READ_FAILED, a.why)
+        assertEquals(java.io.IOException::class.java, a.cause?.javaClass)
     }
 
     @Test
@@ -159,8 +163,9 @@ class ShizukuOriginSampleTest {
         val release = java.util.concurrent.CountDownLatch(1)
         val first = Thread {
             ShizukuOriginSample.runShell("c", 10_000) {
-                inside.countDown()
-                ShizukuOriginSample.OpenedShell(object : java.io.InputStream() { override fun read(): Int { release.await(); return -1 } }) {}
+                ShizukuOriginSample.OpenedShell(object : java.io.InputStream() {
+                    override fun read(): Int { inside.countDown(); release.await(); return -1 }
+                }) {}
             }
         }.apply { start() }
         assertEquals(true, inside.await(10, java.util.concurrent.TimeUnit.SECONDS))
@@ -174,10 +179,23 @@ class ShizukuOriginSampleTest {
     @Test
     fun `every reason a read can fail has its own word, none the old catch-all`() {
         val typed = listOf(
-            OriginWhy.NO_CONNECTION, OriginWhy.SHELL_OPEN_FAILED, OriginWhy.TIMED_OUT, OriginWhy.EMPTY_OUTPUT,
+            OriginWhy.NO_CONNECTION, OriginWhy.SHELL_OPEN_FAILED, OriginWhy.SHELL_READ_FAILED, OriginWhy.TIMED_OUT, OriginWhy.EMPTY_OUTPUT,
             OriginWhy.NO_END_MARKER, OriginWhy.NO_SERVER_PID, OriginWhy.UNREADABLE, OriginWhy.BUSY, OriginWhy.CANDIDATES_FAILED,
         )
         assertEquals(typed.size, typed.map { it.word }.distinct().size)
         assertEquals(false, typed.any { it.word == OriginWhy.NO_ANSWER.word })
+    }
+
+    @Test
+    fun `the shell is opened on the calling thread, only the read is bounded on the worker (the open is thread-affine in the real stack)`() {
+        val caller = Thread.currentThread()
+        var openedOn: Thread? = null
+        val a = ShizukuOriginSample.runShell("c", 2_000) {
+            openedOn = Thread.currentThread()
+            if (Thread.currentThread() !== caller) throw java.io.IOException("refused: not the thread that holds the lease")
+            shell("end\n")
+        }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Text("end\n"), a)
+        assertEquals(caller, openedOn)
     }
 }

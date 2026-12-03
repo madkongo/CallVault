@@ -36,22 +36,26 @@ internal object ShizukuServerOrigin {
      * matches the line `CLASSPATH=<dir>/...` as a whole variable at its start (the environ is split on NUL), so `BOOTCLASSPATH=` or a
      * longer value cannot match. A shell `case` pattern with the dir quoted compares it literally. No `grep` is involved, so the
      * device grep's exit status 2 on unreadable files (PIN-1a spike: it made the first draft always answer UNPROVEN) cannot matter.
-     * The trailing `/` keeps a dir from matching another dir it is only a prefix of. No pid -> `nopid` (unknown). Output is by
+     * The trailing `/` keeps a dir from matching another dir it is only a prefix of. No pid, or no pid whose uid is the shell's 2000 or root's 0 (a decoy app's process named like the server is skipped) -> `nopid` (unknown). Output is by
      * `printf`, not `echo`. [dirs] must already be [ShizukuStarterPaths.isShellSafe].
      */
     fun command(dirs: List<String>, procRoot: String = PROC_ROOT, pidSource: String = PID_SOURCE): String {
         val words = dirs.joinToString(" ") { "'$it'" }
-        return "set -- $words; p=\$($pidSource); " +
-            "if [ -z \"\$p\" ]; then printf '$NO_PID\\n'; else " +
-            "for pid in \$p; do e=\$({ tr '\\0' '\\n' < \"$procRoot/\$pid/environ\"; } 2>/dev/null) || { printf '$NO_ENV\\n'; continue; }; " +
-            "printf '%s\\n' \"\$e\" | while IFS= read -r l; do for d in \"\$@\"; do case \"\$l\" in \"CLASSPATH=\$d/\"*) printf '$HIT%s\\n' \"\$d\";; esac; done; done; done; fi; " +
+        return "set -- $words; n=0; " +
+            "for pid in \$($pidSource); do " +
+            // Only a server started by the shell (2000) or root counts: an app that names its own process shizuku_server is skipped.
+            "u=; { while read -r k v r; do if [ \"\$k\" = 'Uid:' ]; then u=\$v; break; fi; done; } 2>/dev/null < \"$procRoot/\$pid/status\"; " +
+            "case \"\$u\" in 2000|0) ;; *) continue;; esac; n=\$((n+1)); " +
+            "e=\$({ tr '\\0' '\\n' < \"$procRoot/\$pid/environ\"; } 2>/dev/null) || { printf '$NO_ENV\\n'; continue; }; " +
+            "printf '%s\\n' \"\$e\" | while IFS= read -r l; do for d in \"\$@\"; do case \"\$l\" in \"CLASSPATH=\$d/\"*) printf '$HIT%s\\n' \"\$d\";; esac; done; done; done; " +
+            "if [ \"\$n\" = 0 ]; then printf '$NO_PID\\n'; fi; " +
             "printf '$END\\n'"
     }
 
     /** What one run of the command gave: the text it printed, or the typed reason there is none. */
     sealed class ShellAnswer {
         data class Text(val text: String) : ShellAnswer()
-        data class Failed(val why: OriginWhy) : ShellAnswer()
+        data class Failed(val why: OriginWhy, val cause: Throwable? = null) : ShellAnswer()
     }
 
     /**
@@ -77,9 +81,9 @@ internal object ShizukuServerOrigin {
     fun read(dirs: List<String>, run: (String) -> ShellAnswer): ShizukuOrigin {
         val safe = dirs.filter(ShizukuStarterPaths::isShellSafe).distinct()
         if (safe.isEmpty()) return ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES)
-        val answer = try { run(command(safe)) } catch (e: Exception) { ShellAnswer.Failed(OriginWhy.NO_ANSWER) }
+        val answer = try { run(command(safe)) } catch (e: Exception) { ShellAnswer.Failed(OriginWhy.NO_ANSWER, e) }
         return when (answer) {
-            is ShellAnswer.Failed -> ShizukuOrigin.Unknown(answer.why)
+            is ShellAnswer.Failed -> ShizukuOrigin.Unknown(answer.why, answer.cause)
             is ShellAnswer.Text -> parse(answer.text, safe)
         }
     }

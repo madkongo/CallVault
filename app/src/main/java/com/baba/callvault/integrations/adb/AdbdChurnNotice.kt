@@ -11,6 +11,7 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
 
@@ -97,6 +98,8 @@ object AdbdChurnNotice {
         runCatching {
             TransportTimeline.event(context, SafeLine.of(AdbLines.SZR_SAMPLED))
             TransportTimeline.event(context, SafeLine.of(origin.whyNot?.word ?: AdbLines.OW_PROVEN))
+            // The class of what threw, never its message: 2026-12-03 "the shell could not be opened" was all the log said.
+            (origin as? ShizukuOrigin.Unknown)?.cause?.let { TransportTimeline.event(context, SafeLine.of(AdbLines.OW_FAILED_WITH, Arg.cls(it))) }
         }
         return origin
     }

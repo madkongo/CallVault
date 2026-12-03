@@ -130,15 +130,20 @@ class ShizukuServerOriginTest {
 
     @Test
     fun `a shell runner that throws is unknown, never proven`() {
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), ShizukuServerOrigin.read(listOf(real)) { throw IllegalStateException("x") })
+        val o = ShizukuServerOrigin.read(listOf(real)) { throw IllegalStateException("x") } as ShizukuOrigin.Unknown
+        assertEquals(OriginWhy.NO_ANSWER, o.why)
+        assertEquals(IllegalStateException::class.java, o.cause?.javaClass)
     }
 
     // ---- the command, run by a real sh over a fake /proc -----------------------------------------------------------
 
-    private fun fakeProc(vararg environs: Pair<String, ByteArray?>): File {
+    /** [uids]: the `Uid:` a pid's status shows; a pid not listed is the shell's own 2000, like an adb-started server. No entry for -1: no status file. */
+    private fun fakeProc(vararg environs: Pair<String, ByteArray?>, uids: Map<String, Int> = emptyMap()): File {
         val root = tmp.newFolder("proc")
         for ((pid, bytes) in environs) {
             val dir = File(root, pid).apply { mkdirs() }
+            val uid = uids[pid] ?: 2000
+            if (uid >= 0) File(dir, "status").writeText("Name:\tshizuku_server\nUmask:\t0077\nUid:\t$uid\t$uid\t$uid\t$uid\nGid:\t$uid\t$uid\t$uid\t$uid\n")
             val f = File(dir, "environ")
             if (bytes != null) f.writeBytes(bytes) else { f.writeBytes("secret".toByteArray()); f.setReadable(false, false) }
         }
@@ -289,5 +294,51 @@ class ShizukuServerOriginTest {
         assumeUnreadableFilesExist(proc)
         val text = runCommand(listOf(real), proc)
         assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), ShizukuServerOrigin.parse(text, listOf(real)))
+    }
+
+    // ---- the decoy: an app that names its own process shizuku_server (r2 security LOW) --------------------------------------
+
+    @Test
+    fun `a decoy process named shizuku_server under an app uid does not block the real server's proof`() {
+        pidSource = "echo 250 200"
+        val proc = fakeProc("100" to null, "250" to null, "200" to env("CLASSPATH=$real/base.apk"), uids = mapOf("250" to 10123))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real, decoy), proc)
+        assertEquals(ShizukuOrigin.Proven(real), ShizukuServerOrigin.parse(text, listOf(real, decoy)))
+    }
+
+    @Test
+    fun `a decoy with a readable environ naming another dir cannot make the proof ambiguous`() {
+        pidSource = "echo 250 200"
+        val proc = fakeProc("100" to null, "250" to env("CLASSPATH=$decoy/base.apk"), "200" to env("CLASSPATH=$real/base.apk"), uids = mapOf("250" to 10123))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real, decoy), proc)
+        assertEquals(ShizukuOrigin.Proven(real), ShizukuServerOrigin.parse(text, listOf(real, decoy)))
+    }
+
+    @Test
+    fun `only a decoy running means no server pid, so nothing starts`() {
+        pidSource = "echo 250"
+        val proc = fakeProc("100" to null, "250" to env("CLASSPATH=$decoy/base.apk"), uids = mapOf("250" to 10123))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(decoy), proc)
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_SERVER_PID), ShizukuServerOrigin.parse(text, listOf(decoy)))
+    }
+
+    @Test
+    fun `a pid whose status cannot be read is skipped, never trusted`() {
+        pidSource = "echo 200"
+        val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"), uids = mapOf("200" to -1))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real), proc)
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_SERVER_PID), ShizukuServerOrigin.parse(text, listOf(real)))
+    }
+
+    @Test
+    fun `a root server is accepted as a pid too`() {
+        pidSource = "echo 200"
+        val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"), uids = mapOf("200" to 0))
+        assumeUnreadableFilesExist(proc)
+        assertEquals(ShizukuOrigin.Proven(real), ShizukuServerOrigin.parse(runCommand(listOf(real), proc), listOf(real)))
     }
 }
