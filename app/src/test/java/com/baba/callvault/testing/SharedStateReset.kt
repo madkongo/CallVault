@@ -37,6 +37,9 @@ object SharedStateReset {
         com.baba.callvault.integrations.adb.AdbPairingService.forgetForTest()
         com.baba.callvault.integrations.adb.AdbMdns.forgetForTest()
         com.baba.callvault.utils.SetupJournal.forgetForTest()
+        // G02-D2 (#400): the takeover's call state (mute/hold from the service tick) and the receiver's per-call takeover state are process-wide.
+        com.baba.callvault.services.recording.handoff.TakeoverCallState.resetForTest()
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.resetTakeoverForTest()
         // G17-C: the schema guard's verdicts are once per process; a test JVM runs many "processes".
         com.baba.callvault.data.SchemaGuard.resetForTest()
         com.baba.callvault.server.ShizukuHostProbe.shared.resetForTest()

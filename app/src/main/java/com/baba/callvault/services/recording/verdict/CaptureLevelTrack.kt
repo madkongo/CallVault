@@ -14,7 +14,14 @@ package com.baba.callvault.services.recording.verdict
  * dither level is one run (BabApps #432, round 2: the verdict needs exact zeros and "any sound", nothing finer).
  */
 enum class LevelClass(val code: Char) {
-    ZERO('Z'), DITHER('D'), SOUND('S');
+    ZERO('Z'), DITHER('D'), SOUND('S'),
+
+    /**
+     * A span the capture did not measure: the recorder took the capture over after the platform took it away, and the file holds silence
+     * for the time between (G02-D2, BabApps #400). Not silence, not sound: every judgement leaves it out, exactly as it leaves out a
+     * muted or held span, and it never breaks nor starts a run of zeros.
+     */
+    GAP('G');
 
     companion object {
         /** The loudest sample of a window decides its class; 100 is the same silence peak the whole-call check uses. */
@@ -108,9 +115,16 @@ class CaptureLevelTrack private constructor(
     fun has(channel: Int, level: LevelClass, fromWindow: Int, toWindow: Int): Boolean =
         runsIn(channel, fromWindow, toWindow).any { it.level == level }
 
-    /** True when every window of [channel] in a non-empty range is [level]. */
+    /**
+     * True when every MEASURED window of [channel] in the range is [level] and at least one is measured. Gap windows are not measured
+     * (G02-D2): they neither make the rest "all zero" false nor count as zero themselves.
+     */
     fun allAre(channel: Int, level: LevelClass, fromWindow: Int, toWindow: Int): Boolean =
-        runsIn(channel, fromWindow, toWindow).let { it.isNotEmpty() && it.all { run -> run.level == level } }
+        runsIn(channel, fromWindow, toWindow).filter { it.level != LevelClass.GAP }.let { it.isNotEmpty() && it.all { run -> run.level == level } }
+
+    /** Windows in the range that were a gap, on channel 0 (a gap is the same on every channel). */
+    fun gapWindows(fromWindow: Int, toWindow: Int): Int =
+        runsIn(0, fromWindow, toWindow).filter { it.level == LevelClass.GAP }.sumOf { it.count }
 
     /** Maximal ZERO stretches of [channel] in the range, as (startWindow, endWindowExclusive) pairs. */
     fun zeroStretches(channel: Int, fromWindow: Int, toWindow: Int): List<Pair<Int, Int>> {
@@ -234,13 +248,21 @@ class CaptureLevelTrack private constructor(
         private var runTotal = 0
         private var cut = false
 
+        /** What a window may merge with: zeros with zeros, a gap with a gap, sound and dither together. */
+        private fun kind(level: LevelClass): Int = when (level) { LevelClass.ZERO -> 0; LevelClass.GAP -> 1; else -> 2 }
+
         /** Adds one window; [peaks] holds the loudest sample of each channel in it. */
-        fun add(peaks: IntArray) {
+        fun add(peaks: IntArray) = addLevels(List(channels) { LevelClass.of(peaks[it]) })
+
+        /** Adds one window that was not measured (a gap), on every channel. */
+        fun addGap() = addLevels(List(channels) { LevelClass.GAP })
+
+        private fun addLevels(levels: List<LevelClass>) {
             if (cut) return
             var newRuns = 0
             for (c in 0 until channels) {
                 val last = perChannel[c].lastOrNull()
-                if (last == null || (last.level == LevelClass.ZERO) != (peaks[c] <= 0)) newRuns++
+                if (last == null || kind(last.level) != kind(levels[c])) newRuns++
             }
             if (runTotal + newRuns > MAX_RUNS) {
                 cut = true
@@ -248,10 +270,10 @@ class CaptureLevelTrack private constructor(
             }
             runTotal += newRuns
             for (c in 0 until channels) {
-                val level = LevelClass.of(peaks[c])
+                val level = levels[c]
                 val list = perChannel[c]
                 val last = list.lastOrNull()
-                if (last != null && (last.level == LevelClass.ZERO) == (level == LevelClass.ZERO)) {
+                if (last != null && kind(last.level) == kind(level)) {
                     if (level == LevelClass.SOUND) {
                         last.level = LevelClass.SOUND
                         if (last.firstSound < 0) last.firstSound = last.count
@@ -281,7 +303,7 @@ class CaptureLevelTrack private constructor(
         const val MAX_LINE_CHARS = 64 * 1024
 
         private val HEAD = Regex("""levels2: ch=(\d+) w=(\d+) n=(\d+)""")
-        private val CHANNEL = Regex(""" c(\d+)=([ZDS0-9,:-]*)""")
+        private val CHANNEL = Regex(""" c(\d+)=([ZDSG0-9,:-]*)""")
 
         /** The track in [text] (the recorder's diagnostics), or null when there is none or it is garbled. */
         fun parse(text: String?): CaptureLevelTrack? {

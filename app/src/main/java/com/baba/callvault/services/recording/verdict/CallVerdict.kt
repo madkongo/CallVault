@@ -133,7 +133,8 @@ object CallVerdict {
     private fun audioVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {
         val fromWindow = windowFrom(f)
         val toWindow = track.windows
-        val spanMs = (toWindow - fromWindow).coerceAtLeast(0) * WINDOW.toLong()
+        // Gap windows (G02-D2) are not measured: they are taken out of the judged span as a muted or held span is, never silence, never sound.
+        val spanMs = ((toWindow - fromWindow).coerceAtLeast(0) - track.gapWindows(fromWindow, toWindow)).coerceAtLeast(0) * WINDOW.toLong()
         // Rules 6 to 9 read "no sound" or "a side gone" and mean something only for a call known to have connected, and only over
         // a record that was not cut: a cut part is not measured, never silence.
         val judgeable = f.connection is Connection.Yes && !track.truncated

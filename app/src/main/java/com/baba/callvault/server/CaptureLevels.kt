@@ -48,11 +48,31 @@ class CaptureLevelMeter(
     private var longestRecoveredZeroWindows = 0L
 
     /** Adds [length] bytes of interleaved little-endian PCM-16 from [pcm]. A trailing partial frame is ignored. */
-    fun accept(pcm: ByteArray, length: Int) {
+    fun accept(pcm: ByteArray, length: Int) = accept(pcm, 0, length)
+
+    /**
+     * [frames] frames of a span that was NOT captured (G02-D2, a takeover's gap): the window they fall in is closed as a GAP window when the
+     * gap fills at least half of it, else judged by the audio in it. Publishes no live zero run and starts or ends no run of zeros.
+     */
+    fun acceptGap(frames: Int) {
+        var left = frames
+        while (left > 0) {
+            val n = minOf(left, windowFrames - windowFilled)
+            windowFilled += n; windowGapFrames += n; left -= n
+            this.frames += n
+            if (windowFilled >= windowFrames) closeWindow()
+        }
+    }
+
+    private var windowGapFrames = 0
+
+    /** Like [accept], from [offset] in [pcm]. */
+    fun accept(pcm: ByteArray, offset: Int, length: Int) {
         val frameBytes = 2 * channels
-        val whole = (minOf(length, pcm.size) / frameBytes) * frameBytes
-        var i = 0
-        while (i < whole) {
+        val whole = (minOf(length, pcm.size - offset) / frameBytes) * frameBytes
+        var i = offset
+        val end = offset + whole
+        while (i < end) {
             val a = abs(pcm, i)
             if (a > peak0) peak0 = a
             if (a > windowPeak0) windowPeak0 = a
@@ -81,6 +101,13 @@ class CaptureLevelMeter(
     )
 
     private fun closeWindow() {
+        if (windowGapFrames * 2 >= windowFrames) {
+            // A gap window: measured by nobody. It is a class of its own in the record, and it touches neither a run of zeros nor the live reads.
+            trackBuilder.addGap()
+            windowPeak0 = 0; windowPeak1 = 0; windowFilled = 0; windowPeak = 0; windowGapFrames = 0
+            return
+        }
+        windowGapFrames = 0
         windowPeaks[0] = windowPeak0
         if (channels > 1) windowPeaks[1] = windowPeak1
         trackBuilder.add(windowPeaks)

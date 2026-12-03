@@ -1,0 +1,96 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+
+package com.baba.callvault.services.recording.handoff
+
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import com.baba.callvault.server.TakeoverCtl
+import com.baba.callvault.server.TakeoverReply
+import com.baba.callvault.utils.AppLogger
+
+/**
+ * The real ports of a [TakeoverSegment] (G02-D2): pipes, the recorder through [TakeoverHooks], the encoder's gap marks, and the recording's
+ * pipe through its own duplicate of the write end (as a converted segment does), so the pipe's owner still closes the original exactly once.
+ */
+internal class HandoffTakeoverPorts(
+    private val hooks: TakeoverHooks,
+    private val recordingWriteFd: Int,
+    private val targetChannels: Int,
+    private val targetRate: Int,
+    private val encoder: () -> HandoffEncoder?,
+    private val reference: ShapeReference,
+    private val audioEndNs: () -> Long,
+    private val register: (cancel: (() -> Unit)?) -> Unit,
+    private val tail: (Long) -> Unit,
+    private val boottimeNs: () -> Long = SystemClock::elapsedRealtimeNanos,
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+) : TakeoverSegment.Ports {
+
+    override fun createPipes(): TakeoverSegment.Pipes? {
+        var pcm: Array<ParcelFileDescriptor>? = null
+        var ctl: Array<ParcelFileDescriptor>? = null
+        return try {
+            pcm = ParcelFileDescriptor.createPipe()
+            ctl = ParcelFileDescriptor.createPipe()
+            TakeoverSegment.Pipes(pcm[0], pcm[1], ctl[0], ctl[1])
+        } catch (e: Exception) {
+            AppLogger.w("CV:HandoffTakeover", "takeover pipes could not be made: ${e.javaClass.simpleName}")
+            pcm?.forEach { runCatching { it.close() } }
+            ctl?.forEach { runCatching { it.close() } }
+            null
+        }
+    }
+
+    override fun ask(pcmOut: ParcelFileDescriptor, ctlOut: ParcelFileDescriptor): String? =
+        runCatching { hooks.ask(pcmOut, ctlOut, hooks.source, targetRate, targetChannels, hooks.token) }.getOrNull()
+
+    override fun stopRecorder() { runCatching { hooks.stopRecorder() } }
+
+    override fun newRelay(pcmIn: ParcelFileDescriptor, ctlIn: ParcelFileDescriptor, shape: TakeoverReply, hooks: TakeoverSegment.RelayHooks): TakeoverStreamRelay {
+        var own: ParcelFileDescriptor? = null
+        try {
+            // The relay writes through its OWN duplicate; the adopted wrapper must never close the original, whatever dup() does.
+            val tmp = ParcelFileDescriptor.adoptFd(recordingWriteFd)
+            try { own = tmp.dup() } finally { tmp.detachFd() }
+            val end = own
+            val writer = RetryingFdWriter.over(end.fileDescriptor) { end.close() }
+            return TakeoverStreamRelay(
+                ParcelFileDescriptor.AutoCloseInputStream(pcmIn), ParcelFileDescriptor.AutoCloseInputStream(ctlIn), writer,
+                targetChannels, targetRate,
+                { ch, rate ->
+                    BothSidesGate(ch, rate, reference.shape, nowMs) { channel, ms ->
+                        AppLogger.w("CV:HandoffTakeover", "takeover stream: channel $channel at exact zero for $ms ms (judged by the end-of-call verdict)")
+                    }
+                },
+                this.hooks.countState, hooks,
+            )
+        } catch (e: Throwable) {
+            runCatching { own?.close() }
+            throw e
+        }
+    }
+
+    override fun markGapNext(frames: Long) { encoder()?.markGapNext(frames) }
+    override fun markGapAtStream(streamOutFrame: Long, frames: Long) { encoder()?.markGapAtStream(streamOutFrame, frames) }
+    override fun streamEvent(event: TakeoverCtl.Event, atOutFrame: Long) { AppLogger.i("CV:HandoffTakeover", "takeover stream event ${event.javaClass.simpleName} at output frame $atOutFrame") }
+    override fun gateVerdict(verdict: GateVerdict, measured: CaptureShape, identicalPercent: Int, countedMs: Long) {
+        AppLogger.i("CV:HandoffTakeover", "takeover gate: ${verdict.javaClass.simpleName} measured=${measured.name} identical=$identicalPercent% counted=${countedMs}ms")
+    }
+
+    override fun boottimeNowNs(): Long = boottimeNs()
+    override fun audioEndBoottimeNs(): Long = audioEndNs()
+    override fun targetRate(): Int = targetRate
+    override fun registerCancel(cancel: (() -> Unit)?) = register(cancel)
+    override fun addTail(ms: Long) = tail(ms)
+    override fun resumed(gapMs: Long) { runCatching { hooks.resumed(gapMs) } }
+    override fun log(event: String) { AppLogger.i("CV:HandoffTakeover", event) }
+
+    private companion object { const val TAG = "CV:HandoffTakeover" }
+}
