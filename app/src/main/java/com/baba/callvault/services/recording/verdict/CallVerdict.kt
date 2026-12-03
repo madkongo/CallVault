@@ -124,7 +124,8 @@ object CallVerdict {
     private fun lossyVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {
         val fromWindow = windowFrom(f)
         val toWindow = track.windows
-        val spanMs = (toWindow - fromWindow).coerceAtLeast(0) * WINDOW.toLong()
+        // A gap window is not measured: it is taken out of the judged span as audioVerdict does (r2 L3).
+        val spanMs = ((toWindow - fromWindow).coerceAtLeast(0) - track.gapWindows(fromWindow, toWindow)).coerceAtLeast(0) * WINDOW.toLong()
         val judgeable = f.connection is Connection.Yes && !track.truncated
         return if (judgeable && spanMs >= MIN_JUDGED_MS && !heard(track, fromWindow, toWindow)) CallOutcome.Failed(f.noSoundReason) else null
     }

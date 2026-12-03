@@ -1291,7 +1291,7 @@ object HandoffReceiver {
     }
 
     private fun runTakeover(exit: AudioHandoffNative.DrainExit, session: Long, cause: EndCause, hooks: TakeoverHooks, signal: TakeoverSignal): TakeoverResult {
-        val sink = awaitSinkDrained()
+        val sink = awaitSinkDrained(signal)
         val skip = TakeoverEligibility.decide(
             TakeoverEligibility.Inputs(
                 endClass = TakeoverClass.of(cause), resilientAvailable = runCatching { hooks.resilientAvailable() }.getOrDefault(false), sessionCurrent = session == sessionId, stopping = signal.has(TakeoverSignal.STOP) || isStoppingFor(session),
@@ -1301,14 +1301,16 @@ object HandoffReceiver {
             ),
         )
         if (skip != null) return TakeoverResult.Skipped(skip)
-        val part1 = encoderRef?.shapeNow() ?: CaptureShape.UNKNOWN
+        // This call's encoder, taken once: a relay that outlives its stop must never mark gaps into the NEXT call's encoder (r2 L2).
+        val encoderOnce = encoderRef
+        val part1 = encoderOnce?.shapeNow() ?: CaptureShape.UNKNOWN
         val reference = hooks.shapeReference(part1)
         runCatching { hooks.line(TakeoverLog.shapeReference(reference)) }
         val writeFd = recordingWriteFdNow
         val cancelHolder = arrayOfNulls<() -> Unit>(1)
         val ports = HandoffTakeoverPorts(
             hooks = hooks, recordingWriteFd = writeFd, targetChannels = recordingChannels, targetRate = recordingRate,
-            encoder = { encoderRef }, reference = reference, audioEndNs = { lastDrainEndNs },
+            encoder = { encoderOnce }, reference = reference, audioEndNs = { lastDrainEndNs },
             register = { cancel ->
                 synchronized(this) {
                     if (cancel != null) { cancelHolder[0] = cancel; activeRelayCancel = cancel }
@@ -1321,13 +1323,14 @@ object HandoffReceiver {
     }
 
     /** Polls FIONREAD on a duplicate of the encoder's read end, taken now and closed at once (never held: a held read end would hide a dead encoder's EPIPE). */
-    private fun awaitSinkDrained(): SinkRead {
+    private fun awaitSinkDrained(signal: TakeoverSignal): SinkRead {
         val deadline = System.nanoTime() + TakeoverThresholds.SINK_WAIT_MS * 1_000_000L
         while (true) {
             val read = readSinkBacklog()
             if (read != SinkRead.BUSY) return read
             if (System.nanoTime() >= deadline) return SinkRead.BUSY
-            try { Thread.sleep(TakeoverThresholds.SINK_POLL_MS) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); return SinkRead.UNKNOWN }
+            // A stop wakes the wait at once (r2 Kotlin LOW); eligibility then reads the stop and refuses as STOPPING.
+            if (signal.await(TakeoverSignal.STOP, TakeoverThresholds.SINK_POLL_MS) != 0) return read
         }
     }
 

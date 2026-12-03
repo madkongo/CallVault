@@ -48,6 +48,13 @@ class GapPlanTest {
         val p = GapPlan(); p.markNext(0); p.markAt(0, 0)
         assertEquals(listOf("N10"), p.shape(0, 10))
     }
+
+    @Test
+    fun `L1 - a first gap of 0 frames still fixes where the stream begins, so a mid-stream gap is exact`() {
+        val p = GapPlan(); p.markNext(0); p.markAtStream(30, 10)
+        assertEquals(listOf("N30", "G10", "N60"), p.shape(0, 100))
+        assertEquals(listOf(30L to 10L), p.done.map { it.startFrame to it.frames })
+    }
 }
 
 class FirstGapTest {

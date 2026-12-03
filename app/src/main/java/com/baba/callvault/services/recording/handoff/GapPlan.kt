@@ -27,12 +27,18 @@ class GapPlan {
     private var active: Span? = null
     private var activeIsFirst = false
     private var streamOrigin = -1L
+    private var originAtNext = false
 
     /** Gaps that were fully handed out, in order, for the result. */
     val done = ArrayList<Span>()
 
     /** The first gap: it starts at the first frame of the next read that returns data. Requested BEFORE its zeros are written. */
-    fun markNext(frames: Long) { if (frames > 0) synchronized(lock) { nextFrames += frames } }
+    fun markNext(frames: Long) {
+        synchronized(lock) {
+            if (frames > 0) nextFrames += frames
+            else if (streamOrigin < 0L) originAtNext = true // a first gap of 0 frames still says where the stream begins (r2 L1)
+        }
+    }
 
     /** A mid-stream gap that starts after [streamOutFrame] frames of the stream's output (the relay's own count). */
     fun markAtStream(streamOutFrame: Long, frames: Long) { if (frames > 0) synchronized(lock) { relative.addLast(Span(streamOutFrame, frames)) } }
@@ -73,6 +79,7 @@ class GapPlan {
 
     /** Picks the next gap that starts within the frames [at, at + left). Under [lock]. */
     private fun startNext(at: Long, left: Int) {
+        if (originAtNext && nextFrames == 0L) { originAtNext = false; if (streamOrigin < 0L) streamOrigin = at }
         if (nextFrames > 0L) {
             active = Span(at, nextFrames); activeIsFirst = true; nextFrames = 0L
             return
