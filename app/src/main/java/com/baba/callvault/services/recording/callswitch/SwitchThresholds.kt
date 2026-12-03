@@ -33,8 +33,8 @@ object SwitchThresholds {
     const val ENVELOPE_HOP_MS = 20
     const val ENVELOPE_WINDOW_MS = 100
 
-    /** The recorder's player-uid read period while the sink is open (F3). */
-    const val PLAYER_POLL_MS = 1_000L
+    /** The recorder's player-uid read period while the sink is open (F3). Event-driven detection is not possible from the shell without a hidden-AIDL callback stub, so it polls this fast. */
+    const val PLAYER_POLL_MS = 200L
 
     /** The bound of one player-uid read. A read that does not answer within it is a FAILED read, never "no player". */
     const val PLAYER_READ_BOUND_MS = 150L
@@ -43,7 +43,13 @@ object SwitchThresholds {
      * How long the far channel's samples are held before they are committed to the encoder (F3, owner decision: prevention, not "up to 1 s of foreign audio").
      * It must exceed the poll period plus the read bound, so a player that appears between two reads is seen before any of its audio is committed.
      */
-    const val FAR_HOLD_MS = 1_200L
+    const val FAR_HOLD_MS = 600L
+
+    /**
+     * The composite's output runs this far behind capture time, near and far together (F3): longer than the hold, one poll and one read, so a far slot is
+     * verified (or zeroed) before its time to leave. A recorder that dies loses at most this much of the call's tail; the capture before it is already out.
+     */
+    const val COMPOSITE_DELAY_MS = FAR_HOLD_MS + PLAYER_POLL_MS + PLAYER_READ_BOUND_MS + 50L
 
     /** The held window is never longer than this: a stalled reader zeroes the oldest samples, it never commits them unverified. */
     const val FAR_HOLD_MAX_MS = 3_000L

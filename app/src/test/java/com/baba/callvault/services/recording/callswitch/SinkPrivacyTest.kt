@@ -37,17 +37,18 @@ class SinkPrivacyTest {
      */
     private fun run(
         rig: Rig, totalMs: Long, foreignFrom: Long? = null, pollMs: Long = 1_000, firstPollAt: Long = 0, readLatencyMs: Long = 100,
-        failFrom: Long? = null, stallReadsFrom: Long? = null,
+        failFrom: Long? = null, stallReadsFrom: Long? = null, foreignUntil: Long? = null,
     ) {
         var nextPoll = firstPollAt
         var pending: Triple<Long, Long, List<Int>?>? = null // (readStart, answerAt, uids)
         var t = 0L
         while (t < totalMs) {
-            val tag = if (foreignFrom != null && t >= foreignFrom) FOREIGN else CARRIER
+            val foreignNow = foreignFrom != null && t >= foreignFrom && (foreignUntil == null || t < foreignUntil)
+            val tag = if (foreignNow) FOREIGN else CARRIER
             rig.hold.hold(t, ShortArray(10) { tag })
             // a read begins
             if (t >= nextPoll && pending == null && (stallReadsFrom == null || t < stallReadsFrom)) {
-                val live = if (foreignFrom != null && t >= foreignFrom) listOf(1000, 10123) else listOf(1000)
+                val live = if (foreignNow) listOf(1000, 10123) else listOf(1000)
                 pending = Triple(t, t + readLatencyMs, if (failFrom != null && t >= failFrom) null else live)
                 nextPoll += pollMs
             }
@@ -173,5 +174,22 @@ class SinkPrivacyTest {
     companion object {
         const val CARRIER: Short = 1111
         const val FOREIGN: Short = 7777
+    }
+
+    @Test fun `a foreign player of 300 ms between two checks leaves no sample in the output at every poll phase`() {
+        // The coordinator's decision (2026-12-03): prevention. The poll is the thresholds' own value (not a test constant), so a longer poll fails here.
+        val poll = SwitchThresholds.PLAYER_POLL_MS
+        for (phase in 0L until poll step 20L) {
+            val rig = Rig(carrier)
+            // the foreign player starts just after one check began and ends before the next begins: the narrowest gap a poll can leave
+            val from = 1_500L + phase
+            run(rig, 6_000, foreignFrom = from, foreignUntil = from + 300, pollMs = poll, firstPollAt = phase, readLatencyMs = SwitchThresholds.PLAYER_READ_BOUND_MS)
+            assertFalse("phase $phase: foreign audio was committed", rig.committedSamples().contains(FOREIGN))
+        }
+    }
+
+    @Test fun `the poll is at most 200 ms and the hold is longer than the poll plus the read`() {
+        assertTrue(SwitchThresholds.PLAYER_POLL_MS <= 200L)
+        assertTrue(SwitchThresholds.FAR_HOLD_MS > SwitchThresholds.PLAYER_POLL_MS + SwitchThresholds.PLAYER_READ_BOUND_MS)
     }
 }
