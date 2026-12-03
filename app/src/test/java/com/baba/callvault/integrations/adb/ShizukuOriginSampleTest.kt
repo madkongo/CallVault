@@ -198,4 +198,80 @@ class ShizukuOriginSampleTest {
         assertEquals(ShizukuServerOrigin.ShellAnswer.Text("end\n"), a)
         assertEquals(caller, openedOn)
     }
+
+    // ---- the stream that never ends: libadb keeps a stream whose output and close arrived together open for a reader (2026-12-03 r2) ----
+
+    /** Delivers [text] and then stays open: no EOF, no exception, until [release]. */
+    private class NeverEnding(text: String, private val release: java.util.concurrent.CountDownLatch) : java.io.InputStream() {
+        private val bytes = java.io.ByteArrayInputStream(text.toByteArray())
+        override fun read(): Int = bytes.read().let { if (it >= 0) it else { release.await(); -1 } }
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            bytes.read(b, off, len).let { if (it >= 0) it else { release.await(); -1 } }
+    }
+
+    @Test
+    fun `an answer that ends with the end marker is taken even though the stream never closes`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val a = ShizukuOriginSample.runShell("c", 2_000) {
+            ShizukuOriginSample.OpenedShell(NeverEnding("hit:$dir\nend\n", release)) { release.countDown() }
+        }
+        release.countDown()
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Text("hit:$dir\nend\n"), a)
+        assertEquals(proven, ShizukuServerOrigin.read(listOf(dir)) { a })
+    }
+
+    @Test
+    fun `an answer that arrives in pieces is complete at the end marker`() {
+        val pieces = java.util.ArrayDeque(listOf("hit:$dir\n", "en", "d\n"))
+        val release = java.util.concurrent.CountDownLatch(1)
+        val input = object : java.io.InputStream() {
+            override fun read(): Int = throw UnsupportedOperationException()
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val next = pieces.poll() ?: run { release.await(); return -1 }
+                next.toByteArray().copyInto(b, off); return next.length
+            }
+        }
+        val a = ShizukuOriginSample.runShell("c", 2_000) { ShizukuOriginSample.OpenedShell(input) { release.countDown() } }
+        release.countDown()
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Text("hit:$dir\nend\n"), a)
+    }
+
+    @Test
+    fun `an exception after the end marker does not undo the answer`() {
+        var first = true
+        val input = object : java.io.InputStream() {
+            override fun read(): Int = throw UnsupportedOperationException()
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!first) throw java.io.IOException("Stream closed.")
+                first = false
+                val t = "hit:$dir\nend\n".toByteArray(); t.copyInto(b, off); return t.size
+            }
+        }
+        val a = ShizukuOriginSample.runShell("c", 2_000) { ShizukuOriginSample.OpenedShell(input) {} }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Text("hit:$dir\nend\n"), a)
+    }
+
+    @Test
+    fun `an exception before the end marker is a read failure, not an answer`() {
+        var first = true
+        val input = object : java.io.InputStream() {
+            override fun read(): Int = throw UnsupportedOperationException()
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!first) throw java.io.IOException("Stream closed.")
+                first = false
+                val t = "hit:$dir\n".toByteArray(); t.copyInto(b, off); return t.size
+            }
+        }
+        val a = ShizukuOriginSample.runShell("c", 2_000) { ShizukuOriginSample.OpenedShell(input) {} } as ShizukuServerOrigin.ShellAnswer.Failed
+        assertEquals(OriginWhy.SHELL_READ_FAILED, a.why)
+    }
+
+    @Test
+    fun `a stream that never delivers the end marker still times out`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val a = ShizukuOriginSample.runShell("c", 100) {
+            ShizukuOriginSample.OpenedShell(NeverEnding("hit:$dir\n", release)) { release.countDown() }
+        }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.TIMED_OUT), a)
+    }
 }

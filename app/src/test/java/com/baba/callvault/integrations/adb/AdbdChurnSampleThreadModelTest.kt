@@ -43,6 +43,7 @@ class AdbdChurnSampleThreadModelTest {
     private val healOrigin = slot<ShizukuOrigin>()
     private var leaseHolder: Thread? = null
     private val refusals = mutableListOf<String>()
+    private val never = java.util.concurrent.CountDownLatch(1)
 
     @Before
     fun setUp() {
@@ -59,9 +60,12 @@ class AdbdChurnSampleThreadModelTest {
                 throw IOException("refused: this thread does not hold the ADB lease")
             }
             val bytes = ByteArrayInputStream("hit:$dir\nend\n".toByteArray())
+            // Like libadb with output and close arrived together: the data is delivered and the stream then never ends for the reader.
             val input = mockk<AdbInputStream>(relaxed = true) {
-                every { read(any<ByteArray>()) } answers { bytes.read(firstArg<ByteArray>()) }
-                every { read(any<ByteArray>(), any(), any()) } answers { bytes.read(firstArg<ByteArray>(), secondArg(), thirdArg()) }
+                every { read(any<ByteArray>()) } answers { bytes.read(firstArg<ByteArray>()).let { if (it >= 0) it else { never.await(); -1 } } }
+                every { read(any<ByteArray>(), any(), any()) } answers {
+                    bytes.read(firstArg<ByteArray>(), secondArg(), thirdArg()).let { if (it >= 0) it else { never.await(); -1 } }
+                }
             }
             mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns input }
         }
@@ -69,6 +73,7 @@ class AdbdChurnSampleThreadModelTest {
 
     @After
     fun tearDown() {
+        never.countDown()
         BoundedCall.forgetForTest()
         unmockkAll()
     }

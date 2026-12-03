@@ -75,7 +75,7 @@ internal object ShizukuOriginSample {
             BoundedName.ORIGIN_READ, capMs,
             onTimeout = { runCatching { shell.close() } },
         ) {
-            val text = try { String(shell.input.readBytes()) } finally { runCatching { shell.close() } }
+            val text = try { readUntilComplete(shell.input) } finally { runCatching { shell.close() } }
             text.takeIf { it.isNotEmpty() }
         }
         return when (result) {
@@ -86,4 +86,26 @@ internal object ShizukuOriginSample {
             is BoundedResult.Threw -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_READ_FAILED, result.error)
         }
     }
+
+    /**
+     * Reads until the end marker is in, or the stream ends. A read that throws AFTER the marker does not undo the answer; one that
+     * throws before it is the caller's failure. Never waits for EOF once the answer is complete (see [ShizukuServerOrigin.isComplete]).
+     */
+    private fun readUntilComplete(input: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(READ_CHUNK)
+        for (chunk in 0 until MAX_CHUNKS) { // bounded: the answer is a few hundred bytes; the cap and the stream close end it sooner
+            val n = try { input.read(buffer) } catch (e: java.io.IOException) {
+                if (ShizukuServerOrigin.isComplete(out.toString())) break
+                throw e
+            }
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (ShizukuServerOrigin.isComplete(out.toString())) break
+        }
+        return out.toString()
+    }
+
+    private const val READ_CHUNK = 1024
+    private const val MAX_CHUNKS = 256
 }

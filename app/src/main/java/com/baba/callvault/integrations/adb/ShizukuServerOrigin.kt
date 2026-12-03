@@ -52,6 +52,13 @@ internal object ShizukuServerOrigin {
             "printf '$END\\n'"
     }
 
+    /**
+     * True once [text] holds the end marker as a whole line: the command has said everything it will say. The reader stops here and
+     * never waits for the stream to close: libadb keeps a stream open for its reader when the output and the close arrive together
+     * (a 0.1 s command), so waiting for EOF waited out the whole cap (2026-12-03, TIMED_OUT in 2 of 3 runs).
+     */
+    fun isComplete(text: String): Boolean = text.lineSequence().any { it.trim() == END }
+
     /** What one run of the command gave: the text it printed, or the typed reason there is none. */
     sealed class ShellAnswer {
         data class Text(val text: String) : ShellAnswer()
