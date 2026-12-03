@@ -56,4 +56,6 @@ enum class RuleDoubt {
     LENGTH_NEAR_LIMIT,
     /** Judging the call threw. */
     JUDGE_FAILED,
+    /** The count's overall judging budget was used up before this call was judged (it is retried). */
+    JUDGE_OUT_OF_TIME,
 }

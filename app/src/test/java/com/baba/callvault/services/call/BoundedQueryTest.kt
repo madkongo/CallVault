@@ -61,4 +61,42 @@ class BoundedQueryTest {
             assertSame(other, e)
         }
     }
+
+    @Test fun `a provider that ignores the cancel and answers late is said, and its late answer is still returned`() {
+        val said = java.util.concurrent.atomic.AtomicInteger()
+        val result = BoundedQuery.within(20L, onNoAck = { said.incrementAndGet() }) { signal ->
+            val cancelled = CountDownLatch(1)
+            signal.setOnCancelListener { cancelled.countDown() }
+            cancelled.await()
+            9
+        }
+        assertEquals(9, result)
+        assertEquals("said once", 1, said.get())
+    }
+
+    @Test fun `a provider that never returns after the cancel is said once the grace has passed`() {
+        val said = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val t = Thread { BoundedQuery.within(20L, ackGraceMs = 20L, onNoAck = { said.countDown() }) { release.await() } }
+        t.start()
+        assertTrue("said while the query is still stuck", said.await(30, java.util.concurrent.TimeUnit.SECONDS))
+        release.countDown()
+        t.join()
+    }
+
+    @Test fun `a provider that acknowledges the cancel is not reported`() {
+        val said = java.util.concurrent.atomic.AtomicInteger()
+        try {
+            BoundedQuery.within(20L, ackGraceMs = 20L, onNoAck = { said.incrementAndGet() }) { signal ->
+                val cancelled = CountDownLatch(1)
+                signal.setOnCancelListener { cancelled.countDown() }
+                cancelled.await()
+                throw OperationCanceledException("cancelled")
+            }
+            fail("expected a timeout")
+        } catch (e: BoundedQuery.TimedOut) {
+            Thread.sleep(100)
+            assertEquals(0, said.get())
+        }
+    }
 }

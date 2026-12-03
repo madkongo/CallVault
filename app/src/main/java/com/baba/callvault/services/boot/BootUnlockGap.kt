@@ -16,6 +16,7 @@ import com.baba.callvault.data.health.CallLogReader
 import com.baba.callvault.data.health.ExpectState
 import com.baba.callvault.data.health.GapExpectation
 import com.baba.callvault.data.health.SetupHealthStore
+import com.baba.callvault.services.call.RuleDoubt
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.permissions.PermissionChecks
@@ -93,7 +94,13 @@ object BootUnlockGap {
         val retryDelayMs: Long = RETRY_DELAY_MS,
         val wallClock: () -> Long = System::currentTimeMillis,
         val elapsedClock: () -> Long = SystemClock::elapsedRealtime,
+        /** The overall budget of judging one window's calls, and the clock it is read on (a test ticks it). */
+        val judgeBudgetMs: Long = JUDGE_BUDGET_MS,
+        val judgeClock: () -> Long = SystemClock::elapsedRealtime,
     )
+
+    /** Judging one window's calls (a contacts lookup of up to 2 s each, serial, under the gate) stops after this long: about seven lookups that all run into their bound. */
+    const val JUDGE_BUDGET_MS = 15_000L
 
     /** Tries of one window: the count itself, then one more at the next start of the app. */
     private const val MAX_ATTEMPTS = 2
@@ -181,6 +188,8 @@ object BootUnlockGap {
     internal fun scheduleRetry(context: Context, hooks: Hooks = Hooks()) {
         val app = context.applicationContext
         hooks.retryScope.launch {
+            // Nothing pending (the usual app start): nothing waits, nothing is parked for the delay.
+            if (UnlockCountPending.readAll(app).isEmpty()) return@launch
             delay(hooks.retryDelayMs)
             runCatchingSuspend { retryPending(app, hooks.wallClock(), hooks) }
                 .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
@@ -279,11 +288,20 @@ object BootUnlockGap {
             }
         }
         // Calls told at an earlier try are skipped by their own ends, not by the ring: more than a ring of newer calls may have pushed their marks out.
-        val candidates = missed(rows.entries, SetupHealthStore(app).read().observedCallEnds + toldBefore, bootWall, unlockWall, expects)
+        // The ring also holds this window's own marks (the ends told at an earlier try): they must not hide a NEIGHBOUR call within the ring's 90 s tolerance, so
+        // they are taken out of it and the told calls are skipped by their exact end instead (N2-019 r4: a retry of calls the budget left unjudged).
+        val observedByRecorder = SetupHealthStore(app).read().observedCallEnds.filterNot { it in toldBefore }
+        val candidates = missed(rows.entries, observedByRecorder, bootWall, unlockWall, expects)
+            .filterNot { (it.startedAt + it.durationSeconds * 1_000L) in toldBefore }
         // The user's own rules, by the same functions the live path asks: a call a rule skips is not "not recorded", a call a rule cannot be
         // checked for is not claimed either way (N2-019 r2 HIGH-1).
         val judge = hooks.judgeFor(app, prefs)
-        val judged = candidates.map { it to judge.judge(it) }
+        // One budget for the whole serial loop (each lookup is bounded, N of them are not): what it leaves unjudged is UNKNOWN, said with its cause, and
+        // counted by the retry (its told ends are kept, so no call is told twice).
+        val judgeStart = hooks.judgeClock()
+        val judged = candidates.map { call ->
+            call to if (hooks.judgeClock() - judgeStart >= hooks.judgeBudgetMs) CallVerdict.Unknown(RuleDoubt.JUDGE_OUT_OF_TIME) else judge.judge(call)
+        }
         val calls = judged.filter { it.second is CallVerdict.Counted }.map { it.first }
         val skipped = judged.filter { it.second is CallVerdict.SkippedByRule }.map { it.first }
         val doubtful = judged.mapNotNull { (it.second as? CallVerdict.Counted)?.doubts }.flatten()
