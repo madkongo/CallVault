@@ -16,7 +16,7 @@ import android.net.Uri
 import com.baba.callvault.MainActivity
 import com.baba.callvault.ProcessScope
 import com.baba.callvault.ui.navigation.NotificationDestination
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
@@ -32,7 +32,6 @@ internal object MissedNoticeSeen {
     private const val EXTRA_ABOUT = "com.baba.callvault.extra.MISSED_NOTICE_ABOUT"
     private const val SCHEME = "callvault-missed"
     private const val SWIPE_REQUEST_CODE = 4743
-    private const val TAG = "CV:MissedNoticeSeen"
 
     private fun identify(intent: Intent, boot: Long, about: Long): Intent = intent
         .setData(Uri.parse("$SCHEME://notice/$boot/$about"))
@@ -69,12 +68,19 @@ internal object MissedNoticeSeen {
         BootUnlockGap.say(app, SafeLine.of(WdLines.BG_NOTICE_GONE))
     }
 
+    /** [forgetFrom] that never throws (a corrupt record, a failed commit): the failure is said with its cause and false is returned. */
+    suspend fun forgetSafely(app: Context, intent: Intent?): Boolean {
+        return runCatchingSuspend { forgetFrom(app, intent) }
+            .onFailure { BootUnlockGap.say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(BootUnlockGap.Skip.FAILED), Arg.failure(it))) }
+            .isSuccess
+    }
+
     /** For the Activity: a tap that arrives with this notice's boots is handled off the main thread. A relaunch from the recents list is not a tap. */
     fun noteOpened(context: Context, intent: Intent?) {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (bootsOf(intent) == null) return
         val app = context.applicationContext
-        ProcessScope.scope.launch { runCatchingSuspend { forgetFrom(app, intent) }.onFailure { AppLogger.w(TAG, "Could not drop the seen notice record: ${it.javaClass.simpleName}") } }
+        ProcessScope.scope.launch { forgetSafely(app, intent) }
     }
 
     private fun bootsOf(intent: Intent?): Pair<Long, Long>? {
@@ -95,7 +101,7 @@ class MissedNoticeSwipeReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         ProcessScope.scope.launch {
             try {
-                MissedNoticeSeen.forgetFrom(app, intent)
+                MissedNoticeSeen.forgetSafely(app, intent)
             } finally {
                 pending?.finish()
             }
