@@ -19,6 +19,7 @@ class VoipStartRecoveryTest {
     private val handed = mutableListOf<VoipStartRecovery.Waiting>()
 
     @After fun tearDown() {
+        VoipStartRecovery.resetFreshBinderForTest()
         VoipStartRecovery.onRecorderReady = null
         VoipStartRecovery.clear(VoipStartRecovery.peekForTest()?.episode ?: 0)
         for (ep in 1..9) VoipStartRecovery.clear(ep)
@@ -78,5 +79,30 @@ class VoipStartRecoveryTest {
         VoipStartRecovery.onRecorderReady = { handed += it }
         VoipStartRecovery.recorderConnected()
         assertEquals(false, VoipStartRecovery.isLateStart(1))
+    }
+
+    // ---- r2 general M6: a recorder that connected after the call was detected is late, whether or not an episode was waiting ----
+    @Test fun `a recorder that connected after the call was detected is late though no start was waiting`() {
+        VoipStartRecovery.noteFreshBinder(nowElapsed = 5_000L)
+        assertEquals(true, VoipStartRecovery.isLateStart(11, callDetectedAtMs = 4_000L))
+    }
+
+    @Test fun `a recorder that was already up when the call was detected is not late`() {
+        VoipStartRecovery.noteFreshBinder(nowElapsed = 5_000L)
+        assertEquals(false, VoipStartRecovery.isLateStart(11, callDetectedAtMs = 6_000L))
+    }
+
+    @Test fun `an unknown detection time or an unknown connect time is never read as late by the clock`() {
+        VoipStartRecovery.noteFreshBinder(nowElapsed = 5_000L)
+        assertEquals("no detection time", false, VoipStartRecovery.isLateStart(11, callDetectedAtMs = 0L))
+        assertEquals("no episode", false, VoipStartRecovery.isLateStart(null, callDetectedAtMs = 4_000L))
+    }
+
+    @Test fun `the start asks with the detector's detection time and every fresh binder is stamped`() {
+        fun read(vararg c: String) = c.map { java.io.File(it) }.first { it.exists() }.readText()
+        val coordinator = read("app/src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt", "src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
+        val app = read("app/src/main/java/com/baba/callvault/CallVaultApplication.kt", "src/main/java/com/baba/callvault/CallVaultApplication.kt")
+        assertEquals(true, coordinator.contains("VoipStartRecovery.isLateStart(start?.episode, VoipArmState.snapshot().callDetectedAtMs)"))
+        assertEquals(true, app.contains("VoipStartRecovery.noteFreshBinder("))
     }
 }

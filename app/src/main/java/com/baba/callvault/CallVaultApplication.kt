@@ -486,6 +486,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
             pid ?: 0
         }
     }
+    // BabApps #500: stamped first, so a start that races this connection already sees that the recorder came up after the call was detected.
+    com.baba.callvault.services.recording.VoipStartRecovery.noteFreshBinder(android.os.SystemClock.elapsedRealtime())
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)

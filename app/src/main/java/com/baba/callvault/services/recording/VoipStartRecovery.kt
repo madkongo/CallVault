@@ -73,7 +73,26 @@ internal object VoipStartRecovery {
      * True when [episode]'s start was handed over by [recorderConnected] (a late recorder). Read by the start, which snapshots it
      * for the call's end. False for null, 0 (no episode) and any other episode.
      */
-    fun isLateStart(episode: Int?): Boolean = episode != null && episode != 0 && lateEpisode.get() == episode
+    /** When the newest recorder binder arrived (elapsedRealtime; 0 = none this process). Stamped by every fresh binder, whether or not a start was waiting. */
+    @Volatile private var freshBinderAt = 0L
+
+    /** A fresh recorder binder arrived at [nowElapsed] (BabApps #500, r2 M6): any call detected BEFORE this is a late start. */
+    fun noteFreshBinder(nowElapsed: Long) { freshBinderAt = nowElapsed }
+
+    internal fun resetFreshBinderForTest() { freshBinderAt = 0L }
+
+    /**
+     * True when [episode]'s start was handed over by [recorderConnected] (a late recorder), OR when the recorder connected after the call was
+     * detected ([callDetectedAtMs] before the newest fresh binder, both elapsedRealtime): a recorder that came up between the call's audio track and
+     * the detector's first start (a hand-over arm, a relaunch while the start is debounced) was never "waiting", yet armed late. Unknown times
+     * (0) never read as late by the clock. Read by the start, which snapshots it for the call's end. False for null and 0 (no episode).
+     */
+    fun isLateStart(episode: Int?, callDetectedAtMs: Long = 0L): Boolean {
+        if (episode == null || episode == 0) return false
+        if (lateEpisode.get() == episode) return true
+        val connectedAt = freshBinderAt
+        return callDetectedAtMs > 0L && connectedAt > 0L && callDetectedAtMs < connectedAt
+    }
 
     internal fun peekForTest(): Waiting? = waiting.get()
 }

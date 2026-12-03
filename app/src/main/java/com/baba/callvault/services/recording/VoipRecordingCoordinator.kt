@@ -535,7 +535,7 @@ object VoipRecordingCoordinator {
             }
         }
         startedViaNormalMode = viaNormalMode
-        startedLate = VoipStartRecovery.isLateStart(start?.episode)
+        startedLate = VoipStartRecovery.isLateStart(start?.episode, VoipArmState.snapshot().callDetectedAtMs)
         if (startedLate) CallEndLog.record(context, SafeLine.of(VoipLines.CO_LATE_START_NEEDS_FAR_PROOF, Arg.seq(start?.episode ?: 0)))
         normalModeAnswerWanted = viaNormalMode && callPackage != null && prefs.isRecordFromAnswerEnabled()
         pending = saf
