@@ -1,0 +1,69 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+/**
+ * The app-wide point of contact between the sideload hand-over and the launcher / a call's bring-up (W5 G04-D2 §2.6). Two volatile reads and
+ * two volatile writes; nothing here blocks, so the call path gains no wait of its own.
+ */
+internal object SideloadHandover {
+    @Volatile private var runner: SideloadHandoverRunner? = null
+
+    /** True from just before the launcher's kill until `launchOnce` returns: the runner skips with LAUNCHER_LIVE while it is set. */
+    @Volatile var launcherLive: Boolean = false
+        private set
+
+    fun install(r: SideloadHandoverRunner?) { runner = r }
+
+    /** A hand-over is ASKED or STARTED: the launcher waits for it instead of killing the stale recorder. */
+    fun inFlight(): Boolean = runner?.inFlight() == true
+
+    /**
+     * The launcher holds a LIVE, round-tripping ADB shell and is about to clear and kill (after SHELL_READY, before `launchOnce`): it is proven
+     * able to replace the recorder, so a pending hand-over is withdrawn (a system act, never counted). Returns true when one was withdrawn.
+     */
+    fun launcherAboutToKill(): Boolean {
+        launcherLive = true
+        return runner?.withdraw() == true
+    }
+
+    fun launcherDone() { launcherLive = false }
+
+    /** A call's bring-up, with the call ANSWERED and the nonce not yet consumed: the hand-over steps aside. Never while RINGING. */
+    fun callAnswered(): Boolean = runner?.withdraw() == true
+}
+
+/**
+ * The launcher's wait for an in-flight hand-over (W5 G04-D2 §2.6, review r3 L1): bounded by the hand-over's own budget and stop-aware. Pure over
+ * its inputs. The waiters of this: the launcher (holding `heavyAdbLock` for up to [BUDGET_MS]), which post-update recovery, the keep-alive tick
+ * and a call's bring-up all enter; a call that joins is ended at once by its STOP. Off Wi-Fi the launcher never reaches its withdraw, so the
+ * hand-over wins; on Wi-Fi a hand-over that has not armed in time loses to the launcher, which withdraws it at SHELL_READY.
+ */
+internal object HandoverWait {
+    enum class Result { CONNECTED, STOPPED, NONE }
+
+    /** 1 s ask + 10 s arrival wait, the runner's own budget. */
+    const val BUDGET_MS = SideloadHandoverRunner.ASK_BOUND_MS + SideloadHandoverRunner.ARRIVE_WAIT_MS
+    const val POLL_MS = 100L
+
+    fun await(
+        inFlight: () -> Boolean, isConnected: () -> Boolean, stopped: () -> Boolean,
+        now: () -> Long, sleep: (Long) -> Unit, budgetMs: Long = BUDGET_MS,
+    ): Result {
+        val start = now()
+        // The loop ends at the budget, at the connection, at the call's STOP, or when no hand-over is in flight any more.
+        while (now() - start < budgetMs) {
+            if (isConnected()) return Result.CONNECTED
+            if (stopped()) return Result.STOPPED
+            if (!inFlight()) return Result.NONE
+            sleep(POLL_MS)
+        }
+        return if (isConnected()) Result.CONNECTED else Result.NONE
+    }
+}

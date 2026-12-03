@@ -112,6 +112,8 @@ object RecorderRingPing {
      * in the always-on log (the user's first seconds, or the whole call, may be lost). No I/O beyond one log line.
      */
     fun onCallSignal(context: Context, ringing: Boolean, nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean {
+        // G04-D2 §2.3: a ring (carrier or app call) is a trigger of the sideload hand-over. One `execute`, and only while a stale handle is kept.
+        com.baba.callvault.server.SideloadHandoverWiring.post(context)
         val active = DuringCallsWd.isActive(context)
         if (!ringing && !active) return false
         // One call gives several signals (a ring, the answer, the app's own): the later ones do not ask again. A ring always asks (its own 3 s gate dedupes).

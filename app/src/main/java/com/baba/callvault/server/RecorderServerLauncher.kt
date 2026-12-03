@@ -231,6 +231,17 @@ object RecorderServerLauncher {
             Poll.NONE -> Unit
         }
 
+        // G04-D2 §2.6: a sideload hand-over in flight is waited for (bounded, stop-aware), never cancelled here: off Wi-Fi the kill below could
+        // not be followed by a launch, so cancelling would lose the calls the hand-over exists to save.
+        when (HandoverWait.await(SideloadHandover::inFlight, { RecorderConnection.isConnected }, BringUpDeadline.current(), SystemClock::elapsedRealtime, { Thread.sleep(it) })) {
+            HandoverWait.Result.CONNECTED -> {
+                applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
+                return true
+            }
+            HandoverWait.Result.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_HANDOVER))
+            HandoverWait.Result.NONE -> Unit
+        }
+
         val apk = context.applicationInfo.sourceDir
         val perAttemptMs = (timeoutMs / MAX_LAUNCH_ATTEMPTS).coerceAtLeast(2000L)
 
@@ -362,7 +373,9 @@ object RecorderServerLauncher {
 
             val fallback = KeyAttempts.useFallback(keyFailures, MAX_LAUNCH_ATTEMPTS)
             val keyState = LaunchKeyState()
-            val step = launchOnce(context, apk, n, fallback, keyState)
+            // G04-D2 §2.6: a live shell is held, so this launcher can replace the recorder: a pending hand-over steps aside, now (not counted).
+            SideloadHandover.launcherAboutToKill()
+            val step = try { launchOnce(context, apk, n, fallback, keyState) } finally { SideloadHandover.launcherDone() }
             LaunchProgress.stamp(ProgressStep.LAUNCH_COMMAND_SENT, n)
             if (step == LaunchStep.SPARED_RECORDING_DAEMON) {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another

@@ -123,7 +123,7 @@ object RecorderServer {
             if (successorNonce != null) AppLogger.i(TAG, "started as a successor (nonce ${successorNonce.take(8)}…)")
             stage = RecorderStartupLog.Stage.DELIVERY
             val delivered = if (successorNonce != null) {
-                val result = BinderDelivery.deliverSuccessorResult(stub.asBinder(), authority, successorNonce)
+                val result = BinderDelivery.deliverSuccessorResult(stub.asBinder(), authority, successorNonce, apkPath)
                 val accepted = result == DeliveryResult.ACCEPTED
                 if (SuccessorExit.mustExit(successorNonce, accepted)) {
                     // G04-D2 §2.10: a hand-over successor whose app died after the old recorder was killed is the one host left; it stays.

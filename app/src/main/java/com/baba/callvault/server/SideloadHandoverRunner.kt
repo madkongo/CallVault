@@ -12,7 +12,7 @@ import com.baba.callvault.server.SideloadHandoverPolicy.Decision
 import com.baba.callvault.server.SideloadHandoverPolicy.Tries
 
 /**
- * The sideload hand-over's runner (W5 G04-D2 §2.4, §2.5, §2.6). It runs on its OWN single-thread executor (`cv-handover`), holds NO lock
+ * The sideload hand-over's runner (W5 G04-D2 §2.4, §2.5, §2.6). It runs one pass at a time on the process scope, holds NO lock
  * while it asks or waits, and every external fact comes through [Deps], so the whole sequence is tested with fakes. Nothing here blocks a
  * call: the only waiter on it is the launcher's bounded, stop-aware `awaitHandover` (through [inFlight]).
  */

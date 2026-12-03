@@ -1,0 +1,190 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import android.content.Context
+import android.os.IBinder
+import android.os.SystemClock
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.RecordingState
+import com.baba.callvault.system.diagnostics.HandoverLog
+import com.baba.callvault.utils.DurablePrefs
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.launch
+
+/** The stale recorder the app was handed after an install-over, kept ONLY on a positive proof (W5 G04-D2 §2.2). Never armed, never given recording commands. */
+internal class StaleHostHandle(val binder: IBinder, val hostApk: String, val pid: Int, val startTicks: Long)
+
+/**
+ * The persisted hand-over state (W5 G04-D2 §2.2, §2.4): the try counters for one stale daemon lifetime and the in-flight mark. Written with
+ * commit() off the main thread (the runner's own thread); read at process start to tell an app death after the ask (`HO_HANDLE_LOST`).
+ */
+@DurablePrefs(offMain = "SideloadHandoverRunner runs on the process scope (IO); the process-start read runs on the app-start release thread")
+internal object HandoverStore {
+    private const val FILE = "cv_sideload_handover"
+
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun loadTries(context: Context, stalePid: Int, startTicks: Long, boot: Int): SideloadHandoverPolicy.Tries {
+        val p = prefs(context)
+        val saved = SideloadHandoverPolicy.Tries(
+            p.getInt("pid", -1), p.getLong("ticks", -1L), p.getInt("count", 0), p.getLong("last", 0L), p.getInt("boot", -1),
+        )
+        return saved.forDaemon(stalePid, startTicks, boot)
+    }
+
+    fun saveTries(context: Context, t: SideloadHandoverPolicy.Tries) {
+        prefs(context).edit().putInt("pid", t.stalePid).putLong("ticks", t.staleStartTicks).putInt("count", t.count)
+            .putLong("last", t.lastFailElapsed).putInt("boot", t.bootCount).commit()
+    }
+
+    fun writeMark(context: Context, stage: SideloadHandoverRunner.Stage, stalePid: Int, boot: Int) {
+        prefs(context).edit().putString("stage", stage.name).putInt("mark_pid", stalePid).putInt("mark_boot", boot).commit()
+    }
+
+    /** The stage a previous process left behind (NONE when it ended cleanly). */
+    fun leftStage(context: Context): SideloadHandoverRunner.Stage =
+        runCatching { SideloadHandoverRunner.Stage.valueOf(prefs(context).getString("stage", null) ?: "NONE") }.getOrDefault(SideloadHandoverRunner.Stage.NONE)
+}
+
+/**
+ * Keeps the stale handle and runs the hand-over on the process scope (the process scope). Every trigger only posts here: the
+ * provider call, a ring and the keep-alive tick do no I/O on their own thread (W5 G04-D2 §2.3).
+ */
+internal object SideloadHandoverWiring {
+    @Volatile private var handle: StaleHostHandle? = null
+    @Volatile private var runner: SideloadHandoverRunner? = null
+    /** One pass at a time: a trigger that finds one running does nothing (the runner re-reads everything at its own next pass). */
+    private val running = AtomicBoolean(false)
+
+    /** The kept stale recorder's binder, or null. For the arrival's second busy read. */
+    fun staleBinder(): IBinder? = handle?.binder?.takeIf { runCatching { it.isBinderAlive }.getOrDefault(false) }
+
+    /** True when a stale handle is kept (the ring and tick triggers post only then: one `execute` per ring). */
+    fun hasHandle(): Boolean = handle != null
+
+    /** [proven]: the G13 proof (an EQUAL install secret, or an absent one with a matching fallback record). Anything else is never kept (`HO_SKIP(UNPROVEN)`). */
+    fun keep(context: Context, binder: IBinder, hostApk: String?, pid: Int, startTicks: Long, proven: Boolean): Boolean {
+        if (!proven || hostApk.isNullOrEmpty() || pid <= 0) return false
+        val h = StaleHostHandle(binder, hostApk, pid, startTicks)
+        runCatching { binder.linkToDeath({ if (handle?.binder === binder) handle = null }, 0) }.onFailure { return false }
+        handle = h
+        post(context)
+        return true
+    }
+
+    fun post(context: Context) {
+        val app = context.applicationContext
+        if (handle == null) return
+        if (!running.compareAndSet(false, true)) return
+        // The process scope (IO): nothing runs on the caller's thread (a provider call, a ring, a tick). The pass is bounded (about 16 s) and holds no lock.
+        runCatching {
+            com.baba.callvault.ProcessScope.scope.launch {
+                try {
+                    runnerFor(app).runOnce()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (t: Exception) {
+                    // Never silent: a pass that threw is one line with its class, and the next trigger runs a fresh pass.
+                    com.baba.callvault.utils.AppLogger.w("CV:Handover", "hand-over pass threw ${t.javaClass.simpleName}")
+                } finally {
+                    running.set(false)
+                }
+            }
+        }.onFailure { running.set(false) }
+    }
+
+    private fun runnerFor(app: Context): SideloadHandoverRunner =
+        runner ?: synchronized(this) { runner ?: SideloadHandoverRunner(RealDeps(app)).also { runner = it; SideloadHandover.install(it) } }
+
+    private class Reply(val text: String?)
+
+    private class RealDeps(private val app: Context) : SideloadHandoverRunner.Deps {
+        private val boot get() = RecorderTrustStore.bootCount(app)
+
+        override fun snapshot(): SideloadHandoverRunner.Snapshot {
+            val prefs = AppPreferences(app)
+            val h = handle
+            return SideloadHandoverRunner.Snapshot(
+                standaloneMode = BackendChoice.of(prefs.getPrivilegedMode()) == BackendChoice.ADB,
+                recordingStopped = prefs.getRecordingState() == RecordingState.STOPPED,
+                recorderHeld = RecorderConnection.service?.asBinder()?.let { runCatching { it.pingBinder() }.getOrDefault(false) } == true,
+                handleAlive = h != null && runCatching { h.binder.isBinderAlive }.getOrDefault(false),
+                installedApk = app.applicationInfo.sourceDir, handleApk = h?.hostApk, launcherLive = SideloadHandover.launcherLive,
+                stalePid = h?.pid ?: -1, staleStartTicks = h?.startTicks ?: -1L,
+            )
+        }
+
+        override fun loadTries(stalePid: Int, staleStartTicks: Long) = HandoverStore.loadTries(app, stalePid, staleStartTicks, boot)
+        override fun saveTries(t: SideloadHandoverPolicy.Tries) = HandoverStore.saveTries(app, t)
+        private var toldNoPermission = false
+
+        override fun phase(): CallPhase.Phase {
+            val r = CallPhaseReader.read(app)
+            // Once: a known-missing phone permission is read from the signals that need none (G04-D2 r3 M2), and the log says so.
+            if (r.basis == CallPhase.Basis.NO_PHONE_PERMISSION_NONE && !toldNoPermission) {
+                toldNoPermission = true
+                log(SideloadHandoverRunner.Event.PhaseUnreadable)
+            }
+            return r.phase
+        }
+
+        override fun staleBusy(): Boolean? {
+            val b = handle?.binder ?: return null
+            val dump = SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
+                Reply(runCatching { IRecorderService.Stub.asInterface(b).diagnosticDump(RecorderBusy.DUMP_KEY, null).orEmpty() }.getOrNull())
+            }?.text
+            return when (HandoverArrivalBusy.readOf(dump)) {
+                HandoverArrivalBusy.Read.UNREAD -> null // no answer is busy, decided by the policy
+                HandoverArrivalBusy.Read.FREE -> false
+                else -> true
+            }
+        }
+
+        override fun newNonce(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+        override fun ask(installedApk: String, nonce: String): SideloadHandoverRunner.Answer {
+            val b = handle?.binder ?: return SideloadHandoverRunner.Answer.NoAnswer
+            val reply = SwapStartGate.bounded(SideloadHandoverRunner.ASK_BOUND_MS) {
+                Reply(runCatching { IRecorderService.Stub.asInterface(b).handoverToInstalled(installedApk, nonce) }.getOrElse { "threw" })
+            } ?: return SideloadHandoverRunner.Answer.NoAnswer
+            val text = reply.text
+            return when {
+                text == null -> SideloadHandoverRunner.Answer.Unsupported
+                text == HandoverRefusal.ANSWER_STARTED -> SideloadHandoverRunner.Answer.Started
+                text == "threw" -> SideloadHandoverRunner.Answer.NoAnswer
+                else -> SideloadHandoverRunner.Answer.Refused(HandoverRefusal.codeOf(text))
+            }
+        }
+
+        override fun successorArrived(): Boolean {
+            val held = RecorderConnection.service?.asBinder() ?: return false
+            return held !== handle?.binder && runCatching { held.isBinderAlive }.getOrDefault(false)
+        }
+
+        override fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean): Boolean {
+            val end = SystemClock.elapsedRealtime() + timeoutMs
+            while (true) {
+                if (isDone()) return true
+                if (cancelled() || SystemClock.elapsedRealtime() >= end) return false
+                runCatching { Thread.sleep(POLL_MS) }
+            }
+        }
+
+        override fun nowElapsed() = SystemClock.elapsedRealtime()
+        override fun writeMark(stage: SideloadHandoverRunner.Stage) = HandoverStore.writeMark(app, stage, handle?.pid ?: -1, boot)
+
+        override fun log(event: SideloadHandoverRunner.Event) {
+            HandoverLog.record(app, event)
+        }
+    }
+
+    private const val POLL_MS = 100L
+}
