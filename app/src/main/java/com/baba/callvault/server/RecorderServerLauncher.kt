@@ -154,7 +154,8 @@ object RecorderServerLauncher {
         // one slice and onBusy says so. Every other caller passes none and waits for the holder exactly as the old monitor did.
         AdbShell.heavyAdbLock.withLockWaiting(
             "the daemon launch",
-            stop = BringUpDeadline.current(),
+            // A call's stop, or (BabApps #496) the pairing refresh's own: its relaunch never holds up a call's bring-up on this lock.
+            stop = BringUpDeadline.current().let { call -> RelaunchLockStop.current().let { refresh -> { call() || refresh() } } },
             onBusy = { holder ->
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_LOCK_HELD, if (holder == null) Arg.line(SafeLine.of(SetupLines.LA_LOCK_HELD_SOMEONE)) else Arg.threadName(holder)))
                 false
