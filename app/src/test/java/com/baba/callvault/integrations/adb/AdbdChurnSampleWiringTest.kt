@@ -94,8 +94,10 @@ class AdbdChurnSampleWiringTest {
     @Test
     fun `the off-Wi-Fi arm and the disarm restart adbd only inside an around block`() {
         val blocks = aroundBlocks(shellSource)
-        assertEquals("the arm and the disarm each call around once: $blocks", 2, blocks.size)
-        val restartSites = Regex("""(?<!fun )armFireThread\(mgr|openStream\("usb:"\)|openStream\("tcpip:""").findAll(shellSource).map { it.range.first }.toList()
+        // Round 2 of rf/g04-e2: the pairing refresh's own `tcpip:` and `usb:` (pairingFireTcpip, pairingCloseUsb) are two more callers, each
+        // inside its own around block, so four in all. They restart through fireStream, which the restart-site scan below now matches too.
+        assertEquals("the arm, the disarm and the two pairing-refresh restarts each call around once: $blocks", 4, blocks.size)
+        val restartSites = Regex("""(?<!fun )armFireThread\(mgr|(?<!fun )fireStream\(mgr|openStream\("usb:"\)|openStream\("tcpip:""").findAll(shellSource).map { it.range.first }.toList()
         assertTrue("restart sites were not found, is the source still read? $restartSites", restartSites.size >= 3)
         for (site in restartSites) {
             val owner = blocks.firstOrNull { site in it }
@@ -111,14 +113,19 @@ class AdbdChurnSampleWiringTest {
     fun `the arm and the disarm ask the veto again after the sample, never before it only`() {
         // `around` asks `recheck` after the sample (AdbdChurnNoticeOriginTest); here: both callers pass the caller's own veto as recheck.
         val calls = Regex("""AdbdChurnNotice\.around\(""").findAll(shellSource).map { it.range.last }.toList()
-        assertEquals(2, calls.size)
+        assertEquals(4, calls.size)
         for (open in calls) {
             val argsEnd = matching(shellSource, open, '(', ')')
-            assertTrue(shellSource.substring(open, argsEnd).contains("recheck = mayProceed"))
+            val args = shellSource.substring(open, argsEnd)
+            // The pairing refresh passes its own call veto (`stop`), which also reads the call state, as the recheck.
+            assertTrue(args.contains("recheck = mayProceed") || args.contains("recheck = { if (stop()) CallBlock.CALL_UP else null }"))
         }
     }
 
     private fun insideArmFireThread(site: Int): Boolean {
+        // Since the pairing refresh shares fireStream, armFireThread is the one-line `= fireStream(...)` form (rf/g04-e2).
+        val lineStart = shellSource.lastIndexOf('\n', site) + 1
+        if (shellSource.substring(lineStart, shellSource.indexOf('\n', site).let { if (it < 0) shellSource.length else it }).contains("private fun armFireThread(")) return true
         val def = shellSource.indexOf("private fun armFireThread(")
         if (def < 0) return false
         val open = shellSource.indexOf('{', def)
