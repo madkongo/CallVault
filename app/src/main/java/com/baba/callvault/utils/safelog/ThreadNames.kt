@@ -113,6 +113,7 @@ internal object ThreadNames {
         "cv-shizuku-origin",
         "cv-shizuku-permission",
         "cv-shizuku-ping",
+        "cv-shizuku-start-ping",
         "cv-shizuku-status",
         "cv-shizuku-probe",
         "cv-shizuku-shell",

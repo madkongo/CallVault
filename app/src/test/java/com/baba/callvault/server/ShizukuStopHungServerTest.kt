@@ -59,6 +59,10 @@ class ShizukuStopHungServerTest {
     @After
     fun tearDown() {
         hung.countDown()
+        // A test that bound must not leave its binding to the next one (the backend is a process-wide object).
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns true
+        stopOnWorker(remove = false)
         ShizukuBackend.offMain = realOffMain
         unmockkAll()
         ShizukuBackend.resetOwedRemovalForTest()
@@ -189,5 +193,81 @@ class ShizukuStopHungServerTest {
         every { Shizuku.pingBinder() } returns true
         assertTrue(stopOnWorker())
         verify(exactly = 1) { Shizuku.unbindUserService(any(), any(), true) }
+    }
+
+    private fun bindMocks(): MutableList<ServiceConnection> {
+        val bound = mutableListOf<ServiceConnection>()
+        every { Shizuku.bindUserService(any(), capture(bound)) } returns Unit
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        com.baba.callvault.data.AppPreferences(app).setPrivilegedMode(com.baba.callvault.data.PrivilegedMode.SHIZUKU)
+        ShizukuBackend.attach(app)
+        return bound
+    }
+
+    @Test
+    fun `a start is not refused because a stop's ping is still hung`() {
+        val bound = bindMocks()
+        val first = java.util.concurrent.atomic.AtomicBoolean(true)
+        every { Shizuku.pingBinder() } answers {
+            if (first.getAndSet(false)) { while (hung.count > 0) { try { hung.await(30, TimeUnit.SECONDS) } catch (_: InterruptedException) { } } }
+            true
+        }
+        stopOnWorker() // its ping is hung and stays pinned past the cap
+        assertTrue(BoundedCall.isRunning(BoundedName.SHIZUKU_PING))
+
+        val started = ShizukuBackend.start()
+
+        assertTrue("the server answers: the start must not be Refused by the stop's pinned ping", started.ok)
+        assertEquals(1, bound.size)
+    }
+
+    @Test
+    fun `a second hung stop keeps the first abandoned connection too`() {
+        val bound = bindMocks()
+        every { Shizuku.pingBinder() } returns true
+        assertTrue(ShizukuBackend.start().ok)
+        serverHangsOnPing()
+        stopOnWorker() // abandons bound[0]
+        hung.countDown()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns true
+        assertTrue(ShizukuBackend.start().ok) // bound[1]; a bind clears the owed flag
+        val hung2 = CountDownLatch(1)
+        every { Shizuku.pingBinder() } answers {
+            while (hung2.count > 0) { try { hung2.await(30, TimeUnit.SECONDS) } catch (_: InterruptedException) { } }
+            false
+        }
+        stopOnWorker() // abandons bound[1]
+        hung2.countDown()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns true
+
+        stopOnWorker()
+
+        verify(exactly = 1) { Shizuku.unbindUserService(any(), bound[0], true) }
+        verify(exactly = 1) { Shizuku.unbindUserService(any(), bound[1], true) }
+    }
+
+    @Test
+    fun `a stop racing a bind does not remove the new binding's service`() {
+        val bound = bindMocks()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val first = java.util.concurrent.atomic.AtomicBoolean(true)
+        every { Shizuku.pingBinder() } answers {
+            if (first.getAndSet(false)) { entered.countDown(); release.await(5, TimeUnit.SECONDS) }
+            true
+        }
+        val done = CountDownLatch(1)
+        Thread { ShizukuBackend.stop(true); done.countDown() }.apply { isDaemon = true }.start()
+        assertTrue(entered.await(10, TimeUnit.SECONDS))
+
+        assertTrue(ShizukuBackend.start().ok) // a new binding begins while the stop's ping is out
+        release.countDown()
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1, bound.size)
+        verify(exactly = 0) { Shizuku.unbindUserService(any(), any(), any()) }
     }
 }
