@@ -21,22 +21,32 @@ internal object ShizukuServerOrigin {
     const val PROC_ROOT = "/proc"
     private const val HIT = "hit:"
     private const val END = "end"
+    private const val NO_PID = "nopid"
+    const val PID_SOURCE = "pidof shizuku_server"
 
     /**
-     * One shell command, the candidate dirs as positional words. `grep -q` and the `2>/dev/null` are deliberate: shell cannot read
-     * most `environ` files, the device grep then exits 2 even when it found a match, and the first draft (`grep -l ... && echo hit`)
-     * therefore never said hit (PIN-1a spike). `-q` answers 0 on a match whatever else it could not read. The trailing `/` keeps a
-     * dir from matching another dir it is only a prefix of. [dirs] must already be [ShizukuStarterPaths.isShellSafe].
+     * One shell command, the candidate dirs as positional words. It reads ONLY the environ of the pid(s) of `shizuku_server`
+     * ([pidSource]), so another shell process that merely holds a `CLASSPATH` (a client app's user service) proves nothing, and it
+     * matches the line `CLASSPATH=<dir>/...` as a whole variable at its start (the environ is split on NUL), so `BOOTCLASSPATH=` or a
+     * longer value cannot match. A shell `case` pattern with the dir quoted compares it literally. No `grep` is involved, so the
+     * device grep's exit status 2 on unreadable files (PIN-1a spike: it made the first draft always answer UNPROVEN) cannot matter.
+     * The trailing `/` keeps a dir from matching another dir it is only a prefix of. No pid -> `nopid` (unknown). Output is by
+     * `printf`, not `echo`. [dirs] must already be [ShizukuStarterPaths.isShellSafe].
      */
-    fun command(dirs: List<String>, procRoot: String = PROC_ROOT): String {
+    fun command(dirs: List<String>, procRoot: String = PROC_ROOT, pidSource: String = PID_SOURCE): String {
         val words = dirs.joinToString(" ") { "'$it'" }
-        return "set -- $words; for d in \"\$@\"; do grep -qsF -- \"CLASSPATH=\$d/\" $procRoot/[0-9]*/environ 2>/dev/null && echo \"$HIT\$d\"; done; echo $END"
+        return "set -- $words; p=\$($pidSource); " +
+            "if [ -z \"\$p\" ]; then printf '$NO_PID\\n'; else " +
+            "for pid in \$p; do { tr '\\0' '\\n' < \"$procRoot/\$pid/environ\"; } 2>/dev/null | " +
+            "while IFS= read -r l; do for d in \"\$@\"; do case \"\$l\" in \"CLASSPATH=\$d/\"*) printf '$HIT%s\\n' \"\$d\";; esac; done; done; done; fi; " +
+            "printf '$END\\n'"
     }
 
     /** Reads [output] for the questions asked about [dirs]. A missing end marker is a cut-off read: unknown, whatever else it said. */
     fun parse(output: String?, dirs: List<String>): ShizukuOrigin {
         val lines = output?.lines()?.map { it.trim() }.orEmpty()
         if (END !in lines) return ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER)
+        if (NO_PID in lines) return ShizukuOrigin.Unknown(OriginWhy.NO_SERVER_PID)
         val hits = lines.filter { it.startsWith(HIT) }.map { it.removePrefix(HIT) }.filter { it in dirs }.distinct()
         return when (hits.size) {
             0 -> ShizukuOrigin.Unproven(OriginWhy.NO_MATCH)

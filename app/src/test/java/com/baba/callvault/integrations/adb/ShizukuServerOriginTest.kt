@@ -130,8 +130,11 @@ class ShizukuServerOriginTest {
 
     private fun env(vararg kv: String): ByteArray = kv.joinToString("\u0000", postfix = "\u0000").toByteArray()
 
+    /** What `pidof shizuku_server` answers in these tests (the pids of the live server(s)). */
+    private var pidSource = "echo 200"
+
     private fun runCommand(dirs: List<String>, proc: File): String {
-        val p = ProcessBuilder("sh", "-c", ShizukuServerOrigin.command(dirs, proc.path)).redirectErrorStream(false).start()
+        val p = ProcessBuilder("sh", "-c", ShizukuServerOrigin.command(dirs, proc.path, pidSource)).redirectErrorStream(false).start()
         val text = p.inputStream.readBytes().toString(Charsets.UTF_8)
         assertTrue(p.waitFor(20, TimeUnit.SECONDS))
         return text
@@ -156,6 +159,59 @@ class ShizukuServerOriginTest {
     }
 
     @Test
+    fun `only the server pid's environ is read, not any other shell process that holds the dir`() {
+        // A client app's Shizuku UserService runs as shell with CLASSPATH=<its own apk>: it must not prove its own dir.
+        val clientDir = "/data/app/~~Cl==/com.client.app-Ie=="
+        val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"), "250" to env("CLASSPATH=$clientDir/base.apk"))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real, clientDir), proc)
+        assertEquals(ShizukuOrigin.Proven(real), ShizukuServerOrigin.parse(text, listOf(real, clientDir)))
+    }
+
+    @Test
+    fun `a client service's dir is not proven when only it holds the dir`() {
+        val clientDir = "/data/app/~~Cl==/com.client.app-Ie=="
+        val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"), "250" to env("CLASSPATH=$clientDir/base.apk"))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(clientDir), proc)
+        assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), ShizukuServerOrigin.parse(text, listOf(clientDir)))
+    }
+
+    @Test
+    fun `no server pid found is unknown, so nothing starts`() {
+        pidSource = "true"
+        val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real), proc)
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_SERVER_PID), ShizukuServerOrigin.parse(text, listOf(real)))
+    }
+
+    @Test
+    fun `the value must start with the dir, a variable name that ends in CLASSPATH does not count`() {
+        val proc = fakeProc("100" to null, "200" to env("BOOTCLASSPATH=$real/x.jar", "SYSTEMSERVERCLASSPATH=$real/y.jar"))
+        assumeUnreadableFilesExist(proc)
+        val text = runCommand(listOf(real), proc)
+        assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), ShizukuServerOrigin.parse(text, listOf(real)))
+    }
+
+    @Test
+    fun `a dir with shell pattern characters is matched literally`() {
+        val odd = "/data/app/~~A*==/pkg.x?-B[1]=="
+        val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$odd/base.apk"))
+        assumeUnreadableFilesExist(proc)
+        assertEquals(ShizukuOrigin.Proven(odd), ShizukuServerOrigin.parse(runCommand(listOf(odd), proc), listOf(odd)))
+        val other = "/data/app/~~Axx==/pkg.xy-B1=="
+        assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), ShizukuServerOrigin.parse(runCommand(listOf(other), proc), listOf(other)))
+    }
+
+    @Test
+    fun `the command prints with printf and never echo`() {
+        val c = ShizukuServerOrigin.command(listOf(real))
+        assertTrue(c, c.contains("printf") && !c.contains("echo"))
+        assertTrue(c.contains("pidof shizuku_server"))
+    }
+
+    @Test
     fun `a decoy dir with no server started from it is not a hit`() {
         val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"))
         assumeUnreadableFilesExist(proc)
@@ -173,6 +229,7 @@ class ShizukuServerOriginTest {
 
     @Test
     fun `two servers from two candidate dirs are ambiguous`() {
+        pidSource = "echo 200 300"
         val proc = fakeProc("100" to null, "200" to env("CLASSPATH=$real/base.apk"), "300" to env("CLASSPATH=$decoy/base.apk"))
         assumeUnreadableFilesExist(proc)
         val text = runCommand(listOf(real, decoy), proc)
@@ -190,7 +247,7 @@ class ShizukuServerOriginTest {
 
     @Test
     fun `the default command reads the real proc`() {
-        assertTrue(ShizukuServerOrigin.command(listOf(real)).contains("/proc/[0-9]*/environ"))
+        assertTrue(ShizukuServerOrigin.command(listOf(real)).contains("/proc/\$pid/environ"))
     }
 
     @Test
