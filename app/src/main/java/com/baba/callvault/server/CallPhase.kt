@@ -40,7 +40,7 @@ internal object CallPhase {
         val appAnsweredFresh: Boolean,
         /** The in-process detector holds an app call (an answered one, whatever the audio mode says). */
         val appCallHeld: Boolean = false,
-        /** A carrier call's recording notice is held (the carrier service is up for a call); an answer signal only without the phone permission. */
+        /** A carrier call is LIVE-recording (the service state is Active, which follows OFFHOOK; a Standby notice posted at the ring does not count); an answer signal only without the phone permission. */
         val recordingNoticeHeld: Boolean = false,
     )
 

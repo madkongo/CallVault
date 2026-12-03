@@ -39,7 +39,9 @@ internal object CallPhaseReader {
             appRinging = VoipRingMemory.anyRinging(now),
             appAnsweredFresh = VoipRingMemory.anyAnsweredFresh(now),
             appCallHeld = VoipArmState.snapshot().phase != VoipArmState.Phase.IDLE,
-            recordingNoticeHeld = SharedStatusNotice.isHeldByRecording,
+            // The carrier notice is claimed at the RING too (a Standby notice), so "a claim is held" says nothing about an answer (G04-D2 fix r1).
+            // Only the live recording state (Active, set after the line went OFFHOOK and the recorder started) counts.
+            recordingNoticeHeld = SharedStatusNotice.live != SharedStatusNotice.Live.NONE,
         )
     }
 
