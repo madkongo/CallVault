@@ -33,6 +33,8 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     MIC_PATH("mic path: {} why={}"),
     SINK_PRIVACY("sink privacy: {} zeroed={}ms"),
     ARM_STATE("loopback arm: {} ok={}"),
+    VC_LEVELS("vc levels: {} ch0 peak={} ch1 peak={} over={}ms"),
+    FAR_PLAYER("far player class: {} players={}"),
     CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
 

@@ -27,6 +27,8 @@ internal class SinkProbe(
     private val nowMs: () -> Long,
     private val boundMs: Long = SwitchThresholds.PROBE_ACTIVE_MS,
     private val pollMs: Long = SwitchThresholds.PLAYER_POLL_MS,
+    /** The tester-report records (the far players' class); null in a test that does not read them. */
+    private val trace: CompositeTrace? = null,
 ) : ProbePort {
     override fun probe(uids: CarrierUidSet?, stop: () -> Boolean): ProbeAnswer {
         if (uids == null) return ProbeAnswer(SwitchCode.UNAVAILABLE, "")
@@ -37,12 +39,16 @@ internal class SinkProbe(
             val startMs = nowMs()
             var soundMs = 0L
             var lastPoll = Long.MIN_VALUE
+            var lastClass: CarrierUidSet.PlayerClass? = null
             // Ends at the bound, a stop, a verdict, or a failed read: the time check is on every pass.
             while (!stop() && nowMs() - startMs < boundMs) {
                 val now = nowMs()
                 if (lastPoll == Long.MIN_VALUE || now - lastPoll >= pollMs) {
                     lastPoll = now
-                    when (uids.classify(readUids())) {
+                    val live = readUids()
+                    val cls = uids.classOf(live)
+                    if (cls != lastClass) { lastClass = cls; trace?.note(CompositeTrace.Event.PLAYER_CLASS, cls.name, (live?.size ?: 0).toLong()) }
+                    when (uids.classify(live)) {
                         CarrierUidSet.PlayerVerdict.FOREIGN -> return ProbeAnswer(SwitchCode.APP_VC_PLAYER, "")
                         CarrierUidSet.PlayerVerdict.UNREADABLE -> return ProbeAnswer(SwitchCode.UNAVAILABLE, "")
                         CarrierUidSet.PlayerVerdict.CARRIER_ONLY -> {}

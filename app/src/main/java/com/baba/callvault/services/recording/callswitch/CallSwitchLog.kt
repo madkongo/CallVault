@@ -51,7 +51,7 @@ object CallSwitchLog {
     enum class ModeLabel { IN_CALL, IN_COMMUNICATION, NOT_A_CALL, UNKNOWN }
     enum class ProofLabel { NOT_NEEDED, PROVEN, UNPROVEN }
     enum class GateLabel { PASS, FAIL, PENDING, NOT_RUN }
-    enum class NearWhy { LEARNED_MAP, CORRELATED, RUNS_UNSUPPORTED, SPEAKER, ROUTE_UNREADABLE, UNSURE, MIXED_OR_MONO }
+    enum class NearWhy { LEARNED_MAP, CORRELATED, RUNS_UNSUPPORTED, SPEAKER, ROUTE_UNREADABLE, UNSURE, MIXED_OR_MONO, NO_MAP }
     enum class MicPath { SHIPPED_ROW, DEVICE_CLEARED, REFUSED_NOT_CLEARED, REFUSED_TERM, UNPROVEN, WOULD_MUTE, OPENED }
     enum class ShapeLabel { SEPARATED, MIXED, UNKNOWN }
 
@@ -69,7 +69,8 @@ object CallSwitchLog {
         NearKnowledge.RUNS_UNSUPPORTED -> nearDecision(NearBasis.INFERRED, NearWhy.RUNS_UNSUPPORTED)
         NearKnowledge.UNSURE -> nearDecision(NearBasis.INFERRED, NearWhy.UNSURE)
         NearKnowledge.MIXED_OR_MONO -> nearDecision(NearBasis.INFERRED, NearWhy.MIXED_OR_MONO)
-        NearKnowledge.NEAR_TEST_NEEDED, NearKnowledge.NEAR_LOST, NearKnowledge.UNKNOWN -> null
+        NearKnowledge.UNKNOWN -> nearDecision(NearBasis.INFERRED, NearWhy.NO_MAP)
+        NearKnowledge.NEAR_TEST_NEEDED, NearKnowledge.NEAR_LOST -> null
     }
     fun micPath(path: MicPath, why: RouteReason?) = SafeLine.of(L.MIC_PATH, Arg.code(path), Arg.code(why ?: RouteReason.NO_SIDE_NO_MIC))
     fun sinkPrivacy(why: SinkPrivacyGuard.CloseReason, zeroedMs: Long) = SafeLine.of(L.SINK_PRIVACY, Arg.code(why), n(zeroedMs))
@@ -82,9 +83,15 @@ object CallSwitchLog {
     /** The loopback policy's arm state at each arm point (D3-1): the reason it is wanted or not, and whether the recorder did what was asked. Outside any call. */
     fun armState(why: com.baba.callvault.services.recording.LoopbackArmPolicy.Why, ok: Boolean) = SafeLine.of(L.ARM_STATE, Arg.code(why), Arg.flag(ok))
 
+    /** VOICE_CALL's own channel peaks (0 to 32768) over [windowMs], at the start and every 10 s (V-1). Closed code, counts, a duration. */
+    fun vcLevels(whenWord: LevelsWhen, peak0: Long, peak1: Long, windowMs: Long) = SafeLine.of(L.VC_LEVELS, Arg.code(whenWord), n(peak0), n(peak1), n(windowMs))
+    fun farPlayer(cls: CarrierUidSet.PlayerClass, players: Long) = SafeLine.of(L.FAR_PLAYER, Arg.code(cls), n(players))
+    fun nearTestNotRun() = SafeLine.of(L.NEAR_TEST_UNKNOWN, Arg.code(NearLabel.NOT_RUN))
+
     fun levelGate(why: LevelGateReason) = SafeLine.of(L.LEVEL_GATE, Arg.code(why))
 
-    enum class NearLabel { LIVE_IS_FAR, LIVE_IS_NEAR, UNSURE, SPEAKER, ROUTE_UNREADABLE }
+    enum class NearLabel { LIVE_IS_FAR, LIVE_IS_NEAR, UNSURE, SPEAKER, ROUTE_UNREADABLE, NOT_RUN }
+    enum class LevelsWhen { START, EVERY }
     enum class VerdictLabel { OK, FAILED, UNKNOWN }
 }
 

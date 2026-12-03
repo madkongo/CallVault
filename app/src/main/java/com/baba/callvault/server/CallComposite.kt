@@ -89,6 +89,18 @@ internal class CallComposite(
     private var lastVcSlotMs = Long.MIN_VALUE
     private var lastSinkSlotMs = Long.MIN_VALUE
 
+    // The tester-report records that need a running state (design r4): VOICE_CALL's own channel levels, the far players' class, the output position for gap marks.
+    private var carrierSet: CarrierUidSet? = null
+    private var lastPlayerClass: CarrierUidSet.PlayerClass? = null
+    private var levelPeak0 = 0
+    private var levelPeak1 = 0
+    private var levelSlots = 0
+    private var levelStartMs = Long.MIN_VALUE
+    private var levelsStartTold = false
+    private var outSlots = 0L
+    private var outGapFrames = 0L
+    private var tsUntrustedTold = false
+
     /** VOICE_CALL's measured clock drift against BOOTTIME (parts per million), set by the stream's driver for the offset line. */
     @Volatile var driftPpm: Double = 0.0
 
@@ -141,6 +153,7 @@ internal class CallComposite(
             val h = holdFactory()
             hold = h
             guard = SinkPrivacyGuard(uids, h) { why -> onSinkClosed(why) }
+            carrierSet = uids
             closedBy = null
             runs?.sinkOpened()
         }
@@ -205,7 +218,10 @@ internal class CallComposite(
 
     /** A player read that BEGAN at [readStartMs]; [uids] null when it failed. */
     fun onPlayerPoll(readStartMs: Long, uids: List<Int>?) {
-        synchronized(lock) { guard?.onPoll(readStartMs, uids) }
+        synchronized(lock) {
+            guard?.onPoll(readStartMs, uids)
+            noteFarPlayerClass(uids)
+        }
         closeHostIfDue()
     }
 
@@ -218,6 +234,7 @@ internal class CallComposite(
                 val slot = stereo.copyOfRange(k * per, (k + 1) * per)
                 if (nearKnown) runs?.vc(slot, nearCh)
                 if (peak(slot, 1 - nearCh, 2) > SOUND_PEAK) lastVcFarSoundMs = startMs + k * slotMs
+                noteLevels(startMs + k * slotMs, slot)
                 pending.addLast(VcSlot(startMs + k * slotMs, slot))
             }
         }
@@ -248,7 +265,7 @@ internal class CallComposite(
                 val head = pending.firstOrNull() ?: break
                 if (!all && now - head.atMs < delayMs) break
                 pending.removeFirst()
-                if (head is GapItem) { out += CompositeOut.Gap(head.frames); continue }
+                if (head is GapItem) { noteGap(head.frames); out += CompositeOut.Gap(head.frames); continue }
                 head as VcSlot
                 val key = Math.floorDiv(head.atMs + slotMs / 2, slotMs)
                 val far = selectionAt(head.atMs)
@@ -258,6 +275,9 @@ internal class CallComposite(
                     gap = if (far == FarSrc.SINK && !committed.containsKey(key)) slotFrames.toLong() else 0L
                     val heardAt = if (far == FarSrc.SINK) lastSinkSoundMs else lastVcFarSoundMs
                     out += CompositeOut.Swap(far, gap, carryHeard = heardAt != Long.MIN_VALUE && head.atMs - heardAt <= SwitchThresholds.CARRY_HEARD_MS)
+                    if (gap > 0L) noteGap(gap, counted = false)
+                    // The far side's own clock shift is not applied by this composite (K2 shifts nothing yet): said as 0 and not measured, never as a measurement.
+                    if (far == FarSrc.SINK) trace?.note(CompositeTrace.Event.K2_SHIFT, "NONE", 0L, 0L)
                     lastEmittedFar = far
                 }
                 val sink = if (far == FarSrc.SINK) committed[key].also { if (it == null) missingSinkSlots++ else { sinkSlotsOut++; lastSinkSlotMs = head.atMs } } else null
@@ -265,6 +285,7 @@ internal class CallComposite(
                 val composed = CompositeFrames.compose(head.stereo, nearCh, if (far == FarSrc.SINK) FarChoice.SINK else FarChoice.VC_FAR, sink, null)
                 if (nearKnown) runs?.selected(composed, nearCh)
                 out += CompositeOut.Pcm(composed)
+                outSlots++
                 committed.remove(key)
             }
             // The COMPOSITE_OFFSET line (design §4.2a): at the start and every 60 s, where the far side's slots sit against the near side's.
@@ -278,6 +299,44 @@ internal class CallComposite(
             if (oldest != null) { val oldestKey = Math.floorDiv(oldest + slotMs / 2, slotMs); committed.keys.removeAll { it < oldestKey - 1 } }
         }
         return out
+    }
+
+    /** Under [lock]. One GAP record: where on the output timeline (ms from its first frame) frames were not captured, and how long. [counted] false for a swap's own zeros, which sit inside a slot. */
+    private fun noteGap(frames: Long, counted: Boolean = true) {
+        val atMs = (outSlots * slotMs) + outGapFrames * 1000L / rate
+        trace?.note(CompositeTrace.Event.GAP, "NONE", atMs, frames * 1000L / rate)
+        if (counted) outGapFrames += frames
+    }
+
+    /** Under [lock]. VOICE_CALL's own channel peaks at the start (once, pinned) and every [LEVEL_EVERY_MS] (design r4: V-1 "each VOICE_CALL channel's level"). */
+    private fun noteLevels(slotAtMs: Long, slot: ShortArray) {
+        if (trace == null) return
+        levelPeak0 = maxOf(levelPeak0, peak(slot, 0, 2)); levelPeak1 = maxOf(levelPeak1, peak(slot, 1, 2)); levelSlots++
+        if (levelStartMs == Long.MIN_VALUE) levelStartMs = slotAtMs
+        val windowMs = levelSlots * slotMs
+        val due = if (!levelsStartTold) windowMs >= LEVEL_START_MS else windowMs >= LEVEL_EVERY_MS
+        if (!due) return
+        trace.note(CompositeTrace.Event.LEVELS, if (!levelsStartTold) "START" else "EVERY", levelPeak0.toLong(), levelPeak1.toLong(), windowMs, 0L, pinned = !levelsStartTold)
+        levelsStartTold = true
+        levelPeak0 = 0; levelPeak1 = 0; levelSlots = 0
+    }
+
+    /** Under [lock]. The class of the live far players, noted when it changes (V-1: is the carrier's own player in the set, or an app?). */
+    private fun noteFarPlayerClass(uids: List<Int>?) {
+        val set = carrierSet ?: return
+        val cls = set.classOf(uids)
+        if (cls == lastPlayerClass) return
+        lastPlayerClass = cls
+        trace?.note(CompositeTrace.Event.PLAYER_CLASS, cls.name, (uids?.size ?: 0).toLong())
+    }
+
+    /** The stream placed a chunk by its read moment because `getTimestamp` failed: told once, the pairing is untrusted from then on. Never throws. */
+    fun noteTimestampUnavailable() {
+        synchronized(lock) {
+            if (tsUntrustedTold) return
+            tsUntrustedTold = true
+            trace?.note(CompositeTrace.Event.TS_UNAVAILABLE, "NONE")
+        }
     }
 
     /** The largest absolute sample of [s] at [from], [from] + [step], ... */
@@ -297,5 +356,9 @@ internal class CallComposite(
     private companion object {
         /** A slot counts as sound above this peak (the verdict's own dither ceiling, as the gate's). */
         const val SOUND_PEAK = 100
+
+        /** The first levels line after this much VOICE_CALL, then one every [LEVEL_EVERY_MS]. */
+        const val LEVEL_START_MS = 1_000L
+        const val LEVEL_EVERY_MS = 10_000L
     }
 }

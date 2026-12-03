@@ -51,7 +51,7 @@ internal class CompositeDriver(
         val total = carryLen + frames * 4
         val firstFrame = framesIn - carryLen / 4
         val placed = clock.place(firstFrame, readNanos, frames + carryLen / 4)
-        if (placed.untrusted) untrusted++
+        if (placed.untrusted) { untrusted++; composite.noteTimestampUnavailable() }
         val slots = total / slotBytes
         if (slots > 0) {
             val bytes = ByteArray(slots * slotBytes)

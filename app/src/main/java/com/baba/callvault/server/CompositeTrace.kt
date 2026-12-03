@@ -14,29 +14,32 @@ package com.baba.callvault.server
  * Closed words and small numbers only; never a uid, package or path. A ring: the oldest line goes first, and the periodic OFFSET line never pushes out a privacy line
  * (those are kept apart).
  */
-internal class CompositeTrace(private val maxPeriodic: Int = MAX_PERIODIC, private val maxPrivacy: Int = MAX_PRIVACY) {
-    enum class Event { OFFSET, SINK_CLOSED, SINK_PRIVACY }
+internal class CompositeTrace(private val maxPeriodic: Int = MAX_PERIODIC, private val maxPinned: Int = MAX_PINNED) {
+    enum class Event { OFFSET, SINK_CLOSED, SINK_PRIVACY, LEVELS, PLAYER_CLASS, TS_UNAVAILABLE, K2_SHIFT, GAP }
 
     private val periodic = ArrayDeque<String>()
-    private val privacy = ArrayDeque<String>()
+    private val pinned = ArrayDeque<String>()
 
-    /** `v1;EVENT;code;a;b;c;d`: [code] is a closed word (an enum's name) or NONE. */
+    /**
+     * `c1;EVENT;code;a;b;c;d`: [code] is a closed word (an enum's name) or NONE. A [pinned] line (a privacy event, a start line, a change, a gap) is kept apart from the
+     * periodic ones, so a long call's every-10-s lines never push out the line that says why a sink closed or where a gap was.
+     */
     @Synchronized
-    fun note(event: Event, code: String, a: Long = 0L, b: Long = 0L, c: Long = 0L, d: Long = 0L) {
+    fun note(event: Event, code: String, a: Long = 0L, b: Long = 0L, c: Long = 0L, d: Long = 0L, pinned: Boolean = event != Event.OFFSET && event != Event.LEVELS) {
         val line = "$VERSION;${event.name};$code;$a;$b;$c;$d"
-        val q = if (event == Event.OFFSET) periodic else privacy
-        val cap = if (event == Event.OFFSET) maxPeriodic else maxPrivacy
+        val q = if (pinned) this.pinned else periodic
+        val cap = if (pinned) maxPinned else maxPeriodic
         if (q.size >= cap) q.removeFirst()
         q.addLast(line)
     }
 
-    @Synchronized fun dump(): String = (privacy + periodic).joinToString("\n")
-    @Synchronized fun clear() { periodic.clear(); privacy.clear() }
+    @Synchronized fun dump(): String = (pinned + periodic).joinToString("\n")
+    @Synchronized fun clear() { periodic.clear(); pinned.clear() }
 
     companion object {
         const val VERSION = "c1"
         const val DUMP_KEY = "composite_trace"
-        const val MAX_PERIODIC = 40
-        const val MAX_PRIVACY = 24
+        const val MAX_PERIODIC = 60
+        const val MAX_PINNED = 64
     }
 }

@@ -32,6 +32,18 @@ class CarrierUidSet(val uids: Set<Int>, val imsFound: Boolean) {
         UNREADABLE,
     }
 
+    /** What the live players ARE, for the tester's report (V-1), without any uid: the carrier's own system track, another member of the set (phone or an IMS package), or something outside it. */
+    enum class PlayerClass { NONE_LIVE, SYSTEM, IN_SET, OUTSIDE, UNREADABLE }
+
+    /** Worst class wins: any player outside the set is OUTSIDE, then a non-system member is IN_SET, then the system uid. A failed read is UNREADABLE, never "none". */
+    fun classOf(livePlayerUids: List<Int>?): PlayerClass = when {
+        livePlayerUids == null -> PlayerClass.UNREADABLE
+        livePlayerUids.isEmpty() -> PlayerClass.NONE_LIVE
+        livePlayerUids.any { it !in uids } -> PlayerClass.OUTSIDE
+        livePlayerUids.any { it != SYSTEM_UID } -> PlayerClass.IN_SET
+        else -> PlayerClass.SYSTEM
+    }
+
     fun classify(livePlayerUids: List<Int>?): PlayerVerdict = when {
         livePlayerUids == null -> PlayerVerdict.UNREADABLE
         livePlayerUids.all { it in uids } -> PlayerVerdict.CARRIER_ONLY
