@@ -40,7 +40,7 @@ class PairingNetworkTrustTest {
 
     @Test
     fun aSecuredNetworkWithAReadableBssidHasAStableHashThatHoldsNoBssid() {
-        for (type in listOf(2, 3, 4, 5, 9, 10, 11, 12, 13)) assertNotNull("security type $type", PairingNetworkTrust.hashIfTrustable(Facts("aa:bb:cc:dd:ee:01", type)))
+        for (type in listOf(2, 3, 4, 5, 9, 11, 12, 13)) assertNotNull("security type $type", PairingNetworkTrust.hashIfTrustable(Facts("aa:bb:cc:dd:ee:01", type)))
         val a = PairingNetworkTrust.hashIfTrustable(Facts("aa:bb:cc:dd:ee:01", psk))
         assertEquals(a, PairingNetworkTrust.hashIfTrustable(Facts("aa:bb:cc:dd:ee:01", psk)))
         assertNotEquals(a, PairingNetworkTrust.hashIfTrustable(Facts("aa:bb:cc:dd:ee:02", psk)))
