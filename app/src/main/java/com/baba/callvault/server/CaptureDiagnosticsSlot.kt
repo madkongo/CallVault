@@ -108,10 +108,12 @@ internal class CaptureDiagnosticsSlot(
      * so the app does not wait for it and takes the empty-capture path. Only when the answer is still that capture's start line.
      */
     @Synchronized
-    fun captureFailed(id: Long) {
+    fun captureFailed(id: Long, routeLine: String = "") {
         if (live != null) return
         if (com.baba.callvault.server.encoder.FinishLine.parse(stored)?.id != id) return
-        stored = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.FAILED, null, null)
+        val failed = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.FAILED, null, null)
+        // A route line (the root scrcpy refusal) leads, as it does for a capture that ran; the app reads `path=` lines apart from the finish line.
+        stored = if (routeLine.isEmpty()) failed else routeLine + "\n" + failed
     }
 
     fun startAccepted() {

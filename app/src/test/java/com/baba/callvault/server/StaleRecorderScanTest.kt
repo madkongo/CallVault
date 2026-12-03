@@ -59,10 +59,10 @@ class StaleRecorderScanTest {
         betweenWalkAndKillsForTest = betweenWalkAndKills, readText = readText,
     )
 
-    private val daemon = arrayOf("app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/x/base.apk")
+    private val daemon = arrayOf("app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/~~r4nd==/com.baba.callvault-AbC==/base.apk")
 
     @Test
-    fun `a sibling daemon and our Shizuku recorder are cleared, never this process`() {
+    fun `a sibling daemon and our Shizuku recorder are cleared, never this process or another build's recorder`() {
         process(100, *daemon)
         process(201, *daemon)
         process(202, "com.baba.callvault:recorder")
@@ -71,8 +71,9 @@ class StaleRecorderScanTest {
 
         val answer = scan().clear()
 
-        assertEquals(listOf(201, 202, 203), killed.sorted())
-        assertEquals("v1;cleared=3;failed=0;unreadable=0", answer)
+        // W3-G13 §4.1: the instrumented-test build's recorder (203) is another app's: left alone and counted as "others".
+        assertEquals(listOf(201, 202), killed.sorted())
+        assertEquals("v1;cleared=2;failed=0;unreadable=0;others=1", answer)
     }
 
     @Test
@@ -142,9 +143,10 @@ class StaleRecorderScanTest {
 
     @Test
     fun `the filter excludes a self-check process and keeps the old answers`() {
-        assertFalse(RecorderProcessFilter.isRecorderHost("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul--selfcheck$nul"))
-        assertTrue(RecorderProcessFilter.isRecorderHost("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul/a/base.apk$nul"))
-        assertTrue(RecorderProcessFilter.isRecorderHost(null))
+        val app = "com.baba.callvault"
+        assertEquals(RecorderProcessFilter.Class.NOT_OURS, RecorderProcessFilter.classify("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul--selfcheck$nul", app))
+        assertEquals(RecorderProcessFilter.Class.OURS, RecorderProcessFilter.classify("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul/a/com.baba.callvault-x==/base.apk$nul", app))
+        assertEquals(RecorderProcessFilter.Class.UNREADABLE, RecorderProcessFilter.classify(null, app))
     }
 
     // ---- round 2: the pid is re-verified right before each kill (never the wrong process) ----
@@ -254,6 +256,127 @@ class StaleRecorderScanTest {
             process(203, "other", uid = 10001)
         }).clear()
         assertEquals(lines.toString(), 1, lines.count { it.contains("pid changed or unreadable") })
+        assertTrue(killed.isEmpty())
+    }
+
+    // ---- W3-G13 §4.1/§4.2 (G13-D1): only OUR processes, and only OUR scrcpy servers ----
+
+    private fun scrcpy(pid: Int, classpath: String?, uid: Int = 2000, start: Long = 4242, readable: Boolean = true) {
+        process(pid, "app_process", "/", "com.genymobile.scrcpy.Server", "3.3.4", "audio=true", "video=false", "control=false", start = start, uid = uid)
+        if (readable) File(proc, "$pid/environ").writeText(listOfNotNull("PATH=/system/bin", classpath?.let { "CLASSPATH=$it" }).joinToString(nul, postfix = nul))
+    }
+
+    private val ourJar = "/data/local/tmp/cv-scrcpy-3.3.4-0123456789ab.bin"
+
+    @Test
+    fun `another build's daemon and another build's recorder are left alone and counted as others`() {
+        process(201, "app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/~~r/com.baba.callvault.instrtest-x==/base.apk")
+        process(202, "com.baba.callvault.instrtest:recorder")
+        process(203, *daemon)
+        val answer = scan().clear()
+        assertEquals(listOf(203), killed)
+        assertEquals("v1;cleared=1;failed=0;unreadable=0;others=2", answer)
+        assertTrue(lines.toString(), lines.any { it.contains("not CallVault's own") })
+    }
+
+    @Test
+    fun `a clean scan answers exactly as before with no others field`() {
+        process(201, *daemon)
+        assertEquals("v1;cleared=1;failed=0;unreadable=0", scan().clear())
+    }
+
+    @Test
+    fun `a daemon whose install directory is another package is never killed even under our class name`() {
+        process(201, "app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/x/base.apk")
+        scan().clear()
+        assertTrue(killed.isEmpty())
+    }
+
+    @Test
+    fun `the scan answers for the build's own application id`() {
+        process(201, "app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/~~r/com.baba.callvault.instrtest-x==/base.apk")
+        process(202, "com.baba.callvault.instrtest:recorder")
+        val instr = StaleRecorderScan(
+            myPid = 100, kill = { killed += it }, log = { lines += it.render() }, warn = { lines += it.render() }, procRoot = proc,
+            appId = "com.baba.callvault.instrtest",
+        )
+        instr.clear()
+        assertEquals(listOf(201, 202), killed.sorted())
+    }
+
+    @Test
+    fun `our scrcpy server is killed and a desktop scrcpy beside it is not`() {
+        scrcpy(201, ourJar)
+        scrcpy(202, "/data/local/tmp/scrcpy-server.jar")
+        scrcpy(203, "/storage/emulated/0/Android/data/com.baba.callvault/files/scrcpy-3.3.4-server.jar")
+        scrcpy(204, null)
+        val answer = scan().clearScrcpy()
+        assertEquals(listOf(201, 203), killed.sorted())
+        assertEquals("v1;cleared=2;failed=0;unreadable=0;others=2", answer)
+    }
+
+    @Test
+    fun `a scrcpy server whose environment cannot be read is not killed and is counted unreadable`() {
+        scrcpy(201, ourJar, readable = false)
+        val answer = scan().clearScrcpy()
+        assertTrue(killed.isEmpty())
+        assertEquals("v1;cleared=0;failed=0;unreadable=1", answer)
+    }
+
+    @Test
+    fun `a scrcpy server under an app uid is never ours`() {
+        scrcpy(201, ourJar, uid = 10123)
+        scan().clearScrcpy()
+        assertTrue(killed.isEmpty())
+    }
+
+    @Test
+    fun `a scrcpy server whose classpath changed before the kill is not killed`() {
+        scrcpy(201, ourJar)
+        scan(betweenWalkAndKills = { scrcpy(201, "/data/local/tmp/scrcpy-server.jar") }).clearScrcpy()
+        assertTrue("a reused pid with another jar is not ours", killed.isEmpty())
+        assertTrue(lines.toString(), lines.any { it.contains("pid changed or unreadable") })
+    }
+
+    @Test
+    fun `a scrcpy server whose environment became unreadable before the kill is not killed`() {
+        scrcpy(201, ourJar)
+        val answer = scan(betweenWalkAndKills = { File(proc, "201/environ").delete() }).clearScrcpy()
+        assertTrue(killed.isEmpty())
+        assertEquals("v1;cleared=0;failed=0;unreadable=1", answer)
+    }
+
+    @Test
+    fun `the host clear leaves a live scrcpy server of ours alone and only the scrcpy clear ends it`() {
+        process(201, *daemon)
+        scrcpy(202, ourJar, start = 5555)
+        val answer = scan().clear()
+        assertEquals("a mid-call scrcpy child of this host must survive a bring-up clear", listOf(201), killed)
+        assertEquals("v1;cleared=1;failed=0;unreadable=0", answer)
+        assertTrue(lines.toString(), lines.none { it.contains("scrcpy") && it.contains("202") })
+    }
+
+    @Test
+    fun `the scrcpy-only clear ends our servers and leaves recorder hosts and the dump alone`() {
+        process(201, *daemon)
+        scrcpy(202, ourJar)
+        val s = scan()
+        s.clearScrcpy()
+        assertEquals(listOf(202), killed)
+        assertEquals("none", s.last)
+    }
+
+    @Test
+    fun `a scrcpy clear that cannot finish in time kills nothing more and answers unknown`() {
+        scrcpy(201, ourJar)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val reader: (File) -> String = { f ->
+            if (f.path.endsWith("201/environ")) while (release.count > 0L) try { release.await() } catch (_: InterruptedException) { }
+            f.readText()
+        }
+        val answer = scan(capMs = 300, readText = reader).clearScrcpy()
+        release.countDown()
+        assertTrue(answer, answer.startsWith("unknown:timeout"))
         assertTrue(killed.isEmpty())
     }
 }

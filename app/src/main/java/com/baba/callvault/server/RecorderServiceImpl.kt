@@ -93,6 +93,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      * Written and read on the worker thread only.
      */
     private var captureRoute: String = ""
+
+    /**
+     * The route line of a start that failed on EVERY path for a reason the app must be told (W3-G13 §4.2: the root scrcpy fallback was
+     * refused), answered beside the FAILED finish line. Empty for any other failed start. Written and read on the worker thread only.
+     */
+    private var failedStartRoute: String = ""
     /** What [captureDiagnostics] answers: the last capture's health, or why the last app-call start failed. */
     private val captureHealth = CaptureDiagnosticsSlot()
 
@@ -257,7 +263,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 journal.close()
                 session = null
                 // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
-                captureHealth.captureFailed(finishId)
+                captureHealth.captureFailed(finishId, failedStartRoute)
                 recordingActive.set(false)
             }
         }
@@ -810,6 +816,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     ): RecordingSession {
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
+        failedStartRoute = ""
         if (DirectAudioRecorderSession.supports(source, codec)) {
             val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId, journal = journal)
             val directStart = runCatching { direct.start() }
@@ -833,13 +840,19 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                     "be restarted (Shizuku does that when the service version changes)."
             )
         }
-        val freshJar = ScrcpyJarExtractor.ensureScrcpyJar(apkPath) // scrcpy needs its extracted jar
+        // scrcpy needs its extracted, hash-checked jar. A root host with no root-only folder is refused: nothing runs, and the route says why.
+        val freshJar = try {
+            ScrcpyJarExtractor.ensureScrcpyJar(apkPath)
+        } catch (refused: ScrcpyJarRefused) {
+            failedStartRoute = CaptureRoute.scrcpyRefused()
+            throw refused
+        }
         // scrcpy always writes stereo. When the user asked for stereo, give it the stereo floor so the
         // fallback is not the starved file #74 exists to avoid; otherwise leave it exactly as it was.
         val scrcpyRate = StereoBitRate.requestedRate(codec, bitRate, if (stereo) StereoBitRate.STEREO else StereoBitRate.MONO)
         // The scrcpy fallback gets the journal only if the direct attempt wrote nothing into it; otherwise its records would not match.
         val scrcpyJournal = if ((journal as? com.baba.callvault.media.journal.StreamJournalSink)?.started == true) { journal.close(); com.baba.callvault.media.journal.JournalSink.None } else journal
-        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId, journal = scrcpyJournal)
+        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId, journal = scrcpyJournal, clearStaleServers = { staleScan.clearScrcpy() })
         try {
             scrcpy.start()
         } catch (t: Throwable) {

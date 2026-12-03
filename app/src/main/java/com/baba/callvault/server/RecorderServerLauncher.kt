@@ -73,22 +73,20 @@ object RecorderServerLauncher {
      * loop forked a `grep` per process and measured **~25 s** on this device, dwarfing the whole rest of
      * a relaunch (the dominant chunk of the post-death "starting up" window a call races). pgrep is ~70 ms.
      *
+     * Narrowed to THIS app's install directory ([OwnDaemonPattern], W3-G13 §4.1): another build's daemon is not ended.
      * Self-exclusion: the FQCN is written `Recorder[S]erver` so this command's OWN cmdline (which contains
      * the literal `Recorder[S]erver`) does NOT match the regex, while a real daemon's cmdline
      * (`…RecorderServer …`) does. Run only on the launch path (binder not connected), and only AFTER
      * [AdbShell.waitForShellReady] confirms the shell answers, so pgrep can't hang mid-restart.
      */
-    private const val KILL_STALE_CMD =
-        "p=\$(pgrep -f 'com.baba.callvault.server.Recorder[S]erver' 2>/dev/null); [ -n \"\$p\" ] && kill \$p 2>/dev/null; true"
+    private val KILL_STALE_CMD = OwnDaemonPattern.killStale(com.baba.callvault.BuildConfig.APPLICATION_ID)
 
     /**
      * Same scan as [KILL_STALE_CMD] without the kill: one `<pid> <argv...>` line per match (the argv tells a recorder host
      * from the adb launcher shell, see [RecorderProcessFilter]) and a closing marker, so a cut-short read is not taken for
      * "no daemon".
      */
-    private const val LIST_DAEMONS_CMD =
-        "for p in \$(pgrep -f 'com.baba.callvault.server.Recorder[S]erver' 2>/dev/null); do " +
-            "echo \"\$p \$(tr '\\0' ' ' < /proc/\$p/cmdline 2>/dev/null)\"; done; echo ${StaleDaemonPolicy.END_MARKER}"
+    private val LIST_DAEMONS_CMD = OwnDaemonPattern.listDaemons(com.baba.callvault.BuildConfig.APPLICATION_ID, StaleDaemonPolicy.END_MARKER)
 
     /**
      * Below this device uptime, a reboot has just cleared every process, so no stale/orphaned daemon

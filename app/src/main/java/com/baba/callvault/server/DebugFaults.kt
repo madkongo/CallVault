@@ -45,6 +45,9 @@ import com.baba.callvault.BuildConfig
  * - binder_path2 (G13-A PIN-3, recorder side): the provider delivery uses only its second path (the system context).
  * - connect_settle_ms=<ms> (G06-C D1, app side): the pause after a new ADB connection is this many ms instead of 2500, to
  *   measure shorter ones. The shipped value is not changed by it (ConnectSettle).
+ * - direct_start_throw (G13-D1, PIN-2, recorder side): DirectAudioRecorderSession.start() refuses before any AudioRecord is made
+ *   (IllegalStateException, fixed message), so the recorder takes its scrcpy fallback; the only way to force that route on a
+ *   phone whose direct path works (the root host's /data/local/cv-scrcpy/ run).
  * - grant_blocked (G06-C, app side): the self-grant sees the OEM property as BLOCKED, so the skip can be watched on a phone
  *   that does not block the shell.
  */
@@ -163,6 +166,9 @@ object DebugFaults {
 
         /** G06-C: the self-grant reads the OEM property as BLOCKED (the skip run on a phone whose shell is not blocked). App side, debug only. */
         GRANT_BLOCKED("grant_blocked"),
+
+        /** G13-D1 (PIN-2): the direct capture's start throws before any AudioRecord, so the recorder falls back to scrcpy. Recorder side, debug only. */
+        DIRECT_START_THROW("direct_start_throw"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

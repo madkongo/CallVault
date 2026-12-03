@@ -139,6 +139,8 @@ internal class DirectAudioRecorderSession(
     }
 
     private fun startInternal() {
+        // G13-D1 (PIN-2): debug-only; forces the scrcpy fallback before any AudioRecord exists. Fixed message, nothing about the call.
+        if (faults.has(DebugFaults.Fault.DIRECT_START_THROW)) throw IllegalStateException("debug fault: direct start refused")
         val androidSource = source.androidAudioSource
             ?: throw UnsupportedOperationException("source ${source.cliKey} is not a mic-type source")
         val mime = encoderMimeFor(codec)

@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.ChannelFieldsMissing
+import com.baba.callvault.server.ScrcpyJarRefused
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.NamedFailureClass
 import com.baba.callvault.utils.safelog.SafeLine
@@ -54,7 +55,7 @@ internal object ReportedFailureClasses {
         // kotlin
         NotImplementedError::class, UninitializedPropertyAccessException::class, NoWhenBranchMatchedException::class,
         // ours (recorder package)
-        ChannelFieldsMissing::class,
+        ChannelFieldsMissing::class, ScrcpyJarRefused::class,
         com.baba.callvault.server.SuccessorArrival.OldRecorderAlive::class,
     )
 
