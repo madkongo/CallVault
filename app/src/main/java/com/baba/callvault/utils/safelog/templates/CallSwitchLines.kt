@@ -25,6 +25,14 @@ enum class CallSwitchLines(override val text: String) : LogTemplate {
     SOURCE_SPAN("source span: far={} near={} basis={} ms={}"),
     VERDICT_SPAN("span verdict: {} span={} side={} ms={}"),
     LEVEL_GATE("call switch not sent: {}"),
+    CALL_START("call switch start: gate={} level={} voicenet={}"),
+    MODE_CHANGE("audio mode: {} epoch={}"),
+    PROBE_RESULT("probe: {} why={} count={}"),
+    SWITCH_DONE("switch result: {} gap={}ms proof={} gate={}"),
+    NEAR_DECISION("near decision: {} why={}"),
+    MIC_PATH("mic path: {} why={}"),
+    SINK_PRIVACY("sink privacy: {} zeroed={}ms"),
+    CALL_SUMMARY("call switch summary: segments={} swaps={} probes={} failures={} maxoffset={}ms shape={} verdict={} gate={}"),
     ;
 
     override val area get() = "CALLSWITCH"

@@ -46,6 +46,29 @@ object CallSwitchLog {
         is SegmentVerdict.Unknown -> SafeLine.of(L.VERDICT_SPAN, Arg.code(VerdictLabel.UNKNOWN), Arg.count(v.index), Arg.code(SegmentVerdict.Side.FAR), Arg.ms(0))
     }
 
+    // --- the tester's report (owner decision 2026-12-03: V-checks answered from the debug report only). Closed codes, counts, durations, flags. Never a uid, package, SSID or path.
+    enum class VoiceNet { IWLAN, MOBILE, UNKNOWN }
+    enum class ModeLabel { IN_CALL, IN_COMMUNICATION, NOT_A_CALL, UNKNOWN }
+    enum class ProofLabel { NOT_NEEDED, PROVEN, UNPROVEN }
+    enum class GateLabel { PASS, FAIL, PENDING, NOT_RUN }
+    enum class NearWhy { LEARNED_MAP, CORRELATED, RUNS_UNSUPPORTED, SPEAKER, ROUTE_UNREADABLE, UNSURE, MIXED_OR_MONO }
+    enum class MicPath { SHIPPED_ROW, DEVICE_CLEARED, REFUSED_NOT_CLEARED, REFUSED_TERM, UNPROVEN, WOULD_MUTE, OPENED }
+    enum class ShapeLabel { SEPARATED, MIXED, UNKNOWN }
+
+    /** The gate flag state, the recorder's level (null = unreadable, logged as 0) and the voice network class, at the start of a carrier call (V-1, V-6). */
+    fun callStart(gateOn: Boolean, level: Int?, net: VoiceNet) = SafeLine.of(L.CALL_START, Arg.flag(gateOn), Arg.count(level ?: 0), Arg.code(net))
+    fun modeChange(mode: ModeLabel, epoch: Int) = SafeLine.of(L.MODE_CHANGE, Arg.code(mode), Arg.count(epoch))
+    fun probeResult(result: ProbeState, why: RouteReason?, count: Int) = SafeLine.of(L.PROBE_RESULT, Arg.code(result), Arg.code(why ?: RouteReason.PROBE_NEEDED), Arg.count(count))
+    fun switchDone(to: FarChoice, gapMs: Long, proof: ProofLabel, gate: GateLabel) = SafeLine.of(L.SWITCH_DONE, Arg.code(to), n(gapMs), Arg.code(proof), Arg.code(gate))
+    fun nearDecision(basis: NearBasis, why: NearWhy) = SafeLine.of(L.NEAR_DECISION, Arg.code(basis), Arg.code(why))
+    fun micPath(path: MicPath, why: RouteReason?) = SafeLine.of(L.MIC_PATH, Arg.code(path), Arg.code(why ?: RouteReason.NO_SIDE_NO_MIC))
+    fun sinkPrivacy(why: SinkPrivacyGuard.CloseReason, zeroedMs: Long) = SafeLine.of(L.SINK_PRIVACY, Arg.code(why), n(zeroedMs))
+
+    /** ONE line per call (grep CALLSWITCH "summary"): what a tester's report is read from. */
+    fun summary(s: CallSummary) = SafeLine.of(
+        L.CALL_SUMMARY, Arg.count(s.segments), Arg.count(s.swaps), Arg.count(s.probes), Arg.count(s.failures), n(s.maxOffsetMs), Arg.code(s.shape), Arg.code(s.verdict), Arg.code(s.gate),
+    )
+
     fun levelGate(why: LevelGateReason) = SafeLine.of(L.LEVEL_GATE, Arg.code(why))
 
     enum class NearLabel { LIVE_IS_FAR, LIVE_IS_NEAR, UNSURE, SPEAKER, ROUTE_UNREADABLE }
@@ -65,3 +88,9 @@ object CallSwitchLevelGate {
         else -> null
     }
 }
+
+/** What the end-of-call summary line says (design r2 §tester reading guide). Built by the orchestrator from its own counters; offsets come from the recorder when it publishes them. */
+data class CallSummary(
+    val segments: Int, val swaps: Int, val probes: Int, val failures: Int, val maxOffsetMs: Long,
+    val shape: CallSwitchLog.ShapeLabel, val verdict: CallSwitchLog.VerdictLabel, val gate: CallSwitchLog.GateLabel,
+)
