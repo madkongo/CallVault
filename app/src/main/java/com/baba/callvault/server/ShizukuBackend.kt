@@ -119,6 +119,24 @@ object ShizukuBackend {
         MANAGER_PERMISSIONS.firstNotNullOfOrNull { permissionOwner(context, it) }
             ?: SHIZUKU_PACKAGE.takeIf { isPackageInstalled(context, it) }
 
+    /**
+     * Every installed package that could be the Shizuku manager (W3-G13 §4.3): the owners of both permissions plus the stock name
+     * when installed, at most three, with the install dir the package manager reports. Detected by permission, never by one name.
+     * The app itself is never a candidate. A package the package manager will not describe has no dir and so can never be proven.
+     */
+    internal fun managerInstalls(context: Context): List<com.baba.callvault.integrations.adb.ManagerInstall> {
+        val own = OwnProcessNames(BuildConfigPackage.name)
+        val names = (MANAGER_PERMISSIONS.mapNotNull { permissionOwner(context, it) } +
+            listOfNotNull(SHIZUKU_PACKAGE.takeIf { isPackageInstalled(context, it) })).distinct().take(MAX_MANAGER_CANDIDATES)
+        return names.mapNotNull { name ->
+            val info = runCatching { context.packageManager.getApplicationInfo(name, 0) }.getOrNull() ?: return@mapNotNull null
+            if (info.sourceDir?.let(own::isOwnApkPath) == true) return@mapNotNull null
+            com.baba.callvault.integrations.adb.ManagerInstall(name, info.sourceDir, info.nativeLibraryDir)
+        }
+    }
+
+    private const val MAX_MANAGER_CANDIDATES = 3
+
     /** Which package declares [permission], or null when no installed app declares it. */
     private fun permissionOwner(context: Context, permission: String): String? = runCatching {
         context.packageManager.getPermissionInfo(permission, 0).packageName?.takeUnless { it.isBlank() }

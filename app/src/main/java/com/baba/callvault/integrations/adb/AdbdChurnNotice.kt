@@ -11,6 +11,8 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * Wraps the handful of operations that deliberately restart `adbd`, so one that stops somebody else's
@@ -32,12 +34,17 @@ object AdbdChurnNotice {
 
     /**
      * Runs [block], which restarts `adbd`, then starts Shizuku again if the restart stopped a running
-     * server — and tells the user either way.
+     * server, from the install dir that server was PROVEN to come from, and tells the user either way.
      *
      * The check is taken **before** the block, because afterwards the evidence is gone — that is the
      * whole difficulty with this class of failure, and why the reporter could only describe it as
      * Shizuku "disabling automatically". It is also what keeps the heal honest: only a server that was
-     * answering a moment ago is one CallVault stopped and owes a restart.
+     * answering a moment ago is one CallVault stopped and owes a restart. The same look reads the origin of that
+     * server (N2-044, [ShizukuOriginSample]): after the restart nothing is left to read.
+     *
+     * Order: sample, then [recheck] (the caller's own last veto, asked AFTER the read because the read takes a moment: audit #15),
+     * then [block]. A veto means [block] never runs, nothing is restarted, nothing is healed, and [onVetoed] gives the result.
+     * A read that fails is an unknown origin and never stops the restart (the ADB work is the point of the call).
      *
      * The heal itself does not run here. [ShizukuRestarter.healAfterAdbdRestart] hands it to a thread
      * that queues behind [AdbShell.heavyAdbLock], so it can never get in front of the ADB work
@@ -47,11 +54,21 @@ object AdbdChurnNotice {
      * @param underDialog true when a dialog on screen already warned the user; what it covered is not
      *   repeated, but what it could not know — that CallVault tried to start Shizuku again — is.
      */
-    fun <T> around(context: Context, what: String, underDialog: Boolean = false, block: () -> T): T {
+    fun <T> around(
+        context: Context,
+        what: String,
+        underDialog: Boolean = false,
+        recheck: () -> CallBlock?,
+        onVetoed: (CallBlock) -> T,
+        block: () -> T,
+    ): T {
         val advice = ShizukuChurnPolicy.decide(
             shizukuServerRunning = runCatching { ShizukuBackend.isRunning() }.getOrDefault(false),
             underDialog = underDialog,
         )
+        val origin = if (advice == ShizukuChurnAdvice.NOTHING) null else sampleOrigin(context)
+        val vetoed = try { recheck() } catch (e: Exception) { CallBlock.UNREADABLE }
+        if (vetoed != null) return onVetoed(vetoed)
         val result = block()
         when (advice) {
             ShizukuChurnAdvice.NOTHING -> Unit
@@ -62,10 +79,25 @@ object AdbdChurnNotice {
                         context,
                         what,
                         underDialog = advice == ShizukuChurnAdvice.WARN_FIRST,
+                        origin = origin ?: ShizukuOrigin.Unknown(OriginWhy.NOT_SAMPLED),
                     )
-                }.onFailure { AppLogger.w(TAG, "Could not start the Shizuku heal: ${it.message}") }
+                }.onFailure { AppLogger.w(TAG, "Could not start the Shizuku heal: ${it.javaClass.simpleName}") }
             }
         }
         return result
+    }
+
+    /** The origin of the running server, said once on the timeline; a failure is an unknown origin, never a throw. */
+    private fun sampleOrigin(context: Context): ShizukuOrigin {
+        val origin = try {
+            ShizukuOriginSample.forContext(context)
+        } catch (e: Exception) {
+            ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER)
+        }
+        runCatching {
+            TransportTimeline.event(context, SafeLine.of(AdbLines.SZR_SAMPLED))
+            TransportTimeline.event(context, SafeLine.of(origin.whyNot?.word ?: AdbLines.OW_PROVEN))
+        }
+        return origin
     }
 }

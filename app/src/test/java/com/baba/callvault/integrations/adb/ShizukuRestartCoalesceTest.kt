@@ -36,6 +36,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ShizukuRestartCoalesceTest {
 
+    private val proven = ShizukuOrigin.Proven("/data/app/~~A==/moe.shizuku.privileged.api-B==")
+
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val runs = Collections.synchronizedList(mutableListOf<Pair<String, Boolean>>())
     private val firstEntered = CountDownLatch(1)
@@ -48,7 +50,7 @@ class ShizukuRestartCoalesceTest {
         java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
         ShizukuRestarter.resetForTest()
         mockkObject(ShizukuRestarter)
-        every { ShizukuRestarter.healNow(any(), any(), any()) } answers {
+        every { ShizukuRestarter.healNow(any(), any(), any(), any()) } answers {
             runs += secondArg<String>() to thirdArg<Boolean>()
             when (runs.size) {
                 1 -> { firstEntered.countDown(); releaseFirst.await(30, TimeUnit.SECONDS) }
@@ -70,11 +72,11 @@ class ShizukuRestartCoalesceTest {
 
     @Test
     fun `requests during a heal are not dropped, they run once more after it, coalesced`() {
-        ShizukuRestarter.healAfterAdbdRestart(app, "closing the listener", underDialog = false)
+        ShizukuRestarter.healAfterAdbdRestart(app, "closing the listener", underDialog = false, origin = proven)
         assertTrue(firstEntered.await(30, TimeUnit.SECONDS))
 
-        ShizukuRestarter.healAfterAdbdRestart(app, "arming the listener", underDialog = true)
-        ShizukuRestarter.healAfterAdbdRestart(app, "switching USB debugging", underDialog = false)
+        ShizukuRestarter.healAfterAdbdRestart(app, "arming the listener", underDialog = true, origin = proven)
+        ShizukuRestarter.healAfterAdbdRestart(app, "switching USB debugging", underDialog = false, origin = proven)
         releaseFirst.countDown()
 
         assertTrue("the second request was dropped", secondDone.await(30, TimeUnit.SECONDS))
@@ -88,13 +90,13 @@ class ShizukuRestartCoalesceTest {
 
     @Test
     fun `after the heals end, a new request runs again`() {
-        ShizukuRestarter.healAfterAdbdRestart(app, "first", underDialog = false)
+        ShizukuRestarter.healAfterAdbdRestart(app, "first", underDialog = false, origin = proven)
         assertTrue(firstEntered.await(30, TimeUnit.SECONDS))
-        ShizukuRestarter.healAfterAdbdRestart(app, "second", underDialog = false)
+        ShizukuRestarter.healAfterAdbdRestart(app, "second", underDialog = false, origin = proven)
         releaseFirst.countDown()
         assertTrue(secondDone.await(30, TimeUnit.SECONDS))
 
-        ShizukuRestarter.healAfterAdbdRestart(app, "third", underDialog = true)
+        ShizukuRestarter.healAfterAdbdRestart(app, "third", underDialog = true, origin = proven)
 
         assertTrue(thirdDone.await(30, TimeUnit.SECONDS))
         assertEquals(listOf("first" to false, "second" to false, "third" to true), runs.toList())

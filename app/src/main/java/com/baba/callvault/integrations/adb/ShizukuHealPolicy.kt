@@ -21,6 +21,12 @@ enum class ShizukuHeal {
 
     /** We stopped it and it is still down: start it again. */
     START,
+
+    /**
+     * It is down and would be started, but the running server's origin was not proven to be one manager's install dir (N2-044):
+     * no starter runs, and the user is told it stopped. Never "any app that holds the permission".
+     */
+    NOT_PROVEN,
 }
 
 /** The one line the user is owed afterwards, id 4718. */
@@ -88,6 +94,8 @@ object ShizukuHealPolicy {
      */
     fun notice(heal: ShizukuHeal, verifiedRunning: Boolean, underDialog: Boolean): ShizukuHealNotice =
         when (heal) {
+            // Nothing was attempted and the dialog (if any) did not say so: the user has to start it, and is told.
+            ShizukuHeal.NOT_PROVEN -> ShizukuHealNotice.STOPPED
             ShizukuHeal.NOTHING, ShizukuHeal.ALREADY_BACK -> ShizukuHealNotice.NONE
             ShizukuHeal.TELL_ONLY_RECORDING ->
                 if (underDialog) ShizukuHealNotice.NONE else ShizukuHealNotice.STOPPED
@@ -97,4 +105,8 @@ object ShizukuHealPolicy {
             ShizukuHeal.START ->
                 if (verifiedRunning) ShizukuHealNotice.RESTARTED else ShizukuHealNotice.COULD_NOT_RESTART
         }
+
+    /** The origin gate (N2-044): START survives only a PROVEN origin; every other origin ends as [ShizukuHeal.NOT_PROVEN]. */
+    internal fun withOrigin(heal: ShizukuHeal, origin: ShizukuOrigin): ShizukuHeal =
+        if (heal == ShizukuHeal.START && origin !is ShizukuOrigin.Proven) ShizukuHeal.NOT_PROVEN else heal
 }
