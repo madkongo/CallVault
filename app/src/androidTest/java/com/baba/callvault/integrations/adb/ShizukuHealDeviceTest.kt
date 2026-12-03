@@ -84,8 +84,14 @@ class ShizukuHealDeviceTest {
             Log.w(TAG, "A Shizuku server is answering; stop it first or this measures nothing.")
             return
         }
-        ShizukuRestarter.healAfterAdbdRestart(context, "a stand-in for the adbd restart", underDialog = false)
-        assertBackUp("the heal on its own")
+        // N2-044: a server that is already down cannot be proven to have come from any manager, so the heal must start nothing
+        // and only tell the user. (The proven case is the two tests above, where the origin is read before the restart.)
+        ShizukuRestarter.healAfterAdbdRestart(
+            context, "a stand-in for the adbd restart", underDialog = false,
+            origin = ShizukuOrigin.Unknown(OriginWhy.NOT_SAMPLED),
+        )
+        Thread.sleep(NOT_STARTED_WAIT_MS)
+        org.junit.Assert.assertFalse("an unproven origin must never start a server", running())
     }
 
     /**
@@ -142,6 +148,7 @@ class ShizukuHealDeviceTest {
     }
 
     private companion object {
+        const val NOT_STARTED_WAIT_MS = 8_000L
         const val TAG = "CV:ShizukuHealTest"
 
         /** Generous: the heal queues behind the ADB work it must never get in front of. */

@@ -118,7 +118,7 @@ class LauncherReReadTest {
         mockkObject(com.baba.callvault.integrations.adb.AdbConnectionManager.Companion)
         every { com.baba.callvault.integrations.adb.AdbConnectionManager.getInstance(any()) } returns io.mockk.mockk(relaxed = true)
         mockkObject(com.baba.callvault.integrations.adb.AdbdChurnNotice)
-        every { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any()) } returns Unit
+        every { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any(), any(), any()) } returns null
     }
 
     @Test
@@ -127,7 +127,7 @@ class LauncherReReadTest {
 
         armLocked()
 
-        verify(exactly = 0) { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any()) }
+        verify(exactly = 0) { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any(), any(), any()) }
         assertTrue(timeline(), timeline().contains("off-Wi-Fi listener not armed: the mode is no longer built-in"))
     }
 
@@ -137,6 +137,6 @@ class LauncherReReadTest {
 
         armLocked()
 
-        verify(exactly = 1) { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any()) }
+        verify(exactly = 1) { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any(), any(), any()) }
     }
 }

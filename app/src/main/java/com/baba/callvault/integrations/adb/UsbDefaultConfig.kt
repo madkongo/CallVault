@@ -323,8 +323,18 @@ object UsbDefaultConfig {
         // Renegotiating the USB gadget restarts adbd (the reason for the recording guard above), and that
         // also kills any Shizuku server — which is not ours and which nothing restarts. The picker gives
         // no warning of its own, so the user is told afterwards which app it stopped.
-        AdbdChurnNotice.around(context, "changing the Default USB Configuration") {
+        // The origin of a running Shizuku server is read inside `around` before the restart; the recording check is asked again after it.
+        val applied = AdbdChurnNotice.around(
+            context, "changing the Default USB Configuration",
+            recheck = { if (isRecordingLive()) CallBlock.RECORDING_LIVE else null },
+            onVetoed = { null },
+        ) {
             runShell(context, UsbCmd.SetFunctions(mode), ensure = true)
+            true
+        }
+        if (applied == null) {
+            SetupLog.w(TAG, SafeLine.of(SetupLines.USB_RECORDING_LIVE))
+            return UsbSetResult.BUSY_RECORDING
         }
         AppPreferences(context).setUsbDefaultMode(mode.name)
         SetupLog.i(TAG, SafeLine.of(SetupLines.USB_SET, Arg.code(mode)))

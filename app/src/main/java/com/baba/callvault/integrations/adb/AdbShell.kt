@@ -1422,7 +1422,12 @@ object AdbShell {
             // Shizuku gone and never restarted). It still goes ahead — a missed call cannot be recovered and a
             // Shizuku server can be started again — but the user is told which of their apps it cost. The
             // dialog that turns off-Wi-Fi recording on warns first, and marks itself with [asUserRequest].
-            AdbdChurnNotice.around(context, "arming off-Wi-Fi recording", underDialog = userRequest.get() == true) {
+            // The origin of a running Shizuku server is read inside `around`, BEFORE the restart; the same veto is asked again right
+            // after that read (it can take a moment), so a call that began meanwhile still keeps its recorder (N2-044, audit #15).
+            val vetoedAfterRead = AdbdChurnNotice.around(
+                context, "arming off-Wi-Fi recording", underDialog = userRequest.get() == true,
+                recheck = mayProceed, onVetoed = { it },
+            ) {
                 // Fire the tcpip: arm WITHOUT blocking. adbd restarts on receiving the OPEN and kills this very
                 // connection, so reading the stream's response can stall forever (the read never gets an EOF when
                 // the socket dies mid-flight). Opening the stream is what arms adbd; do it on a daemon thread with
@@ -1433,7 +1438,9 @@ object AdbShell {
                 Thread.sleep(TCPIP_RESTART_WAIT_MS)
                 runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_ARM_DISCONNECT_IGNORED, Arg.failure(it))) }
                 Thread.sleep(POST_DISCONNECT_WAIT_MS)
+                null
             }
+            if (vetoedAfterRead != null) return@armBehindVeto armVetoed(context, vetoedAfterRead)
 
             // Wait for the listener rather than taking one look at it. adbd needs longer to come back on a
             // phone that is still booting than on an idle one, and a single refused attempt used to write the
@@ -1463,6 +1470,11 @@ object AdbShell {
     internal inline fun armBehindVeto(context: Context, mayProceed: () -> CallBlock?, arm: () -> LoopbackArm): LoopbackArm {
         val why = askVeto(mayProceed)
         if (why == null) return arm()
+        return armVetoed(context, why)
+    }
+
+    /** The told refusal of an arm: said, on the timeline, and the busy answer (also used when the veto is asked again after the origin read). */
+    internal fun armVetoed(context: Context, why: CallBlock): LoopbackArm {
         val whyArg = Arg.line(SafeLine.of(why.word))
         SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_NOT_ARMING_BUSY, whyArg))
         runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_ARMED_BUSY, whyArg)) }
@@ -1473,6 +1485,11 @@ object AdbShell {
     internal inline fun closeBehindVeto(context: Context, mayProceed: () -> CallBlock?, close: () -> Boolean): Boolean {
         val why = askVeto(mayProceed)
         if (why == null) return close()
+        return closeVetoed(context, why)
+    }
+
+    /** The told refusal of a close (also used when the veto is asked again after the origin read): false, said, on the timeline. */
+    internal fun closeVetoed(context: Context, why: CallBlock): Boolean {
         val whyArg = Arg.line(SafeLine.of(why.word))
         SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARM_NOT_CLOSING, whyArg))
         runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, whyArg)) }
@@ -1528,7 +1545,9 @@ object AdbShell {
             SetupLog.i(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.DISARMING))
             // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
             // same way. Turning off-Wi-Fi recording OFF has no warning dialog, so this one is always told after.
-            AdbdChurnNotice.around(context, "closing the off-Wi-Fi listener") {
+            val vetoedAfterRead = AdbdChurnNotice.around(
+                context, "closing the off-Wi-Fi listener", recheck = mayProceed, onVetoed = { it },
+            ) {
                 markOwnAdbdRestart()
                 val t = Thread {
                     runCatching { mgr.openStream("usb:").close() }
@@ -1538,7 +1557,9 @@ object AdbShell {
                 t.join(ARM_FIRE_CAP_MS)
                 Thread.sleep(TCPIP_RESTART_WAIT_MS)
                 runCatching { mgr.disconnect() }.onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.POST_DISARM_DISCONNECT_IGNORED, Arg.failure(it))) }
+                null
             }
+            if (vetoedAfterRead != null) return@closeBehindVeto closeVetoed(context, vetoedAfterRead)
             true
         }
     }
