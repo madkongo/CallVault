@@ -81,6 +81,8 @@ object RecorderServer {
         if (trust.mustExit) {
             println("install secret missing")
             AppLogger.e(TAG, "install secret missing; exiting without delivering")
+            // Not an exception, so neither the catch nor the uncaught handler would leave a trace: the next recorder tells this one.
+            RecorderStartupLog.recordStage(RecorderStartupLog.Stage.SECRET, uid, pid)
             kotlin.system.exitProcess(MISSING_SECRET_EXIT)
         }
 
@@ -91,6 +93,7 @@ object RecorderServer {
 
         if (args.isEmpty()) {
             AppLogger.e(TAG, "Expected at least 1 arg: <apkPath> [authority]")
+            RecorderStartupLog.recordStage(RecorderStartupLog.Stage.ARGS, uid, pid)
             return
         }
         val parsed = RecorderArgs.parse(args)!!

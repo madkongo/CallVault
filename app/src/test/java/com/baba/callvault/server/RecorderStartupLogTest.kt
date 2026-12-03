@@ -251,4 +251,32 @@ class RecorderStartupLogTest {
         assertTrue(text.length <= RecorderStartupLog.MAX_BYTES)
         assertTrue("whole lines only", text.lines().filter { it.isNotEmpty() }.all { it == long })
     }
+
+    // ---- G06-D r2 M4 ----
+
+    @Test
+    fun `an exit that is not an exception writes its own stage record, and the app tells it`() {
+        val f = tmp.newFile("stage-only")
+        assertEquals(RecorderStartupLog.Write.WRITTEN, RecorderStartupLog.recordStage(Stage.SECRET, 1, 2, f))
+        assertEquals(RecorderStartupLog.Write.WRITTEN, RecorderStartupLog.recordStage(Stage.ARGS, 1, 2, f))
+        val parsed = RecorderStartupLog.parse(f.readText())
+        assertEquals(listOf(Stage.SECRET, Stage.ARGS), parsed.map { (it as Parsed.Good).record.stage })
+        val said = decide(f.readText()).first.lines.single().render()
+        assertTrue(said, said.contains("stage=ARGS"))
+        assertTrue("no exception class: the closed word for none", said.contains("class=NONE"))
+    }
+
+    @Test
+    fun `a stage-only record is silent once the recorder started, like any other`() {
+        val f = tmp.newFile("stage-started")
+        RecorderStartupLog.markStarted()
+        assertEquals(RecorderStartupLog.Write.SKIPPED, RecorderStartupLog.recordStage(Stage.SECRET, 1, 2, f))
+        assertEquals(0L, f.length())
+    }
+
+    @Test
+    fun `an unwritable ring is answered unwritable by a stage-only record too`() {
+        val dir = tmp.newFolder("stage-dir")
+        assertEquals(RecorderStartupLog.Write.UNWRITABLE, RecorderStartupLog.recordStage(Stage.ARGS, 1, 2, dir))
+    }
 }

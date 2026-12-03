@@ -111,4 +111,21 @@ class G06DWiringTest {
         assertTrue("selfCheckAfterNoBinder is called from sharedStandaloneRun, after the run call", runCall in 0 until diag)
         assertTrue("standaloneRun does not diagnose", !body(backend, "standaloneRun").contains("selfCheckAfterNoBinder("))
     }
+
+    @Test
+    fun `the missing-secret exit and the empty-args return each write their own start-up record first`() {
+        val main = body(src("server/RecorderServer.kt"), "main")
+        val secret = main.indexOf("recordStage(RecorderStartupLog.Stage.SECRET")
+        val exit = main.indexOf("exitProcess(MISSING_SECRET_EXIT)")
+        assertTrue("the secret record is written before the exit", secret in 0 until exit)
+        val args = main.indexOf("recordStage(RecorderStartupLog.Stage.ARGS")
+        val emptyReturn = main.indexOf("if (args.isEmpty())")
+        assertTrue("the args record is written inside the empty-args branch", emptyReturn in 0 until args && args < main.indexOf("RecorderArgs.parse"))
+    }
+
+    @Test
+    fun `the self-check line does not claim the secret, argument and delivery steps are fine`() {
+        val ok = com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.RecorderLines.SC_OK).render()
+        assertTrue(ok, ok.contains("not covered"))
+    }
 }

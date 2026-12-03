@@ -42,7 +42,11 @@ internal object RecorderStartupLog {
     /** What the dump answers when no record has ever been written. */
     const val NONE = "none"
 
-    enum class Stage(val word: String) { MAIN("main"), DELIVERY("delivery"), UNCAUGHT("uncaught");
+    /**
+     * Where the start-up was. [SECRET] and [ARGS] are exits that are not exceptions (the launch secret is missing; no arguments came), so
+     * they have no exception class and no frames: they are written by [recordStage].
+     */
+    enum class Stage(val word: String) { MAIN("main"), DELIVERY("delivery"), UNCAUGHT("uncaught"), SECRET("secret"), ARGS("args");
         companion object { fun of(word: String): Stage? = entries.firstOrNull { it.word == word } }
     }
 
@@ -108,6 +112,10 @@ internal object RecorderStartupLog {
     /**
      * Appends [line] to [file] and flushes it; the ring keeps whole lines and at most [MAX_BYTES] (the oldest lines go first). The disk sync is
      * [sync], run on the bounded worker for at most [SYNC_JOIN_MS].
+     *
+     * A sync that fails or does not finish is silent by design (G06-D r2 L5): the recorder that writes here is dying and has no channel to say
+     * so. The write itself already happened and was flushed before the sync, so the line is in the kernel either way; only a power loss in
+     * the next moments could lose it.
      */
     fun append(file: File, line: String, sync: (FileOutputStream) -> Unit = { it.fd.sync() }): Write {
         val result = try {
@@ -181,6 +189,15 @@ internal object RecorderStartupLog {
     fun recordFailure(stage: Stage, t: Throwable, uid: Int, pid: Int, file: File = File(pathFor(uid))): Write = runCatching {
         if (started) return@runCatching Write.SKIPPED
         append(file, format(recordOf(t, stage, System.currentTimeMillis(), bootId(), pid)))
+    }.getOrDefault(Write.UNWRITABLE)
+
+    /**
+     * Writes one record for a start-up exit that throws nothing (the missing secret, the empty arguments): the stage only, no class, no frames.
+     * Never throws; silent once [markStarted] ran, like [recordFailure].
+     */
+    fun recordStage(stage: Stage, uid: Int, pid: Int, file: File = File(pathFor(uid))): Write = runCatching {
+        if (started) return@runCatching Write.SKIPPED
+        append(file, format(Record(System.currentTimeMillis(), bootId(), pid, stage, "", 0, emptyList(), "")))
     }.getOrDefault(Write.UNWRITABLE)
 
     /** The recorder finished starting (delivery done, about to loop): from here nothing is written to the start-up ring. */
