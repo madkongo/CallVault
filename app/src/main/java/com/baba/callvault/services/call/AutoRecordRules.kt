@@ -37,7 +37,12 @@ import com.baba.callvault.utils.safelog.templates.SessionLines
  *
  * Not thread-safe to share: build one per evaluation (it holds nothing but the context and the preferences).
  */
-internal class AutoRecordRules(private val appContext: Context, private val preferences: AppPreferences) {
+internal class AutoRecordRules(
+    private val appContext: Context,
+    private val preferences: AppPreferences,
+    /** The saved-contact lookup is cancelled after this long: a hung provider records the call and never holds the caller (the count's process-wide lock). */
+    private val lookupTimeoutMs: Long = CONTACTS_LOOKUP_TIMEOUT_MS,
+) {
 
     /** Determines whether a call should be automatically recorded based on user preferences. */
     fun evaluate(metadata: RecordingMetadata, evidence: NumberEvidence): AutoRecord {
@@ -111,13 +116,20 @@ internal class AutoRecordRules(private val appContext: Context, private val pref
         }
     }
 
-    /** Whether a rule that goes by the caller's number is set for [direction]: only then does an unread number leave the answer in doubt. */
-    private fun numberRuleSetFor(direction: RecordingDirection): Boolean = when (direction) {
-        RecordingDirection.INCOMING ->
-            preferences.isIgnoreAnonymousIncomingEnabled() || preferences.isIgnoreCrossCountryIncomingEnabled() ||
-                preferences.getIgnoreContactsModeIncoming() != AppPreferences.IgnoreContactsMode.NONE
-        RecordingDirection.OUTGOING ->
-            preferences.isIgnoreCrossCountryOutgoingEnabled() || preferences.getIgnoreContactsModeOutgoing() != AppPreferences.IgnoreContactsMode.NONE
+    /**
+     * Whether a rule that goes by the caller's number is set for [direction]: only then does an unread number leave the answer in doubt. The contact
+     * filter is read through [ContactFilterRead] (as the decision itself does), so an unknown stored mode is warned about once, not twice; a filter
+     * that cannot be read is already a doubt of its own.
+     */
+    private fun numberRuleSetFor(direction: RecordingDirection): Boolean {
+        val incoming = direction == RecordingDirection.INCOMING
+        val mode = (ContactFilterRead.read(preferences.rawValues(), incoming) as? FilterRead.Known)?.value?.mode
+        val byContacts = mode != null && mode != AppPreferences.IgnoreContactsMode.NONE
+        return byContacts || if (incoming) {
+            preferences.isIgnoreAnonymousIncomingEnabled() || preferences.isIgnoreCrossCountryIncomingEnabled()
+        } else {
+            preferences.isIgnoreCrossCountryOutgoingEnabled()
+        }
     }
 
     /**
@@ -164,6 +176,7 @@ internal class AutoRecordRules(private val appContext: Context, private val pref
     ): ContactJudged {
         val normalisedNumber = (evidence as? NumberEvidence.Known)?.number?.let(::normalisePhoneNumber).orEmpty()
         var lookupFailed = false
+        var lookupTimedOut = false
         val decision = ContactIgnoreRule.decide(
             evidence = evidence,
             mode = mode,
@@ -171,6 +184,10 @@ internal class AutoRecordRules(private val appContext: Context, private val pref
             isKnownContact = {
                 try {
                     isSavedContact(normalisedNumber)
+                } catch (e: BoundedQuery.TimedOut) {
+                    lookupTimedOut = true
+                    AppLogger.w(TAG, "Contact lookup timed out after ${e.afterMs} ms (${e.cause?.javaClass?.simpleName}); recording the call")
+                    throw e
                 } catch (e: Exception) {
                     lookupFailed = true
                     throw e
@@ -181,6 +198,7 @@ internal class AutoRecordRules(private val appContext: Context, private val pref
         )
         val doubts = buildSet {
             if (lookupFailed) add(RuleDoubt.LOOKUP_FAILED)
+            if (lookupTimedOut) add(RuleDoubt.LOOKUP_TIMED_OUT)
             if (decision.lines.any { it.template == SessionLines.RULE_RECORD_ONLY_UNSURE || it.template == SessionLines.RULE_IGNORE_SELECTED_UNSURE }) add(RuleDoubt.MATCH_UNSURE)
         }
         // The region and where it came from go with every line about a match (R3-5): never a number.
@@ -220,15 +238,19 @@ internal class AutoRecordRules(private val appContext: Context, private val pref
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
             Uri.encode(normalisedNumber)
         )
-        val cursor = appContext.contentResolver.query(
-            lookupUri, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null
-        )
-        // A contact was found if the cursor has a first row; a null cursor means the provider gave us
-        // nothing, which is not a match either.
-        return cursor?.use { it.moveToFirst() } ?: false
+        // Bounded (N2-019 r3): a provider that hangs is cancelled, the rule records the call, and the timeout is said.
+        return BoundedQuery.within(lookupTimeoutMs) { signal ->
+            val cursor = appContext.contentResolver.query(lookupUri, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null, signal)
+            // A contact was found if the cursor has a first row; a null cursor means the provider gave us
+            // nothing, which is not a match either.
+            cursor?.use { it.moveToFirst() } ?: false
+        }
     }
 
     private companion object {
         const val TAG = "CV:CallSessionManager"
+
+        /** The bound of one saved-contact lookup. */
+        const val CONTACTS_LOOKUP_TIMEOUT_MS = 2_000L
     }
 }

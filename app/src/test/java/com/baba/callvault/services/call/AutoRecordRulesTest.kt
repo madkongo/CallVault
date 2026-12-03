@@ -237,6 +237,17 @@ class AutoRecordRulesTest {
         assertTrue(a.doubts.contains(RuleDoubt.LOOKUP_FAILED))
     }
 
+    @Test fun `a contacts lookup that hangs is cut at its bound, the call records, and the doubt names the timeout`() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
+        prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
+        // A provider that outlives the bound, then reports its own cancellation (the shadow resolver does not carry the signal).
+        contactsProvider { Thread.sleep(300); throw android.os.OperationCanceledException("cancelled") }
+        val a = AutoRecordRules(app, prefs, lookupTimeoutMs = 20L).evaluate(meta(other, RecordingDirection.INCOMING), known)
+        assertRecords(a)
+        assertTrue(a.doubts.toString(), a.doubts.contains(RuleDoubt.LOOKUP_TIMED_OUT))
+        assertFalse(a.doubts.contains(RuleDoubt.LOOKUP_FAILED))
+    }
+
     @Test fun `ignore-saved-contacts never asks the provider for a withheld or an unread number`() {
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
         prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)

@@ -48,6 +48,8 @@ enum class RuleDoubt {
     FILTER_UNREADABLE,
     /** The contacts provider threw. */
     LOOKUP_FAILED,
+    /** The contacts provider did not answer within its bound and the lookup was cancelled. */
+    LOOKUP_TIMED_OUT,
     /** The number match answered "unsure" (a local number saved without its area code). */
     MATCH_UNSURE,
     /** The call is so close to the minimum length that the recording's own length decides. */
