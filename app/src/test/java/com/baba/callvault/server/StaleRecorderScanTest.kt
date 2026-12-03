@@ -380,3 +380,39 @@ class StaleRecorderScanTest {
         assertTrue(killed.isEmpty())
     }
 }
+
+/** G04-D2 L3: the stay rule's scan is read-only: it counts other hosts and never kills. */
+class StaleRecorderScanReadOnlyTest {
+    private val nul = "\u0000"
+    private val daemon = arrayOf("app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/~~r4nd==/com.baba.callvault-AbC==/base.apk")
+
+    private fun proc(vararg pids: Int): File {
+        val root = Files.createTempDirectory("proc").toFile()
+        for (pid in pids) {
+            val dir = File(root, "$pid").apply { mkdirs() }
+            File(dir, "cmdline").writeText(daemon.joinToString(nul, postfix = nul))
+            File(dir, "stat").writeText("$pid (x) S 1 ${"0 ".repeat(17)}4242 0")
+            File(dir, "status").writeText("Name:\tx\nUid:\t2000\t2000\t2000\t2000\n")
+        }
+        return root
+    }
+
+    @Test fun `it counts other hosts, excludes itself and never kills`() {
+        BoundedCall.forgetForTest()
+        val root = proc(100, 201, 202)
+        val killed = mutableListOf<Int>()
+        val scan = StaleRecorderScan(myPid = 100, kill = { killed += it }, log = {}, warn = {}, procRoot = root)
+        assertEquals(2, scan.otherHostCountOrNull())
+        assertEquals("nothing killed", emptyList<Int>(), killed)
+        assertEquals("last is untouched", "none", scan.last)
+        root.deleteRecursively()
+    }
+
+    @Test fun `no other host is zero, an unlistable proc is unknown`() {
+        BoundedCall.forgetForTest()
+        val root = proc(100)
+        assertEquals(0, StaleRecorderScan(myPid = 100, kill = {}, log = {}, warn = {}, procRoot = root).otherHostCountOrNull())
+        root.deleteRecursively()
+        assertEquals(null, StaleRecorderScan(myPid = 100, kill = {}, log = {}, warn = {}, procRoot = File(root, "gone")).otherHostCountOrNull())
+    }
+}

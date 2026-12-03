@@ -18,6 +18,9 @@ internal interface PackageReads {
     /** The package that owns the provider [authority], and its uid. */
     fun providerOwner(authority: String): ProviderOwner?
 
+    /** The installed base APK path of the package that owns the provider [authority] (`applicationInfo.sourceDir`); null = unreadable. */
+    fun providerSourceDir(authority: String): String? = null
+
     /** The SHA-256 hashes (lower-case hex) of a package's signing certificates. */
     fun signerHashes(packageName: String): List<String>?
 
@@ -45,6 +48,11 @@ internal class ReflectedPackageManager(private val pm: Any) : PackageReads {
         val info = m.invoke(pm, authority, flags(m, 0L), USER_OWNER) as? android.content.pm.ProviderInfo
         val pkg = info?.packageName ?: return@runCatching null
         PackageReads.ProviderOwner(pkg, info.applicationInfo?.uid ?: return@runCatching null)
+    }.getOrNull()
+
+    override fun providerSourceDir(authority: String): String? = runCatching {
+        val m = method("resolveContentProvider", 3)
+        (m.invoke(pm, authority, flags(m, 0L), USER_OWNER) as? android.content.pm.ProviderInfo)?.applicationInfo?.sourceDir?.takeIf { it.isNotEmpty() }
     }.getOrNull()
 
     override fun signerHashes(packageName: String): List<String>? = runCatching {
@@ -78,5 +86,6 @@ internal object SystemPackageReads : PackageReads {
 
     override fun packagesForUid(uid: Int): Array<String>? = system?.packagesForUid(uid)
     override fun providerOwner(authority: String): PackageReads.ProviderOwner? = system?.providerOwner(authority)
+    override fun providerSourceDir(authority: String): String? = system?.providerSourceDir(authority)
     override fun signerHashes(packageName: String): List<String>? = system?.signerHashes(packageName)
 }

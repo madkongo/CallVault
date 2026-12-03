@@ -72,8 +72,8 @@ object CallVerdict {
         // Round 2 (B1-3): a tail the drain had to drop is lost audio, never "recorded": above the threshold a failure, below it unverified.
         if (f.droppedTailMs > DROPPED_TAIL_FAIL_MS) return CallOutcome.Failed(FailureReason.PART_SILENT, "tail dropped")
 
-        // 10: the app-call capture's own far-side check.
-        if (f.voip?.farHeard == false) return CallOutcome.Failed(FailureReason.ONE_SIDED)
+        // 10: the app-call capture's own far-side check. A LATE start (BabApps #500) must also PROVE its far side.
+        if (f.voip?.farHeard == false || lateFarUnproven(f, track)) return CallOutcome.Failed(FailureReason.ONE_SIDED)
 
         // 11: nothing failed, but is there proof it worked?
         return when {
@@ -88,6 +88,20 @@ object CallVerdict {
             f.connection !is Connection.Yes -> CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
             else -> CallOutcome.Verified
         }
+    }
+
+    /**
+     * BabApps #500: a recording started by a recorder that connected after the call began holds the far side only if its capture
+     * policy was armed before the call's audio track. That cannot be known from the start, so the end proves it, by what the call
+     * itself measured: the recorder answered "far party heard: yes", or the level record has sound on the far channel (channel 1,
+     * app-call layout). Neither is one-sided (owner rule: both sides or a failure, never a quiet near-only success). Unknown is not proof.
+     */
+    private fun lateFarUnproven(f: CallFacts, track: CaptureLevelTrack?): Boolean {
+        val voip = f.voip ?: return false
+        if (!voip.lateStart) return false
+        if (voip.farMeasured && voip.farHeard == true) return false
+        if (track != null && !f.trackLossy && track.channels == 2 && track.has(1, LevelClass.SOUND, windowFrom(f), track.windows)) return false
+        return true
     }
 
     /**

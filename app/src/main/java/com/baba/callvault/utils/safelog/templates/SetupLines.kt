@@ -353,6 +353,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     LA_LOCK_HELD_SOMEONE("someone"),
     LA_ALREADY_CONNECTED("Recorder daemon already connected; reusing existing binder"),
     LA_NOT_WAITING_HANDOVER("Not waiting for a hand-over: this process saw its recorder die, and no other one can send it"),
+    LA_WAITED_HANDOVER_RUN("Waited {}ms for a sideload hand-over in flight before launching: {}"),
     LA_WAITED_HANDOVER("Waited up to {}ms for a running recorder to hand over its binder (process age {}ms): {}"),
     LA_CONNECTED_BEFORE("Recorder daemon connected before attempt {}; reusing binder"),
     LA_OFFLINE_REVIVAL("Attempt {}: offline mode, no connection and adbd has read stopped for a while — deciding on a revival instead of re-arming through mDNS"),

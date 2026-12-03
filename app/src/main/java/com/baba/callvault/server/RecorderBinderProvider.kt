@@ -192,13 +192,18 @@ class RecorderBinderProvider : ContentProvider() {
         val callingPid = Binder.getCallingPid()
         val redelivery = extras.getBoolean(EXTRA_REDELIVERY, false)
         val hostApk = extras.getString(EXTRA_HOST_APK)
-        val verdict0 = judgeDelivery(extras, callingPid, redelivery, hostApk)
+        val judged = judgeDelivery(extras, callingPid, redelivery, hostApk)
+        val verdict0 = judged.verdict
+        val installedApk = context?.applicationInfo?.sourceDir
+        // G04-D2: a stale recorder (an install-over left it) is KEPT, never armed, only on a positive proof; its hand-over runs on the process scope.
+        val keepStale = redelivery && StaleHandleProof.shouldKeep(verdict0, judged.equalSecret, judged.recordMatches, hostApk, installedApk)
         when (verdict0) {
             is TrustVerdict.Refuse -> return refuseDelivery(verdict0.cause)
             TrustVerdict.Spare -> {
                 // Today's STALE_APK reading: never armed; logged by the redelivery judge. The old recorder finishes the call it may be on.
                 noteDelivery(TrustVerdict.Spare.cause)
                 acceptRedelivery(binder, hostApk)
+                if (keepStale) context?.let { SideloadHandoverWiring.keep(it, binder, hostApk, callingPid, extras.getLong(EXTRA_START_TICKS, -1L), proven = true) }
                 return false
             }
             is TrustVerdict.Accept -> verdict0.cause?.let { noteDelivery(it) }
@@ -206,15 +211,23 @@ class RecorderBinderProvider : ContentProvider() {
 
         // A daemon that was already running handed its binder over because our process started (BabApps item 115).
         // Take it only when it is the right recorder for this phone; otherwise leave it, and the launcher replaces it.
-        if (redelivery && !acceptRedelivery(binder, hostApk)) return false
+        if (redelivery && !acceptRedelivery(binder, hostApk)) {
+            if (keepStale) context?.let { SideloadHandoverWiring.keep(it, binder, hostApk, callingPid, extras.getLong(EXTRA_START_TICKS, -1L), proven = true) }
+            return false
+        }
 
         val service = IRecorderService.Stub.asInterface(binder)
         // A successor the old recorder started (GitHub #92) ends every other recorder BEFORE it is armed, so two recorders
         // never both hold the VoIP capture policy; one that arrives mid-recording is sent away instead.
-        val verdict = SuccessorArrival.handle(
-            nonce = extras.getString(EXTRA_RESPAWN_NONCE),
-            consume = RespawnHandshake.shared::consume,
-            busyReason = {
+        val arrivalNonce = extras.getString(EXTRA_RESPAWN_NONCE)
+        val isHandover = RespawnHandshake.shared.peekKind(arrivalNonce) == RespawnHandshake.Kind.HANDOVER
+        val handoverOk = !isHandover || StaleHandleProof.handoverArrivalOk(judged.equalSecret, judged.recordMatches, hostApk, installedApk)
+        val verdict = try {
+            SuccessorArrival.handle(
+            nonce = arrivalNonce,
+            // A HANDOVER nonce is consumed only with its proof (equal secret or fallback record, and a present, equal host apk).
+            consume = { n -> handoverOk && RespawnHandshake.shared.consume(n) },
+            busyReason = if (isHandover) ({ handoverBusyReason() }) else ({
                 if (context?.let { com.baba.callvault.services.recording.CallActivity.isActive(it) } == true) SuccessorArrival.RefuseWhy.CALL_SIGNAL_ACTIVE
                 else {
                     // Capped at 500 ms inside the write lock (W3-G13 §3.6): no answer is treated as busy, never as "free".
@@ -228,7 +241,7 @@ class RecorderBinderProvider : ContentProvider() {
                         else -> SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON
                     }
                 }
-            },
+            }),
             killOthers = {
                 // Capped at 2 s inside the write lock. A timeout with the old recorder still alive refuses this successor (it stays held).
                 val old = RecorderConnection.service
@@ -238,15 +251,23 @@ class RecorderBinderProvider : ContentProvider() {
                     throw SuccessorArrival.OldRecorderAlive()
                 }
             },
-            arm = { RecorderConnection.onBinderReceived(service, callingPid.takeIf { it > 0 }) },
+            arm = { SideloadHandover.armingByHandover(isHandover) { RecorderConnection.onBinderReceived(service, callingPid.takeIf { it > 0 }) } },
+            // A hand-over arrival whose busy read THROWS is an answered call (fail closed); a mic-heal arrival keeps today's reading.
+            onBusyThrow = if (isHandover) SuccessorArrival.RefuseWhy.CALL_ANSWERED else null,
             armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
                 SetupLog.w(SetupTag.RECORDER_CONN, SafeLine.of(SetupLines.BP_NONCE_REFUSED, Arg.line(SafeLine.of(why.word))))
                 val refused: SafeLine = SafeLine.of(SwitchLines.SW_MH_REFUSED, com.baba.callvault.utils.safelog.Arg.line(SafeLine.of(why.word)))
                 context?.let { ctx -> com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, refused) }
+                // A refusal AFTER the nonce was consumed is told to the hand-over's runner, which must not count it as a failed try.
+                if (isHandover && why != SuccessorArrival.RefuseWhy.NONCE_NOT_ASKED_FOR) SideloadHandover.noteArrivalRefused(arrivalNonce, why)
                 runCatching { service.destroy() }
             },
         )
+        } finally {
+            // However the arrival ended (armed, refused or threw), the runner's wait for it ends now (r2b R2-M2).
+            if (isHandover) SideloadHandover.noteArrivalEnded(arrivalNonce)
+        }
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)
@@ -270,8 +291,30 @@ class RecorderBinderProvider : ContentProvider() {
 
 
     /** The §17.2 table for one delivery. Waits (bounded) for the fallback launch record when a keyless delivery arrives mid-launch (M1). */
-    private fun judgeDelivery(extras: Bundle, callingPid: Int, redelivery: Boolean, hostApk: String?): TrustVerdict {
-        val ctx = context ?: return TrustVerdict.Accept(DeliveryCause.SECRET_UNREADABLE)
+    /**
+     * The busy decision of a HANDOVER arrival, asked right before the kill (G04-D2 §2.8): the call phase first (ANSWERED, an unreadable phase
+     * included, refuses), then BOTH binders' busy reads (the held recorder if any, and the stale handle), each capped at 500 ms. No answer is busy.
+     */
+    private fun handoverBusyReason(): SuccessorArrival.RefuseWhy? {
+        val ctx = context ?: return SuccessorArrival.RefuseWhy.CALL_ANSWERED
+        // The held recorder is read on the swap's worker; the STALE handle on its own bounded call, so a wedged stale daemon never blocks a swap (r2 Kotlin M1).
+        fun read(svc: IBinder?, stale: Boolean): HandoverArrivalBusy.Read {
+            if (svc == null) return HandoverArrivalBusy.Read.ABSENT
+            val work = { runCatching { IRecorderService.Stub.asInterface(svc).diagnosticDump(RecorderBusy.DUMP_KEY, null).orEmpty() }.getOrElse { BUSY_UNREADABLE } }
+            val dump = if (stale) StaleBinderCalls.runOrNull(SwapStartGate.BUSY_READ_CAP_MS, work) else SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS, work)
+            return HandoverArrivalBusy.readOf(dump)
+        }
+        return HandoverArrivalBusy.reasonRechecked(
+            phase = { CallPhaseReader.read(ctx).phase },
+            held = { read(RecorderConnection.service?.asBinder(), stale = false) },
+            stale = { read(SideloadHandoverWiring.staleBinder(), stale = true) },
+        )
+    }
+
+    private class Judged(val verdict: TrustVerdict, val recordMatches: Boolean, val equalSecret: Boolean)
+
+    private fun judgeDelivery(extras: Bundle, callingPid: Int, redelivery: Boolean, hostApk: String?): Judged {
+        val ctx = context ?: return Judged(TrustVerdict.Accept(DeliveryCause.SECRET_UNREADABLE), false, false)
         val extraSecret = extras.getString(EXTRA_INSTALL_SECRET)
         val nonce = extras.getString(EXTRA_RESPAWN_NONCE)
         val ownSecret = RecorderTrustStore.secretOrCreate(ctx)
@@ -295,7 +338,9 @@ class RecorderBinderProvider : ContentProvider() {
                 heldElsewhere = RecorderConnection.heldAliveFromOtherPid(callingPid),
             ),
         )
-        return verdict
+        // G04-D2 §1.1: the proof comes out WITH the verdict (DeliveryJudge returns Spare before it reads the record).
+        val equal = extraSecret != null && ownSecret != null && SecretText.equal(extraSecret, ownSecret)
+        return Judged(verdict, recordMatches, equal)
     }
 
     /**

@@ -167,6 +167,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          */
         NEEDS_WIFI(R.string.home_status_needs_wifi_title, R.string.home_status_needs_wifi_suggestion),
         /**
+         * An update left the old recorder running and the hand-over to the new one gave up or is unsupported by it (W5 G04-D2 §2.12): without
+         * Wi-Fi nothing else can restart it, so calls are not recorded until Wi-Fi is on. Cleared as soon as a recorder is held.
+         */
+        HANDOVER_NEEDS_WIFI(R.string.home_status_handover_wifi_title, R.string.home_status_handover_wifi_suggestion),
+        /**
          * The recorder is down because the user switched Wireless debugging off and nothing else can restart it
          * (review C97). Same words as the notification, so the card and the notification say one thing.
          */
@@ -1422,6 +1427,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             recorderDown = ::recorderDownStatus,
             battery = ::batteryExemptionStatus,
             recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck(shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku) },
+            handoverTold = { if (com.baba.callvault.server.SideloadHandoverWiring.needsWifiNotice()) HomeStatus.HANDOVER_NEEDS_WIFI else null },
             micOff = { if (MicPrivacy.isBlocked()) HomeStatus.MIC_OFF else null },
             // Same reader as 4720 (G08-A1): a proven lost Phone permission while recording is ACTIVE; unknown shows nothing.
             phoneOff = { if (SetupItemsOff.required(appContext) == true) HomeStatus.PHONE_PERMISSION_OFF else null },
@@ -1799,8 +1805,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             recoveryStuck: () -> Boolean,
             micOff: () -> HomeStatus? = { null },
             phoneOff: () -> HomeStatus? = { null },
+            handoverTold: () -> HomeStatus? = { null },
         ): HomeStatus =
-            recorderDown() ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
+            // The hand-over's own notice names the update as the cause only when Wi-Fi IS the blocker (r2 M4): never on a Wi-Fi phone right after the
+            // update, and never above a named cause (Wireless debugging off by the user, pairing lost, ...), whose own card says what to do.
+            (recorderDown().let { down -> if (down == HomeStatus.NEEDS_WIFI && handoverTold() != null) HomeStatus.HANDOVER_NEEDS_WIFI else down }) ?: micOff() ?: phoneOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
 
         /**
          * The card for a live recording (UI-1), or null when none is running and the normal checks decide. Only while the

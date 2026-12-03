@@ -274,6 +274,8 @@ internal object AppStartBinderSender {
             override fun isRecording() = ctx.isRecording()
             override fun mainProcessRunning(): Boolean? = appPackage(ctx.authority)?.let { IdleDeathReturn.ProcessList.mainRunning(it) }
             override fun isStopped() = isAppStopped(ctx.authority)
+            // One exists() per app death, no polling (G04-D2 §2.11).
+            override fun apkGone() = !java.nio.file.Files.exists(java.nio.file.Paths.get(ctx.apkPath))
             override fun deliver(): Boolean {
                 val ok = wakeApp(ctx.binder, ctx.authority, ctx.apkPath, WakeStrategy.SEND_BINDER)
                 // The delivery starts the app's process, which fires the uid observer: the echo window keeps it from sending a second time.

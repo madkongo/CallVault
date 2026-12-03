@@ -10,10 +10,19 @@ package com.baba.callvault.server
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SwitchLines
 
-private val NONCE_FORMAT = Regex("[0-9a-f]{16,64}")
+internal val NONCE_FORMAT = Regex("[0-9a-f]{16,64}")
+
+/** The fourth positional argument of a hand-over successor. */
+internal const val HANDOVER_ARG = "ho"
 
 /** What the recorder was started with: its APK, the provider authority, and the one-time nonce of a self-started successor. */
-internal data class RecorderArgs(val apkPath: String, val authority: String, val nonce: String?) {
+internal data class RecorderArgs(
+    val apkPath: String, val authority: String, val nonce: String?,
+    /** G04-D2: this successor replaces a STALE daemon after an install-over (argument 4 is the word `ho`). */
+    val handover: Boolean = false,
+    /** The stale daemon's pid (argument 5), only with [handover]; null when absent or not a positive number. */
+    val stalePid: Int? = null,
+) {
     companion object {
         /** `[apkPath, authority?, nonce?]`; null when there is no APK. A nonce that is not lower-case hex is dropped. */
         fun parse(args: Array<String>): RecorderArgs? {
@@ -22,6 +31,8 @@ internal data class RecorderArgs(val apkPath: String, val authority: String, val
                 apkPath = apk,
                 authority = args.getOrNull(1) ?: RecorderBinderProvider.AUTHORITY,
                 nonce = args.getOrNull(2)?.takeIf { NONCE_FORMAT.matches(it) },
+                handover = args.getOrNull(3) == HANDOVER_ARG,
+                stalePid = if (args.getOrNull(3) == HANDOVER_ARG) args.getOrNull(4)?.toIntOrNull()?.takeIf { it > 0 } else null,
             )
         }
     }
@@ -56,40 +67,91 @@ internal object SuccessorSpawn {
     /** Values are positional arguments of the script, never part of it, so no path or nonce can inject a command. */
     fun command(apkPath: String, authority: String, nonce: String): List<String> =
         listOf("setsid", "sh", "-c", SCRIPT, "sh", apkPath, authority, nonce)
+
+    private const val HANDOVER_SCRIPT = "CLASSPATH=\"\$1\" exec app_process / $FQCN \"\$1\" \"\$2\" \"\$3\" \"\$4\" \"\$5\" >/dev/null 2>&1 </dev/null"
+
+    /**
+     * The hand-over's command (G04-D2 §2.7, §2.10): the same, plus the two positional arguments `ho` and the stale daemon's pid, which the
+     * successor's stay rule reads. Mic heal never passes them.
+     */
+    fun handoverCommand(installedApk: String, authority: String, nonce: String, stalePid: Int): List<String> =
+        listOf("setsid", "sh", "-c", HANDOVER_SCRIPT, "sh", installedApk, authority, nonce, HANDOVER_ARG, stalePid.toString())
 }
 
-/** The app-side record of the one successor it asked for: a one-time nonce that expires. */
+/**
+ * The app-side record of the successors it asked for: a one-time nonce per KIND that expires.
+ *
+ * Two kinds (W5 G04-D2): [Kind.MIC_HEAL] (the stuck-microphone heal, today's) and [Kind.HANDOVER] (the sideload hand-over to the
+ * installed APK). Each kind has its OWN slot, so one never overwrites, withdraws or consumes the other's. A nonce is consumed once,
+ * and the kind it was asked for is what the arrival reads ([consumeKind], [peekKind]).
+ */
 internal class RespawnHandshake(private val nowMs: () -> Long = System::currentTimeMillis) {
-    private var expected: String? = null
-    private var expiresAt = 0L
+
+    enum class Kind { MIC_HEAL, HANDOVER }
+
+    /** What [expect] hands back: [cancel] with it withdraws only THIS ask, never a newer one of the same kind. */
+    class Token internal constructor(val kind: Kind, internal val nonce: String)
+
+    private class Slot(val nonce: String, val expiresAt: Long)
+
+    private val slots = HashMap<Kind, Slot>()
 
     @Synchronized
-    fun expect(nonce: String) { expected = nonce; expiresAt = nowMs() + EXPIRES_MS }
-
-    @Synchronized
-    fun cancel(): Boolean {
-        val had = expected != null
-        expected = null
-        return had
+    fun expect(nonce: String, kind: Kind = Kind.MIC_HEAL): Token {
+        slots[kind] = Slot(nonce, nowMs() + EXPIRES_MS)
+        return Token(kind, nonce)
     }
 
-    /** True when [nonce] is the expected one and has not expired. Uses nothing up: the trust judge asks before the provider consumes it. */
+    /** Withdraws the MIC_HEAL ask (today's callers). True when one was pending. */
     @Synchronized
-    fun peek(nonce: String?): Boolean {
-        val want = expected ?: return false
-        if (nonce == null || nowMs() > expiresAt) return false
-        return java.security.MessageDigest.isEqual(want.toByteArray(), nonce.toByteArray())
-    }
+    fun cancel(): Boolean = cancel(Kind.MIC_HEAL)
 
-    /** True once, for the nonce that was expected and has not expired. A wrong nonce does not use the expectation up. */
+    /** Withdraws the pending ask of [kind], whoever made it. True when one was pending. */
     @Synchronized
-    fun consume(nonce: String?): Boolean {
-        val want = expected ?: return false
-        if (nonce == null || nowMs() > expiresAt) return false
-        if (!java.security.MessageDigest.isEqual(want.toByteArray(), nonce.toByteArray())) return false
-        expected = null
+    fun cancel(kind: Kind): Boolean = slots.remove(kind) != null
+
+    /** Withdraws [token]'s own ask, and only if that nonce is still the pending one (a newer ask of the kind stays). */
+    @Synchronized
+    fun cancel(token: Token): Boolean {
+        val slot = slots[token.kind] ?: return false
+        if (!sameNonce(slot.nonce, token.nonce)) return false
+        slots.remove(token.kind)
         return true
     }
+
+    @Synchronized
+    fun isPending(kind: Kind): Boolean = slots[kind]?.let { nowMs() <= it.expiresAt } == true
+
+    /** The kind [nonce] was asked for, if it is the pending one and has not expired. Uses nothing up: the trust judge asks before the provider consumes it. */
+    @Synchronized
+    fun peekKind(nonce: String?): Kind? = match(nonce)?.first
+
+    /** True when [nonce] is a pending, unexpired one of any kind. */
+    @Synchronized
+    fun peek(nonce: String?): Boolean = peekKind(nonce) != null
+
+    /** The kind, once, for the nonce that was expected and has not expired; null otherwise. A wrong nonce does not use an expectation up. */
+    @Synchronized
+    fun consumeKind(nonce: String?): Kind? {
+        val kind = match(nonce)?.first ?: return null
+        slots.remove(kind)
+        return kind
+    }
+
+    /** True once, for a nonce that was expected (of any kind) and has not expired. */
+    @Synchronized
+    fun consume(nonce: String?): Boolean = consumeKind(nonce) != null
+
+    private fun match(nonce: String?): Pair<Kind, Slot>? {
+        if (nonce == null) return null
+        val now = nowMs()
+        for ((kind, slot) in slots) {
+            if (now <= slot.expiresAt && sameNonce(slot.nonce, nonce)) return kind to slot
+        }
+        return null
+    }
+
+    private fun sameNonce(a: String, b: String) = java.security.MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
     companion object {
         const val EXPIRES_MS = 60_000L
@@ -119,6 +181,9 @@ internal object SuccessorArrival {
 
         /** The old recorder could not be ended in time and is still alive: the successor must not run beside it. */
         OLD_NOT_ENDED(SwitchLines.SW_RW_OLD_NOT_ENDED),
+
+        /** A hand-over successor arrived after the call was answered (or its phase could not be read): the swap never happens once OFFHOOK (G04-D2 §2.8). */
+        CALL_ANSWERED(SwitchLines.SW_RW_CALL_ANSWERED),
     }
 
     /** Thrown by a `killOthers` that timed out while the old recorder still answers a ping. */
@@ -142,6 +207,7 @@ internal object SuccessorArrival {
         arm: () -> Unit,
         refuse: (RefuseWhy) -> Unit,
         armFirst: Boolean = false,
+        onBusyThrow: RefuseWhy? = null,
     ): Verdict {
         if (nonce == null) {
             arm()
@@ -164,7 +230,8 @@ internal object SuccessorArrival {
         try {
             // Asked immediately before the kill, never earlier: a ring, an audio mode change or a handoff can begin at any
             // moment. Only a running recording makes the old recorder busy ([RecorderBusy]); the call signals do the rest.
-            val busy = runCatching(busyReason).getOrNull()
+            // A busy read that throws is [onBusyThrow] (a hand-over arrival: CALL_ANSWERED, never "free"); a mic-heal arrival keeps today's reading.
+            val busy = runCatching(busyReason).getOrElse { onBusyThrow }
             if (busy != null) {
                 refuse(busy)
                 return Verdict.REFUSED_BUSY
@@ -267,5 +334,44 @@ internal class ArmedSuccessorWatch(private val nowMs: () -> Long = System::curre
     companion object {
         const val WINDOW_MS = 60_000L
         val shared = ArmedSuccessorWatch()
+    }
+}
+
+/**
+ * The busy decision of a HANDOVER arrival, in order (W5 G04-D2 §2.8), asked right before the kill: the call phase first, then both
+ * binders' busy reads (the held recorder if any, and the stale handle). No answer is busy, never free. Owner rule: the swap may proceed
+ * while RINGING, never once OFFHOOK; only with the old recorder idle.
+ */
+internal object HandoverArrivalBusy {
+    enum class Read { FREE, RECORDING, OTHER_REASON, UNREAD, ABSENT }
+
+    fun reason(phase: CallPhase.Phase, held: Read, stale: Read): SuccessorArrival.RefuseWhy? {
+        if (phase == CallPhase.Phase.ANSWERED) return SuccessorArrival.RefuseWhy.CALL_ANSWERED
+        for (read in listOf(held, stale)) {
+            when (read) {
+                Read.RECORDING -> return SuccessorArrival.RefuseWhy.RECORDING_RUNNING
+                Read.OTHER_REASON, Read.UNREAD -> return SuccessorArrival.RefuseWhy.RECORDER_OWN_REASON
+                Read.FREE, Read.ABSENT -> Unit
+            }
+        }
+        return null
+    }
+
+    /**
+     * [reason] over lazily taken reads, with the phase read AGAIN after the busy reads (r2 L1): they can take up to 1 s, and a call answered in
+     * that time must still stop the kill. An ANSWERED first read stops before any busy read.
+     */
+    fun reasonRechecked(phase: () -> CallPhase.Phase, held: () -> Read, stale: () -> Read): SuccessorArrival.RefuseWhy? {
+        if (phase() == CallPhase.Phase.ANSWERED) return SuccessorArrival.RefuseWhy.CALL_ANSWERED
+        reason(CallPhase.Phase.NONE, held(), stale())?.let { return it }
+        return if (phase() == CallPhase.Phase.ANSWERED) SuccessorArrival.RefuseWhy.CALL_ANSWERED else null
+    }
+
+    /** One binder's busy dump as a read: blank is free, the recording text is recording, anything else is a reason of its own; null is unread. */
+    fun readOf(dump: String?): Read = when {
+        dump == null -> Read.UNREAD
+        dump.isBlank() -> Read.FREE
+        dump == RecorderBusy.RECORDING_TEXT -> Read.RECORDING
+        else -> Read.OTHER_REASON
     }
 }

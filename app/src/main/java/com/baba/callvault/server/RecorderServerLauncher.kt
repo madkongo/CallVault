@@ -231,6 +231,24 @@ object RecorderServerLauncher {
             Poll.NONE -> Unit
         }
 
+        // G04-D2 §2.6: a sideload hand-over in flight is waited for (bounded, stop-aware), never cancelled here: off Wi-Fi the kill below could
+        // not be followed by a launch, so cancelling would lose the calls the hand-over exists to save.
+        val handoverEntered = SideloadHandover.inFlight()
+        val handoverWaitStart = SystemClock.elapsedRealtime()
+        val handoverWait = HandoverWait.await(SideloadHandover::inFlight, { RecorderConnection.isConnected }, BringUpDeadline.current(), SystemClock::elapsedRealtime, { Thread.sleep(it) })
+        // r2 M7: a wait that held the launcher (and heavyAdbLock) is always told: how long, and how it ended (connected, stopped, none, budget).
+        if (handoverEntered) {
+            SetupLog.i(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.LA_WAITED_HANDOVER_RUN, Arg.ms(SystemClock.elapsedRealtime() - handoverWaitStart), Arg.code(handoverWait)))
+        }
+        when (handoverWait) {
+            HandoverWait.Result.CONNECTED -> {
+                applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
+                return true
+            }
+            HandoverWait.Result.STOPPED -> return stoppedByCall(context, launch, SafeLine.of(SwitchLines.SW_L_WHERE_HANDOVER))
+            HandoverWait.Result.NONE, HandoverWait.Result.BUDGET -> Unit
+        }
+
         val apk = context.applicationInfo.sourceDir
         val perAttemptMs = (timeoutMs / MAX_LAUNCH_ATTEMPTS).coerceAtLeast(2000L)
 
@@ -362,7 +380,9 @@ object RecorderServerLauncher {
 
             val fallback = KeyAttempts.useFallback(keyFailures, MAX_LAUNCH_ATTEMPTS)
             val keyState = LaunchKeyState()
-            val step = launchOnce(context, apk, n, fallback, keyState)
+            // G04-D2 §2.6: a live shell is held, so this launcher can replace the recorder: a pending hand-over steps aside, now (not counted).
+            SideloadHandover.launcherAboutToKill()
+            val step = try { launchOnce(context, apk, n, fallback, keyState) } finally { SideloadHandover.launcherDone() }
             LaunchProgress.stamp(ProgressStep.LAUNCH_COMMAND_SENT, n)
             if (step == LaunchStep.SPARED_RECORDING_DAEMON) {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another

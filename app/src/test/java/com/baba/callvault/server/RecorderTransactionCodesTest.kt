@@ -95,6 +95,8 @@ class RecorderTransactionCodesTest {
         // BabApps #434: the evidence probes around a change of Wireless debugging.
         assertEquals(first + 46, IRecorderService.Stub.TRANSACTION_wdEvidence)
         assertEquals(first + 47, IRecorderService.Stub.TRANSACTION_wdWatchSince)
+        // G04-D2: the sideload hand-over to the installed APK (slot first+48, AIDL-SLOTS.md).
+        assertEquals(first + 48, IRecorderService.Stub.TRANSACTION_handoverToInstalled)
     }
 
     @Test

@@ -27,8 +27,9 @@ class RecorderApiLevelTest {
     }
 
     @Test
-    fun `this recorder answers 1`() {
-        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 1)
+    fun `this recorder answers 2 (G04-D2 adds handoverToInstalled)`() {
+        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 2)
+        assertEquals("the app asks only a recorder that has the method", RecorderServiceImpl.RECORDER_API_LEVEL, HandoverAsk.MIN_LEVEL)
     }
 
     private fun fd(): ParcelFileDescriptor = ParcelFileDescriptor.open(java.io.File.createTempFile("jnl", ".cvj"), ParcelFileDescriptor.MODE_WRITE_ONLY)

@@ -42,6 +42,9 @@ internal object IdleDeathReturn {
         /** The package is in the stopped state; null = unreadable. */
         fun isStopped(): Boolean?
 
+        /** This recorder's own APK is gone from disk (an install-over replaced it): the running app process may be a NEW one that was never handed this binder. */
+        fun apkGone(): Boolean = false
+
         /** One hand-over; false when the provider did not answer. May throw. */
         fun deliver(): Boolean
 
@@ -91,7 +94,9 @@ internal object IdleDeathReturn {
         val recording = runCatching { env.isRecording() }.getOrDefault(false)
         val running = runCatching { env.mainProcessRunning() }.getOrNull()
         val stopped = runCatching { env.isStopped() }.getOrNull()
-        return AppDeathRedelivery.idleVerdict(current, recording, running, stopped, made, lifetimeDeliveries.get())
+        // Read only when it can matter: a running app on the first look. An unreadable answer is "not gone" (today's behaviour).
+        val apkGone = running == true && made == 0 && runCatching { env.apkGone() }.getOrDefault(false)
+        return AppDeathRedelivery.idleVerdict(current, recording, running, stopped, made, lifetimeDeliveries.get(), apkGone)
     }
 
     private fun deliverOnce(env: Env, number: Int) {

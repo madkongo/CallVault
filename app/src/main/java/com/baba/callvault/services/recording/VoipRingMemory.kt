@@ -24,6 +24,9 @@ object VoipRingMemory {
     /** A recording that starts this soon after the answer belongs to that call. */
     const val ANSWER_FRESH_MS = 10_000L
 
+    /** An answer stamp older than this is not read as "how late" (G04-D2 `HO_LATE_START`). */
+    const val ANSWER_AGE_MAX_MS = 30 * 60_000L
+
     /**
      * After a ring ends without an answer we still do not call the next call outgoing for this long:
      * a ring we saw means "an incoming call happened here", and what followed is not proven to be
@@ -149,6 +152,25 @@ object VoipRingMemory {
     fun anyRingActive(now: Long): Boolean = entries.values.any { e ->
         isRinging(e, now) || (e.answeredAt in 1L..now && now - e.answeredAt <= ANSWER_FRESH_MS)
     }
+
+    /**
+     * Whether any app's ring is still UP right now: the ring only, never "answered recently" (G04-D2 review r3, M1).
+     * [anyRingActive] stays true for [ANSWER_FRESH_MS] after an answer; a swap decision must not take that for a ring.
+     */
+    @Synchronized
+    fun anyRinging(now: Long): Boolean = entries.values.any { isRinging(it, now) }
+
+    /** Whether any app call was answered within [ANSWER_FRESH_MS] (G04-D2 review r3, M1): an ANSWERED call, though the audio mode may not show it yet. */
+    @Synchronized
+    fun anyAnsweredFresh(now: Long): Boolean = entries.values.any { it.answeredAt in 1L..now && now - it.answeredAt <= ANSWER_FRESH_MS }
+
+    /**
+     * How long ago the most recent app call was answered, or null when none was or the stamp is older than [ANSWER_AGE_MAX_MS] (a stale mark of an
+     * earlier call is unknown, never a number). For the hand-over's `HO_LATE_START` only.
+     */
+    @Synchronized
+    fun answeredAgeMs(now: Long): Long? =
+        entries.values.mapNotNull { e -> (now - e.answeredAt).takeIf { e.answeredAt in 1L..now && it <= ANSWER_AGE_MAX_MS } }.minOrNull()
 
     /** A notification of [pkg] was removed. Removing the ringing one ends the ring. */
     @Synchronized

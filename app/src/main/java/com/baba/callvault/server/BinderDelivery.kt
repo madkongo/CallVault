@@ -63,12 +63,24 @@ internal object BinderDelivery {
      * A successor's delivery (GitHub #92): true only when the app answered that it took this recorder. Anything else
      * (refused, no answer) means the successor must exit.
      */
-    fun deliverSuccessorBinder(binder: IBinder, authority: String, nonce: String): Boolean =
-        call(authority, METHOD_SEND_BINDER, Bundle().apply {
+    fun deliverSuccessorBinder(binder: IBinder, authority: String, nonce: String, hostApk: String? = null): Boolean =
+        deliverSuccessorResult(binder, authority, nonce, hostApk) == DeliveryResult.ACCEPTED
+
+    /**
+     * [deliverSuccessorBinder] with a three-way answer (G04-D2 §2.10): a held delivery guard (nothing was sent) is told apart from a
+     * transport that failed (no reply on either path), which only the hand-over's stay rule reads.
+     */
+    fun deliverSuccessorResult(binder: IBinder, authority: String, nonce: String, hostApk: String? = null): DeliveryResult {
+        if (!DeliveryGuard.mayDeliver(authority)) return DeliveryResults.classify(guardAllows = false, replyAccepted = null)
+        val reply = call(authority, METHOD_SEND_BINDER, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
             putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, nonce)
+            // Both kinds say which apk this successor runs: a HANDOVER arrival is accepted only when it is present and the installed one.
+            hostApk?.let { putString(RecorderBinderProvider.EXTRA_HOST_APK, it) }
             putTrustExtras()
-        })?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false) == true
+        })
+        return DeliveryResults.classify(guardAllows = true, replyAccepted = reply?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false))
+    }
 
     /**
      * Sends the binder again because the app's process started. Marked, so the app takes it only when it is the right

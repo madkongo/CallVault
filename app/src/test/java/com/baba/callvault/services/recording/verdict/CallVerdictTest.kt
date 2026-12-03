@@ -612,4 +612,56 @@ class CallVerdictTest {
         assertEquals(CallOutcome.Verified, judge(facts(t, nearChannel = 0, nearSource = "app", micBlockedAt = listOf(11_000L))))
         assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)), nearChannel = 0, nearSource = "app")))
     }
+
+    // ---- BabApps #500: a LATE app-call start must PROVE its far side; an unmeasured far side is not "heard" ----
+
+    private val lateVoip = VoipFacts(farHeard = true, lateStart = true, farMeasured = false)
+
+    @Test
+    fun `a late app-call start whose far side was never measured and not seen in the record is one-sided`() {
+        val nearOnly = track(2, seg(30.0, loud, 0))
+        assertEquals(failed(FailureReason.ONE_SIDED), judge(facts(nearOnly, path = CapturePath.VOIP, voip = lateVoip.copy(farHeard = true))))
+    }
+
+    @Test
+    fun `a late start with no level record and no far measurement is one-sided, not unverified`() {
+        assertEquals(failed(FailureReason.ONE_SIDED), judge(facts(null, path = CapturePath.VOIP, voip = lateVoip)))
+    }
+
+    @Test
+    fun `a late start is proven by the recorder's own far-side answer`() {
+        val v = VoipFacts(farHeard = true, lateStart = true, farMeasured = true)
+        assertEquals(CallOutcome.Verified, judge(facts(healthy, path = CapturePath.VOIP, voip = v)))
+    }
+
+    @Test
+    fun `a late start is proven by sound on the far channel of the level record`() {
+        assertEquals(CallOutcome.Verified, judge(facts(healthy, path = CapturePath.VOIP, voip = lateVoip)))
+    }
+
+    @Test
+    fun `a late start the recorder measured as not heard is still one-sided`() {
+        val v = VoipFacts(farHeard = false, lateStart = true, farMeasured = true)
+        assertEquals(failed(FailureReason.ONE_SIDED), judge(facts(healthy, path = CapturePath.VOIP, voip = v)))
+    }
+
+    @Test
+    fun `a start that was not late keeps today's rule, an unmeasured far side is assumed heard`() {
+        val v = VoipFacts(farHeard = true, lateStart = false, farMeasured = false)
+        assertEquals(CallOutcome.Verified, judge(facts(healthy, path = CapturePath.VOIP, voip = v)))
+    }
+
+    @Test
+    fun `a late start whose own side is gone is still named as the lost side first`() {
+        val ownGone = track(2, seg(30.0, 0, loud))
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(ownGone, path = CapturePath.VOIP, voip = lateVoip)))
+    }
+
+    @Test
+    fun `a late start's facts are built from the call by AppCallVerdict`() {
+        val e = AppCallEvidence(null, connection = Connection.Yes(0L), finish = FinishState.FINALISED)
+        val late = AppCallVerdict.facts(400_000L, false, true, e, lateStart = true, farMeasured = false)
+        assertEquals(VoipFacts(farHeard = true, lateStart = true, farMeasured = false), late.voip)
+        assertEquals(VoipFacts(farHeard = true), AppCallVerdict.facts(400_000L, false, true, e).voip)
+    }
 }

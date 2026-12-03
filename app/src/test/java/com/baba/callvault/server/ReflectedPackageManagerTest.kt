@@ -28,7 +28,7 @@ class ReflectedPackageManagerTest {
         fun getPackagesForUid(uid: Int): Array<String> = arrayOf("p$uid")
         fun resolveContentProvider(name: String, flags: Long, userId: Int): ProviderInfo? {
             lastFlags = flags
-            return if (name == "auth") ProviderInfo().apply { packageName = "com.baba.callvault"; applicationInfo = android.content.pm.ApplicationInfo().apply { uid = 1_010_234 } } else null
+            return if (name == "auth") ProviderInfo().apply { packageName = "com.baba.callvault"; applicationInfo = android.content.pm.ApplicationInfo().apply { uid = 1_010_234; sourceDir = "/data/app/~~y==/com.baba.callvault-NEW==/base.apk" } } else null
         }
         fun getPackageInfo(pkg: String, flags: Long, userId: Int): PackageInfo? { lastFlags = flags; return null }
     }
@@ -48,6 +48,8 @@ class ReflectedPackageManagerTest {
         assertArrayEquals(arrayOf("p2000"), r.packagesForUid(2000))
         assertEquals(PackageReads.ProviderOwner("com.baba.callvault", 1_010_234), r.providerOwner("auth"))
         assertEquals(0L, fake.lastFlags)
+        assertEquals("/data/app/~~y==/com.baba.callvault-NEW==/base.apk", r.providerSourceDir("auth"))
+        assertNull(r.providerSourceDir("other"))
         assertNull(r.providerOwner("other"))
         r.signerHashes("com.baba.callvault")
         assertEquals(0x08000000L, fake.lastFlags)
@@ -65,5 +67,6 @@ class ReflectedPackageManagerTest {
         assertNull(ReflectedPackageManager(Any()).packagesForUid(1))
         assertNull(ReflectedPackageManager(Any()).providerOwner("auth"))
         assertNull(ReflectedPackageManager(Any()).signerHashes("x"))
+        assertNull(ReflectedPackageManager(Any()).providerSourceDir("auth"))
     }
 }

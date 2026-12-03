@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Συνδεθείτε στο Wi-Fi για επανεκκίνηση της εγγραφής</string>
+    <string name="home_status_handover_wifi_suggestion">Το CallVault ενημερώθηκε, αλλά δεν μπόρεσε να επανεκκινήσει τον καταγραφέα χωρίς Wi-Fi. Οι κλήσεις δεν εγγράφονται μέχρι να συνδεθείτε σε Wi-Fi.</string>
+</resources>

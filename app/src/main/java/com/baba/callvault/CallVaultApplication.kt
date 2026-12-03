@@ -431,6 +431,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // Readiness ("starting up… → ready to record") is surfaced by the SINGLE persistent
                 // DaemonKeepAliveService notification — no separate notifier here, which previously
                 // produced a DUPLICATE readiness notification alongside the keep-alive one.
+                // A hand-over the previous process left ASKED or STARTED is told once (its outcome is unknown), then cleared.
+                runCatching { com.baba.callvault.server.SideloadHandoverWiring.reportLeftMark(applicationContext) }
                 val started = runCatching { RecorderBackend.ensureRunning(applicationContext) }
                     .onFailure { setupFailure('w', SetupLines.APP_WARMUP_FAILED, it) }
                     .getOrDefault(false)
@@ -484,6 +486,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
             pid ?: 0
         }
     }
+    // BabApps #500: stamped first, so a start that races this connection already sees that the recorder came up after the call was detected.
+    com.baba.callvault.services.recording.VoipStartRecovery.noteFreshBinder(android.os.SystemClock.elapsedRealtime())
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)
@@ -506,6 +510,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
                 .onFailure { setupFailure('w', SetupLines.APP_VOIP_REARM_FAILED, it) }
         }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
     }
+    // G04-D2 §2.10, §2.9: told once per fresh binder, AFTER the VoIP re-arm has started and with its reads off this thread (this runs inside the swap's write lock).
+    RecorderConnection.service?.let { svc -> runCatching { com.baba.callvault.server.SideloadHandoverWiring.onDaemonReady(applicationContext, svc) } }
 }
 
 /**
