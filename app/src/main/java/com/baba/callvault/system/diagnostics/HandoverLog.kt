@@ -33,6 +33,11 @@ internal object HandoverLog {
         is SideloadHandoverRunner.Event.Done -> SafeLine.of(SwitchLines.HO_DONE, Arg.code(e.outcome))
         SideloadHandoverRunner.Event.GaveUp -> SafeLine.of(SwitchLines.HO_GAVE_UP)
         SideloadHandoverRunner.Event.PhaseUnreadable -> SafeLine.of(SwitchLines.HO_PHASE_NO_PHONE_PERMISSION)
+        is SideloadHandoverRunner.Event.Child -> SafeLine.of(SwitchLines.HO_CHILD, Arg.code(e.state))
+        SideloadHandoverRunner.Event.Stayed -> SafeLine.of(SwitchLines.HO_STAYED)
+        is SideloadHandoverRunner.Event.HandleLost -> SafeLine.of(SwitchLines.HO_HANDLE_LOST, Arg.code(e.at))
+        is SideloadHandoverRunner.Event.LateStart ->
+            e.ms?.let { SafeLine.of(SwitchLines.HO_LATE_START, Arg.ms(it)) } ?: SafeLine.of(SwitchLines.HO_LATE_START_UNKNOWN)
     }
 
     fun record(context: Context, e: SideloadHandoverRunner.Event) {

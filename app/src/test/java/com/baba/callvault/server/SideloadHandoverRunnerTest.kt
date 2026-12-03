@@ -38,6 +38,9 @@ class SideloadHandoverRunnerTest {
         var onAsk: () -> Unit = {}
         var arrived = false
         var waits = mutableListOf<Long>()
+        var childDump: String? = "exit:1"
+        var childReads = 0
+        override fun staleChild(): String? { childReads++; return childDump }
         override fun snapshot() = snap
         override fun loadTries(stalePid: Int, staleStartTicks: Long) = tries.forDaemon(stalePid, staleStartTicks, 1)
         override fun saveTries(t: Tries) { tries = t }
@@ -183,5 +186,25 @@ class SideloadHandoverRunnerTest {
         val f = Fake().apply { snap = snap.copy(handleAlive = false) }
         assertEquals(Outcome.SKIPPED, SideloadHandoverRunner(f).runOnce())
         assertEquals(0, f.asked)
+    }
+
+    @Test fun `the hand-over child is read and told at the next trigger after an ask, once per change, never before an ask`() {
+        val f = Fake().apply { answer = Answer.NoAnswer }
+        val r = SideloadHandoverRunner(f)
+        r.runOnce() // asks: nothing was asked before, so the child is not read at its start
+        assertEquals(0, f.childReads)
+        f.now += SideloadHandoverPolicy.MIN_GAP_MS
+        r.runOnce() // the next trigger reads it
+        assertEquals(listOf<Event>(Event.Child(HandoverFacts.ChildState.EXITED_FAILED)), f.events.filterIsInstance<Event.Child>())
+        f.now += SideloadHandoverPolicy.MIN_GAP_MS
+        r.runOnce()
+        assertEquals("the same state is not told again", 1, f.events.count { it is Event.Child })
+    }
+
+    @Test fun `an unreadable child is told as unreadable`() {
+        val f = Fake().apply { answer = Answer.NoAnswer; childDump = null }
+        val r = SideloadHandoverRunner(f)
+        r.runOnce(); f.now += SideloadHandoverPolicy.MIN_GAP_MS; r.runOnce()
+        assertTrue(f.events.contains(Event.Child(HandoverFacts.ChildState.UNREADABLE)))
     }
 }

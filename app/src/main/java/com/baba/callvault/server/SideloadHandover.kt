@@ -35,6 +35,14 @@ internal object SideloadHandover {
 
     fun launcherDone() { launcherLive = false }
 
+    private val arrivedByHandover = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The provider armed a recorder that arrived with a HANDOVER nonce: the next fresh-binder step tells `HO_LATE_START` once for it. */
+    fun noteArrivedByHandover() { arrivedByHandover.set(true) }
+
+    /** True once per arrival by hand-over. */
+    fun takeArrivedByHandover(): Boolean = arrivedByHandover.getAndSet(false)
+
     /** A call's bring-up, with the call ANSWERED and the nonce not yet consumed: the hand-over steps aside. Never while RINGING. */
     fun callAnswered(): Boolean = runner?.withdraw(SideloadHandoverRunner.Outcome.WITHDRAWN_BY_CALL) == true
 

@@ -45,6 +45,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         /** Polls [isDone] for at most [timeoutMs]; true when it became true. Stop-aware: ends at once when [cancelled]. */
         fun waitUntil(timeoutMs: Long, cancelled: () -> Boolean, isDone: () -> Boolean): Boolean
         fun nowElapsed(): Long
+        /** The stale daemon's `handover_child` dump (bounded), or null when it did not answer. Read only for a daemon this app asked. */
+        fun staleChild(): String? = null
         fun writeMark(stage: Stage)
         fun log(event: Event)
     }
@@ -66,6 +68,14 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         data class Done(val outcome: Outcome) : Event
         data object GaveUp : Event
         data object PhaseUnreadable : Event
+        /** The stale daemon's hand-over child, read at the next trigger after an ask (§2.7). */
+        data class Child(val state: HandoverFacts.ChildState) : Event
+        /** A successor stayed as the one host after its app died (§2.10). */
+        data object Stayed : Event
+        /** The app died with the mark ASKED or STARTED and holds no handle any more (§2.2). */
+        data class HandleLost(val at: HandoverFacts.LeftAt) : Event
+        /** A recorder armed by hand-over while a call was up; [ms] null = the answer time is unknown (§2.9). */
+        data class LateStart(val ms: Long?) : Event
     }
 
     private val handshake = RespawnHandshake.shared
@@ -76,6 +86,9 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     @Volatile private var inFlightFlag = false
     @Volatile private var unsupportedPid = -1
     private var lastSkip: Decision? = null
+    /** The stale daemon this runner last asked, and the last child state told for it (the child is read only for a daemon we asked). */
+    private var askedPid = -1
+    private var lastChild: HandoverFacts.ChildState? = null
 
     /** True while a hand-over is ASKED or STARTED: the launcher waits (bounded, stop-aware) instead of cancelling it. */
     fun inFlight(): Boolean = inFlightFlag
@@ -94,6 +107,7 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     /** One pass. Returns [Outcome.SKIPPED] when the policy said no. */
     fun runOnce(): Outcome {
         val snap = deps.snapshot()
+        noteChild(snap)
         val tries = deps.loadTries(snap.stalePid, snap.staleStartTicks)
         val decision = decide(snap, tries)
         if (decision != Decision.RUN) { noteSkip(decision); return Outcome.SKIPPED }
@@ -110,6 +124,7 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
             current = token
             deps.writeMark(Stage.ASKED)
             deps.log(Event.Asked)
+            askedPid = snap.stalePid
             val answer = deps.ask(snap.installedApk!!, nonce)
             deps.log(Event.Answered(answer))
             return when (answer) {
@@ -138,6 +153,15 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         if (handshake.cancel(token)) return counted(tries, Outcome.TIMED_OUT)
         val swapped = deps.waitUntil(SWAP_WAIT_MS, { false }) { deps.successorArrived() }
         return if (swapped) finish(Outcome.CONSUMED_THEN_ARRIVED) else counted(tries, Outcome.CONSUMED_NOT_ARRIVED)
+    }
+
+    /** `HO_CHILD` at the next trigger after an ask: one bounded read of the stale daemon, told once per change; an unreadable read is told as such. */
+    private fun noteChild(snap: Snapshot) {
+        if (askedPid <= 0 || askedPid != snap.stalePid || !snap.handleAlive) return
+        val state = HandoverFacts.childOf(deps.staleChild())
+        if (state == lastChild) return
+        lastChild = state
+        deps.log(Event.Child(state))
     }
 
     private fun decide(snap: Snapshot, tries: Tries): Decision {

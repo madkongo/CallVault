@@ -262,6 +262,7 @@ class RecorderBinderProvider : ContentProvider() {
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             ArmedSuccessorWatch.shared.armed(binder)
+            if (isHandover) SideloadHandover.noteArrivedByHandover()
             val arrived: SafeLine = SafeLine.of(SwitchLines.SW_MH_ARRIVED)
             context?.let { ctx -> com.baba.callvault.system.diagnostics.CallEndLog.record(ctx, arrived) }
         }

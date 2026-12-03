@@ -431,6 +431,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // Readiness ("starting up… → ready to record") is surfaced by the SINGLE persistent
                 // DaemonKeepAliveService notification — no separate notifier here, which previously
                 // produced a DUPLICATE readiness notification alongside the keep-alive one.
+                // A hand-over the previous process left ASKED or STARTED is told once (its outcome is unknown), then cleared.
+                runCatching { com.baba.callvault.server.SideloadHandoverWiring.reportLeftMark(applicationContext) }
                 val started = runCatching { RecorderBackend.ensureRunning(applicationContext) }
                     .onFailure { setupFailure('w', SetupLines.APP_WARMUP_FAILED, it) }
                     .getOrDefault(false)
@@ -487,6 +489,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)
+    // G04-D2 §2.10, §2.9: a successor that stayed as the one host, and a recorder armed by hand-over while a call was up, are told once per fresh binder.
+    RecorderConnection.service?.let { svc -> runCatching { com.baba.callvault.server.SideloadHandoverWiring.onDaemonReady(applicationContext, svc) } }
     // G02-E §2c: the recorder's API level, read once per fresh binder here, so the call start rarely pays the probe. Bounded.
     RecorderConnection.service?.let { svc ->
         com.baba.callvault.server.RecorderApiLevel.prefetch(svc) { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, it) }

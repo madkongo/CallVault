@@ -80,6 +80,46 @@ internal object SideloadHandoverWiring {
         return true
     }
 
+    /**
+     * Process start (off the main thread): a mark ASKED or STARTED left by a previous process, with no handle (a new process has none), is told
+     * as `HO_HANDLE_LOST`, then cleared so it is told once.
+     */
+    fun reportLeftMark(context: Context, log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(context, it) }) {
+        val at = HandoverFacts.leftAt(HandoverStore.leftStage(context)) ?: return
+        log(SideloadHandoverRunner.Event.HandleLost(at))
+        HandoverStore.writeMark(context, SideloadHandoverRunner.Stage.NONE, -1, RecorderTrustStore.bootCount(context))
+    }
+
+    /** A fresh recorder binder is ready: [dump] reads one of its diagnostic dumps. A successor that stayed is told once (once per binder). */
+    fun reportStayed(dump: (String) -> String?, log: (SideloadHandoverRunner.Event) -> Unit) {
+        val answer = runCatching { dump(HandoverStay.DUMP_KEY) }.getOrNull()
+        if (HandoverFacts.stayedOf(answer)) log(SideloadHandoverRunner.Event.Stayed)
+    }
+
+    /** A fresh recorder binder is ready: when it arrived by hand-over and a call is up, `HO_LATE_START`. Phase and age are read only for such a recorder. */
+    fun reportLateStart(
+        arrivedByHandover: Boolean, phase: () -> CallPhase.Phase, answeredAgeMs: () -> Long?, log: (SideloadHandoverRunner.Event) -> Unit,
+    ) {
+        if (!arrivedByHandover) return
+        val p = runCatching(phase).getOrDefault(CallPhase.Phase.ANSWERED)
+        HandoverFacts.lateStartOf(p, if (p == CallPhase.Phase.ANSWERED) runCatching(answeredAgeMs).getOrNull() else null)?.let(log)
+    }
+
+    /** A fresh recorder binder is ready (`onDaemonReady`, a binder thread): the successor's stay and the late start are told. Two bounded reads, at most. */
+    fun onDaemonReady(context: Context, service: IRecorderService) {
+        val app = context.applicationContext
+        val log: (SideloadHandoverRunner.Event) -> Unit = { HandoverLog.record(app, it) }
+        reportStayed({ key ->
+            SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) { Reply(service.diagnosticDump(key, null)) }?.text
+        }, log)
+        reportLateStart(
+            SideloadHandover.takeArrivedByHandover(),
+            { CallPhaseReader.read(app).phase },
+            { com.baba.callvault.services.recording.VoipRingMemory.answeredAgeMs(SystemClock.elapsedRealtime()) },
+            log,
+        )
+    }
+
     fun post(context: Context) {
         val app = context.applicationContext
         if (handle == null) return
@@ -173,6 +213,12 @@ internal object SideloadHandoverWiring {
         }
 
         override fun nowElapsed() = SystemClock.elapsedRealtime()
+        override fun staleChild(): String? {
+            val b = handle?.binder ?: return null
+            return SwapStartGate.bounded(SwapStartGate.BUSY_READ_CAP_MS) {
+                Reply(runCatching { IRecorderService.Stub.asInterface(b).diagnosticDump(RecorderServiceImpl.HANDOVER_CHILD_DUMP_KEY, null) }.getOrNull())
+            }?.text
+        }
         override fun writeMark(stage: SideloadHandoverRunner.Stage) = HandoverStore.writeMark(app, stage, handle?.pid ?: -1, boot)
 
         override fun log(event: SideloadHandoverRunner.Event) {
