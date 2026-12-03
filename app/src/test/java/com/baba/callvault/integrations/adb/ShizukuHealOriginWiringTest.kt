@@ -54,8 +54,11 @@ class ShizukuHealOriginWiringTest {
         every { read(any<ByteArray>(), any(), any()) } returns -1
     }
 
+    private val events get() = UsbDebuggingEvents.readForReport(app).orEmpty()
+
     @Before
     fun setUp() {
+        java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
         ShizukuRestarter.resetForTest()
         mockkObject(AdbShell, ShizukuBackend, SilentFailureNotifier)
         every { ShizukuBackend.isRunning() } answers { started.get() }
@@ -134,5 +137,35 @@ class ShizukuHealOriginWiringTest {
         heal(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH)) { listOf(real) }
         assertTrue(commands.isEmpty())
         verify(exactly = 0) { SilentFailureNotifier.warnShizukuStopped(any()) }
+    }
+
+    @Test
+    fun `a proven origin with no starter says so, not that no process matched`() {
+        // L1: the proof held; the reason line must not contradict it.
+        heal(ShizukuOrigin.Proven(realDir)) { listOf(decoy) }
+        assertTrue(events, events.contains("no starter found inside the proven install dir"))
+        assertTrue(events, !events.contains("no running process was started from a Shizuku manager install dir"))
+        assertTrue(events, !events.contains("the origin of the running server is not proven"))
+    }
+
+    @Test
+    fun `an unproven origin says why on the timeline`() {
+        heal(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH)) { listOf(real) }
+        assertTrue(events, events.contains("the origin of the running server is not proven"))
+        assertTrue(events, events.contains("no running process was started from a Shizuku manager install dir"))
+    }
+
+    @Test
+    fun `the starter's own words are never logged, they carry the install path`() {
+        val said = ShizukuRestarter.starterNote("info: apk path is $realDir/base.apk\ninfo: shizuku_server pid is 7921")
+        assertTrue(said, !said.contains(realDir) && !said.contains("moe.shizuku") && !said.contains("7921"))
+        assertEquals(ShizukuRestarter.starterNote(null), ShizukuRestarter.starterNote("   "))
+    }
+
+    @Test
+    fun `a failed shell is logged by its class only`() {
+        val said = ShizukuRestarter.shellFailureNote(java.io.IOException("open $realDir/lib/arm64/libshizuku.so failed"))
+        assertTrue(said, !said.contains(realDir) && !said.contains("libshizuku"))
+        assertTrue(said, said.contains("IOException"))
     }
 }

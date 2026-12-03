@@ -176,7 +176,8 @@ object ShizukuRestarter {
                 decision = ShizukuHeal.NOT_PROVEN
             }
             AppLogger.i(TAG, "After $what: $decision")
-            if (decision == ShizukuHeal.NOT_PROVEN && wanted == ShizukuHeal.START) {
+            // Only when the origin itself is the reason: a proven origin with no starter has said SZR_NO_STARTER already.
+            if (decision == ShizukuHeal.NOT_PROVEN && wanted == ShizukuHeal.START && origin !is ShizukuOrigin.Proven) {
                 said(context, AdbLines.SZR_NOT_STARTED)
                 said(context, origin.whyNot?.word ?: AdbLines.OW_NO_MATCH)
             }
@@ -202,6 +203,19 @@ object ShizukuRestarter {
         runCatching { TransportTimeline.event(context, SafeLine.of(line)) }
         AppLogger.i(TAG, SafeLine.of(line).render())
     }
+
+    /**
+     * What is said about the starter's output. Never the output: it prints the apk path (the package name and the random install
+     * dir) and the server pid.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun starterNote(output: String?): String =
+        if (output.isNullOrBlank()) "The starter returned no output; waiting to see whether it worked anyway"
+        else "The starter answered; waiting to see whether the server came up"
+
+    /** A failed shell is said by its class only: its message can carry a path. */
+    @androidx.annotation.VisibleForTesting
+    internal fun shellFailureNote(t: Throwable): String = "a shell round trip failed: ${t.javaClass.simpleName}"
 
     /** How a start ended: [REFUSED] means nothing was run because the proof no longer held right before the exec. */
     private enum class StartResult { STARTED, FAILED, REFUSED }
@@ -247,12 +261,7 @@ object ShizukuRestarter {
             // the starter has already run. Measured on the emulator, retrying it spent 12 s on a reconnect
             // that could not succeed while the server it had just started was answering all along.
             val output = shellOnce(context, "'$starter'")
-            AppLogger.i(
-                TAG,
-                output?.trim()?.replace('\n', ' ')?.take(240)
-                    ?.let { "Shizuku starter said: $it" }
-                    ?: "The starter returned no output; waiting to see whether it worked anyway",
-            )
+            AppLogger.i(TAG, starterNote(output))
             // A candidate for an ABI this phone does not have costs one short look, not the whole budget.
             if (waitForPing(FIRST_LOOK_MS)) return answered(startedAt)
         }
@@ -313,7 +322,7 @@ object ShizukuRestarter {
     private fun shell(context: Context, command: String): String? {
         shellOnce(context, command)?.let { return it }
         if (!AdbShell.forceReconnect(context)) {
-            AppLogger.w(TAG, "Could not rebuild the ADB connection to retry '$command'")
+            AppLogger.w(TAG, "Could not rebuild the ADB connection to retry a shell question")
             return null
         }
         return shellOnce(context, command)
@@ -327,14 +336,14 @@ object ShizukuRestarter {
                 val s = AdbShell.openShell(context, command)
                 stream.set(s)
                 s.use { out.set(String(it.openInputStream().readBytes())) }
-            }.onFailure { AppLogger.d(TAG, "shell '$command' failed: ${it.message}") }
+            }.onFailure { AppLogger.d(TAG, shellFailureNote(it)) }
         }.apply { isDaemon = true; name = "cv-shizuku-shell" }
         worker.start()
         runCatching { worker.join(SHELL_CAP_MS) }
         if (worker.isAlive) {
             runCatching { stream.get()?.close() } // unblocks the hung read so the abandoned thread dies
             worker.interrupt()
-            AppLogger.w(TAG, "shell '$command' did not answer within ${SHELL_CAP_MS}ms")
+            AppLogger.w(TAG, "a shell round trip did not answer within ${SHELL_CAP_MS}ms")
             return null
         }
         return out.get()
