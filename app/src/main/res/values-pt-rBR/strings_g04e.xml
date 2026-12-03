@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Chamadas não gravadas</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">As chamadas entre a reinicialização e o seu primeiro desbloqueio não foram gravadas: %1$d. O Android não permite que o CallVault inicie antes de o telefone ser desbloqueado.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Quer a depuração desativada entre as chamadas? Escolha isso depois em Configurações ▸ Conexão.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Indisponível enquanto a depuração sem fio estiver ativa somente durante as chamadas.</string>

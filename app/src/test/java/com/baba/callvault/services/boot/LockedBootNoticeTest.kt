@@ -47,6 +47,13 @@ class LockedBootNoticeTest {
         assertNotNull("the locked boot's wall time is noted for the count after the unlock", LockedBootMirror.lockedBootWall(app).takeIf { it != 0L })
     }
 
+    /** W3-G07 §4.1: the notice exists for the lock screen; a private one reads "contents hidden" where the user hides sensitive content. The text holds no name or number. */
+    @Test fun `the notice is public on the lock screen`() {
+        LockedBootMirror.write(app, true)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC, shadowOf(manager).allNotifications.single().visibility)
+    }
+
     @Test fun `nothing is posted when recording is not wanted, but the locked boot is still noted`() {
         LockedBootMirror.write(app, false)
         LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))

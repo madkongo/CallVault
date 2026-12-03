@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Anrufe wurden nicht aufgezeichnet</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Anrufe zwischen dem Neustart und Ihrer ersten Entsperrung wurden nicht aufgezeichnet: %1$d. Android erlaubt CallVault keinen Start, bevor das Telefon entsperrt ist.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Debugging zwischen Anrufen aus? Wählen Sie das später unter Einstellungen ▸ Verbindung.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Nicht verfügbar, solange das drahtlose Debugging nur während Anrufen an ist.</string>

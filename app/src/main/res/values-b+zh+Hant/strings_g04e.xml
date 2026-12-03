@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">通話未錄音</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">重新啟動後到你首次解鎖之間的通話未錄音：%1$d。手機解鎖之前，Android 不允許 CallVault 啟動。</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">希望通話之間關閉偵錯？請稍後在 設定 ▸ 連線 中選擇。</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">在無線偵錯僅限通話期間開啟時無法使用。</string>

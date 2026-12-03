@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Aramalar kaydedilmedi</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Yeniden başlatma ile ilk kilit açışınız arasındaki aramalar kaydedilmedi: %1$d. Android, telefonun kilidi açılmadan CallVault\'un başlamasına izin vermez.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Hata ayıklama aramalar arasında kapalı mı olsun? Bunu sonra Ayarlar ▸ Bağlantı bölümünden seçin.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Kablosuz hata ayıklama yalnızca aramalar sırasında açıkken kullanılamaz.</string>

@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Οι κλήσεις δεν ηχογραφήθηκαν</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Οι κλήσεις ανάμεσα στην επανεκκίνηση και το πρώτο σας ξεκλείδωμα δεν ηχογραφήθηκαν: %1$d. Το Android δεν επιτρέπει στο CallVault να ξεκινήσει πριν ξεκλειδωθεί το τηλέφωνο.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Θέλετε απενεργοποιημένο τον εντοπισμό σφαλμάτων ανάμεσα στις κλήσεις; Επιλέξτε το αργότερα στις Ρυθμίσεις ▸ Σύνδεση.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Μη διαθέσιμο όσο ο ασύρματος εντοπισμός σφαλμάτων είναι ενεργός μόνο κατά τις κλήσεις.</string>

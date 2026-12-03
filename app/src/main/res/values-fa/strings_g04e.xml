@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">تماس‌ها ضبط نشدند</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">تماس‌های بین راه‌اندازی مجدد و اولین بازکردن قفل شما ضبط نشدند: %1$d. Android اجازه نمی‌دهد CallVault پیش از بازشدن قفل تلفن شروع شود.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">می‌خواهید اشکال‌زدایی بین تماس‌ها خاموش باشد؟ بعداً آن را در تنظیمات ▸ اتصال انتخاب کنید.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">تا وقتی اشکال‌زدایی بی‌سیم فقط در حین تماس‌ها روشن است، در دسترس نیست.</string>

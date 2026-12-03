@@ -36,8 +36,6 @@
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_notif_missed_title">Appels non enregistrés</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
-    <string name="g04e_notif_missed_text">Les appels entre le redémarrage et votre premier déverrouillage n\'ont pas été enregistrés : %1$d. Android ne permet pas à CallVault de démarrer avant le déverrouillage du téléphone.</string>
-    <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_wizard_wd_hint">Vous voulez le débogage désactivé entre les appels ? Choisissez-le plus tard dans Réglages ▸ Connexion.</string>
     <!-- 🧪 machine translation 2026-12-01 (rf/g04-e), needs a native-speaker check -->
     <string name="g04e_offline_blocked_by_mode">Indisponible tant que le débogage sans fil n\'est activé que pendant les appels.</string>

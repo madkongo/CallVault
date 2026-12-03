@@ -70,21 +70,14 @@ class BootReceiver : BroadcastReceiver() {
         )
     }
 
-    /** Runs [BootUnlockGap] on the process scope (IO); the receiver has already returned by then, so the process is held with goAsync. */
+    /**
+     * Runs [BootUnlockGap] on the process scope (IO); the receiver has already returned by then, so the process is held with goAsync. The hold
+     * is bounded at [COUNT_HOLD_MS] ([runHeld]): a call-log provider that ignores its cancellation must not keep the boot broadcast until the
+     * system's own deadline.
+     */
     private fun countCallsBeforeUnlock(context: Context) {
         val pending = goAsync()
-        com.baba.callvault.ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                BootUnlockGap.run(context)
-            } finally {
-                finishQuietly(pending)
-            }
-        }
-    }
-
-    /** A plain function, so the coroutine above carries no catch of its own; a result already finished is no failure. */
-    private fun finishQuietly(pending: PendingResult?) {
-        runCatching { pending?.finish() }
+        runHeld(com.baba.callvault.ProcessScope.scope, COUNT_HOLD_MS, finish = { pending?.finish() }, onDeadline = { BootUnlockGap.sayHoldReleased(context) }) { BootUnlockGap.run(context) }
     }
 
     private fun startOrLog(context: Context, what: String, failed: SetupLines, start: () -> Unit) {
@@ -97,6 +90,28 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        /** The boot broadcast is finished this long after the count started, at the latest (the system's own limit is far longer). */
+        internal const val COUNT_HOLD_MS = 5_000L
+
+        /**
+         * Runs [work] (blocking) on [scope] and calls [finish] exactly once: when the work ends, or after [holdMs], whichever comes first. A second
+         * finish of a broadcast throws in the system, so the two are guarded by one flag. A throw from [finish] is ignored (a result already finished).
+         * When the deadline is what finished it (the work was still running), [onDeadline] runs once so the hung count leaves a line.
+         */
+        internal fun runHeld(
+            scope: kotlinx.coroutines.CoroutineScope,
+            holdMs: Long,
+            finish: () -> Unit,
+            onDeadline: () -> Unit = {},
+            work: suspend () -> Unit,
+        ) {
+            val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+            val finishOnce = { finished.compareAndSet(false, true).also { first -> if (first) runCatching { finish() } } }
+            val sayDeadline = { runCatching { onDeadline() } }
+            scope.launch { try { work() } finally { finishOnce() } }
+            scope.launch { kotlinx.coroutines.delay(holdMs); if (finishOnce()) sayDeadline() }
+        }
+
         private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
 
         /** A vendor "quick boot" broadcast is believed only this soon after the phone started (C57). */

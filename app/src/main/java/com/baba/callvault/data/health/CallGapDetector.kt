@@ -16,7 +16,16 @@ data class CallLogEntry(
     val label: String?,
     /** The call log's own row id (_ID), which follows the order the rows were written in; -1 when not read. */
     val rowId: Long = -1L,
-)
+    /**
+     * The number the log holds for the call, read only by the bounded window read of the unlock count (null: not read, or the log holds none).
+     * Kept in memory for the one judgement; never logged, never stored.
+     */
+    val number: String? = null,
+    /** The log's `NUMBER_PRESENTATION` (1 allowed, 2 restricted, 3 unknown, 4 payphone); [PRESENTATION_NOT_READ] when the row was read without it. */
+    val presentation: Int = PRESENTATION_NOT_READ,
+) {
+    companion object { const val PRESENTATION_NOT_READ = -1 }
+}
 
 /** A call that should have been recorded and that CallVault never observed. */
 data class CallGap(val startedAt: Long, val label: String?)

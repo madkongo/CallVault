@@ -407,6 +407,11 @@
             android:name=".services.recording.NoticeSwipeReceiver"
             android:exported="false" />
 
+        <!-- N2-019 r4: the swipe of the missed-before-unlock notice; only its own delete intent reaches it. -->
+        <receiver
+            android:name=".services.boot.MissedNoticeSwipeReceiver"
+            android:exported="false" />
+
         <!-- N2-019 (G04-E): before the first unlock after a restart, one quiet notice that CallVault cannot record yet. Own process
              (the application class starts nothing of the app there) and no credential-encrypted storage: one device-protected flag only. -->
         <receiver

@@ -59,6 +59,8 @@ class LockedBootNotice : BroadcastReceiver() {
             .setContentTitle(text.getString(R.string.g04e_notif_locked_title))
             .setContentText(text.getString(R.string.g04e_notif_locked_text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text.getString(R.string.g04e_notif_locked_text)))
+            // Public: this notice is for the lock screen, where a private one reads "contents hidden". Generic text, no name or number.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(false).setAutoCancel(false).setOnlyAlertOnce(true).setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
