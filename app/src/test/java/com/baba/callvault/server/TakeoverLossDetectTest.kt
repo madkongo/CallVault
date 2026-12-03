@@ -79,4 +79,40 @@ class TakeoverLossDetectTest {
         reported += d.sample(read, now)
         assertTrue("the second is found: $reported", reported in 24_000L..50_000L)
     }
+
+    /** One simulated hour of a drifting HAL clock (150 ppm) read in 40 ms chunks, with an 80 ms reader hiccup (inside the ring) every 10 s after the first 20 minutes. */
+    private fun driftAndJitterHour(d: TakeoverLossDetect): Triple<Long, Long, Long> {
+        val interval = 40_006_000L; val chunk = 1_920L
+        var read = 0L; var now = 0L; var reported = 0L
+        var i = 0
+        while (i <= 90_000) {
+            if (i > 30_000 && i % 250 == 0) {
+                // a hiccup: 80 ms of clock go by while one chunk is read, then the reader catches up from the ring
+                now += 3 * interval; read += chunk; reported += d.sample(read, now)
+                now += interval; read += 3 * chunk; reported += d.sample(read, now)
+                i += 2
+            } else {
+                now += interval; read += chunk; reported += d.sample(read, now)
+                i++
+            }
+        }
+        return Triple(reported, read, now)
+    }
+
+    @Test
+    fun `M1 r3 - drift and a reader hiccup over an hour never read as a gap (drift must not eat the jitter allowance)`() {
+        val d = TakeoverLossDetect(rate, 4_800)
+        val (reported, _, _) = driftAndJitterHour(d)
+        assertEquals("a hiccup of 80 ms inside the 100 ms ring after 17 to 60 min of drift is not a loss", 0L, reported)
+    }
+
+    @Test
+    fun `M1 r3 - after an hour of drift and hiccups a real 200 ms loss is still found`() {
+        val d = TakeoverLossDetect(rate, 4_800)
+        var (reported, read, now) = driftAndJitterHour(d)
+        assertEquals(0L, reported)
+        now += 200_000_000L; read += 1_920 // 200 ms of audio the ring could not hold: the clock moves, the reads do not
+        reported += d.sample(read, now)
+        assertTrue("found: $reported", reported > 0L)
+    }
 }
