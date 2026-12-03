@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import com.baba.callvault.services.recording.SharedStatusNotice
+import com.baba.callvault.system.diagnostics.HandoverLog
 import com.baba.callvault.services.recording.VoipArmState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.services.recording.VoipRingMemory
@@ -46,6 +47,24 @@ internal object CallPhaseReader {
     }
 
     fun read(context: Context): CallPhase.Reading = CallPhase.read(signals(context))
+
+    private data class Told(val signals: CallPhase.Signals, val reading: CallPhase.Reading)
+    @Volatile private var lastTold: Told? = null
+
+    /**
+     * [read], and the decision is told in the always-on log with every input (typed codes and flags only), once per change: a phase read
+     * runs on every ring and every keep-alive tick, and the same answer would only repeat. Used by every hand-over phase read.
+     */
+    fun readLogged(context: Context): CallPhase.Reading {
+        val s = signals(context)
+        val r = CallPhase.read(s)
+        val now = Told(s, r)
+        if (now != lastTold) {
+            lastTold = now
+            runCatching { HandoverLog.recordLine(context, HandoverLog.phaseLine(s, r)) }
+        }
+        return r
+    }
 
     /** Normal = no call; RINGTONE rings; every other mode (in call, in communication, screening, the redirects) is an answered call. */
     internal fun audioRead(mode: Int?): CallPhase.AudioRead = when (mode) {

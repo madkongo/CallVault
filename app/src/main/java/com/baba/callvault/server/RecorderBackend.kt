@@ -280,7 +280,7 @@ object RecorderBackend {
             BackendChoice.ADB -> {
                 val caller = callerOf()
                 // A sideload hand-over in flight steps aside for an ANSWERED call, never for a ring (W5 G04-D2 §2.6).
-                if (BringUpDeadline.isSet()) SideloadHandover.onCallBringUp { CallPhaseReader.read(context).phase }
+                if (BringUpDeadline.isSet()) SideloadHandover.onCallBringUp { CallPhaseReader.readLogged(context).phase }
                 // A background pairing probe (review C130) must not delay a call: cancel it and wait, bounded by its own short budget.
                 if (!com.baba.callvault.services.recording.PairingProbeGate.shared.cancelAndAwait(com.baba.callvault.services.recording.PairingProbe.MAX_RUN_MS + 1_000L)) {
                     SetupLog.w(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_PROBE_NOT_FINISHED))

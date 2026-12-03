@@ -38,6 +38,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         fun saveTries(t: Tries)
         /** The call phase, read NOW. */
         fun phase(): CallPhase.Phase
+        /** The reading behind the last [phase] call, for the skip line. */
+        fun lastPhaseReading(): CallPhase.Reading? = null
         /** The stale daemon's busy dump: true busy, false free, null no answer (500 ms bounded). */
         fun staleBusy(): Boolean?
         fun newNonce(): String
@@ -68,7 +70,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
 
     /** The closed events (typed in the log layer; no paths, no nonce text). */
     sealed interface Event {
-        data class Skip(val code: Decision) : Event
+        /** [reading]: the call phase the decision rested on (null when no phase read was made, or a test fake gave none). */
+        data class Skip(val code: Decision, val reading: CallPhase.Reading? = null) : Event
         data object Asked : Event
         data class Answered(val answer: Answer) : Event
         data class Done(val outcome: Outcome) : Event
@@ -232,7 +235,7 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     private fun noteSkip(code: Decision) {
         if (code == lastSkip) return
         lastSkip = code
-        deps.log(Event.Skip(code))
+        deps.log(Event.Skip(code, if (code == Decision.ANSWERED) deps.lastPhaseReading() else null))
     }
 
     companion object {

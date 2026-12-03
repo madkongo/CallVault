@@ -134,7 +134,7 @@ internal object SideloadHandoverWiring {
      */
     fun onDaemonReady(
         context: Context, service: IRecorderService, offThread: ((() -> Unit) -> Unit)? = null,
-        phaseOf: (Context) -> CallPhase.Phase = { CallPhaseReader.read(it).phase }, logTo: ((SideloadHandoverRunner.Event) -> Unit)? = null,
+        phaseOf: (Context) -> CallPhase.Phase = { CallPhaseReader.readLogged(it).phase }, logTo: ((SideloadHandoverRunner.Event) -> Unit)? = null,
     ) {
         val app = context.applicationContext
         installLog(app)
@@ -254,9 +254,12 @@ internal object SideloadHandoverWiring {
         override fun loadTries(stalePid: Int, staleStartTicks: Long) = HandoverStore.loadTries(app, stalePid, staleStartTicks, boot)
         override fun saveTries(t: SideloadHandoverPolicy.Tries) = HandoverStore.saveTries(app, t)
         private var toldNoPermission = false
+        @Volatile private var lastReading: CallPhase.Reading? = null
+        override fun lastPhaseReading(): CallPhase.Reading? = lastReading
 
         override fun phase(): CallPhase.Phase {
-            val r = CallPhaseReader.read(app)
+            val r = CallPhaseReader.readLogged(app)
+            lastReading = r
             // Once: a known-missing phone permission is read from the signals that need none (G04-D2 r3 M2), and the log says so.
             if (r.basis == CallPhase.Basis.NO_PHONE_PERMISSION_NONE && !toldNoPermission) {
                 toldNoPermission = true

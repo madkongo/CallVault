@@ -49,6 +49,11 @@ internal object CallPhase {
 
     data class Reading(val phase: Phase, val basis: Basis)
 
+    /** A nullable read for the log (closed list). */
+    enum class Tri { YES, NO, UNREAD }
+
+    fun tri(b: Boolean?): Tri = when (b) { true -> Tri.YES; false -> Tri.NO; null -> Tri.UNREAD }
+
     fun read(s: Signals): Reading {
         // Positive answer signals first: any one of them is an answered call, whatever else is unreadable.
         // r2 M3 / Kotlin M6: the detector's HELD app call (a normal-mode call that shows no call mode, answered long ago) and, with the phone permission
