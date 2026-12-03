@@ -15,6 +15,9 @@ import org.junit.Test
 /** When the origin is read at all (W3-G13 §4.3, sample step 1): not for a root server, not during a call. */
 class ShizukuOriginSampleTest {
 
+    @org.junit.Before @org.junit.After
+    fun freeTheReadSlot() = BoundedCall.forgetForTest()
+
     private val dir = "/data/app/~~A==/moe.shizuku.privileged.api-B=="
     private val proven = ShizukuOrigin.Proven(dir)
 
@@ -86,9 +89,9 @@ class ShizukuOriginSampleTest {
     }
 
     @Test
-    fun `candidate dirs that cannot be listed are unknown, not proven`() {
+    fun `candidate dirs that cannot be listed are unknown, not proven, and say so`() {
         val o = ShizukuOriginSample.sample({ 2000 }, { null }, { throw SecurityException("x") }) { proven }
-        assertEquals(ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER), o)
+        assertEquals(ShizukuOrigin.Unknown(OriginWhy.CANDIDATES_FAILED), o)
     }
 
     @Test
@@ -105,5 +108,76 @@ class ShizukuOriginSampleTest {
         assertEquals(ShizukuOrigin.Unknown(OriginWhy.CALL), ShizukuOrigin.merge(proven, ShizukuOrigin.Unknown(OriginWhy.CALL)))
         assertEquals(ShizukuOrigin.Unproven(OriginWhy.NO_MATCH), ShizukuOrigin.merge(ShizukuOrigin.Unknown(OriginWhy.CALL), ShizukuOrigin.Unproven(OriginWhy.NO_MATCH)))
         assertEquals(ShizukuOrigin.Unknown(OriginWhy.CALL), ShizukuOrigin.merge(proven, ShizukuOrigin.Unknown(OriginWhy.CALL)))
+    }
+
+    // ---- the shell run: why a read did not answer (2026-12-03 emulator smoke: the log said only "did not answer") ----------
+
+    private fun shell(text: String) = ShizukuOriginSample.OpenedShell(java.io.ByteArrayInputStream(text.toByteArray())) {}
+
+    @Test
+    fun `a shell that prints text answers with it`() {
+        val a = ShizukuOriginSample.runShell("c", 2_000) { shell("end\n") }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Text("end\n"), a)
+    }
+
+    @Test
+    fun `a shell that cannot be opened is a shell failure`() {
+        val a = ShizukuOriginSample.runShell("c", 2_000) { throw java.io.IOException("closed") }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED), a)
+    }
+
+    @Test
+    fun `a shell that breaks while read is a shell failure`() {
+        val a = ShizukuOriginSample.runShell("c", 2_000) {
+            ShizukuOriginSample.OpenedShell(object : java.io.InputStream() { override fun read(): Int = throw java.io.IOException("reset") }) {}
+        }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED), a)
+    }
+
+    @Test
+    fun `a shell that closes with no output is an empty output`() {
+        val a = ShizukuOriginSample.runShell("c", 2_000) { shell("") }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.EMPTY_OUTPUT), a)
+    }
+
+    @Test
+    fun `a shell that never ends is a timeout and its stream is closed`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+        val stuck = object : java.io.InputStream() {
+            override fun read(): Int { release.await(); return -1 }
+        }
+        val a = ShizukuOriginSample.runShell("c", 100) { ShizukuOriginSample.OpenedShell(stuck) { closed.set(true); release.countDown() } }
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.TIMED_OUT), a)
+        assertEquals(true, closed.get())
+    }
+
+    @Test
+    fun `a second read while the first still runs is busy`() {
+        BoundedCall.forgetForTest()
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val first = Thread {
+            ShizukuOriginSample.runShell("c", 10_000) {
+                inside.countDown()
+                ShizukuOriginSample.OpenedShell(object : java.io.InputStream() { override fun read(): Int { release.await(); return -1 } }) {}
+            }
+        }.apply { start() }
+        assertEquals(true, inside.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        val second = ShizukuOriginSample.runShell("c", 100) { shell("end\n") }
+        release.countDown()
+        first.join(10_000)
+        BoundedCall.forgetForTest()
+        assertEquals(ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.BUSY), second)
+    }
+
+    @Test
+    fun `every reason a read can fail has its own word, none the old catch-all`() {
+        val typed = listOf(
+            OriginWhy.NO_CONNECTION, OriginWhy.SHELL_OPEN_FAILED, OriginWhy.TIMED_OUT, OriginWhy.EMPTY_OUTPUT,
+            OriginWhy.NO_END_MARKER, OriginWhy.NO_SERVER_PID, OriginWhy.UNREADABLE, OriginWhy.BUSY, OriginWhy.CANDIDATES_FAILED,
+        )
+        assertEquals(typed.size, typed.map { it.word }.distinct().size)
+        assertEquals(false, typed.any { it.word == OriginWhy.NO_ANSWER.word })
     }
 }
