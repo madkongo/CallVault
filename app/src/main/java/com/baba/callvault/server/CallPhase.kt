@@ -38,6 +38,10 @@ internal object CallPhase {
         val managedCall: Boolean?,
         val appRinging: Boolean,
         val appAnsweredFresh: Boolean,
+        /** The in-process detector holds an app call (an answered one, whatever the audio mode says). */
+        val appCallHeld: Boolean = false,
+        /** A carrier call's recording notice is held (the carrier service is up for a call); an answer signal only without the phone permission. */
+        val recordingNoticeHeld: Boolean = false,
     )
 
     /** Why the phase is what it is, for the log (closed list). */
@@ -47,7 +51,12 @@ internal object CallPhase {
 
     fun read(s: Signals): Reading {
         // Positive answer signals first: any one of them is an answered call, whatever else is unreadable.
-        if (s.telephony == TelephonyRead.OFFHOOK || s.audio == AudioRead.CALL || s.voipRecording || s.appAnsweredFresh) {
+        // r2 M3 / Kotlin M6: the detector's HELD app call (a normal-mode call that shows no call mode, answered long ago) and, with the phone permission
+        // known missing, the carrier service's held recording notice (no telephony read exists then) are answered calls too.
+        val carrierHeldWithoutPermission = !s.phonePermissionGranted && s.recordingNoticeHeld
+        if (s.telephony == TelephonyRead.OFFHOOK || s.audio == AudioRead.CALL || s.voipRecording || s.appAnsweredFresh ||
+            s.appCallHeld || carrierHeldWithoutPermission
+        ) {
             return Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL)
         }
         val ring = s.telephony == TelephonyRead.RINGING || s.appRinging || s.audio == AudioRead.RINGTONE

@@ -114,5 +114,26 @@ class CallPhaseTest {
         assertEquals(Phase.ANSWERED, phase(noPerm.copy(managedCall = true)))
     }
 
+    // ---- r2 general M3 / Kotlin M6: an answered app call that shows no call mode, and a carrier call without the phone permission ----
+    @Test fun `an answered NORMAL-mode app call 60 s after the answer reads ANSWERED while the detector holds it`() {
+        // LINE-style: audio mode stays NORMAL, the 10 s fresh window is long over, nothing is recording yet.
+        val held = clear.copy(appCallHeld = true, appAnsweredFresh = false, appRinging = false, audio = AudioRead.NORMAL, voipRecording = false)
+        assertEquals(Reading(Phase.ANSWERED, Basis.ANSWER_SIGNAL), CallPhase.read(held))
+        assertEquals(Phase.ANSWERED, phase(noPerm.copy(appCallHeld = true)))
+    }
+
+    @Test fun `without the phone permission a held carrier recording notice is an answered call`() {
+        assertEquals(Phase.ANSWERED, phase(noPerm.copy(recordingNoticeHeld = true)))
+    }
+
+    @Test fun `with the permission granted the telephony state decides, a held notice does not turn a ring into an answer`() {
+        assertEquals(Phase.RINGING, phase(clear.copy(telephony = TelephonyRead.RINGING, recordingNoticeHeld = true)))
+    }
+
+    @Test fun `no held call and no notice leaves the clear readings unchanged`() {
+        assertEquals(Phase.NONE, phase(clear.copy(appCallHeld = false, recordingNoticeHeld = false)))
+        assertEquals(Reading(Phase.NONE, Basis.NO_PHONE_PERMISSION_NONE), CallPhase.read(noPerm))
+    }
+
     private fun Reading(phase: Phase, basis: Basis) = CallPhase.Reading(phase, basis)
 }

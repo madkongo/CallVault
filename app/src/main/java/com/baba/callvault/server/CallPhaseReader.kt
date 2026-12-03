@@ -8,6 +8,8 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import com.baba.callvault.services.recording.SharedStatusNotice
+import com.baba.callvault.services.recording.VoipArmState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.services.recording.VoipRingMemory
 import com.baba.callvault.services.recording.VoipTelephonyGate
@@ -36,6 +38,8 @@ internal object CallPhaseReader {
             managedCall = VoipTelephonyGate.managedCallOrNull(context),
             appRinging = VoipRingMemory.anyRinging(now),
             appAnsweredFresh = VoipRingMemory.anyAnsweredFresh(now),
+            appCallHeld = VoipArmState.snapshot().phase != VoipArmState.Phase.IDLE,
+            recordingNoticeHeld = SharedStatusNotice.isHeldByRecording,
         )
     }
 
