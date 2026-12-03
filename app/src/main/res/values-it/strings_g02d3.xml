@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Non è stato possibile registrare questa chiamata Wi-Fi: nessuno dei due lati è arrivato. Viene salvato solo ciò che è stato acquisito, se c\'è.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Registra le chiamate Wi-Fi con entrambi i lati</string>
+    <string name="settings_wifi_both_sides_description">Permette a CallVault di raggiungere l\'altro lato delle chiamate Wi-Fi. Non viene registrato nulla al di fuori delle chiamate che registri. Se disattivata, una chiamata Wi-Fi a cui manca l\'altro lato viene salvata solo con il tuo lato.</string>
+    <string name="wifi_call_one_sided_setting_off">Questa chiamata Wi-Fi è stata salvata solo con il tuo lato: l\'altro lato non è arrivato e «Registra le chiamate Wi-Fi con entrambi i lati» è disattivata nelle Impostazioni.</string>
 </resources>

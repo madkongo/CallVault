@@ -127,7 +127,7 @@ object SettingsGroups {
     fun rowsOf(group: SettingsGroup): List<String> = when (group) {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
             "CarrierRecordingRow", "VoipRecordingSwitch", "VoipAppPicker",
-            "AutoRecordIncomingRow", "AutoRecordOutgoingRow", "RecordFromAnswerRow", "VoipAutoStartRow",
+            "AutoRecordIncomingRow", "AutoRecordOutgoingRow", "WifiBothSidesRow", "RecordFromAnswerRow", "VoipAutoStartRow",
             "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(

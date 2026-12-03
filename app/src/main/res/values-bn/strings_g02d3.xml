@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">এই Wi-Fi কলটি রেকর্ড করা যায়নি: কোনো পক্ষের কণ্ঠই আসেনি। কিছু ধরা পড়ে থাকলে শুধু সেটুকুই সংরক্ষিত হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">দুই পক্ষসহ ওয়াই-ফাই কল রেকর্ড করুন</string>
+    <string name="settings_wifi_both_sides_description">CallVault-কে ওয়াই-ফাই কলের অন্য পক্ষের কাছে পৌঁছাতে দেয়। আপনি যে কল রেকর্ড করেন তার বাইরে কিছুই রেকর্ড হয় না। বন্ধ থাকলে, যে ওয়াই-ফাই কলে অন্য পক্ষ অনুপস্থিত সেটি শুধু আপনার দিক নিয়ে সংরক্ষিত হয়।</string>
+    <string name="wifi_call_one_sided_setting_off">এই ওয়াই-ফাই কলটি শুধু আপনার দিক নিয়ে সংরক্ষিত হয়েছে: অন্য পক্ষ আসেনি, এবং সেটিংসে “দুই পক্ষসহ ওয়াই-ফাই কল রেকর্ড করুন” বন্ধ আছে।</string>
 </resources>

@@ -2,4 +2,8 @@
 <resources>
     <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3), needs a native-speaker check -->
     <string name="wifi_call_not_recorded">Bu Wi-Fi araması kaydedilemedi: iki taraftan hiçbiri gelmedi. Varsa yalnızca yakalanan kısım kaydedilir.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d3-app), needs a native-speaker check -->
+    <string name="settings_wifi_both_sides_label">Wi-Fi aramalarını iki tarafla kaydet</string>
+    <string name="settings_wifi_both_sides_description">CallVault\'un Wi-Fi aramalarının diğer tarafına ulaşmasını sağlar. Kaydettiğiniz aramalar dışında hiçbir şey kaydedilmez. Kapalıyken, diğer tarafı eksik olan bir Wi-Fi araması yalnızca sizin tarafınızla kaydedilir.</string>
+    <string name="wifi_call_one_sided_setting_off">Bu Wi-Fi araması yalnızca sizin tarafınızla kaydedildi: diğer taraf gelmedi ve Ayarlar\'da “Wi-Fi aramalarını iki tarafla kaydet” kapalı.</string>
 </resources>
