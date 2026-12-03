@@ -59,6 +59,6 @@ internal object BoundedQuery {
         }
     }
 
-    private fun logNoAck(afterMs: Long) =
+    internal fun logNoAck(afterMs: Long) =
         AppLogger.w("CV:BoundedQuery", "Provider query passed its $afterMs ms bound without acknowledging the cancel; it may still hold the caller")
 }

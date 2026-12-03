@@ -46,6 +46,8 @@ internal class AutoRecordRules(
      * the unlock count passes a bound, so a hung provider cannot hold its process-wide lock.
      */
     private val lookupTimeoutMs: Long? = null,
+    /** Called (off the main thread) when a bounded lookup passed its bound without the provider acknowledging the cancel: the count says it in the always-on log. */
+    private val onLookupStall: (Long) -> Unit = {},
     /** The provider query itself (a test hands in one that honours the cancellation signal like a real provider; the shadow resolver does not carry it). */
     private val queryContacts: (Uri, android.os.CancellationSignal?) -> android.database.Cursor? = { uri, signal ->
         appContext.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup._ID), null, null, null, signal)
@@ -250,7 +252,7 @@ internal class AutoRecordRules(
         fun found(signal: android.os.CancellationSignal?): Boolean = queryContacts(lookupUri, signal)?.use { it.moveToFirst() } ?: false
         // Bounded only for the unlock count (N2-019 r3): a provider that hangs is cancelled, the rule records the call, and the timeout is said.
         val bound = lookupTimeoutMs ?: return found(null)
-        return BoundedQuery.within(bound) { signal -> found(signal) }
+        return BoundedQuery.within(bound, onNoAck = { BoundedQuery.logNoAck(it); onLookupStall(it) }) { signal -> found(signal) }
     }
 
     private companion object {

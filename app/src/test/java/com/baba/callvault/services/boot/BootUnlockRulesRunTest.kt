@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -174,5 +175,26 @@ class BootUnlockRulesRunTest : BootUnlockRunBase() {
         run()
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
         assertFalse(log(), log().contains(SafeLine.of(WdLines.BG_COUNTED_IN_DOUBT, Arg.count(1), Arg.code(RuleDoubt.NUMBER_UNREAD)).render()))
+    }
+
+    @Test fun `a contacts provider that ignores the cancel is written to the always-on log with a typed line`() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.READ_CONTACTS)
+        AppPreferences(app).setIgnoreContactsModeIncoming(IgnoreContactsMode.ALL)
+        // The shadow resolver carries no signal, so this provider cannot hear the cancel: it answers after the 2 s bound and its 1 s grace.
+        val slow = object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun query(uri: android.net.Uri, p: Array<out String>?, sel: String?, args: Array<out String>?, order: String?): android.database.Cursor {
+                Thread.sleep(4_000)
+                return android.database.MatrixCursor(arrayOf("_id"))
+            }
+            override fun getType(uri: android.net.Uri): String? = null
+            override fun insert(uri: android.net.Uri, values: android.content.ContentValues?): android.net.Uri? = null
+            override fun delete(uri: android.net.Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+            override fun update(uri: android.net.Uri, values: android.content.ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+        }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal("com.android.contacts", slow.apply { attachInfo(app, null) })
+        logOf(LogCall(boot + 10_000, number = "+14155550102"))
+        run()
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_LOOKUP_NOT_CANCELLED, Arg.count(2_000))))
     }
 }

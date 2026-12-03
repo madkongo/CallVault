@@ -46,7 +46,10 @@ internal sealed interface CallVerdict {
  * told as "not recorded" when the user's own rule would have skipped it. A rule that cannot be checked is [CallVerdict.Unknown]: never guessed.
  */
 internal open class BootUnlockJudge(private val context: Context, private val preferences: AppPreferences) {
-    private val rules = AutoRecordRules(context, preferences, lookupTimeoutMs = CONTACTS_LOOKUP_TIMEOUT_MS)
+    private val rules = AutoRecordRules(
+        context, preferences, lookupTimeoutMs = CONTACTS_LOOKUP_TIMEOUT_MS,
+        onLookupStall = { ms -> BootUnlockGap.say(context.applicationContext, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.WdLines.BG_LOOKUP_NOT_CANCELLED, com.baba.callvault.utils.safelog.Arg.count(ms.toInt()))) },
+    )
     private val minSeconds: Int = preferences.getMinDurationSeconds()
     private val frozen: Boolean = DistributionFreeze.active(preferences)
 
