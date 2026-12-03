@@ -128,6 +128,8 @@ internal object ThreadNames {
         "cv-sync-sched-log",
         "cv-takeover-ask",
         "cv-takeover-mode",
+        "cv-takeover-notice",
+        "cv-takeover-open",
         "cv-takeover-read",
         "cv-takeover-relay",
         "cv-takeover-stop",

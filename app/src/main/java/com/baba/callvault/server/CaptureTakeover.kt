@@ -9,7 +9,11 @@
 package com.baba.callvault.server
 
 import android.os.ParcelFileDescriptor
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.integrations.adb.BoundedResult
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
 /** The audio mode the takeover reads (step 6): a call is up only in these two. */
@@ -72,6 +76,12 @@ internal object TakeoverTiming {
     /** How long a takeover waits for the takeover lock before it refuses with BUSY (r6 N1), and the stray release likewise. */
     const val LOCK_WAIT_MS = 2_000L
     const val STRAY_LOCK_WAIT_MS = 500L
+
+    /**
+     * How long the open (a record built and started in audioserver) may take (r2 M1). Normal is tens of milliseconds. Plus the proof (1.5 s) and the
+     * mode read (0.3 s) it stays under the app's 4 s, so a wedged audioserver is answered by us (OPEN_TIMEOUT) before the app gives up (UNKNOWN).
+     */
+    const val OPEN_BOUND_MS = 2_000L
 }
 
 /**
@@ -95,6 +105,7 @@ internal class CaptureTakeover(
     private val feed: TakeoverFeedPort,
     private val trace: TakeoverTrace,
     private val lockWaitMs: Long = TakeoverTiming.LOCK_WAIT_MS,
+    private val openBoundMs: Long = TakeoverTiming.OPEN_BOUND_MS,
 ) {
     /** Owned by takeovers. The stray release is the only other user; `stopHandoff` never takes it (M1). */
     val lock = ReentrantLock()
@@ -117,6 +128,7 @@ internal class CaptureTakeover(
             when {
                 callToken == 0L -> TakeoverCode.REFUSED_NO_TOKEN
                 !state.handoffOpen.get() -> TakeoverCode.REFUSED_NOT_OPEN
+                state.isStaleToken(callToken) -> TakeoverCode.REFUSED_STALE_CALL
                 state.takenOverToken.get() == callToken -> TakeoverCode.REFUSED_ALREADY
                 deps.isRecording() || deps.hasVoipSession() -> TakeoverCode.REFUSED_OTHER_CAPTURE
                 !state.takeoverBusy.compareAndSet(false, true) -> TakeoverCode.REFUSED_OTHER_CAPTURE
@@ -139,6 +151,8 @@ internal class CaptureTakeover(
         try {
             locked = lock.tryLock(lockWaitMs, TimeUnit.MILLISECONDS)
             if (!locked) {
+                // Nothing was done, so the call's one try is not spent: a retry may ask again (r2 Kotlin LOW).
+                state.takenOverToken.compareAndSet(callToken, 0L)
                 trace.note(TakeoverTrace.Event.PRECOND, TakeoverCode.REFUSED_BUSY)
                 return refuse(TakeoverCode.REFUSED_BUSY)
             }
@@ -164,7 +178,11 @@ internal class CaptureTakeover(
             }
             if (stale()) return refuse(TakeoverCode.REFUSED_STOPPED)
 
-            val opened = deps.open(source, sampleRate, channels)
+            val opened = boundedOpen(source, sampleRate, channels)
+            if (opened == null) {
+                trace.note(TakeoverTrace.Event.OPEN, TakeoverCode.OPEN_TIMEOUT)
+                return refuse(TakeoverCode.OPEN_TIMEOUT)
+            }
             val capture = opened.capture
             if (capture == null) {
                 trace.note(TakeoverTrace.Event.OPEN, opened.failure ?: OpenFailure.OPEN_FAILED)
@@ -187,7 +205,9 @@ internal class CaptureTakeover(
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             return refuse(TakeoverCode.ERROR)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Throwable on purpose (r2 Kotlin LOW): an Error (an OOM from Thread.start, say) must still release the record, clear busy, close the pipes and be
+            // answered, or the recorder stays "busy" for good and the mic stays held. This is the one boundary where the answer has to get back.
             trace.note(TakeoverTrace.Event.OPEN, TakeoverCode.ERROR)
             // A record installed but not started is the feed's to take: one stop releases it (take-once).
             if (installed && !streaming) {
@@ -202,6 +222,43 @@ internal class CaptureTakeover(
             // L4: cleared after the dispose above, never by a stop. A TAKEN takeover's flag is cleared by [onFeedEnded].
             if (!streaming) state.takeoverBusy.set(false)
         }
+    }
+
+    /**
+     * The open, on its own bounded thread (r2 M1): a hung audioserver call never holds this binder thread, the lock or `takeoverBusy`. After the bound
+     * the takeover answers OPEN_TIMEOUT; a record that comes back late is disposed by the thread that opened it (never installed). The cell decides who
+     * owns the result: whoever sets it first (the worker delivering, or the caller giving up).
+     */
+    private fun boundedOpen(source: String, rate: Int, channels: Int): OpenResult? {
+        val cell = AtomicReference<Any?>(null)
+        val gaveUp = Any()
+        val answer = BoundedCall.run(BoundedName.TAKEOVER_OPEN, openBoundMs) {
+            val result = deps.open(source, rate, channels)
+            if (!cell.compareAndSet(null, result)) disposeLate(result)
+            result
+        }
+        return when (answer) {
+            is BoundedResult.Done -> answer.value
+            is BoundedResult.Threw -> throw answer.error
+            // TimedOut, Busy (an earlier hung open still runs: none was started) or no value: give up, unless the result arrived in the same instant.
+            else -> if (cell.compareAndSet(null, gaveUp)) null else cell.get() as? OpenResult
+        }
+    }
+
+    private fun disposeLate(result: OpenResult) {
+        val record = result.capture?.record ?: return
+        RecordRelease.run({ record.stop() }, { record.release() })
+        trace.note(TakeoverTrace.Event.LATE_OPEN_DISPOSED)
+    }
+
+    /**
+     * The first delivery of a call (`startHandoff`, under the capture gate): opens the takeover state AND forgets the last call's trace lines (r2 M4), so
+     * what the app reads back at the end is this call's. A re-arm changes neither.
+     */
+    fun onFirstDelivery(): Boolean {
+        val first = state.onDelivery()
+        if (first) trace.clear()
+        return first
     }
 
     /**

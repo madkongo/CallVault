@@ -55,4 +55,33 @@ class TakeoverStateTest {
         val s = TakeoverState(); s.noteSession(-1); s.noteSession(0)
         assertTrue(s.sessionsSnapshot().isEmpty())
     }
+
+    // ---- round 2, Kotlin M3: a late ask of an earlier call ----
+
+    private fun tokenAt(ms: Long) = (ms shl TakeoverTokenTime.COUNTER_BITS) or 1L
+
+    @Test
+    fun `a token made before the previous call's first delivery is stale, one made after it is not`() {
+        var now = 1_000L
+        val s = TakeoverState { now }
+        s.onDelivery() // call A is delivered at 1000
+        val tokenA = tokenAt(900) // A's hooks were built just before
+        assertFalse("nothing earlier exists yet", s.isStaleToken(tokenA))
+        s.onStop()
+        now = 5_000L
+        val tokenB = tokenAt(4_000) // B's hooks were built after A's delivery
+        s.onDelivery() // call B is delivered at 5000
+        assertTrue("A's late ask is stale against B", s.isStaleToken(tokenA))
+        assertFalse("B's own ask is fine", s.isStaleToken(tokenB))
+    }
+
+    @Test
+    fun `a re-arm is not a new call, so it moves nothing`() {
+        var now = 1_000L
+        val s = TakeoverState { now }
+        s.onDelivery(); now = 2_000L; s.onDelivery() // a re-arm
+        s.onStop(); now = 3_000L; s.onDelivery() // the next call
+        assertTrue(s.isStaleToken(tokenAt(900)))
+        assertFalse(s.isStaleToken(tokenAt(2_500)))
+    }
 }

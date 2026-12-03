@@ -38,8 +38,9 @@ object TakeoverClass {
 }
 
 /**
- * The per-call token the app sends with `takeOverCapture` (R5-M2): unique across app restarts, never 0. The process start time makes it
- * differ between app processes in one boot; a reboot restarts the recorder, so its memory goes with it. Nothing is written to disk.
+ * The per-call token the app sends with `takeOverCapture` (R5-M2): unique across app restarts, never 0. The time it was made (boot-clock
+ * milliseconds, when the call's hooks are built) makes it differ between app processes in one boot and lets the recorder tell a late ask of an
+ * earlier call (r2 Kotlin M3); a reboot restarts the recorder, so its memory goes with it. Nothing is written to disk.
  * The low 20 bits are a per-process counter that starts at 1, is masked so it can never spill into the time bits, and skips 0 (r6 N2).
  */
 object TakeoverToken {
@@ -47,8 +48,8 @@ object TakeoverToken {
     private const val COUNTER_MASK = (1L shl COUNTER_BITS) - 1
     private val counter = java.util.concurrent.atomic.AtomicLong(0L)
 
-    /** The next token for this process. [startElapsedMs] is `Process.getStartElapsedRealtime()`. */
-    fun next(startElapsedMs: Long): Long = make(startElapsedMs, counter.incrementAndGet())
+    /** The next token for this process. [createdElapsedMs] is `SystemClock.elapsedRealtime()` now: the recorder reads it back to tell a late ask of an earlier call (r2 Kotlin M3). */
+    fun next(createdElapsedMs: Long): Long = make(createdElapsedMs, counter.incrementAndGet())
 
     internal fun make(startElapsedMs: Long, rawCounter: Long): Long {
         var c = rawCounter and COUNTER_MASK

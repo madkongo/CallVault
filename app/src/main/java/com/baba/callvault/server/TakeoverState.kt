@@ -25,12 +25,23 @@ import java.util.concurrent.atomic.AtomicLong
  * - [takeoverBusy] (M5, L4): set from the precondition CAS and cleared only by the takeover's own `finally`, after it disposed
  *   what it opened (or once a TAKEN one's slot is emptied). A stop never clears it.
  */
-internal class TakeoverState {
+internal class TakeoverState(private val nowMs: () -> Long = android.os.SystemClock::elapsedRealtime) {
     val handoffOpen = AtomicBoolean(false)
     val handoffGen = AtomicLong(0L)
     val takenOverToken = AtomicLong(0L)
     val takeoverBusy = AtomicBoolean(false)
     private val sessionIds = CopyOnWriteArraySet<Int>()
+
+    /** When the FIRST delivery of the current call, and of the one before it, happened (the boot clock, shared with the app); 0 = none yet. */
+    private val currentDeliveryMs = AtomicLong(0L)
+    private val previousDeliveryMs = AtomicLong(0L)
+
+    /**
+     * True when [token] was made before the PREVIOUS call's first delivery, so it belongs to an earlier call whose ask sat in the binder queue (r2
+     * Kotlin M3). A token carries its creation time ([TakeoverTokenTime]); a call's hooks are built before its own delivery and after the delivery
+     * of every earlier call, so the current call's token is always newer than [previousDeliveryMs] and an earlier call's never is.
+     */
+    fun isStaleToken(token: Long): Boolean = previousDeliveryMs.get().let { prev -> prev > 0L && TakeoverTokenTime.createdAtMs(token) <= prev }
 
     /** What the proof reads: a copy taken now (L2), so a stop that empties the set cannot change a pass in flight. */
     fun sessionsSnapshot(): Set<Int> = sessionIds.toSet()
@@ -50,6 +61,8 @@ internal class TakeoverState {
         handoffGen.incrementAndGet()
         sessionIds.clear()
         takenOverToken.set(0L)
+        previousDeliveryMs.set(currentDeliveryMs.get())
+        currentDeliveryMs.set(nowMs())
         return true
     }
 
@@ -67,4 +80,10 @@ internal class TakeoverState {
 
     /** True while a start of any other capture must be refused (M5). */
     fun isBusy(): Boolean = takeoverBusy.get()
+}
+
+/** The call token's time part: the app's boot-clock milliseconds when the call's hooks were built, above 20 bits of per-process counter (see `TakeoverToken`). */
+internal object TakeoverTokenTime {
+    const val COUNTER_BITS = 20
+    fun createdAtMs(token: Long): Long = token ushr COUNTER_BITS
 }

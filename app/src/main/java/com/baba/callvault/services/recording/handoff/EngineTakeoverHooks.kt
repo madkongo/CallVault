@@ -10,7 +10,6 @@ package com.baba.callvault.services.recording.handoff
 import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.os.Process
 import android.os.SystemClock
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.BoundedCall
@@ -50,10 +49,14 @@ object EngineTakeoverHooks {
                 BoundedCall.run(BoundedName.TAKEOVER_STOP, TakeoverThresholds.STOP_BOUND_MS) { service.stopHandoff() }
             },
             source = source,
-            token = TakeoverToken.next(Process.getStartElapsedRealtime()),
+            token = TakeoverToken.next(SystemClock.elapsedRealtime()),
             countState = { TakeoverCallState.state(SystemClock.elapsedRealtime()) },
             shapeReference = { part1 -> ShapeReference.choose(part1, CaptureShapeStore.read(app), routeClassNow(app), CaptureShapeStore.fingerprintHash()) },
-            resumed = { gapMs -> line(SafeLine.of(MiscLines.CONT_STARTED, TakeoverLog.n(gapMs))) },
+            resumed = { gapMs, proven ->
+                line(SafeLine.of(MiscLines.CONT_STARTED, TakeoverLog.n(gapMs), Arg.flag(proven)))
+                // The user is told, per recording (r2 H3); the details file's gaps[] and the verdict say it again after the call.
+                if (!TakeoverNotice.post(app, gapMs)) line(SafeLine.of(MiscLines.CONT_NOTICE_SKIPPED))
+            },
             recorderTrace = {
                 (BoundedCall.run(BoundedName.TAKEOVER_TRACE, TRACE_READ_MS) { service.diagnosticDump(TakeoverTrace.DUMP_KEY, null) } as? BoundedResult.Done)?.value
             },

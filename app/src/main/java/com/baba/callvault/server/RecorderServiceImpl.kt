@@ -396,7 +396,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                     return@synchronized false
                 }
                 // The first delivery of a call opens a new takeover generation; a re-arm only adds (design §3.3, M7, R5-M1).
-                val first = takeoverState.onDelivery()
+                val first = takeover.onFirstDelivery()
                 val faults = DebugFaults.current()
                 if (faults.has(DebugFaults.Fault.HANDOFF_END_FOR_GOOD) && !first) {
                     // Debug only (#400 device runs): the re-arm after the forced end is refused, so the capture ends for good.
@@ -839,7 +839,14 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun releaseStrayCaptures(): String {
         // A takeover holds its lock for its whole open-and-install. The stray release waits for it only briefly and then REFUSES, doing
         // nothing (design §3.3 step 2); the busy flag below already refuses while one is running, this covers the gap before it is set.
-        if (!takeover.lock.tryLock(TakeoverTiming.STRAY_LOCK_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+        // An interrupted binder thread must answer, not throw out of onTransact (r2 Kotlin LOW): it refuses like a takeover that holds the lock.
+        val gotLock = try {
+            takeover.lock.tryLock(TakeoverTiming.STRAY_LOCK_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!gotLock) {
             takeoverTrace.note(TakeoverTrace.Event.STRAY_BUSY_TAKEOVER)
             AppLogger.i(TAG, "releaseStrayCaptures refused: a takeover holds the lock")
             return StrayReleaseReport(android.os.Process.myUid(), android.os.Process.myPid(), RecorderBusy.RECORDING_TEXT, emptySet(), emptyList(), 0, null, null).encode()

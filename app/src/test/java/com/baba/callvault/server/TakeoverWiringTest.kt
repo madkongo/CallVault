@@ -38,11 +38,11 @@ class TakeoverWiringTest {
     @Test
     fun `the first delivery of a call opens the takeover state under the capture gate`() {
         val start = body("startHandoff")
-        assertTrue(start.contains("takeoverState.onDelivery()"))
-        assertTrue("under the gate, before the delivery", start.indexOf("synchronized(captureGate)") < start.indexOf("takeoverState.onDelivery()"))
-        assertTrue(start.indexOf("takeoverState.onDelivery()") < start.indexOf("HandoffSource.deliverToApp("))
+        assertTrue(start.contains("takeover.onFirstDelivery()"))
+        assertTrue("under the gate, before the delivery", start.indexOf("synchronized(captureGate)") < start.indexOf("takeover.onFirstDelivery()"))
+        assertTrue(start.indexOf("takeover.onFirstDelivery()") < start.indexOf("HandoffSource.deliverToApp("))
         assertTrue("a delivery is refused while a takeover runs, before it can open a second capture", start.contains("takeoverState.isBusy()"))
-        assertTrue(start.indexOf("takeoverState.isBusy()") < start.indexOf("takeoverState.onDelivery()"))
+        assertTrue(start.indexOf("takeoverState.isBusy()") < start.indexOf("takeover.onFirstDelivery()"))
     }
 
     @Test

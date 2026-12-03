@@ -52,6 +52,12 @@ enum class TakeoverCode {
     /** No capture could be opened (stereo and mono). */
     OPEN_FAILED,
 
+    /** The open (a record built and started in audioserver) did not return within its bound: nothing was installed, the late record is disposed when it comes. */
+    OPEN_TIMEOUT,
+
+    /** The call token was made before the previous call's delivery: a late ask of an earlier call, never to be served against the current one (r2 Kotlin M3). */
+    REFUSED_STALE_CALL,
+
     /** A record opened but would not start. */
     START_FAILED,
 
