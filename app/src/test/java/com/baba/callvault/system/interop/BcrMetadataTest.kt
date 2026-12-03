@@ -219,4 +219,23 @@ class BcrMetadataTest {
         assertTrue(json.getJSONObject("output").has("format"))
         assertTrue(json.getJSONObject("output").has("recording"))
     }
+
+    // ---- G02-D2 round 2, H3: callvault.gaps[] ----
+
+    @Test
+    fun `a recording with takeover gaps lists each as start and length in ms under callvault`() {
+        val json = JSONObject(BcrMetadata.build(input().copy(gaps = listOf(com.baba.callvault.data.health.CapturedGap(61_500L, 2_400L), com.baba.callvault.data.health.CapturedGap(120_000L, 80L)))))
+        val gaps = json.getJSONObject("callvault").getJSONArray("gaps")
+        assertEquals(2, gaps.length())
+        assertEquals(61_500L, gaps.getJSONObject(0).getLong("start_ms"))
+        assertEquals(2_400L, gaps.getJSONObject(0).getLong("length_ms"))
+        assertEquals(120_000L, gaps.getJSONObject(1).getLong("start_ms"))
+        assertEquals(80L, gaps.getJSONObject(1).getLong("length_ms"))
+    }
+
+    @Test
+    fun `a recording without a gap has no gaps key at all - its presence says a hole`() {
+        val callvault = JSONObject(BcrMetadata.build(input())).getJSONObject("callvault")
+        assertTrue(!callvault.has("gaps"))
+    }
 }

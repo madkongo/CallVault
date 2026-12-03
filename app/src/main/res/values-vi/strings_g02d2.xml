@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the notice that a recording resumed after a gap. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_resumed_title">Đã tiếp tục ghi âm</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_resumed_text">Quá trình ghi âm đã tiếp tục sau một khoảng trống %1$d giây. Phần này của cuộc gọi không có trong tệp.</string>
+</resources>

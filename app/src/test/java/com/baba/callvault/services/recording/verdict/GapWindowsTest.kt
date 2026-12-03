@@ -108,9 +108,9 @@ class GapWindowsTest {
     )
 
     @Test
-    fun `sound, a long gap, sound again is verified`() {
+    fun `sound, a long gap, sound again is not failed - and no longer Verified, the file has a hole (r2 H3)`() {
         val t = track(2) { windows(50, loud); repeat(300) { addGap() }; windows(50, loud) }
-        assertEquals(CallOutcome.Verified, CallVerdict.judge(facts(t)))
+        assertEquals(CallOutcome.Unverified(com.baba.callvault.data.health.UnverifiedReason.GAP_RESUMED), CallVerdict.judge(facts(t)))
     }
 
     @Test
@@ -139,4 +139,11 @@ class GapWindowsTest {
     }
 
     private fun CaptureLevelTrack.Builder.windows(n: Int, p: Int) = repeat(n) { add(intArrayOf(p, p)) }
+
+    @Test
+    fun `L3 - a lossy record subtracts its gap windows too, so a short silent part and a long gap are not judged as nothing heard`() {
+        val t = track(2) { windows(20, 0); repeat(600) { addGap() } }
+        val lossy = facts(t).copy(trackLossy = true)
+        assertFalse(CallVerdict.judge(lossy) is CallOutcome.Failed)
+    }
 }

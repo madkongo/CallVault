@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the notice that a recording resumed after a gap. -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_resumed_title">ضبط از سر گرفته شد</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_resumed_text">ضبط پس از یک وقفه %1$d ثانیه‌ای از سر گرفته شد. این بخش از تماس در فایل نیست.</string>
+</resources>

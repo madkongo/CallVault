@@ -84,6 +84,9 @@ object CallVerdict {
             track == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
             // Heard, but the exact-zero rules (a side lost, Microphone access, a silent tail) cannot run on a decoded file.
             f.trackLossy -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
+            // A takeover resumed the recording after a gap: seconds of the call are not in the file, so it is never "Verified" (r2 H3). Every
+            // failure rule above still wins; this only says the file is incomplete, not that anything is wrong with the set-up.
+            track.gapWindows(0, track.windows) > 0 -> CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED)
             track.truncated -> CallOutcome.Unverified(UnverifiedReason.TRUNCATED)
             f.connection !is Connection.Yes -> CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
             else -> CallOutcome.Verified

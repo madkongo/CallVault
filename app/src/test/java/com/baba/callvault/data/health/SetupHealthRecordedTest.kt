@@ -49,8 +49,15 @@ class SetupHealthRecordedTest {
     }
 
     @Test
+    fun `a call resumed after a gap counts as recorded, never as verified (r2 H3)`() {
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 7_000L, "Dana", "fp", callAt = 6_900L)
+        assertEquals(7_000L, store.read().lastRecordedAt)
+        assertEquals("a gap is not a verification", 0L, store.read().lastVerifiedAt)
+    }
+
+    @Test
     fun `the other unverified reasons and a call that never connected do not count as recorded`() {
-        for (reason in UnverifiedReason.entries.filter { it !in setOf(UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED) }) {
+        for (reason in UnverifiedReason.entries.filter { it !in setOf(UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED, UnverifiedReason.GAP_RESUMED) }) {
             store.record(CallOutcome.Unverified(reason), 7_000L, "Dana", "fp")
         }
         store.record(CallOutcome.NotConnected, 7_100L, "Dana", "fp")

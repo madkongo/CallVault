@@ -268,6 +268,11 @@ class HandoffEncoder(
             levels = runCatching { meter.levels() }.getOrNull()
             if (publishOutputs) levels?.let { l -> runCatching { CapturedCaptureLevels.publish(captureSessionId, l) }
                 .onFailure { AppLogger.w(TAG, "Could not publish the capture levels: ${it.message}") } }
+            // A takeover's gaps, for the details file's callvault.gaps[] (r2 H3): published with the levels, before the call-end code looks for them.
+            if (publishOutputs) gapSpans().takeIf { it.isNotEmpty() }?.let { spans ->
+                runCatching { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, spans.map { com.baba.callvault.data.health.CapturedGap(it.startMs, it.lengthMs) }) }
+                    .onFailure { AppLogger.w(TAG, "Could not publish the gaps: ${it.message}") }
+            }
         } finally {
             if (faults.has(DebugFaults.Fault.ENC_SLOW_EOS)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_SLOW_EOS)) }
             // EOS, the drain to it, codec and muxer stop and release: all bounded, all on this thread (BabApps #432, #205).
@@ -278,10 +283,13 @@ class HandoffEncoder(
         encodedSeconds = totalFrames / sampleRate.toFloat()
         val shape = runCatching { shapeMeter.shape() }.getOrDefault(CaptureShape.UNKNOWN)
         shapeSnapshot = shape
-        val gaps = gapPlan.done.map { GapSpanMs(it.startFrame * 1000L / sampleRate, it.frames * 1000L / sampleRate) }
+        val gaps = gapSpans()
         AppLogger.i(TAG, "HandoffEncoder finished: $totalFrames frames (${encodedSeconds}s) eos=${end?.eosReached} mux=${end?.muxStopOk} wedged=${end?.wedged} dropped=${pump.droppedChunks}")
         return Result(levels, end, encodedSeconds, gaps, shape)
     }
+
+    /** The gaps handed out so far, in ms of the file's timeline. */
+    private fun gapSpans(): List<GapSpanMs> = gapPlan.done.map { GapSpanMs(it.startFrame * 1000L / sampleRate, it.frames * 1000L / sampleRate) }
 
     /** Mono and stereo alike: [EncoderOpener]'s clamp, by-name create and retry at the codec's own rate (#266). Throws if refused. */
     private fun openEncoder(channels: Int): MediaCodec {

@@ -530,6 +530,20 @@ class RecordingNotificationHelper(base: Context) {
         }.onFailure { CallEndLog.record(context, SafeLine.of(DecisionLines.TEXT_NOTICE_FAILED, Arg.cls(it))) }
     }
 
+    /**
+     * The notice that a takeover resumed a recording after a gap (G02-D2, #400, r2 H3): title and text from [R.string.g02d2_resumed_title] and
+     * [R.string.g02d2_resumed_text]. Silent: it is posted in the middle of a call. One slot, so a second one in the same call replaces it. True when it was
+     * posted; false without notification permission or when the post failed (the caller says so in the always-on log). Never throws.
+     */
+    fun showResumedNotice(seconds: Int): Boolean = runCatching {
+        if (!com.baba.callvault.system.permissions.PermissionChecks.hasNotificationPermission(context)) return@runCatching false
+        ensureChannels(context)
+        val message = context.getString(R.string.g02d2_resumed_text, seconds)
+        val builder = errorBuilder(message).setContentTitle(context.getString(R.string.g02d2_resumed_title)).setAutoCancel(true).setOnlyAlertOnce(true).setSilent(true)
+        context.getSystemService(NotificationManager::class.java).notify("takeover-resumed", ERROR_NOTIFICATION_ID, builder.build())
+        true
+    }.getOrDefault(false)
+
     private fun errorBuilder(message: String): NotificationCompat.Builder {
         val open = PendingIntent.getActivity(
             context, NotificationDestination.Status.requestCode,
