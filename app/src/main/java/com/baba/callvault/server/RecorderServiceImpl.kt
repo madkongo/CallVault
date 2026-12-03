@@ -911,9 +911,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     /**
      * PLACEHOLDER for G04-D2's slot first+48 (AIDL-SLOTS.md): this branch is built before G04-D2 merges, and transaction codes are positional,
-     * so the declaration is here and answers "not supported". On the merge this body is replaced by G04-D2's real one; nothing else changes.
+     * so the declaration is here and answers null, which G04-D2's HandoverAsk reads as "not supported" (a refusal text it cannot parse would read as Refused(null), r3 L1). On the merge this body is replaced by G04-D2's real one; nothing else changes.
      */
-    override fun handoverToInstalled(installedApk: String?, nonce: String?): String = "refused:UNSUPPORTED"
+    override fun handoverToInstalled(installedApk: String?, nonce: String?): String? = null
 
     override fun stopHandoff() {
         AppLogger.i(TAG, "stopHandoff requested")

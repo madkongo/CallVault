@@ -63,4 +63,10 @@ class TakeoverSlotLevelTest {
         RecorderApiLevel.clearForTest()
         assertEquals(RecorderRead.OK, hooksFor(service(3)).recorder())
     }
+
+    @Test
+    fun `r3 L1 - the +48 slot holder answers null, which G04-D2's HandoverAsk reads as not supported (never a refusal text it cannot parse)`() {
+        val service = RecorderServiceImpl("/nowhere.apk")
+        org.junit.Assert.assertNull(service.handoverToInstalled("/data/app/x.apk", "nonce"))
+    }
 }
