@@ -384,6 +384,8 @@ enum class AdbLines(override val text: String) : LogTemplate {
     OW_AMBIGUOUS("more than one install dir matches"),
     OW_NO_ANSWER("the read failed in an unexpected way"),
     OW_SHELL_OPEN_FAILED("the shell to read over could not be opened or broke while reading"),
+    OW_SHELL_READ_FAILED("the shell was opened but broke while reading"),
+    OW_FAILED_WITH("the read failed with {}"),
     OW_TIMED_OUT("the read took too long to answer"),
     OW_BUSY("another origin read was still running"),
     OW_EMPTY_OUTPUT("the read answered with nothing"),

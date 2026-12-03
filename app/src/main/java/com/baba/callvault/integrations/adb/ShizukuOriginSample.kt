@@ -32,9 +32,9 @@ internal object ShizukuOriginSample {
         if (block != null) return ShizukuOrigin.Unknown(OriginWhy.CALL)
         val uid = try { serverUid() } catch (e: Exception) { null }
         if (uid == 0) return ShizukuOrigin.Unknown(OriginWhy.ROOT_SERVER)
-        val candidates = try { dirs() } catch (e: Exception) { return ShizukuOrigin.Unknown(OriginWhy.CANDIDATES_FAILED) }
+        val candidates = try { dirs() } catch (e: Exception) { return ShizukuOrigin.Unknown(OriginWhy.CANDIDATES_FAILED, e) }
         if (candidates.isEmpty()) return ShizukuOrigin.Unproven(OriginWhy.NO_CANDIDATES)
-        return try { read(candidates) } catch (e: Exception) { ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER) }
+        return try { read(candidates) } catch (e: Exception) { ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER, e) }
     }
 
     /**
@@ -61,18 +61,21 @@ internal object ShizukuOriginSample {
         }
 
     /**
-     * Opens a shell with [open], reads all of it within [capMs], and says WHY when there is no text: the shell would not open or broke,
-     * the cap passed, an earlier read still held the slot, or it closed with nothing. (2026-12-03 the only word was "did not answer".)
+     * Opens a shell with [open] ON THE CALLING THREAD, then reads all of it within [capMs] on the bounded worker, and says WHY when
+     * there is no text. The caller holds the ADB lease or lock (arm, disarm, USB-config); the open runs where it holds them and never
+     * on a worker that does not (2026-12-03: SHELL_OPEN_FAILED in 3 of 3 runs when the open ran on `cv-shizuku-origin`). The open is
+     * bounded by the connection manager's own open budget; the read by [capMs]. A failure carries the throwable for its class to be
+     * logged (never its message).
      */
     internal fun runShell(command: String, capMs: Long, open: (String) -> OpenedShell): ShizukuServerOrigin.ShellAnswer {
-        val opened = AtomicReference<OpenedShell?>(null)
+        val shell = try { open(command) } catch (e: Exception) {
+            return ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED, e)
+        }
         val result = BoundedCall.run(
             BoundedName.ORIGIN_READ, capMs,
-            onTimeout = { runCatching { opened.get()?.close?.invoke() } },
+            onTimeout = { runCatching { shell.close() } },
         ) {
-            val shell = open(command)
-            opened.set(shell)
-            val text = try { String(shell.input.readBytes()) } finally { runCatching { shell.close() } }
+            val text = try { readUntilComplete(shell.input) } finally { runCatching { shell.close() } }
             text.takeIf { it.isNotEmpty() }
         }
         return when (result) {
@@ -80,7 +83,29 @@ internal object ShizukuOriginSample {
             BoundedResult.NoValue -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.EMPTY_OUTPUT)
             BoundedResult.TimedOut -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.TIMED_OUT)
             BoundedResult.Busy -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.BUSY)
-            is BoundedResult.Threw -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_OPEN_FAILED)
+            is BoundedResult.Threw -> ShizukuServerOrigin.ShellAnswer.Failed(OriginWhy.SHELL_READ_FAILED, result.error)
         }
     }
+
+    /**
+     * Reads until the end marker is in, or the stream ends. A read that throws AFTER the marker does not undo the answer; one that
+     * throws before it is the caller's failure. Never waits for EOF once the answer is complete (see [ShizukuServerOrigin.isComplete]).
+     */
+    private fun readUntilComplete(input: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(READ_CHUNK)
+        for (chunk in 0 until MAX_CHUNKS) { // bounded: the answer is a few hundred bytes; the cap and the stream close end it sooner
+            val n = try { input.read(buffer) } catch (e: java.io.IOException) {
+                if (ShizukuServerOrigin.isComplete(out.toString())) break
+                throw e
+            }
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (ShizukuServerOrigin.isComplete(out.toString())) break
+        }
+        return out.toString()
+    }
+
+    private const val READ_CHUNK = 1024
+    private const val MAX_CHUNKS = 256
 }

@@ -24,8 +24,11 @@ internal enum class OriginWhy(val word: AdbLines) {
     /** The read threw something no typed reason covers. Every known failure has its own word below; this one should stay rare. */
     NO_ANSWER(AdbLines.OW_NO_ANSWER),
 
-    /** The ADB shell could not be opened, or broke while its answer was read. */
+    /** The ADB shell could not be opened (the exception class is on the timeline, never its message). */
     SHELL_OPEN_FAILED(AdbLines.OW_SHELL_OPEN_FAILED),
+
+    /** The shell opened and broke while its answer was read (the exception class is on the timeline). */
+    SHELL_READ_FAILED(AdbLines.OW_SHELL_READ_FAILED),
 
     /** The read did not finish within its cap. */
     TIMED_OUT(AdbLines.OW_TIMED_OUT),
@@ -76,7 +79,7 @@ internal sealed class ShizukuOrigin {
     data class Unproven(val why: OriginWhy) : ShizukuOrigin()
 
     /** The read could not be done or did not finish. The heal starts nothing. */
-    data class Unknown(val why: OriginWhy) : ShizukuOrigin()
+    data class Unknown(val why: OriginWhy, val cause: Throwable? = null) : ShizukuOrigin()
 
     /** The reason, or null for [Proven]. */
     val whyNot: OriginWhy? get() = when (this) {
