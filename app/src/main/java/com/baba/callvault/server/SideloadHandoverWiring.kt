@@ -169,10 +169,13 @@ internal object SideloadHandoverWiring {
     /** The keep-alive tick's decision (§2.3 trigger 3): a pass only while a stale handle is kept and no recorder is held. */
     fun tickShouldRun(hasHandle: Boolean, recorderHeld: Boolean): Boolean = hasHandle && !recorderHeld
 
-    /** Rides the keep-alive tick on the main looper: two volatile reads and at most one `launch` onto the process scope, never I/O. */
+    /**
+     * Rides the keep-alive tick on the main looper: one volatile read, and at most one `launch` onto the process scope. It reads no binder of its own
+     * ([recorderAlive] is the tick's own liveness reading, r2 L5), so nothing here is I/O.
+     */
     fun onKeepAliveTick(context: Context, recorderAlive: Boolean) {
-        val held = RecorderConnection.service?.asBinder()?.let { runCatching { it.pingBinder() }.getOrDefault(false) } == true
-        if (tickShouldRun(hasHandle(), held)) post(context)
+        if (!hasHandle()) return
+        if (tickShouldRun(hasHandle = true, recorderHeld = recorderAlive)) post(context)
     }
 
     /** The stale calls' give-ups are said in the always-on log. */

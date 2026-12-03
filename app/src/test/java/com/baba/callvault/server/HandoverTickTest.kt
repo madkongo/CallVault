@@ -35,6 +35,24 @@ class HandoverTickTest {
             i++
         }
         val block = text.substring(start, i + 1)
-        assertTrue("the tick posts the hand-over trigger", Regex("""if \(usesAdb\(\)\) [\w.]*SideloadHandoverWiring\.onKeepAliveTick\(applicationContext\)""").containsMatchIn(block))
+        assertTrue("the tick posts the hand-over trigger", Regex("""if \(usesAdb\(\)\) [\w.]*SideloadHandoverWiring\.onKeepAliveTick\(applicationContext, alive\)""").containsMatchIn(block))
+    }
+
+    @Test fun `the tick entry point reads no binder of its own, the tick passes its own liveness reading in`() {
+        val text = listOf("app/src/main/java/com/baba/callvault/server/SideloadHandoverWiring.kt", "src/main/java/com/baba/callvault/server/SideloadHandoverWiring.kt")
+            .map { File(it) }.first { it.exists() }.readText()
+        val at = text.indexOf("fun onKeepAliveTick(")
+        assertTrue(at >= 0)
+        var depth = 0
+        var i = text.indexOf('{', at)
+        val start = i
+        while (i < text.length) {
+            if (text[i] == '{') depth++
+            if (text[i] == '}') { depth--; if (depth == 0) break }
+            i++
+        }
+        val block = text.substring(start, i + 1)
+        assertTrue("no binder transaction on the main looper", !block.contains("pingBinder"))
+        assertTrue("it checks for a kept handle before anything else", block.contains("hasHandle()"))
     }
 }

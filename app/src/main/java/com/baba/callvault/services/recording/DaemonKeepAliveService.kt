@@ -276,7 +276,7 @@ class DaemonKeepAliveService : Service() {
             // #362: pushes the backup alarm on by ELAPSED time (no I/O here; at most once per 15 min, on the worker).
             KeepAliveBackupAlarm.onTick(applicationContext)
             // G04-D2 §2.3: a kept stale recorder (an install-over) is retried on this tick while none is held; no I/O here, it only posts.
-            if (usesAdb()) com.baba.callvault.server.SideloadHandoverWiring.onKeepAliveTick(applicationContext)
+            if (usesAdb()) com.baba.callvault.server.SideloadHandoverWiring.onKeepAliveTick(applicationContext, alive)
             watchdogHandler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
