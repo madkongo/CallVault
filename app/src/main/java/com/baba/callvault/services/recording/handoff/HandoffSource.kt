@@ -220,7 +220,7 @@ object HandoffSource {
      * Releases the daemon's own reference to the handed-off track. The app owns the capture after a
      * successful handoff, so this only frees the daemon's now-redundant hold. Idempotent.
      */
-    fun releaseHeld() {
+    fun releaseHeld(collectNow: Boolean = false) {
         // An atomic take-once (G02-D2, r3 §1a): a stop and a takeover can reach this together, and only one may release the record.
         val rec = heldRecordRef.getAndSet(null) ?: return
         val id = heldAuditId
@@ -241,14 +241,23 @@ object HandoffSource {
         // gc + finalization pass must never delay it), then log whether the proxy really went.
         val weak = heldBinder?.let { java.lang.ref.WeakReference(it) }
         heldBinder = null
-        if (weak != null) {
+        if (weak != null && collectNow) {
+            // A takeover proves the input gone right after this returns (G02-D2 fix): the collection is finished first, on this thread.
+            logHostCollection(ProxyCollector.collect(weak))
+        } else if (weak != null) {
             Thread {
                 val freed = ProxyCollector.collect(weak)
-                if (freed) AppLogger.i(T, "releaseHeld: host proxy freed")
-                else AppLogger.w(T, "releaseHeld: host proxy still reachable after gc — the input may stay open")
+                logHostCollection(freed)
             }.apply { isDaemon = true; name = "cv-handoff-host-release" }.start()
         }
     }
+
+    private fun logHostCollection(freed: Boolean) {
+        if (freed) AppLogger.i(T, "releaseHeld: host proxy freed")
+        else AppLogger.w(T, "releaseHeld: host proxy still reachable after gc — the input may stay open")
+    }
+
+    internal fun setHeldBinderForTest(binder: android.os.IBinder?) { heldBinder = binder }
 
     /**
      * Sweep M4: the app REFUSED the capture (it had no pending target, it was a duplicate, a rejected re-arm, an encoder that would
