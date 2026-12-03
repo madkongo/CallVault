@@ -909,6 +909,40 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         callToken: Long,
     ): String = takeover.takeOver(pcmOut, ctlOut, source, sampleRate, channels, callToken).encode()
 
+    /**
+     * The #393 far-side switch (G02-D3, first+50, level 4). While the composite source and the probe reader are not built into this recorder their
+     * ports are null: a probe answers UNAVAILABLE and a candidate open or switch answers REFUSED_NO_COMPOSITE, loudly, never a guess.
+     * With the build's enable gate off (CallSwitchEnable) every call answers REFUSED_DISABLED.
+     */
+    private val callSourceSwitch = CallSourceSwitch(
+        deps = object : SwitchDeps {
+            override fun nowMs() = android.os.SystemClock.elapsedRealtime()
+            // The call a token belongs to is open only while its handoff is. A direct-mode composite has no token here yet (owed with the composite).
+            override fun callGeneration(callToken: Long): Long? =
+                if (takeoverState.handoffOpen.get() && !takeoverState.isStaleToken(callToken)) takeoverState.handoffGen.get() else null
+            // Only an app-call (VoIP) session is "another" capture: in direct mode the carrier recording itself is recordingActive, and it is the one that switches.
+            override fun otherCaptureRunning() = recordingActive.get() && voipSlot.holdsOrBuilds
+            override fun mixState(): MixState {
+                if (!VoipAudioPolicy.isArmed) return MixState.NOT_ARMED
+                // Bounded: a timeout means unread, which is not TOO_LATE (LateStartCheck's own rule).
+                val live = (com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.LATE_START_PLAYERS, LATE_START_READ_MS) {
+                    VcPlayerIds.read(activeOnly = true)
+                } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
+                return if (LateStartCheck.verdict(VoipAudioPolicy.armSnapshot, live) == LateStartCheck.Verdict.TOO_LATE) MixState.TOO_LATE else MixState.READY
+            }
+            // No build is cleared for the K3 microphone yet: the owner's far-party check (V-11 / O-8) comes first.
+            override fun micNearCleared() = false
+        },
+        enabled = { com.baba.callvault.services.recording.callswitch.CallSwitchEnable.isOn() },
+        composite = null,
+        probePort = null,
+    )
+
+    override fun switchCallSource(target: String?, callToken: Long, seq: Int, flags: Int): String =
+        runCatching { callSourceSwitch.switchCallSource(target, callToken, seq, flags) }
+            .getOrElse { SwitchReply(SwitchCode.ERROR, FarSrc.VC_FAR, NearSrc.VC, seq) }
+            .encode()
+
     override fun stopHandoff() {
         AppLogger.i(TAG, "stopHandoff requested")
         // Never waits (design §3.3): a CAS, the takeover record taken through the slot, then the held record's take-once release.
@@ -992,9 +1026,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
         /**
          * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
-         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49); 4 = switchCallSource exists (G02-D3, BabApps #393, first+50). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
          */
-        const val RECORDER_API_LEVEL = 3
+        const val RECORDER_API_LEVEL = 4
 
         private const val TAG = "CV:RecorderServer"
 

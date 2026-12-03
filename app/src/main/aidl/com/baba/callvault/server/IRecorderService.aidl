@@ -503,4 +503,13 @@ interface IRecorderService {
      * The app calls it only when recorderApiLevel() >= 3 (slot first+49, AIDL-SLOTS.md 2026-12-03: G04-D2's handoverToInstalled is first+48 at level 2). Appended last: transaction codes are positional.
      */
     String takeOverCapture(in ParcelFileDescriptor pcmOut, in ParcelFileDescriptor ctlOut, String source, int sampleRate, int channels, long callToken);
+    /**
+     * G02-D3 (BabApps #393, design W5-G02-D3 r1.1 §5): changes WHICH source the far side of a carrier recording comes from, or probes whether a
+     * change is safe. [target] is `SINK`, `VC_FAR` or `MIC_NEAR`, optionally followed by `;uids=<csv>;ims=<0|1>` (the carrier uid set, built by the app).
+     * [flags]: CHECK 1, PROBE 2, PROBE_CANCEL 4, CANDIDATE_OPEN 8, CANDIDATE_CLOSE 16; 0 is the switch itself; never two at once. [seq] grows per call
+     * on [callToken]; a repeated or older one answers REFUSED_STALE_SEQ, so a binder retry never repeats an action. Every answer is one `v1;`-prefixed
+     * line that carries `far=`, `near=` and `seq=`. A recorder built with the feature off answers REFUSED_DISABLED to everything.
+     * The app calls it only when recorderApiLevel() >= 4 (slot first+50, AIDL-SLOTS.md 2026-12-03). Appended last: transaction codes are positional.
+     */
+    String switchCallSource(String target, long callToken, int seq, int flags);
 }

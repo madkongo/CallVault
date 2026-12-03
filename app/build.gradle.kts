@@ -310,6 +310,9 @@ android {
             // for the whole daemon class graph plus on-device verification.
             isMinifyEnabled = false
             isShrinkResources = false
+            // #393 enable gate (D3-6): the Wi-Fi-call far-side switch is OFF in a release build until the coordinator flips it (-PwifiCallSwitch=true),
+            // after the owner's V-checks pass. See CallSwitchEnable.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -343,6 +346,8 @@ android {
         // everywhere. Plain `installDebug` is likewise unaffected, so the normal
         // reinstall-over-the-top dev loop still works.
         debug {
+            // #393 enable gate: ON in a debug build (the emulator and the V/O device rows), unless -PwifiCallSwitch=false.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
             if (isolateTestApp) {
                 applicationIdSuffix = ".instrtest"
                 // Two installs cannot share a ContentProvider authority. Only the isolated build
