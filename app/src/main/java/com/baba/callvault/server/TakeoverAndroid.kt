@@ -68,6 +68,7 @@ internal class AndroidTakeoverDeps(
     override fun isRecording() = isRecordingNow()
     override fun hasVoipSession() = hasVoipNow()
     override fun releaseHeld() = HandoffSource.releaseHeld()
+    override fun releaseHeldForProof() = HandoffSource.releaseHeld(collectNow = true)
     override fun prove(sessions: Set<Int>, shouldStop: () -> Boolean): ProofResult = proof(sessions, shouldStop)
 
     /** Bounded 300 ms (design §3.3 step 6): a timeout, a throw or no answer is UNKNOWN, never "no call" and never "a call". */

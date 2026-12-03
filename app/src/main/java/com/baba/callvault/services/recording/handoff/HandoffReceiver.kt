@@ -1095,7 +1095,7 @@ object HandoffReceiver {
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
                 // not also throw away the reference that keeps the app's claim on the old one.
-                val oldHeld = held
+                var oldHeld = held
                 val oldCblk = cblk
                 synchronized(stateLock) { held = next.binder; cblk = next.cblk }
                 // STOP the invalidated track before dropping it, for the reason spelled out in
@@ -1123,6 +1123,7 @@ object HandoffReceiver {
                 // The old BinderProxy still holds the native ref until it is collected — same reason
                 // [forceReleaseCaptureInput] exists at end of call.
                 if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
+                oldHeld = null // this loop's frame lives for the whole call: it must not keep the old proxy reachable (G02-D2 fix review L)
                 cblkFdNum = next.cblk.fd
                 geometry = next.geometry
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
@@ -1194,7 +1195,12 @@ object HandoffReceiver {
     }
 
     /** The track and ring a drain is leaving behind when no replacement follows (BabApps item 104). */
-    internal class LeftoverTrack(val track: IBinder?, val map: AutoCloseable?)
+    internal class LeftoverTrack(track: IBinder?, val map: AutoCloseable?) {
+        /** Cleared by [releaseLeftoverTrack] once the track is stopped, so this holder never keeps the proxy reachable while it is collected (G02-D2 fix). */
+        @Volatile var track: IBinder? = track
+            private set
+        fun clearTrack() { track = null }
+    }
 
     /** The leftover being ended right now by the drain thread, so [endHeldTrackNow] can still stop it after the refs were taken. */
     @Volatile private var endingTrack: IBinder? = null
@@ -1215,15 +1221,19 @@ object HandoffReceiver {
      * old track (stop finishes the mic app-op, close the cblk, collect the proxy). The outcome goes to the always-on
      * timeline (review L1): both field crashes (BabApps item 104) came under a second after the give-up.
      */
-    internal fun releaseLeftoverTrack(left: LeftoverTrack?): Boolean? {
+    internal fun releaseLeftoverTrack(
+        left: LeftoverTrack?,
+        collect: (IBinder) -> Unit = { forceReleaseCaptureInput(java.lang.ref.WeakReference(it)) },
+    ): Boolean? {
         if (left == null) return null
         val outcome = LastTrackRelease.run(
             track = left.track,
             map = left.map,
             stop = { HeldRecordControl.stop(it) },
             closeMap = { it.close() },
-            collect = { forceReleaseCaptureInput(java.lang.ref.WeakReference(it)) },
+            collect = collect,
         )
+        left.clearTrack() // the holder must not keep the proxy alive from here on (the caller may hold `left` for a long time)
         // The collection runs on its own thread and logs whether the proxy really went; this line only says what was done here.
         val line = outcome.safeLine()
         AppLogger.i(T, line.render())
@@ -1259,11 +1269,11 @@ object HandoffReceiver {
         exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long, cause: EndCause, hooks: TakeoverHooks,
     ) {
         takeoverTriedSession = session // the cap: one attempt per call, whatever happens
-        val left = takeLeftoverTrack(session)
-        synchronized(stateLock) { if (session == sessionId) pending = null } // a late delivery must not start a second capture into the output (C135)
-        endingTrack = left?.track
-        firstStopAccepted = releaseLeftoverTrack(left)
-        endingTrack = null
+        // Own frame: nothing of this drain thread may keep the proxy reachable once this returns (G02-D2 fix).
+        val leftover = releaseLeftoverForTakeover(session)
+        firstStopAccepted = leftover.stopAccepted
+        // Explicit and finished BEFORE the ask: the recorder's proof reads the input list right after it is asked (G02-D2 fix, emulator 2026-12-03).
+        collectLeftoverNow(leftover.proxy)
         val signal = TakeoverSignal().also { takeoverSignal = it }
         var result: TakeoverResult? = null
         try {
@@ -1288,6 +1298,26 @@ object HandoffReceiver {
         } finally {
             firstStopAccepted = null
         }
+    }
+
+    private class Leftover(val stopAccepted: Boolean?, val proxy: java.lang.ref.WeakReference<IBinder>?)
+
+    /** Takes, stops and closes the leftover and returns only a WEAK reference to its proxy. No strong reference to it survives this call. */
+    private fun releaseLeftoverForTakeover(session: Long): Leftover {
+        val left = takeLeftoverTrack(session)
+        synchronized(stateLock) { if (session == sessionId) pending = null } // a late delivery must not start a second capture into the output (C135)
+        endingTrack = left?.track
+        var weak: java.lang.ref.WeakReference<IBinder>? = null
+        val accepted = releaseLeftoverTrack(left) { weak = java.lang.ref.WeakReference(it) }
+        endingTrack = null
+        return Leftover(accepted, weak)
+    }
+
+    /** Collects the app's proxy to the old track on THIS thread and logs the real outcome; the proof at the recorder then decides (never skipped on a failure). */
+    private fun collectLeftoverNow(proxy: java.lang.ref.WeakReference<IBinder>?) {
+        if (proxy == null) return
+        if (ProxyCollector.collect(proxy)) AppLogger.i(T, "handoff proxy collected (whether the input is released is for the recorder's proof to say)")
+        else AppLogger.w(T, "handoff capture input NOT released: the IAudioRecord proxy is still reachable after gc")
     }
 
     private fun runTakeover(exit: AudioHandoffNative.DrainExit, session: Long, cause: EndCause, hooks: TakeoverHooks, signal: TakeoverSignal): TakeoverResult {

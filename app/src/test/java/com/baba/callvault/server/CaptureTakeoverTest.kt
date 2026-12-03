@@ -52,7 +52,8 @@ class CaptureTakeoverTest {
         var lastOpened: TakeoverRecord? = null
         override fun isRecording() = recording
         override fun hasVoipSession() = voip
-        override fun releaseHeld() { calls += "releaseHeld"; releaseHeldHook() }
+        override fun releaseHeld() { calls += "releaseHeld" }
+        override fun releaseHeldForProof() { calls += "releaseHeldForProof"; releaseHeldHook() }
         override fun prove(sessions: Set<Int>, shouldStop: () -> Boolean): ProofResult { calls += "prove"; return proof(sessions, shouldStop) }
         override fun readMode(): ModeRead { calls += "mode"; return mode }
         override fun open(source: String, rate: Int, channels: Int): OpenResult {
@@ -83,7 +84,7 @@ class CaptureTakeoverTest {
         val reply = r.ask()
         assertEquals(TakeoverReply(TakeoverCode.TAKEN, 48_000, 2), reply)
         assertEquals(1, r.feed.started)
-        assertEquals(listOf("releaseHeld", "prove", "mode", "open"), r.deps.calls)
+        assertEquals(listOf("releaseHeldForProof", "prove", "mode", "open"), r.deps.calls)
         verify(exactly = 0) { r.pcm.close() }
         verify(exactly = 0) { r.ctl.close() }
         assertTrue("busy until the slot is emptied", r.state.isBusy())
@@ -154,6 +155,13 @@ class CaptureTakeoverTest {
         assertFalse("its busy flag is cleared by its own finally", r.state.isBusy())
         verify(exactly = 1) { r.pcm.close() }
         release.countDown(); holder.join()
+    }
+
+    @Test(timeout = 30_000)
+    fun `stop never uses the collecting release, only the takeover's own step does`() {
+        val r = Rig(); r.open()
+        r.takeover.stop()
+        assertEquals(listOf("releaseHeld"), r.deps.calls)
     }
 
     @Test(timeout = 30_000)
