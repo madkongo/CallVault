@@ -92,7 +92,7 @@ object BootUnlockGap {
     /** How one try of a window ended: it reached a conclusion, or it did not and [why] says what is left (the window is then tried again, once). */
     private sealed interface Outcome {
         data object Settled : Outcome
-        data class Unsettled(val why: Skip, val toldTotal: Int) : Outcome
+        data class Unsettled(val why: Skip, val toldEnds: List<Long>) : Outcome
     }
 
     /**
@@ -171,7 +171,7 @@ object BootUnlockGap {
         if (skip != null) return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(skip)))
         // Nothing is claimed about a window too short to hold a call outside both margins.
         if (nowWallMs - EDGE_MARGIN_MS <= bootWall + EDGE_MARGIN_MS) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
-        count(app, prefs, expects, UnlockCountPending.Window(bootWall, nowWallMs, attempt = 1, told = 0), judgeFor)
+        count(app, prefs, expects, UnlockCountPending.Window(bootWall, nowWallMs, attempt = 1), judgeFor)
     }
 
     /**
@@ -187,7 +187,7 @@ object BootUnlockGap {
                 UnlockCountPending.clear(app)
                 say(app, SafeLine.of(WdLines.BG_RETRY_FINAL, Arg.code(outcome.why)))
             } else {
-                keepOrSay(app, window.copy(told = outcome.toldTotal))
+                keepOrSay(app, window.copy(toldEnds = outcome.toldEnds))
                 say(app, SafeLine.of(WdLines.BG_RETRY_QUEUED, Arg.code(outcome.why)))
             }
         }
@@ -200,7 +200,7 @@ object BootUnlockGap {
     private suspend fun countOnce(app: Context, prefs: AppPreferences, expects: ExpectState, window: UnlockCountPending.Window, judgeFor: JudgeFactory): Outcome {
         val bootWall = window.bootWallMs
         val unlockWall = window.unlockWallMs
-        val toldBefore = window.told
+        val toldBefore = window.toldEnds
         val read = CallLogReader.entriesBetween(app, bootWall + EDGE_MARGIN_MS - 1, unlockWall - EDGE_MARGIN_MS, READ_ROW_CAP, READ_TIMEOUT_MS)
         val rows = when (read) {
             is CallLogReader.WindowRead.Rows -> read
@@ -210,7 +210,8 @@ object BootUnlockGap {
                 return Outcome.Unsettled(why, toldBefore)
             }
         }
-        val candidates = missed(rows.entries, SetupHealthStore(app).read().observedCallEnds, bootWall, unlockWall, expects)
+        // Calls told at an earlier try are skipped by their own ends, not by the ring: more than a ring of newer calls may have pushed their marks out.
+        val candidates = missed(rows.entries, SetupHealthStore(app).read().observedCallEnds + toldBefore, bootWall, unlockWall, expects)
         // The user's own rules, by the same functions the live path asks: a call a rule skips is not "not recorded", a call a rule cannot be
         // checked for is not claimed either way (N2-019 r2 HIGH-1).
         val judge = judgeFor(app, prefs)
@@ -243,18 +244,20 @@ object BootUnlockGap {
         // Told first, marked second: a notice that nobody could see (no permission, notifications or the channel off) leaves the calls unmarked, so
         // the next try and Home's own sweep still have them; and a process that dies between the two leaves a duplicate at worst, never a call
         // nobody heard about. The ring keeps the newest RING_SIZE ends, and these marks are newer than every earlier observation, so more marks
-        // than that would write the same ring. A retry tells the calls of the first try too (they were told, but the notice is replaced).
-        val toldTotal = toldBefore + calls.size
+        // than that would write the same ring. The notice is replaced by a retry, so its total holds the calls told before (kept by their ends) and these.
+        val callEnds = calls.map { it.startedAt + it.durationSeconds * 1_000L }
+        val toldAll = toldBefore + callEnds
+        val toldTotal = toldAll.size
         val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, toldTotal, rows.capped) }
             .getOrElse { SilentFailureNotifier.MissedNoticeResult.Failed(it) }
         val shown = notice is SilentFailureNotifier.MissedNoticeResult.Shown
-        if (shown) markSeen(app, calls.map { it.startedAt + it.durationSeconds * 1_000L })
+        if (shown) markSeen(app, callEnds)
         say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
         val notSeen = noticeNotSeen(notice)
         if (notSeen != null) say(app, unknownLine(notSeen, (notice as? SilentFailureNotifier.MissedNoticeResult.Failed)?.cause))
         return when {
             notSeen != null -> Outcome.Unsettled(notSeen, toldBefore)
-            unknown.isNotEmpty() -> Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldTotal)
+            unknown.isNotEmpty() -> Outcome.Unsettled(Skip.CALLS_UNKNOWN, toldAll)
             else -> Outcome.Settled
         }
     }

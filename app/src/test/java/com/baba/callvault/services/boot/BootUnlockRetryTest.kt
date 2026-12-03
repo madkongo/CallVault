@@ -106,6 +106,29 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
     }
 
+    @Test fun `a retry never tells a call twice, even when newer calls pushed the first try's marks out of the ring`() {
+        val a = LogCall(boot + 10_000, number = "+14155550102")
+        // More than the matching tolerance (90 s) between the two ends, so the ring can tell them apart.
+        val b = LogCall(boot + 300_000, number = "+14155550103")
+        logOf(a, b)
+        var failB = true
+        val judgeB = BootUnlockGap.JudgeFactory { c, p ->
+            object : BootUnlockJudge(c, p) {
+                override suspend fun judge(call: com.baba.callvault.data.health.CallLogEntry): CallVerdict =
+                    if (failB && call.startedAt == b.at) CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, IllegalStateException("judge died")) else super.judge(call)
+            }
+        }
+        runBlocking { BootUnlockGap.run(app, nowWallMs = boot + 600_000L, nowElapsedMs = 600_000L, judgeFor = judgeB) }
+        assertEquals("A is told at the first try", toldText(1), posted().single().extras.getString("android.text"))
+        // More than a ring of newer calls end before the retry: the marks of the first try are gone.
+        val store = SetupHealthStore(app)
+        repeat(SetupHealthStore.RING_SIZE + 5) { store.observeCall(boot + 700_000L + it * 100_000L) }
+        assertTrue("A's mark left the ring", !observed().contains(endOf(a)))
+        failB = false
+        runBlocking { BootUnlockGap.retryPending(app, boot + 660_000L, judgeFor = judgeB) }
+        assertEquals("A once and B once, never A twice", toldText(2), posted().single().extras.getString("android.text"))
+    }
+
     @Test fun `a pending count older than its age bound is dropped with a line, not read`() {
         val queries = AtomicInteger()
         failingLog(queries)
