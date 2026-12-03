@@ -51,7 +51,7 @@ object BootUnlockGap {
     /** Answered calls shorter than this are ignored, as in the Home sweep. */
     const val MIN_ANSWERED_SECONDS = 5L
 
-    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, NOTICE_NOT_SHOWN, HOLD_RELEASED,
+    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, HOLD_RELEASED,
         POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
@@ -133,13 +133,27 @@ object BootUnlockGap {
         // Told first, marked second: a notice that could not be shown (no permission) leaves the calls unmarked, so Home's own sweep still raises
         // them; and a process that dies between the two leaves a duplicate at worst, never a call nobody heard about. The ring keeps the newest
         // RING_SIZE ends, and these marks are newer than every earlier observation, so more marks than that would write the same ring.
-        val shown = runCatching { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size, rows.capped) }.getOrDefault(false)
-        if (shown) {
+        val notice = runCatchingSuspend { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size, rows.capped) }
+            .getOrElse { SilentFailureNotifier.MissedNoticeResult.Failed(it) }
+        if (notice is SilentFailureNotifier.MissedNoticeResult.Shown) {
             calls.sortedByDescending { it.startedAt }.take(SetupHealthStore.RING_SIZE)
                 .forEach { runCatching { store.observeCall(it.startedAt + it.durationSeconds * 1_000L) } }
         }
         say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
-        if (!shown) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.POST_FAILED)))
+        sayNoticeNotSeen(app, notice)
+    }
+
+    /** Why the notice could not be seen (nothing said when it was shown): the permission, the app's notifications, the channel, or what notify() threw. */
+    private fun sayNoticeNotSeen(app: Context, notice: SilentFailureNotifier.MissedNoticeResult) {
+        when (notice) {
+            SilentFailureNotifier.MissedNoticeResult.Shown -> Unit
+            is SilentFailureNotifier.MissedNoticeResult.Blocked -> say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(when (notice.why) {
+                SilentFailureNotifier.NoticeBlock.PERMISSION_DENIED -> Skip.POST_NOTIFICATIONS_DENIED
+                SilentFailureNotifier.NoticeBlock.NOTIFICATIONS_OFF -> Skip.NOTIFICATIONS_OFF
+                SilentFailureNotifier.NoticeBlock.CHANNEL_OFF -> Skip.CHANNEL_OFF
+            })))
+            is SilentFailureNotifier.MissedNoticeResult.Failed -> say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.POST_FAILED)))
+        }
     }
 
     private fun unknownReason(why: CallLogReader.WindowUnknown): Skip = when (why) {

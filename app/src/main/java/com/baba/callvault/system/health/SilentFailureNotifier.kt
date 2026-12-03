@@ -358,16 +358,48 @@ object SilentFailureNotifier {
     /**
      * N2-019: how many calls started between the restart and the first unlock without a recording; only a count, said once.
      * [capped] says the read stopped at its row cap, so the count is "at least": the text reads `n+` (the plural form still follows [count]).
+     * Says [MissedNoticeResult.Shown] only when the notice can be seen; every other outcome names why, and the caller then marks nothing as told.
      */
-    fun noteCallsMissedBeforeUnlock(context: Context, count: Int, capped: Boolean = false): Boolean {
+    fun noteCallsMissedBeforeUnlock(context: Context, count: Int, capped: Boolean = false): MissedNoticeResult {
         val l = LocalizedContext.of(context)
-        return post(
+        // "Shown" means a person can see it: notify() returns normally for a switched-off app or a blocked channel and shows nothing (N2-019 r2).
+        val blocked = try {
+            seenBlock(context)
+        } catch (e: Exception) {
+            return MissedNoticeResult.Failed(e)
+        }
+        if (blocked != null) return MissedNoticeResult.Blocked(blocked)
+        var failure: Throwable? = null
+        val shown = post(
             context,
             id = ID_MISSED_BEFORE_UNLOCK,
             info = true,
             title = l.getString(R.string.g04e_notif_missed_title),
             text = l.resources.getQuantityString(R.plurals.g07c_notif_missed_text, count, if (capped) "$count+" else count.toString()),
+            onFailure = { failure = it },
         )
+        return if (shown) MissedNoticeResult.Shown else MissedNoticeResult.Failed(failure)
+    }
+
+    /** Why a notice on the info channel cannot be seen right now, or null when it can: the permission, the app's notifications, the channel. */
+    private fun seenBlock(context: Context): NoticeBlock? {
+        if (!PermissionChecks.hasNotificationPermission(context)) return NoticeBlock.PERMISSION_DENIED
+        createChannel(context)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: throw IllegalStateException("no NotificationManager")
+        if (!manager.areNotificationsEnabled()) return NoticeBlock.NOTIFICATIONS_OFF
+        if (manager.getNotificationChannel(INFO_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return NoticeBlock.CHANNEL_OFF
+        return null
+    }
+
+    /** What stops a notice from being seen: the user's own switches, named so the always-on line can say which. */
+    enum class NoticeBlock { PERMISSION_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF }
+
+    /** The outcome of [noteCallsMissedBeforeUnlock]: only [Shown] means the calls may be marked as told. */
+    sealed interface MissedNoticeResult {
+        data object Shown : MissedNoticeResult
+        data class Blocked(val why: NoticeBlock) : MissedNoticeResult
+        /** [cause] is what notify() threw, or null when the post returned false without one. */
+        data class Failed(val cause: Throwable?) : MissedNoticeResult
     }
 
     /** Wireless debugging is off and nothing of ours can switch it on: the tap opens the row the user has to flip. */
@@ -683,6 +715,7 @@ object SilentFailureNotifier {
         actionLabel: String? = null,
         extraActions: List<Pair<String, PendingIntent>> = emptyList(),
         contentIntent: PendingIntent? = null,
+        onFailure: ((Throwable) -> Unit)? = null,
     ): Boolean {
         createChannel(context)
         val open = contentIntent ?: PendingIntent.getActivity(
@@ -739,7 +772,7 @@ object SilentFailureNotifier {
             return false
         }
         val shown = runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
-            .onFailure { AppLogger.w(TAG, "Failed to post health notification: ${it.message}") }
+            .onFailure { AppLogger.w(TAG, "Failed to post health notification: ${it.message}"); onFailure?.invoke(it) }
             .isSuccess
         if (shown && quietRepeat) {
             if (alert) alerts.edit().putLong("alert_$id", now).apply()

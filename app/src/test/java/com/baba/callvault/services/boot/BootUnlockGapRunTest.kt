@@ -147,7 +147,7 @@ class BootUnlockGapRunTest {
         run()
         assertTrue(posted().isEmpty())
         assertTrue("a call nobody was told about must not be marked as seen: ${observed()}", observed().isEmpty())
-        assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(BootUnlockGap.Skip.NOTICE_NOT_SHOWN))))
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(BootUnlockGap.Skip.POST_NOTIFICATIONS_DENIED))))
     }
 
     @Test fun `phone-call recording switched off tells nothing about carrier calls`() {
