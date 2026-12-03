@@ -25,6 +25,11 @@ class CaptureLevelMeter(
     private val liveZeroRun: ((Long) -> Unit)? = null,
     /** Told the current run of windows in which ANY channel is exact zero (after the first sound) after every window. */
     private val liveAnyZeroRun: ((Long) -> Unit)? = null,
+    /**
+     * Told each channel's own current run of exact-zero windows (ms; -1 for a channel that does not exist) after every window (G02-D3 §2.1). Unlike the
+     * two runs above it counts from the stream's start: a far side that never sounded is a run, which is the Wi-Fi-call case. Null in a test that does not need it.
+     */
+    private val liveChannelRuns: ((Long, Long) -> Unit)? = null,
 ) {
 
     private var frames = 0L
@@ -37,6 +42,8 @@ class CaptureLevelMeter(
     private val trackBuilder = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.Builder(channels.coerceIn(1, 2))
     private val windowPeaks = IntArray(channels.coerceIn(1, 2))
     private var anyZeroWindowsNow = 0L
+    private var ch0ZeroWindows = 0L
+    private var ch1ZeroWindows = 0L
 
     // Stretches of EXACT digital zeros (peak 0 on every channel; a mono capture is its own mix) after the first sound, judged
     // on whole windows. Only exact zeros: a held, muted or queued call is quiet but a lost capture is zeros (BabApps #416).
@@ -115,6 +122,8 @@ class CaptureLevelMeter(
         val anyChannelZero = windowPeak0 == 0 || (channels > 1 && windowPeak1 == 0)
         if (windowPeak > CaptureSilence.SILENCE_PEAK) soundSeen = true
         anyZeroWindowsNow = if (soundSeen && anyChannelZero) anyZeroWindowsNow + 1 else 0
+        ch0ZeroWindows = if (windowPeak0 == 0) ch0ZeroWindows + 1 else 0
+        if (channels > 1) ch1ZeroWindows = if (windowPeak1 == 0) ch1ZeroWindows + 1 else 0
         windowPeak0 = 0
         windowPeak1 = 0
         if (windowPeak > CaptureSilence.SILENCE_PEAK) {
@@ -134,6 +143,7 @@ class CaptureLevelMeter(
         windowPeak = 0
         liveZeroRun?.invoke(zeroWindowsNow * WINDOW_MILLIS)
         liveAnyZeroRun?.invoke(anyZeroWindowsNow * WINDOW_MILLIS)
+        liveChannelRuns?.invoke(ch0ZeroWindows * WINDOW_MILLIS, if (channels > 1) ch1ZeroWindows * WINDOW_MILLIS else -1L)
     }
 
     private fun abs(pcm: ByteArray, at: Int): Int {

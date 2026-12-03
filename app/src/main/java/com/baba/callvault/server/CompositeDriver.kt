@@ -1,0 +1,105 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import com.baba.callvault.services.recording.callswitch.StreamClock
+
+/** What the stream's reader gets back from the composite, in order: composed stereo PCM, or a change that applies from the next byte of it. */
+internal sealed class DrivenPart {
+    class Pcm(val bytes: ByteArray) : DrivenPart()
+    class Swap(val far: FarSrc, val gapFrames: Long, val carryHeard: Boolean) : DrivenPart()
+    class Gap(val frames: Long) : DrivenPart()
+}
+
+/**
+ * Feeds a [CallComposite] from the reads of VOICE_CALL's record and turns what leaves it back into bytes (design W5-G02-D3 §4.2), for BOTH hosts of the
+ * composite: [TakeoverFeed] (after K1) and [DirectAudioRecorderSession]. It owns the one clock of the composite's VOICE_CALL side: each chunk is placed by the record's
+ * refreshed `getTimestamp` in BOOTTIME ([StreamClock], the fallback is the read moment), so a clock that runs fast or slow cannot make the offset against the sink grow.
+ *
+ * Reader thread only (not thread-safe). A chunk need not hold whole slots: the remainder waits for the next read.
+ */
+internal class CompositeDriver(
+    private val composite: CallComposite,
+    private val rate: Int,
+    private val nowNanos: () -> Long = android.os.SystemClock::elapsedRealtimeNanos,
+) {
+    private val clock = StreamClock(rate)
+    private val slotBytes = composite.slotFrames * 4
+    private val carry = ByteArray(slotBytes)
+    private var carryLen = 0
+    private var framesIn = 0L
+    private var untrusted = 0
+
+    /** How many chunks were placed by the read moment because `getTimestamp` failed (the pairing is then flagged GAP_UNTRUSTED once per stream). */
+    val untrustedChunks: Int get() = untrusted
+
+    /** The record's `getTimestamp(BOOTTIME)`: (boottime nanos, frame position), or null when it failed. Called about once a second by the reader. */
+    fun refreshClock(timestamp: Pair<Long, Long>?) { clock.refresh(timestamp); composite.driftPpm = clock.driftPpm }
+
+    /** The measured drift of VOICE_CALL's clock against BOOTTIME, for the offset line. */
+    val driftPpm: Double get() = clock.driftPpm
+
+    /** [len] bytes of interleaved stereo PCM-16 just read (the read returned at [readNanos]). */
+    fun push(buf: ByteArray, len: Int, readNanos: Long = nowNanos()): List<DrivenPart> {
+        val frames = len / 4
+        val total = carryLen + frames * 4
+        val firstFrame = framesIn - carryLen / 4
+        val placed = clock.place(firstFrame, readNanos, frames + carryLen / 4)
+        if (placed.untrusted) untrusted++
+        val slots = total / slotBytes
+        if (slots > 0) {
+            val bytes = ByteArray(slots * slotBytes)
+            System.arraycopy(carry, 0, bytes, 0, carryLen)
+            System.arraycopy(buf, 0, bytes, carryLen, bytes.size - carryLen)
+            val used = bytes.size - carryLen
+            val rest = frames * 4 - used
+            System.arraycopy(buf, used, carry, 0, rest); carryLen = rest
+            composite.pushVc(placed.nanos / 1_000_000L, toShorts(bytes))
+        } else {
+            System.arraycopy(buf, 0, carry, carryLen, frames * 4); carryLen += frames * 4
+        }
+        framesIn += frames
+        return take(composite.drain())
+    }
+
+    /** [frames] frames were lost at the current position of the capture (a ring overrun measured by the reader). */
+    fun gap(frames: Long, readNanos: Long = nowNanos()) {
+        composite.pushGap(clock.place(framesIn, readNanos, 0).nanos / 1_000_000L, frames)
+        framesIn += frames
+    }
+
+    /** The end: the sink's last player read has been taken (bounded); everything still held leaves, unverified far slots as zeros. */
+    fun finish(): List<DrivenPart> = take(composite.finish())
+
+    private fun take(outs: List<CompositeOut>): List<DrivenPart> {
+        if (outs.isEmpty()) return emptyList()
+        val parts = ArrayList<DrivenPart>()
+        var pending = java.io.ByteArrayOutputStream()
+        fun flush() { if (pending.size() > 0) { parts += DrivenPart.Pcm(pending.toByteArray()); pending = java.io.ByteArrayOutputStream() } }
+        for (o in outs) when (o) {
+            is CompositeOut.Pcm -> { val b = toBytes(o.stereo); pending.write(b, 0, b.size) }
+            is CompositeOut.Swap -> { flush(); parts += DrivenPart.Swap(o.far, o.gapFrames, o.carryHeard) }
+            is CompositeOut.Gap -> { flush(); parts += DrivenPart.Gap(o.frames) }
+        }
+        flush()
+        return parts
+    }
+
+    private fun toShorts(b: ByteArray): ShortArray {
+        val s = ShortArray(b.size / 2)
+        for (i in s.indices) s[i] = ((b[2 * i].toInt() and 0xFF) or (b[2 * i + 1].toInt() shl 8)).toShort()
+        return s
+    }
+
+    private fun toBytes(s: ShortArray): ByteArray {
+        val b = ByteArray(s.size * 2)
+        for (i in s.indices) { b[2 * i] = s[i].toByte(); b[2 * i + 1] = (s[i].toInt() shr 8).toByte() }
+        return b
+    }
+}

@@ -73,6 +73,9 @@ internal interface CompositePort {
     fun closeCandidate()
     fun select(far: FarSrc, gen: Long): SwitchCode
     fun selectMic(gen: Long): SwitchCode
+
+    /** The app's learned channel map (the user's VOICE_CALL channel), told with a switch call. Default: ignored by a port that has no composite. */
+    fun setNearChannel(ch: Int) {}
 }
 
 internal interface ProbePort {
@@ -112,7 +115,10 @@ internal class CallSourceSwitch(
         val gen = deps.callGeneration(callToken) ?: return reply(SwitchCode.REFUSED_STALE_CALL)
         // A close and a cancel are never refused for their seq: a declared failure must always be able to deselect the sink.
         if (op != Op.CANDIDATE_CLOSE && op != Op.PROBE_CANCEL && !acceptSeq(callToken, seq)) return reply(SwitchCode.REFUSED_STALE_SEQ)
-        val uids = CarrierUidSet.decode(target?.substringAfter(';', ""))
+        val tail = target?.substringAfter(';', "")
+        // The user's channel, when the app tells it, goes to the composite before anything below runs (a sink is never selected on a guess).
+        CompositeSource.nearOf(tail)?.let { runCatching { composite?.setNearChannel(it) } }
+        val uids = CarrierUidSet.decode(CompositeSource.withoutNear(tail))
         return when (op) {
             Op.CHECK -> reply(check())
             Op.PROBE -> probe(uids, ::reply)

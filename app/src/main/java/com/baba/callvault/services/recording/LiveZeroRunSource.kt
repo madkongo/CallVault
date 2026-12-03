@@ -59,6 +59,20 @@ object LiveZeroRunSource {
         }
     }
 
+    /**
+     * The six runs `[all, any, near, farSelected, farVoiceCall, farSink]` (G02-D3 §2.1) in ms, [LiveCaptureZeroRun.NONE] for one that is unknown. In process first (the app's own
+     * meter, with [nearChannel] saying which channel is the user's); else the recorder's answer, whose last four are a composite's own. A recorder that answers fewer than six
+     * (level 3 or lower) gives NONE for the last four: the trigger then has no input and says so (RUNS_UNSUPPORTED), it never guesses.
+     */
+    fun readSix(nearChannel: Int): LongArray {
+        val local = LiveCaptureZeroRun.readSix(nearChannel)
+        if (local.drop(2).any { it >= 0 }) return local
+        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return local
+        val answer = (BoundedCall.run(BoundedName.LIVE_ZERO_RUNS, READ_CAP_MS) { recorder.liveZeroRunsMs() } as? BoundedResult.Done)?.value ?: return local
+        if (answer.size < 6) return local
+        return LongArray(6) { i -> answer[i].takeIf { it >= 0 } ?: LiveCaptureZeroRun.NONE }
+    }
+
     /** The recorder binder that failed or short-answered the pair call: asked the single getters from then on. */
     @Volatile private var pairUnsupportedFor: android.os.IBinder? = null
 

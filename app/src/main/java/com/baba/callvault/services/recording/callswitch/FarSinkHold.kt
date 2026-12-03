@@ -102,7 +102,7 @@ class SinkPrivacyGuard(
     private val hold: FarSinkHold,
     private val closeSink: (CloseReason) -> Unit,
 ) {
-    enum class CloseReason { FOREIGN_PLAYER, UID_READ_FAILED, CALL_ENDED }
+    enum class CloseReason { FOREIGN_PLAYER, UID_READ_FAILED, CALL_ENDED, SINK_LOST }
 
     private var closedFor: CloseReason? = null
 
@@ -118,6 +118,9 @@ class SinkPrivacyGuard(
 
     /** The managed call is no longer up, or the app deselected (CANDIDATE_CLOSE). */
     fun onCallEnded() { if (closedFor == null) close(CloseReason.CALL_ENDED) }
+
+    /** The sink's own read failed or ended (design §4.2 SINK_LOST): never an end of the capture; the far side falls back to VOICE_CALL's and nothing held is trusted. */
+    fun onSinkLost() { if (closedFor == null) close(CloseReason.SINK_LOST) }
 
     val reason: CloseReason? get() = closedFor
 

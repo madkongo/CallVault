@@ -84,7 +84,9 @@ object TakeoverLog {
     fun shapeReference(ref: ShapeReference): SafeLine = SafeLine.of(L.CONT_SHAPE_REF, Arg.code(ref.shape), Arg.code(ref.source))
 
     /** The recorder's trace, one typed line per record; a line that does not parse is dropped, never logged as text. */
-    fun recorderLines(trace: String?): List<SafeLine> = trace.orEmpty().lineSequence().mapNotNull { line ->
+    fun recorderLines(trace: String?): List<SafeLine> = takeoverLines(trace) + com.baba.callvault.services.recording.callswitch.CompositeTraceLines.parse(trace)
+
+    private fun takeoverLines(trace: String?): List<SafeLine> = trace.orEmpty().lineSequence().mapNotNull { line ->
         val p = line.split(';')
         if (p.size != 5 || p[0] != TakeoverTrace.VERSION) return@mapNotNull null
         val event = TakeoverTrace.Event.entries.firstOrNull { it.name == p[1] } ?: return@mapNotNull null
