@@ -359,7 +359,7 @@ object RecorderBackend {
         val stillStandalone = runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
         if (!stillStandalone) return
         if (result.connected) {
-            RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
+            RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) }
             return
         }
         if (!launch.launchedThisRun || launch.stoppedByCall || launch.sparedDaemon) return
@@ -967,7 +967,7 @@ object RecorderBackend {
         ShizukuRecorderHealth.onBindOutcome(bind)
         // G06-D (#367): the streak of READY binds that delivered no binder; one always-on line at the third, the fact behind G07's alert.
         com.baba.callvault.services.recording.ShizukuNoBinderStreak.onBindOutcome(bind, bindWaitMs)?.let { runCatching { timeline(context, it) } }
-        if (bind == ShizukuBind.ReadyBound && !isCall) RecorderStartupTrace.readOnce(RecorderConnection.service) { timeline(context, it) }
+        if (bind == ShizukuBind.ReadyBound && !isCall) RecorderStartupTrace.readOnce(context, RecorderConnection.service) { timeline(context, it) }
         return bind
     }
 
