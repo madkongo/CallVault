@@ -89,6 +89,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     PAIR_TIMED_OUT("pair() did not answer within the budget ({}ms)"),
     PAIR_BUSY("An earlier pairing handshake is still running: this one was not started"),
     PAIR_ENDED("Pairing ended without a pairing (outcome={}) at +{}ms"),
+    PAIR_CLOCK_RESET_FAILED("Paired, but the pairing refresh's clock could not be started over ({})"),
     PAIR_UNPROVEN("Paired, but no connect has worked yet (cause={}): the pairing stays unproven"),
     PROOF_CLAIMED("pair() returned true; the pairing counts as unproven until a connect works"),
     PROOF_NOT_PAIRED_YET("A pairing refusal was not counted: the pairing is not proven yet (nothing has connected since pair())"),

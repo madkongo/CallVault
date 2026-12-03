@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Choisir ce mode et désactiver le débogage USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Vous pouvez le désactiver dans Paramètres ▸ Connexion ▸ Débogage USB.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Vous pourrez désactiver le débogage USB ici une fois l’enregistrement hors Wi‑Fi désactivé.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault ne peut pas renouveler son appairage</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android oublie l’appairage vers le %1$s, et les appels ne seront plus enregistrés tant que vous ne réappairez pas. Touchez pour choisir de rester appairé.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android pourrait oublier l\'appairage vers le %1$s, et les appels ne seront pas enregistrés tant que vous n\'aurez pas réappairé. Le dernier renouvellement de CallVault n\'a pas pu être confirmé. Touchez pour choisir de rester appairé durablement.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android pourrait oublier l\'appairage vers le %1$s, et les appels ne seront pas enregistrés tant que vous n\'aurez pas réappairé. CallVault ne peut pas le renouveler pour le moment. Touchez pour choisir de rester appairé durablement.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android pourrait oublier l\'appairage de CallVault d\'ici une semaine, et les appels ne seront pas enregistrés tant que vous n\'aurez pas réappairé. CallVault ne peut pas le renouveler pour le moment. Touchez pour choisir de rester appairé durablement.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android oublie l’appairage de CallVault environ une semaine après sa dernière connexion complète. « Rester appairé » garde chaque ordinateur appairé de confiance, comme le réglage existant.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Choisir ce mode, puis me demander de rester appairé</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault a laissé un port de débogage ouvert</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Une courte connexion ouverte par CallVault n\'a pas encore pu être fermée, et CallVault continue d\'essayer. Pour la fermer à coup sûr, redémarrez le téléphone. Désactiver le débogage sans fil peut ne pas suffire tant que le débogage USB est activé.</string>
+</resources>

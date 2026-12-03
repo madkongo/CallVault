@@ -76,6 +76,10 @@ object KeepPairedPolicy {
         SKIP_OFFLINE_RECORDING(false),
     }
 
+    /** The question asked once more for a user who kept the limit, when the "can't refresh" notice or the mode dialog asked for it (BabApps #496). */
+    fun decideAgain(s: Situation, offerPending: Boolean): Decision =
+        if (offerPending && s.answer == KeepPairedAnswer.KEEP_LIMIT) decide(s.copy(answer = KeepPairedAnswer.NOT_ASKED)) else Decision.SKIP_ALREADY_ANSWERED
+
     fun decide(s: Situation): Decision = when {
         !s.isStandalone -> Decision.SKIP_SHIZUKU_MODE
         !s.isPaired -> Decision.SKIP_NOT_PAIRED
@@ -246,10 +250,16 @@ object KeepPaired {
         }
     }
 
-    /** Whether to ask now, and (logged) why not. Cheap enough for Home's resume. */
-    fun shouldAsk(context: Context): Boolean {
+    /** Whether the question is asked once more (BabApps #496): a notice or the mode dialog asked for it, and the user had kept the limit. */
+    fun shouldAskAgain(context: Context): Boolean =
+        KeepPairedPolicy.decideAgain(situationOf(context), PairingClockStore(context).offerPending()).ask
+
+    /** The offer was shown: it is not shown again for the same request. */
+    fun clearOfferRequest(context: Context) = PairingClockStore(context).setOfferPending(false)
+
+    private fun situationOf(context: Context): KeepPairedPolicy.Situation {
         val prefs = AppPreferences(context)
-        val situation = KeepPairedPolicy.Situation(
+        return KeepPairedPolicy.Situation(
             isStandalone = !prefs.getPrivilegedMode().needsShizuku,
             isPaired = prefs.isAdbPaired(),
             hasSecureSettingsGrant = AdbShell.hasWriteSecureSettings(context),
@@ -258,13 +268,18 @@ object KeepPaired {
             limitMs = systemLimit(context).read(),
             isOfflineRecordingOn = prefs.isOfflineRecordingEnabled(),
         )
-        val decision = KeepPairedPolicy.decide(situation)
+    }
+
+    /** Whether to ask now, and (logged) why not. Cheap enough for Home's resume. */
+    fun shouldAsk(context: Context): Boolean {
+        val decision = KeepPairedPolicy.decide(situationOf(context))
         // Home re-evaluates on every resume: say why not only when the reason changes.
         if (decision != lastDecision) {
             lastDecision = decision
             if (!decision.ask) AppLogger.d(TAG, "Not asking 'Stay paired for good?': $decision")
         }
-        return decision.ask && !askedThisProcess
+        // A kept limit is asked once more when the "can't refresh" notice or the mode dialog asked for it (BabApps #496).
+        return (decision.ask && !askedThisProcess) || shouldAskAgain(context)
     }
 
     @Volatile private var lastDecision: KeepPairedPolicy.Decision? = null

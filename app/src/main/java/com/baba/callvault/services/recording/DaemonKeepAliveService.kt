@@ -540,6 +540,8 @@ class DaemonKeepAliveService : Service() {
     private val usbDebuggingObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             if (!usesAdb()) return // Shizuku mode: the switches are not ours to act on
+            // adbd may just have come up: a listener a hop left open is closed now, not at the next tick (round 5; one marker read on IO, nothing when none).
+            com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED)
             // Tri-state on purpose: a build that redacts the setting reports every change as "off", and
             // treating that as the user's doing wipes the observation window and manufactures an
             // unrecordable window that never existed. Only a proven off counts as off.
@@ -593,6 +595,19 @@ class DaemonKeepAliveService : Service() {
      * window opening right now, so the observation window restarts immediately.
      */
     private fun onUsbDebuggingProvenOff() {
+        // BabApps #497: a proven off ends any claim that the switch was ours to turn off.
+        runCatching { com.baba.callvault.integrations.adb.UsbOnOwnerStore(applicationContext).clear() }
+        // In "only during calls" adbd is meant to be down between calls: the user's off opens no unrecordable window, and nothing is restored,
+        // revived or relaunched for it. During a call (or when the call state cannot be read) the ordinary reaction stays.
+        val reaction = com.baba.callvault.integrations.adb.UsbOffReaction.decide(
+            duringCallsMode = com.baba.callvault.integrations.adb.DuringCallsWd.isActive(applicationContext),
+            callUp = com.baba.callvault.integrations.adb.DuringCallsWd.callUpNow(applicationContext),
+        )
+        if (reaction == com.baba.callvault.integrations.adb.UsbOffReaction.Reaction.LEAVE_ALONE_IN_MODE) {
+            AppLogger.i(TAG, "USB debugging switched off in 'only during calls': left alone between calls")
+            updateNotification(isDaemonAlive())
+            return
+        }
         restartObservationWindow("USB debugging switched off")
         AppLogger.i(TAG, "USB debugging switched off — adbd stops with it; restarting it once the USB change settles")
         updateNotification(isDaemonAlive())
@@ -738,6 +753,8 @@ class DaemonKeepAliveService : Service() {
                 syncShellUsbRead(force = true) // an event: the recorder is asked at once, not at the next due tick (G07-E)
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
                 pairingProbe.nudge() // brings a lost-pairing probe forward (review C130); the next tick may run it
+                // A listener the pairing refresh could not close is tried again now (a stood-down pass at most every 5 min; one preference read otherwise).
+                com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.SCREEN_ON)
             }
         }
     }
@@ -786,6 +803,7 @@ class DaemonKeepAliveService : Service() {
     private val wirelessDebuggingObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             if (!usesAdb()) return // Shizuku mode: the switches are not ours to act on
+            com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED)
             // The shell read and the commits below must not run on the main looper: handled on the watch thread (BabApps #407).
             wdWatch.post(wdChangeWork)
         }
@@ -851,6 +869,8 @@ class DaemonKeepAliveService : Service() {
             // Can change the answer: a backed-off relaunch loop starts over at once (BabApps item 143).
             endBackoff(BackoffEnd.WIFI_LOST)
             wifiLostSinceRegistration = true
+            // A listener the pairing refresh left open is closed over loopback now, whatever network is left (BabApps #496, round 2).
+            com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.NETWORK)
         }
 
         // Addresses or routes: a real change moves the generation (it can end a refusal); an IPv6 RA or DNS refresh does not.
@@ -870,6 +890,7 @@ class DaemonKeepAliveService : Service() {
 
         override fun onAvailable(network: Network) {
             if (!usesAdb()) return
+            com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.NETWORK)
             linkChanges.note(SystemClock.elapsedRealtime(), "onAvailable")
             // Let Android finish its own "Wi-Fi changed" handling of the switch first.
             // Never sooner than 30 s after the last approval began (R16); a join inside that window is delayed, not dropped.
@@ -1235,6 +1256,8 @@ class DaemonKeepAliveService : Service() {
         // The proof starts empty with every watch, and a baseline read says where the switch stands now; both on the watch
         // thread, in order with any change that arrives next (BabApps #407).
         if (watchersForAdb) wdWatch.post(Runnable { baselineWirelessDebugging() })
+        // The process just started (or the service did): a listener left open by an earlier hop is closed once, now (BabApps #496, round 2).
+        if (watchersForAdb) com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.PROCESS_START)
         // Partly registered is worse than not at all (a retry would double-register): undo, and retry next reconcile.
         if (!watchersForAdb) unregisterAdbWatchers()
     }

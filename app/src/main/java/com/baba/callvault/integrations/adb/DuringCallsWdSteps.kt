@@ -46,6 +46,18 @@ internal interface WorkSteps {
     fun tellRefused()
 
     fun say(key: String, line: SafeLine)
+
+    /** A leftover pairing-refresh listener is closed on every worker pass (BabApps #496, C+); opens nothing. */
+    suspend fun pairingClosePass() {}
+
+    /** T1: the pairing refresh after a call, before our own Wireless debugging is released. */
+    suspend fun pairingRefreshBeforeRelease() {}
+
+    /** T2: the wake-up alarm's refresh. */
+    suspend fun pairingAlarmRefresh() {}
+
+    /** Plans the next alarm from what is known without a connection. */
+    fun pairingPlan() {}
 }
 
 /** The phone's own [WorkSteps]. */
@@ -71,4 +83,8 @@ internal class DuringCallsWdSteps(private val context: Context) : WorkSteps {
     override fun markRefused(hash: String, nowWall: Long) = store.markRefused(hash, nowWall)
     override fun tellRefused() = DuringCallsWd.tellNetworkRefused(context)
     override fun say(key: String, line: SafeLine) = DuringCallsWd.say(context, key, line)
+    override suspend fun pairingClosePass() = PairingRefreshRunner.closeOnly(context)
+    override suspend fun pairingRefreshBeforeRelease() = PairingRefreshRunner.run(context, PairingRefreshPolicy.Trigger.CALL_END)
+    override suspend fun pairingAlarmRefresh() = PairingRefreshRunner.run(context, PairingRefreshPolicy.Trigger.ALARM)
+    override fun pairingPlan() = PairingRefreshRunner.plan(context)
 }

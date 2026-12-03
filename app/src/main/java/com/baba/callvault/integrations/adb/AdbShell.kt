@@ -67,6 +67,11 @@ object AdbShell {
     private const val POST_DISCONNECT_WAIT_MS = 500L
     /** Hard cap on the tcpip: arm open (adbd restarts mid-open, so the call can stall — don't wait forever). */
     private const val ARM_FIRE_CAP_MS = 3000L
+
+    /** The pairing refresh's connect over Wireless debugging (design E2 step 1). */
+    private const val PAIRING_CONNECT_BUDGET_MS = 3_000L
+    /** One loopback try inside the pairing refresh: a listener that is there answers at once, a stalled handshake is the next slice's job (round 2 M2). */
+    internal const val PAIRING_LOOPBACK_BUDGET_MS = 1_000L
     /** Max time to wait for an armed-but-restarting loopback listener to reappear before re-arming via WD. */
     private const val LOOPBACK_SELFHEAL_MS = 12_000L
     /**
@@ -1267,13 +1272,16 @@ object AdbShell {
      * reacts to the daemon's AUTH-vs-STLS message dynamically, so the same identity authenticates over
      * this plain RSA-AUTH port. Holds no lock itself — callers order locks (heavy → connect).
      */
-    private fun connectLoopback(context: Context): Boolean {
+    private fun connectLoopback(context: Context): Boolean = connectLoopbackWithin(context, CONNECT_BUDGET_MS)
+
+    /** [connectLoopback] with its own per-port budget (the pairing refresh's is one second); the one-argument form stays for callers that find it by name. */
+    private fun connectLoopbackWithin(context: Context, budgetMs: Long): Boolean {
         val ourPort = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
         // Another app (a Shizuku fork's TCP mode) may have moved adbd to its own port. Use that one rather
         // than re-arming ours: re-arming restarts adbd and stops that app, and its watchdog moves adbd back.
         for (port in LoopbackPorts.candidates(ourPort, adbdTcpPort())) {
-            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port))) { mgr.connect("127.0.0.1", port) }) {
+            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port)), budgetMs = budgetMs) { mgr.connect("127.0.0.1", port) }) {
                 SetupLog.i(
                     SetupTag.ADB_SHELL,
                     SafeLine.of(if (port == ourPort) SetupLines.LOOPBACK_CONNECTED else SetupLines.LOOPBACK_CONNECTED_OTHER_APP, Arg.port(port)),
@@ -1505,11 +1513,14 @@ object AdbShell {
      * we neither read the response (the connection dies mid-read) nor wait beyond [ARM_FIRE_CAP_MS]
      * (a stalled open must not hang arming). Any leftover thread is a daemon and self-reaps.
      */
-    private fun armFireThread(mgr: AdbConnectionManager, port: Int) {
+    private fun armFireThread(mgr: AdbConnectionManager, port: Int) = fireStream(mgr, "tcpip:$port", "cv-arm-tcpip")
+
+    /** Opens [service] (`tcpip:<port>` or `usb:`) on a bounded daemon thread, as [armFireThread] always did; the pairing refresh fires `usb:` the same way. */
+    private fun fireStream(mgr: AdbConnectionManager, service: String, threadName: String) {
         val t = Thread {
-            runCatching { mgr.openStream("tcpip:$port").close() }
+            runCatching { mgr.openStream(service).close() }
                 .onFailure { SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_OPEN_ENDED, Arg.failure(it))) }
-        }.apply { isDaemon = true; name = "cv-arm-tcpip" }
+        }.apply { isDaemon = true; name = threadName }
         t.start()
         t.join(ARM_FIRE_CAP_MS)
         if (t.isAlive) SetupLog.d(SetupTag.ADB_SHELL, SafeLine.of(SetupLines.ARM_OPEN_TIMEOUT, Arg.ms(ARM_FIRE_CAP_MS)))
@@ -1563,6 +1574,82 @@ object AdbShell {
             true
         }
     }
+
+    // ---- Pairing refresh (BabApps #496, design E2 §1.5, round 3): the hop's two adbd restarts and its connect, each its own bounded entry ----
+
+    /**
+     * `tcpip:` and nothing else, on the connection that exists: no connect, no re-arm, no `ensureConnected` under the lock (never
+     * [armLoopbackLocked], whose blocking wait ignores a stop). Waits for [heavyAdbLock] only while [stop] says to; a stop returns [FireResult.BUSY]
+     * with nothing sent. Wrapped in [AdbdChurnNotice.around] like every adbd restart we cause.
+     */
+    internal fun pairingFireTcpip(context: Context, stop: () -> Boolean): FireResult =
+        heavyAdbLock.withLockWaiting("opening the pairing refresh listener", stop, onBusy = { FireResult.BUSY }) {
+            val mgr = AdbConnectionManager.getInstance(context)
+            if (!mgr.isConnected) {
+                FireResult.NOT_SENT
+            } else {
+                val port = AppPreferences(context).getLoopbackAdbPort()
+                // The call veto is asked once more after the Shizuku origin read (G13-D2's `around`): a ring that came meanwhile sends nothing.
+                AdbdChurnNotice.around(
+                    context, "refreshing the pairing",
+                    recheck = { if (stop()) CallBlock.CALL_UP else null }, onVetoed = { FireResult.BUSY },
+                ) {
+                    markOwnAdbdRestart()
+                    fireStream(mgr, "tcpip:$port", "cv-arm-tcpip")
+                    FireResult.FIRED
+                }
+            }
+        }
+
+    /** One bounded loopback connect (a classic key-authenticated one), never queueing for the connect lock. */
+    internal fun pairingConnectLoopbackOnce(context: Context): Boolean =
+        connectLock.withLockIfFree(onBusy = { false }) { connectLoopbackWithin(context, PAIRING_LOOPBACK_BUDGET_MS) }
+
+    /** True when adbd already listens on a tcp port (any: the user's, another app's, an earlier hop's); the property is read, nothing is sent. */
+    internal fun pairingForeignTcpListener(): Boolean = LoopbackPorts.isListening(adbdTcpPort())
+
+    /**
+     * `usb:` on the connection that exists, only when the listening port is ours (another app's listener is left alone), with the same stop as the
+     * fire. The port property is read first: nothing listening needs no restart, and clears the marker.
+     */
+    internal fun pairingCloseUsb(context: Context, stop: () -> Boolean): CloseResult =
+        heavyAdbLock.withLockWaiting("closing the pairing refresh listener", stop, onBusy = { CloseResult.BUSY }) {
+            val mgr = AdbConnectionManager.getInstance(context)
+            when {
+                !LoopbackPorts.isListening(adbdTcpPort()) -> CloseResult.NO_LISTENER
+                !isOwnLoopbackArmed(context) -> CloseResult.NOT_OURS
+                // No connection (the hop's own died with adbd's restart, or the process is new): a fresh one over loopback, which works on any
+                // network, so a close never waits for a Wi-Fi (round 2, security HIGH). Never queueing for the connect lock.
+                !mgr.isConnected && !connectLock.withLockIfFree(onBusy = { false }) { connectLoopbackWithin(context, PAIRING_LOOPBACK_BUDGET_MS) } -> CloseResult.FAILED
+                else -> {
+                    AdbdChurnNotice.around(
+                        context, "closing the pairing refresh listener",
+                        recheck = { if (stop()) CallBlock.CALL_UP else null }, onVetoed = { CloseResult.BUSY },
+                    ) {
+                        markOwnAdbdRestart()
+                        fireStream(mgr, "usb:", "cv-disarm-tcpip")
+                        CloseResult.CLOSED
+                    }
+                }
+            }
+        }
+
+    /** The alarm trigger's first step: Wireless debugging on through the enable gate (the caller lifts the idle block), then a short connect over it. */
+    internal fun pairingEnableAndConnect(context: Context, isCancelled: () -> Boolean): Boolean {
+        if (!enableWirelessDebugging(context)) return false
+        return connectLock.withLockIfFree(onBusy = { false }) {
+            val mgr = AdbConnectionManager.getInstance(context)
+            mgr.isConnected || connectWithoutEnabling(context, mgr, PAIRING_CONNECT_BUDGET_MS, isCancelled)
+        }
+    }
+
+    /** Whether the enable gate would refuse a Wireless-debugging write (read only; the caller lifts the idle block the mode itself puts there). */
+    internal fun pairingGateRefuses(context: Context): Boolean =
+        when (enableGateRead(context, AppPreferences(context), borrowing = false).verdict) {
+            WirelessDebuggingEnable.WRITE, WirelessDebuggingEnable.ALREADY_ON -> false
+            else -> true
+        }
+
 
     // ---- Wireless-debugging helpers ----
 

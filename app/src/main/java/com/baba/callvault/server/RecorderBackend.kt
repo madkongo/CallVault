@@ -294,7 +294,12 @@ object RecorderBackend {
                 val first = sharedStandaloneRun(context, caller, timeoutMs, isCall)
                 // R3-L2: a non-call caller that joined just after the leading call read its STOP (no joiner yet) got a result the
                 // call's STOP made, not its own. It runs once more for itself; it never reads a call's STOP as a failure.
-                if (!isCall && !first.connected && first.context.stoppedByCall) {
+                if (isCall && !first.connected && first.context.stoppedByRefresh && !first.context.isCall) {
+                    // M1 (BabApps #496, round 2): the run this call joined was led by the pairing refresh's relaunch, which ended because this very call
+                    // arrived. That is not this call's answer: it brings the recorder up for itself.
+                    timeline(context, SafeLine.of(SwitchLines.SW_BU_JOINED_REFRESH_STOPPED, Arg.code(caller)))
+                    sharedStandaloneRun(context, caller, timeoutMs, isCall = true).connected
+                } else if (!isCall && !first.connected && first.context.stoppedByCall) {
                     timeline(context, SafeLine.of(SwitchLines.SW_BU_JOINED_STOPPED, Arg.code(caller)))
                     sharedStandaloneRun(context, caller, timeoutMs, isCall = false).connected
                 } else {

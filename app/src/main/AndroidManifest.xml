@@ -12,6 +12,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- BabApps #496: the pairing refresh holds a partial wakelock of at most 60 s while its alarm runs (WorkManager merges the same permission). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Optional: only meaningful when the user has chosen Shizuku mode. Absent Shizuku, this
          permission simply never gets granted and nothing in the app asks for it. -->
@@ -334,6 +336,25 @@
             android:name=".services.recording.KeepAliveBackupReceiver"
             android:enabled="true"
             android:exported="false" />
+
+        <!-- BabApps #496: the pairing refresh's wake-up alarm. Internal only; it hands a wakelock to the worker. -->
+        <receiver
+            android:name=".integrations.adb.PairingAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- BabApps #496: plans the pairing refresh's alarm again after a reboot, a clock or time-zone change and an app update. Private: system broadcasts only. -->
+        <receiver
+            android:name=".integrations.adb.PairingReplanReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".services.recording.UsbDebuggingActionReceiver"

@@ -315,6 +315,21 @@ class AdbPairingService : Service() {
                 // pair() returning true is a claim, not proof (G04-C, #405): the paired flag waits for a connect that works. One bounded
                 // look, never writing the switch; a connect from any path settles it later.
                 PairingProof.noteClaimed(applicationContext)
+                // A new pairing is a new entry in Android's keystore: the pairing clock starts over (BabApps #496, round 2 H1).
+                try {
+                    PairingClockReset.onPaired(
+                        PairingClockStore(applicationContext),
+                        System.currentTimeMillis(),
+                        limitMs = KeepPaired.systemLimit(applicationContext).read()?.takeIf { it > 0L } ?: PairingRefreshPolicy.ANDROID_DEFAULT_LIMIT_MS,
+                    ) {
+                        com.baba.callvault.system.health.SilentFailureNotifier.clearCannotRefreshPairing(applicationContext)
+                    }
+                    PairingRefreshRunner.replan(applicationContext)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SetupLog.w(LOG, SafeLine.of(SetupLines.PAIR_CLOCK_RESET_FAILED, Arg.cls(e)))
+                }
                 val proven = runCatching { AdbShell.probePairing(applicationContext, PROOF_CONNECT_BUDGET_MS) }.getOrNull() == true
                 if (PairingNotices.pairedNotice(proven) == PairingNotices.PairedNotice.SUCCESS) {
                     // Pairing itself is the slow-but-bounded part the user is waiting on. The privileged daemon is NOT needed until the

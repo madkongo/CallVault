@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-E2 (rf/g04-e2) strings, in a group-owned file: the [Turn off USB debugging] button of the "only during calls" choice (BabApps #497). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_button">Вибрати цей режим і вимкнути налагодження через USB</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_not_ours">Вимкнути його можна в розділі «Налаштування ▸ Підключення ▸ Налагодження через USB».</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_usb_off_wait">Вимкнути налагодження через USB тут можна буде, коли запис поза Wi‑Fi буде вимкнено.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_title">CallVault не може оновити сполучення</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_text">Android забуде сполучення приблизно %1$s, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. Торкніться, щоб зберегти сполучення назавжди.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_text">Android може забути сполучення приблизно %1$s, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. Не вдалося підтвердити останнє оновлення, виконане CallVault. Торкніться, щоб вибрати постійне сполучення.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_may_skipped_text">Android може забути сполучення приблизно %1$s, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. CallVault зараз не може його оновити. Торкніться, щоб вибрати постійне сполучення.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_pairing_notice_undated_text">Android може забути сполучення CallVault протягом тижня, і дзвінки не записуватимуться, доки ви не виконаєте сполучення знову. CallVault зараз не може його оновити. Торкніться, щоб вибрати постійне сполучення.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_offer">Android забуває сполучення CallVault приблизно за тиждень після останнього повного з’єднання. «Залишатися сполученим» зберігає довіру до кожного сполученого комп’ютера, як наявне налаштування.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_stay_paired_button">Обрати цей режим, а потім запитати мене про збереження сполучення</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_title">CallVault залишив відкритим порт налагодження</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-e2 r4), needs a native-speaker check -->
+    <string name="g04e2_listener_stuck_text">Коротке з\'єднання, відкрите CallVault, поки не вдалося закрити, і CallVault продовжує спроби. Щоб закрити його напевно, перезавантажте телефон. Вимкнення бездротового налагодження може бути недостатнім, поки ввімкнено налагодження USB.</string>
+</resources>

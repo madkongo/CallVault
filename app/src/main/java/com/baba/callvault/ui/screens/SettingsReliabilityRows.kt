@@ -61,6 +61,9 @@ import com.baba.callvault.integrations.adb.WriteOutcome
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.adb.UsbDebuggingOff
+import com.baba.callvault.integrations.adb.UsbTurnOff
+import com.baba.callvault.integrations.adb.UsbTurnOffOffer
+import com.baba.callvault.integrations.adb.UsbTurnOffRunner
 import com.baba.callvault.integrations.adb.UsbDebuggingOffGuard
 import com.baba.callvault.integrations.adb.UsbDefaultConfig
 import com.baba.callvault.integrations.adb.UsbDefaultMode
@@ -230,6 +233,38 @@ internal fun WirelessDebuggingModeRow() {
     val availability = remember { DuringCallsWd.availability(context) }
     val duringCallsOffered = availability is DuringCallsWdPolicy.Availability.Available
     var askingDuringCalls by rememberSaveable { mutableStateOf(false) }
+    // BabApps #497: what the choice dialog says about USB debugging, decided off the main thread when the dialog opens.
+    var usbOffer by rememberSaveable { mutableStateOf(UsbTurnOffOffer.NONE) }
+    var turningOffUsb by rememberSaveable { mutableStateOf(false) }
+    var offerStayPaired by rememberSaveable { mutableStateOf(false) }
+    var askingStayPaired by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(askingDuringCalls) {
+        if (askingDuringCalls) {
+            usbOffer = withContext(Dispatchers.IO) { UsbTurnOffRunner.offer(context) }
+            offerStayPaired = withContext(Dispatchers.IO) { UsbTurnOffRunner.offerStayPaired(context) }
+        }
+    }
+    // BabApps #496: the dialog's "ask me about staying paired" asks Home's existing question to open once more (off the main thread).
+    LaunchedEffect(askingStayPaired) {
+        if (!askingStayPaired) return@LaunchedEffect
+        withContext(Dispatchers.IO) { UsbTurnOffRunner.requestStayPairedQuestion(context) }
+        askingStayPaired = false
+    }
+    // BabApps #497: the dialog's button asks for the turn-off; the write runs here, off the main thread, once.
+    LaunchedEffect(turningOffUsb) {
+        if (!turningOffUsb) return@LaunchedEffect
+        val result = withContext(Dispatchers.IO) { UsbTurnOffRunner.turnOff(context) }
+        turningOffUsb = false
+        DuringCallsWd.onWifiJoined() // the mode is on now: its first network check starts, as after the plain confirm
+        val text = when (result) {
+            UsbTurnOff.Result.TURNED_OFF -> null
+            UsbTurnOff.Result.GUARD_REFUSED -> R.string.usb_debugging_off_warn_no_way_in
+            UsbTurnOff.Result.REFUSED_CALL -> R.string.settings_usb_debugging_call
+            UsbTurnOff.Result.UNCONFIRMED -> R.string.settings_usb_debugging_unknown
+            UsbTurnOff.Result.FAILED -> R.string.settings_usb_debugging_failed
+        }
+        if (text != null) android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+    }
     val options = WirelessDebuggingMode.offered(current = mode, duringCallsAvailable = duringCallsOffered).map { m ->
         OptionItem(m.name, stringResource(
             when (m) {
@@ -285,6 +320,21 @@ internal fun WirelessDebuggingModeRow() {
                 DuringCallsWd.onWifiJoined()
             },
             onDismiss = { askingDuringCalls = false },
+            usbOffer = usbOffer,
+            offerStayPaired = offerStayPaired,
+            onConfirmAndAskStayPaired = {
+                askingDuringCalls = false
+                WirelessDebuggingModeStore.apply(prefs, WirelessDebuggingMode.DURING_CALLS)
+                mode = WirelessDebuggingMode.DURING_CALLS
+                if (prefs.isOfflineRecordingEnabled()) OfflineToggleRunner.start(context, OfflineDialogMode.DISABLE)
+                DuringCallsWd.onWifiJoined()
+                askingStayPaired = true
+            },
+            onConfirmAndTurnOffUsb = {
+                askingDuringCalls = false
+                mode = WirelessDebuggingMode.DURING_CALLS
+                turningOffUsb = true
+            },
         )
     }
     if (supported) WirelessDebuggingLeftOnHint(settingOn = mode.neverTurnOff)

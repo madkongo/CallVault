@@ -7,6 +7,21 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Added
 
+- **"Only during calls" keeps its pairing.** Android forgets CallVault's Wireless-debugging pairing about a week after its last
+  full connection, and a Wi-Fi-only connection does not count. For a user of "Wireless debugging only during calls" who did not
+  choose "Stay paired for good", CallVault now makes one short full connection about a day before that, on a trusted Wi-Fi only,
+  and reads Android's own record to check that it counted. It is not tried again once two tries in a row changed nothing, and a
+  listener a try could not close is closed at the next trusted join.
+  <!-- 🧪 VERIFYING (BabApps #496), emulator proof only. 🧪 UNTESTED ON A PHONE: whether a loopback full connection moves our key's
+  "last connection" on a phone with USB-debugging authorisation on (the emulator's adbd runs with authentication off), and the
+  recorder-death rate on `tcpip:` and `usb:` on real phones. Check on a rooted phone with the 7-day timeout ON, or on any phone:
+  `adb shell dumpsys adb` before and after a try shows our key's lastConnection. Also not built yet: the "Android forgets the
+  pairing around <date>" notice and the dialog's own "Stay paired" offer; the existing Home question still asks. -->
+- **[Turn off USB debugging] in the "only during calls" choice.** When CallVault itself turned USB debugging on (never when you
+  did), the choice dialog offers to turn it off with the mode, so the debugging service really is down between calls. In this
+  mode a USB debugging you turned off is no longer switched back on, and no recorder restart is started for it between calls.
+  <!-- 🧪 VERIFYING (BabApps #497): choose the mode with USB debugging on that CallVault enabled; the button turns it off and the
+  service stays down between calls; a call still records. Not tested on a phone. -->
 - **Suggested tags on a call's summary.** When a call is summarised, the summary card now offers up to three tags as
   chips under the Tags box, in the summary language. Tap one to add it as a normal tag (searchable, and merged with a
   tag you already wrote the same way); tap its × to dismiss it, and it stays dismissed when the summary is written
