@@ -169,6 +169,22 @@ object DebugFaults {
 
         /** G13-D1 (PIN-2): the direct capture's start throws before any AudioRecord, so the recorder falls back to scrcpy. Recorder side, debug only. */
         DIRECT_START_THROW("direct_start_throw"),
+
+        /**
+         * G02-D2 (#400): the recorder releases the delivered handoff record N ms (default 5000) after the FIRST delivery of a call, as a platform
+         * invalidation would end it, and refuses the re-arm that follows, so the app's capture ends for good while the call is up (a SOURCE end,
+         * which the takeover may take over). Recorder side, debug only.
+         */
+        HANDOFF_END_FOR_GOOD("handoff_end_for_good"),
+
+        /** G02-D2 (#400): the release proof answers STILL_LISTED whatever the dumps say (UNPROVEN -> today's loud end). Recorder side, debug only. */
+        TAKEOVER_PROOF_UNPROVEN("takeover_proof_unproven"),
+
+        /** G02-D2 (#400): the takeover's reader dies with a read error N ms (default 5000) after it starts. Recorder side, debug only. */
+        TAKEOVER_FEED_DIES("takeover_feed_dies"),
+
+        /** G02-D2 (#400): the takeover's capture delivers exact zeros instead of what it read (the both-sides gate must refuse it). Recorder side, debug only. */
+        TAKEOVER_SILENT("takeover_silent"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

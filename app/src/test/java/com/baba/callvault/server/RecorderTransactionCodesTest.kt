@@ -97,6 +97,10 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 47, IRecorderService.Stub.TRANSACTION_wdWatchSince)
         // G04-D2: the sideload hand-over to the installed APK (slot first+48, AIDL-SLOTS.md).
         assertEquals(first + 48, IRecorderService.Stub.TRANSACTION_handoverToInstalled)
+        // G02-D2 (BabApps #400): the recorder takeover. AIDL-SLOTS.md reserves first + 49 for it, because first + 48 is G04-D2's. This
+        // branch is built before G04-D2 merges, so the method is positionally first + 48 here; whoever merges second moves this line to
+        // first + 49 (the order of the two appended methods in IRecorderService.aidl is the whole mechanism).
+        assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
     }
 
     @Test

@@ -298,7 +298,8 @@ internal object TimedOutCleanup {
 internal object RecorderBusy {
     const val DUMP_KEY = "recorder_busy"
 
-    fun reason(isRecording: Boolean): String? = if (isRecording) RECORDING_TEXT else null
+    /** A takeover (G02-D2, M5) is busy in the same words as a recording: the app must not end or replace the recorder under it. */
+    fun reason(isRecording: Boolean, takeoverBusy: Boolean = false): String? = if (isRecording || takeoverBusy) RECORDING_TEXT else null
 
     /** The text [reason] gives, which the app reads back from the dump as [SuccessorArrival.RefuseWhy.RECORDING_RUNNING]. */
     const val RECORDING_TEXT = "a recording is running"

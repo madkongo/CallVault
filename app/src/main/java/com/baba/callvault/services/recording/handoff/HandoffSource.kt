@@ -43,7 +43,16 @@ object HandoffSource {
      * The daemon's own reference to the delivered track. Held so the native track cannot be torn down
      * between creation and the app taking its own ref; released by [releaseHeld] at call end.
      */
-    @Volatile private var heldRecord: AudioRecord? = null
+    private val heldRecordRef = java.util.concurrent.atomic.AtomicReference<AudioRecord?>(null)
+    private var heldRecord: AudioRecord?
+        get() = heldRecordRef.get()
+        set(value) { heldRecordRef.set(value) }
+
+    /**
+     * Told the audio session id of every record a delivery opened (G02-D2, design §3.3): the recorder's takeover state keeps them, so
+     * the release proof knows which inputs must be gone. Set once by the recorder; null in the app process.
+     */
+    @Volatile var onSessionOpened: ((Int) -> Unit)? = null
 
     /** Ledger id for [heldRecord], so the open and the release name the same capture. */
     @Volatile private var heldAuditId: Int = 0
@@ -132,6 +141,7 @@ object HandoffSource {
             }
         } else AppLogger.i(T, "deliver: handing the track over STOPPED — the app will start it (Track A)")
         heldRecord = record
+        runCatching { onSessionOpened?.invoke(record.audioSessionId) }
         generation++
         heldSinceMs = android.os.SystemClock.elapsedRealtime()
         heldAuditId = CaptureAudit.opened("handoff held record (source=$sourceCliKey, ch=$channelCount, rate=$rate)")
@@ -211,8 +221,8 @@ object HandoffSource {
      * successful handoff, so this only frees the daemon's now-redundant hold. Idempotent.
      */
     fun releaseHeld() {
-        val rec = heldRecord ?: return
-        heldRecord = null
+        // An atomic take-once (G02-D2, r3 §1a): a stop and a takeover can reach this together, and only one may release the record.
+        val rec = heldRecordRef.getAndSet(null) ?: return
         val id = heldAuditId
         heldAuditId = 0
 
