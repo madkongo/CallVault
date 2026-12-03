@@ -15,7 +15,7 @@ import android.content.Context
  * reboot, while the calls it told are marked as seen and Home will not raise them again: a reboot before the user looked would lose them for good.
  * The record lets the next boot say it again, once ([reposted]), or carry its calls into that boot's own notice.
  *
- * Two numbers, a flag and the boot's wall time: no call, number or name. Written with `commit()`: off the main thread only.
+ * Two numbers, a flag and two boots' wall times: no call, number or name. Written with `commit()`: off the main thread only.
  */
 internal object UnlockToldRecord {
     private const val FILE = "cv_unlock_told_notice"
@@ -23,9 +23,14 @@ internal object UnlockToldRecord {
     private const val KEY_TOTAL = "total"
     private const val KEY_CAPPED = "capped"
     private const val KEY_REPOSTED = "reposted"
+    private const val KEY_ABOUT = "about_boot_wall_ms"
 
-    /** [bootWallMs] is the boot whose notice this was (or whose boot said it again); [total] is the count the notice showed. */
-    data class Record(val bootWallMs: Long, val total: Int, val capped: Boolean, val reposted: Boolean)
+    /**
+     * [bootWallMs] is the boot that POSTED the notice now on screen (a retry in a later boot writes the later boot, never the window's); [aboutBootWallMs]
+     * is the restart whose calls it tells (the same boot, or an earlier one: then the notice is worded with that restart's date); [total] is the count
+     * of that restart's calls only: an earlier restart's total is never added into a newer one's.
+     */
+    data class Record(val bootWallMs: Long, val total: Int, val capped: Boolean, val reposted: Boolean, val aboutBootWallMs: Long = bootWallMs)
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -35,13 +40,13 @@ internal object UnlockToldRecord {
         val boot = p.getLong(KEY_BOOT, 0L)
         val total = p.getInt(KEY_TOTAL, 0)
         if (boot <= 0L || total <= 0) return null
-        return Record(boot, total, p.getBoolean(KEY_CAPPED, false), p.getBoolean(KEY_REPOSTED, false))
+        return Record(boot, total, p.getBoolean(KEY_CAPPED, false), p.getBoolean(KEY_REPOSTED, false), p.getLong(KEY_ABOUT, 0L).takeIf { it > 0L } ?: boot)
     }
 
     /** True when the record is on disk. */
     @androidx.annotation.WorkerThread
     fun write(context: Context, record: Record): Boolean = prefs(context).edit()
-        .putLong(KEY_BOOT, record.bootWallMs).putInt(KEY_TOTAL, record.total).putBoolean(KEY_CAPPED, record.capped).putBoolean(KEY_REPOSTED, record.reposted)
+        .putLong(KEY_BOOT, record.bootWallMs).putInt(KEY_TOTAL, record.total).putBoolean(KEY_CAPPED, record.capped).putBoolean(KEY_REPOSTED, record.reposted).putLong(KEY_ABOUT, record.aboutBootWallMs)
         .commit()
 
     @androidx.annotation.WorkerThread

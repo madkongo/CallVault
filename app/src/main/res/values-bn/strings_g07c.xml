@@ -6,4 +6,6 @@
         <item quantity="one">রিস্টার্ট ও আপনার প্রথম আনলকের মাঝের কলগুলো রেকর্ড হয়নি: %1$s। ফোন আনলক হওয়ার আগে Android CallVault-কে চালু হতে দেয় না।</item>
         <item quantity="other">রিস্টার্ট ও আপনার প্রথম আনলকের মাঝের কলগুলো রেকর্ড হয়নি: %1$s। ফোন আনলক হওয়ার আগে Android CallVault-কে চালু হতে দেয় না।</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">%2$s তারিখে রিস্টার্টের পর প্রথম আনলকের আগের কলগুলো রেকর্ড করা হয়নি: %1$s। Android ফোন আনলক হওয়ার আগে CallVault চালু হতে দেয় না।</string>
 </resources>

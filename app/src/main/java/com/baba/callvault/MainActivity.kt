@@ -124,7 +124,11 @@ class MainActivity : AppCompatActivity() {
         // request that was already acted on. C75: the read is guarded against hostile extras.
         applyRequests(LaunchRequests.forCreate(savedInstanceState, intent))
         // "Restart now": a start that came by that route says so in the always-on log (first creation only).
-        if (savedInstanceState == null) com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
+        if (savedInstanceState == null) {
+            com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
+            // A tap on the missed-before-unlock notice says it was seen (N2-019 r4).
+            com.baba.callvault.services.boot.MissedNoticeSeen.noteOpened(applicationContext, intent)
+        }
         // Carry an unlock across an Activity recreation — see [onSaveInstanceState] for why this is
         // only ever set for a configuration change. Read before setContent so the first composition
         // draws the app rather than the lock screen and then swaps.
@@ -178,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         applyRequests(LaunchRequests.fromIntent(intent))
         com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
+        com.baba.callvault.services.boot.MissedNoticeSeen.noteOpened(applicationContext, intent)
     }
 
     private fun applyRequests(requests: LaunchRequests) {

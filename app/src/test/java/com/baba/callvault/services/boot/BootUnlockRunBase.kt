@@ -84,11 +84,14 @@ abstract class BootUnlockRunBase {
     /** Waits for the retries that have started (they hop to a real thread inside the judge) to end; call it after virtual time has passed their delay. */
     protected fun awaitRetries() = runBlocking { retryScope.coroutineContext.job.children.toList().joinAll() }
 
-    internal fun hooks(judgeFor: BootUnlockGap.JudgeFactory = BootUnlockGap.JudgeFactory { c, p -> BootUnlockJudge(c, p) }) =
-        BootUnlockGap.Hooks(judgeFor = judgeFor, retryScope = retryScope, wallClock = { now + BootUnlockGap.RETRY_DELAY_MS }, elapsedClock = { elapsed })
+    /** The clocks agree: at [atWallMs] the phone has been up for [elapsed] plus the time since [now], so the boot the retry derives is this boot's own. */
+    internal fun hooks(
+        judgeFor: BootUnlockGap.JudgeFactory = BootUnlockGap.JudgeFactory { c, p -> BootUnlockJudge(c, p) },
+        atWallMs: Long = now + BootUnlockGap.RETRY_DELAY_MS,
+    ) = BootUnlockGap.Hooks(judgeFor = judgeFor, retryScope = retryScope, wallClock = { atWallMs }, elapsedClock = { elapsed + (atWallMs - now) })
 
     internal fun run(hooks: BootUnlockGap.Hooks = hooks()) = runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed, hooks = hooks) }
-    internal fun retry(atWallMs: Long = now + 60_000L, hooks: BootUnlockGap.Hooks = hooks()) = runBlocking { BootUnlockGap.retryPending(app, atWallMs, hooks) }
+    internal fun retry(atWallMs: Long = now + 60_000L, hooks: BootUnlockGap.Hooks = hooks(atWallMs = atWallMs)) = runBlocking { BootUnlockGap.retryPending(app, atWallMs, hooks) }
     protected fun log(): String = UsbDebuggingEvents.readForReport(app).orEmpty()
     protected fun posted() = shadowOf(manager).allNotifications
     protected fun observed(): List<Long> = SetupHealthStore(app).read().observedCallEnds

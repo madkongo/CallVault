@@ -6,4 +6,6 @@
         <item quantity="one">Các cuộc gọi giữa lúc khởi động lại và lần mở khóa đầu tiên của bạn chưa được ghi: %1$s. Android không cho CallVault khởi động trước khi điện thoại được mở khóa.</item>
         <item quantity="other">Các cuộc gọi giữa lúc khởi động lại và lần mở khóa đầu tiên của bạn chưa được ghi: %1$s. Android không cho CallVault khởi động trước khi điện thoại được mở khóa.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Các cuộc gọi trước lần mở khóa đầu tiên sau lần khởi động lại vào %2$s đã không được ghi âm: %1$s. Android không cho phép CallVault khởi động trước khi điện thoại được mở khóa.</string>
 </resources>

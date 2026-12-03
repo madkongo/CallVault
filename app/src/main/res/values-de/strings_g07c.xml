@@ -6,4 +6,6 @@
         <item quantity="one">Anrufe zwischen dem Neustart und Ihrer ersten Entsperrung wurden nicht aufgezeichnet: %1$s. Android erlaubt CallVault keinen Start, bevor das Telefon entsperrt ist.</item>
         <item quantity="other">Anrufe zwischen dem Neustart und Ihrer ersten Entsperrung wurden nicht aufgezeichnet: %1$s. Android erlaubt CallVault keinen Start, bevor das Telefon entsperrt ist.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Anrufe vor Ihrer ersten Entsperrung nach dem Neustart am %2$s wurden nicht aufgezeichnet: %1$s. Android erlaubt CallVault keinen Start, bevor das Telefon entsperrt ist.</string>
 </resources>

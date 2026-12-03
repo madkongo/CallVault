@@ -6,4 +6,6 @@
         <item quantity="one">Le chiamate tra il riavvio e il tuo primo sblocco non sono state registrate: %1$s. Android non permette a CallVault di avviarsi prima dello sblocco del telefono.</item>
         <item quantity="other">Le chiamate tra il riavvio e il tuo primo sblocco non sono state registrate: %1$s. Android non permette a CallVault di avviarsi prima dello sblocco del telefono.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Le chiamate prima del primo sblocco dopo il riavvio del %2$s non sono state registrate: %1$s. Android non consente a CallVault di avviarsi prima dello sblocco del telefono.</string>
 </resources>

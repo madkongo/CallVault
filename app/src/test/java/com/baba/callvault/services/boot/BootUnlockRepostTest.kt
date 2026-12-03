@@ -9,12 +9,13 @@
 package com.baba.callvault.services.boot
 
 import com.baba.callvault.R
+import com.baba.callvault.data.AppPreferences
+import org.robolectric.Shadows.shadowOf
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,12 +46,17 @@ class BootUnlockRepostTest : BootUnlockRunBase() {
         runBlocking { BootUnlockGap.run(app, nowWallMs = at + elapsed, nowElapsedMs = elapsed, hooks = hooks()) }
     }
 
-    @Test fun `a restart before the notice was seen does not lose its calls - the next boot says it again, once`() {
+    private fun texts() = posted().map { it.extras.getString("android.text").orEmpty() }
+    private val earlierMarker = "2023"
+
+    @Test fun `a restart before the notice was seen does not lose its calls - the next boot says it again once, worded with its own date`() {
         logOf(firstCall)
         run()
         assertEquals(toldText(1), text())
         restart()
-        assertEquals("said again", toldText(1), text())
+        val again = text().orEmpty()
+        assertTrue("dated, never as if about this restart: $again", again.contains(earlierMarker))
+        assertTrue(again, !again.contains(toldText(1)))
         assertTrue(log(), has(SafeLine.of(WdLines.BG_NOTICE_REPOSTED, Arg.count(1))))
         // A third boot does not say it a third time.
         restart(at = secondBoot + 10 * 24 * 3_600_000L)
@@ -58,31 +64,72 @@ class BootUnlockRepostTest : BootUnlockRunBase() {
         assertNull(UnlockToldRecord.read(app))
     }
 
-    @Test fun `a restart with calls of its own carries the earlier ones into one notice`() {
+    @Test fun `a restart with calls of its own tells only its own calls, and the earlier notice apart, never added into its number`() {
         logOf(firstCall)
         run()
         restart(LogCall(secondBoot + 10_000, number = "+14155550103"))
-        assertEquals("one earlier call and one of this boot", toldText(2), text())
+        val all = texts()
+        assertEquals(all.toString(), 2, all.size)
+        assertEquals("this restart's own notice counts only its own call", 1, all.count { it == toldText(1) })
+        assertEquals("the earlier one is dated", 1, all.count { it.contains(earlierMarker) })
+        assertEquals("the record is this boot's own telling", secondBoot, UnlockToldRecord.read(app)?.bootWallMs)
     }
 
-    @Test fun `a notice that was dismissed or opened is not said again after a restart`() {
+    @Test fun `the record holds the boot that posted, even for a retry of an older window, and that notice is dated`() {
+        val olderBoot = boot - 100_000_000L
+        UnlockCountPending.keep(app, UnlockCountPending.Window(olderBoot, olderBoot + 120_000L, attempt = 1))
+        logOf(LogCall(olderBoot + 10_000, number = "+14155550102"))
+        retry(atWallMs = now)
+        val record = UnlockToldRecord.read(app)
+        assertNotNull(record)
+        assertEquals("the boot that posted it", boot, record!!.bootWallMs)
+        assertEquals("about the older restart", olderBoot, record.aboutBootWallMs)
+        assertTrue(text().orEmpty().contains(earlierMarker))
+        assertTrue("not worded as this restart", text() != toldText(1))
+    }
+
+    @Test fun `an earlier notice is not said again while recording is switched off, and is kept for later`() {
         logOf(firstCall)
         run()
-        manager.cancelAll()
-        // The app's retry pass runs in this boot after the user swiped the notice away.
-        retry(atWallMs = now + 1_000L)
+        AppPreferences(app).apply { setAutoRecordIncomingEnabled(false); setAutoRecordOutgoingEnabled(false) }
+        restart()
+        assertTrue("nothing said while recording is off: ${texts()}", posted().isEmpty())
+        assertNotNull("kept, not lost", UnlockToldRecord.read(app))
+    }
+
+    @Test fun `a swiped notice is not said again at the next restart`() {
+        logOf(firstCall)
+        run()
+        runBlocking { MissedNoticeSeen.forgetFrom(app, shadowOf(posted().single().deleteIntent).savedIntent) }
         assertNull(UnlockToldRecord.read(app))
         assertTrue(log(), has(SafeLine.of(WdLines.BG_NOTICE_GONE)))
         restart()
         assertTrue(posted().isEmpty())
     }
 
-    @Test fun `a notice still on screen is kept for a restart`() {
+    @Test fun `an opened notice is not said again at the next restart`() {
+        logOf(firstCall)
+        run()
+        runBlocking { MissedNoticeSeen.forgetFrom(app, shadowOf(posted().single().contentIntent).savedIntent) }
+        assertNull(UnlockToldRecord.read(app))
+        restart()
+        assertTrue(posted().isEmpty())
+    }
+
+    @Test fun `the swipe of an earlier boot's notice does not clear the record of a newer one`() {
+        logOf(firstCall)
+        run()
+        val oldSwipe = shadowOf(posted().single().deleteIntent).savedIntent
+        restart(LogCall(secondBoot + 10_000, number = "+14155550103"))
+        runBlocking { MissedNoticeSeen.forgetFrom(app, oldSwipe) }
+        assertNotNull(UnlockToldRecord.read(app))
+    }
+
+    @Test fun `a notice still on screen is kept for a restart, whatever a later retry pass finds`() {
         logOf(firstCall)
         run()
         retry(atWallMs = now + 1_000L)
         assertNotNull(UnlockToldRecord.read(app))
-        assertFalse(log(), has(SafeLine.of(WdLines.BG_NOTICE_GONE)))
         assertEquals(1, posted().size)
     }
 

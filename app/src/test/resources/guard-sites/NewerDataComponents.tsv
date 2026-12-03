@@ -18,6 +18,7 @@ androidx.appcompat.app.AppLocalesMetadataHolderService	NO_DB	library stub, disab
 .system.updates.UpdateInstallReceiver	NO_DB	installer status only
 .system.updates.UpdatePackageReplacedReceiver	NO_DB	update recovery, keep-alive and recorder only
 .services.boot.BootReceiver	NO_DB	starts services and schedulers
+.services.boot.MissedNoticeSwipeReceiver	NO_DB	drops the told-notice record kept in its own small preferences file (cv_unlock_told_notice) and writes one always-on line; no database is opened
 .services.boot.LockedBootNotice	NO_DB	posts one notice from device-protected storage before the first unlock; opens no database
 rikka.shizuku.ShizukuProvider	NO_DB	Shizuku binder delivery
 .server.RecorderBinderProvider	NO_DB	recorder binder delivery

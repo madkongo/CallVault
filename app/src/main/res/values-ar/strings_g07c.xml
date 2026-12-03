@@ -10,4 +10,6 @@
         <item quantity="many">المكالمات بين إعادة التشغيل وأول فتح للقفل لم تُسجَّل: %1$s. لا يسمح Android لـ CallVault بالبدء قبل فتح قفل الهاتف.</item>
         <item quantity="other">المكالمات بين إعادة التشغيل وأول فتح للقفل لم تُسجَّل: %1$s. لا يسمح Android لـ CallVault بالبدء قبل فتح قفل الهاتف.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">المكالمات قبل أول فتح للقفل بعد إعادة التشغيل في %2$s لم تُسجَّل: %1$s. لا يسمح Android لـ CallVault بالبدء قبل فتح قفل الهاتف.</string>
 </resources>

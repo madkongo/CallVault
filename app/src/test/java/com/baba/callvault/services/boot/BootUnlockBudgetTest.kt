@@ -39,7 +39,7 @@ class BootUnlockBudgetTest : BootUnlockRunBase() {
                 override suspend fun judge(call: CallLogEntry): CallVerdict { clock[0] += 2_000L; return CallVerdict.Counted() }
             }
         },
-        retryScope = retryScope, wallClock = { now + BootUnlockGap.RETRY_DELAY_MS }, elapsedClock = { elapsed },
+        retryScope = retryScope, wallClock = { now + BootUnlockGap.RETRY_DELAY_MS }, elapsedClock = { elapsed + BootUnlockGap.RETRY_DELAY_MS },
         judgeBudgetMs = budgetMs, judgeClock = { clock[0] },
     )
 
@@ -53,7 +53,7 @@ class BootUnlockBudgetTest : BootUnlockRunBase() {
         assertTrue(log(), has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(7), Arg.code(RuleDoubt.JUDGE_OUT_OF_TIME))))
         assertTrue(log(), has(SafeLine.of(WdLines.BG_RETRY_QUEUED, Arg.code(BootUnlockGap.Skip.CALLS_UNKNOWN))))
         assertEquals("the unjudged calls are not marked as seen", 3, observed().size)
-        retry(hooks = hooks)
+        retry(atWallMs = now + BootUnlockGap.RETRY_DELAY_MS, hooks = hooks)
         assertEquals("the retry judges three more of them and adds them to the told total: " + log(), toldText(6), text())
     }
 

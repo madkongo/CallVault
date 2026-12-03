@@ -8,4 +8,6 @@
         <item quantity="many">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</item>
         <item quantity="other">Rozmowy między restartem a pierwszym odblokowaniem nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się przed odblokowaniem telefonu.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Rozmowy przed pierwszym odblokowaniem po ponownym uruchomieniu %2$s nie zostały nagrane: %1$s. Android nie pozwala CallVault uruchomić się, zanim telefon zostanie odblokowany.</string>
 </resources>

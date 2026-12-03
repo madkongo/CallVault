@@ -360,7 +360,15 @@ object SilentFailureNotifier {
      * [capped] says the read stopped at its row cap, so the count is "at least": the text reads `n+` (the plural form still follows [count]).
      * Says [MissedNoticeResult.Shown] only when the notice can be seen; every other outcome names why, and the caller then marks nothing as told.
      */
-    fun noteCallsMissedBeforeUnlock(context: Context, count: Int, capped: Boolean = false): MissedNoticeResult {
+    fun noteCallsMissedBeforeUnlock(
+        context: Context,
+        count: Int,
+        capped: Boolean = false,
+        /** The wall time of the restart these calls belong to when it is NOT the one that posts the notice: the text then names it, and it is posted beside a notice of the current restart. */
+        earlierRestartWallMs: Long? = null,
+        contentIntent: PendingIntent? = null,
+        deleteIntent: PendingIntent? = null,
+    ): MissedNoticeResult {
         val l = LocalizedContext.of(context)
         // "Shown" means a person can see it: notify() returns normally for a switched-off app or a blocked channel and shows nothing (N2-019 r2).
         val blocked = try {
@@ -375,16 +383,22 @@ object SilentFailureNotifier {
             id = ID_MISSED_BEFORE_UNLOCK,
             info = true,
             title = l.getString(R.string.g04e_notif_missed_title),
-            text = l.resources.getQuantityString(R.plurals.g07c_notif_missed_text, count, if (capped) "$count+" else count.toString()),
+            text = missedText(l, count, capped, earlierRestartWallMs),
+            tag = earlierRestartWallMs?.let { "earlier_$it" },
+            contentIntent = contentIntent,
+            deleteIntent = deleteIntent,
             onFailure = { failure = it },
         )
         return if (shown) MissedNoticeResult.Shown else MissedNoticeResult.Failed(failure)
     }
 
-    /** Whether the missed-before-unlock notice (4743) is on screen now; null when the system could not say. Android clears it at a reboot. */
-    fun isMissedNoticeActive(context: Context): Boolean? = runCatching {
-        context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == ID_MISSED_BEFORE_UNLOCK }
-    }.getOrNull()
+    private fun missedText(l: Context, count: Int, capped: Boolean, earlierRestartWallMs: Long?): String {
+        val shown = if (capped) "$count+" else count.toString()
+        if (earlierRestartWallMs == null) return l.resources.getQuantityString(R.plurals.g07c_notif_missed_text, count, shown)
+        val date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, l.resources.configuration.locales[0])
+            .format(java.util.Date(earlierRestartWallMs))
+        return l.getString(R.string.g07c_notif_missed_earlier_text, shown, date)
+    }
 
     /** Why a notice on the info channel cannot be seen right now, or null when it can: the permission, the app's notifications, the channel. */
     private fun seenBlock(context: Context): NoticeBlock? {
@@ -720,6 +734,8 @@ object SilentFailureNotifier {
         actionLabel: String? = null,
         extraActions: List<Pair<String, PendingIntent>> = emptyList(),
         contentIntent: PendingIntent? = null,
+        tag: String? = null,
+        deleteIntent: PendingIntent? = null,
         onFailure: ((Throwable) -> Unit)? = null,
     ): Boolean {
         createChannel(context)
@@ -760,6 +776,7 @@ object SilentFailureNotifier {
             .setOnlyAlertOnce(true)
             .setPriority(if (info) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
             .setSilent(!alert)
+        if (deleteIntent != null) builder.setDeleteIntent(deleteIntent)
         if (actionLabel != null) builder.addAction(0, actionLabel, open)
         extraActions.forEach { (label, intent) -> builder.addAction(0, label, intent) }
         if (publicText != null) {
@@ -776,7 +793,7 @@ object SilentFailureNotifier {
             AppLogger.w(TAG, "Health notification $id not shown: notification permission is not granted")
             return false
         }
-        val shown = runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        val shown = runCatching { NotificationManagerCompat.from(context).notify(tag, id, notification) }
             .onFailure { AppLogger.w(TAG, "Failed to post health notification: ${it.message}"); onFailure?.invoke(it) }
             .isSuccess
         if (shown && quietRepeat) {

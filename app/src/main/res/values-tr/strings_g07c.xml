@@ -6,4 +6,6 @@
         <item quantity="one">Yeniden başlatma ile ilk kilit açışınız arasındaki aramalar kaydedilmedi: %1$s. Android, telefonun kilidi açılmadan CallVault\'un başlamasına izin vermez.</item>
         <item quantity="other">Yeniden başlatma ile ilk kilit açışınız arasındaki aramalar kaydedilmedi: %1$s. Android, telefonun kilidi açılmadan CallVault\'un başlamasına izin vermez.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">%2$s tarihindeki yeniden başlatmadan sonra ilk kilit açmaya kadar olan aramalar kaydedilmedi: %1$s. Android, telefonun kilidi açılmadan CallVault\'un başlamasına izin vermez.</string>
 </resources>

@@ -5,4 +5,5 @@
         <item quantity="one">%1$s call between the restart and your first unlock wasn\'t recorded. Android doesn\'t let CallVault start before the phone is unlocked.</item>
         <item quantity="other">%1$s calls between the restart and your first unlock weren\'t recorded. Android doesn\'t let CallVault start before the phone is unlocked.</item>
     </plurals>
+    <string name="g07c_notif_missed_earlier_text">Calls that started before you unlocked after the restart on %2$s weren\'t recorded: %1$s. Android doesn\'t let CallVault start before the phone is unlocked.</string>
 </resources>

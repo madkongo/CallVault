@@ -8,4 +8,6 @@
         <item quantity="many">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</item>
         <item quantity="other">Звонки между перезагрузкой и вашей первой разблокировкой не записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Звонки до первой разблокировки после перезагрузки %2$s не были записаны: %1$s. Android не позволяет CallVault запускаться, пока телефон не разблокирован.</string>
 </resources>

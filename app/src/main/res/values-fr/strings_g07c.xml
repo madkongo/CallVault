@@ -6,4 +6,6 @@
         <item quantity="one">Les appels entre le redémarrage et votre premier déverrouillage n\'ont pas été enregistrés : %1$s. Android ne permet pas à CallVault de démarrer avant le déverrouillage du téléphone.</item>
         <item quantity="other">Les appels entre le redémarrage et votre premier déverrouillage n\'ont pas été enregistrés : %1$s. Android ne permet pas à CallVault de démarrer avant le déverrouillage du téléphone.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">Des appels passés avant votre premier déverrouillage après le redémarrage du %2$s n\'ont pas été enregistrés : %1$s. Android ne permet pas à CallVault de démarrer avant le déverrouillage du téléphone.</string>
 </resources>

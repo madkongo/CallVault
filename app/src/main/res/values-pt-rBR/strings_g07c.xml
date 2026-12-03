@@ -6,4 +6,6 @@
         <item quantity="one">As chamadas entre a reinicialização e o seu primeiro desbloqueio não foram gravadas: %1$s. O Android não permite que o CallVault inicie antes de o telefone ser desbloqueado.</item>
         <item quantity="other">As chamadas entre a reinicialização e o seu primeiro desbloqueio não foram gravadas: %1$s. O Android não permite que o CallVault inicie antes de o telefone ser desbloqueado.</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g07-c), needs a native-speaker check -->
+    <string name="g07c_notif_missed_earlier_text">As chamadas antes do primeiro desbloqueio após a reinicialização de %2$s não foram gravadas: %1$s. O Android não permite que o CallVault inicie antes de o telefone ser desbloqueado.</string>
 </resources>

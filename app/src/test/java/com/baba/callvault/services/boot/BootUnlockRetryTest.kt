@@ -102,7 +102,7 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
         assertTrue(log(), has(SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(1), Arg.code(RuleDoubt.JUDGE_FAILED))))
         assertTrue(log(), queued(BootUnlockGap.Skip.CALLS_UNKNOWN))
         failing = false
-        runBlocking { BootUnlockGap.retryPending(app, now + 60_000L, hooks(flaky)) }
+        runBlocking { BootUnlockGap.retryPending(app, now + 60_000L, hooks(flaky, atWallMs = now + 60_000L)) }
         assertEquals(toldText(1), posted().single().extras.getString("android.text"))
     }
 
@@ -125,7 +125,7 @@ class BootUnlockRetryTest : BootUnlockRunBase() {
         repeat(SetupHealthStore.RING_SIZE + 5) { store.observeCall(boot + 700_000L + it * 100_000L) }
         assertTrue("A's mark left the ring", !observed().contains(endOf(a)))
         failB = false
-        runBlocking { BootUnlockGap.retryPending(app, boot + 660_000L, hooks(judgeB)) }
+        runBlocking { BootUnlockGap.retryPending(app, boot + 660_000L, hooks(judgeB, atWallMs = boot + 660_000L)) }
         assertEquals("A once and B once, never A twice", toldText(2), posted().single().extras.getString("android.text"))
     }
 
