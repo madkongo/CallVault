@@ -1259,6 +1259,7 @@ class RecordingForegroundService : Service() {
         var lastSeen = CallGuardSampler.Seen()
         while (callSerial.get() == serial && currentState is RecordingServiceState.Active && !stopRequested) {
             val seen = sampler.tick()
+            com.baba.callvault.services.recording.handoff.TakeoverCallState.note(seen, android.os.SystemClock.elapsedRealtime()) // #400: no new read, the gate uses this tick
             if (seen != lastSeen) {
                 if (seen.zeroRunUnsupported && !lastSeen.zeroRunUnsupported) {
                     CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_ZERO_RUN_UNREADABLE))
@@ -1415,6 +1416,7 @@ class RecordingForegroundService : Service() {
         // user's marks are left alone: marks keep their place on the call's timeline.
         CapturedSpeakerTurns.clear(old.captureSessionId)
         CapturedCaptureLevels.clear(old.captureSessionId)
+        com.baba.callvault.data.health.CapturedGaps.clear(old.captureSessionId)
         captureRestartedMidCall = true // whatever replaces it starts a new clock
         val startedAt = old.currentStartedAt
         var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX)
@@ -1583,7 +1585,7 @@ class RecordingForegroundService : Service() {
         val connected = connectionAtStart is Connection.Yes
         // The one per-call snapshot, built at release time, before anything late runs: a call that starts during "Saving..." resets
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
-        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, speakerTurns = CapturedSpeakerTurns.take(activeSession.captureSessionId), captureSessionId = activeSession.captureSessionId, route = routeAtStop,
+        val mix = MixResult(appCallMix, farHeard, levels, connected, marks = marks, speakerTurns = CapturedSpeakerTurns.take(activeSession.captureSessionId), gaps = com.baba.callvault.data.health.CapturedGaps.take(activeSession.captureSessionId), captureSessionId = activeSession.captureSessionId, route = routeAtStop,
             micBlocked = evidence.micBlocked || evidence.guard.micBlockedAtMs.isNotEmpty(),
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
             uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedAtStop, startedAtMs = startedAt?.time,
@@ -1935,7 +1937,7 @@ class RecordingForegroundService : Service() {
      * Everything it reports is read back out of the final file name rather than carried down from
      * the call, so the two capture paths derive it identically and neither can drift from the other.
      */
-    private suspend fun writeMetadataSidecar(name: String, lastModified: Long, packageName: String, appCallMix: Boolean) {
+    private suspend fun writeMetadataSidecar(name: String, lastModified: Long, packageName: String, appCallMix: Boolean, gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList()) {
         // The local call-family mark (#320, #45), kept whether or not the details file is on: display, share and save read
         // it instead of listing the folder.
         com.baba.callvault.data.transcripts.CallFamilyMarks.record(applicationContext, name, appCallMix)
@@ -1961,6 +1963,7 @@ class RecordingForegroundService : Service() {
             simSlot = simSlotFor(parsed.startedAtMillis ?: lastModified),
             // Marked where the near channel is decided, so a reader knows the channel layout's family (#320).
             appCallMix = appCallMix,
+            gaps = gaps,
         )
     }
 
@@ -2089,7 +2092,7 @@ class RecordingForegroundService : Service() {
                 // name, after any call-log rename: a sidecar written against the pre-rename name would
                 // sit beside nothing and be invisible to every tool that looks for it. After the turns
                 // above, so the `callvault` block can carry them.
-                writeMetadataSidecar(name, lastModified, "com.android.phone", mix.appCallMix)
+                writeMetadataSidecar(name, lastModified, "com.android.phone", mix.appCallMix, mix.gapsNow())
                 // While a keep-or-delete answer is pending, neither hand-off runs: AfterCallDecision.keep
                 // runs both (and the Drive route below) once the user says keep.
                 if (!isHeld) {
@@ -2247,6 +2250,20 @@ class RecordingForegroundService : Service() {
         if (mix.lost(daemonLossNotified)) return
         // The notice is the verdict's, the same one the Home card is built from (BabApps #432).
         VerdictNotice.noticeRes(judged.outcome)?.let { notificationHelper.showErrorNotice(it, NoticeRoute.PHONE) }
+        // The post is bounded (0.5 s) but is still a wait, and this may run on the thread that routes the file (which may be main): off it.
+        lateFinishScope.launch { sayGaps(judged, mix) }
+    }
+
+    /**
+     * The one statement about the gaps a takeover left in this file (G02-D2, #400, r3 H3), for every gap of the call: made here, at the end, from the same
+     * level record the verdict read. A notice that cannot be shown (notifications blocked or the channel off) is said in the always-on log, and the Home
+     * card states the same text in the app ([recordHealth]), so it never depends on the notification alone.
+     */
+    private fun sayGaps(judged: JudgedCall, mix: MixResult) {
+        val say = com.baba.callvault.services.recording.verdict.GapStatement.of(judged.outcome, judged.facts.track, mix.gapUncheckedNow()) ?: return
+        if (!com.baba.callvault.services.recording.handoff.TakeoverNotice.post(applicationContext, say.seconds, say.unchecked)) {
+            CallEndLog.record(applicationContext, SafeLine.of(com.baba.callvault.utils.safelog.templates.MiscLines.CONT_NOTICE_SKIPPED))
+        }
     }
 
     private val noSoundReasons = setOf(
@@ -2400,8 +2417,9 @@ class RecordingForegroundService : Service() {
             val dead = track?.let { CallVerdict.deadChannel(it, 0, it.windows) }
             // Prefs I/O: never on the thread that routes the file (that may be main).
             lateFinishScope.launch { noteDeadChannel(dead) }
+            val gap = com.baba.callvault.services.recording.verdict.GapStatement.of(judged.outcome, judged.facts.track, mix.gapUncheckedNow())
             SetupHealthStore(applicationContext)
-                .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs)
+                .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs, gapSeconds = gap?.seconds ?: 0, gapUnchecked = gap?.unchecked == true)
             NoticeClearing.afterOutcome(applicationContext, NoticeRoute.PHONE, judged.outcome)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
@@ -2566,9 +2584,17 @@ internal data class MixResult(
     val marks: List<Long> = emptyList(),
     /** The speaker turns this call's capture measured, taken at the stop (N2-050); a late encoder's are taken by [turnsNow]. */
     val speakerTurns: String = "",
+    /** The takeover gaps this call's file holds, taken at the stop (r2 H3); a late encoder's are taken by [gapsNow]. */
+    val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
     /** The capture session the turns of a late finish are published under. */
     val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
 ) {
+    /** The gaps taken at the stop, or, when a late encoder finished after it, that call's own entry (never another call's). */
+    fun gapsNow(): List<com.baba.callvault.data.health.CapturedGap> = gaps.ifEmpty { com.baba.callvault.data.health.CapturedGaps.take(captureSessionId) }
+
+    /** Whether the takeover's both-sides check never passed for this call (the audio after its first gap was not checked); read, never taken (r3 H3). */
+    fun gapUncheckedNow(): Boolean = com.baba.callvault.data.health.CapturedGaps.uncheckedNow(captureSessionId)
+
     /** The turns taken at the stop, or, when a late encoder finished after it, that call's own entry (never another call's). */
     fun turnsNow(): String = speakerTurns.ifBlank { CapturedSpeakerTurns.take(captureSessionId) }
 

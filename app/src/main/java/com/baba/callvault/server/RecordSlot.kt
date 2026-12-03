@@ -40,6 +40,11 @@ internal class RecordSlot<T : Any>(private val dispose: (T) -> Unit) {
         record
     }
 
+    /** Empties the slot only when it still holds exactly [expected]; null (and nothing changed) when it holds another record or none. */
+    fun take(expected: T): T? = synchronized(lock) {
+        if (current === expected) { current = null; expected } else null
+    }
+
     /** What [swap] did: whether [fresh] became current, and the record it replaced (not released; the caller does that). */
     class Swap<T : Any>(val accepted: Boolean, val previous: T?, val hookError: Throwable? = null)
 

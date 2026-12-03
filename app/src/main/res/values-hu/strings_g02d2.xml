@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_title">A felvételen kihagyás van</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_text">Az utolsó hívás felvételén %1$d mp-es kihagyás van. A hívás ezen része nincs benne a fájlban.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">Az utolsó hívás felvételén %1$d mp-es kihagyás van. A hívás ezen része nincs benne a fájlban, a többit pedig nem sikerült ellenőrizni.</string>
+</resources>

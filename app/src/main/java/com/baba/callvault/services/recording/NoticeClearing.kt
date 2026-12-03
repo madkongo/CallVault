@@ -41,7 +41,7 @@ object NoticeClearing {
     fun clears(outcome: CallOutcome, runSeverity: NoticeSeverity): Boolean = when (outcome) {
         is CallOutcome.Verified -> true
         is CallOutcome.Unverified -> when (outcome.reason) {
-            UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED -> runSeverity == NoticeSeverity.NOT_RECORDED
+            UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED, UnverifiedReason.GAP_RESUMED -> runSeverity == NoticeSeverity.NOT_RECORDED
             else -> false
         }
         is CallOutcome.Failed, is CallOutcome.NotConnected -> false

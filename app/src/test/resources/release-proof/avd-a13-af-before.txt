@@ -1,0 +1,17 @@
+  1757  10128  com.google.android.apps.youtube.music
+  1786  10120  com.google.android.googlequicksearchbox
+  1798  10143  com.google.android.youtube
+Global session refs:
+  session  cnt     pid    uid  name
+       33    1    1582  10109  com.google.android.dialer
+       65    1     505   1000  android.uid.system
+Hardware status: 0
+Standby Time mSec: 3000
+
+Output thread 0xb400007adf8a99a0, name AudioOut_D, tid 482, type 0 (MIXER):
+  I/O handle: 13
+  Standby: no
+  Sample rate: 48000 Hz
+  HAL frame count: 1056
+  HAL format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)
+  HAL buffer size: 4224 bytes

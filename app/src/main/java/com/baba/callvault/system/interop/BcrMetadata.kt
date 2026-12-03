@@ -72,6 +72,8 @@ object BcrMetadata {
         /** CallVault's own version, written as BCR writes its own (`app_version_*`). Null when not given. */
         val appVersionCode: Int? = null,
         val appVersionName: String? = null,
+        /** Stretches of the recording that were not captured (a takeover's gap), in ms on the file's timeline; empty when none. */
+        val gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
     )
 
     private const val KEY_APP_CALL_MIX = "app_call_mix"
@@ -158,6 +160,12 @@ object BcrMetadata {
         // key's presence is itself the signal that turns were measured at all.
         if (!input.speakerTurns.isNullOrBlank()) {
             callvault.put("speaker_turns", input.speakerTurns)
+        }
+        // Absent when the recording has no gap: the key's presence says a takeover left a hole (start and length in ms of the file's own timeline).
+        if (input.gaps.isNotEmpty()) {
+            callvault.put("gaps", JSONArray().also { arr ->
+                input.gaps.forEach { arr.put(JSONObject().put("start_ms", it.startMs).put("length_ms", it.lengthMs)) }
+            })
         }
         root.put("callvault", callvault)
 

@@ -91,6 +91,8 @@ object MetadataSidecar {
         simSlot: Int? = null,
         /** An app-call mix under a carrier name (#45, #320); null when not known. */
         appCallMix: Boolean? = null,
+        /** The stretches of this recording a takeover could not capture (G02-D2, #400): `callvault.gaps[]`; empty for a recording without one. */
+        gaps: List<com.baba.callvault.data.health.CapturedGap> = emptyList(),
     ) {
         val prefs = AppPreferences(context)
         if (!prefs.isWriteMetadataFileEnabled()) return
@@ -139,6 +141,7 @@ object MetadataSidecar {
                     speakerTurns = speakerTurns,
                     nearChannel = nearChannel,
                     appCallMix = appCallMix,
+                    gaps = gaps,
                     simSlot = simSlot,
                     appVersionCode = com.baba.callvault.BuildConfig.VERSION_CODE,
                     appVersionName = com.baba.callvault.BuildConfig.VERSION_NAME,

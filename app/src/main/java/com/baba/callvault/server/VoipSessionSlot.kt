@@ -29,6 +29,12 @@ internal class VoipSessionSlot<S : Any>(private val applyPause: (S, Boolean) -> 
     /** The published session, or null. */
     val current: S? @Synchronized get() = session
 
+    /**
+     * True while a start was accepted and no session is published yet, or a session is published. A session stays published after its stop
+     * (see [current]), so this alone does not say a capture RUNS: the recorder pairs it with its recording latch (G02-D2, H2).
+     */
+    val holdsOrBuilds: Boolean @Synchronized get() = starting || session != null
+
     /** A start was accepted: the previous session is forgotten and pauses are queued until [publishThenStart]. */
     @Synchronized
     fun beginStart() {

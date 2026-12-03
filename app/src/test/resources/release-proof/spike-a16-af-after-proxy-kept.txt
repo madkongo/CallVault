@@ -1,0 +1,60 @@
+# t=127545
+Start begin: 12-03 10:03:00.817
+Start end:   12-03 10:03:08.328
+Now:         12-03 10:04:48.004
+Notification Clients:
+   pid    uid  name
+   525   1041  audioserver
+   599   1013  media
+   669   1000  android.uid.system
+  1230   1001  android.uid.phone
+  2540  10149  com.google.android.tts
+  2661  10140  com.google.android.dialer
+  4554   2000  android.uid.shell
+Global session refs:
+  session  cnt     pid    uid  name
+      201    1    1230   1001  android.uid.phone
+      241    1     669   1000  android.uid.system
+      233    1     669   1000  android.uid.system
+      249    1     669   1000  android.uid.system
+      273    1    4554   2000  android.uid.shell
+Hardware status: 0
+Vibrator infos(size=1):
+  - AudioVibratorInfo{id: 1, resonantFrequency: 150.000000, qFactor: 11.000000, maxAmplitude: nan}
+Bluetooth latency modes are enabled
+
+ ## BEGIN thread dump 
+
+Output thread 0xb400007edf11d770, name AudioOut_D, tid 636, type 0 (MIXER):
+  I/O handle: 13
+  Standby: no
+  Sample rate: 48000 Hz
+  HAL frame count: 1088
+  HAL format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)
+  HAL buffer size: 4352 bytes
+  Channel count: 2
+  Channel mask: 0x00000003 (front-left, front-right)
+  Processing format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)
+  Processing frame size: 4 bytes
+  Pending config events: none
+  Output devices: 0x2 (AUDIO_DEVICE_OUT_SPEAKER)
+  Input device: 0 (AUDIO_DEVICE_NONE)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Timestamp stats: n=1171 disc=7 cold=0 nRdy=0 err=1 rate=1 jitterMs(ave=0.785772 std=7.66398 min=-0.0200837 max=147.283) localSR(48000, 7.27826e-11) correctedJitterMs(ave=0.903107 std=2.73504 min=-3.1595 max=35.346)
+  Timestamp corrected: no
+  Last write occurred (msecs): 33
+  Process time ms stats: ave=0.718988 std=1.9783 min=0.033875 max=15.4104
+  Hal write jitter ms stats: ave=-0.455896 std=7.1219 min=-22.5625 max=26.6164
+  Threadloop write latency stats: ave=86.8171 std=6.29138 min=55.3007 max=90.5191
+  Master volume: 1.000000
+  Master mute: off
+  Mixer channel Mask: 0x3 (front-left, front-right)
+  Normal frame count: 1088
+  Total writes: 965
+  Delayed writes: 1
+  Blocked in write: yes
+  Suspend count: 0
+  Fast track availMask=0xfe
+  Standby delay ns=3000000000
+  AudioStreamOut: 0xb400007da52301b0 flags 0x2 (AUDIO_OUTPUT_FLAG_PRIMARY)
+  Frames written: 1049920

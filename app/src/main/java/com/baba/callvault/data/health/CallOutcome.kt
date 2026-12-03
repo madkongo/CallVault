@@ -49,6 +49,9 @@ enum class UnverifiedReason {
     /** The call ended in a long stretch of exact zeros and whether it was on hold could not be read. */
     HOLD_UNKNOWN,
 
+    /** A takeover resumed the recording after a gap: part of the call is not in the file (G02-D2, #400, r2 H3). Recorded, never verified, never an alarm. */
+    GAP_RESUMED,
+
     /** The level record was cut at its size cap, so the cut part was not measured (never read as silence or as sound). */
     TRUNCATED,
 }
@@ -58,15 +61,17 @@ enum class UnverifiedReason {
  * card: [CallOutcome.NotConnected] and [CallOutcome.Unverified] leave it as it was, so an unknown call neither confirms the
  * set-up nor raises an alarm.
  */
-fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?, fingerprint: String, callAt: Long? = null) {
+fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?, fingerprint: String, callAt: Long? = null, gapSeconds: Int = 0, gapUnchecked: Boolean = false) {
     observeCall(atMillis)
     when (outcome) {
         is CallOutcome.Verified -> recordVerified(atMillis, fingerprint)
         is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label, callAt)
         // Finished and of real size but not checked: recorded, not verified, and it clears no failure. Every other unknown leaves the card as it was.
         is CallOutcome.Unverified -> when (outcome.reason) {
-            UnverifiedReason.NOT_MEASURED -> recordRecorded(atMillis, unmeasurable = true)
-            UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED -> recordRecorded(atMillis, unmeasurable = false)
+            // A gap is stated in the app, on the card, whatever the notification did (r3 H3), whichever of these verdicts the gapped file got (r4).
+            UnverifiedReason.NOT_MEASURED -> recordRecorded(atMillis, unmeasurable = true, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
+            UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED, UnverifiedReason.GAP_RESUMED ->
+                recordRecorded(atMillis, unmeasurable = false, gapSeconds = gapSeconds, gapUnchecked = gapUnchecked)
             else -> Unit
         }
         is CallOutcome.NotConnected -> Unit

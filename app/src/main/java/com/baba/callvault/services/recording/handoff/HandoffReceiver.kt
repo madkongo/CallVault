@@ -274,6 +274,7 @@ object HandoffReceiver {
         callUp: (() -> Boolean?)? = null,
         stagingFile: java.io.File? = null,
         direct: DirectOutput? = null,
+        takeover: TakeoverHooks? = null,
     ) {
         synchronized(stateLock) {
             sessionId++
@@ -293,8 +294,37 @@ object HandoffReceiver {
         this.onEvent = onEvent
         this.onSnapshot = onSnapshot
         this.onCaptureEnded = onCaptureEnded
+        this.takeoverHooks = takeover
         isLive = false
     }
+
+    /** The engine's takeover hooks for the current session (G02-D2); null = no takeover, today's end. */
+    @Volatile private var takeoverHooks: TakeoverHooks? = null
+
+    /** What the drain thread waits on during a takeover; [stopInternal] sets its STOP flag (design §3.2 step 5, L5). */
+    @Volatile private var takeoverSignal: TakeoverSignal? = null
+
+    /** The session whose one takeover was tried (the cap is one per call). */
+    @Volatile private var takeoverTriedSession: Long = -1L
+
+    /** CLOCK_BOOTTIME when the last native drain returned: the end of part 1's audio (design §3.2 step 6). */
+    @Volatile private var lastDrainEndNs: Long = 0L
+
+    /** Why the last rebuild gave nothing (the explicit cause of a SOURCE end, r3 L1). */
+    @Volatile private var rebuildCause: EndCause = EndCause.REBUILD_REFUSED
+
+    /** The recording's shape (what the encoder was built for), for a takeover's relay. */
+    @Volatile private var recordingChannels: Int = 1
+    @Volatile private var recordingRate: Int = 0
+
+    /** The recording pipe's read end, NOT owned here (the encoder's stream owns it): dup'd only for a takeover's FIONREAD, never held. */
+    @Volatile private var sinkReadEnd: ParcelFileDescriptor? = null
+
+    /** The recording pipe's write fd (owned by the drain's [HandoffPipeOwner]) for the current drain, for the takeover relay's own dup. */
+    @Volatile private var recordingWriteFdNow: Int = -1
+
+    /** The leftover's first stop result, carried to the early-end line when a takeover already released the track (L5). */
+    @Volatile private var firstStopAccepted: Boolean? = null
 
     /** When [held] was taken, for the log. */
     @Volatile private var heldSinceMs: Long = 0L
@@ -541,6 +571,7 @@ object HandoffReceiver {
             if (only != null && sessionId != only) return null
             stoppedUpTo = sessionId
         }
+        takeoverSignal?.set(TakeoverSignal.STOP) // a drain thread waiting in a takeover wakes at once (design §3.2 step 5)
         val flag = stopFlag
         flag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         if (faults().has(com.baba.callvault.server.DebugFaults.Fault.DRAIN_ABANDON)) abandonFlush(flag)
@@ -800,6 +831,7 @@ object HandoffReceiver {
     private fun startCapture(target: Target, cblkFdNum: Int, geometry: HandoffGeometry): Boolean {
         val pipe = ParcelFileDescriptor.createPipe() // [0]=read, [1]=write
         val input = ParcelFileDescriptor.AutoCloseInputStream(pipe[0])
+        sinkReadEnd = pipe[0]
         val enc = HandoffEncoder(
             pcmIn = input,
             outFd = target.outputFd,
@@ -811,6 +843,7 @@ object HandoffReceiver {
             bitRate = target.bitRate,
             journal = target.journal,
             captureSessionId = target.captureSessionId,
+            shapeCounting = { takeoverHooks?.countState?.invoke()?.let { it == CountState.COUNT } ?: true },
         )
         // The codec and the muxer are opened HERE, on this thread, before the capture is called live (N2-006, #266). A refusal
         // closes both pipe ends and returns false: the engine then records the call through the recorder, and the native drain
@@ -927,6 +960,9 @@ object HandoffReceiver {
 
         // What the encoder was built for; a capture rebuilt in another shape is converted to this (review C117).
         val targetChannels = firstGeometry.channels
+        recordingChannels = targetChannels
+        recordingRate = firstGeometry.sampleRate
+        recordingWriteFdNow = writeFd
         var segment: ConvertedSegment? = null
         val ownTeardown: () -> Unit = { segment?.forceClose(); pipe.close() }
         activeTeardown = ownTeardown
@@ -952,6 +988,7 @@ object HandoffReceiver {
                     // message alone says nothing useful.
                     AppLogger.e(T, "handoff drain threw — the recording stops here: ${it.message}", it)
                 }.getOrNull()
+                lastDrainEndNs = android.os.SystemClock.elapsedRealtimeNanos() // the end of this segment's audio, for a takeover's first gap
 
                 val exit = AudioHandoffNative.DrainExit.of(code ?: -1)
                 // Native closed the recording's own pipe on a clean stop: say so BEFORE anything below that can throw, or the
@@ -985,7 +1022,7 @@ object HandoffReceiver {
                 }
                 if (!relayDone) {
                     AppLogger.e(T, "the channel conversion did not finish; the recording ends here")
-                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session, EndCause.RELAY_NOT_DONE)
                     return
                 }
                 // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
@@ -1016,7 +1053,7 @@ object HandoffReceiver {
                     // seconds with nothing amiss on screen.
                     // Stop, close and collect the last invalidated track, before the pipe is closed and the encoder
                     // finishes; left to the end of the call it was torn down late and unsafely (BabApps item 104).
-                    endCaptureAndRelease(exit, outcome, rearms, session)
+                    endCaptureAndRelease(exit, outcome, rearms, session, TakeoverClass.causeOfDecision(exit, encodeThread?.isAlive == true))
                     return
                 }
                 // A stop that landed while we were between drains: not a failure, just the end.
@@ -1053,7 +1090,7 @@ object HandoffReceiver {
                 }
                 if (next == null) {
                     AppLogger.e(T, "capture rebuild failed — the recording ends here")
-                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session, rebuildCause)
                     return
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
@@ -1091,7 +1128,7 @@ object HandoffReceiver {
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
                     segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels, geometry.sampleRate, firstGeometry.sampleRate)
                     if (segment == null) {
-                        endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                        endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session, EndCause.CONVERT_OPEN)
                         return
                     }
                     AppLogger.w(T, "capture rebuilt as ${geometry.channels} ch / ${geometry.sampleRate} Hz, not $targetChannels ch / ${firstGeometry.sampleRate} Hz: converting it so the recording keeps its shape and speed")
@@ -1143,7 +1180,8 @@ object HandoffReceiver {
      */
     private fun endHeldTrackNow(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int): SafeLine {
         val binder = held ?: endingTrack
-        val accepted = binder?.let { HeldRecordControl.stop(it) }
+        // A takeover released the track before this line was written: its first stop's result is the one that counts (L5), not a second stop.
+        val accepted = binder?.let { HeldRecordControl.stop(it) } ?: firstStopAccepted
         if (binder != null) {
             AppLogger.i(T, "recording ended early: held track stop() accepted=$accepted (finishes the mic app-op)")
         }
@@ -1177,8 +1215,8 @@ object HandoffReceiver {
      * old track (stop finishes the mic app-op, close the cblk, collect the proxy). The outcome goes to the always-on
      * timeline (review L1): both field crashes (BabApps item 104) came under a second after the give-up.
      */
-    internal fun releaseLeftoverTrack(left: LeftoverTrack?) {
-        if (left == null) return
+    internal fun releaseLeftoverTrack(left: LeftoverTrack?): Boolean? {
+        if (left == null) return null
         val outcome = LastTrackRelease.run(
             track = left.track,
             map = left.map,
@@ -1190,13 +1228,19 @@ object HandoffReceiver {
         val line = outcome.safeLine()
         AppLogger.i(T, line.render())
         runCatching { onEvent?.invoke(line) }
+        return outcome.stopAccepted
     }
 
     /**
      * The terminal end of a drain while the call may still be up: take the leftover refs first, report the early end
      * (which may wait for the call-end verdict), and release the leftover whatever the verdict was.
      */
-    private fun endCaptureAndRelease(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long) {
+    private fun endCaptureAndRelease(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long, cause: EndCause) {
+        val hooks = takeoverHooks
+        if (hooks != null && TakeoverClass.of(cause) == EndClass.SOURCE && session == sessionId && takeoverTriedSession != session) {
+            endWithTakeover(exit, outcome, rearms, session, cause, hooks)
+            return
+        }
         val left = takeLeftoverTrack(session)
         endingTrack = left?.track
         try {
@@ -1207,7 +1251,111 @@ object HandoffReceiver {
         }
     }
 
+    /**
+     * A SOURCE end with the takeover available (G02-D2, design §3.2): release the leftover FIRST on every branch (so a refused, failed or
+     * unproven takeover ends exactly as today), decide eligibility, run the continuation, and on anything but a stop fall back to today's tail.
+     */
+    private fun endWithTakeover(
+        exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long, cause: EndCause, hooks: TakeoverHooks,
+    ) {
+        takeoverTriedSession = session // the cap: one attempt per call, whatever happens
+        val left = takeLeftoverTrack(session)
+        synchronized(stateLock) { if (session == sessionId) pending = null } // a late delivery must not start a second capture into the output (C135)
+        endingTrack = left?.track
+        firstStopAccepted = releaseLeftoverTrack(left)
+        endingTrack = null
+        val signal = TakeoverSignal().also { takeoverSignal = it }
+        var result: TakeoverResult? = null
+        try {
+            if (isStoppingFor(session) || (stopFlag?.getInt(0) ?: 0) != 0) signal.set(TakeoverSignal.STOP)
+            result = runTakeover(exit, session, cause, hooks, signal)
+        } catch (e: Exception) {
+            AppLogger.e(T, "the takeover failed unexpectedly: ${e.javaClass.simpleName}", e)
+            runCatching { hooks.stopRecorder() }
+        } finally {
+            takeoverSignal = null
+        }
+        runCatching { hooks.line(TakeoverLog.result(result)) }
+        // What the recorder did, as it kept it (closed words and small numbers), in the same always-on log.
+        runCatching { TakeoverLog.recorderLines(hooks.recorderTrace()).forEach(hooks.line) }
+        if (result is TakeoverResult.Stopped) {
+            firstStopAccepted = null
+            AppLogger.i(T, "takeover ended by the call ending: a normal end")
+            return
+        }
+        try {
+            endForGoodUnlessCallOver(exit, outcome, rearms, session)
+        } finally {
+            firstStopAccepted = null
+        }
+    }
+
+    private fun runTakeover(exit: AudioHandoffNative.DrainExit, session: Long, cause: EndCause, hooks: TakeoverHooks, signal: TakeoverSignal): TakeoverResult {
+        val sink = awaitSinkDrained(signal)
+        val skip = TakeoverEligibility.decide(
+            TakeoverEligibility.Inputs(
+                endClass = TakeoverClass.of(cause), resilientAvailable = runCatching { hooks.resilientAvailable() }.getOrDefault(false), sessionCurrent = session == sessionId, stopping = signal.has(TakeoverSignal.STOP) || isStoppingFor(session),
+                call = runCatching { hooks.callRead() }.getOrDefault(CallRead.UNKNOWN), sink = sink, shizukuHost = hooks.shizukuHost(),
+                recorder = runCatching { hooks.recorder() }.getOrDefault(RecorderRead.DOWN), takeoverAlreadyTried = false,
+                appCallRecording = hooks.appCallRecording(),
+            ),
+        )
+        if (skip != null) return TakeoverResult.Skipped(skip)
+        // This call's encoder, taken once: a relay that outlives its stop must never mark gaps into the NEXT call's encoder (r2 L2).
+        val encoderOnce = encoderRef
+        val part1 = encoderOnce?.shapeNow() ?: CaptureShape.UNKNOWN
+        val reference = hooks.shapeReference(part1)
+        runCatching { hooks.line(TakeoverLog.shapeReference(reference)) }
+        val writeFd = recordingWriteFdNow
+        val cancelHolder = arrayOfNulls<() -> Unit>(1)
+        val ports = HandoffTakeoverPorts(
+            hooks = hooks, recordingWriteFd = writeFd, targetChannels = recordingChannels, targetRate = recordingRate,
+            encoder = { encoderOnce }, reference = reference, audioEndNs = { lastDrainEndNs },
+            register = { cancel ->
+                synchronized(this) {
+                    if (cancel != null) { cancelHolder[0] = cancel; activeRelayCancel = cancel }
+                    else { if (activeRelayCancel === cancelHolder[0]) activeRelayCancel = null; cancelHolder[0] = null }
+                }
+            },
+            tail = { ms -> addTail(session, ms) },
+            part1Route = runCatching { hooks.part1Route() }.getOrNull(),
+        )
+        try {
+            return TakeoverSegment(ports, signal).run()
+        } finally {
+            ports.noteEnd() // a gap whose both-sides check never passed is said at the end of the call ("the rest could not be checked")
+        }
+    }
+
+    /** Polls FIONREAD on a duplicate of the encoder's read end, taken now and closed at once (never held: a held read end would hide a dead encoder's EPIPE). */
+    private fun awaitSinkDrained(signal: TakeoverSignal): SinkRead {
+        val deadline = System.nanoTime() + TakeoverThresholds.SINK_WAIT_MS * 1_000_000L
+        while (true) {
+            val read = readSinkBacklog()
+            if (read != SinkRead.BUSY) return read
+            if (System.nanoTime() >= deadline) return SinkRead.BUSY
+            // A stop wakes the wait at once (r2 Kotlin LOW); eligibility then reads the stop and refuses as STOPPING.
+            if (signal.await(TakeoverSignal.STOP, TakeoverThresholds.SINK_POLL_MS) != 0) return read
+        }
+    }
+
+    private fun readSinkBacklog(): SinkRead {
+        val enc = encodeThread
+        if (enc == null || !enc.isAlive) return SinkRead.BUSY // a dead or missing encoder is not a sink that can take a new capture
+        val end = sinkReadEnd ?: return SinkRead.UNKNOWN
+        return runCatching {
+            val dup = end.dup()
+            try { if (ParcelFileDescriptor.AutoCloseInputStream(dup).available() == 0) SinkRead.DRAINED else SinkRead.BUSY } finally { runCatching { dup.close() } }
+        }.getOrDefault(SinkRead.UNKNOWN)
+    }
+
     internal fun setOnEventForTest(listener: ((SafeLine) -> Unit)?) { onEvent = listener }
+
+    /** Test hooks for the takeover wiring (G02-D2): the real branch choice of [endCaptureAndRelease], and the recording pipe's read end. */
+    internal fun endCaptureAndReleaseForTest(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long, cause: EndCause) =
+        endCaptureAndRelease(exit, outcome, rearms, session, cause)
+    internal fun setSinkReadEndForTest(end: ParcelFileDescriptor?) { sinkReadEnd = end }
+    internal fun resetTakeoverForTest() { takeoverTriedSession = -1L; takeoverHooks = null; takeoverSignal = null; sinkReadEnd = null; firstStopAccepted = null }
 
     private fun reportInvalidationRoute(segmentMs: Long) {
         val route = routeDescriber?.let { runCatching(it).getOrElse { SafeLine.of(L.HO_ROUTE_UNREADABLE) } } ?: SafeLine.of(L.HO_ROUTE_NOT_AVAILABLE)
@@ -1242,6 +1390,7 @@ object HandoffReceiver {
 
     /** Asks the daemon for a replacement capture and waits for it to be pushed back. */
     private fun rebuild(session: Long, ask: (() -> Boolean)?): Rearm? {
+        rebuildCause = EndCause.REBUILD_REFUSED
         if (ask == null) {
             AppLogger.e(T, "no rebuild path wired for this session")
             return null
@@ -1259,6 +1408,7 @@ object HandoffReceiver {
             val asked = runCatching { ask() }
             if (asked.isFailure) {
                 val why = asked.exceptionOrNull()
+                rebuildCause = EndCause.REBUILD_THREW
                 AppLogger.e(T, "rebuild request threw: ${asked.exceptionOrNull()?.message}")
                 runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_FAILED, why?.let { Arg.cls(it) } ?: Arg.line(SafeLine.of(M.MICDIAG_PS_NONE)))) }
                 return null
@@ -1274,6 +1424,7 @@ object HandoffReceiver {
             // only covers a daemon that answered the request but delivers late.
             rearmed.takeWithin(REARM_WAIT_MS)
                 ?: run {
+                    rebuildCause = EndCause.REBUILD_LATE
                     AppLogger.e(T, "no re-armed capture arrived within ${REARM_WAIT_MS}ms")
                     runCatching { onEvent?.invoke(SafeLine.of(L.HO_REARM_LATE, Arg.ms(REARM_WAIT_MS.toLong()))) }
                     null

@@ -61,9 +61,20 @@ class HandoffEncoder(
     private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     /** The capture session this encoder's turns and levels are published under (N2-050). */
     private val captureSessionId: Long = com.baba.callvault.server.CaptureSessionIds.NONE,
+    /** Whether the windows being read may count toward the capture's shape: mute and hold read clear (G02-D2, design §3.5a). Read once per read. */
+    private val shapeCounting: () -> Boolean = { true },
 ) {
-    /** What one encode produced. [confirmed] only when the tail reached EOS and the muxer wrote its trailer. */
-    data class Result(val levels: CaptureLevels?, val end: EncoderPump.End?, val encodedSeconds: Float) {
+    /** A span of the file that was not captured: where it starts in the file's timeline and how long it is (G02-D2, a takeover's gap). */
+    data class GapSpanMs(val startMs: Long, val lengthMs: Long)
+
+    /**
+     * What one encode produced. [confirmed] only when the tail reached EOS and the muxer wrote its trailer. [gaps] are the spans a takeover
+     * marked (in the encoded timeline) and [shape] how this capture's channels related (UNKNOWN when too short or too quiet to tell).
+     */
+    data class Result(
+        val levels: CaptureLevels?, val end: EncoderPump.End?, val encodedSeconds: Float,
+        val gaps: List<GapSpanMs> = emptyList(), val shape: CaptureShape = CaptureShape.UNKNOWN,
+    ) {
         val confirmed: Boolean get() = end?.confirmed == true
     }
 
@@ -82,12 +93,31 @@ class HandoffEncoder(
 
     private val faults = DebugFaults.current()
 
+    private val gapPlan = GapPlan()
+
+    /** The first gap's length, asked BEFORE its zeros are written to the pipe: they are the first frames of the next read (design §3.2 step 6, L3). */
+    fun markGapNext(frames: Long) = gapPlan.markNext(frames)
+
+    /** A mid-stream gap that begins after [streamOutFrame] frames of the takeover stream's output; made exact against the encoder's own frame count. */
+    fun markGapAtStream(streamOutFrame: Long, frames: Long) = gapPlan.markAtStream(streamOutFrame, frames)
+
+    /** The takeover's both-sides check never passed: what follows the first gap was not checked (said at the end of the call). */
+    fun noteTakeoverUnchecked() { runCatching { com.baba.callvault.data.health.CapturedGaps.markUnchecked(captureSessionId) } }
+
+    @Volatile private var shapeSnapshot: CaptureShape = CaptureShape.UNKNOWN
+
+    /** This capture's shape as of about half a second ago: an in-process volatile read, taken by the drain thread when a takeover begins. */
+    fun shapeNow(): CaptureShape = shapeSnapshot
+
     companion object {
         /** Test hook: whether the last encoder was abandoned. */
         @Volatile internal var lastAbandonedForTest: Boolean = false
         private const val TAG = "CV:HandoffEnc"
         private const val READ_CHUNK_BYTES = 4096
         private const val MAX_INPUT_SIZE = 16_384
+
+        /** The shape is re-read about twice a second (21 ms of stereo per read), so the drain thread's in-process read stays cheap and fresh. */
+        private const val SHAPE_SNAPSHOT_EVERY_READS = 24
     }
 
     private var enc: MediaCodec? = null
@@ -184,6 +214,9 @@ class HandoffEncoder(
         // This encoder's own session: if the call ends and another begins while it is still finishing, its zeros stop counting (N2-066).
         val liveRun = com.baba.callvault.server.LiveCaptureZeroRun.begin()
         val meter = CaptureLevelMeter(captureChannels, sampleRate, liveRun::publish, liveRun::publishAny)
+        val shapeMeter = CaptureShapeMeter(captureChannels, sampleRate)
+        var inputFrames = 0L
+        var reads = 0
         var levels: CaptureLevels? = null
         var end: EncoderPump.End? = null
         if (faults.has(DebugFaults.Fault.ENC_FEED_STALL)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_FEED_STALL)) }
@@ -193,8 +226,24 @@ class HandoffEncoder(
                 if (read < 0) break // native closed the pipe → end of capture
                 if (read == 0) continue
 
-                runCatching { meter.accept(pcm, read) }
-                    .onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
+                // A takeover's gap is not measured: its frames close GAP windows, and the shape meter never sees them (G02-D2).
+                val segments = gapPlan.split(inputFrames, read / (captureChannels * 2))
+                inputFrames += read / (captureChannels * 2)
+                runCatching {
+                    val counting = shapeCounting()
+                    var off = 0
+                    for (seg in segments) {
+                        val bytes = seg.frames * captureChannels * 2
+                        if (seg.gap) {
+                            meter.acceptGap(seg.frames)
+                        } else {
+                            meter.accept(pcm, off, bytes)
+                            shapeMeter.accept(pcm, off, bytes, counting)
+                        }
+                        off += bytes
+                    }
+                    if (++reads % SHAPE_SNAPSHOT_EVERY_READS == 0) shapeSnapshot = shapeMeter.shape()
+                }.onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
 
                 // Guarded: a recording that works is worth more than a label, so a fault in
                 // detection must cost the turns and nothing else.
@@ -222,6 +271,11 @@ class HandoffEncoder(
             levels = runCatching { meter.levels() }.getOrNull()
             if (publishOutputs) levels?.let { l -> runCatching { CapturedCaptureLevels.publish(captureSessionId, l) }
                 .onFailure { AppLogger.w(TAG, "Could not publish the capture levels: ${it.message}") } }
+            // A takeover's gaps, for the details file's callvault.gaps[] (r2 H3): published with the levels, before the call-end code looks for them.
+            if (publishOutputs) gapSpans().takeIf { it.isNotEmpty() }?.let { spans ->
+                runCatching { com.baba.callvault.data.health.CapturedGaps.publish(captureSessionId, spans.map { com.baba.callvault.data.health.CapturedGap(it.startMs, it.lengthMs) }) }
+                    .onFailure { AppLogger.w(TAG, "Could not publish the gaps: ${it.message}") }
+            }
         } finally {
             if (faults.has(DebugFaults.Fault.ENC_SLOW_EOS)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_SLOW_EOS)) }
             // EOS, the drain to it, codec and muxer stop and release: all bounded, all on this thread (BabApps #432, #205).
@@ -230,9 +284,15 @@ class HandoffEncoder(
             mux = null
         }
         encodedSeconds = totalFrames / sampleRate.toFloat()
+        val shape = runCatching { shapeMeter.shape() }.getOrDefault(CaptureShape.UNKNOWN)
+        shapeSnapshot = shape
+        val gaps = gapSpans()
         AppLogger.i(TAG, "HandoffEncoder finished: $totalFrames frames (${encodedSeconds}s) eos=${end?.eosReached} mux=${end?.muxStopOk} wedged=${end?.wedged} dropped=${pump.droppedChunks}")
-        return Result(levels, end, encodedSeconds)
+        return Result(levels, end, encodedSeconds, gaps, shape)
     }
+
+    /** The gaps handed out so far, in ms of the file's timeline. */
+    private fun gapSpans(): List<GapSpanMs> = gapPlan.done.map { GapSpanMs(it.startFrame * 1000L / sampleRate, it.frames * 1000L / sampleRate) }
 
     /** Mono and stereo alike: [EncoderOpener]'s clamp, by-name create and retry at the codec's own rate (#266). Throws if refused. */
     private fun openEncoder(channels: Int): MediaCodec {

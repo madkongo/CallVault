@@ -95,8 +95,11 @@ class RecorderTransactionCodesTest {
         // BabApps #434: the evidence probes around a change of Wireless debugging.
         assertEquals(first + 46, IRecorderService.Stub.TRANSACTION_wdEvidence)
         assertEquals(first + 47, IRecorderService.Stub.TRANSACTION_wdWatchSince)
-        // G04-D2: the sideload hand-over to the installed APK (slot first+48, AIDL-SLOTS.md).
+        // G04-D2: the sideload hand-over to the installed APK (slot first+48, AIDL-SLOTS.md). On this branch the method is a declared slot holder
+        // (the same declaration G04-D2 adds), so that takeOverCapture lands where the coordinator put it.
         assertEquals(first + 48, IRecorderService.Stub.TRANSACTION_handoverToInstalled)
+        // G02-D2 (BabApps #400): the recorder takeover, first+49 with recorder API level 3 (AIDL-SLOTS.md, 2026-12-03: G04-D2 merges first).
+        assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
     }
 
     @Test

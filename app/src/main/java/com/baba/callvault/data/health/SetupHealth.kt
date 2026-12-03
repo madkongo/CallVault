@@ -16,7 +16,13 @@ sealed interface SetupHealth {
     data class Verified(val atMillis: Long) : SetupHealth
 
     /** Calls are recorded and finished, but this phone's recording method cannot be checked automatically yet (BabApps #432). */
-    data class RecordedUnchecked(val atMillis: Long, val phoneLevel: Boolean = false) : SetupHealth
+    data class RecordedUnchecked(
+        val atMillis: Long,
+        val phoneLevel: Boolean = false,
+        /** The takeover gap this call's file holds, in whole seconds (0 none), and whether the audio after it was never checked (G02-D2, r3 H3). */
+        val gapSeconds: Int = 0,
+        val gapUnchecked: Boolean = false,
+    ) : SetupHealth
 
     /** It worked, but the setup has changed since; the next call will confirm it still does. */
     data object StaleAfterChange : SetupHealth
@@ -99,7 +105,10 @@ object SetupHealthDeriver {
             )
         }
         // A finished call that could not be measured is recorded: say so truthfully, until a call that CAN be measured verifies it.
-        if (facts.lastRecordedAt > facts.lastVerifiedAt) return SetupHealth.RecordedUnchecked(facts.lastRecordedAt, phoneLevel = facts.unmeasuredStreak >= PHONE_LEVEL_STREAK)
+        if (facts.lastRecordedAt > facts.lastVerifiedAt) return SetupHealth.RecordedUnchecked(
+            facts.lastRecordedAt, phoneLevel = facts.unmeasuredStreak >= PHONE_LEVEL_STREAK,
+            gapSeconds = facts.lastRecordedGapSeconds, gapUnchecked = facts.lastRecordedGapUnchecked,
+        )
         if (facts.lastVerifiedAt <= 0L) return SetupHealth.Unverified
         if (facts.verifiedFingerprint != currentFingerprint) return SetupHealth.StaleAfterChange
         return SetupHealth.Verified(facts.lastVerifiedAt)

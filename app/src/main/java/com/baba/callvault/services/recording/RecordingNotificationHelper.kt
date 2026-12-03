@@ -530,6 +530,21 @@ class RecordingNotificationHelper(base: Context) {
         }.onFailure { CallEndLog.record(context, SafeLine.of(DecisionLines.TEXT_NOTICE_FAILED, Arg.cls(it))) }
     }
 
+    /**
+     * The notice that a recording has a gap (G02-D2, #400, r3 H3), made once at the end of the call: title [R.string.g02d2_gap_title], text
+     * [R.string.g02d2_gap_text] (or [R.string.g02d2_gap_unchecked_text] when the audio after the gap was never checked). Silent. One slot, so a second one
+     * replaces it. True when it was posted; false without notification permission or when the post failed (the caller says so in the always-on log).
+     * Never throws.
+     */
+    fun showGapNotice(seconds: Int, unchecked: Boolean): Boolean = runCatching {
+        if (!com.baba.callvault.system.permissions.PermissionChecks.hasNotificationPermission(context)) return@runCatching false
+        ensureChannels(context)
+        val message = context.getString(if (unchecked) R.string.g02d2_gap_unchecked_text else R.string.g02d2_gap_text, seconds)
+        val builder = errorBuilder(message).setContentTitle(context.getString(R.string.g02d2_gap_title)).setAutoCancel(true).setOnlyAlertOnce(true).setSilent(true)
+        context.getSystemService(NotificationManager::class.java).notify("takeover-gap", ERROR_NOTIFICATION_ID, builder.build())
+        true
+    }.getOrDefault(false)
+
     private fun errorBuilder(message: String): NotificationCompat.Builder {
         val open = PendingIntent.getActivity(
             context, NotificationDestination.Status.requestCode,

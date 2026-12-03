@@ -1,0 +1,17 @@
+   778   1002  android.uid.bluetooth
+  8014   2000  android.uid.shell
+  8320   2000  android.uid.shell
+Global session refs:
+  session  cnt     pid    uid  name
+       73    1     528   1000  android.uid.system
+       81    1     528   1000  android.uid.system
+       97    1     528   1000  android.uid.system
+      113    1     528   1000  android.uid.system
+      137    1     528   1000  android.uid.system
+      161    1    8320   2000  android.uid.shell
+Hardware status: 0
+Standby Time mSec: 3000
+
+Output thread 0xb4000079fa450a70, name AudioOut_D, tid 501, type 0 (MIXER):
+  I/O handle: 13
+  Standby: yes

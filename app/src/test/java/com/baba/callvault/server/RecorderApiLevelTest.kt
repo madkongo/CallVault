@@ -8,6 +8,7 @@ import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,9 +28,9 @@ class RecorderApiLevelTest {
     }
 
     @Test
-    fun `this recorder answers 2 (G04-D2 adds handoverToInstalled)`() {
-        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 2)
-        assertEquals("the app asks only a recorder that has the method", RecorderServiceImpl.RECORDER_API_LEVEL, HandoverAsk.MIN_LEVEL)
+    fun `this recorder answers 3 (takeOverCapture exists after G04-D2's handoverToInstalled, G02-D2)`() {
+        assertEquals(RecorderServiceImpl.RECORDER_API_LEVEL, 3)
+        assertTrue("a level-3 recorder still has the level-2 method the app asks for", RecorderServiceImpl.RECORDER_API_LEVEL >= HandoverAsk.MIN_LEVEL)
     }
 
     private fun fd(): ParcelFileDescriptor = ParcelFileDescriptor.open(java.io.File.createTempFile("jnl", ".cvj"), ParcelFileDescriptor.MODE_WRITE_ONLY)

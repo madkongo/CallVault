@@ -493,4 +493,14 @@ interface IRecorderService {
      * Slot first+48 (AIDL-SLOTS.md). Appended last: transaction codes are positional.
      */
     String handoverToInstalled(String installedApk, String nonce);
+
+    /**
+     * G02-D2 (BabApps #400, design W5-G02-D2 r3.1): the app's handoff capture ended while the call is still up. Release the delivered
+     * old input, prove it gone from audio policy and AudioFlinger, open a NEW VOICE_CALL capture and stream it as raw PCM-16 into
+     * [pcmOut], with control events (FIRST, GAP, RESTORED, END; fixed 24-byte records, written before the PCM they refer to) into
+     * [ctlOut]. [callToken] is unique per call across app restarts and never 0. Answers one `v1;`-prefixed line (TakeoverReply),
+     * bounded by the app to 4 s: an answer that does not parse, or none, is UNKNOWN to the app, which then calls stopHandoff.
+     * The app calls it only when recorderApiLevel() >= 3 (slot first+49, AIDL-SLOTS.md 2026-12-03: G04-D2's handoverToInstalled is first+48 at level 2). Appended last: transaction codes are positional.
+     */
+    String takeOverCapture(in ParcelFileDescriptor pcmOut, in ParcelFileDescriptor ctlOut, String source, int sampleRate, int channels, long callToken);
 }

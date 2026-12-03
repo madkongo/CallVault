@@ -6,5 +6,6 @@ server/DirectAudioRecorderSession.kt 1 # the muxer is a field of the session; th
 server/HostAudioRecord.kt 1 # the AudioRecord is built inside a factory lambda and returned to AudioRecordHandle.track; its owner releases it (RecordRelease), not this function
 server/VoipCaptureSession.kt 1 # the muxer is a field; the capture thread stops and releases it through EncoderPump.finish (BabApps #432); a record is released through releaseRecord()
 services/recording/handoff/HandoffReceiver.kt 1 # the pipe ends are handed on: the write end by detachFd() to the native drain (or HandoffPipeOwner), the read end to an AutoCloseInputStream owned by the encoder
+services/recording/handoff/HandoffTakeoverPorts.kt 3 # createPipes closes both pipes in its catch and hands the survivors to TakeoverSegment, which closes every end on every path; newRelay's adopted wrapper is detached in a finally and its dup is closed in its catch or by the relay's own finally; this guard cannot see across functions
 system/storage/SafHelper.kt 1 # the descriptor is returned inside the staged-file object; the caller closes it (MergeService does: staged.descriptor.close())
 system/storage/WaitingRecordings.kt 1 # the descriptor of the waiting file is returned to the recording engine, which writes the call into it and closes it at the end of the call

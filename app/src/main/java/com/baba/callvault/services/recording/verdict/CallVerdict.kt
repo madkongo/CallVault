@@ -84,6 +84,9 @@ object CallVerdict {
             track == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
             // Heard, but the exact-zero rules (a side lost, Microphone access, a silent tail) cannot run on a decoded file.
             f.trackLossy -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
+            // A takeover resumed the recording after a gap: seconds of the call are not in the file, so it is never "Verified" (r2 H3). Every
+            // failure rule above still wins; this only says the file is incomplete, not that anything is wrong with the set-up.
+            track.gapWindows(0, track.windows) > 0 -> CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED)
             track.truncated -> CallOutcome.Unverified(UnverifiedReason.TRUNCATED)
             f.connection !is Connection.Yes -> CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
             else -> CallOutcome.Verified
@@ -124,7 +127,8 @@ object CallVerdict {
     private fun lossyVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {
         val fromWindow = windowFrom(f)
         val toWindow = track.windows
-        val spanMs = (toWindow - fromWindow).coerceAtLeast(0) * WINDOW.toLong()
+        // A gap window is not measured: it is taken out of the judged span as audioVerdict does (r2 L3).
+        val spanMs = ((toWindow - fromWindow).coerceAtLeast(0) - track.gapWindows(fromWindow, toWindow)).coerceAtLeast(0) * WINDOW.toLong()
         val judgeable = f.connection is Connection.Yes && !track.truncated
         return if (judgeable && spanMs >= MIN_JUDGED_MS && !heard(track, fromWindow, toWindow)) CallOutcome.Failed(f.noSoundReason) else null
     }
@@ -133,7 +137,8 @@ object CallVerdict {
     private fun audioVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {
         val fromWindow = windowFrom(f)
         val toWindow = track.windows
-        val spanMs = (toWindow - fromWindow).coerceAtLeast(0) * WINDOW.toLong()
+        // Gap windows (G02-D2) are not measured: they are taken out of the judged span as a muted or held span is, never silence, never sound.
+        val spanMs = ((toWindow - fromWindow).coerceAtLeast(0) - track.gapWindows(fromWindow, toWindow)).coerceAtLeast(0) * WINDOW.toLong()
         // Rules 6 to 9 read "no sound" or "a side gone" and mean something only for a call known to have connected, and only over
         // a record that was not cut: a cut part is not measured, never silence.
         val judgeable = f.connection is Connection.Yes && !track.truncated

@@ -49,8 +49,15 @@ class SetupHealthRecordedTest {
     }
 
     @Test
+    fun `a call resumed after a gap counts as recorded, never as verified (r2 H3)`() {
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 7_000L, "Dana", "fp", callAt = 6_900L)
+        assertEquals(7_000L, store.read().lastRecordedAt)
+        assertEquals("a gap is not a verification", 0L, store.read().lastVerifiedAt)
+    }
+
+    @Test
     fun `the other unverified reasons and a call that never connected do not count as recorded`() {
-        for (reason in UnverifiedReason.entries.filter { it !in setOf(UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED) }) {
+        for (reason in UnverifiedReason.entries.filter { it !in setOf(UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED, UnverifiedReason.GAP_RESUMED) }) {
             store.record(CallOutcome.Unverified(reason), 7_000L, "Dana", "fp")
         }
         store.record(CallOutcome.NotConnected, 7_100L, "Dana", "fp")
@@ -95,6 +102,31 @@ class SetupHealthRecordedTest {
         assertEquals(SetupHealth.RecordedUnchecked(7_000L, phoneLevel = true), derive())
         store.record(CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN), 8_000L, "Dana", "fp")
         assertEquals(SetupHealth.RecordedUnchecked(8_000L, phoneLevel = false), derive())
+    }
+
+    @Test
+    fun `r3 H3 - a call with a takeover gap puts the gap on the Home card, in the app, whatever the notification did`() {
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 5_000L, "Dana", "fp", gapSeconds = 5, gapUnchecked = false)
+        assertEquals(SetupHealth.RecordedUnchecked(5_000L, gapSeconds = 5, gapUnchecked = false), derive())
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 6_000L, "Dana", "fp", gapSeconds = 2, gapUnchecked = true)
+        assertEquals("a call that ended before the check passed says the rest could not be checked", SetupHealth.RecordedUnchecked(6_000L, gapSeconds = 2, gapUnchecked = true), derive())
+    }
+
+    @Test
+    fun `r3 H3 - the gap belongs to its call, the next recorded call without one clears it and a verified call replaces the card`() {
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 5_000L, "Dana", "fp", gapSeconds = 5)
+        store.record(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), 6_000L, "Dana", "fp")
+        assertEquals(SetupHealth.RecordedUnchecked(6_000L), derive())
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 7_000L, "Dana", "fp", gapSeconds = 3)
+        store.record(CallOutcome.Verified, 8_000L, "Dana", "fp")
+        assertEquals(SetupHealth.Verified(8_000L), derive())
+    }
+
+    @Test
+    fun `r3 H3 - a failure still outranks a gap on the card`() {
+        store.record(CallOutcome.Unverified(UnverifiedReason.GAP_RESUMED), 5_000L, "Dana", "fp", gapSeconds = 5)
+        store.record(CallOutcome.Failed(FailureReason.SIDE_LOST), 9_000L, "Dana", "fp", callAt = 8_900L)
+        assertTrue(derive() is SetupHealth.LastCallFailed)
     }
 
     @Test

@@ -223,7 +223,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return
         }
         // Reject if already recording; only the winner of the CAS proceeds.
-        if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
+        if (!RecordingLatch.claim(captureGate, recordingActive, takeoverState)) {
             AppLogger.w(TAG, "startRecording ignored: already recording")
             journal.close()
             return
@@ -333,6 +333,33 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     private val captureGate = Any()
 
+    /**
+     * The takeover (G02-D2, BabApps #400, design W5-G02-D2 r3.1 §3.3): its atomic state, the trace the app reads back, the feed that
+     * streams a new capture to the app, and the takeover itself. The proof is fail-closed until its own unit is wired.
+     */
+    private val takeoverState = TakeoverState()
+    private val takeoverTrace = TakeoverTrace()
+    private val takeoverFeed = TakeoverFeed(takeoverTrace, onEnded = { takeover.onFeedEnded() })
+    private val takeover: CaptureTakeover = CaptureTakeover(
+        state = takeoverState,
+        captureGate = captureGate,
+        deps = AndroidTakeoverDeps(
+            isRecordingNow = { recordingActive.get() },
+            // An app-call capture that is ACTIVE: the latch is set (every VoIP start claims it) and the slot holds or builds a session. A finished
+            // session stays in the slot on purpose (voipFarPartyHeard reads it after the stop) and must never refuse a takeover (G02-D2 r2, H2).
+            hasVoipNow = { recordingActive.get() && voipSlot.holdsOrBuilds },
+            proof = ReleaseProofRunner::run,
+            onRestored = { takeoverFeed.noteRestored() },
+        ),
+        feed = takeoverFeed,
+        trace = takeoverTrace,
+    )
+
+    init {
+        // Every record a handoff delivery opens is a session the release proof must see gone (design §3.3, M7).
+        HandoffSource.onSessionOpened = takeoverState::noteSession
+    }
+
     override fun isRecording(): Boolean {
         interruptIfOverdue()
         return recordingActive.get()
@@ -340,6 +367,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun destroy() {
         AppLogger.i(TAG, "destroy requested — stopping and exiting daemon")
+        // A takeover's record goes first (M4): exitProcess would otherwise leave its op started, which only the heal ends.
+        runCatching { takeover.stop() }.onFailure { AppLogger.w(TAG, "destroy: the takeover stop failed: ${it.javaClass.simpleName}") }
         stopRecording()
         // Give the worker a beat to finish the teardown post before we exit the process.
         workerHandler.post { exitProcess(0) }
@@ -361,9 +390,27 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
         return runCatching {
             synchronized(captureGate) {
-                HandoffSource.deliverToApp(
+                // A late re-arm (or a new call's delivery) must never open a second VOICE_CALL capture beside a running takeover's (Q39, design §3.3 M5).
+                if (takeoverState.isBusy()) {
+                    AppLogger.w(TAG, "startHandoff refused: a takeover is running")
+                    return@synchronized false
+                }
+                // The first delivery of a call opens a new takeover generation; a re-arm only adds (design §3.3, M7, R5-M1).
+                val first = takeover.onFirstDelivery()
+                val faults = DebugFaults.current()
+                if (faults.has(DebugFaults.Fault.HANDOFF_END_FOR_GOOD) && !first) {
+                    // Debug only (#400 device runs): the re-arm after the forced end is refused, so the capture ends for good.
+                    AppLogger.w(TAG, "startHandoff: re-arm refused by the handoff_end_for_good fault")
+                    return@synchronized false
+                }
+                val delivered = HandoffSource.deliverToApp(
                     RecorderBinderProvider.AUTHORITY, source, sampleRate, channels
                 )
+                if (delivered && first && faults.has(DebugFaults.Fault.HANDOFF_END_FOR_GOOD)) {
+                    val after = faults.ms(DebugFaults.Fault.HANDOFF_END_FOR_GOOD).takeIf { it > 0 } ?: 5_000L
+                    workerHandler.postDelayed({ runCatching { HandoffSource.releaseHeld() } }, after)
+                }
+                delivered
             }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
     }
@@ -502,7 +549,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             runCatching { outFd.close() }
             return false
         }
-        if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
+        if (!RecordingLatch.claim(captureGate, recordingActive, takeoverState)) {
             AppLogger.w(TAG, "startVoipRecording ignored: already recording")
             runCatching { outFd.close() }; journal.close()
             return false
@@ -688,6 +735,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
         if (key == HANDOVER_CHILD_DUMP_KEY) return handoverChildFact()
         if (key == HandoverStay.DUMP_KEY) return if (HandoverStay.stayed) "1" else "0"
+        if (key == TakeoverTrace.DUMP_KEY) return takeoverTrace.dump()
         if (key == StartRefusals.ATTEMPT_KEY) return startRefusals.current().toString()
         if (key == StartRefusals.REFUSAL_KEY) return startRefusals.answer()
         if (key == HeldCapturesFact.DUMP_KEY) {
@@ -726,7 +774,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     }
 
     /** Why this recorder must not be ended or have its captures released now, or null ([RecorderBusy]). */
-    fun busyReason(): String? = RecorderBusy.reason(isRecording())
+    fun busyReason(): String? = RecorderBusy.reason(isRecording(), takeoverState.isBusy())
 
     /** False in the Shizuku-hosted recorder: Shizuku starts and replaces that one, never this process. */
     protected open val canRespawn: Boolean get() = true
@@ -789,6 +837,28 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     }
 
     override fun releaseStrayCaptures(): String {
+        // A takeover holds its lock for its whole open-and-install. The stray release waits for it only briefly and then REFUSES, doing
+        // nothing (design §3.3 step 2); the busy flag below already refuses while one is running, this covers the gap before it is set.
+        // An interrupted binder thread must answer, not throw out of onTransact (r2 Kotlin LOW): it refuses like a takeover that holds the lock.
+        val gotLock = try {
+            takeover.lock.tryLock(TakeoverTiming.STRAY_LOCK_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!gotLock) {
+            takeoverTrace.note(TakeoverTrace.Event.STRAY_BUSY_TAKEOVER)
+            AppLogger.i(TAG, "releaseStrayCaptures refused: a takeover holds the lock")
+            return StrayReleaseReport(android.os.Process.myUid(), android.os.Process.myPid(), RecorderBusy.RECORDING_TEXT, emptySet(), emptyList(), 0, null, null).encode()
+        }
+        try {
+            return releaseStrayCapturesLocked()
+        } finally {
+            takeover.lock.unlock()
+        }
+    }
+
+    private fun releaseStrayCapturesLocked(): String {
         val reader = SystemAudioReader()
         val report = StrayRelease.run(
             hostUid = android.os.Process.myUid(),
@@ -797,7 +867,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             registry = StrayCaptureRegistry.shared,
             killScrcpyChildren = ScrcpyChildren::killAll,
             readConfigs = reader::activeRecordings,
-            releaseHandoff = HandoffSource::releaseHeldDescribed,
+            releaseHandoff = { takeoverState.onStop(); HandoffSource.releaseHeldDescribed() },
             gate = { block -> synchronized(captureGate) { block() } },
             handoffGeneration = HandoffSource::generation,
         )
@@ -830,9 +900,19 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         warn = { AppLogger.w(TAG, it.render()) },
     )
 
+    override fun takeOverCapture(
+        pcmOut: ParcelFileDescriptor?,
+        ctlOut: ParcelFileDescriptor?,
+        source: String?,
+        sampleRate: Int,
+        channels: Int,
+        callToken: Long,
+    ): String = takeover.takeOver(pcmOut, ctlOut, source, sampleRate, channels, callToken).encode()
+
     override fun stopHandoff() {
         AppLogger.i(TAG, "stopHandoff requested")
-        runCatching { HandoffSource.releaseHeld() }
+        // Never waits (design §3.3): a CAS, the takeover record taken through the slot, then the held record's take-once release.
+        runCatching { takeover.stop() }
             .onFailure { AppLogger.w(TAG, "stopHandoff error: ${it.message}") }
     }
 
@@ -910,8 +990,11 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         private val OUR_LISTENER: String =
             com.baba.callvault.BuildConfig.APPLICATION_ID + "/" + com.baba.callvault.services.recording.VoipRingListenerService::class.java.name
 
-        /** What [recorderApiLevel] answers (G02-E §2c): 1 = startRecording2 / startVoipRecording2 exist; 2 = handoverToInstalled (G04-D2, first+48) exists. */
-        const val RECORDER_API_LEVEL = 2
+        /**
+         * What [recorderApiLevel] answers: 1 = startRecording2 / startVoipRecording2 exist (G02-E §2c); 2 = handoverToInstalled (G04-D2, first+48);
+         * 3 = takeOverCapture exists (G02-D2, BabApps #400, first+49). Assigned together with the AIDL slot (AIDL-SLOTS.md, 2026-12-03).
+         */
+        const val RECORDER_API_LEVEL = 3
 
         private const val TAG = "CV:RecorderServer"
 

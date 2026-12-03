@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G02-D2 (rf/g02-d2, BabApps #400) strings, in a group-owned file: the one end-of-call statement that a recording has a gap (notice and Home card). -->
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_title">Enregistrement avec une interruption</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_text">L\'enregistrement de votre dernier appel présente une interruption de %1$d s. Cette partie de l\'appel n\'est pas dans le fichier.</string>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g02-d2), needs a native-speaker check -->
+    <string name="g02d2_gap_unchecked_text">L\'enregistrement de votre dernier appel présente une interruption de %1$d s. Cette partie de l\'appel n\'est pas dans le fichier, et le reste n\'a pas pu être vérifié.</string>
+</resources>
