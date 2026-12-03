@@ -345,7 +345,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         captureGate = captureGate,
         deps = AndroidTakeoverDeps(
             isRecordingNow = { recordingActive.get() },
-            hasVoipNow = { lastVoipSession != null },
+            // An app-call capture that is ACTIVE: the latch is set (every VoIP start claims it) and the slot holds or builds a session. A finished
+            // session stays in the slot on purpose (voipFarPartyHeard reads it after the stop) and must never refuse a takeover (G02-D2 r2, H2).
+            hasVoipNow = { recordingActive.get() && voipSlot.holdsOrBuilds },
             proof = ReleaseProofRunner::run,
             onRestored = { takeoverFeed.noteRestored() },
         ),
