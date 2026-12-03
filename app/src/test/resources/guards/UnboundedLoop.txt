@@ -6,6 +6,7 @@ server/DiagnosticDumps.kt 1 # drains a reader to end of stream (read returns -1)
 server/DirectAudioRecorderSession.kt 2 # capture loop ends on stopRequested; the writer loop ends when queue.take times out and the reader is finished (the encoder drain moved to EncoderPump, bounded, BabApps #432)
 server/KeptSwitchApproval.kt 1 # a deadline: returns false when clock() - since reaches untilMs (the elapsedRealtime test is behind the clock parameter)
 server/SuccessorHandoff.kt 1 # a deadline: returns null when now() - start reaches timeoutMs (the clock is injected as now)
+server/TakeoverFeed.kt 2 # the read loop ends when the record is released (read returns < 0) or an end is set; the write loop ends when the reader is done and the queue is empty, or on EPIPE; both are daemon threads freed by every end path
 server/VoipCaptureSession.kt 2 # slot pairer drain ends on TAKE or SILENCE (DISCARD only drains the finite queue); each feeder thread ends on stopRequested or an InterruptedException while sleeping (the encoder drain moved to EncoderPump, bounded, BabApps #432)
 services/call/CallSessionManager.kt 1 # AnswerWait.decide returns START once elapsed reaches AnswerWait.MAX_WAIT_MS, which returns; each pass delays AnswerWait.POLL_MS and the coroutine is cancellable
 services/recording/AppPauseWatch.kt 1 # a process-lifetime tick thread (Thread.sleep per tick); ends only when the thread is interrupted, by design
@@ -18,3 +19,4 @@ services/recording/handoff/HandoffCallEnd.kt 1 # ends when stop is requested, th
 services/recording/handoff/HandoffEncoder.kt 1 # the read loop ends when readFull returns < 0 (native closed the pipe at the end of capture); the encoder drain moved to EncoderPump, bounded (BabApps #432)
 services/recording/handoff/HandoffReceiver.kt 1 # each pass drains one native segment and ends on that drain's exit code (clean stop, error or call end), not on a clock
 services/recording/handoff/PcmChannelRelay.kt 1 # ends at end of the segment (read returns < 0); an IOException is caught by the caller
+services/recording/handoff/TakeoverStreamRelay.kt 2 # the relay's read loops end at end of stream (read returns -1: the recorder closes both pipes at its end, and cancel() closes the inputs), on a sink IOException, or on a bad control record
