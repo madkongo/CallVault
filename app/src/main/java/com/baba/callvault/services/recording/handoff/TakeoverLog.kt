@@ -56,7 +56,7 @@ object TakeoverLog {
 
     /** Why the gate failed, or NONE for a pass: [GateFail] plus the word for "no failure", so the line's position is always a code. */
     enum class GateWhy {
-        NONE, SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO, SIDES_TIMEOUT_MUTED, SIDES_TIMEOUT_HELD, SIDES_TIMEOUT_ZERO;
+        NONE, SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO, SIDES_TIMEOUT_ZERO;
 
         companion object {
             fun of(verdict: GateVerdict): GateWhy = (verdict as? GateVerdict.Fail)?.let { entries.firstOrNull { w -> w.name == it.code.name } } ?: NONE

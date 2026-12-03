@@ -253,6 +253,39 @@ class TakeoverSegmentTest {
         assertTrue("$r", r is TakeoverResult.GateFailed && r.fail == GateFail.SIDES_TIMEOUT_ZERO)
     }
 
+    @Test(timeout = 20_000)
+    fun `r4b - muted from the takeover on, past the bound, then sound, keeps recording and is resumed (the first check never ends for mute)`() {
+        val mode = java.util.concurrent.atomic.AtomicReference(CountState.MUTED)
+        val p = Ports(taken(), count = { mode.get() }); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p, gateMs = 400)
+        p.ctl.push(first()); p.pcm.push(ByteArray(48_000 * 2)) // 1 s muted
+        Thread {
+            Thread.sleep(1_300) // three bounds of 400 ms, still muted (stand-in for 40 s)
+            mode.set(CountState.COUNT)
+            p.pcm.push(patternMono(144_000, from = 7))
+            Thread.sleep(700); signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(192_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
+        }.start()
+        val r = seg.run()
+        assertTrue("$r", r is TakeoverResult.Stopped && r.resumed)
+        assertTrue(p.gates.none { it is GateVerdict.Fail })
+    }
+
+    @Test(timeout = 20_000)
+    fun `r4b - muted until the call ends keeps the recording, claims nothing, and leaves the verdict to the end of the call`() {
+        val p = Ports(taken(), count = { CountState.MUTED }); p.audioEndNs = 1_000_000_000L
+        val (seg, signal) = segment(p, gateMs = 400)
+        p.ctl.push(first()); p.pcm.push(ByteArray(48_000 * 2))
+        Thread {
+            Thread.sleep(1_300)
+            signal.set(TakeoverSignal.STOP); p.ctl.push(TakeoverCtl.Event.End(48_000, TakeoverCtl.EndReason.STOP)); p.pcm.eof(); p.ctl.eof()
+        }.start()
+        val r = seg.run()
+        assertTrue("a normal end, nothing proven: $r", r is TakeoverResult.Stopped && !r.resumed)
+        assertTrue("never claimed resumed", p.resumed.isEmpty())
+        assertTrue("the gate never failed", p.gates.none { it is GateVerdict.Fail })
+        assertEquals("the recording holds the muted second", (24_000 + 48_000) * 2, p.sink.snapshot().size)
+    }
+
     private fun stereoSeparated(ms: Int): ByteArray = stereoWave(ms, 8_000, 2_000, identical = false)
     private fun stereoMixed(ms: Int): ByteArray = stereoWave(ms, 5_000, 5_000, identical = true)
     private fun stereoWave(ms: Int, l: Int, r: Int, identical: Boolean): ByteArray {

@@ -96,21 +96,23 @@ class BothSidesGateTest {
     }
 
     @Test(timeout = 30_000)
-    fun `muted and held windows are not counted, so a call on hold does not pass on nothing`() {
+    fun `muted and held windows are not counted, so a call on hold does not pass on nothing - and never fails on the wall clock either (r4b)`() {
         val clock = Clock(); val g = gate(CaptureShape.MIXED, clock = clock)
         g.feed(stereo(5_000, 0, 0), state = CountState.HELD, clock = clock)
         assertEquals("nothing counted: still pending", GateVerdict.Pending, g.verdict())
         assertEquals(0L, g.countedMs())
-        clock.t = TakeoverThresholds.GATE_CAP_MS
-        g.feed(stereo(100, 0, 0), state = CountState.HELD, clock = clock)
-        assertEquals(GateVerdict.Fail(GateFail.SIDES_TIMEOUT_HELD), g.verdict())
+        g.feed(stereo(40_000, 0, 0), state = CountState.HELD, clock = clock) // 45 s of hold in all, past the 20 s cap
+        assertEquals("hold never ends the takeover", GateVerdict.Pending, g.verdict())
+        assertTrue(g.waitingOnMuteOrHold())
+        g.feed(stereo(3_000, 5_000, 5_000), clock = clock)
+        assertEquals("sound after the hold passes, and the wall time spent held does not count against it", GateVerdict.Pass(shapeProven = true), g.verdict())
     }
 
     @Test(timeout = 30_000)
-    fun `a gate that only ever saw mute times out as muted, and one that saw zeros as zero`() {
+    fun `r4b - a mute never fails the first check, and a side at zero while NOT muted still fails at the cap`() {
         val c1 = Clock(); val m = gate(CaptureShape.MIXED, clock = c1)
-        m.feed(stereo(1_000, 0, 0), state = CountState.MUTED, clock = c1); c1.t = TakeoverThresholds.GATE_CAP_MS; m.feed(stereo(100, 0, 0), state = CountState.MUTED, clock = c1)
-        assertEquals(GateVerdict.Fail(GateFail.SIDES_TIMEOUT_MUTED), m.verdict())
+        m.feed(stereo(45_000, 0, 0), state = CountState.MUTED, clock = c1)
+        assertEquals(GateVerdict.Pending, m.verdict())
         val c2 = Clock(); val z = gate(CaptureShape.MIXED, clock = c2)
         z.feed(stereo(1_000, 0, 0), state = CountState.UNREADABLE, clock = c2); c2.t = TakeoverThresholds.GATE_CAP_MS; z.feed(stereo(100, 0, 0), state = CountState.UNREADABLE, clock = c2)
         assertEquals(GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO), z.verdict())

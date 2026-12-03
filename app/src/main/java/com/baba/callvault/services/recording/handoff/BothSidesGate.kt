@@ -18,7 +18,7 @@ sealed class GateVerdict {
 }
 
 /** Why the gate failed (`CONT_ENDED(SIDES_*)`). */
-enum class GateFail { SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO, SIDES_TIMEOUT_MUTED, SIDES_TIMEOUT_HELD, SIDES_TIMEOUT_ZERO }
+enum class GateFail { SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO, SIDES_TIMEOUT_ZERO }
 
 /**
  * The both-sides gate (G02-D2, design §3.5, D-7): "resumed" may be claimed only when part 2 meets part 1's standard. It runs on the stream's
@@ -29,8 +29,8 @@ enum class GateFail { SIDES_ZERO, SHAPE_CHANGED_TO_MIXED, SHAPE_CHANGED_TO_MONO,
  * - **Reference SEPARATED:** part 2 must measure SEPARATED over the counted sound. MIXED or a mono stream is a shape change (a fail);
  *   still UNKNOWN at the cap with both channels non-zero is PASS with the shape unproven (logged, never read as proven).
  * - **Reference MIXED, MONO or none:** the level rule only. A mixed or mono part 2 equals a mixed part 1, and a separated one is better.
- * - **Cap:** the wall time since the gate (re)armed is bounded; a gate that never saw enough counted time fails as SIDES_TIMEOUT with the
- *   dominant reason (muted, held, or nothing but zeros). It is never read as "fine".
+ * - **Cap:** the wall time since the gate armed, NOT counting muted or held time, is bounded; a gate that never saw enough counted time then fails as
+ *   SIDES_TIMEOUT_ZERO. Mute and hold never fail it (r4b): they leave it Pending, and a call that ends so is judged by the end-of-call verdict.
  * - **After PASS:** nothing ends the stream (R5-M4); a channel at exact zero for [TakeoverThresholds.GATE_COUNTED_MS] is reported once per
  *   run through [onStreamZero] and left to the end-of-call verdict, exactly as for part 1. The gate re-arms only at [rearm].
  * - **After a re-arm (r3, D-7: never stricter than part 1):** the call has already been claimed, and ending it loses everything after, so the bar is
@@ -145,13 +145,11 @@ class BothSidesGate(
             for (c in 0 until channels) if (!nonZero[c]) { verdict = GateVerdict.Fail(GateFail.SIDES_ZERO, c); return }
             shapeVerdict()?.let { verdict = it; return }
         }
-        if (nowMs() - armedAtMs >= TakeoverThresholds.GATE_CAP_MS) {
-            verdict = when {
-                countedMs >= TakeoverThresholds.GATE_COUNTED_MS -> GateVerdict.Pass(shapeProven = false) // levels passed above; the shape never became knowable
-                heldMs > 0 && heldMs >= mutedMs -> GateVerdict.Fail(GateFail.SIDES_TIMEOUT_HELD)
-                mutedMs > 0 -> GateVerdict.Fail(GateFail.SIDES_TIMEOUT_MUTED)
-                else -> GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO)
-            }
+        // The cap runs on time that was NOT muted or held (r4b: mute and hold never end a recording, as in part 1; D-7). A muted or held gate stays
+        // Pending and the segment renews its bound; only a side that is dead while live ends here.
+        if (nowMs() - armedAtMs - mutedMs - heldMs >= TakeoverThresholds.GATE_CAP_MS) {
+            verdict = if (countedMs >= TakeoverThresholds.GATE_COUNTED_MS) GateVerdict.Pass(shapeProven = false) // levels passed above; the shape never became knowable
+            else GateVerdict.Fail(GateFail.SIDES_TIMEOUT_ZERO)
         }
     }
 
