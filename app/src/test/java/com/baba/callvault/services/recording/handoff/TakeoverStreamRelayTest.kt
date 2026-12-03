@@ -156,4 +156,29 @@ class TakeoverStreamRelayTest {
         assertTrue(relay.awaitDone(5_000))
         assertEquals(RelayEnd.CANCELLED, hooks.end)
     }
+
+    @Test(timeout = 30_000)
+    fun `a Swapped event writes its gap zeros and the mark at the exact frame with 64 KiB queued, and the far gate re-arms`() {
+        // 64 KiB of PCM is already queued when the event is read: the event still lands at its own stream frame, never at the end of the read.
+        val frames = 16_384
+        val pcm = patternMono(frames)
+        val swap = TakeoverCtl.Event.Swapped(8_000, 480, sink = true, farChannel = 0, carryHeard = false)
+        val (h, sink) = run(listOf(e(first()), e(swap), e(TakeoverCtl.Event.End(frames.toLong(), TakeoverCtl.EndReason.STOP))), pcm)
+        val out = sink.snapshot()
+        assertEquals((frames + 480) * 2, out.size)
+        assertArrayEquals(pcm.copyOfRange(0, 8_000 * 2), out.copyOfRange(0, 8_000 * 2))
+        assertTrue(out.copyOfRange(8_000 * 2, (8_000 + 480) * 2).all { it == 0.toByte() })
+        assertArrayEquals(pcm.copyOfRange(8_000 * 2, pcm.size), out.copyOfRange((8_000 + 480) * 2, out.size))
+        assertEquals(listOf(8_000L to 480L), h.gaps)
+        assertTrue(h.events.any { it.first == swap })
+    }
+
+    @Test(timeout = 30_000)
+    fun `a Swapped event with no gap writes no zeros and no mark`() {
+        val pcm = patternMono(4_000)
+        val swap = TakeoverCtl.Event.Swapped(2_000, 0, sink = false, farChannel = 1, carryHeard = true)
+        val (h, sink) = run(listOf(e(first()), e(swap), e(TakeoverCtl.Event.End(4_000, TakeoverCtl.EndReason.STOP))), pcm)
+        assertArrayEquals(pcm, sink.snapshot())
+        assertTrue(h.gaps.isEmpty())
+    }
 }

@@ -127,6 +127,14 @@ class TakeoverStreamRelay(
                             hooks.onStreamEvent(e, out.streamOutFrames)
                             gate.rearm(); lastVerdict = GateVerdict.Pending
                         }
+                        is TakeoverCtl.Event.Swapped -> {
+                            // A far-source change: the zeros of its gap are written and marked at the exact frame (the relay owns zeros and marks, r4-M3); the gate then
+                            // judges the FAR channel afresh and keeps what the near side proved.
+                            val frames = e.gapFrames * targetRate / first.rate
+                            if (frames > 0L) { hooks.markGapAtStream(out.streamOutFrames, frames); out.writeZeroFrames(frames) }
+                            hooks.onStreamEvent(e, out.streamOutFrames)
+                            gate.rearmFar(e.farChannel, e.carryHeard); lastVerdict = GateVerdict.Pending
+                        }
                         is TakeoverCtl.Event.Restored -> { hooks.onStreamEvent(e, out.streamOutFrames); gate.rearm(); lastVerdict = GateVerdict.Pending }
                         is TakeoverCtl.Event.End -> endEvent = e
                         is TakeoverCtl.Event.First -> return false // a second FIRST is not a thing

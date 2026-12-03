@@ -38,12 +38,20 @@ object TakeoverCtl {
         data class Restored(override val streamFrame: Long) : Event()
 
         data class End(override val streamFrame: Long, val reason: EndReason) : Event()
+
+        /**
+         * The composite's far source changed just before stream frame [streamFrame] (G02-D3, design §4.2). [gapFrames] far frames had no audio and were zeros.
+         * [sink]: the far channel is now the loopback sink (else VOICE_CALL's own far). [farChannel] is the far channel's index in the stream, so the app's
+         * gate judges that channel. [carryHeard]: the far candidate had sound within the last 10 s (§4.4), so the level rule is already met.
+         */
+        data class Swapped(override val streamFrame: Long, val gapFrames: Long, val sink: Boolean, val farChannel: Int, val carryHeard: Boolean) : Event()
     }
 
     private const val T_FIRST = 1
     private const val T_GAP = 2
     private const val T_RESTORED = 3
     private const val T_END = 4
+    private const val T_SWAPPED = 5
 
     fun encode(e: Event): ByteArray {
         val b = ByteBuffer.allocate(RECORD_BYTES)
@@ -51,6 +59,7 @@ object TakeoverCtl {
             is Event.First -> b.putInt(T_FIRST).putLong(0L).putLong(e.boottimeNs).putInt((if (e.measured) 1 else 0) or (e.channels shl 1) or (e.rate shl 4))
             is Event.Gap -> b.putInt(T_GAP).putLong(e.streamFrame).putLong(e.frames).putInt(e.kind.ordinal)
             is Event.Restored -> b.putInt(T_RESTORED).putLong(e.streamFrame).putLong(0L).putInt(0)
+            is Event.Swapped -> b.putInt(T_SWAPPED).putLong(e.streamFrame).putLong(e.gapFrames).putInt((if (e.sink) 1 else 0) or (e.farChannel shl 1) or ((if (e.carryHeard) 1 else 0) shl 2))
             is Event.End -> b.putInt(T_END).putLong(e.streamFrame).putLong(e.reason.ordinal.toLong()).putInt(0)
         }
         return b.array()
@@ -73,6 +82,8 @@ object TakeoverCtl {
             }
             T_RESTORED -> Event.Restored(frame)
             T_END -> if (a in 0L..2L) EndReason.entries.getOrNull(a.toInt())?.let { Event.End(frame, it) } else null
+            T_SWAPPED -> if (a !in 0L..MAX_GAP_FRAMES || extra !in 0..7) null
+                else Event.Swapped(frame, a, (extra and 1) == 1, (extra ushr 1) and 1, ((extra ushr 2) and 1) == 1)
             else -> null
         }
     }

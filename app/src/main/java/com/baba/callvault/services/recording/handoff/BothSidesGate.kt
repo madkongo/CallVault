@@ -95,6 +95,17 @@ class BothSidesGate(
         verdict = GateVerdict.Pending
     }
 
+    /**
+     * The far source of a composite changed (K2, G02-D3 §4.4): only the far channel is judged afresh, by the re-armed wait-to-cap rule. The near side did
+     * not change, so what it proved stays. [carryHeard]: the far candidate had sound within the last 10 s, so the far side's level rule is met at once and the
+     * gate only watches for a fail. Mute and hold neither count nor fail, as after any re-arm.
+     */
+    fun rearmFar(farChannel: Int, carryHeard: Boolean) {
+        val keep = nonZero.copyOf()
+        rearm()
+        for (c in 0 until channels) nonZero[c] = if (c == farChannel) carryHeard else keep[c]
+    }
+
     /** Adds whole frames of interleaved PCM-16 from the stream; [state] is what mute and hold said for these frames. */
     fun accept(pcm: ByteArray, length: Int, state: CountState) {
         val whole = (minOf(length, pcm.size) / frameBytes) * frameBytes
