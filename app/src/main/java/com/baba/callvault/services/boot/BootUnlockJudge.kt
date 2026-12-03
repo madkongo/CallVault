@@ -20,6 +20,7 @@ import com.baba.callvault.services.call.AutoRecordRules
 import com.baba.callvault.services.call.NumberEvidence
 import com.baba.callvault.services.call.RuleDoubt
 import com.baba.callvault.system.storage.MinDurationPolicy
+import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.utils.runCatchingSuspend
 
 /** What the user's own rules say about one call from before the first unlock. */
@@ -70,11 +71,22 @@ internal class BootUnlockJudge(private val context: Context, private val prefere
     private fun isNearMinimum(call: CallLogEntry): Boolean =
         !frozen && minSeconds > 0 && call.durationSeconds < minSeconds + START_LAG_SECONDS
 
-    /** What the log says about the other party's number, in the live path's own terms: read, withheld (the phone said so), or not read. */
-    private fun evidenceOf(call: CallLogEntry): NumberEvidence = when {
-        !call.number.isNullOrBlank() -> NumberEvidence.Known(call.number)
-        call.presentation == CallLog.Calls.PRESENTATION_RESTRICTED -> NumberEvidence.Withheld
-        else -> NumberEvidence.Unknown(NumberEvidence.Why.NOT_PROVEN)
+    /**
+     * What the log says about the other party's number, in the live path's own terms ([NumberEvidence.of]): a presentation the phone did not
+     * allow (restricted, unknown, payphone) is withheld whatever the row holds, an OEM token ("Private", "anonymous", "+") is withheld, a number
+     * is read, and a blank number under an allowed presentation is not read.
+     */
+    private fun evidenceOf(call: CallLogEntry): NumberEvidence {
+        val shown = call.presentation != CallLog.Calls.PRESENTATION_RESTRICTED &&
+            call.presentation != CallLog.Calls.PRESENTATION_UNKNOWN &&
+            call.presentation != CallLog.Calls.PRESENTATION_PAYPHONE
+        val raw = call.number
+        return when {
+            !shown -> NumberEvidence.Withheld
+            raw.isNullOrBlank() -> NumberEvidence.Unknown(NumberEvidence.Why.NOT_PROVEN)
+            PhoneNumberManager.sanitizeOemNumber(raw) == null -> NumberEvidence.Withheld
+            else -> NumberEvidence.Known(raw)
+        }
     }
 
     companion object {

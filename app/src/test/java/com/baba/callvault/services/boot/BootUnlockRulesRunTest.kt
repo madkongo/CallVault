@@ -81,6 +81,32 @@ class BootUnlockRulesRunTest : BootUnlockRunBase() {
         assertTrue(log(), skipped(1))
     }
 
+    @Test fun `an OEM log that stores Private or anonymous as the number is withheld, as the live path reads it`() {
+        prefs.setIgnoreAnonymousIncomingEnabled(true)
+        logOf(
+            LogCall(boot + 10_000, number = "Private"),
+            LogCall(boot + 30_000, number = "anonymous"),
+            LogCall(boot + 50_000, number = " Unknown "),
+            LogCall(boot + 70_000, number = other),
+        )
+        run()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertTrue(log(), skipped(3))
+    }
+
+    @Test fun `a presentation that is not allowed is withheld whatever number the log holds`() {
+        prefs.setIgnoreAnonymousIncomingEnabled(true)
+        logOf(
+            LogCall(boot + 10_000, number = other, presentation = CallLog.Calls.PRESENTATION_RESTRICTED),
+            LogCall(boot + 30_000, number = "", presentation = CallLog.Calls.PRESENTATION_UNKNOWN),
+            LogCall(boot + 50_000, number = "", presentation = CallLog.Calls.PRESENTATION_PAYPHONE),
+            LogCall(boot + 70_000, number = other),
+        )
+        run()
+        assertEquals(toldText(1), posted().single().extras.getString("android.text"))
+        assertTrue(log(), skipped(3))
+    }
+
     @Test fun `a cross-country call is not told when cross-country calls are ignored`() {
         prefs.setIgnoreCrossCountryIncomingEnabled(true)
         logOf(LogCall(boot + 10_000, number = foreign), LogCall(boot + 40_000, number = other))
