@@ -16,7 +16,11 @@ import android.net.Uri
 import android.provider.CallLog
 
 /** The system call log: applies the window selection (two bounds) and the DESC sort the reader asks for. Subclasses replace [answer]. */
-internal open class WindowProvider(private val table: List<Triple<Long, Long, Int>>) : ContentProvider() {
+internal open class WindowProvider(
+    private val table: List<Triple<Long, Long, Int>>,
+    /** Per call start: the number the log holds and its presentation (1 allowed, 2 restricted, 3 unknown); a call with no entry has a blank number. */
+    private val numbers: Map<Long, Pair<String?, Int>> = emptyMap(),
+) : ContentProvider() {
     open fun answer(projection: Array<out String>?, selectionArgs: Array<out String>?): Cursor? {
         val after = selectionArgs!![0].toLong()
         val before = selectionArgs[1].toLong()
@@ -29,6 +33,8 @@ internal open class WindowProvider(private val table: List<Triple<Long, Long, In
                     CallLog.Calls.DURATION -> r.second
                     CallLog.Calls.TYPE -> r.third
                     CallLog.Calls.CACHED_NAME -> ""
+                    CallLog.Calls.NUMBER -> numbers[r.first]?.first ?: ""
+                    CallLog.Calls.NUMBER_PRESENTATION -> numbers[r.first]?.second ?: CallLog.Calls.PRESENTATION_ALLOWED
                     else -> (i + 1).toLong()
                 }
             })

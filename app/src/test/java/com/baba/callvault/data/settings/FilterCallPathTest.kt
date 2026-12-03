@@ -108,11 +108,14 @@ class FilterCallPathTest {
 
     @Test
     fun `no call-decision code reads a filter half on its own`() {
-        val src = File("src/main/java/com/baba/callvault/services/call/CallSessionManager.kt").takeIf { it.isFile }
-            ?: File("app/src/main/java/com/baba/callvault/services/call/CallSessionManager.kt")
-        val text = src.readText()
-        for (half in listOf("getIgnoredContactsIncoming(", "getIgnoredContactsOutgoing(", "getRecordOnlyContactsIncoming(", "getRecordOnlyContactsOutgoing(")) {
-            assertFalse("CallSessionManager reads $half directly; use ContactFilterRead", text.contains(half))
+        // The rules moved out of CallSessionManager into AutoRecordRules (N2-019 r2); both files stay covered, and so does the unlock count.
+        for (name in listOf("CallSessionManager.kt", "AutoRecordRules.kt", "../boot/BootUnlockJudge.kt")) {
+            val src = File("src/main/java/com/baba/callvault/services/call/$name").takeIf { it.isFile }
+                ?: File("app/src/main/java/com/baba/callvault/services/call/$name")
+            val text = src.readText()
+            for (half in listOf("getIgnoredContactsIncoming(", "getIgnoredContactsOutgoing(", "getRecordOnlyContactsIncoming(", "getRecordOnlyContactsOutgoing(")) {
+                assertFalse("$name reads $half directly; use ContactFilterRead", text.contains(half))
+            }
         }
     }
 }

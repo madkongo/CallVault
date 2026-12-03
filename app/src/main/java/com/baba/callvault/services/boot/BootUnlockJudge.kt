@@ -1,0 +1,92 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.boot
+
+import android.content.Context
+import android.provider.CallLog
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.health.CallLogEntry
+import com.baba.callvault.data.recordings.RecordingDirection
+import com.baba.callvault.data.recordings.RecordingMetadata
+import com.baba.callvault.data.settings.DistributionFreeze
+import com.baba.callvault.services.call.AutoRecord
+import com.baba.callvault.services.call.AutoRecordRules
+import com.baba.callvault.services.call.NumberEvidence
+import com.baba.callvault.services.call.RuleDoubt
+import com.baba.callvault.system.storage.MinDurationPolicy
+import com.baba.callvault.utils.runCatchingSuspend
+
+/** What the user's own rules say about one call from before the first unlock. */
+internal sealed interface CallVerdict {
+    /** No rule skips it: CallVault would have recorded it, so it counts as "not recorded". */
+    data object Counted : CallVerdict
+
+    /** A rule of the user's keeps it from being recorded ([rule] is the rule's word): it is left out of the count and marked as seen, as the live path does. */
+    data class SkippedByRule(val rule: String) : CallVerdict
+
+    /** A rule could not be checked for it: nothing is claimed either way. [cause] is the failure behind [RuleDoubt.JUDGE_FAILED]. */
+    data class Unknown(val why: RuleDoubt, val cause: Throwable? = null) : CallVerdict
+}
+
+/**
+ * N2-019 r2 HIGH-1: judges each call of the pre-unlock window by the rules the recorder itself applies, through [AutoRecordRules] (the very
+ * function the live call path asks) and [MinDurationPolicy] (the very function both capture paths use). The process was not running before the
+ * unlock, so nothing marked the calls a rule skipped (the live path's `noteSkippedCallSeen`); this count is the only judge, and a call is never
+ * told as "not recorded" when the user's own rule would have skipped it. A rule that cannot be checked is [CallVerdict.Unknown]: never guessed.
+ */
+internal class BootUnlockJudge(private val context: Context, private val preferences: AppPreferences) {
+    private val rules = AutoRecordRules(context, preferences)
+    private val minSeconds: Int = preferences.getMinDurationSeconds()
+    private val frozen: Boolean = DistributionFreeze.active(preferences)
+
+    /** Never throws (a cancellation excepted). Reads the contacts provider in the mode that ignores saved contacts: off the main thread. */
+    suspend fun judge(call: CallLogEntry): CallVerdict = runCatchingSuspend { judgeChecked(call) }
+        .getOrElse { CallVerdict.Unknown(RuleDoubt.JUDGE_FAILED, it) }
+
+    private suspend fun judgeChecked(call: CallLogEntry): CallVerdict {
+        // The minimum length: the recording of a shorter call is discarded when it is finished (both capture paths, [MinDurationPolicy]).
+        if (MinDurationPolicy.shouldDiscard(call.durationSeconds * MS_PER_SECOND, minSeconds, frozen)) return CallVerdict.SkippedByRule(RULE_MIN_LENGTH)
+        val metadata = RecordingMetadata.enrichMetadata(
+            context,
+            RecordingMetadata(
+                rawPhoneNumber = call.number?.takeIf { it.isNotBlank() },
+                direction = if (call.isIncoming) RecordingDirection.INCOMING else RecordingDirection.OUTGOING,
+            ),
+        )
+        val answer: AutoRecord = rules.evaluate(metadata, evidenceOf(call))
+        if (!answer.record) return CallVerdict.SkippedByRule(answer.ruleSkip ?: RULE_AUTO_RECORD_OFF)
+        // The recording starts a moment after the answer, so a call this close to the limit is decided by the recording's own length.
+        if (isNearMinimum(call)) return CallVerdict.Unknown(RuleDoubt.LENGTH_NEAR_LIMIT)
+        answer.doubts.firstOrNull()?.let { return CallVerdict.Unknown(it) }
+        return CallVerdict.Counted
+    }
+
+    private fun isNearMinimum(call: CallLogEntry): Boolean =
+        !frozen && minSeconds > 0 && call.durationSeconds < minSeconds + START_LAG_SECONDS
+
+    /** What the log says about the other party's number, in the live path's own terms: read, withheld (the phone said so), or not read. */
+    private fun evidenceOf(call: CallLogEntry): NumberEvidence = when {
+        !call.number.isNullOrBlank() -> NumberEvidence.Known(call.number)
+        call.presentation == CallLog.Calls.PRESENTATION_RESTRICTED -> NumberEvidence.Withheld
+        else -> NumberEvidence.Unknown(NumberEvidence.Why.NOT_PROVEN)
+    }
+
+    companion object {
+        /** Word of the minimum-length rule in the always-on count (the other rules keep the words of [AutoRecord]). */
+        const val RULE_MIN_LENGTH = "minimum-length"
+
+        /** A direction whose auto-record switch is off; [ExpectState][com.baba.callvault.data.health.ExpectState] already filters these, so this is a safety net. */
+        const val RULE_AUTO_RECORD_OFF = "auto-record-off"
+
+        /** How long after the answer a recording can start (its spin-up), so its length is shorter than the call log's by up to this. */
+        const val START_LAG_SECONDS = 5L
+
+        private const val MS_PER_SECOND = 1_000L
+    }
+}

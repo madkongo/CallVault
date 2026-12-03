@@ -103,7 +103,7 @@ class BootReceiver : BroadcastReceiver() {
             holdMs: Long,
             finish: () -> Unit,
             onDeadline: () -> Unit = {},
-            work: () -> Unit,
+            work: suspend () -> Unit,
         ) {
             val finished = java.util.concurrent.atomic.AtomicBoolean(false)
             val finishOnce = { finished.compareAndSet(false, true).also { first -> if (first) runCatching { finish() } } }

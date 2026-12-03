@@ -19,6 +19,7 @@ import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.WdLines
@@ -50,7 +51,8 @@ object BootUnlockGap {
     /** Answered calls shorter than this are ignored, as in the Home sweep. */
     const val MIN_ANSWERED_SECONDS = 5L
 
-    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, NOTICE_NOT_SHOWN, HOLD_RELEASED }
+    enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED, NOTICE_NOT_SHOWN, HOLD_RELEASED,
+        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -72,13 +74,13 @@ object BootUnlockGap {
     fun clockUnmoved(lockedBootWallMs: Long, bootWallMs: Long): Boolean =
         lockedBootWallMs > 0L && kotlin.math.abs(lockedBootWallMs - bootWallMs) <= CLOCK_TOLERANCE_MS
 
-    /** Off the main thread (a call-log query and preference reads). Never throws; every outcome is one always-on line. */
-    fun run(context: Context, nowWallMs: Long = System.currentTimeMillis(), nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
-        runCatching { runChecked(context, nowWallMs, nowElapsedMs) }
+    /** Off the main thread (a call-log query, contact lookups and preference reads). Never throws; every outcome is one always-on line. */
+    suspend fun run(context: Context, nowWallMs: Long = System.currentTimeMillis(), nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
+        runCatchingSuspend { runChecked(context, nowWallMs, nowElapsedMs) }
             .onFailure { say(context.applicationContext, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.FAILED))) }
     }
 
-    private fun runChecked(context: Context, nowWallMs: Long, nowElapsedMs: Long) {
+    private suspend fun runChecked(context: Context, nowWallMs: Long, nowElapsedMs: Long) {
         val app = context.applicationContext
         val prefs = AppPreferences(app)
         val bootWall = nowWallMs - nowElapsedMs
@@ -104,20 +106,40 @@ object BootUnlockGap {
             is CallLogReader.WindowRead.Unknown -> return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(unknownReason(read.why))))
         }
         val store = SetupHealthStore(app)
-        val calls = missed(rows.entries, store.read().observedCallEnds, bootWall, nowWallMs, expects)
-        // A read cut at its cap that found nothing in what it read cannot say there was nothing.
-        if (calls.isEmpty() && rows.capped) return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
-        if (calls.isEmpty()) return say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
+        val candidates = missed(rows.entries, store.read().observedCallEnds, bootWall, nowWallMs, expects)
+        // The user's own rules, by the same functions the live path asks: a call a rule skips is not "not recorded", a call a rule cannot be
+        // checked for is not claimed either way (N2-019 r2 HIGH-1).
+        val judge = BootUnlockJudge(app, prefs)
+        val judged = candidates.map { it to judge.judge(it) }
+        val calls = judged.filter { it.second is CallVerdict.Counted }.map { it.first }
+        val skipped = judged.filter { it.second is CallVerdict.SkippedByRule }.map { it.first }
+        val unknown = judged.mapNotNull { (call, verdict) -> (verdict as? CallVerdict.Unknown)?.let { call to it } }
+        // Marked at once, as the live path marks a skipped call: Home's sweep knows no per-number rule and would raise them as gaps.
+        if (skipped.isNotEmpty()) {
+            say(app, SafeLine.of(WdLines.BG_RULE_SKIPPED, Arg.count(skipped.size)))
+            skipped.map { it.startedAt + it.durationSeconds * 1_000L }.sortedDescending().take(SetupHealthStore.RING_SIZE)
+                .forEach { runCatching { store.observeCall(it) } }
+        }
+        unknown.groupBy({ it.second.why }, { it.first }).forEach { (why, group) ->
+            say(app, SafeLine.of(WdLines.BG_RULES_UNKNOWN, Arg.count(group.size), Arg.code(why)))
+        }
+        // A read cut at its cap that found nothing to tell in what it read cannot say there was nothing.
+        if (calls.isEmpty() && unknown.isEmpty() && rows.capped) return say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.CALL_LOG_CAPPED)))
+        if (calls.isEmpty()) {
+            // Said only when nothing at all was found: a skipped or unchecked call has its own line above.
+            if (skipped.isEmpty() && unknown.isEmpty()) say(app, SafeLine.of(WdLines.BG_NONE_MISSED))
+            return
+        }
         // Told first, marked second: a notice that could not be shown (no permission) leaves the calls unmarked, so Home's own sweep still raises
-        // them; and a process that dies between the two leaves a duplicate at worst, never a call nobody heard about. At most the ring is marked: a
-        // mark past it would push older real observations out (an unmarked excess may be raised by Home too: a duplicate, never a loss).
+        // them; and a process that dies between the two leaves a duplicate at worst, never a call nobody heard about. The ring keeps the newest
+        // RING_SIZE ends, and these marks are newer than every earlier observation, so more marks than that would write the same ring.
         val shown = runCatching { SilentFailureNotifier.noteCallsMissedBeforeUnlock(app, calls.size, rows.capped) }.getOrDefault(false)
         if (shown) {
             calls.sortedByDescending { it.startedAt }.take(SetupHealthStore.RING_SIZE)
                 .forEach { runCatching { store.observeCall(it.startedAt + it.durationSeconds * 1_000L) } }
         }
         say(app, if (rows.capped) SafeLine.of(WdLines.BG_COUNTED_CAPPED, Arg.count(calls.size)) else SafeLine.of(WdLines.BG_COUNTED, Arg.count(calls.size)))
-        if (!shown) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NOTICE_NOT_SHOWN)))
+        if (!shown) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.POST_FAILED)))
     }
 
     private fun unknownReason(why: CallLogReader.WindowUnknown): Skip = when (why) {

@@ -173,6 +173,13 @@ enum class WdLines(override val text: String) : LogTemplate {
     BG_COUNTED("after the first unlock: {} calls started between the restart and the unlock without a recording"),
     BG_COUNT_UNKNOWN("after the first unlock: calls before it could not be counted ({})"),
     BG_COUNTED_CAPPED("after the first unlock: at least {} calls started between the restart and the unlock without a recording (the read stopped at its row cap)"),
+    BG_COUNT_FAILED("after the first unlock: calls before it could not be counted ({}: {})"),
+    BG_RULE_SKIPPED("after the first unlock: {} calls before it were left out of the count: a recording rule of the user skips them"),
+    BG_RULES_UNKNOWN("after the first unlock: {} calls before it were not claimed: a recording rule could not be checked for them ({})"),
+    BG_MARKS_FAILED("after the first unlock: {} of {} calls could not be marked as seen ({})"),
+    BG_HOLD_RELEASED("after the first unlock: the boot broadcast was released after its hold limit while the count was still running"),
+    BG_RETRY_QUEUED("after the first unlock: the count will be tried once more at the next start of the app ({})"),
+    BG_RETRY_FINAL("after the first unlock: the count was tried a second time and still could not be finished ({})"),
     ;
     override val area get() = "WD"
 }

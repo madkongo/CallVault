@@ -84,7 +84,8 @@ object CallLogReader {
     }
 
     /**
-     * The incoming and outgoing calls that started strictly between [afterMs] and [beforeMs], newest first, for a caller that must tell "no
+     * The incoming and outgoing calls (the number and its presentation too, for the user's per-number rules; held in memory for that one judgement)
+     * that started strictly between [afterMs] and [beforeMs], newest first, for a caller that must tell "no
      * calls" from "could not read" (the missed-before-unlock count). Bounded twice: the query is cancelled at [timeoutMs] (a provider that
      * never answers is TIMED_OUT, and its query is cancelled, not left running), and the read stops after [maxRows] rows, saying so in
      * [WindowRead.Rows.capped]. Never throws. A timeout, a throw, a null cursor and a missing permission are all UNKNOWN.
@@ -102,8 +103,12 @@ object CallLogReader {
         return try {
             val read = context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
-                arrayOf(CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME, CallLog.Calls._ID),
-                "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.DATE} < ?",
+                arrayOf(
+                    CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.TYPE, CallLog.Calls.CACHED_NAME, CallLog.Calls._ID,
+                    CallLog.Calls.NUMBER, CallLog.Calls.NUMBER_PRESENTATION,
+                ),
+                // Only answered-call types are asked for, so a storm of missed, rejected or blocked rows cannot use up the row cap.
+                "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.DATE} < ? AND ${CallLog.Calls.TYPE} IN (${CallLog.Calls.INCOMING_TYPE}, ${CallLog.Calls.OUTGOING_TYPE})",
                 arrayOf(afterMs.toString(), beforeMs.toString()),
                 "${CallLog.Calls.DATE} DESC",
                 signal,
@@ -131,6 +136,8 @@ object CallLogReader {
                         isIncoming = type == CallLog.Calls.INCOMING_TYPE,
                         label = cursor.getString(3)?.takeIf { it.isNotBlank() },
                         rowId = cursor.getLong(4),
+                        number = cursor.getString(5)?.takeIf { it.isNotBlank() },
+                        presentation = cursor.getInt(6),
                     )
                 )
             }

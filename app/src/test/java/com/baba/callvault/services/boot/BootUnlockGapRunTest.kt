@@ -73,7 +73,7 @@ class BootUnlockGapRunTest {
         ShadowContentResolver.registerProviderInternal(CallLog.AUTHORITY, (p as ContentProvider).apply { attachInfo(app, null) })
     }
 
-    private fun run() = BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed)
+    private fun run() = kotlinx.coroutines.runBlocking { BootUnlockGap.run(app, nowWallMs = now, nowElapsedMs = elapsed) }
     private fun log() = UsbDebuggingEvents.readForReport(app).orEmpty()
     private fun posted() = shadowOf(manager).allNotifications
     private fun observed() = SetupHealthStore(app).read().observedCallEnds
