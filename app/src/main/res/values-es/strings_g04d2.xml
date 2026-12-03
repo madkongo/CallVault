@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Conéctate al Wi-Fi para reiniciar la grabación</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault se actualizó, pero no pudo reiniciar su grabador sin Wi-Fi. Las llamadas no se graban hasta que te conectes al Wi-Fi.</string>
+</resources>

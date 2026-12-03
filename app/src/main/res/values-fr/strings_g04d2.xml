@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Connectez-vous au Wi-Fi pour relancer l\'enregistrement</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault a été mis à jour mais n\'a pas pu relancer son enregistreur sans Wi-Fi. Les appels ne sont pas enregistrés tant que vous n\'êtes pas connecté au Wi-Fi.</string>
+</resources>

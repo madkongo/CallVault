@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- G04-D2 (BabApps #492): the Home notice after an update whose recorder hand-over could not finish without Wi-Fi. -->
+    <string name="home_status_handover_wifi_title">Connect to Wi-Fi to restart recording</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault was updated but couldn\'t restart its recorder without Wi-Fi. Calls aren\'t recorded until you connect to Wi-Fi.</string>
+</resources>

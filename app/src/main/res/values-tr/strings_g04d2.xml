@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">Kaydı yeniden başlatmak için Wi-Fi\'ye bağlanın</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault güncellendi ancak Wi-Fi olmadan kaydediciyi yeniden başlatamadı. Wi-Fi\'ye bağlanana kadar aramalar kaydedilmez.</string>
+</resources>

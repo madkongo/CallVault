@@ -120,6 +120,27 @@ internal object SideloadHandoverWiring {
         )
     }
 
+    /** The hand-over gave up or the stale recorder cannot do it, for the stale recorder pid below (§2.12). Cleared when the handle goes. */
+    @Volatile private var toldPid = -1
+
+    /**
+     * §2.12: the Home notice "updated but couldn't restart its recorder without Wi-Fi". On while a stale handle is kept, the hand-over gave up or the
+     * stale recorder cannot do one, and no recorder is held; a held recorder or a dead handle clears it. Two volatile reads and a ping.
+     */
+    fun needsWifiNotice(): Boolean = needsWifiNotice(handle?.pid, toldPid, RecorderConnection.isConnected)
+
+    internal fun needsWifiNotice(handlePid: Int?, toldPid: Int, recorderHeld: Boolean): Boolean =
+        handlePid != null && handlePid > 0 && handlePid == toldPid && !recorderHeld
+
+    /** Marks the notice for the kept handle's pid: from a runner event only (a gave-up pass, or an answer of UNSUPPORTED). */
+    internal fun noteTold(event: SideloadHandoverRunner.Event, pid: Int?) {
+        val told = event is SideloadHandoverRunner.Event.GaveUp ||
+            (event is SideloadHandoverRunner.Event.Answered && event.answer == SideloadHandoverRunner.Answer.Unsupported)
+        if (told && pid != null && pid > 0) toldPid = pid
+    }
+
+    internal fun resetForTest() { toldPid = -1; handle = null }
+
     /** The keep-alive tick's decision (§2.3 trigger 3): a pass only while a stale handle is kept and no recorder is held. */
     fun tickShouldRun(hasHandle: Boolean, recorderHeld: Boolean): Boolean = hasHandle && !recorderHeld
 
@@ -231,6 +252,7 @@ internal object SideloadHandoverWiring {
         override fun writeMark(stage: SideloadHandoverRunner.Stage) = HandoverStore.writeMark(app, stage, handle?.pid ?: -1, boot)
 
         override fun log(event: SideloadHandoverRunner.Event) {
+            noteTold(event, handle?.pid)
             HandoverLog.record(app, event)
         }
     }

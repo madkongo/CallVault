@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">连接 Wi-Fi 以重新启动录音</string>
+    <string name="home_status_handover_wifi_suggestion">CallVault 已更新,但没有 Wi-Fi 就无法重新启动录音器。连接 Wi-Fi 之前,通话不会被录下。</string>
+</resources>

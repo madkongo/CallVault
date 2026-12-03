@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-12-03 (rf/g04-d2), needs a native-speaker check -->
+    <string name="home_status_handover_wifi_title">اتصل بشبكة Wi-Fi لإعادة تشغيل التسجيل</string>
+    <string name="home_status_handover_wifi_suggestion">تم تحديث CallVault لكنه لم يتمكن من إعادة تشغيل المسجّل بدون Wi-Fi. لن تُسجَّل المكالمات حتى تتصل بشبكة Wi-Fi.</string>
+</resources>
