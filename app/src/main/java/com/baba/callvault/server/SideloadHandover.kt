@@ -36,7 +36,18 @@ internal object SideloadHandover {
     fun launcherDone() { launcherLive = false }
 
     /** A call's bring-up, with the call ANSWERED and the nonce not yet consumed: the hand-over steps aside. Never while RINGING. */
-    fun callAnswered(): Boolean = runner?.withdraw() == true
+    fun callAnswered(): Boolean = runner?.withdraw(SideloadHandoverRunner.Outcome.WITHDRAWN_BY_CALL) == true
+
+    /**
+     * A call's bring-up (W5 G04-D2 §2.6, R2-H1): when a hand-over is in flight, reads the phase (in-process reads, no I/O of its own) and withdraws
+     * it only on ANSWERED, an unreadable phase included. While RINGING or NONE it does nothing: the bring-up joins the launcher's wait instead.
+     * With nothing in flight no phase is read at all. [phase] is a seam. Never throws.
+     */
+    fun onCallBringUp(phase: () -> CallPhase.Phase): Boolean {
+        if (!inFlight()) return false
+        val p = runCatching(phase).getOrDefault(CallPhase.Phase.ANSWERED)
+        return p == CallPhase.Phase.ANSWERED && callAnswered()
+    }
 }
 
 /**

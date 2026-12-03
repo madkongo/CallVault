@@ -27,7 +27,7 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     }
 
     /** How the run ended, for the always-on `HO_*` line. */
-    enum class Outcome { SKIPPED, ARRIVED, UNSUPPORTED, REFUSED, NO_ANSWER, TIMED_OUT, WITHDRAWN_BY_LAUNCHER, CONSUMED_THEN_ARRIVED, CONSUMED_NOT_ARRIVED }
+    enum class Outcome { SKIPPED, ARRIVED, UNSUPPORTED, REFUSED, NO_ANSWER, TIMED_OUT, WITHDRAWN_BY_LAUNCHER, WITHDRAWN_BY_CALL, CONSUMED_THEN_ARRIVED, CONSUMED_NOT_ARRIVED }
 
     interface Deps {
         fun snapshot(): Snapshot
@@ -71,6 +71,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
     private val handshake = RespawnHandshake.shared
     @Volatile private var current: RespawnHandshake.Token? = null
     @Volatile private var withdrawn = false
+    /** Who withdrew (the launcher or a call's bring-up), for the closed outcome word. */
+    @Volatile private var withdrawnBy = Outcome.WITHDRAWN_BY_LAUNCHER
     @Volatile private var inFlightFlag = false
     @Volatile private var unsupportedPid = -1
     private var lastSkip: Decision? = null
@@ -83,7 +85,8 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
      * before its kill; a call's bring-up calls it when the call is ANSWERED. A system act: never counted as a failure. True when a pending
      * nonce was cancelled.
      */
-    fun withdraw(): Boolean {
+    fun withdraw(by: Outcome = Outcome.WITHDRAWN_BY_LAUNCHER): Boolean {
+        withdrawnBy = by
         withdrawn = true
         return handshake.cancel(RespawnHandshake.Kind.HANDOVER)
     }
@@ -130,7 +133,7 @@ internal class SideloadHandoverRunner(private val deps: Deps) {
         deps.writeMark(Stage.STARTED)
         val arrived = deps.waitUntil(ARRIVE_WAIT_MS, { withdrawn }) { deps.successorArrived() }
         if (arrived) return finish(Outcome.ARRIVED)
-        if (withdrawn) return finish(Outcome.WITHDRAWN_BY_LAUNCHER)
+        if (withdrawn) return finish(withdrawnBy)
         // Not arrived: withdraw OUR ask only. If it was already consumed, the provider is mid-swap: wait for it (bounded), never kill.
         if (handshake.cancel(token)) return counted(tries, Outcome.TIMED_OUT)
         val swapped = deps.waitUntil(SWAP_WAIT_MS, { false }) { deps.successorArrived() }
