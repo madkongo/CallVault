@@ -99,6 +99,7 @@ enum class SwitchLines(override val text: String) : LogTemplate {
     SW_BU_PS_BEFORE("before clearing leftovers, {}"),
     SW_BU_BY("recorder bring-up by {}: {}"),
     SW_BU_CLEAR_NO_ANSWER("clearing other recorder processes did not answer ({}); unknown whether any were cleared"),
+    SW_BU_JOINED_REFRESH_STOPPED("recorder bring-up: {} joined a run the pairing refresh ended; starting a fresh run for it"),
     SW_BU_JOINED_STOPPED("recorder bring-up: {} joined a run a call's STOP ended; starting a fresh run for it"),
     SW_BU_JOINED("recorder bring-up: {} joined the one already running"),
     SW_BU_STOPPED_WAITING("recorder bring-up: {} stopped waiting for the run it joined (the call's start ended)"),

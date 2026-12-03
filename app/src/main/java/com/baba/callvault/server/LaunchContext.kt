@@ -36,6 +36,11 @@ class LaunchContext(val caller: BringUpCaller, val isCall: Boolean = false) {
     @Volatile
     var stoppedByCall: Boolean = false
         internal set
+
+    /** BabApps #496 (E2 r2 M1): the pairing refresh's own stop ended this run's wait for the heavy lock; a call that joined it must run for itself. */
+    @Volatile
+    var stoppedByRefresh: Boolean = false
+        internal set
 }
 
 /** One finished standalone run: whether a binder is available, and the run's own [LaunchContext]. */
