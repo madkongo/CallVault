@@ -1430,29 +1430,29 @@ class RecordingForegroundService : Service() {
     }
 
     /**
-     * G02-D3 r5 H4 (coordinator decision 2026-12-04): until K3 exists, a call where 2.5.1's Samsung WIFI_CALL route applies AND VOICE_CALL gives no side at all (both channels at exact zero
-     * for 1.5 s) runs EXACTLY 2.5.1's route, [runSwitch], switch ON or OFF; the new route then stands down. Everything else is the new route's. Runs on `cv-route`. True when the shipped route was started.
+     * G02-D3 r5 H4 (coordinator decision 2026-12-04): until K3 exists, a call where 2.5.1's Samsung WIFI_CALL route applies AND the new route cannot act (no learned channel, no runs, an old or refusing recorder, or VOICE_CALL gives no side at all) runs EXACTLY 2.5.1's route, [runSwitch], switch ON or OFF; the new route then stands down. Everything else is the new route's. Runs on `cv-route`. True when the shipped route was started.
      */
     internal fun shippedRouteStep(
         active: RecordingServiceState.Active,
         readRuns: () -> LongArray = { LiveZeroRunSource.readSix(0) },
-        launch: (WifiCallRoute.Reason) -> Unit = ::startShippedSwitch,
+        launch: (WifiCallRoute.Reason, com.baba.callvault.services.recording.callswitch.RouteReason) -> Unit = ::startShippedSwitch,
+        lastRead: () -> com.baba.callvault.services.recording.callswitch.RouteInputs? = { routePorts?.lastRead() },
     ): Boolean {
         if (stopRequested || isShuttingDown || switchedToMix) return false
         val sinceStart = android.os.SystemClock.elapsedRealtime() - captureStartedAt
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
         val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
-        if (!com.baba.callvault.services.recording.callswitch.ShippedRouteGate.noSideProven(runCatching(readRuns).getOrDefault(LongArray(0)))) return false
-        launch(decision.reason)
+        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(lastRead(), runCatching(readRuns).getOrDefault(LongArray(0))) ?: return false
+        launch(decision.reason, why)
         return true
     }
 
-    internal fun routeDecisionForTest() { routeDecision("test", engineCanSwitch = true, msSinceCaptureStart = 0) }
+    internal fun routeDecisionForTest() = routeDecision("test", engineCanSwitch = true, msSinceCaptureStart = 0)
     internal fun setCaptureStartedAtForTest(elapsedMs: Long) { captureStartedAt = elapsedMs }
 
     /** Starts 2.5.1's mid-call switch once, stands the new route down and logs the path (the always-on line says SHIPPED_ROW). */
-    private fun startShippedSwitch(reason: WifiCallRoute.Reason) {
+    private fun startShippedSwitch(reason: WifiCallRoute.Reason, why: com.baba.callvault.services.recording.callswitch.RouteReason) {
         synchronized(switchLock) {
             if (switchInProgress || switchedToMix) return
             switchedToMix = true
@@ -1461,7 +1461,7 @@ class RecordingForegroundService : Service() {
         CallEndLog.decision(
             applicationContext,
             com.baba.callvault.services.recording.callswitch.CallSwitchLog.micPath(
-                com.baba.callvault.services.recording.callswitch.CallSwitchLog.MicPath.SHIPPED_ROW, com.baba.callvault.services.recording.callswitch.RouteReason.SHIPPED_MID_CALL,
+                com.baba.callvault.services.recording.callswitch.CallSwitchLog.MicPath.SHIPPED_ROW, why,
             ),
         )
         routeLoop?.stop(); routeEnd?.invoke()

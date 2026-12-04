@@ -16,4 +16,18 @@ object ShippedRouteGate {
     /** [six] is `[all, any, near, farSelected, farVoiceCall, farSink]`: indexes 2 and 4 are VOICE_CALL's two channels, whichever of them is the user's. */
     fun noSideProven(six: LongArray): Boolean =
         six.size >= 6 && six[2] >= SwitchThresholds.SHIPPED_MIC_NO_SIDE_MS && six[4] >= SwitchThresholds.SHIPPED_MIC_NO_SIDE_MS
+
+    /**
+     * Coordinator decision 2026-12-04 (no regression, generalised): the new route never leaves a call worse off than 2.5.1. When the new route stands down or cannot act for this call, and
+     * 2.5.1's gate applies (the caller checked that), the shipped route runs. Returns why the new route cannot act, null when it can (then it is the new route's call). [inputs] is the
+     * route's last read, null when it never read; with nothing known and no proof of "no side" nothing is guessed (null).
+     */
+    fun standDownReason(inputs: RouteInputs?, six: LongArray): RouteReason? = when {
+        noSideProven(six) -> RouteReason.SHIPPED_NO_SIDE
+        inputs == null -> null
+        inputs.near == NearKnowledge.UNKNOWN -> RouteReason.SHIPPED_NO_MAP
+        inputs.near == NearKnowledge.RUNS_UNSUPPORTED -> RouteReason.SHIPPED_RUNS_UNSUPPORTED
+        inputs.mix == MixAnswer.RECORDER_OLD || inputs.mix == MixAnswer.UNAVAILABLE || inputs.mix == MixAnswer.UNKNOWN -> RouteReason.SHIPPED_NEW_ROUTE_REFUSED
+        else -> null
+    }
 }

@@ -83,7 +83,10 @@ internal class CarrierRoutePorts(
     private var lastNearLogged: NearKnowledge? = null
     private var nearTestTold = false
     private var firstReadAtMs: Long? = null
-    private var lastInputs: RouteInputs? = null
+    @Volatile private var lastInputs: RouteInputs? = null
+
+    /** The route's last read (null before the first): what the shipped-route hand-over looks at. */
+    fun lastRead(): RouteInputs? = lastInputs
     private var lastNearRunMs = LiveCaptureZeroRun.NONE
     private var lastSwitchGapMs = 0L
     private var lastSwitchWasK1 = false
