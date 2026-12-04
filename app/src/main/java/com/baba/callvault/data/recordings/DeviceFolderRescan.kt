@@ -123,6 +123,9 @@ object DeviceFolderRescan {
 
     /** Runs the rescan. Off the main thread; never throws. */
     suspend fun run(context: Context): Result = withContext(Dispatchers.IO) {
+        // A pending delete is also finished here, not only at app start, so a whole-recording record does not wait out its 24 h
+        // (the drain is a unique worker; this queues it only when a record exists).
+        if (RecordingDeleter.pendingNames(context).isNotEmpty()) RecordingDeleter.scheduleDrain(context)
         runCatching {
             val prefs = AppPreferences(context)
             val folder = prefs.getRecordingFolderUri()
@@ -214,7 +217,7 @@ object DeviceFolderRescan {
         val pending = RecordingDeleter.pendingScopes(context)
         uris.forEach { uri ->
             val entry = byUri[uri]
-            if (entry != null && pending[entry.displayName]?.let { RecordingDeleter.covers(it, uri, entry.localSizeBytes) } == true) {
+            if (entry != null && pending[entry.displayName]?.let { RecordingDeleter.covers(it, uri, entry) } == true) {
                 RecordingCatalog.removeCopyByUri(context, uri.toUri(), CascadeReason.USER_DELETE)?.let { RecordingSidecars.deleteOrphanedFor(context, listOf(it)) }
                 return@forEach
             }

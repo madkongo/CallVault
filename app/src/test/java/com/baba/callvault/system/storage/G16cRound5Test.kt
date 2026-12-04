@@ -153,7 +153,7 @@ class G16cRound5Test {
     }
 
     @Test
-    fun `H1 and item 2 - a proof that fails keeps the phone copy, posts the notice, backs off, and the notice clears on a run with no failure`() = runBlocking<Unit> {
+    fun `H1 and item 2 - a proof that fails keeps the phone copy, posts the notice, backs off, and the notice stays while the call waits for its retry`() = runBlocking<Unit> {
         preUpdateRow()
         copier.verify = Verify.DIFFERENT
         prefs.setRetentionLocalDays(1)
@@ -161,9 +161,43 @@ class G16cRound5Test {
         assertTrue(call in DriveSweepHarness.files)
         assertEquals(1, notices())
         assertTrue(RecordingDatabase.get(context).driveCheckBackoffDao().find(call, EvidenceOnDemand.KIND) != null)
-        retention() // in back-off: no proof this run, no failure: the notice clears
+        retention() // in back-off: no new proof this run, and the call is still unconfirmed: the notice stays (lows row 112, no flicker)
         assertEquals(1, copier.verifies)
+        assertEquals(1, notices())
+    }
+
+    @Test
+    fun `row 112 - the notice clears once the back-off retry is verified`() = runBlocking<Unit> {
+        preUpdateRow()
+        copier.verify = Verify.DIFFERENT
+        prefs.setRetentionLocalDays(1)
+        retention()
+        assertEquals(1, notices())
+        val dao = RecordingDatabase.get(context).driveCheckBackoffDao()
+        dao.upsert(dao.find(call, EvidenceOnDemand.KIND)!!.copy(nextAt = 0L)) // the back-off has run out
+        copier.verify = Verify.VERIFIED
+
+        retention()
+
+        assertEquals(2, copier.verifies)
+        assertFalse("proven, so the phone copy is deleted", call in DriveSweepHarness.files)
         assertEquals(0, notices())
+    }
+
+    @Test
+    fun `row 112 - with no unmetered network a call waiting in back-off keeps the notice`() = runBlocking<Unit> {
+        preUpdateRow()
+        copier.verify = Verify.DIFFERENT
+        prefs.setRetentionLocalDays(1)
+        retention()
+        assertEquals(1, notices())
+        CopyProof.networkForTest = { DrivePresencePass.Network(true, unmetered = false) }
+
+        retention()
+
+        assertEquals("no new proof", 1, copier.verifies)
+        assertTrue(call in DriveSweepHarness.files)
+        assertEquals("the notice does not clear and come back", 1, notices())
     }
 
     @Test

@@ -70,11 +70,18 @@ object UserDataReconciler {
         probe: FolderProbe = SafFolderProbe(context),
     ): Report {
         enqueue(context, names)
+        val before = progressMark(context)
         return drain(context, io, maxReads, probe).also {
-            // What one pass could not read is carried on by the backfill worker now, not at the next process start.
-            if (it.deferred > 0) UserSidecarBackfill.scheduleNow(context)
+            // What one pass could not read is carried on by the backfill worker now, not at the next process start. A pass that
+            // changed nothing (folder offline, provider loading) must not queue an immediate worker on every rescan: the backfill's
+            // own 6 h retry carries it (BabApps lows row 25).
+            if (shouldScheduleNow(it.deferred, before, progressMark(context))) UserSidecarBackfill.scheduleNow(context)
         }
     }
+
+    /** An immediate worker only when something was left unread AND this pass changed the queue (equal marks = no progress). */
+    internal fun shouldScheduleNow(deferred: Int, before: Triple<Int, Int, Int>, after: Triple<Int, Int, Int>): Boolean =
+        deferred > 0 && before != after
 
     /** True when names still wait to be checked. */
     suspend fun hasPending(context: Context): Boolean =

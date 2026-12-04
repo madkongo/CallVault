@@ -175,6 +175,24 @@ class UserSidecarBackfillTest {
 
         assertTrue("stopped by the guard", report.stalled)
         assertFalse("no zero-delay continuation for a run that did not progress", report.moreWaiting)
-        assertTrue("within the cap: $passes", passes <= UserSidecarBackfill.MAX_PASSES)
+        assertTrue("within the cap: $passes", passes <= UserSidecarBackfill.passCap(dirtyAtStart = 4, batch = UserSidecarBackfill.BATCH))
+    }
+
+    // ---- lows row 23: a long, honest backlog must not be cut off by the stall guard
+    @Test
+    fun `the pass cap grows with the backlog so 5000 dirty rows are not cut at 100 passes`() {
+        assertEquals(UserSidecarBackfill.MAX_PASSES, UserSidecarBackfill.passCap(0, UserSidecarBackfill.BATCH))
+        assertTrue("5000 rows need 100 write passes of 50, so the cap must exceed them", UserSidecarBackfill.passCap(5_000, UserSidecarBackfill.BATCH) >= 100 + 100)
+        assertEquals(UserSidecarBackfill.MAX_PASSES + 1, UserSidecarBackfill.passCap(1, UserSidecarBackfill.BATCH))
+        assertEquals("a zero batch does not divide by zero", UserSidecarBackfill.MAX_PASSES + 7, UserSidecarBackfill.passCap(7, 0))
+    }
+
+    // ---- lows row 25: a rescan that changed nothing does not queue an immediate worker
+    @Test
+    fun `a rescan queues the immediate worker only when something was deferred and the queue moved`() {
+        val same = Triple(3, 1, 2)
+        assertFalse("nothing deferred", UserDataReconciler.shouldScheduleNow(0, same, Triple(2, 1, 3)))
+        assertFalse("deferred but no progress", UserDataReconciler.shouldScheduleNow(5, same, same))
+        assertTrue("deferred and progressed", UserDataReconciler.shouldScheduleNow(5, same, Triple(2, 1, 2)))
     }
 }

@@ -193,6 +193,14 @@ class SeedCostTest {
     }
 
     @Test
+    fun `the seed worker needs no connection for a device-only target even when a Drive folder is set`() {
+        AppPreferences(context).setStorageTarget(StorageTarget.LOCAL)
+        AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())
+
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, CatalogSeedWorker.constraintsFor(context).requiredNetworkType)
+    }
+
+    @Test
     fun `a give-up older than 24 h lets a list load restart the seed`() = runBlocking {
         var enqueued = 0
         CatalogSeed.markGaveUp(db, folderKey = "k", now = 1 * hour)

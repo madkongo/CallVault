@@ -51,6 +51,9 @@ object UserSidecarBackfill {
     const val BUDGET_MS = 8L * 60 * 1000
     private const val RETRY_HOURS = 6L
 
+    /** The pass cap for a run that starts with [dirtyAtStart] dirty rows: one write pass per batch is progress, not a stall. */
+    internal fun passCap(dirtyAtStart: Int, batch: Int): Int = batch.coerceAtLeast(1).let { b -> MAX_PASSES + (dirtyAtStart + b - 1) / b }
+
     /** Never 0: a zero-delay continuation recurses inline under a synchronous executor and spins a run that made no progress. */
     const val MIN_CONTINUATION_MINUTES = 1L
 
@@ -107,7 +110,7 @@ object UserSidecarBackfill {
     ): Report {
         if (!TranscriptDatabase.exists(context)) return Report(0, 0, false)
         val tdb = TranscriptDatabase.get(context)
-        seed(context, now())
+        val passCap = passCap(seed(context, now()), batch)
         val started = now()
         var written = 0
         var failed = 0
@@ -120,8 +123,8 @@ object UserSidecarBackfill {
             // The budget is checked at the TOP of every pass, so no path can loop past it (round 4, M2).
             if (now() - started >= budgetMs) return Report(written, failed, true)
             // A run that keeps finding work without finishing any stops here and waits for the next one: no immediate continuation.
-            if (++passes > MAX_PASSES) {
-                AppLogger.w(TAG, "The user-data run stopped after $MAX_PASSES passes without finishing; the next run carries on")
+            if (++passes > passCap) {
+                AppLogger.w(TAG, "The user-data run stopped after $passCap passes without finishing; the next run carries on")
                 return Report(written, failed, moreWaiting = false, stalled = true)
             }
             val dirty = tdb.userSyncDao().dirtyNames().filterNot { it in failedNames }
@@ -130,7 +133,7 @@ object UserSidecarBackfill {
                 while (UserDataReconciler.hasPending(context)) {
                     currentCoroutineContext().ensureActive()
                     if (now() - started >= budgetMs) return Report(written, failed, true)
-                    if (++passes > MAX_PASSES) return Report(written, failed, moreWaiting = false, stalled = true)
+                    if (++passes > passCap) return Report(written, failed, moreWaiting = false, stalled = true)
                     val before = UserDataReconciler.progressMark(context)
                     drainer(context)
                     if (UserDataReconciler.progressMark(context) == before) break // no progress: do not spin
