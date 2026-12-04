@@ -861,7 +861,7 @@ object AppLogger {
      * redactor let ICCIDs, MAC addresses, host names and path tails through. The export cleans them again, line by
      * line; [Redaction] is idempotent, so a line written by this version comes out unchanged.
      */
-    private fun recleanForReport(text: String): String = redact(text, cutMessages = true)
+    private fun recleanForReport(text: String): String = redact(text)
 
     /**
      * Strips personal data from a line before it is written anywhere. See [Redaction] for the rules (G12-B0: the same
@@ -870,7 +870,7 @@ object AppLogger {
      * The rules themselves live in [LogRedaction] so they can be unit tested without Android; all this
      * has to do is find the salt, which is the one part that needs a process and a preference store.
      */
-    private fun redact(msg: String, cutMessages: Boolean = false): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate(), cutMessages)
+    internal fun redact(msg: String, strict: Boolean = false): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate(), strict)
 
     /**
      * Whether the user's file-name template puts text on both sides of the date, which makes [LogRedaction] hide

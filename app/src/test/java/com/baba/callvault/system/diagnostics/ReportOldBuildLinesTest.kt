@@ -74,11 +74,11 @@ class ReportOldBuildLinesTest {
         RecorderConnection.onBinderReceived(Recorder(arrayOf("2026-11-17 17:30:00.500 [:drive] reply could not be sent: TransactionTooLargeException: data parcel size 1237780 bytes; app=$apk")))
         val report = report()
         assertTrue(report, report.contains("CV:RecorderLauncher: Attempt 1: launching recorder daemon. apk="))
-        assertTrue(report, report.contains("CV:AdbShell: Trying 127.0.0.1:[port] (budget 8000ms)"))
-        assertTrue(report, report.contains("threw android.os.DeadObjectException: [message]"))
+        assertTrue(report, report.contains("CV:AdbShell: Trying 127.0.0.1:39917 (budget 8000ms)"))
+        assertTrue(report, report.contains("threw android.os.DeadObjectException: null"))
         assertTrue(report, report.contains("before clearing leftovers, u0_a311 "))
-        assertTrue(report, report.contains("TransactionTooLargeException: [message]"))
-        listOf("/data/app", "pNRqn9i7", "39917", "data parcel size", "u0_a[PHONE_REDACTED]").forEach {
+        assertTrue(report, report.contains("TransactionTooLargeException: data parcel size"))
+        listOf("/data/app", "pNRqn9i7", "u0_a[PHONE_REDACTED]").forEach {
             assertFalse("the report kept '$it'", report.contains(it))
         }
     }

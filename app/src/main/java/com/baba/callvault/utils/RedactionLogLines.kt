@@ -23,26 +23,28 @@ internal object RedactionLogLines {
     const val MESSAGE_PLACEHOLDER = "[message]"
     const val PORT_PLACEHOLDER = "[port]"
 
-    private const val APP_ROOT = "/data/app/"
+    private val APP_ROOTS = listOf("/data/app/", "/data/app-staging/")
     private val PATH_STOPS = setOf('\'', '"', '<', '>', '(', ')', '[', ']', '|', ';', ',')
-    private val LOOPBACK_HOSTS = listOf("127.0.0.1:", "localhost:")
+    private val LOOPBACK_HOSTS = listOf("127.0.0.1:", "localhost:", "[::1]:", "[::]:", "0.0.0.0:", "ip6-localhost:")
     private val THROWABLE_SUFFIXES = listOf("Exception", "Error", "Throwable")
     private const val MESSAGE_SEPARATOR = ": "
 
     /** `/data/app/~~<random>/<package>-<random>/base.apk` becomes the path placeholder, up to a space, a quote or a bracket. */
-    fun apkPaths(text: String): String {
-        var at = text.indexOf(APP_ROOT)
+    fun apkPaths(text: String): String = APP_ROOTS.fold(text) { line, root -> cutRoot(line, root) }
+
+    private fun cutRoot(text: String, root: String): String {
+        var at = text.indexOf(root)
         if (at < 0) return text
         val edits = TextEdits(text)
         while (at >= 0) {
             val before = charBefore(text, at)
             if ((before == null || !isAsciiAlnum(before)) && at >= edits.end) {
-                var end = at + APP_ROOT.length
+                var end = at + root.length
                 while (end < text.length && !text[end].isWhitespace() && text[end] !in PATH_STOPS) end++
                 edits.replace(at, end, RedactionPaths.PATH_PLACEHOLDER)
-                at = text.indexOf(APP_ROOT, end)
+                at = text.indexOf(root, end)
             } else {
-                at = text.indexOf(APP_ROOT, at + 1)
+                at = text.indexOf(root, at + 1)
             }
         }
         return edits.result()
@@ -69,27 +71,97 @@ internal object RedactionLogLines {
         return edits.result()
     }
 
+    const val TEXT_PLACEHOLDER = "[text]"
+
     /**
-     * The text after `<Class>Exception: ` (also `Error`, `Throwable`) up to the end of the line becomes [MESSAGE_PLACEHOLDER]:
-     * an exception's message holds paths, names, numbers and addresses that no pattern lists. The class name stays, so the
-     * line still says what failed. A bare word "Error: " is not a class name and stays as it is.
+     * What this line says after a throwable's separator (`Class: `), and whether the NEXT line continues that message (BabApps #518).
+     * Three modes, one rule set for every line of an entry (a continuation line is cleaned as its first line is):
+     * - [strict] (the line was written by an OLDER redactor, or its generation is unknown): the message is cut to the end of the line,
+     *   and quoted spans and `{…}` dumps are cut wherever they stand;
+     * - otherwise (a current line): the message is kept, with its quoted spans and `{…}` intent or bundle dumps cut, the places a
+     *   free-form name or an app's own text appears in a framework message. Errno text, causes and what came after `;` stay;
+     * - [continuation] (the line follows a message that went on): same, and in strict mode the whole line is the message.
      */
-    fun exceptionMessages(text: String): String {
+    fun messageRules(text: String, strict: Boolean, continuation: Boolean): String {
+        if (continuation && !hasThrowableSeparator(text) && !isFrame(text)) {
+            return if (strict && text.isNotBlank()) text.takeWhile { it == ' ' || it == '\t' } + MESSAGE_PLACEHOLDER else cutQuotedAndDumps(text)
+        }
+        val colon = throwableSeparator(text)
+        if (colon < 0) return if (strict) cutQuotedAndDumps(text) else text
+        val head = text.substring(0, colon + MESSAGE_SEPARATOR.length)
+        val tail = text.substring(colon + MESSAGE_SEPARATOR.length)
+        return if (strict) head + MESSAGE_PLACEHOLDER else head + cutQuotedAndDumps(tail)
+    }
+
+    /** Whether the line after [line] still belongs to a message: a throwable separator starts one, a stack frame ends it. */
+    fun continuesMessage(line: String, wasInMessage: Boolean): Boolean = when {
+        isFrame(line) -> false
+        hasThrowableSeparator(line) -> true
+        else -> wasInMessage
+    }
+
+    private fun isFrame(line: String): Boolean {
+        val t = line.trimStart()
+        return t.startsWith("at ") || t.startsWith("... ")
+    }
+
+    private fun hasThrowableSeparator(text: String) = throwableSeparator(text) >= 0
+
+    /** The index of the first `: ` that follows a throwable's class name, or -1. */
+    private fun throwableSeparator(text: String): Int {
         var colon = text.indexOf(MESSAGE_SEPARATOR)
         while (colon >= 0) {
-            if (endsWithThrowableName(text, colon)) {
-                val messageStart = colon + MESSAGE_SEPARATOR.length
-                return if (text.substring(messageStart) == MESSAGE_PLACEHOLDER) text else text.substring(0, messageStart) + MESSAGE_PLACEHOLDER
-            }
+            if (endsWithThrowableName(text, colon)) return colon
             colon = text.indexOf(MESSAGE_SEPARATOR, colon + 1)
         }
-        return text
+        return -1
+    }
+
+    /**
+     * Quoted spans (`'…'` and `"…"`, opened after a non-letter and closed before a non-letter, so an apostrophe in a word is not one) and
+     * `{…}` dumps become [TEXT_PLACEHOLDER]. An unclosed `{` runs to the end of the line.
+     */
+    fun cutQuotedAndDumps(text: String): String {
+        if (text.indexOf('\'') < 0 && text.indexOf('"') < 0 && text.indexOf('{') < 0) return text
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            val end = when {
+                c == '{' -> braceEnd(text, i)
+                (c == '\'' || c == '"') && (i == 0 || !text[i - 1].isLetterOrDigit()) -> quoteEnd(text, i, c)
+                else -> -1
+            }
+            if (end > i) { out.append(TEXT_PLACEHOLDER); i = end } else { out.append(c); i++ }
+        }
+        return out.toString()
+    }
+
+    /** One past the `}` that closes the `{` at [from], counting nesting; the end of the line when it never closes. */
+    private fun braceEnd(text: String, from: Int): Int {
+        var depth = 0
+        for (k in from until text.length) {
+            if (text[k] == '{') depth++ else if (text[k] == '}' && --depth == 0) return k + 1
+        }
+        return text.length
+    }
+
+    /** One past the closing [quote] of the span opened at [from]: the next [quote] not followed by a letter or digit; -1 when none. */
+    private fun quoteEnd(text: String, from: Int, quote: Char): Int {
+        var k = text.indexOf(quote, from + 1)
+        while (k >= 0) {
+            if (k + 1 >= text.length || !text[k + 1].isLetterOrDigit()) return k + 1
+            k = text.indexOf(quote, k + 1)
+        }
+        return -1
     }
 
     private fun endsWithThrowableName(text: String, colon: Int): Boolean {
         var start = colon
         while (start > 0 && (isAsciiAlnum(text[start - 1]) || text[start - 1] == '.' || text[start - 1] == '_' || text[start - 1] == '$')) start--
         val name = text.substring(start, colon)
+        // A class name, not a log key such as `lastError`: dotted, or starting with a capital.
+        if (name.isEmpty() || !(name.contains('.') || name[0].isUpperCase())) return false
         val suffix = THROWABLE_SUFFIXES.firstOrNull { name.endsWith(it) } ?: return false
         return name.length > suffix.length // "Error: " alone is a word, "IOException: " is a class
     }

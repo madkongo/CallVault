@@ -23,7 +23,7 @@ class OldBuildLogLinesTest {
 
     private val apk = "/data/app/~~pNRqn9i7pWIPIZ4JZAKeAQ==/com.baba.callvault-6s89TJXKSAk32C_aPNThNw==/base.apk"
 
-    private fun export(line: String, cut: Boolean = true) = Redaction.clean(line, Redaction.Target.EXPORT, "salt", cutExceptionMessages = cut)
+    private fun export(line: String, strict: Boolean = true) = Redaction.clean(line, Redaction.Target.EXPORT, "salt", strict = strict)
 
     @Test
     fun anInstalledApkPathIsCut() {
@@ -37,7 +37,7 @@ class OldBuildLogLinesTest {
     @Test
     fun anApkPathInsideAShellCommandIsCutButTheCommandStaysReadable() {
         val line = "event: x: sh -c 'CLASSPATH=$apk exec app_process / com.baba.callvault.server.RecorderServer $apk' >/dev/null 2>&1 & sleep 3"
-        val out = export(line)
+        val out = export(line, strict = false)
         assertFalse(out, out.contains("/data/app"))
         assertTrue(out, out.contains("com.baba.callvault.server.RecorderServer"))
         assertTrue(out, out.contains("sleep 3"))
@@ -66,8 +66,8 @@ class OldBuildLogLinesTest {
     }
 
     @Test
-    fun theCrashJournalKeepsItsMessagesWhenNotAsked() {
-        val out = export("Caused by: java.lang.IllegalStateException: recorder not bound", cut = false)
+    fun aCurrentLineKeepsItsMessage() {
+        val out = export("Caused by: java.lang.IllegalStateException: recorder not bound", strict = false)
         assertTrue(out, out.contains("recorder not bound"))
     }
 
