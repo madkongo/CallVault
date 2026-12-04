@@ -18,15 +18,15 @@ class WdChangeArrivalTest {
         val a = WdChangeArrival()
         a.note(1_000)
         a.note(1_800)
-        assertEquals(1_000L, a.take(2_000))
+        assertEquals(1_000L, a.take(nowElapsedMs = 2_000))
     }
 
     @Test
     fun `a taken arrival is consumed and a direct call falls back to now`() {
         val a = WdChangeArrival()
         a.note(1_000)
-        a.take(2_000)
-        assertEquals(9_000L, a.take(9_000))
+        a.take(nowElapsedMs = 2_000)
+        assertEquals(9_000L, a.take(nowElapsedMs = 9_000))
     }
 
     @Test
