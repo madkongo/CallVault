@@ -7,7 +7,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.integrations.scrcpy.AudioSettingResolver
@@ -641,6 +640,7 @@ class AudioRecordingEngine {
 
     /** What the app expects the daemon to capture with, set when it dispatches the recording. Only for the always-on log. */
     private var daemonExpectsDirect: Boolean = false
+    @Volatile private var daemonTookScrcpy = false // the recorder's own path line said scrcpy at release (PIN-2): the verdict says so
 
     /** The capture path this session took, for the always-on call-end log ([CallEndLog.capturePathName]). */
     fun capturePathName(): String =
@@ -653,7 +653,7 @@ class AudioRecordingEngine {
     fun capturePath(): CapturePath = when {
         isAppCallMix -> CapturePath.VOIP
         handoffMode -> if (isFinishingLate) CapturePath.HANDOFF_LATE else CapturePath.HANDOFF
-        daemonMode && daemonExpectsDirect -> CapturePath.DIRECT
+        daemonMode && daemonExpectsDirect && !daemonTookScrcpy -> CapturePath.DIRECT
         daemonMode -> CapturePath.SCRCPY_DAEMON
         else -> CapturePath.SCRCPY_LOCAL
     }
@@ -1740,7 +1740,7 @@ class AudioRecordingEngine {
                 // logging was already on when the call happened (issue #28b). An older daemon has no
                 // such method, hence the guard; empty is the normal, healthy answer.
                 val diagnostics = runCatching { com.baba.callvault.server.RecorderDiagnostics.read(daemon, appContext?.applicationInfo?.sourceDir)?.plain }.getOrNull()
-                lastDiagnostics = diagnostics
+                lastDiagnostics = diagnostics; daemonTookScrcpy = RouteRead.tookScrcpy(diagnostics)
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.
                 if (!isAppCallMix) CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(captureSessionId, it) }
