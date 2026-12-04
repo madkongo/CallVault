@@ -52,4 +52,12 @@ class HomeStopCardOffMainTest {
     fun `cardStopAt keeps the force-stop card exclusion`() {
         assertTrue(body(notice, "cardStopAt").contains("forceStopCardShowing"))
     }
+
+    @Test
+    fun `a dismissal invalidates a reload that is still reading, so the card cannot come back`() {
+        assertTrue(body(home, "dismissStoppedByUserCard"), body(home, "dismissStoppedByUserCard").contains("stopCardLatest.start()"))
+        val reload = body(home, "reloadStoppedByUserCard")
+        assertTrue(reload, reload.contains("stopCardLatest.start()") && reload.contains("stopCardLatest.finish("))
+        assertFalse("the reload may no longer publish straight into the state", reload.contains("_uiState.update"))
+    }
 }
