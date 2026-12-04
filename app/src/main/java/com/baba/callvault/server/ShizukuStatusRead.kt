@@ -61,12 +61,16 @@ internal object ShizukuStatusRead {
     private class Taken(val reading: ShizukuStatusReading, val atMs: Long)
 
     @Volatile private var taken: Taken? = null
+
+    /** Bumped when Shizuku dies: a read that began before it must not refill the cache afterwards. */
+    private val deaths = java.util.concurrent.atomic.AtomicInteger()
     private val refreshing = AtomicBoolean(false)
 
     private fun nowMs(): Long = System.nanoTime() / 1_000_000L
 
     internal fun forgetForTest() {
         taken = null
+        deaths.set(0)
         refreshing.set(false)
         reader = { blocking(it) }
         onMainThread = { Looper.myLooper() == Looper.getMainLooper() }
@@ -75,13 +79,14 @@ internal object ShizukuStatusRead {
 
     /** A real read on a bounded worker (never cached on the way in); the result is remembered. Callers run off the main thread. */
     fun read(context: Context): ShizukuStatusReading {
+        val deathsAtStart = deaths.get()
         val beganMs = nowMs() // dated when the read BEGAN (G07-B r2 L4): a slow answer is not fresher than it was
         val reading = when (val r = BoundedCall.run(BoundedName.SHIZUKU_STATUS, CAP_MS, log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) }, queueMs = CAP_MS) { reader(context) }) {
             is BoundedResult.Done -> ShizukuStatusReading.Known(r.value)
             else -> ShizukuStatusReading.NotAnswering
         }
         val previous = taken
-        if (previous == null || beganMs >= previous.atMs) taken = Taken(reading, beganMs)
+        if (deathsAtStart == deaths.get() && (previous == null || beganMs >= previous.atMs)) taken = Taken(reading, beganMs)
         return reading
     }
 
@@ -118,7 +123,7 @@ internal object ShizukuStatusRead {
     fun statusFresh(context: Context): ShizukuStatus = read(context).toStatus()
 
     /** Forgets the remembered reading (Shizuku just died: whatever was read before is no longer evidence about now). */
-    fun invalidate() { taken = null }
+    fun invalidate() { deaths.incrementAndGet(); taken = null }
 
     private fun refreshInBackground(context: Context) {
         val last = taken
