@@ -74,10 +74,9 @@ class CarrierRecorderWait(
     }
 
     fun awaitRecorder(): Outcome {
-        budget.endReason()?.let {
-            val code = budget.endReasonCode()
-            val why = if (code == null) CallWords.word(CallLines.WORD_EMPTY) else Arg.line(SafeLine.of(CallLines.WAIT_NOT_ENTERED_ENDED, CallWords.word(endWord(code))))
-            return Outcome.NotEntered("the start already ended ($it)", why)
+        budget.endSnapshot()?.let {
+            val why = Arg.line(SafeLine.of(CallLines.WAIT_NOT_ENTERED_ENDED, CallWords.word(endWord(it.code))))
+            return Outcome.NotEntered("the start already ended (${it.reason})", why)
         }
         val first = guarded(Line.UNREAD) { line() }
         if (first != Line.OFFHOOK) return Outcome.NotEntered("the call state reads ${first.name.lowercase()}, not off-hook", Arg.line(SafeLine.of(CallLines.WAIT_NOT_ENTERED_STATE, Arg.code(first))))
@@ -103,7 +102,7 @@ class CarrierRecorderWait(
         log(SafeLine.of(CallLines.WAIT_ENTERED))
         while (true) {
             val now = clock()
-            budget.endReason()?.let { return Outcome.Ended(it, now - start, attempts, budget.endReasonCode()?.let { c -> CallWords.word(endWord(c)) } ?: CallWords.word(CallLines.WORD_EMPTY)) }
+            budget.endSnapshot()?.let { return Outcome.Ended(it.reason, now - start, attempts, CallWords.word(endWord(it.code))) }
             if (newCallAnnounced()) return Outcome.Ended("a new call was announced", now - start, attempts, CallWords.word(CallLines.WAIT_BLOCK_NEW_CALL))
             when (guarded(Line.UNREAD) { line() }) {
                 Line.IDLE -> {
