@@ -102,7 +102,7 @@ class RecorderTextParsersTest {
         val none = "VoIP mic mute state unreadable (returned no answer); re-takes behave as without mute detection"
         assertSame("app call mic mute: ", VoipLines.CO_MIC_MUTE, none, RecorderHealthText.mute(none))
         val unknown = "VoIP mic mute state unreadable (threw NotAListedException); re-takes behave as without mute detection"
-        assertTrue(rendered(VoipLines.CO_MIC_MUTE, RecorderHealthText.mute(unknown)!!).contains("threw unrecognised (unknown classes seen: 1)"))
+        assertTrue(rendered(VoipLines.CO_MIC_MUTE, RecorderHealthText.mute(unknown)!!).contains("threw unrecognised (unknown classes seen since the app process started: 1)"))
     }
 
     @Test

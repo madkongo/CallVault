@@ -64,6 +64,39 @@ class BootUnlockRepostTest : BootUnlockRunBase() {
         assertNull(UnlockToldRecord.read(app))
     }
 
+    @Test fun `an earlier notice older than the age cap is dropped and said, not posted again (262)`() {
+        logOf(firstCall)
+        run()
+        restart(at = boot + BootUnlockGap.REPOST_MAX_AGE_MS + 24 * 3_600_000L)
+        assertTrue("too old to post: ${texts()}", posted().isEmpty())
+        assertNull(UnlockToldRecord.read(app))
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(BootUnlockGap.Skip.NOTICE_TOO_OLD))))
+    }
+
+    @Test fun `a doubtful clock keeps the notice, only a confident old one is dropped (262 r2)`() {
+        val dayMs = 24 * 3_600_000L
+        val nowWall = boot + 40 * dayMs
+        fun rec(posted: Long, bootAt: Long = boot) = UnlockToldRecord.Record(bootAt, 1, false, false, aboutBootWallMs = bootAt, postedAtWallMs = posted)
+        assertTrue("confident", BootUnlockGap.confidentlyTooOld(rec(boot + 120_000L), nowWall - 1_000L, nowWall))
+        assertTrue("no stamp (an older record): kept", !BootUnlockGap.confidentlyTooOld(rec(0L), nowWall - 1_000L, nowWall))
+        assertTrue("a stamp in the future: kept", !BootUnlockGap.confidentlyTooOld(rec(nowWall + dayMs), nowWall - 1_000L, nowWall))
+        assertTrue("a stamp from an unset clock (1970): kept", !BootUnlockGap.confidentlyTooOld(rec(5_000L, bootAt = 4_000L), nowWall - 1_000L, nowWall))
+        assertTrue("a stamp before its own boot: kept", !BootUnlockGap.confidentlyTooOld(rec(boot - 5 * dayMs), nowWall - 1_000L, nowWall))
+        assertTrue("now before a synced clock: kept", !BootUnlockGap.confidentlyTooOld(rec(boot + 120_000L), 1_000L, 2_000L))
+        assertTrue("only 20 days: kept", !BootUnlockGap.confidentlyTooOld(rec(boot + 120_000L), boot + 20 * dayMs, boot + 20 * dayMs))
+    }
+
+    @Test fun `a wrong pre-sync boot clock keeps the unseen notice (262 r2)`() {
+        logOf(firstCall)
+        run()
+        val written = UnlockToldRecord.read(app)!!
+        // The notice's own stamp is in the future of the (re-set) clock: the clock cannot be trusted, so the notice is kept and posted.
+        UnlockToldRecord.write(app, written.copy(postedAtWallMs = secondBoot + 400L * 24 * 3_600_000L))
+        restart(at = boot + BootUnlockGap.REPOST_MAX_AGE_MS + 24 * 3_600_000L)
+        assertTrue("kept and posted: ${texts()}", posted().isNotEmpty())
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_NOTICE_REPOSTED, Arg.count(1))))
+    }
+
     @Test fun `a restart with calls of its own tells only its own calls, and the earlier notice apart, never added into its number`() {
         logOf(firstCall)
         run()

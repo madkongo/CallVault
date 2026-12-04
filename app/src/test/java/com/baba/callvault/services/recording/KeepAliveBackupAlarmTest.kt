@@ -320,6 +320,7 @@ class KeepAliveBackupAlarmTest {
         KeepAliveBackupAlarm.onDelivered(context)
         val t = drain()
         assertTrue(t, t.contains("backup alarm: keep-alive was down, started (exempt=false)"))
+        assertTrue(t, t.contains("allowed by other_system_allowance"))
         // r2 (Kotlin LOW 3): the step resets only once onStartCommand reached the foreground, not on acceptance.
         assertEquals(1, stored()!!.step)
         assertNotNull(shadowOf(app).nextStartedService)

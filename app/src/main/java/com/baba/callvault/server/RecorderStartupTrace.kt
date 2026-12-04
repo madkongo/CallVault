@@ -75,11 +75,25 @@ internal object RecorderStartupTrace {
         THIS_BOOT, EARLIER_BOOT, UNKNOWN;
 
         companion object {
-            fun of(recordBootId: String, appBootId: String?): BootFact = when {
-                recordBootId.isEmpty() || appBootId.isNullOrEmpty() -> UNKNOWN
+            fun of(recordBootId: String, appBootId: String?, recordEpochMs: Long = 0L, bootWallMs: Long? = null): BootFact = when {
+                recordBootId.isEmpty() || appBootId.isNullOrEmpty() -> byClock(recordEpochMs, bootWallMs)
                 recordBootId == appBootId -> THIS_BOOT
                 else -> EARLIER_BOOT
             }
+
+            /**
+             * Fallback when a boot id could not be read on either side (#256): the record's epoch against the phone's wall-clock boot
+             * time (now minus elapsed realtime). Only a record clearly AFTER it is told (THIS_BOOT). A record that dates
+             * earlier is never told EARLIER_BOOT from the clock alone: a forward NTP step after a record of this boot was written with the
+             * pre-sync clock looks exactly like an earlier boot, so it stays UNKNOWN, as does one within the tolerance or with no boot time.
+             */
+            private fun byClock(recordEpochMs: Long, bootWallMs: Long?): BootFact = when {
+                bootWallMs == null || recordEpochMs <= 0L -> UNKNOWN
+                recordEpochMs >= bootWallMs + CLOCK_TOLERANCE_MS -> THIS_BOOT
+                else -> UNKNOWN
+            }
+
+            private const val CLOCK_TOLERANCE_MS = 60_000L
         }
     }
 
@@ -133,6 +147,7 @@ internal object RecorderStartupTrace {
         unavailableSaid: Boolean,
         nowMs: Long = System.currentTimeMillis(),
         appBootId: String? = null,
+        bootWallMs: Long? = null,
     ): Pair<Verdict, Boolean> {
         val keep = Verdict(emptyList(), mark, unparsedSaidBytes, unwritableSaid)
         if (text.isNullOrBlank()) {
@@ -154,7 +169,7 @@ internal object RecorderStartupTrace {
         var newMark = mark
         if (good.isNotEmpty()) {
             val last = good.last().record
-            lines.add(failureLine(last, older = good.size - 1, nowMs, appBootId))
+            lines.add(failureLine(last, older = good.size - 1, nowMs, appBootId, bootWallMs))
             newMark = Mark(last.epochMs, last.pid)
         }
         var tornSaid = unparsedSaidBytes
@@ -166,7 +181,7 @@ internal object RecorderStartupTrace {
         return Verdict(lines, newMark, tornSaid, unwritableSaid) to unavailableSaid
     }
 
-    private fun failureLine(r: RecorderStartupLog.Record, older: Int, nowMs: Long, appBootId: String?): SafeLine = SafeLine.of(
+    private fun failureLine(r: RecorderStartupLog.Record, older: Int, nowMs: Long, appBootId: String?, bootWallMs: Long?): SafeLine = SafeLine.of(
         RecorderLines.ST_FAILED,
         Arg.code(r.stage),
         Arg.code(FailureClass.of(r.cls)),
@@ -174,7 +189,7 @@ internal object RecorderStartupTrace {
         Arg.count(r.ours.size),
         Arg.code(FrameOwner.of(r.first)),
         Arg.seconds(maxOf(0L, nowMs - r.epochMs) / MS_PER_SECOND),
-        Arg.code(BootFact.of(r.bootId, appBootId)),
+        Arg.code(BootFact.of(r.bootId, appBootId, r.epochMs, bootWallMs)),
         Arg.count(older),
     )
 
@@ -267,7 +282,7 @@ internal object RecorderStartupTrace {
         val bootId = appBootId()
         val before = mark
         val (lines, newMark) = synchronized(this) {
-            val (v, unavail) = decide((answer as BoundedResult.Done).value, mark, unparsedSaidBytes, unwritableSaid, unavailableSaid, System.currentTimeMillis(), bootId)
+            val (v, unavail) = decide((answer as BoundedResult.Done).value, mark, unparsedSaidBytes, unwritableSaid, unavailableSaid, System.currentTimeMillis(), bootId, System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime())
             mark = v.mark
             unparsedSaidBytes = v.unparsedSaidBytes
             unwritableSaid = v.unwritableSaid

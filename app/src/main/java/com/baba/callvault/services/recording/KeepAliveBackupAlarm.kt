@@ -35,7 +35,8 @@ import com.baba.callvault.integrations.adb.BoundedName
  *
  * - A NON-wakeup, ELAPSED_REALTIME, inexact `AlarmManager.set`: it is delivered at the first natural wake after it is due and
  *   never wakes the CPU itself. No exact-alarm API and no exact-alarm permission. "20 min" therefore means about 20 to 35 min
- *   after the last tick, longer in deep Doze (accepted wording, not a guarantee).
+ *   after the last tick, longer in deep Doze. With the screen off the gaps between deliveries run up to about 1 h longer
+ *   (measured on the OP9, e-g07a-runs); no exact timing is promised anywhere (accepted wording, not a guarantee).
  * - Re-armed by ELAPSED time from the keep-alive's tick ([onTick]: once 15 min of elapsed time passed since the last arm), so
  *   it only fires when the keep-alive did not tick after it was due: dead, frozen, or a wake too short for a tick.
  * - Also armed at every main-process start, on the app-start refusal, on the service's failed startForeground and on the
@@ -253,11 +254,12 @@ internal object KeepAliveBackupAlarm {
             return
         }
         val exempt = KeepAliveAppStartGate.exemptNow(context)
+        val overlay = KeepAliveAppStartGate.canDrawOverlaysNow(context)
         if (DaemonKeepAliveService.startOnce(context, retryAttempt = 0)) {
             log(
                 context,
-                if (setupDone == null) SafeLine.of(KeepAliveLines.BA_STARTED_SETUP_UNKNOWN, KeepAliveArgs.tri(exempt))
-                else SafeLine.of(KeepAliveLines.BA_STARTED, KeepAliveArgs.tri(exempt)),
+                if (setupDone == null) SafeLine.of(KeepAliveLines.BA_STARTED_SETUP_UNKNOWN, KeepAliveArgs.tri(exempt), Arg.code(KeepAliveArgs.allowedBy(exempt, overlay)))
+                else SafeLine.of(KeepAliveLines.BA_STARTED, KeepAliveArgs.tri(exempt), Arg.code(KeepAliveArgs.allowedBy(exempt, overlay))),
             )
             // Accepted is not yet up: the back-off resets only once onStartCommand reached the foreground (onStartedAsync).
             // Until then the step is kept, so a service that fails in onStartCommand still backs off.

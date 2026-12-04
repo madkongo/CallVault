@@ -54,6 +54,20 @@ class F0cGoldenR2Test {
         assertEquals("capture path: <path> mode=? source=? codec=?", CallEndLog.capturePath("?", "?", "?", "?").toString())
     }
 
+    // --- #164: the duration probe's two lines (what timedProbe writes), exact bytes ---
+
+    private enum class ProbeSample { carrier, VoIP }
+
+    @Test
+    fun `the duration probe lines print their exact bytes, with the stamp and direction and never the name`() {
+        val name = "20260101_120000.000+0200_in_Dana Cohen.ogg"
+        val start = CallEndLog.probeStart(Arg.code(ProbeSample.carrier), name).toString()
+        val end = CallEndLog.probeEnd(Arg.code(ProbeSample.VoIP), name, 12L, 5_000L).toString()
+        assertEquals("end-of-call duration probe start (carrier): stamp=20260101120000000.ogg dir=in", start)
+        assertEquals("end-of-call duration probe end (VoIP): stamp=20260101120000000.ogg dir=in elapsed=12ms result=5000ms", end)
+        assertFalse(start + end, (start + end).contains("Dana") || (start + end).contains("Cohen"))
+    }
+
     // --- M1: sys.usb.config ---
 
     private fun config(value: String) = SafeLine.of(AdbLines.SYSTEM_PROPERTY, Arg.usbFunctions(value)).toString()

@@ -215,7 +215,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     ROUTE_SCRCPY_FAILED("scrcpy (direct failed: {})"),
     ROUTE_SCRCPY_REFUSED("scrcpy refused (no root-only folder for the root recorder)"),
     ROUTE_UNRECOGNISED("unrecognised"),
-    ROUTE_UNKNOWN_CLASS("unrecognised (unknown classes seen: {})"),
+    ROUTE_UNKNOWN_CLASS("unrecognised (unknown classes seen since the app process started: {})"),
     ROUTE_MORE("{} (+{} more)"),
     FOLDER_LINE("folder: {}"),
     FOLDER_LINE_DROPPED("folder: {} ({} earlier folder lines dropped by the rate limit)"),
