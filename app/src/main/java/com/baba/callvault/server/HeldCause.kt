@@ -55,7 +55,7 @@ internal object HeldCause {
      */
     fun clearLeftovers(
         names: () -> List<String>? = { java.io.File(DIR).list()?.toList() },
-        delete: (String) -> Unit = { java.io.File(it).delete() },
+        delete: (String) -> Unit = { java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(it)) },
     ) {
         val found = runCatching { names() }.getOrNull() ?: return
         found.filter { LEFTOVER.matches(it) }.forEach { name -> runCatching { delete("$DIR/$name") } }
