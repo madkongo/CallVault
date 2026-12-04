@@ -194,4 +194,15 @@ class CloudResumeTest {
         run(audio, FakeService { _, _ -> CloudUploadKit.ok() }, store("b.ogg"))
         assertEquals(listOf("remux 1", "remux 2", "remux 3", "remux 4"), audio.calls)
     }
+
+    @Test
+    fun `the keep rule is kept for clear, yield and system stop, and dropped for stop and delete`() {
+        val i = com.baba.callvault.transcription.Interrupt
+        assertEquals(true, CloudTranscriber.mayKeep(null))
+        assertEquals(true, CloudTranscriber.mayKeep(i.Yield(com.baba.callvault.transcription.YieldReason.CALL)))
+        assertEquals(true, CloudTranscriber.mayKeep(i.SystemStop("test")))
+        assertEquals(false, CloudTranscriber.mayKeep(i.UserStop))
+        assertEquals(false, CloudTranscriber.mayKeep(i.Delete(i.Delete.Scope.RECORDING)))
+        assertEquals(false, CloudTranscriber.mayKeep(i.Delete(i.Delete.Scope.TEXT)))
+    }
 }
