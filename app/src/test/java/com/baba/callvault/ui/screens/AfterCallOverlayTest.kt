@@ -72,8 +72,6 @@ class AfterCallOverlayTest {
         override fun getApplicationContext(): Context = this
         override fun getSystemService(name: String): Any? =
             if (name == Context.WINDOW_SERVICE) throw IllegalStateException("no window service") else super.getSystemService(name)
-        override fun <T : Any> getSystemService(serviceClass: Class<T>): T? =
-            if (serviceClass == android.view.WindowManager::class.java) throw IllegalStateException("no window service") else super.getSystemService(serviceClass)
     }
 
     @Test

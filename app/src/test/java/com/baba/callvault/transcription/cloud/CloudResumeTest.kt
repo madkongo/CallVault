@@ -11,7 +11,9 @@ package com.baba.callvault.transcription.cloud
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.server.DebugFaults
+import com.baba.callvault.transcription.Interrupt
 import com.baba.callvault.transcription.PassCheckpoint
+import com.baba.callvault.transcription.YieldReason
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.cloud.CloudUploadKit.FakeAudio
 import com.baba.callvault.transcription.cloud.CloudUploadKit.FakeService
@@ -197,12 +199,11 @@ class CloudResumeTest {
 
     @Test
     fun `the keep rule is kept for clear, yield and system stop, and dropped for stop and delete`() {
-        val i = com.baba.callvault.transcription.Interrupt
         assertEquals(true, CloudTranscriber.mayKeep(null))
-        assertEquals(true, CloudTranscriber.mayKeep(i.Yield(com.baba.callvault.transcription.YieldReason.CALL)))
-        assertEquals(true, CloudTranscriber.mayKeep(i.SystemStop("test")))
-        assertEquals(false, CloudTranscriber.mayKeep(i.UserStop))
-        assertEquals(false, CloudTranscriber.mayKeep(i.Delete(i.Delete.Scope.RECORDING)))
-        assertEquals(false, CloudTranscriber.mayKeep(i.Delete(i.Delete.Scope.TEXT)))
+        assertEquals(true, CloudTranscriber.mayKeep(Interrupt.Yield(YieldReason.CALL)))
+        assertEquals(true, CloudTranscriber.mayKeep(Interrupt.SystemStop("test")))
+        assertEquals(false, CloudTranscriber.mayKeep(Interrupt.UserStop))
+        assertEquals(false, CloudTranscriber.mayKeep(Interrupt.Delete(Interrupt.Delete.Scope.RECORDING)))
+        assertEquals(false, CloudTranscriber.mayKeep(Interrupt.Delete(Interrupt.Delete.Scope.TEXT)))
     }
 }
