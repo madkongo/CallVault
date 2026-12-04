@@ -96,6 +96,7 @@ object ShizukuBackend {
     /** Called by [RecorderBackend.ensureRunning], which every bind follows (W3-G05 §15.1). */
     fun attach(context: Context) {
         appContext = context.applicationContext ?: context
+        loadOwedOnce()
     }
 
     /** The saved mode as the delivery rule needs it: null when it cannot be read (no context yet, or the read threw). */
@@ -337,6 +338,7 @@ object ShizukuBackend {
         // A fresh bind supersedes a removal owed from an earlier stop: the server answered the start's ping just now, and the bind
         // replaces the service. Said, never silent (BabApps #505: the debt used to vanish here without a line). The abandoned old
         // connections stay in the list; the next answered stop drops them from Shizuku's set.
+        loadOwedOnce()
         if (owed) {
             setOwed(false)
             SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID_BY_BIND))
@@ -454,39 +456,64 @@ object ShizukuBackend {
 
     internal fun removalOwed(): Boolean = owed
 
+    /** What the saved file said, or null while it is unknown (not read yet, unreadable, or never written by this process). */
+    @Volatile private var savedOwed: Boolean? = null
+    @Volatile private var owedLoaded = false
+
     /**
-     * Sets the debt in memory and saves it, so the next app process knows it (BabApps #519 item 2). Every change goes through here.
-     * A failed save is said: the debt then lives in this process only, and the next start will not find it.
+     * Reads the debt an earlier app process saved, once, under [bindLock] (BabApps #519 item 2). [attach], [stop] and the bind all come
+     * here first, so no bind or stop can precede it, whatever order the callers run in. A debt found is said; a file that cannot be read
+     * is said too (the debt is then taken as not owed). A debt set before the context was known is saved now.
      */
-    private fun setOwed(value: Boolean) {
-        if (owed == value) return
-        owed = value
+    private fun loadOwedOnce() {
         val context = appContext ?: return
-        if (!ShizukuOwedStore.save(context, value, commit = !onMainThread())) {
-            SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_NOT_SAVED))
+        synchronized(bindLock) {
+            if (owedLoaded) return
+            owedLoaded = true
+            when (val saved = ShizukuOwedStore.read(context)) {
+                null -> SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_UNREADABLE))
+                else -> {
+                    savedOwed = saved
+                    if (saved && !owed) {
+                        owed = true
+                        SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_RESTORED))
+                    }
+                }
+            }
+            persistOwed(sayNoContext = false)
         }
     }
 
-    /**
-     * At app start, before anything stops or binds: takes back a debt an earlier app process saved (an install over replaces the
-     * process), and says so. The next stop then pays it, drops it because no server is left, or a fresh bind replaces it, and each
-     * of those says so already.
-     */
-    fun restoreOwedRemoval(context: Context) {
-        attach(context)
-        if (owed || !ShizukuOwedStore.isSaved(context)) return
-        owed = true
-        SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_RESTORED))
+    /** Every change of the debt goes through here: memory first, then the file when it does not already say the same. */
+    private fun setOwed(value: Boolean) {
+        val changed = owed != value
+        owed = value
+        persistOwed(sayNoContext = changed)
+    }
+
+    private fun persistOwed(sayNoContext: Boolean) {
+        val context = appContext
+        if (context == null) {
+            if (sayNoContext) SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_NOT_SAVED_NO_CONTEXT))
+            return
+        }
+        if (savedOwed == owed) return
+        if (ShizukuOwedStore.save(context, owed, commit = !onMainThread())) savedOwed = owed
+        else SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_NOT_SAVED))
     }
 
     internal fun resetOwedRemovalForTest() {
         owed = false
         appContext?.let { ShizukuOwedStore.save(it, false, commit = true) }
+        owedLoaded = false
+        savedOwed = null
         abandoned.clear()
     }
 
-    /** What a new app process starts with: the debt is gone from memory, the saved file stays. */
-    internal fun forgetMemoryOfOwedRemovalForTest() { owed = false; abandoned.clear() }
+    /** What a new app process starts with: the debt is gone from memory, the saved file stays, nothing is loaded yet. */
+    internal fun forgetMemoryOfOwedRemovalForTest() { owed = false; owedLoaded = false; savedOwed = null; abandoned.clear() }
+
+    internal fun detachContextForTest() { appContext = null; owedLoaded = false; savedOwed = null }
 
     /** Test seam: where a main-thread caller's stop/permission work runs. Production: the shared IO executor. */
     @Volatile internal var offMain: (Runnable) -> Unit = { r -> kotlinx.coroutines.Dispatchers.IO.asExecutor().execute(r) }
@@ -521,6 +548,7 @@ object ShizukuBackend {
      * ping can take a second and main must not wait for it.
      */
     fun stop(remove: Boolean = true) {
+        loadOwedOnce()
         // The local binding goes first and at once, on any thread: a late answer on it is then ignored (the stale-callback rule).
         val conn = synchronized(bindLock) {
             val current = connection

@@ -403,7 +403,7 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             val startPrefs = AppPreferences(applicationContext)
             val startMode = startPrefs.getPrivilegedMode()
             // First, so the stop below (standalone) or the bind (Shizuku) settles a debt an earlier process left, and says how (BabApps #519).
-            ShizukuBackend.restoreOwedRemoval(applicationContext)
+            ShizukuBackend.attach(applicationContext)
             // stop() moves itself off the main thread (its ping is bounded but can take a second; BabApps #505).
             if (!startMode.needsShizuku) ShizukuBackend.stop(remove = true)
             // Standalone too (owner decision 2026-11-22): a force-stop cancels the keep-alive's sticky restart, and Android

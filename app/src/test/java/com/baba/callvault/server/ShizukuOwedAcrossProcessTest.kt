@@ -87,7 +87,7 @@ class ShizukuOwedAcrossProcessTest {
         ShizukuBackend.forgetMemoryOfOwedRemovalForTest()
         assertFalse("the new process starts knowing nothing", ShizukuBackend.removalOwed())
         BoundedCall.forgetForTest()
-        ShizukuBackend.restoreOwedRemoval(app)
+        ShizukuBackend.attach(app) // the one place the saved debt is read: every bind and stop goes through it first
     }
 
     private fun said(template: com.baba.callvault.utils.safelog.templates.LogTemplate) =
@@ -124,6 +124,60 @@ class ShizukuOwedAcrossProcessTest {
         verify(exactly = 1) { SetupLog.i(any(), match { it.render() == said(SetupLines.SB_OWED_DROPPED_DEAD) }, any()) }
         aNewProcessStarts()
         assertFalse(ShizukuBackend.removalOwed())
+    }
+
+    @Test
+    fun aBindThatFollowsTheNewProcessSettlesTheRestoredDebtAndTheFileFollows() {
+        every { Shizuku.bindUserService(any(), any()) } returns Unit
+        com.baba.callvault.data.AppPreferences(app).setPrivilegedMode(com.baba.callvault.data.PrivilegedMode.SHIZUKU)
+        owedByAHungServer()
+        aNewProcessStarts()
+        hung.countDown()
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns true
+
+        assertTrue(ShizukuBackend.start().ok)
+
+        assertFalse(ShizukuBackend.removalOwed())
+        io.mockk.verifyOrder {
+            SetupLog.i(any(), match { it.render() == said(ShizukuLines.SB_OWED_RESTORED) }, any())
+            SetupLog.i(any(), match { it.render() == said(SetupLines.SB_OWED_PAID_BY_BIND) }, any())
+        }
+        aNewProcessStarts()
+        assertFalse("the settled debt is gone from the file too", ShizukuBackend.removalOwed())
+    }
+
+    @Test
+    fun aStopThatMeetsADebtOnlyTheFileKnowsLoadsItAndClearsTheFile() {
+        owedByAHungServer()
+        ShizukuBackend.forgetMemoryOfOwedRemovalForTest() // a new process whose first call is a stop, before any attach
+        BoundedCall.forgetForTest()
+        every { Shizuku.pingBinder() } returns false
+        stopOnWorker()
+        verify(exactly = 1) { SetupLog.i(any(), match { it.render() == said(SetupLines.SB_OWED_DROPPED_DEAD) }, any()) }
+        aNewProcessStarts()
+        assertFalse("the file no longer says owed", ShizukuBackend.removalOwed())
+    }
+
+    @Test
+    fun anUnreadableSavedDebtIsSaidNeverSilent() {
+        val throwing = object : android.content.ContextWrapper(app) {
+            override fun getApplicationContext() = this
+            override fun getSharedPreferences(name: String?, mode: Int): android.content.SharedPreferences = throw IllegalStateException("disk")
+        }
+        ShizukuBackend.forgetMemoryOfOwedRemovalForTest()
+        ShizukuBackend.attach(throwing)
+        verify(exactly = 1) { SetupLog.w(any(), match { it.render() == said(ShizukuLines.SB_OWED_UNREADABLE) }, any()) }
+    }
+
+    @Test
+    fun aDebtSetBeforeTheAppContextIsKnownIsSaidAsNotSaved() {
+        ShizukuBackend.detachContextForTest()
+        owedByAHungServer()
+        verify(exactly = 1) { SetupLog.w(any(), match { it.render() == said(ShizukuLines.SB_OWED_NOT_SAVED_NO_CONTEXT) }, any()) }
+        ShizukuBackend.attach(app)
+        aNewProcessStarts()
+        assertTrue("the debt reached the file once the context was known", ShizukuBackend.removalOwed())
     }
 
     @Test
