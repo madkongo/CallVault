@@ -75,11 +75,29 @@ object VoipCaptureController {
             tell(context, LoopbackArmPolicy.Why.NOT_CONNECTED, false)
             return false
         }
+        // r5 M1: never at call time. A recorder that binds DURING a call (a cold start at the ring, a crash restart, an install-over) must not register the loopback policy under a live call: its effect
+        // on the call's audio routing is unmeasured (V-7, O-7). The arm waits for the call's end ([resumeDeferred]).
+        if (callUp(context)) {
+            armDeferred.set(true)
+            tell(context, LoopbackArmPolicy.Why.CALL_UP, false)
+            return false
+        }
+        armDeferred.set(false)
         val armed = runCatching { service.armVoipCapture() }
             .onFailure { AppLogger.w(TAG, "armVoipCapture failed: ${it.message}") }
             .getOrDefault(false)
         tell(context, LoopbackArmPolicy.Why.WIFI_BOTH_SIDES, armed)
         return armed
+    }
+
+    private val armDeferred = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Whether a carrier call is up now. A seam for tests. */
+    internal var callUp: (Context) -> Boolean = { c -> runCatching { VoipTelephonyGate.managedCallInProgress(c) }.getOrDefault(false) }
+
+    /** At a call's end: the arm that was held back during it is done now (r5 M1). Does nothing when none was held back. Blocking (a binder call): not on the main thread. */
+    fun resumeDeferred(context: Context) {
+        if (armDeferred.compareAndSet(true, false)) sync(context)
     }
 
     private fun tell(context: Context, why: LoopbackArmPolicy.Why, ok: Boolean) {
