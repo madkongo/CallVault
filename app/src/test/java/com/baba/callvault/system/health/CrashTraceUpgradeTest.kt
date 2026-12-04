@@ -110,10 +110,19 @@ class CrashTraceUpgradeTest {
 
     @Test
     fun aKeptNewTraceIsRedactedAgainWhenPrinted() {
-        File(dir, "native2_1764324000000.txt").writeText("pid=4242 process=com.baba.callvault\nAbort message: 'call 0544557278 at 192.168.1.23'")
+        File(dir, "native2_1764324000000.txt").writeText("pid=4242 process=com.baba.callvault gen=r2\nAbort message: 'call 0544557278 at 192.168.1.23'")
         val out = report()
         assertTrue(out, out.contains("Abort message: 'call"))
         assertFalse(out, out.contains("0544557278") || out.contains("192.168.1.23"))
+    }
+
+    @Test
+    fun aTraceWithoutTheGenerationKeyIsStrictAndOneWithItKeepsItsMessage() {
+        File(dir, "native2_1764324000000.txt").writeText("pid=1 process=x\nthrew IllegalStateException: no contact Sara")
+        File(dir, "native2_1764324000001.txt").writeText("pid=2 process=x gen=r2\nthrew IllegalStateException: no contact Sara")
+        val out = report()
+        assertTrue(out, out.contains("IllegalStateException: [message]"))
+        assertTrue(out, out.contains("IllegalStateException: no contact Sara"))
     }
 
     @Test

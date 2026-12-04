@@ -11,6 +11,7 @@ package com.baba.callvault.system.diagnostics
 import android.app.Application
 import android.content.Context
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.RedactorGeneration
 import com.baba.callvault.utils.safelog.FailureText
 import java.io.File
 import java.text.SimpleDateFormat
@@ -76,7 +77,7 @@ object CrashJournal {
     ): String = try {
         format(atMillis, pid, process, thread, error, redact)
     } catch (failure: Throwable) {
-        "${stamp(atMillis)}$HEADER_MARK$pid process=$process thread=$thread\n" +
+        "${stamp(atMillis)}${RedactorGeneration.STAMP}$HEADER_MARK$pid process=$process thread=$thread\n" +
             "${error.javaClass.name} (note cut short: ${failure.javaClass.simpleName})"
     }
 
@@ -99,7 +100,7 @@ object CrashJournal {
      * Only the body is passed through [redact]; the header is ours and its timestamp must stay readable.
      */
     fun format(atMillis: Long, pid: Int, process: String, thread: String, error: Throwable, redact: (String) -> String): String {
-        val header = "${stamp(atMillis)}$HEADER_MARK$pid process=$process thread=$thread"
+        val header = "${stamp(atMillis)}${RedactorGeneration.STAMP}$HEADER_MARK$pid process=$process thread=$thread"
         val body = StringBuilder()
         appendThrowable(body, error, MAX_FRAMES, prefix = "")
         val seen = IdentityHashMap<Throwable, Unit>().apply { put(error, Unit) }
@@ -156,10 +157,10 @@ object CrashJournal {
         journal.split(ENTRY_SEPARATOR).lastOrNull { entry ->
             val header = entry.lineSequence().firstOrNull() ?: return@lastOrNull false
             if (!header.contains("$HEADER_MARK$pid ")) return@lastOrNull false
-            val at = runCatching { stampFormat().parse(header.substringBefore(HEADER_MARK))?.time }.getOrNull()
+            val at = runCatching { stampFormat().parse(header.take(RedactorGeneration.TIMESTAMP_LENGTH))?.time }.getOrNull()
                 ?: return@lastOrNull false
             exitAtMillis - at in -MATCH_AFTER_MS..MATCH_BEFORE_MS
-        }?.lines()?.getOrNull(1)
+        }?.let { entry -> entry.lines().getOrNull(1)?.let { line -> RedactorGeneration.cleanLineOf(entry, line) } }
 
     /** A note is written moments before the exit; this much either side still counts as the same death. */
     private const val MATCH_BEFORE_MS = 60_000L
