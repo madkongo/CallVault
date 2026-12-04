@@ -15,9 +15,9 @@ import com.baba.callvault.utils.DurablePrefs
 /**
  * How many times a recording's summary store failed AFTER its generation (review G10-D r2, G2-M1). Kept per recording NAME,
  * not per work id, so a kick's REPLACE (a new id) cannot reset it: a store that keeps failing (a full disk, a failing write)
- * never re-runs a multi-minute generation for ever. Reset only by a stored summary or the user's own Summarise tap.
+ * never re-runs a multi-minute generation for ever. Reset only by a stored summary, the user's own Summarise tap, or the recording's delete, merge or rename.
  */
-@DurablePrefs(offMain = "SummaryWorker.doWork and SummaryScheduler.requestAcquired/runNow's callers run off the main thread")
+@DurablePrefs(offMain = "SummaryWorker.doWork, SummaryScheduler.requestAcquired/runNow's callers, and TranscriptCascade / TranscriptRekey (which switch to Dispatchers.IO) run off the main thread")
 object SummaryStoreFailures {
 
     private const val FILE = "cv_summary_store_failures"
