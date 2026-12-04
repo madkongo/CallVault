@@ -21,6 +21,22 @@ internal object KeepAliveArgs {
     /** A clock field written with two digits (`07`), the bytes of `HH`/`mm`/`ss`. */
     fun twoDigits(n: Int): Arg = if (n in 0..9) Arg.line(SafeLine.of(KeepAliveLines.DIGIT_PAD_0, Arg.count(n))) else Arg.count(n)
 
+    /**
+     * Why an ACCEPTED foreground start was allowed (#81): the battery exemption, the overlay permission, or, when neither is held,
+     * some other system allowance (a bound NotificationListener gives the app a foreground-service-start exemption), so `exempt=false`
+     * next to "started" is not read as a contradiction. Unreadable probes print `unknown`.
+     */
+    fun allowedBy(exempt: Boolean?, overlay: Boolean?): Arg = Arg.line(
+        SafeLine.of(
+            when {
+                exempt == true -> KeepAliveLines.WORD_VIA_BATTERY
+                overlay == true -> KeepAliveLines.WORD_VIA_OVERLAY
+                exempt == false && overlay == false -> KeepAliveLines.WORD_VIA_OTHER
+                else -> KeepAliveLines.WORD_UNKNOWN
+            },
+        ),
+    )
+
     fun tri(b: Boolean?): Arg = if (b == null) Arg.line(SafeLine.of(KeepAliveLines.WORD_UNKNOWN)) else Arg.flag(b)
 
     /**
