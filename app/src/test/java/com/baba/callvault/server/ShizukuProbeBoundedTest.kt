@@ -48,12 +48,19 @@ class ShizukuProbeBoundedTest {
     @Test
     fun `a probe still busy with an earlier hung read is unknown, not gone`() {
         val gate = java.util.concurrent.CountDownLatch(1)
-        val hung = ShizukuIdentityProbe(20L) { gate.await(5, java.util.concurrent.TimeUnit.SECONDS); "uid=0 version=13" }
+        val started = java.util.concurrent.CountDownLatch(1)
+        // The hung read ignores the timeout's interrupt (a binder call does): the worker is provably still in flight for the second probe.
+        val hung = ShizukuIdentityProbe(20L) {
+            started.countDown()
+            var released = false
+            while (!released) { try { gate.await(); released = true } catch (_: InterruptedException) { } }
+            "uid=0 version=13"
+        }
         ShizukuBackend.probeFrom(hung) // times out, the worker is still hung
+        assertTrue("the first read must be running before the second probe", started.await(5, java.util.concurrent.TimeUnit.SECONDS))
 
-        val second = ShizukuBackend.probeFrom(hung)
+        val second = try { ShizukuBackend.probeFrom(hung) } finally { gate.countDown() }
 
-        gate.countDown()
         assertTrue(second.answers)
         assertTrue(second.hung)
         assertTrue(second.identity, second.identity.contains("busy"))
