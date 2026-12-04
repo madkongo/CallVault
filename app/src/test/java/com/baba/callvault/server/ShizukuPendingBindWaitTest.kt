@@ -104,6 +104,37 @@ class ShizukuPendingBindWaitTest {
     }
 
     @Test
+    fun `a stale host retired late in the wait gives its replacement a whole window`() {
+        val stale = mockk<IRecorderService>(relaxed = true) {
+            every { asBinder() } returns mockk<IBinder>(relaxed = true) { every { isBinderAlive } returns true }
+            every { hostApkPath() } returns "/data/app/~~old==/com.baba.callvault-old==/base.apk"
+        }
+        every { ShizukuBackend.stop(any()) } answers { RecorderConnection.onBinderDied() }
+        val begun = now
+        var restartedAt = -1L
+        every { ShizukuBackend.start() } answers {
+            if (starts.incrementAndGet() == 2) restartedAt = now
+            ShizukuStart.Bound(fresh = true)
+        }
+        var staleSent = false
+        var freshSent = false
+        RecorderBackend.shizukuSleep = {
+            now += it
+            // The stale process's binder lands near the END of the caller's 300 ms; the replacement needs 250 ms more.
+            if (!staleSent && now - begun >= 250) { staleSent = true; RecorderConnection.onBinderReceived(stale) }
+            if (restartedAt > 0 && !freshSent && now - restartedAt >= 250) {
+                freshSent = true
+                RecorderConnection.onBinderReceived(host())
+            }
+        }
+
+        val ready = RecorderBackend.ensureRunning(app, shizukuBindWaitMs = 300)
+
+        assertTrue("the replacement was bound within its own window and was not cut by the old deadline", ready)
+        assertEquals(2, starts.get())
+    }
+
+    @Test
     fun `a fresh bind keeps the callers own window and is not rebound`() {
         every { ShizukuBackend.start() } answers { starts.incrementAndGet(); ShizukuStart.Bound(fresh = true) }
 
