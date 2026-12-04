@@ -120,6 +120,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     UPDATE_CONFIRM_ABANDONED_CALL("update confirm abandoned: a call started"),
     UPDATE_CONFIRM_WATCH_FAILED("update confirm watch could not start: {}"),
     UPDATE_REPLACED_CALL("App replaced (installer={}, call={})"),
+    UPDATE_SESSION_OWN_ABANDON("update install session ended with status {}: taken as our own abandon, nothing shown"),
     UPDATE_SESSION_STATUS("update install failed: the system installer reported status {}"),
     EXIT_UNCOUNTED("exits uncounted since {} h ago: closed-by-you={} kill-not-anchored={} crash={} app-change={} permission={} self={} dependency={} user-switch={} unknown={} other-process={} process-unknown={} unmapped={}"),
     EXIT_UNMAPPED_CODE("{}:{}"),

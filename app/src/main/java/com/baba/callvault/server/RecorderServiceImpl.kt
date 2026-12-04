@@ -434,8 +434,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     // Arms the loopback policy. Must happen BEFORE a VoIP call's audio track exists, so the app
     // calls this when the feature is switched on (and on daemon start), never at call time.
     override fun armVoipCapture(): Boolean {
-        CaptureSelfTestGate.noteRealArm() // a self-test in flight stops and leaves this arm in place
-        val ok = runCatching { VoipAudioPolicy.arm() }
+        // A self-test in flight stops and leaves this arm in place; the note and the arm are one step against the test's check-then-arm.
+        val ok = runCatching { CaptureSelfTestGate.armingStep { CaptureSelfTestGate.noteRealArm(); VoipAudioPolicy.arm() } }
             .onFailure { AppLogger.w(TAG, "armVoipCapture error: ${it.message}") }
             .getOrDefault(false)
         AppLogger.i(TAG, "armVoipCapture -> $ok")

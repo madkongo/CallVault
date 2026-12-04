@@ -212,9 +212,6 @@ object VoipRecordingCoordinator {
     /** True while an orphan check for a start runs off the main thread; a repeat start signal waits for it. */
     @Volatile private var orphanCheckInFlight = false
 
-    /** The typed start failure the recorder sent with this call's capture health (a trusted recorder only); null otherwise. */
-    @Volatile private var startFailureLine: SafeLine? = null
-
     /** Counts call ends, so a start continued after an orphan check knows whether its call already ended. */
     @Volatile private var callEnds = 0
 
@@ -1432,7 +1429,7 @@ object VoipRecordingCoordinator {
             .getOrNull()
         val diagnostics = diagnosticsRead?.plain
         // The typed start failure of a trusted recorder (its SafeWire field), kept for the "capture did not start" line below.
-        startFailureLine = diagnosticsRead?.lines?.firstOrNull { it.template == RecorderLines.VOIP_START_FAILED }
+        val startFailureLine: SafeLine? = diagnosticsRead?.lines?.firstOrNull { it.template == RecorderLines.VOIP_START_FAILED }
         CaptureRecoveryLog.split(diagnostics).second?.let { CallEndLog.record(context, SafeLine.of(VoipLines.CO_CAPTURE_RECOVERY, RecorderRecoveryText.summary(it))) }
         // #278 (G12-A1 round 2 L1): the app call's route, from the recorder's own answer (an app-call capture writes no path line
         // today, so this reads "not reported"; no answer reads "unknown").
@@ -1466,7 +1463,7 @@ object VoipRecordingCoordinator {
             answerWaitedOnNormalMode = normalModeAnswerWanted.also { normalModeAnswerWanted = false },
             answerSeen = answeredByRing.get(), codecMime = codecMime,
             diedAtMs = startWatch?.diedAtMs(), startedAtMs = startWatch?.startedAtMs, callEndedAtMs = callEndedAtMs,
-            startHostIsCurrent = hostIsStart,
+            startHostIsCurrent = hostIsStart, startFailureLine = startFailureLine,
             // The call's marks, taken here at the stop (N2-007): the next call's start can no longer take or clear them.
             marks = PendingFlags.drain(),
             // This call's speaker turns, asked of the recorder the call started on and only of it (N2-050): the next call's recorder session
@@ -1537,6 +1534,8 @@ object VoipRecordingCoordinator {
         val startedAtMs: Long?,
         val callEndedAtMs: Long,
         val startHostIsCurrent: Boolean,
+        /** The typed start failure the recorder sent with this call's capture health (a trusted recorder only); null otherwise. */
+        val startFailureLine: SafeLine?,
         /** Started by a recorder that connected after the call began (BabApps #500). */
         val lateStart: Boolean,
         val farHeardRead: Boolean?,
@@ -1752,7 +1751,7 @@ object VoipRecordingCoordinator {
                 val line: SafeLine = SafeLine.of(
                     VoipLines.CO_CAPTURE_DID_NOT_START,
                     // The recorder's reason: the typed line of a trusted recorder, else its failure text parsed (class, errno, our frame).
-                    startFailureLine?.let { Arg.line(it) } ?: reason?.let { RecorderFailureText.parse(it) } ?: Arg.line(SafeLine.of(VoipLines.CO_NO_REASON_FROM_RECORDER)),
+                    c.startFailureLine?.let { Arg.line(it) } ?: reason?.let { RecorderFailureText.parse(it) } ?: Arg.line(SafeLine.of(VoipLines.CO_NO_REASON_FROM_RECORDER)),
                 )
                 CallEndLog.record(context, line)
             }

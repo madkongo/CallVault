@@ -128,6 +128,17 @@ class ShippedRouteStepTest {
         assertEquals(null, ShippedRouteGate.standDownReason(read(com.baba.callvault.services.recording.callswitch.NearKnowledge.UNKNOWN, u), noSideAtAll))
     }
 
+    @Test fun `with no route read yet, the opt-out setting itself keeps the shipped switch from starting`() {
+        val optedOut = fold2Call()
+        AppPreferences(optedOut).setWifiBothSidesEnabled(false)
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        assertFalse(optedOut.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { r, _ -> launched += r }, lastRead = { null }))
+        assertTrue(launched.isEmpty())
+        val optedIn = fold2Call()
+        AppPreferences(optedIn).setWifiBothSidesEnabled(true)
+        assertTrue("setting on, no read: 2.5.1's route still runs", optedIn.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { r, _ -> launched += r }, lastRead = { null }))
+    }
+
     @Test fun `the gate wants both of VOICE_CALL's channels at zero for 1_5 s, from a recorder that publishes the runs`() {
         assertTrue(ShippedRouteGate.noSideProven(noSideAtAll))
         assertFalse(ShippedRouteGate.noSideProven(longArrayOf(-1, -1, 1_499, 5_000, 5_000, -1)))

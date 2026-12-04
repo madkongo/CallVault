@@ -303,16 +303,22 @@ class CallGuardSamplerSpansTest {
     }
 
     @Test
-    fun `failed or busy reads do not spend the cap of six good reads, but have a cap of their own`() {
+    fun `failed or busy reads do not spend the cap of six good reads, and after their own cap slow to a long back-off instead of stopping`() {
         val s = sampler()
         mic = null
         anyZero = 3_000L
-        repeat(400) { s.tick(); clock += 1_000L } // an attempt every 30 s, all failing
-        assertEquals("the failures stop at their own cap", CallGuardSampler.MAX_FAILED_READS, micReads)
+        repeat(400) { s.tick(); clock += 1_000L } // 400 s: six failures 30 s apart, then the 5-minute back-off
+        assertEquals("the failures slow down at their own cap", CallGuardSampler.MAX_FAILED_READS, micReads)
         assertTrue("and it says so", s.seen.micReadsGaveUp)
         mic = false
-        repeat(60) { s.tick(); clock += 1_000L }
-        assertEquals("no more reads once the call has given up", CallGuardSampler.MAX_FAILED_READS, micReads)
+        var guard = 0
+        while (micReads == CallGuardSampler.MAX_FAILED_READS && guard++ < 600) { s.tick(); clock += 1_000L }
+        assertEquals("the first read after the back-off is taken, so a recovered shell is heard", CallGuardSampler.MAX_FAILED_READS + 1, micReads)
+        assertEquals("and it counts as a good read, one of the six", 1, s.seen.micReads)
+        repeat(29) { s.tick(); clock += 1_000L }
+        assertEquals("inside the 30 s limit: no read yet", CallGuardSampler.MAX_FAILED_READS + 1, micReads)
+        repeat(5) { s.tick(); clock += 1_000L }
+        assertEquals("the good read lifted the back-off: the next read is 30 s on, not 5 min", CallGuardSampler.MAX_FAILED_READS + 2, micReads)
     }
 
     @Test

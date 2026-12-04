@@ -31,6 +31,7 @@ internal object CaptureSelfTestGate {
     private const val MODE_NORMAL = 0
 
     private val running = AtomicBoolean(false)
+    private val armLock = Any()
     @Volatile private var realArm = false
 
     fun refusal(captureRunning: Boolean, policyArmed: Boolean, audioMode: Int?): Refusal? = when {
@@ -56,6 +57,12 @@ internal object CaptureSelfTestGate {
     fun noteRealArm() {
         if (running.get()) realArm = true
     }
+
+    /**
+     * Runs [step] holding the arm lock. The self-test's "was it armed before me, then arm" and the real arm's "note it, then arm" are each
+     * one step under it, so a real arm cannot fall between the test's check and its arm and have its policy disarmed (G15-C2).
+     */
+    fun <T> armingStep(step: () -> T): T = synchronized(armLock, step)
 
     fun realArmSeen(): Boolean = realArm
 

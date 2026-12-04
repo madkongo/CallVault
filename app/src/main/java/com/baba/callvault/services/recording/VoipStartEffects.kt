@@ -176,6 +176,10 @@ internal class VoipStartEffects(
         }
     }
 
+    override fun startCompletedLate(run: VoipStartRun) {
+        CallEndLog.record(context, SafeLine.of(VoipLines.EFX_START_COMPLETED_LATE, Arg.seq(run.episode)))
+    }
+
     override fun endedUndecided(run: VoipStartRun) {
         CallEndLog.record(
             context,

@@ -46,8 +46,7 @@ object CaptureSelfTest {
         val out = StringBuilder()
         out.append("pid=${Process.myPid()} uid=${Process.myUid()} ")
         out.append("attr=${AudioAttribution.describe()} ")
-        val armedHere = !VoipAudioPolicy.isArmed
-        val armed = VoipAudioPolicy.arm()
+        val (armedHere, armed) = CaptureSelfTestGate.armingStep { val here = !VoipAudioPolicy.isArmed; here to VoipAudioPolicy.arm() }
         out.append("arm=$armed ")
         if (!armed) return out.toString()
 
@@ -85,7 +84,7 @@ object CaptureSelfTest {
             runCatching { sink?.stop() }; runCatching { sink?.release() }
             runCatching { mic?.stop() }; runCatching { mic?.release() }
             // Not when a real arm or a capture start came meanwhile: arm is idempotent, so this policy is now that call's.
-            if (CaptureSelfTestGate.mayDisarm(armedHere, captureRunning())) runCatching { VoipAudioPolicy.disarm() }
+            runCatching { CaptureSelfTestGate.armingStep { if (CaptureSelfTestGate.mayDisarm(armedHere, captureRunning())) VoipAudioPolicy.disarm() } }
         }
         return out.toString()
     }

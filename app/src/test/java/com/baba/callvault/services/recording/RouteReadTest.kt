@@ -11,6 +11,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.server.CaptureRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** G12-A1 (#278, design §2.3's RouteRead table, §9 RouteReadTest): every row, read from the recorder's real line builders. */
@@ -49,4 +50,14 @@ class RouteReadTest {
     @Test
     fun `two path lines - the first, and the count of the rest`() =
         assertEquals("direct (+1 more)", RouteRead.of(CaptureRoute.direct() + "\n" + CaptureRoute.scrcpyDirectUnsupported()))
+
+    @Test
+    fun `the verdict's path word follows the recorder's own first path line, scrcpy after a failed direct start is not direct`() {
+        assertTrue(RouteRead.tookScrcpy(CaptureRoute.scrcpyAfterDirectFailure(IllegalStateException("x"))))
+        assertTrue(RouteRead.tookScrcpy("capture levels: x\n" + CaptureRoute.scrcpyDirectUnsupported()))
+        assertTrue(RouteRead.tookScrcpy(CaptureRoute.scrcpyRefused()))
+        assertFalse(RouteRead.tookScrcpy(CaptureRoute.direct() + "\ncapture levels: x"))
+        assertFalse("no answer is not a fallback", RouteRead.tookScrcpy(null))
+        assertFalse("no path line is not a fallback", RouteRead.tookScrcpy("capture levels: x"))
+    }
 }

@@ -73,14 +73,14 @@ class CallStartBudget internal constructor(
     private val serials: CallStartSerials,
 ) {
 
-    /** Why [ended] is true, for the always-on line; null while the start is live. */
-    fun endReason(): String? = when {
-        serials.stopCount != stopCountAtStart -> "a STOP arrived"
-        serials.startSerial != serial ->
-            if (serials.announcedSerial > serial) "a new call was announced" else "a newer START was accepted"
-        serials.userStoppedNow() -> "recording was switched off"
-        else -> null
-    }
+    /** Why [ended] is true, for the always-on line; null while the start is live. One read of the serials: see [endSnapshot]. */
+    fun endReason(): String? = endSnapshot()?.reason
+
+    /** The end reason and its code from ONE read of the serials, so the two always agree even if a STOP lands between two reads. */
+    fun endSnapshot(): End? = endReasonCode()?.let { End(it.words, it) }
+
+    /** What ended a start: the words for the String log and the closed code for the typed line. */
+    data class End(val reason: String, val code: EndReasonCode)
 
     /** [endReason] as a closed code (BabApps #484, R1), for a typed always-on line; the String form stays for its owning batch. */
     fun endReasonCode(): EndReasonCode? = when {
@@ -90,7 +90,9 @@ class CallStartBudget internal constructor(
         else -> null
     }
 
-    enum class EndReasonCode { STOP, NEW_CALL, NEWER_START, SWITCHED_OFF }
+    enum class EndReasonCode(val words: String) {
+        STOP("a STOP arrived"), NEW_CALL("a new call was announced"), NEWER_START("a newer START was accepted"), SWITCHED_OFF("recording was switched off")
+    }
 
     fun ended(): Boolean = endReasonCode() != null
 

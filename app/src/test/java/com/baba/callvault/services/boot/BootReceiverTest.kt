@@ -73,6 +73,30 @@ class BootReceiverTest {
         assertTrue(askedAfter(Intent.ACTION_BOOT_COMPLETED, uptimeMs = 5_000L).any { it.endsWith("DaemonKeepAliveService") })
     }
 
+    private fun setBootCount(n: Int) { android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, n) }
+
+    @Test
+    fun `a BOOT_COMPLETED with the same boot count as the last one opens no new call-monitor window, the other two starts still run`() {
+        setBootCount(7)
+        assertTrue("the first one of this boot gets its window", askedAfter(Intent.ACTION_BOOT_COMPLETED, 5_000L).any { it.endsWith("CallMonitorService") })
+        val again = askedAfter(Intent.ACTION_BOOT_COMPLETED, 3 * 60 * 60 * 1000L) // Android 16 after a force-stop: no reboot
+        assertFalse("no second window without a reboot", again.any { it.endsWith("CallMonitorService") })
+        assertTrue(again.any { it.endsWith("AdbConnectionService") })
+        assertTrue(again.any { it.endsWith("DaemonKeepAliveService") })
+        setBootCount(7)
+        assertTrue("an unchanged count with a LOW uptime is a real boot whose count did not move: the window stays", askedAfter(Intent.ACTION_BOOT_COMPLETED, 5_000L).any { it.endsWith("CallMonitorService") })
+        setBootCount(8)
+        assertTrue("a real reboot changes the count and gets its window", askedAfter(Intent.ACTION_BOOT_COMPLETED, 5_000L).any { it.endsWith("CallMonitorService") })
+    }
+
+    @Test
+    fun `an unreadable or never-stored boot count is not a repeat, so the window opens as before`() {
+        assertFalse(RepeatedBootBroadcast.isRepeat(RepeatedBootBroadcast.NONE, 7))
+        assertFalse(RepeatedBootBroadcast.isRepeat(7, RepeatedBootBroadcast.NONE))
+        assertFalse(RepeatedBootBroadcast.isRepeat(7, 8))
+        assertTrue(RepeatedBootBroadcast.isRepeat(7, 7))
+    }
+
     @Test
     fun `QUICKBOOT_POWERON shortly after boot runs the boot path`() {
         assertTrue(askedAfter("android.intent.action.QUICKBOOT_POWERON", uptimeMs = 60_000L).any { it.endsWith("DaemonKeepAliveService") })

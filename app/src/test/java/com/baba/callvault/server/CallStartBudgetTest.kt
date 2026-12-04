@@ -54,6 +54,16 @@ class CallStartBudgetTest {
     }
 
     @Test
+    fun `the end reason and its code come from one read, so a setting that flips between two reads cannot split them`() {
+        var reads = 0
+        val budget = CallStartSerials { reads++ == 0 }.onAcceptedStart(0) // true on the first read only
+        val end = budget.endSnapshot()
+        assertEquals(CallStartBudget.EndReasonCode.SWITCHED_OFF, end?.code)
+        assertEquals("recording was switched off", end?.reason)
+        assertEquals("one read of the setting, not two", 1, reads)
+    }
+
+    @Test
     fun `renewed keeps the serial and the STOP baseline`() {
         val serials = CallStartSerials()
         val budget = serials.onAcceptedStart(0)

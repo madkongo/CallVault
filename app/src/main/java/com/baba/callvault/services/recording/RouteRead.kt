@@ -37,6 +37,10 @@ object RouteRead {
     private const val REFUSED = "path=scrcpy refused (no root-only folder)"
     private val CLASS_NAME = Regex("""[A-Za-z_$][\w$]{0,63}""")
 
+    /** True when the recorder's first `path=` line says scrcpy (it fell back from, or could not use, the direct capture); false for direct, no answer or no line. */
+    fun tookScrcpy(diagnostics: String?): Boolean =
+        diagnostics?.lineSequence()?.map { it.trim() }?.firstOrNull { it.startsWith(PREFIX) }?.startsWith("path=scrcpy") == true
+
     /** What `actual=` says for [diagnostics] (null: no answer, or the binder threw). */
     fun of(diagnostics: String?): String {
         if (diagnostics == null) return NO_ANSWER
