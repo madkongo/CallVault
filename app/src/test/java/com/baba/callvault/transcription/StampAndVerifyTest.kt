@@ -430,6 +430,29 @@ class StampAndVerifyTest {
     }
 
     @Test
+    fun `settle - the forgotten-record lookup is read once per mark`() = runBlocking {
+        dao.upsertTranscript(TranscriptEntry("once.ogg", TranscriptState.DONE, updatedAt = 12L))
+        db.verifyPendingDao().insert(VerifyPendingEntry("once.ogg", 3L, 12L, 0L))
+        var reads = 0
+
+        RunStore.settlePending(context, contains = { false }, hiddenPart = { false }, forgottenKey = { _, _ -> reads++; "forgotten:test:once.ogg" }, afterConfirmed = {})
+
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun `settle - a park whose stored row was replaced clears the mark and moves nothing`() = runBlocking {
+        dao.upsertTranscript(TranscriptEntry("moved.ogg", TranscriptState.DONE, updatedAt = 99L))
+        db.verifyPendingDao().insert(VerifyPendingEntry("moved.ogg", 3L, 12L, 0L))
+
+        RunStore.settlePending(context, contains = { false }, hiddenPart = { false }, forgottenKey = { _, _ -> "forgotten:test:moved.ogg" }, afterConfirmed = {})
+
+        assertNotNull("the newer row stays under its name", stored("moved.ogg"))
+        assertNull(stored("forgotten:test:moved.ogg"))
+        assertTrue(db.verifyPendingDao().all().isEmpty())
+    }
+
+    @Test
     fun `verify stops at the first decisive read`() = runBlocking {
         val reads = ArrayDeque(listOf<Boolean?>(true, false, false))
         var asked = 0
