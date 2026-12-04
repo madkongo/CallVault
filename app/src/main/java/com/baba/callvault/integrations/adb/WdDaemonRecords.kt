@@ -113,8 +113,19 @@ object WdDaemonRecords {
     /** The copy in the app's own external files folder, which the app can read with no recorder up (measured on the OP9, 2026-11-26). */
     private fun fromFile(context: Context): Fetched? {
         val dir = runCatching { context.getExternalFilesDir(null) }.getOrNull() ?: return null
-        val lines = listOf(File(dir, "${WdWatchLog.FILE_NAME}.1"), File(dir, WdWatchLog.FILE_NAME))
-            .flatMap { f -> runCatching { f.readLines() }.getOrDefault(emptyList()) }.filter { it.isNotBlank() }
+        val older = runCatching { File(dir, "${WdWatchLog.FILE_NAME}.1").readLines() }.getOrDefault(emptyList())
+        val newest = runCatching { File(dir, WdWatchLog.FILE_NAME).readLines() }.getOrDefault(emptyList())
+        return parseCopyLines(older, newest)
+    }
+
+    /**
+     * The copy's lines to records. A torn LAST line of the newest file is a write caught in the act: skipped, not a break (R7-L3b). A bad line anywhere
+     * else still counts as unparseable, and a record lost in the middle is also caught by the sequence check.
+     */
+    internal fun parseCopyLines(older: List<String>, newest: List<String>): Fetched? {
+        val newestLines = newest.filter { it.isNotBlank() }
+        val tornTail = newestLines.lastOrNull()?.takeIf { WdWatchRecord.parse(it) == null }
+        val lines = older.filter { it.isNotBlank() } + (if (tornTail != null) newestLines.dropLast(1) else newestLines)
         val rows = lines.mapNotNull { WdWatchRecord.parse(it) }
         if (rows.isEmpty()) return null
         return Fetched(rows, rows.maxOf { it.seq }, viaFile = true, unparseable = lines.size - rows.size)

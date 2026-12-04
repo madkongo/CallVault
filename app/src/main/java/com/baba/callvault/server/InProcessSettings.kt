@@ -12,6 +12,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.DeadObjectException
 import android.os.IBinder
+import com.baba.callvault.utils.AppLogger
 import java.lang.reflect.InvocationTargetException
 
 /**
@@ -20,19 +21,32 @@ import java.lang.reflect.InvocationTargetException
  * record (the reason a ContentObserver cannot be registered from here: "Failed to find PID", measured on the OP9, 2026-11-26), then `IContentProvider.call("GET_global", key)`.
  * The same route as scrcpy's ContentProvider helper and [BinderDelivery]. A dead provider (DeadObjectException) is acquired again once.
  */
-internal class InProcessSettings(private val sdk: Int = android.os.Build.VERSION.SDK_INT, private val acquire: () -> Any = ::acquireSettingsProvider) {
+internal class InProcessSettings(
+    private val sdk: Int = android.os.Build.VERSION.SDK_INT,
+    /** Gets the provider, held under the given token (the one [release] gives back). */
+    private val acquire: (IBinder) -> Any = ::acquireSettingsProvider,
+    /** Gives the hold taken under the token back to the activity manager (`removeContentProviderExternal`). */
+    private val release: (IBinder) -> Unit = ::releaseSettingsProvider,
+) {
 
     private var provider: Any? = null
     private val token: IBinder = Binder()
 
+    /** Gives the provider hold back (the holder is kept by the activity manager until then). Safe to call twice; the next read acquires again. */
+    @Synchronized fun close() {
+        if (provider == null) return
+        provider = null
+        runCatching { release(token) }.onFailure { AppLogger.w(TAG, "the settings provider hold could not be released: ${it.javaClass.simpleName}") }
+    }
+
     /** The value of a global setting; null when the setting is unset. Throws when the read failed (the caller turns that into "no reading"). */
     @Synchronized fun getGlobal(key: String): String? {
         for (attempt in 0..1) {
-            val p = provider ?: acquire().also { provider = it }
+            val p = provider ?: acquire(token).also { provider = it }
             try {
                 return callProvider(p, sdk, SHELL_PACKAGE, "settings", "GET_global", key, null)?.getString("value")
             } catch (e: InvocationTargetException) {
-                if (e.targetException is DeadObjectException && attempt == 0) { provider = null; continue }
+                if (e.targetException is DeadObjectException && attempt == 0) { close(); continue }
                 throw e.targetException ?: e
             }
         }
@@ -47,11 +61,22 @@ internal class InProcessSettings(private val sdk: Int = android.os.Build.VERSION
         fun systemProperty(key: String): String =
             Class.forName("android.os.SystemProperties").getMethod("get", String::class.java, String::class.java).invoke(null, key, "") as? String ?: ""
 
-        private fun acquireSettingsProvider(): Any {
+        private const val TAG = "CV:InProcessSettings"
+        private const val PROVIDER_NAME = "settings"
+
+        /** The hold [acquireSettingsProvider] took under [token]; without this the activity manager keeps the provider pinned for the life of the process. */
+        private fun releaseSettingsProvider(token: IBinder) {
+            val am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null) ?: throw IllegalStateException("no activity manager")
+            val rcpe = am.javaClass.methods.firstOrNull { it.name == "removeContentProviderExternal" && it.parameterTypes.size == 2 }
+                ?: throw NoSuchMethodException("removeContentProviderExternal(String,IBinder)")
+            rcpe.invoke(am, PROVIDER_NAME, token)
+        }
+
+        private fun acquireSettingsProvider(token: IBinder): Any {
             val am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null) ?: throw IllegalStateException("no activity manager")
             val gcpe = am.javaClass.methods.firstOrNull { it.name == "getContentProviderExternal" && it.parameterTypes.size == 4 }
                 ?: throw NoSuchMethodException("getContentProviderExternal(String,int,IBinder,String)")
-            val holder = gcpe.invoke(am, "settings", USER_0, Binder(), "settings") ?: throw IllegalStateException("no settings provider holder")
+            val holder = gcpe.invoke(am, PROVIDER_NAME, USER_0, token, PROVIDER_NAME) ?: throw IllegalStateException("no settings provider holder")
             return holder.javaClass.getField("provider").get(holder) ?: throw IllegalStateException("settings provider is null")
         }
 
