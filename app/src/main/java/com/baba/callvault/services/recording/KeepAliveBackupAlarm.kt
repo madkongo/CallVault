@@ -258,8 +258,8 @@ internal object KeepAliveBackupAlarm {
         if (DaemonKeepAliveService.startOnce(context, retryAttempt = 0)) {
             log(
                 context,
-                if (setupDone == null) SafeLine.of(KeepAliveLines.BA_STARTED_SETUP_UNKNOWN, KeepAliveArgs.tri(exempt), KeepAliveArgs.allowedBy(exempt, overlay))
-                else SafeLine.of(KeepAliveLines.BA_STARTED, KeepAliveArgs.tri(exempt), KeepAliveArgs.allowedBy(exempt, overlay)),
+                if (setupDone == null) SafeLine.of(KeepAliveLines.BA_STARTED_SETUP_UNKNOWN, KeepAliveArgs.tri(exempt), Arg.code(KeepAliveArgs.allowedBy(exempt, overlay)))
+                else SafeLine.of(KeepAliveLines.BA_STARTED, KeepAliveArgs.tri(exempt), Arg.code(KeepAliveArgs.allowedBy(exempt, overlay))),
             )
             // Accepted is not yet up: the back-off resets only once onStartCommand reached the foreground (onStartedAsync).
             // Until then the step is kept, so a service that fails in onStartCommand still backs off.

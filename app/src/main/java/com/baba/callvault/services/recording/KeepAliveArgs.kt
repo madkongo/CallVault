@@ -24,18 +24,16 @@ internal object KeepAliveArgs {
     /**
      * Why an ACCEPTED foreground start was allowed (#81): the battery exemption, the overlay permission, or, when neither is held,
      * some other system allowance (a bound NotificationListener gives the app a foreground-service-start exemption), so `exempt=false`
-     * next to "started" is not read as a contradiction. Unreadable probes print `unknown`.
+     * next to "started" is not read as a contradiction. Unreadable probes print `unknown`. Pass it as `Arg.code(...)`.
      */
-    fun allowedBy(exempt: Boolean?, overlay: Boolean?): Arg = Arg.line(
-        SafeLine.of(
-            when {
-                exempt == true -> KeepAliveLines.WORD_VIA_BATTERY
-                overlay == true -> KeepAliveLines.WORD_VIA_OVERLAY
-                exempt == false && overlay == false -> KeepAliveLines.WORD_VIA_OTHER
-                else -> KeepAliveLines.WORD_UNKNOWN
-            },
-        ),
-    )
+    enum class AllowedBy { battery_exemption, overlay_permission, other_system_allowance, unknown }
+
+    fun allowedBy(exempt: Boolean?, overlay: Boolean?): AllowedBy = when {
+        exempt == true -> AllowedBy.battery_exemption
+        overlay == true -> AllowedBy.overlay_permission
+        exempt == false && overlay == false -> AllowedBy.other_system_allowance
+        else -> AllowedBy.unknown
+    }
 
     fun tri(b: Boolean?): Arg = if (b == null) Arg.line(SafeLine.of(KeepAliveLines.WORD_UNKNOWN)) else Arg.flag(b)
 
