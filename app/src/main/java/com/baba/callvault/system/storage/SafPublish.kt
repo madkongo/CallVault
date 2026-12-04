@@ -84,7 +84,7 @@ object SafPublish {
         /** The seven folder calls, by the name each has always had in the always-on line. */
         private enum class FolderOp { create, delete, key, list, query, rename, write }
 
-        private fun <T : Any> bounded(op: FolderOp, capMs: Long, work: () -> T?): T? {
+        private fun <T : Any> bounded(op: FolderOp, capMs: Long, onTimeout: () -> Unit = {}, work: () -> T?): T? {
             val left = deadlineElapsedMs?.let { it - android.os.SystemClock.elapsedRealtime() } ?: Long.MAX_VALUE
             val cap = minOf(capMs, left)
             if (cap <= 0L) throw StagedPublish.Unknown("$op: no time left")
@@ -95,7 +95,7 @@ object SafPublish {
                 throw StagedPublish.CapReached("$op: too many folder calls still running")
             }
             return when (val r = BoundedCall.run(
-                BoundedName.PUBLISH_FOLDER_STEP, cap, { log(SafeLine.of(RescueLines.PUBLISH_STEP_NO_ANSWER, Arg.code(op))) }, slot = slot(caller, publishId, op.name),
+                BoundedName.PUBLISH_FOLDER_STEP, cap, { log(SafeLine.of(RescueLines.PUBLISH_STEP_NO_ANSWER, Arg.code(op))) }, onTimeout = onTimeout, slot = slot(caller, publishId, op.name),
             ) { work() }) {
                 is BoundedResult.Done -> r.value
                 BoundedResult.NoValue -> null
@@ -109,7 +109,10 @@ object SafPublish {
         }
 
         override fun write(uri: String): StagedPublish.Write =
-            bounded(FolderOp.write, writeCapMs(src.length())) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
+            bounded(FolderOp.write, writeCapMs(src.length()), onTimeout = { writeTimedOut.set(true) }) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
+
+        /** Set when the write's bound gave up: the abandoned copy thread stops at its next chunk instead of finishing in the background. */
+        private val writeTimedOut = java.util.concurrent.atomic.AtomicBoolean(false)
 
         override fun writeRunning(publishId: String): Boolean =
             StagingRegister.Caller.entries.any { BoundedCall.isRunning(BoundedName.PUBLISH_FOLDER_STEP, slot(it, publishId, "write")) }
@@ -165,23 +168,33 @@ object SafPublish {
         /** Copies [src] in 64 KB chunks; [StagedPublish.Write.STOPPED] when [shouldStop] says a call started. */
         private fun copy(dest: Uri): StagedPublish.Write {
             val out = context.contentResolver.openOutputStream(dest, "wt") ?: return StagedPublish.Write.FAILED
-            out.use { o ->
-                src.inputStream().use { input ->
-                    val buf = ByteArray(CHUNK)
-                    val crashAt = if (crashMidCopy) src.length() / 2 else -1L
-                    var copied = 0L
-                    var n = input.read(buf)
-                    while (n >= 0) { // ends at the source's end: bounded by its length
-                        if (shouldStop()) return StagedPublish.Write.STOPPED
-                        o.write(buf, 0, n)
-                        copied += n
+            val crashAt = if (crashMidCopy) src.length() / 2 else -1L
+            return src.inputStream().use { input ->
+                out.use { o ->
+                    copyUnlessStopped(input, o, { shouldStop() || writeTimedOut.get() }) { copied ->
                         if (crashAt in 0..copied) { o.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // debug fault only
-                        n = input.read(buf)
                     }
                 }
             }
-            return StagedPublish.Write.OK
         }
+    }
+
+    /**
+     * Copies [input] to [out] in [CHUNK] pieces; [StagedPublish.Write.STOPPED] when [stop] says so (a call started, or the write's bound
+     * timed out and nobody waits for this copy any more). [afterChunk] gets the running total.
+     */
+    internal fun copyUnlessStopped(input: java.io.InputStream, out: java.io.OutputStream, stop: () -> Boolean, afterChunk: (Long) -> Unit = {}): StagedPublish.Write {
+        val buf = ByteArray(CHUNK)
+        var copied = 0L
+        var n = input.read(buf)
+        while (n >= 0) { // ends at the source's end: bounded by its length
+            if (stop()) return StagedPublish.Write.STOPPED
+            out.write(buf, 0, n)
+            copied += n
+            afterChunk(copied)
+            n = input.read(buf)
+        }
+        return StagedPublish.Write.OK
     }
 
     private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
