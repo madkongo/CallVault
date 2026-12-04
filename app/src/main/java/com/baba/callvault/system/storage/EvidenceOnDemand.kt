@@ -51,18 +51,17 @@ internal class EvidenceOnDemand(private val context: Context, private val stillT
         val waiting = runCatchingSuspend { dao.all(KIND).associateBy { it.displayName } }.getOrNull() ?: return 0
         var overBudget = 0
         var failedNow = 0 // proofs that failed in THIS run (the log line); [failed] also holds names still waiting in back-off
-        for (e in candidates.filter(::needsProof).sortedBy { it.lastModified }) {
+        val toProve = candidates.filter(::needsProof).sortedBy { it.lastModified }
+        // Every call still waiting after a failed proof stays named by the notice, whatever the loop below reaches this run (the 20-proof
+        // limit, the byte budget, no unmetered network): it must not clear and come back (lows row 112).
+        toProve.filter { (waiting[it.displayName]?.nextAt ?: 0L) > now }.forEach { failed += it.displayName }
+        for (e in toProve) {
             if (attempts >= MAX_PROOFS) break
             val sz = e.localSizeBytes ?: 0L
             // Over what is left of the budget: skipped, never a stop, so smaller calls still get proven (round 5b). One call larger than
             // the whole budget is proven alone when it is the first one this run reaches.
             if (bytes + sz > MAX_BYTES && !(attempts == 0 && sz > MAX_BYTES)) { overBudget++; continue }
-            if ((waiting[e.displayName]?.nextAt ?: 0L) > now) {
-                // Still waiting after a failed proof: no new attempt, but the call is still unconfirmed, so the notice keeps naming it
-                // (lows row 112: it must not clear while the call waits for its retry and then come back).
-                failed += e.displayName
-                continue
-            }
+            if ((waiting[e.displayName]?.nextAt ?: 0L) > now) continue // already counted as failed above
             val outcome = CopyProof.verify(context, stillThere.copier(), e.displayName, e.localUri!!.toUri(), e.localSizeBytes!!, e.driveUri!!.toUri(), ::journal)
             if (outcome.notRun) break // no unmetered network: nothing is attempted this run, nothing is a failure
             attempts++

@@ -167,6 +167,40 @@ class G16cRound5Test {
     }
 
     @Test
+    fun `row 112 - the notice clears once the back-off retry is verified`() = runBlocking<Unit> {
+        preUpdateRow()
+        copier.verify = Verify.DIFFERENT
+        prefs.setRetentionLocalDays(1)
+        retention()
+        assertEquals(1, notices())
+        val dao = RecordingDatabase.get(context).driveCheckBackoffDao()
+        dao.upsert(dao.find(call, EvidenceOnDemand.KIND)!!.copy(nextAt = 0L)) // the back-off has run out
+        copier.verify = Verify.VERIFIED
+
+        retention()
+
+        assertEquals(2, copier.verifies)
+        assertFalse("proven, so the phone copy is deleted", call in DriveSweepHarness.files)
+        assertEquals(0, notices())
+    }
+
+    @Test
+    fun `row 112 - with no unmetered network a call waiting in back-off keeps the notice`() = runBlocking<Unit> {
+        preUpdateRow()
+        copier.verify = Verify.DIFFERENT
+        prefs.setRetentionLocalDays(1)
+        retention()
+        assertEquals(1, notices())
+        CopyProof.networkForTest = { DrivePresencePass.Network(true, unmetered = false) }
+
+        retention()
+
+        assertEquals("no new proof", 1, copier.verifies)
+        assertTrue(call in DriveSweepHarness.files)
+        assertEquals("the notice does not clear and come back", 1, notices())
+    }
+
+    @Test
     fun `H1 - the per-run bound - at most 20 proofs`() = runBlocking<Unit> {
         (0 until 25).forEach { preUpdateRow(name(it)) }
         copier.verify = Verify.DIFFERENT

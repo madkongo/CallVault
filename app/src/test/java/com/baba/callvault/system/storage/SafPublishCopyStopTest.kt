@@ -28,17 +28,49 @@ class SafPublishCopyStopTest {
         assertEquals(data.size, out.size())
     }
 
+    private class Clock { var ms = 0L; fun now() = ms * 1_000_000L }
+
     @Test
-    fun `a timed-out flag set mid-copy stops it at the next chunk`() {
-        val timedOut = AtomicBoolean(false)
-        val callStarted = false
+    fun `a slow copy that keeps moving after the bound timed out still completes`() {
+        val clock = Clock()
+        val guard = SafPublish.StallGuard(stallMs = 30_000L, clock = clock::now)
+        val timedOut = AtomicBoolean(true) // the bound gave up long ago
         val out = ByteArrayOutputStream()
-        val r = SafPublish.copyUnlessStopped(ByteArrayInputStream(data), out, { callStarted || timedOut.get() }) { copied ->
-            if (copied >= 2 * 64 * 1024) timedOut.set(true)
+        val r = SafPublish.copyUnlessStopped(ByteArrayInputStream(data), out, { timedOut.get() && guard.stalled() }) {
+            clock.ms += 20_000L // each chunk takes 20 s: slow, but under the stall window
+            guard.moved()
         }
-        assertEquals(StagedPublish.Write.STOPPED, r)
-        assertTrue("stopped well before the end: ${out.size()}", out.size() < data.size)
-        assertEquals(2 * 64 * 1024, out.size())
+        assertEquals(StagedPublish.Write.OK, r)
+        assertEquals(data.size, out.size())
+    }
+
+    @Test
+    fun `a copy that stalls after the bound timed out stops and the private source is untouched`() {
+        val clock = Clock()
+        val guard = SafPublish.StallGuard(stallMs = 30_000L, clock = clock::now)
+        val timedOut = AtomicBoolean(true)
+        val src = java.io.File.createTempFile("priv", ".ogg").also { it.writeBytes(data) }
+        try {
+            val out = ByteArrayOutputStream()
+            var chunks = 0
+            val r = SafPublish.copyUnlessStopped(src.inputStream(), out, { timedOut.get() && guard.stalled() }) {
+                chunks++
+                clock.ms += if (chunks == 2) 31_000L else 1_000L // the second chunk hangs past the window
+                if (chunks != 2) guard.moved()
+            }
+            assertEquals(StagedPublish.Write.STOPPED, r)
+            assertTrue(out.size() < data.size)
+            assertTrue("the private copy is kept", src.exists() && src.length() == data.size.toLong())
+        } finally { src.delete() }
+    }
+
+    @Test
+    fun `a stall before the bound timed out does not stop the copy`() {
+        val clock = Clock()
+        val guard = SafPublish.StallGuard(stallMs = 30_000L, clock = clock::now)
+        val out = ByteArrayOutputStream()
+        val r = SafPublish.copyUnlessStopped(ByteArrayInputStream(data), out, { false || (false && guard.stalled()) }) { clock.ms += 60_000L }
+        assertEquals(StagedPublish.Write.OK, r)
     }
 
     @Test

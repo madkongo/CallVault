@@ -108,11 +108,11 @@ object SafPublish {
             DocumentsContract.createDocument(context.contentResolver, parentUri(), mime, name)?.toString()
         }
 
-        override fun write(uri: String): StagedPublish.Write =
-            bounded(FolderOp.write, writeCapMs(src.length()), onTimeout = { writeTimedOut.set(true) }) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
-
-        /** Set when the write's bound gave up: the abandoned copy thread stops at its next chunk instead of finishing in the background. */
-        private val writeTimedOut = java.util.concurrent.atomic.AtomicBoolean(false)
+        override fun write(uri: String): StagedPublish.Write {
+            // One flag PER WRITE: an instance that writes twice never carries an earlier write's timeout into the next one.
+            val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
+            return bounded(FolderOp.write, writeCapMs(src.length()), onTimeout = { timedOut.set(true) }) { copy(Uri.parse(uri), timedOut) } ?: StagedPublish.Write.FAILED
+        }
 
         override fun writeRunning(publishId: String): Boolean =
             StagingRegister.Caller.entries.any { BoundedCall.isRunning(BoundedName.PUBLISH_FOLDER_STEP, slot(it, publishId, "write")) }
@@ -166,12 +166,14 @@ object SafPublish {
         private fun parentUri(): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, folderId)
 
         /** Copies [src] in 64 KB chunks; [StagedPublish.Write.STOPPED] when [shouldStop] says a call started. */
-        private fun copy(dest: Uri): StagedPublish.Write {
+        private fun copy(dest: Uri, timedOut: java.util.concurrent.atomic.AtomicBoolean): StagedPublish.Write {
             val out = context.contentResolver.openOutputStream(dest, "wt") ?: return StagedPublish.Write.FAILED
             val crashAt = if (crashMidCopy) src.length() / 2 else -1L
+            val guard = StallGuard()
             return src.inputStream().use { input ->
                 out.use { o ->
-                    copyUnlessStopped(input, o, { shouldStop() || writeTimedOut.get() }) { copied ->
+                    copyUnlessStopped(input, o, { shouldStop() || (timedOut.get() && guard.stalled()) }) { copied ->
+                        guard.moved()
                         if (crashAt in 0..copied) { o.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // debug fault only
                     }
                 }
@@ -179,9 +181,19 @@ object SafPublish {
         }
     }
 
+    /** No bytes for this long, after the write's bound gave up, ends the abandoned copy; a copy that keeps moving finishes (lows r2). */
+    internal const val STALL_MS = 30_000L
+
+    /** Measures the gap since the last chunk landed. A slow but moving provider never trips it; a hung one does. */
+    internal class StallGuard(private val stallMs: Long = STALL_MS, private val clock: () -> Long = System::nanoTime) {
+        private var last = clock()
+        fun moved() { last = clock() }
+        fun stalled(): Boolean = (clock() - last) / 1_000_000L >= stallMs
+    }
+
     /**
      * Copies [input] to [out] in [CHUNK] pieces; [StagedPublish.Write.STOPPED] when [stop] says so (a call started, or the write's bound
-     * timed out and nobody waits for this copy any more). [afterChunk] gets the running total.
+     * timed out AND no bytes have moved for [STALL_MS]). [afterChunk] gets the running total.
      */
     internal fun copyUnlessStopped(input: java.io.InputStream, out: java.io.OutputStream, stop: () -> Boolean, afterChunk: (Long) -> Unit = {}): StagedPublish.Write {
         val buf = ByteArray(CHUNK)

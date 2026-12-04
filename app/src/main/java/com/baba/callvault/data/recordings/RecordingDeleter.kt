@@ -324,21 +324,30 @@ object RecordingDeleter {
     fun keyOf(uri: Uri): String =
         runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
 
-    /** What each pending delete covers: the chosen copies' document keys, or an empty set for "the whole recording". */
-    suspend fun pendingScopes(context: Context): Map<String, Map<String, Long?>> =
+    /**
+     * What each pending delete covers, by document key: the chosen copies with the identity stored for each. An EMPTY map means "the
+     * whole recording" and is produced only by a row with no copy lines. A narrow row whose lines all fail to parse maps to a marker
+     * that matches no document, so it covers NOTHING (never the whole recording).
+     */
+    internal suspend fun pendingScopes(context: Context): Map<String, Map<String, PendingCopy>> =
         runCatchingSuspend {
             RecordingDatabase.get(context).pendingUserDeleteDao().all().associate { row ->
-                row.displayName to row.copyUris.split('\n').filter { it.isNotEmpty() }.mapNotNull { PendingCopy.parse(it) }
-                    .associate { keyOf(Uri.parse(it.uri)) to it.size }
+                val lines = row.copyUris.split('\n').filter { it.isNotEmpty() }
+                val parsed = lines.mapNotNull { PendingCopy.parse(it) }.associateBy { keyOf(Uri.parse(it.uri)) }
+                row.displayName to if (lines.isNotEmpty() && parsed.isEmpty()) mapOf(NO_COPY_KEY to PendingCopy("", null)) else parsed
             }
         }.getOrDefault(emptyMap())
 
+    private const val NO_COPY_KEY = ""
+
     /**
-     * Whether a pending delete's [scope] covers the copy at [uri] whose catalog size is [size]: an empty scope is the whole recording;
-     * a narrow one covers a copy only with the same document AND the size it had when the user chose it.
+     * Whether a pending delete's [scope] covers the copy at [uri] of the catalog [row]: an empty scope is the whole recording; a narrow
+     * one covers a copy only when the row is still the file the user chose (same document, size AND last-modified).
      */
-    fun covers(scope: Map<String, Long?>, uri: String, size: Long?): Boolean =
-        scope.isEmpty() || (size != null && scope[keyOf(Uri.parse(uri))] == size)
+    internal fun covers(scope: Map<String, PendingCopy>, uri: String, row: com.baba.callvault.data.recordings.db.RecordingEntry): Boolean =
+        scope.isEmpty() || scope[keyOf(Uri.parse(uri))]?.takeIf { it.uri.isNotEmpty() }?.let { copy ->
+            copy.size != null && PendingCopy.sizeOf(row, uri) == copy.size && (copy.modified == null || row.lastModified == copy.modified)
+        } == true
 
     /** Whether [name] has a pending user-delete row; null when the table could not be read (never "no row"). */
     suspend fun isPending(context: Context, name: String): Boolean? =
@@ -361,11 +370,16 @@ object RecordingDeleter {
         // anything is touched, so its age does not matter: the promise "will finish deleting" holds until it is kept (lows row 48).
         // A whole-recording record has no identity to check; after a day it may be a file the user has since put back, so only
         // that one is dropped, and the drop is logged (counts only), never silent.
-        val staleNarrow = pending.filter { it !in recent && it.copyUris.isNotEmpty() }
-        val staleWhole = pending.filter { it !in recent && it.copyUris.isEmpty() }.map { it.displayName }
-        if (staleWhole.isNotEmpty()) {
-            AppLogger.w(TAG, "${staleWhole.size} whole-recording delete(s) older than 24 h were dropped without acting: no identity to check")
-            runCatchingSuspend { dao.clear(staleWhole) }.onFailure { AppLogger.w(TAG, "Could not clear stale deletes: ${it.javaClass.simpleName}") }
+        // A narrow record whose every line carries the identity (URI, size, last-modified) is checked against the catalog before anything
+        // is touched, so its age does not matter. A legacy size-only line and a whole-recording record have no full identity: after a
+        // day they may describe a file the user has since put back, so they are dropped, and the drop is logged (counts only), never
+        // silent. The proper identity for whole rows is BabApps #513. The drain also runs on every device-folder rescan.
+        val staleAll = pending.filter { it !in recent }
+        val staleNarrow = staleAll.filter { row -> row.copyUris.isNotEmpty() && row.copyUris.split('\n').filter { it.isNotEmpty() }.all { PendingCopy.parse(it)?.modified != null } }
+        val staleDropped = (staleAll - staleNarrow.toSet()).map { it.displayName }
+        if (staleDropped.isNotEmpty()) {
+            AppLogger.w(TAG, "${staleDropped.size} pending delete(s) older than 24 h were dropped without acting: no full identity to check")
+            runCatchingSuspend { dao.clear(staleDropped) }.onFailure { AppLogger.w(TAG, "Could not clear stale deletes: ${it.javaClass.simpleName}") }
         }
         if (staleNarrow.isNotEmpty()) AppLogger.w(TAG, "${staleNarrow.size} copy delete(s) older than 24 h are finished against their stored identity")
         // Each row is finished at the scope the user chose: the whole recording, or only the copies written down. Never wider.
@@ -389,7 +403,7 @@ object RecordingDeleter {
             val row = copy?.let { runCatchingSuspend { db.recordingDao().findByUri(it.uri) }.getOrNull() }
             if (copy != null && row != null && copy.matches(row)) valid += Uri.parse(copy.uri) else dropped++
         }
-        if (dropped > 0) AppLogger.w(TAG, "$dropped pending copy delete(s) no longer match a catalog row and size; dropped, not acted on")
+        if (dropped > 0) AppLogger.w(TAG, "$dropped pending copy delete(s) no longer match a catalog row, size and last-modified; dropped, not acted on")
         if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid)
     }
 
