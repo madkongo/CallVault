@@ -22,7 +22,7 @@ enum class RouteReason {
     CAP_SPENT, BACKOFF, FAIL_SAME_MODE,
 
     // going on
-    PROBE_NEEDED, FAR_LOST_SWITCH, LEARNED_FLIP, BACK_MODE_IN_CALL, BACK_CHOSEN_FAR_LOST, BACK_FOREIGN_PLAYER, BACK_WAITING,
+    PROBE_NEEDED, FAR_LOST_SWITCH, LEARNED_FLIP, RECONCILED, SHIPPED_AT_START, SHIPPED_MID_CALL, BACK_MODE_IN_CALL, BACK_CHOSEN_FAR_LOST, BACK_FOREIGN_PLAYER, BACK_WAITING,
 
     // declared (§3.1)
     SWITCH_NO_FAR_SIDE, CHOSEN_FAR_LOST, CAP_SPENT_FAR_ZERO, LOST_SIDE_NO_ROUTE, NO_SIDE_NO_MIC, DECIDE_ERROR, RELEASE_UNPROVEN, MIX_WOULD_MUTE_USER,
@@ -82,6 +82,10 @@ data class RouteInputs(
     val foreignPlayerSeen: Boolean = false,
     /** The user's VOICE_CALL channel when known (the learned map or the override); the source spans of the file name it. Null = unknown. */
     val nearChannel: Int? = null,
+    /** The far source the recorder itself says it is on (the last CHECK's `far=`); null when it was not asked or did not answer. The route's belief follows it after an UNKNOWN switch (r5 H3). */
+    val recorderFar: FarChoice? = null,
+    /** The user's VOICE_CALL channel at exact zero for this long (counted); 0 when it has sound or is unknown. Both sides gone is NO_SIDE_NO_MIC, not "only your side" (r5 M3). */
+    val nearRunMs: Long = 0L,
 )
 
 /**
@@ -112,6 +116,8 @@ object CallSourceRoute {
         val lost = i.vcFarRunMs >= SwitchThresholds.DECLARE_MS
         if (lost && why !in NOT_A_GUARD) {
             return when {
+                // Both of VOICE_CALL's channels are gone (the #45 Fold2 shape) and no route was possible: the user's side is missing too, so the notice must not say "only your side" (§4.5, r5 M3).
+                i.nearRunMs >= SwitchThresholds.DECLARE_MS -> RouteDecision(RouteAction.DECLARE, RouteReason.NO_SIDE_NO_MIC, why)
                 why == RouteReason.CAP_SPENT -> RouteDecision(RouteAction.DECLARE, RouteReason.CAP_SPENT_FAR_ZERO)
                 s.switchesUsed > 0 -> RouteDecision(RouteAction.DECLARE, RouteReason.SWITCH_NO_FAR_SIDE, why)
                 else -> RouteDecision(RouteAction.DECLARE, RouteReason.LOST_SIDE_NO_ROUTE, why)
@@ -124,8 +130,12 @@ object CallSourceRoute {
     private class Block(val reason: RouteReason) : Step()
     private class Go(val action: RouteAction, val reason: RouteReason) : Step()
 
-    /** Reasons that are not a guard that keeps a switch away for good: the far side is not lost yet, the back-off ends by itself, or #416 judges a lost near side, and a mixed capture's far run cannot be read at all (D3-4: log-only). */
-    private val NOT_A_GUARD = setOf(RouteReason.FAR_NOT_LOST, RouteReason.BACKOFF, RouteReason.NEAR_LOST, RouteReason.ROUTE_FAR_UNPROVABLE)
+    /** Reasons that are not a guard that keeps a switch away for good: the far side is not lost yet, the call is not a Wi-Fi call (IN_CALL, or not read as a managed call), the back-off ends by itself, or #416 judges a lost near side, and a mixed capture's far run cannot be read at all (D3-4: log-only). */
+    private val NOT_A_GUARD = setOf(
+        RouteReason.FAR_NOT_LOST, RouteReason.BACKOFF, RouteReason.NEAR_LOST, RouteReason.ROUTE_FAR_UNPROVABLE,
+        // r5 H1 (§3.1): VOICE_CALL's far lost under IN_CALL (or with no managed call read) and never switched is today's end verdict (#416), never a route declaration.
+        RouteReason.NOT_MANAGED, RouteReason.MODE_POINTS_HERE,
+    )
 
     private fun forwardBlock(s: RouteState, i: RouteInputs): Step {
         if (i.managedCall != CallRead.UP) return Block(RouteReason.NOT_MANAGED)

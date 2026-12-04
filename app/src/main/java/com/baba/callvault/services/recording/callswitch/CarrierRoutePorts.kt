@@ -10,6 +10,9 @@ package com.baba.callvault.services.recording.callswitch
 import android.content.Context
 import android.media.AudioManager
 import com.baba.callvault.data.voip.VoipCallApps
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedName
+import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.CompositeSource
 import com.baba.callvault.server.FarSrc
 import com.baba.callvault.server.LiveCaptureZeroRun
@@ -63,8 +66,16 @@ internal class CarrierRoutePorts(
     private val speakerOn: () -> Boolean? = { runCatching { app.getSystemService(AudioManager::class.java)?.isSpeakerphoneOn }.getOrNull() },
     /** Where the spans of a call that switched go, for the details file's `callvault.sources[]`. */
     private val publishSpans: (List<SourceSpan>) -> Unit = {},
+    /** Whether the call is ACTIVE and not held right now (true counts, false does not, null = unreadable and counts). Blocking: `cv-route` only (r5 H1). */
+    countsNow: () -> Boolean? = CallCountability::read,
+    /** The number the route's requests continue from (a restarted route of the same call, r5 M6). */
+    seqStart: Int = 0,
 ) : RoutePorts {
-    private val seq = AtomicInteger(0)
+    private val countedRuns = CountedRuns(countsNow)
+    private val seq = AtomicInteger(seqStart)
+
+    /** The last request number sent: a restarted route continues from it. */
+    val lastSeq: Int get() = seq.get()
     private var inCallSeen = false
     private var lastMode = Int.MIN_VALUE
     private var modeEpoch = 0
@@ -109,12 +120,18 @@ internal class CarrierRoutePorts(
         }
     }
 
-    private fun ask(name: String, flags: Int): SwitchReply? {
+    /**
+     * One ask of the recorder, bounded (r5 Kotlin M4): the binder call runs under [BoundedCall] and the route waits at most [boundMs] (a probe: its own, longer bound). A recorder that does not
+     * answer in time is a null reply (UNKNOWN to the caller), never a route that waits for ever; one wedged call keeps its slot, so the next ask is refused at once rather than piled up.
+     */
+    private fun ask(name: String, flags: Int, boundMs: Long = if (flags == FLAG_PROBE) SwitchThresholds.PROBE_APP_BOUND_MS else SwitchThresholds.ASK_APP_BOUND_MS): SwitchReply? {
         val target = targetOf(name)
         val svc = RecorderConnection.service ?: return null
         val level = runCatching { svc.recorderApiLevel() }.getOrNull()
         CallSwitchLevelGate.refusal(level)?.let { line(CallSwitchLog.levelGate(it)); return null }
-        return SwitchReply.parse(runCatching { svc.switchCallSource(target, callToken(), seq.incrementAndGet(), flags) }.getOrNull())
+        val token = callToken(); val number = seq.incrementAndGet()
+        val outcome = BoundedCall.run(BoundedName.ROUTE_ASK, boundMs, log = ::line) { svc.switchCallSource(target, token, number, flags) }
+        return SwitchReply.parse((outcome as? BoundedResult.Done)?.value)
     }
 
     private fun line(l: SafeLine) { sink(l) }
@@ -160,16 +177,23 @@ internal class CarrierRoutePorts(
         val knowledge = nearKnowledgeOf(nearCh, runs)
         if (knowledge != lastNearLogged) { lastNearLogged = knowledge; CallSwitchLog.nearLineOf(knowledge)?.let { line(it) } }
         if (nearCh == null) tellNearTest()
-        val nearRun = runs?.getOrNull(2)?.takeIf { it >= 0 } ?: LiveCaptureZeroRun.NONE
+        val nearRunRaw = runs?.getOrNull(2)?.takeIf { it >= 0 } ?: LiveCaptureZeroRun.NONE
+        // r5 H1: a run counts only while the call is ACTIVE and not held (an unanswered ring-out or a far-side hold is not a lost far side).
+        val vcFarRaw = runs?.getOrNull(4)?.takeIf { it >= 0 } ?: 0L
+        val sinkFarRaw = runs?.getOrNull(5)?.takeIf { it >= 0 } ?: 0L
+        countedRuns.refresh(now, vcFarRaw, sinkFarRaw, nearRunRaw)
+        val vcFar = countedRuns.counted(vcFarRaw, now)
+        val sinkFar = countedRuns.counted(sinkFarRaw, now)
+        val nearRun = if (nearRunRaw >= 0) countedRuns.counted(nearRunRaw, now) else nearRunRaw
         lastNearRunMs = nearRun
-        val vcFar = runs?.getOrNull(4)?.takeIf { it >= 0 } ?: 0L
-        val sinkFar = runs?.getOrNull(5)?.takeIf { it >= 0 } ?: 0L
         val inputs = RouteInputs(
             nowMs = now, managedCall = if (raw.managedCall) CallRead.UP else CallRead.DOWN, mode = mode, modeEpoch = modeEpoch, inCallSeenFirst = inCallSeen,
             voiceCommPlayerExists = raw.voiceCallPlayers > 0, appCallHeld = raw.appCallHeld, mix = mix, engineCanSwitch = engineCanSwitch(),
             near = knowledge, vcFarRunMs = vcFar, sinkFarRunMs = sinkFar,
             vcFarHasRecentSound = runs != null && runs.getOrNull(4)?.let { it in 0 until SwitchThresholds.VC_FAR_RECENT_SOUND_MS } == true,
             probe = probe, foreignPlayerSeen = foreign, nearChannel = nearCh,
+            nearRunMs = nearRun.coerceAtLeast(0L),
+            recorderFar = when (reply?.far) { FarSrc.SINK -> FarChoice.SINK; FarSrc.VC_FAR -> FarChoice.VC_FAR; null -> null },
         )
         lastInputs = inputs
         return inputs
@@ -243,7 +267,7 @@ internal class CarrierRoutePorts(
         val deadline = clock() + SwitchThresholds.K1_APP_BOUND_MS
         while (clock() < deadline) {
             pause(K1_POLL_MS)
-            val r = ask("SINK", FLAG_CHECK)
+            val r = ask("SINK", FLAG_CHECK, boundMs = (deadline - clock()).coerceIn(K1_POLL_MS, SwitchThresholds.ASK_APP_BOUND_MS))
             if (r?.far == FarSrc.SINK && r.code != SwitchCode.REFUSED_NO_COMPOSITE) return SwitchResult.OK
         }
         return SwitchResult.UNKNOWN // the recorder may still be opening: the next CHECK reconciles it, and nothing is claimed
@@ -257,10 +281,11 @@ internal class CarrierRoutePorts(
         // Both of VOICE_CALL's channels at zero: the case K3 (the gated microphone) exists for. It is not run here (no build is cleared), and the report says which term of the shipped clearance failed.
         if (lastNearRunMs >= SwitchThresholds.DECLARE_MS) logNoNearSide(key)
         showNotice(
-            when (key) {
-                RouteReason.NO_SIDE_NO_MIC -> com.baba.callvault.R.string.wifi_call_not_recorded
+            when {
+                // Neither side was recorded: not "only your side" (r5 M3).
+                decision.reason == RouteReason.NO_SIDE_NO_MIC || key == RouteReason.NO_SIDE_NO_MIC -> com.baba.callvault.R.string.wifi_call_not_recorded
                 // Only the user's own setting keeps the far side away: the notice says which one, so the way out is one tap.
-                RouteReason.USER_OFF -> com.baba.callvault.R.string.wifi_call_one_sided_setting_off
+                key == RouteReason.USER_OFF -> com.baba.callvault.R.string.wifi_call_one_sided_setting_off
                 else -> com.baba.callvault.R.string.wifi_call_one_sided
             },
         )

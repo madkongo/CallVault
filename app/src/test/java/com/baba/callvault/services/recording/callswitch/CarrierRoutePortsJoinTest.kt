@@ -39,6 +39,7 @@ class CarrierRoutePortsJoinTest {
     private data class Ask(val target: String, val token: Long, val flags: Int)
 
     private val asked = ArrayList<Ask>()
+    private val seqs = ArrayList<Int>()
     private val lines = ArrayList<String>()
     private val notices = ArrayList<Int>()
     private var now = 0L
@@ -53,10 +54,11 @@ class CarrierRoutePortsJoinTest {
     private fun reply(code: SwitchCode, far: FarSrc, seq: Int = 1) = SwitchReply(code, far, NearSrc.VC, seq)
 
     @Before fun setUp() {
+        com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         val svc = mockk<IRecorderService>(relaxed = true)
         every { svc.recorderApiLevel() } returns 9
         every { svc.switchCallSource(any(), any(), any(), any()) } answers {
-            val a = Ask(firstArg(), secondArg(), arg(3)); asked += a; script(a).encode()
+            val a = Ask(firstArg(), secondArg(), arg(3)); asked += a; seqs += thirdArg<Int>(); script(a).encode()
         }
         mockkObject(RecorderConnection)
         every { RecorderConnection.service } returns svc
@@ -204,5 +206,37 @@ class CarrierRoutePortsJoinTest {
         assertEquals(CallSwitchLog.GateLabel.PASS, p.gateLabel())
         p.noteGate(com.baba.callvault.services.recording.handoff.GateVerdict.Pending)
         assertEquals("a pending verdict says nothing new", CallSwitchLog.GateLabel.PASS, p.gateLabel())
+    }
+
+    // ---- r5 Kotlin M6: a restarted route continues the request numbers ----
+
+    @Test fun `a restarted route continues from the last request number, so the recorder never refuses it as stale`() {
+        val first = ports()
+        first.readInputs(RouteState(), ProbeState.NOT_RUN); first.probe()
+        val last = first.lastSeq
+        assertTrue(last >= 2)
+        seqs.clear()
+        val second = CarrierRoutePorts(
+            app = ApplicationProvider.getApplicationContext<Application>(), voipSettingOn = { false }, engineCanSwitch = { true }, callToken = { 0x777L }, showNotice = {},
+            sink = {}, clock = { now }, nearChannel = { 1 }, readRuns = { runs }, seqStart = last,
+        )
+        second.readInputs(RouteState(), ProbeState.NOT_RUN)
+        assertEquals(last + 1, seqs.first())
+    }
+
+    // ---- r5 Kotlin M4: an ask the recorder never answers is bounded ----
+
+    @Test(timeout = 60_000) fun `an ask that the recorder never answers returns null at the bound instead of waiting for ever`() {
+        val svc = mockk<IRecorderService>(relaxed = true)
+        every { svc.recorderApiLevel() } returns 9
+        val release = java.util.concurrent.CountDownLatch(1)
+        every { svc.switchCallSource(any(), any(), any(), any()) } answers { release.await(30, java.util.concurrent.TimeUnit.SECONDS); reply(SwitchCode.READY, FarSrc.VC_FAR).encode() }
+        every { RecorderConnection.service } returns svc
+        val p = ports()
+        val started = System.nanoTime()
+        val result = p.probe() // a probe's own bound is 8 s of the real clock; the hung ask comes back as UNAVAILABLE
+        release.countDown()
+        assertEquals(ProbeState.UNAVAILABLE, result)
+        assertTrue("it came back at about the probe bound, not after the 30 s of the wedge", (System.nanoTime() - started) / 1_000_000 < 15_000)
     }
 }
