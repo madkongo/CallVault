@@ -153,7 +153,7 @@ class G16cRound5Test {
     }
 
     @Test
-    fun `H1 and item 2 - a proof that fails keeps the phone copy, posts the notice, backs off, and the notice clears on a run with no failure`() = runBlocking<Unit> {
+    fun `H1 and item 2 - a proof that fails keeps the phone copy, posts the notice, backs off, and the notice stays while the call waits for its retry`() = runBlocking<Unit> {
         preUpdateRow()
         copier.verify = Verify.DIFFERENT
         prefs.setRetentionLocalDays(1)
@@ -161,9 +161,9 @@ class G16cRound5Test {
         assertTrue(call in DriveSweepHarness.files)
         assertEquals(1, notices())
         assertTrue(RecordingDatabase.get(context).driveCheckBackoffDao().find(call, EvidenceOnDemand.KIND) != null)
-        retention() // in back-off: no proof this run, no failure: the notice clears
+        retention() // in back-off: no new proof this run, and the call is still unconfirmed: the notice stays (lows row 112, no flicker)
         assertEquals(1, copier.verifies)
-        assertEquals(0, notices())
+        assertEquals(1, notices())
     }
 
     @Test
