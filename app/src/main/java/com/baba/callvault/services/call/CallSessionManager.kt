@@ -767,14 +767,13 @@ class CallSessionManager private constructor(context: Context) {
      * non-alarming paths.
      */
     private fun reportGapIfPrerequisiteMissing(metadata: RecordingMetadata) {
-        runCatching {
-            val missing = SetupPrerequisites.missing(appContext)
-            SetupHealthStore(appContext).recordMissedForMissingPrerequisite(
-                missing,
-                System.currentTimeMillis(),
-                metadata.getBestNumber()?.takeIf { it.isNotBlank() }
-            )
-        }.onFailure { AppLogger.w(TAG, "Could not record setup-health gap: ${it.message}") }
+        val atMillis = System.currentTimeMillis() // the call's moment; the check runs off main (BabApps #505: it reads Shizuku's status)
+        val label = metadata.getBestNumber()?.takeIf { it.isNotBlank() }
+        managerScope.launch(Dispatchers.IO) {
+            com.baba.callvault.utils.runCatchingSuspend {
+                SetupHealthStore(appContext).recordMissedForMissingPrerequisite(SetupPrerequisites.missing(appContext), atMillis, label)
+            }.onFailure { AppLogger.w(TAG, "Could not record setup-health gap: ${it.message}") }
+        }
     }
 
     // Private helpers
