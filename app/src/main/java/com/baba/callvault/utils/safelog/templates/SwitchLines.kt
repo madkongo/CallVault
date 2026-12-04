@@ -32,6 +32,7 @@ enum class SwitchLines(override val text: String) : LogTemplate {
     SW_TX_RESULT("mode switch {}→{} id={}: {} (source serving={}, cause={})"),
     SW_TX_LATE_KEPT("mode switch id={}: the late {} recorder was kept ({})"),
     SW_TX_RESTORED("mode switch id={}: restored {}, up={}"),
+    SW_TX_VOIP_WAIT_INTERRUPTED("mode switch: the VoIP step was interrupted while waiting for an earlier arm; it did not arm again"),
     SW_REASON_GATE("{}"),
     SW_REASON_SHIZUKU_LOCK("Shizuku lock timed out"),
     SW_REASON_DESTROY_NO_ANSWER("destroy did not answer"),
