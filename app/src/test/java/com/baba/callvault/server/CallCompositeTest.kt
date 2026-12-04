@@ -156,9 +156,49 @@ class CallCompositeTest {
         assertEquals(FarSrc.VC_FAR, r.c.far())
         assertTrue(r.host.closes >= 1)
     }
+    // ---- r5 Kotlin M3: no orphan sink after the stream ended ----
+
+    @Test fun `a sink candidate is refused once the stream has ended and nothing is opened`() {
+        val r = Rig()
+        r.run(500)
+        r.c.finish()
+        assertEquals(SwitchCode.REFUSED_STOPPED, r.c.openCandidate(carrier, 1))
+        assertEquals("the host opened nothing", 0, r.host.opens)
+    }
+
+    @Test fun `a sink that finished opening after the stream ended is closed, not left as an orphan`() {
+        lateinit var c: CallComposite
+        val host = object : SinkHost {
+            var closes = 0
+            override fun open(composite: CallComposite): SwitchCode { composite.finish(); return SwitchCode.OK } // the stream ends while the sink opens
+            override fun close() { closes++ }
+        }
+        c = CallComposite(rate, 0, { 0L }, host)
+        assertEquals(SwitchCode.REFUSED_STOPPED, c.openCandidate(carrier, 1))
+        assertTrue("the host was closed", host.closes >= 1)
+        assertFalse(c.sinkLive)
+    }
+
+    // ---- r5 M4: the queue is capped, a wrong timestamp never stalls the capture ----
+
+    @Test fun `slots stamped in the future leave by arrival once the queue passes its cap, so the capture is never stalled`() {
+        val r = Rig()
+        val future = 10 * 60_000L // a placement ten minutes ahead of the clock
+        var fed = 0
+        repeat(600) {
+            r.c.pushVc(future + it * slot, r.stereo(100, 200))
+            fed++; r.now += slot
+            r.out += r.c.drain()
+        }
+        val maxPending = ((SwitchThresholds.COMPOSITE_DELAY_MS + SwitchThresholds.COMPOSITE_QUEUE_SLACK_MS) / slot).toInt()
+        assertTrue("at most the cap is still waiting: out=${r.pcm().size} fed=$fed", fed - r.pcm().size <= maxPending)
+        assertTrue(r.pcm().isNotEmpty())
+    }
+
 }
 
 private enum class SinkPrivacyGuardReason {
     FOREIGN, OTHER;
     companion object { fun of(r: com.baba.callvault.services.recording.callswitch.SinkPrivacyGuard.CloseReason?) = if (r == com.baba.callvault.services.recording.callswitch.SinkPrivacyGuard.CloseReason.FOREIGN_PLAYER) FOREIGN else OTHER }
+
 }

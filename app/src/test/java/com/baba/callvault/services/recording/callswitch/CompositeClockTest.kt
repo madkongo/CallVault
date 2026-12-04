@@ -81,8 +81,23 @@ class CompositeClockTest {
         val clock = StreamClock(48_000)
         clock.refresh(2_000_000_000L to 48_000L)
         clock.refresh(null)
-        val p = clock.place(48_000 + 960, 0, 960)
+        val p = clock.place(48_000 + 960, 2_050_000_000L, 960) // a real read moment (r5 M4 checks the stamp against it); it used to pass 0
         assertFalse(p.untrusted)
         assertEquals(2_000_000_000L + 20_000_000L, p.nanos)
+    }
+
+    // ---- r5 M4: a wrong stamp is not trusted ----
+
+    @Test fun `a stamp that places a chunk a minute ahead of its read moment is replaced by the read moment and flagged`() {
+        val c = StreamClock(16_000)
+        c.refresh(10_000_000_000L to 0L)
+        val readNs = 10_300_000_000L
+        val good = c.place(firstFrame = 4_000, readNanos = readNs, chunkFrames = 640)
+        assertFalse("a placement near the read is trusted", good.untrusted)
+        // the frame position was reset by the HAL: the stamp now says the chunk is 60 s later than it was read
+        c.refresh(70_000_000_000L to 0L)
+        val bad = c.place(firstFrame = 4_000, readNanos = readNs, chunkFrames = 640)
+        assertTrue(bad.untrusted)
+        assertEquals("placed by its read moment", readNs - 640 * 1_000_000_000L / 16_000, bad.nanos)
     }
 }

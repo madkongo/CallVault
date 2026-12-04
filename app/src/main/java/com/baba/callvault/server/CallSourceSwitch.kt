@@ -111,6 +111,10 @@ internal class CallSourceSwitch(
         val wanted = Target.of(head)
         val needsTarget = op != Op.PROBE_CANCEL && op != Op.CANDIDATE_CLOSE
         if (needsTarget && wanted == null) return reply(SwitchCode.REFUSED_BAD_ARGS)
+        // Rule 5 (r5 Kotlin M2): a close and a cancel are ALWAYS accepted, before the token and the call generation are looked at. A declared failure at a call boundary (a token already 0, a
+        // generation that has moved on) must still deselect the sink; both only ever take something away.
+        if (op == Op.CANDIDATE_CLOSE) { runCatching { composite?.closeCandidate() }; return reply(SwitchCode.OK) }
+        if (op == Op.PROBE_CANCEL) { probeCancel.set(true); return reply(SwitchCode.OK) }
         if (callToken == 0L) return reply(SwitchCode.REFUSED_NO_TOKEN)
         val gen = deps.callGeneration(callToken) ?: return reply(SwitchCode.REFUSED_STALE_CALL)
         // A close and a cancel are never refused for their seq: a declared failure must always be able to deselect the sink.

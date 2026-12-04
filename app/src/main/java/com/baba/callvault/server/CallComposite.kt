@@ -81,6 +81,11 @@ internal class CallComposite(
     private var guard: SinkPrivacyGuard? = null
     private var lastEmittedFar = initialFar
     private var hostCloseDue = false
+    private val maxPending = ((delayMs + SwitchThresholds.COMPOSITE_QUEUE_SLACK_MS) / SwitchThresholds.ENVELOPE_HOP_MS).toInt()
+    private var queueCapTold = false
+
+    /** Set under [lock] when the stream has ended: no sink candidate may be opened after it (r5 Kotlin M3), or nobody would drain its hold or release its capture. */
+    private var ended = false
 
     /** BOOTTIME ms of the last slot in which the sink, and VOICE_CALL's far channel, carried sound: the gate's `carryHeard` (design §4.4). */
     private val offsetClock = com.baba.callvault.services.recording.callswitch.OffsetLineClock()
@@ -149,6 +154,7 @@ internal class CallComposite(
         if (uids == null) return SwitchCode.UNAVAILABLE // without the carrier set no player can be told from another app's
         val host = sinkHost ?: return SwitchCode.UNAVAILABLE
         synchronized(lock) {
+            if (ended) return SwitchCode.REFUSED_STOPPED
             if (hold != null && guard?.reason == null) return SwitchCode.OK // already a live candidate
             val h = holdFactory()
             hold = h
@@ -158,7 +164,9 @@ internal class CallComposite(
             runs?.sinkOpened()
         }
         val code = host.open(this) // outside the lock: the open is bounded and may wait for the reader thread
-        if (code != SwitchCode.OK) synchronized(lock) { hold = null; guard = null }
+        if (code != SwitchCode.OK) synchronized(lock) { hold = null; guard = null; runs?.sinkClosed() }
+        // The stream may have ended while the sink opened: nobody drains that hold now, so the candidate is closed here, never left as an orphan.
+        else if (synchronized(lock) { ended }) { closeCandidate(); return SwitchCode.REFUSED_STOPPED }
         return code
     }
 
@@ -250,7 +258,10 @@ internal class CallComposite(
     fun drain(): List<CompositeOut> = emit(nowMs(), all = false)
 
     /** The end: the caller took one last bounded player read first ([SinkHost.finalPoll]). Everything leaves; unverified far slots are zeros. */
-    fun finish(): List<CompositeOut> = emit(nowMs(), all = true)
+    fun finish(): List<CompositeOut> {
+        synchronized(lock) { ended = true }
+        return emit(nowMs(), all = true)
+    }
 
     private fun emit(now: Long, all: Boolean): List<CompositeOut> {
         val out = ArrayList<CompositeOut>()
@@ -263,7 +274,10 @@ internal class CallComposite(
             // Ends when the queue is empty or the head is not yet due: each pass removes one item.
             for (pass in 0..pending.size) {
                 val head = pending.firstOrNull() ?: break
-                if (!all && now - head.atMs < delayMs) break
+                // r5 M4: a queue longer than the delay plus a second can only be a wrong placement (a time in the future): the oldest slot leaves by arrival, so the capture is never stalled and the queue never grows without a bound.
+                val overCap = pending.size > maxPending
+                if (!all && !overCap && now - head.atMs < delayMs) break
+                if (overCap && !queueCapTold) { queueCapTold = true; trace?.note(CompositeTrace.Event.TS_UNAVAILABLE, "NONE") }
                 pending.removeFirst()
                 if (head is GapItem) { noteGap(head.frames); out += CompositeOut.Gap(head.frames); continue }
                 head as VcSlot

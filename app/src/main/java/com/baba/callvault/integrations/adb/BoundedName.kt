@@ -35,6 +35,7 @@ internal enum class BoundedName(val word: MiscLines) {
     WD_EVIDENCE(MiscLines.BC_WD_EVIDENCE),
     WD_RECORDS(MiscLines.BC_WD_RECORDS),
     SHUTDOWN_WD(MiscLines.BC_SHUTDOWN_WD),
+    ROUTE_ASK(MiscLines.BC_ROUTE_ASK),
     RECORDER_LEVEL(MiscLines.BC_RECORDER_LEVEL),
     WD_LEDGER_INIT(MiscLines.BC_WD_LEDGER_INIT),
     WD_LATCH_INIT(MiscLines.BC_WD_LATCH_INIT),

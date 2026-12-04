@@ -246,4 +246,25 @@ class CallSourceSwitchTest {
         const val TOKEN = 42L
         const val F_CHECK = 1; const val F_PROBE = 2; const val F_PROBE_CANCEL = 4; const val F_OPEN = 8; const val F_CLOSE = 16
     }
+
+    // ---- r5 Kotlin M2: a close and a cancel are always accepted ----
+
+    @Test fun `a close is OK and runs even with token 0, a stale call or a stale seq, and so is a cancel`() {
+        val s = sw()
+        deps.gen = null
+        for ((token, q) in listOf(0L to 5, 99L to 6, TOKEN to 7)) {
+            composite.calls.clear()
+            assertEquals(SwitchCode.OK, s.switchCallSource("VC_FAR", token, q, F_CLOSE).code)
+            assertEquals("the sink was closed for token $token: ${composite.calls}", listOf("close"), composite.calls)
+        }
+        assertEquals("a repeated seq", SwitchCode.OK, s.switchCallSource("VC_FAR", TOKEN, 7, F_CLOSE).code)
+        assertEquals(SwitchCode.OK, s.switchCallSource(null, 0L, 1, 4).code) // PROBE_CANCEL
+    }
+
+    @Test fun `a switch with token 0 or a stale call is still refused`() {
+        val s = sw()
+        assertEquals(SwitchCode.REFUSED_NO_TOKEN, s.switchCallSource("SINK", 0L, 20, 0).code)
+        deps.gen = null
+        assertEquals(SwitchCode.REFUSED_STALE_CALL, s.switchCallSource("SINK", TOKEN, 21, 0).code)
+    }
 }
