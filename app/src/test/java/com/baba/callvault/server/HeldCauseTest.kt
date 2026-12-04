@@ -74,24 +74,43 @@ class HeldCauseTest {
         assertEquals(HeldCause.Word.WRONG_KEY, HeldCause.afterNoBinder(LaunchMarkers.Pid(1, 2L), stopped = { error("unreadable") }) { "wrong_key" })
     }
 
-    @Test fun `the next start deletes the leftover cause files and nothing else`() {
+    @Test fun `the next start deletes the cause files of gone recorders and nothing else`() {
         val deleted = mutableListOf<String>()
         val names = listOf("cv_held_321_99", "cv_held_5_6", "cv_held_x_1", "other_file", "cv_held_321_99.bak")
-        HeldCause.clearLeftovers({ names }) { deleted += it }
+        val r = HeldCause.clearLeftovers({ names }, { deleted += it }, { _, _ -> false })
         assertEquals(listOf("cv_held_321_99", "cv_held_5_6").map { "/data/local/tmp/$it" }, deleted)
+        assertEquals(HeldCause.Cleared(2, 0), r)
+    }
+
+    @Test fun `a file of a recorder that still runs is kept for its launcher`() {
+        val deleted = mutableListOf<String>()
+        val r = HeldCause.clearLeftovers({ listOf("cv_held_10_100", "cv_held_20_200") }, { deleted += it }, { pid, _ -> pid == 10 })
+        assertEquals(listOf("/data/local/tmp/cv_held_20_200"), deleted)
+        assertEquals(HeldCause.Cleared(1, 1), r)
+    }
+
+    @Test fun `a file whose owner cannot be told is kept`() {
+        val deleted = mutableListOf<String>()
+        val r = HeldCause.clearLeftovers({ listOf("cv_held_10_100", "cv_held_20_200") }, { deleted += it }, { pid, _ -> if (pid == 10) null else error("denied") })
+        assertTrue(deleted.isEmpty())
+        assertEquals(HeldCause.Cleared(0, 2), r)
     }
 
     @Test fun `an unreadable folder deletes nothing and does not throw`() {
         val deleted = mutableListOf<String>()
-        HeldCause.clearLeftovers({ null }) { deleted += it }
-        HeldCause.clearLeftovers({ error("denied") }) { deleted += it }
+        HeldCause.clearLeftovers({ null }, { deleted += it }, { _, _ -> false })
+        HeldCause.clearLeftovers({ error("denied") }, { deleted += it }, { _, _ -> false })
         assertTrue(deleted.isEmpty())
     }
 
     @Test fun `one file that cannot be deleted does not stop the others`() {
         val deleted = mutableListOf<String>()
-        HeldCause.clearLeftovers({ listOf("cv_held_1_1", "cv_held_2_2") }) { if (it.endsWith("1_1")) error("busy") else deleted += it }
+        HeldCause.clearLeftovers({ listOf("cv_held_1_1", "cv_held_2_2") }, { if (it.endsWith("1_1")) error("busy") else deleted += it }, { _, _ -> false })
         assertEquals(listOf("/data/local/tmp/cv_held_2_2"), deleted)
+    }
+
+    @Test fun `the real owner check calls a pid that does not exist gone`() {
+        assertEquals(HeldCause.Cleared(1, 0), HeldCause.clearLeftovers({ listOf("cv_held_${Int.MAX_VALUE}_1") }))
     }
 
     @Test fun `the launcher gives the call's stop to the cause read and the recorder clears leftovers at start`() {

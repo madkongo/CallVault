@@ -47,18 +47,47 @@ internal object HeldCause {
         return Word.entries.firstOrNull { it.logKey == text }
     }
 
-    private val LEFTOVER = Regex("""cv_held_\d+_\d+""")
+    private val LEFTOVER = Regex("""cv_held_(\d+)_(\d+)""")
+
+    /** What [clearLeftovers] did: files removed, and files left because their recorder may still be running or could not be told. */
+    data class Cleared(val deleted: Int, val kept: Int)
 
     /**
-     * Called in the recorder at its start: removes the cause files an earlier launch left (its launcher never read them: the call's stop, a
-     * killed app). Only names of exactly this form go. A folder that cannot be listed or a file that cannot be deleted changes nothing else.
+     * Called in the recorder at its start: removes the cause files of recorders that are GONE. The name carries the owner's pid and start ticks,
+     * so a file goes only when that process no longer exists (or its pid now belongs to another process): a still-running earlier recorder
+     * (a successor hand-off) has a launcher that may not have read its word yet. An owner that cannot be told is kept, never deleted.
+     * Only names of exactly this form are touched; a folder that cannot be listed or a file that cannot be deleted changes nothing else.
      */
     fun clearLeftovers(
         names: () -> List<String>? = { java.io.File(DIR).list()?.toList() },
         delete: (String) -> Unit = { java.nio.file.Files.deleteIfExists(java.nio.file.Paths.get(it)) },
-    ) {
-        val found = runCatching { names() }.getOrNull() ?: return
-        found.filter { LEFTOVER.matches(it) }.forEach { name -> runCatching { delete("$DIR/$name") } }
+        ownerAlive: (Int, Long) -> Boolean? = ::processIsThere,
+    ): Cleared {
+        val found = runCatching { names() }.getOrNull() ?: return Cleared(0, 0)
+        var deleted = 0
+        var kept = 0
+        for (name in found) {
+            val m = LEFTOVER.matchEntire(name) ?: continue
+            val pid = m.groupValues[1].toIntOrNull()
+            val ticks = m.groupValues[2].toLongOrNull()
+            val alive = if (pid == null || ticks == null) null else runCatching { ownerAlive(pid, ticks) }.getOrNull()
+            if (alive != false) { kept++; continue }
+            if (runCatching { delete("$DIR/$name") }.isSuccess) deleted++ else kept++
+        }
+        return Cleared(deleted, kept)
+    }
+
+    /** true: that process (same start ticks) runs; false: it is gone; null: could not be told. */
+    private fun processIsThere(pid: Int, ticks: Long): Boolean? {
+        val stat = try {
+            String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("/proc/$pid/stat")), Charsets.UTF_8)
+        } catch (e: java.nio.file.NoSuchFileException) {
+            return false
+        } catch (e: Exception) {
+            return null
+        }
+        val now = StartTicks.parse(stat) ?: return null
+        return now == ticks
     }
 
     private fun ownTicks(): Long? = runCatching {
