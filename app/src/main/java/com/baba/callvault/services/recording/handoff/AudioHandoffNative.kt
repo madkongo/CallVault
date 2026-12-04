@@ -157,6 +157,7 @@ object AudioHandoffNative {
         PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false, "pipe_broken"),
         STAGE_FULL(6, "the encoder stopped reading and 30 s of audio were waiting; the drain gave up", false, "stage_full"),
         SEGMENT_END(7, "this segment was ended on purpose (the far-side switch): the recording goes on", false, "segment_end"),
+        SEGMENT_CLOSED(8, "a segment end left half a frame in the pipe and could not complete it: the pipe was closed", false, "segment_closed"),
         UNKNOWN(-1, "unrecognised exit code", false, "unknown");
 
         companion object {

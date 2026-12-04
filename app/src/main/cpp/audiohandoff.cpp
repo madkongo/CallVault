@@ -26,6 +26,7 @@
 #include <cerrno>
 #include <vector>
 #include <mutex>
+#include "segment_flush.h"
 
 #define TAG "CV:AudioHandoff"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -286,6 +287,7 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeFind
 #define DRAIN_EXIT_PIPE_BROKEN  5   // the encoder went away; nothing is reading what we write
 #define DRAIN_EXIT_STAGE_FULL   6   // the reader is alive but stopped reading: the stage hit its cap (BabApps #432, N2-031)
 #define DRAIN_EXIT_SEGMENT_END  7   // the app asked to END THIS SEGMENT ONLY (G02-D3 K1): read no more, flush, leave the pipe open for the composite takeover
+#define DRAIN_EXIT_SEGMENT_CLOSED 8 // a SEGMENT_END whose flush left half a frame in the pipe that could not be completed: the pipe was CLOSED here, nothing may be written into it (r5 K-H1)
 
 // The final flush at a stop waits for the reader at most this long (BabApps #432, N2-030/#257): past it, or as soon as the
 // app sets the abandon flag (the stop buffer's second int), the rest of the stage is given up and the pipe is closed here,
@@ -479,11 +481,20 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
         usleep(CYCLE_US);
     }
     pumpPipe(true);                           // flush remaining stage (blocking-ish) before EOF
+    // A SEGMENT_END keeps the pipe open for the composite takeover, so the stream it carries must end on a whole frame (r5, Kotlin review H1): an abandoned flush may have left half a frame in
+    // it. The frame is finished with its real bytes (bounded); if that cannot be done the pipe is closed and the exit says so, so nothing is ever written after half a frame.
+    bool fdClosedHere = false;
+    if (exitReason == DRAIN_EXIT_SEGMENT_END && !completeFrame(writeFd, stage.data(), stage.size(), drainOff, static_cast<size_t>(fsz), SEGMENT_FLUSH_MAX_MS)) {
+        LOGI("drainToPipe: segment end left half a frame in the pipe and could not complete it — the pipe is closed here (%zu bytes unwritten)", stage.size() - drainOff);
+        close(writeFd);
+        fdClosedHere = true;
+        exitReason = DRAIN_EXIT_SEGMENT_CLOSED;
+    }
     // Close only when this really is the end. A resumable exit leaves the pipe open so the next drain
     // writes into the same stream and the encoder never notices the seam.
     const bool resumable = (exitReason != DRAIN_EXIT_STOPPED);
     // A SEGMENT_END never closes the fd, whatever keepPipeOpen says: the recording goes on in the same pipe (the composite takeover writes into it).
-    if (exitReason != DRAIN_EXIT_SEGMENT_END && !(keepPipeOpen && resumable)) close(writeFd);   // EOF -> reader finalises the container
+    if (!fdClosedHere && exitReason != DRAIN_EXIT_SEGMENT_END && !(keepPipeOpen && resumable)) close(writeFd);   // EOF -> reader finalises the container
     munmap(base, size);
     LOGI("drainToPipe: done, %ld PCM bytes streamed (exit=%d, dropped=%lld frames in %d overruns, %lldms, flushAbandoned=%d)",
          totalBytes, exitReason, (long long) droppedFrames, overrunEvents, (long long) elapsedMs(), flushAbandoned ? 1 : 0);
