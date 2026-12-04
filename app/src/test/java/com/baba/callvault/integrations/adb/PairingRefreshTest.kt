@@ -97,7 +97,8 @@ class PairingRefreshTest {
         override fun readTruth() = read
         override fun nowWall() = 10_000_000_000_000L
         override fun effectiveLimitMs() = limit
-        override fun rearmAt(wall: Long) { rearmed += wall }
+        var rearmThrows = false
+        override fun rearmAt(wall: Long) { if (rearmThrows) throw IllegalStateException("alarm refused"); rearmed += wall }
         override fun cancelAlarm() { cancelled++ }
         override fun say(key: String, line: SafeLine) { said += key + "|" + line.render() }
     }
@@ -289,5 +290,19 @@ class PairingRefreshTest {
         assertFalse(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED, AdbdState.STOPPED, markerStillSet = false))
         assertFalse("the look itself never asks for another", r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.RECHECK, AdbdState.STOPPED, markerStillSet = true))
         assertFalse(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.PASS, AdbdState.STOPPED, markerStillSet = true))
+    }
+
+    @Test
+    fun aFailedRetryPlanAfterACancellationIsSaidAndTheCancellationStillGoesOn() {
+        val clock2 = Clock()
+        val env2 = Env(dueRead, clock2).also { it.rearmThrows = true }
+        val cancelling = object : HopSteps by Steps(clock2, now) {
+            override fun vetoed(): Boolean = throw kotlinx.coroutines.CancellationException("worker stopped")
+            override fun readTruth(): PairingRead = dueRead
+        }
+        var thrown: Throwable? = null
+        try { runBlocking { PairingRefresh.run(Trigger.ALARM, env2, cancelling, clock2) } } catch (e: Throwable) { thrown = e }
+        assertTrue("the cancellation is not replaced", thrown is kotlinx.coroutines.CancellationException)
+        assertTrue(env2.said.toString(), env2.said.any { it.startsWith("replan-failed") })
     }
 }

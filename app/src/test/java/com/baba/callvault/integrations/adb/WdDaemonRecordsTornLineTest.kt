@@ -13,6 +13,7 @@ class WdDaemonRecordsTornLineTest {
     fun `a torn last line of the newest file is skipped and not counted`() {
         val got = WdDaemonRecords.parseCopyLines(emptyList(), listOf(rec(1), rec(2), rec(3).take(20)))!!
         assertEquals(0, got.unparseable)
+        assertEquals(true, got.tornTail)
         assertEquals(2L, got.lastSeq)
     }
 
@@ -20,6 +21,7 @@ class WdDaemonRecordsTornLineTest {
     fun `a bad line in the middle is still unparseable`() {
         val got = WdDaemonRecords.parseCopyLines(emptyList(), listOf(rec(1), "garbage", rec(3)))!!
         assertEquals(1, got.unparseable)
+        assertEquals(false, got.tornTail)
     }
 
     @Test

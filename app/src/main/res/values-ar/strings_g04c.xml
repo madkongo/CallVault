@@ -23,6 +23,6 @@
     <string name="notif_pairing_fail_other">لم يكتمل الاقتران. حاول مرة أخرى.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">حاول مرة أخرى</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
     <string name="notif_pairing_fail_stuck">محاولات الاقتران السابقة عالقة. أعد تشغيل هاتفك ثم حاول مرة أخرى.</string>
 </resources>

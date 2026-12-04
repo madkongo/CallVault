@@ -23,6 +23,6 @@
     <string name="notif_pairing_fail_other">El emparejamiento no terminó. Inténtelo de nuevo.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Reintentar</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
     <string name="notif_pairing_fail_stuck">Los intentos de emparejamiento anteriores están bloqueados. Reinicia el teléfono e inténtalo otra vez.</string>
 </resources>

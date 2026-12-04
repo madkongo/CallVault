@@ -68,6 +68,8 @@ object WdDaemonRecords {
     /** [records] of any boot, [lastSeq] the recorder's newest sequence number, [truncated] when a page could not be completed, [unparseable] lines that are no record. */
     class Fetched(
         val records: List<WdWatchRecord>, val lastSeq: Long, val viaFile: Boolean, val truncated: Boolean = false, val unparseable: Int = 0,
+        /** The copy's last line was a write in progress and was skipped (not counted as unparseable). */
+        val tornTail: Boolean = false,
     )
 
     /** What the recorder (or its external copy) holds after [afterSeq] of [boot], or null when neither can be read. */
@@ -128,7 +130,7 @@ object WdDaemonRecords {
         val lines = older.filter { it.isNotBlank() } + (if (tornTail != null) newestLines.dropLast(1) else newestLines)
         val rows = lines.mapNotNull { WdWatchRecord.parse(it) }
         if (rows.isEmpty()) return null
-        return Fetched(rows, rows.maxOf { it.seq }, viaFile = true, unparseable = lines.size - rows.size)
+        return Fetched(rows, rows.maxOf { it.seq }, viaFile = true, unparseable = lines.size - rows.size, tornTail = tornTail != null)
     }
 
     private fun bootCount(context: Context): Int = runCatching { Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
@@ -152,6 +154,11 @@ object WdDaemonRecords {
         val cursor = if (hasCursor) p.getLong(KEY_SEQ, 0L) else 0L
         val got = runCatching { source.fetch(app, boot, cursor) }.getOrNull()
             ?: return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_SOURCE)) }
+        if (got.tornTail) {
+            val torn = SafeLine.of(WdLines.WDR_TORN_TAIL)
+            AppLogger.i(TAG, torn.render())
+            runCatching { TransportTimeline.event(app, torn) }
+        }
         val thisBoot = got.records.filter { it.boot == boot }.sortedBy { it.seq }.distinctBy { it.seq }
         if (thisBoot.isEmpty()) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_BOOT_RECORD)) }
         val base = if (hasCursor) cursor else thisBoot.firstOrNull { it.kind == WdWatchRecord.Kind.START }?.seq

@@ -141,9 +141,14 @@ internal object PairingRefresh {
     private inline fun <T> replanIfCancelled(env: RefreshEnv, clock: PairingClock, block: () -> T): T = try {
         block()
     } catch (e: kotlinx.coroutines.CancellationException) {
-        val now = env.nowWall()
-        val soon = if (clock.marker().stage == HopStage.ARM_SENT) PairingClosePass.RETRY_ALARM_MS else PairingAlarmPlan.RETRY_MS
-        if (clock.plannedAt() !in (now + 1)..(now + soon)) runCatching { replan(env, now + soon) }
+        // The whole planning is guarded: a throw from the clock or the alarm must neither replace the cancellation nor go unsaid.
+        try {
+            val now = env.nowWall()
+            val soon = if (clock.marker().stage == HopStage.ARM_SENT) PairingClosePass.RETRY_ALARM_MS else PairingAlarmPlan.RETRY_MS
+            if (clock.plannedAt() !in (now + 1)..(now + soon)) replan(env, now + soon)
+        } catch (t: Exception) {
+            runCatching { env.say("replan-failed", SafeLine.of(WdLines.PR_REPLAN_FAILED, Arg.cls(t))) }
+        }
         throw e
     }
 
