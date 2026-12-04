@@ -30,6 +30,19 @@ object RestartHandoff {
     const val VIA_HANDOFF = "HANDOFF"
     const val VIA_ALARM = "ALARM"
 
+    /** Carried beside [EXTRA_VIA]: the epoch ms the route was started. With it the route is a one-shot token that expires ([MARKER_MAX_AGE_MS]). */
+    const val EXTRA_AT = "restart_at"
+
+    /**
+     * The route [intent] brought the process up by, or null: none, unknown, or a token older than [MARKER_MAX_AGE_MS] at [now]
+     * (a task-root intent the system keeps for a recents relaunch still holds its extras: that relaunch is not a restart, G17C-L7).
+     */
+    fun freshVia(intent: Intent?, now: Long = System.currentTimeMillis()): String? {
+        val via = runCatching { intent?.getStringExtra(EXTRA_VIA) }.getOrNull() ?: return null
+        val at = runCatching { intent?.getLongExtra(EXTRA_AT, 0L) }.getOrNull() ?: 0L
+        return via.takeIf { at > 0L && kotlin.math.abs(now - at) <= MARKER_MAX_AGE_MS }
+    }
+
     /**
      * One enum word in noBackupFilesDir, written by the `:restart` process when the hand-over did not end in a start (it may not
      * touch the logger or a database), read once, logged and deleted by the next main process that arrives by the alarm.
@@ -122,6 +135,7 @@ object RestartHandoff {
                 val main = Intent().setClassName(packageName, MAIN_ACTIVITY)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     .putExtra(EXTRA_VIA, VIA_HANDOFF)
+                    .putExtra(EXTRA_AT, System.currentTimeMillis())
                 return if (runCatching { startMain(main) }.isSuccess) Outcome.STARTED else Outcome.START_FAILED
             }
             return if (++looks > WAIT_STEPS) Outcome.STILL_ALIVE else null

@@ -176,7 +176,7 @@ object RestoreRestart {
 
     private fun relaunchIntent(app: Context, options: android.os.Bundle?): PendingIntent {
         // NEW_TASK only: a late alarm brings the existing task forward and never rebuilds a running app.
-        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_ALARM)
+        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_ALARM).putExtra(RestartHandoff.EXTRA_AT, System.currentTimeMillis())
         return PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, options)
     }
 
@@ -215,9 +215,10 @@ object RestoreRestart {
      * that the hand-over did not complete, with the word the `:restart` process left. Off Main; never throws.
      */
     fun noteArrival(app: Context, intent: Intent?) {
-        val via = runCatching { intent?.getStringExtra(RestartHandoff.EXTRA_VIA) }.getOrNull() ?: return
-        // Taken out of the intent, so a recents relaunch or a later onNewIntent does not say it again.
-        runCatching { intent?.removeExtra(RestartHandoff.EXTRA_VIA) }
+        val via = RestartHandoff.freshVia(intent)
+        // Taken out of the intent, so a later onNewIntent does not say it again; the stamp also ends a recents relaunch's copy.
+        runCatching { intent?.removeExtra(RestartHandoff.EXTRA_VIA); intent?.removeExtra(RestartHandoff.EXTRA_AT) }
+        if (via == null) return
         onArrival(app, via)
         ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatchingSuspend { SchemaGuard.settle(app) }

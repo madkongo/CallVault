@@ -21,6 +21,9 @@ import android.os.Looper
 class RestartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Re-created mid-poll (a config change, a process restore): the first instance already ended the old pid and polls; a second
+        // begin() would log NOT_OURS for the dead pid and a second poller could start MainActivity again (G17C-L6).
+        if (savedInstanceState != null) return finish()
         // No blocking wait on the main thread: the old process is ended here, then a main-thread Handler looks every
         // WAIT_STEP_MS (3 s at most) until it is gone, starts MainActivity and finishes.
         val handover = RestartHandoff.Handover(
