@@ -90,18 +90,22 @@ object TranscriptionCanRun {
         }
     }
 
+    /** Attempts after which a download with no recorded cause counts as retrying (the first can be Android stopping the worker). */
+    internal const val RETRYING_ATTEMPTS = 2
+
     /**
      * Arriving only while the work can progress (r4 R3-M1, Q35b): RUNNING, or queued on its first attempt with no recorded failure
      * ([lastFailure], the worker's committed cause) and, for a Wi-Fi-only request, the phone not positively off Wi-Fi
      * ([onUnmeteredNow] false; unread counts as there, which keeps and claims nothing). A retry or a recorded failure is RETRYING
-     * (the worker retries without a cap, so it may never finish); Wi-Fi only while off Wi-Fi is WAITING_FOR_WIFI. Finished work
+     * (the worker retries without a cap, so it may never finish; one attempt that Android stopped, with no cause recorded, is not
+     * yet a retry: [RETRYING_ATTEMPTS]); Wi-Fi only while off Wi-Fi is WAITING_FOR_WIFI. Finished work
      * (a failure, a cancel) is NONE. One arriving item (a download or an import) is enough.
      */
     internal fun arrival(work: List<ModelWork>, lastFailure: ModelDownloadFailures.Kind?, onUnmeteredNow: Boolean?): Arrival {
         val each = work.filterNot { it.state.isFinished }.map { item ->
             when {
                 item.state == WorkInfo.State.RUNNING -> Arrival.ARRIVING
-                item.attempts > 0 || lastFailure != null -> Arrival.RETRYING
+                item.attempts >= RETRYING_ATTEMPTS || lastFailure != null -> Arrival.RETRYING
                 item.network == NetworkType.UNMETERED && onUnmeteredNow == false -> Arrival.WAITING_FOR_WIFI
                 else -> Arrival.ARRIVING
             }
