@@ -23,6 +23,9 @@ internal interface SinkSource {
     /** A blocking read of up to [len] shorts into [buf] at [off]; negative on an error. */
     fun read(buf: ShortArray, off: Int, len: Int): Int
 
+    /** A read that never blocks: 0 when nothing is ready, negative on an error. The probe uses it, so its time bound holds even when the sink stalls (r6 Kotlin M4). Defaults to [read]. */
+    fun readNow(buf: ShortArray, off: Int, len: Int): Int = read(buf, off, len)
+
     /** (BOOTTIME nanos, frame position) from `getTimestamp`, or null. */
     fun timestamp(): Pair<Long, Long>?
 

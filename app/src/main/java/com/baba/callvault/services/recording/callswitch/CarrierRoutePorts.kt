@@ -133,7 +133,9 @@ internal class CarrierRoutePorts(
         val level = runCatching { svc.recorderApiLevel() }.getOrNull()
         CallSwitchLevelGate.refusal(level)?.let { line(CallSwitchLog.levelGate(it)); return null }
         val token = callToken(); val number = seq.incrementAndGet()
-        val outcome = BoundedCall.run(BoundedName.ROUTE_ASK, boundMs, log = ::line) { svc.switchCallSource(target, token, number, flags) }
+        // A close has its own slot (r6 Kotlin M4): a wedged check or probe must never make a declared failure's CANDIDATE_CLOSE return at once without being sent.
+        val slotName = if (flags == FLAG_CANDIDATE_CLOSE) BoundedName.ROUTE_ASK_CLOSE else BoundedName.ROUTE_ASK
+        val outcome = BoundedCall.run(slotName, boundMs, log = ::line) { svc.switchCallSource(target, token, number, flags) }
         return SwitchReply.parse((outcome as? BoundedResult.Done)?.value)
     }
 
@@ -184,7 +186,8 @@ internal class CarrierRoutePorts(
         // r5 H1: a run counts only while the call is ACTIVE and not held (an unanswered ring-out or a far-side hold is not a lost far side).
         val vcFarRaw = runs?.getOrNull(4)?.takeIf { it >= 0 } ?: 0L
         val sinkFarRaw = runs?.getOrNull(5)?.takeIf { it >= 0 } ?: 0L
-        countedRuns.refresh(now, vcFarRaw, sinkFarRaw, nearRunRaw)
+        // Read the call state only where the answer is used (r6 R2-H1): under IN_CALL / not a call no run declares or switches, so an ordinary carrier call costs no `call_state` fork.
+        if (mode == ModeKind.IN_COMMUNICATION || state.far == FarChoice.SINK) countedRuns.refresh(now, vcFarRaw, sinkFarRaw, nearRunRaw)
         val vcFar = countedRuns.counted(vcFarRaw, now)
         val sinkFar = countedRuns.counted(sinkFarRaw, now)
         val nearRun = if (nearRunRaw >= 0) countedRuns.counted(nearRunRaw, now) else nearRunRaw

@@ -54,7 +54,7 @@ internal class SinkProbe(
                         CarrierUidSet.PlayerVerdict.CARRIER_ONLY -> {}
                     }
                 }
-                val n = source.read(chunk, 0, chunk.size)
+                val n = source.readNow(chunk, 0, chunk.size)
                 if (n < 0) return ProbeAnswer(SwitchCode.UNAVAILABLE, "")
                 if (n == 0) { runCatching { Thread.sleep(ZERO_READ_PAUSE_MS) }; continue } // a sink that returns nothing never makes this loop spin; the time bound above still ends it (r5 Kotlin M4)
                 val frames = n / source.channels

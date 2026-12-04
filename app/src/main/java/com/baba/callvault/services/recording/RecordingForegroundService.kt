@@ -349,6 +349,9 @@ class RecordingForegroundService : Service() {
     /** The route's end for the call in progress: told the recorder's composite records (the `composite_trace` dump, null when unreadable). Run once, after the capture is released. */
     @Volatile private var routeFinish: ((String?) -> Unit)? = null
 
+    /** The opt-out refusal of the shipped route is said once per call (r6 R2-M1). */
+    @Volatile private var shippedOptOutTold = false
+
     /** Tells the call's route that the call is over (r5 M2): a tick still in flight posts no notice after the hang-up. */
     @Volatile private var routeEnd: (() -> Unit)? = null
 
@@ -366,7 +369,7 @@ class RecordingForegroundService : Service() {
     private var lastRouteObservation: WifiCallRoute.Observation? = null
 
     /** This call's mode was seen in IN_CALL — the first half of the Samsung Wi-Fi-call flip (#45). */
-    private var inCallSeenThisCall = false
+    @Volatile private var inCallSeenThisCall = false
 
     /** When the carrier capture started (elapsedRealtime); the switch window counts from here. */
     @Volatile
@@ -1060,6 +1063,7 @@ class RecordingForegroundService : Service() {
         recordingClock.start()
         PendingFlags.beginCall()
         switchedToMix = false
+        shippedOptOutTold = false
         lastRouteObservation = null
         inCallSeenThisCall = false
 
@@ -1443,7 +1447,16 @@ class RecordingForegroundService : Service() {
         if (sinceStart > com.baba.callvault.services.recording.callswitch.SwitchThresholds.SHIPPED_MIC_WINDOW_MS) return false // 2.5.1's window: after it the shipped route never switched
         val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
-        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(lastRead(), runCatching(readRuns).getOrDefault(LongArray(0))) ?: return false
+        val inputs = lastRead()
+        if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF) {
+            // Opted out of "record Wi-Fi calls with both sides": no app-call mix and no microphone for this call, said once (r6 R2-M1).
+            if (!shippedOptOutTold) {
+                shippedOptOutTold = true
+                CallEndLog.decision(applicationContext, com.baba.callvault.services.recording.callswitch.CallSwitchLog.micPath(com.baba.callvault.services.recording.callswitch.CallSwitchLog.MicPath.REFUSED_TERM, com.baba.callvault.services.recording.callswitch.RouteReason.USER_OFF))
+            }
+            return false
+        }
+        val why = com.baba.callvault.services.recording.callswitch.ShippedRouteGate.standDownReason(inputs, runCatching(readRuns).getOrDefault(LongArray(0))) ?: return false
         launch(decision.reason, why)
         return true
     }

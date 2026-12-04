@@ -28,5 +28,6 @@ object CallSwitchEnable {
     /** A test's own answer; null (the default, and after [com.baba.callvault.testing.SharedStateReset]) means the build's value. Tests never depend on the build type's default. */
     @Volatile private var testOverride: Boolean? = null
 
-    internal fun overrideForTest(on: Boolean?) { testOverride = on }
+    /** Does nothing in a build that is not a debug build (r6): a shipped build can never be switched by it. */
+    internal fun overrideForTest(on: Boolean?) { if (BuildConfig.DEBUG) testOverride = on }
 }

@@ -52,4 +52,10 @@ class CallSwitchEnableTest {
         val readers = root.walkTopDown().filter { it.extension == "kt" && it.readText().contains("BuildConfig.WIFI_CALL_SWITCH") }.map { it.name }.toList()
         assertEquals(listOf("CallSwitchEnable.kt"), readers)
     }
+
+    @Test fun `the test override does nothing in a build that is not a debug build`() {
+        val root = File("src/main/java").let { if (it.exists()) it else File("app/src/main/java") }
+        val src = File(root, "com/baba/callvault/services/recording/callswitch/CallSwitchEnable.kt").readText()
+        assertTrue(src.contains("if (BuildConfig.DEBUG) testOverride = on"))
+    }
 }

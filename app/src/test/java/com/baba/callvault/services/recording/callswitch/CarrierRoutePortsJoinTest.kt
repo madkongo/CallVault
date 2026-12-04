@@ -239,4 +239,23 @@ class CarrierRoutePortsJoinTest {
         assertEquals(ProbeState.UNAVAILABLE, result)
         assertTrue("it came back at about the probe bound, not after the 30 s of the wedge", (System.nanoTime() - started) / 1_000_000 < 15_000)
     }
+
+    @Test(timeout = 60_000) fun `a close is still sent while an earlier check is wedged`() {
+        val svc = mockk<IRecorderService>(relaxed = true)
+        every { svc.recorderApiLevel() } returns 9
+        val release = java.util.concurrent.CountDownLatch(1); val inCheck = java.util.concurrent.CountDownLatch(1)
+        val flagsSeen = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        every { svc.switchCallSource(any(), any(), any(), any()) } answers {
+            val f = arg<Int>(3); flagsSeen += f
+            if (f == flagCheck) { inCheck.countDown(); release.await(30, java.util.concurrent.TimeUnit.SECONDS) }
+            reply(SwitchCode.OK, FarSrc.VC_FAR).encode()
+        }
+        every { RecorderConnection.service } returns svc
+        val p = ports()
+        val t = Thread { p.readInputs(RouteState(far = FarChoice.SINK), ProbeState.NOT_RUN) }.apply { isDaemon = true; start() }
+        assertTrue(inCheck.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        p.closeCandidate()
+        assertTrue("the close reached the recorder while the check was wedged: $flagsSeen", flagClose in flagsSeen)
+        release.countDown(); t.join(10_000)
+    }
 }

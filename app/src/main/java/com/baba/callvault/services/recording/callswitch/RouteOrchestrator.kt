@@ -186,8 +186,9 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
     private fun reconcile(i: RouteInputs, now: Long) {
         val to = unknownTo ?: return
         val truth = i.recorderFar ?: return
+        if (truth != to) return // a recorder still opening answers its old far: kept until a matching answer or the retry (r6 R2-L1)
         unknownTo = null
-        if (truth != to || state.far == truth) return
+        if (state.far == truth) return
         closeSpanAt(truth); swaps++
         state = state.afterSwitch(truth, now)
         probe = ProbeState.NOT_RUN; retryAtMs = null; lastStay = null

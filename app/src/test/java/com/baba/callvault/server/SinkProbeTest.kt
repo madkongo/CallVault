@@ -43,6 +43,22 @@ class SinkProbeTest {
         assertEquals("released in finally", 1, sink.released.get())
     }
 
+    @Test fun `the probe never makes a blocking read, so its bound holds when the sink stalls`() {
+        val stalled = object : SinkSource {
+            override val sampleRate = 16_000
+            override val channels = 1
+            val released = AtomicInteger()
+            override fun read(buf: ShortArray, off: Int, len: Int): Int = throw AssertionError("a blocking read in the probe")
+            override fun readNow(buf: ShortArray, off: Int, len: Int): Int = 0
+            override fun timestamp(): Pair<Long, Long>? = null
+            override fun stop() {}
+            override fun release() { released.incrementAndGet() }
+        }
+        val a = SinkProbe(openSink = { stalled }, readUids = { listOf(1000) }, nowMs = Tick()::now, boundMs = 300).probe(carrier) { false }
+        assertEquals(SwitchCode.SILENT, a.code)
+        assertEquals(1, stalled.released.get())
+    }
+
     @Test fun `a silent sink is SILENT at the bound, and the sink is released`() {
         val sink = Sink(level = 0)
         assertEquals(SwitchCode.SILENT, probe(sink, { listOf(1000) }).probe(carrier) { false }.code)

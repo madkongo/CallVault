@@ -158,6 +158,17 @@ class RouteOrchestratorTest {
         assertTrue("no declared failure and no close of a working sink: " + w.calls, w.calls.none { it.startsWith("declare") || it == "close" })
     }
 
+    @Test fun `a recorder still opening answers its old far first, and the UNKNOWN is still settled by a later CHECK`() {
+        val w = World(); w.switchAnswer = SwitchResult.UNKNOWN
+        val o = RouteOrchestrator(w)
+        w.inputs = { _, p -> base(4_000).copy(probe = p, recorderFar = FarChoice.VC_FAR) }
+        w.now = 0; o.tick(); w.now = 1_000; o.tick(); w.now = 2_000; o.tick()
+        assertEquals(FarChoice.VC_FAR, o.state.far)
+        w.inputs = { _, p -> base(4_000).copy(probe = p, recorderFar = FarChoice.SINK) }
+        w.now = 3_000; o.tick()
+        assertEquals(FarChoice.SINK, o.state.far)
+    }
+
     @Test fun `an UNKNOWN switch is not settled by a CHECK that says the recorder is still on VOICE_CALL's far`() {
         val w = World(); w.switchAnswer = SwitchResult.UNKNOWN
         val o = RouteOrchestrator(w)
