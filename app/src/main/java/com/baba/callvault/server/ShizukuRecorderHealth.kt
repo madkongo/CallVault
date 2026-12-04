@@ -103,13 +103,24 @@ object ShizukuRecorderHealth {
     @Synchronized
     fun onRecorderRetiredByProbe() { boundAtMs = null }
 
+    /** The host CallVault destroyed on purpose, by binder, and when: its death is the retire's own (BabApps #519). */
+    private data class OurRetire(val binder: android.os.IBinder, val atMs: Long)
+
+    @Volatile private var ourRetire: OurRetire? = null
+
     /**
-     * CallVault is about to destroy its own recorder host on purpose (a stale host after an install over, [RecorderBackend.retireShizukuService]):
-     * its death is not "this phone stopped it" and must not count toward SHIZUKU_KILLED (BabApps #519, OP9 2026-12-04). Same effect as the
-     * probe's retire: the death finds no bind to count against, and the next fresh binder starts counting again.
+     * CallVault is about to destroy its own recorder host (a stale host after an install over, [RecorderBackend.retireShizukuService]).
+     * Its death is not "this phone stopped it" and must not count toward SHIZUKU_KILLED. Matched by BINDER and within the probe's own
+     * retire window ([ShizukuHostProbe.OWN_RETIRE_WINDOW_MS]), the way the probe's retire is, so it is right in either order of the
+     * rebind and the death, and a real kill of any other binder still counts (BabApps #519 round 2).
      */
-    @Synchronized
-    fun onRecorderRetiredByUs() { boundAtMs = null }
+    fun onRecorderRetiredByUs(binder: android.os.IBinder?, nowMs: Long) { ourRetire = binder?.let { OurRetire(it, nowMs) } }
+
+    /** True when a death of [binder] at [nowMs] is the retire CallVault made itself: same binder, soon after. */
+    fun isOurRetireDeath(binder: android.os.IBinder?, nowMs: Long): Boolean {
+        val own = ourRetire ?: return false
+        return binder != null && own.binder === binder && nowMs - own.atMs in 0..ShizukuHostProbe.OWN_RETIRE_WINDOW_MS
+    }
 
     internal fun forgetRetiresForTest() { retiresThisBoot = 0 }
 
@@ -124,5 +135,6 @@ object ShizukuRecorderHealth {
         boundAtMs = null
         lastCountedDeathAtMs = null
         shizukuDiedAtMs = null
+        ourRetire = null
     }
 }

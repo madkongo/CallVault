@@ -200,7 +200,8 @@ internal class ShizukuHostProbe {
             ShizukuRecorderHealth.onRecorderRetiredByProbe()
             return DeathAction.OWN_RETIRE_REBINDS
         }
-        ShizukuRecorderHealth.onRecorderDied(nowMs)
+        // The host CallVault retired itself (post-update retire): it is still relaunched, but it is not "the phone keeps stopping it".
+        if (!ShizukuRecorderHealth.isOurRetireDeath(binder, nowMs)) ShizukuRecorderHealth.onRecorderDied(nowMs)
         return DeathAction.RELAUNCH
     }
 

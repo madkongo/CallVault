@@ -541,7 +541,7 @@ object RecorderBackend {
             return false
         }
         // Past the recording check, right before the destroy: the death that follows is ours, not the phone's (BabApps #519).
-        ShizukuRecorderHealth.onRecorderRetiredByUs()
+        ShizukuRecorderHealth.onRecorderRetiredByUs(host?.asBinder(), SystemClock.elapsedRealtime())
         runCatching { host?.destroy() }
             .onFailure { SetupLog.d(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_DESTROY_NO_ANSWER, Arg.failure(it))) }
         runCatching { ShizukuBackend.stop(remove = true) }

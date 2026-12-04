@@ -1,7 +1,7 @@
 /*
  * CallVault: FOSS call recording, self-contained over embedded ADB
  *  Copyright (C) 2026-present The CallVault Authors
- *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7
  *  The full license text is available in the LICENSE file at the root of this project.
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import android.os.IBinder
+import android.os.SystemClock
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -22,21 +23,26 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #519 item 3 (OP9, 2026-12-04): Home read SHIZUKU_KILLED ("this phone keeps stopping the recorder") with Shizuku fine. The
- * notice is by design two quick recorder deaths after a bind. One thing in that count was wrong: when CallVault itself retired its
- * own stale host (an install over, `retireShizukuService`), the host's death was counted as the phone stopping it. With one real kill
- * after an update that made two, and the notice said the phone keeps killing the recorder.
+ * BabApps #519 item 3 (OP9, 2026-12-04) and round 2: Home read SHIZUKU_KILLED ("this phone keeps stopping the recorder") with Shizuku
+ * fine. The notice is by design two quick recorder deaths after a bind. When CallVault itself retires its own stale host
+ * (`retireShizukuService`), that host's death is not the phone's doing. It is matched BY BINDER and within the probe's own retire
+ * window, as the probe's retire is, so a late death of the old host after a rebind is not counted and a real kill of the current
+ * binder still is. Driven through the keep-alive's own entry, [ShizukuHostProbe.onRecorderDeath].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class OwnRetireIsNotAKillTest {
 
-    private val binder = mockk<IBinder>(relaxed = true) { every { isBinderAlive } returns true }
-    private val host = mockk<IRecorderService>(relaxed = true) { every { asBinder() } returns binder }
+    private fun binder() = mockk<IBinder>(relaxed = true) { every { isBinderAlive } returns true }
+    private val oldBinder = binder()
+    private val oldHost = mockk<IRecorderService>(relaxed = true) { every { asBinder() } returns oldBinder }
+    private val freshBinder = binder()
+    private val freshHost = mockk<IRecorderService>(relaxed = true) { every { asBinder() } returns freshBinder }
 
     @Before
     fun setUp() {
         ShizukuRecorderHealth.reset()
+        ShizukuHostProbe.shared.resetForTest()
         mockkObject(ShizukuBackend)
         every { ShizukuBackend.stop(any()) } answers { RecorderConnection.onBinderDied() }
         RecorderConnection.forceClear(TestDropReason.R)
@@ -46,43 +52,71 @@ class OwnRetireIsNotAKillTest {
     fun tearDown() {
         RecorderConnection.forceClear(TestDropReason.R)
         ShizukuRecorderHealth.reset()
+        ShizukuHostProbe.shared.resetForTest()
         unmockkAll()
     }
 
+    private fun now() = SystemClock.elapsedRealtime()
     private fun deaths() = ShizukuRecorderHealth.counts().deathsAfterBind
+    private fun died(binder: IBinder) { ShizukuHostProbe.shared.onRecorderDeath(usesAdb = false, binder = binder, nowMs = now() + 1) }
 
     @Test
     fun theDeathOfAHostWeRetiredOurselvesIsNotCounted() {
-        ShizukuRecorderHealth.onConnected(1_000L)
-        RecorderConnection.onBinderReceived(host)
+        ShizukuRecorderHealth.onConnected(now())
+        RecorderConnection.onBinderReceived(oldHost)
 
         RecorderBackend.retireShizukuService(TestDropReason.R, timeoutMs = 0)
-        ShizukuRecorderHealth.onRecorderDied(2_000L) // the death of the host we just destroyed
+        died(oldBinder)
 
         assertEquals(0, deaths())
     }
 
     @Test
-    fun aRealKillAfterTheRetireStillCountsOnceTheFreshHostIsBound() {
-        ShizukuRecorderHealth.onConnected(1_000L)
-        RecorderConnection.onBinderReceived(host)
-        RecorderBackend.retireShizukuService(TestDropReason.R, timeoutMs = 0)
-        ShizukuRecorderHealth.onRecorderDied(2_000L)
+    fun aLateDeathOfTheOldHostAfterARebindIsNotCountedAndTheFreshBindKeepsCounting() {
+        ShizukuRecorderHealth.onConnected(now())
+        RecorderConnection.onBinderReceived(oldHost)
+        RecorderBackend.retireShizukuService(TestDropReason.R, timeoutMs = 0) // awaitTeardown gives up at once: the death is still to come
 
-        ShizukuRecorderHealth.onConnected(3_000L) // the fresh host
-        ShizukuRecorderHealth.onRecorderDied(4_000L) // the phone kills it
+        ShizukuRecorderHealth.onConnected(now() + 1) // the fresh host is bound first
+        died(oldBinder) // then the old host's death arrives
+        assertEquals("the old host's late death is not the phone's", 0, deaths())
+
+        died(freshBinder) // the phone kills the fresh host
+        assertEquals(1, deaths())
+    }
+
+    @Test
+    fun aRealKillOfTheCurrentBinderStillCountsWhenAnOldHostWasRetiredBesideIt() {
+        ShizukuRecorderHealth.onConnected(now())
+        RecorderConnection.onBinderReceived(freshHost)
+
+        // The retire names an old host that is not the held one and still lives: the held binder's window must stay.
+        RecorderBackend.retireShizukuService(TestDropReason.R, timeoutMs = 0, host = oldHost)
+        died(freshBinder)
 
         assertEquals(1, deaths())
     }
 
     @Test
     fun aHostLeftAloneBecauseItIsRecordingIsNotMarkedRetired() {
-        every { host.isRecording } returns true
-        ShizukuRecorderHealth.onConnected(1_000L)
-        RecorderConnection.onBinderReceived(host)
+        every { oldHost.isRecording } returns true
+        ShizukuRecorderHealth.onConnected(now())
+        RecorderConnection.onBinderReceived(oldHost)
 
         RecorderBackend.retireShizukuService(TestDropReason.R, timeoutMs = 0)
-        ShizukuRecorderHealth.onRecorderDied(2_000L) // it died for another reason: a real death
+        died(oldBinder) // it died for another reason: a real death
+
+        assertEquals(1, deaths())
+    }
+
+    @Test
+    fun aDeathLongAfterTheRetireWindowCountsAgain() {
+        ShizukuRecorderHealth.onConnected(now())
+        RecorderConnection.onBinderReceived(oldHost)
+        RecorderBackend.retireShizukuService(TestDropReason.R, timeoutMs = 0)
+        ShizukuRecorderHealth.onConnected(now() + 1)
+
+        ShizukuHostProbe.shared.onRecorderDeath(false, oldBinder, now() + ShizukuHostProbe.OWN_RETIRE_WINDOW_MS + 10_000L)
 
         assertEquals(1, deaths())
     }
