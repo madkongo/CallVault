@@ -276,4 +276,11 @@ class AdbTransportTypedLinesTest {
         assertTrue(said, said.contains("<ip:private>"))
         assertEquals("Wireless debugging <ip:private>:40123 (switch read off)", said)
     }
+
+    @Test
+    fun `an empty usb state prints as empty and an unknown one as a question mark`() {
+        assertEquals("", AdbWords.usbState("").render())
+        assertEquals("?", AdbWords.usbState("?").render())
+        assertEquals("connected,adb", AdbWords.usbState("connected,adb").render())
+    }
 }
