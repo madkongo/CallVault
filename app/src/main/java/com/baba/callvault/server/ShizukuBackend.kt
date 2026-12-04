@@ -154,15 +154,28 @@ object ShizukuBackend {
     /** Whether a Shizuku server is running right now and reachable. */
     fun isRunning(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
-    private val identityProbe = ShizukuIdentityProbe(PROBE_TIMEOUT_MS) { "uid=${Shizuku.getUid()} version=${Shizuku.getVersion()}" }
+    /** The ping runs INSIDE the bounded read: a hung server (kill -STOP) must not stall the caller's thread (BabApps #505 limits). */
+    private val identityProbe = ShizukuIdentityProbe(PROBE_TIMEOUT_MS) {
+        if (!isRunning()) NO_SERVER else "uid=${Shizuku.getUid()} version=${Shizuku.getVersion()}"
+    }
+
+    internal const val NO_SERVER = "no server"
 
     /**
      * Whether a server answers and, if so, which one: `uid` (2000 = adbd-hosted shell server, 0 = root/Sui) and API
-     * `version`, for the always-on revival log (#413). Bounded; every failure is spelled out. Never throws.
+     * `version`, for the always-on revival log (#413). Bounded, ping included; every failure is spelled out. Never throws.
+     * A server that does not answer in time, or whose earlier read is still hung, is `hung = true` with `answers = true` and the words: UNKNOWN, never gone (every caller keeps the server's veto).
      */
-    fun probe(): com.baba.callvault.integrations.adb.ShizukuProbe {
-        if (!isRunning()) return com.baba.callvault.integrations.adb.ShizukuProbe(false, "no server")
-        return com.baba.callvault.integrations.adb.ShizukuProbe(true, identityProbe.read())
+    fun probe(): com.baba.callvault.integrations.adb.ShizukuProbe = probeFrom(identityProbe)
+
+    internal fun probeFrom(probe: ShizukuIdentityProbe): com.baba.callvault.integrations.adb.ShizukuProbe {
+        val read = probe.read()
+        return when {
+            read == NO_SERVER -> com.baba.callvault.integrations.adb.ShizukuProbe(false, NO_SERVER)
+            read == ShizukuIdentityProbe.BUSY || read.startsWith(ShizukuIdentityProbe.NO_ANSWER_PREFIX) ->
+                com.baba.callvault.integrations.adb.ShizukuProbe(answers = true, identity = read, hung = true)
+            else -> com.baba.callvault.integrations.adb.ShizukuProbe(true, read)
+        }
     }
 
     private const val PROBE_TIMEOUT_MS = 1_500L
@@ -597,14 +610,19 @@ internal class ShizukuIdentityProbe(private val timeoutMs: Long, private val rea
 
     private val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    companion object {
+        const val BUSY = "identity read still busy"
+        const val NO_ANSWER_PREFIX = "identity unreadable: no answer within"
+    }
+
     fun read(): String {
-        if (!inFlight.compareAndSet(false, true)) return "identity read still busy"
+        if (!inFlight.compareAndSet(false, true)) return BUSY
         val task = executor.submit<String> { try { readIdentity() } finally { inFlight.set(false) } }
         return try {
             task.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (e: java.util.concurrent.TimeoutException) {
             task.cancel(true)
-            "identity unreadable: no answer within ${timeoutMs}ms"
+            "$NO_ANSWER_PREFIX ${timeoutMs}ms"
         } catch (e: Exception) {
             "identity unreadable: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}: ${e.cause?.message ?: e.message}"
         }

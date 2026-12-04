@@ -38,7 +38,7 @@ class ShizukuCallersOffMainSourceTest {
         val report = body.lines().filter { it.contains("reportNotStarted(") && !it.trimStart().startsWith("//") }
         assertTrue("no report line", report.isNotEmpty())
         assertTrue("a plain tick must not write the retire's line: $report", report.all { it.contains("fromRetire") })
-        val leave = body.indexOf("leaveUnused()")
+        val leave = body.indexOf("leaveUnused(")
         assertTrue("the unused claim is not given back", leave >= 0)
         assertTrue("the claim is given back after the not-ready test, before the worker returns", leave < body.indexOf("return@Thread"))
         assertTrue("a READY rebind must still leave the gate", body.contains("rewarmGate.leave()"))

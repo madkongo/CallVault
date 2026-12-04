@@ -13,8 +13,12 @@ import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
 
-/** What a Shizuku probe saw: whether a server answers, and which one (uid/version) for the always-on log. */
-data class ShizukuProbe(val answers: Boolean, val identity: String) {
+/**
+ * What a Shizuku probe saw: whether a server answers, and which one (uid/version) for the always-on log. [hung]: the server did not answer in
+ * time (or an earlier read is still stuck): UNKNOWN, so [answers] stays true (the veto is kept, no "gone" is inferred); only `answers=false`
+ * (no server) is a fact.
+ */
+data class ShizukuProbe(val answers: Boolean, val identity: String, val hung: Boolean = false) {
     /** The server's uid parsed from [identity] (`uid=2000 version=13`); null when the identity was not read or does not carry one (N2-036). */
     val uid: Int? get() = parseUid(identity)
 

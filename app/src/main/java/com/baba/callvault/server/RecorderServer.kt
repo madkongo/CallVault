@@ -118,6 +118,8 @@ object RecorderServer {
             DeliveryGuard.install(apkPath)
             val stub = RecorderServiceImpl(apkPath)
             DeliveryGuard.onAppId = stub.clientPolicy::learn
+            runCatching { HeldCause.clearLeftovers() }
+                .onSuccess { AppLogger.i(TAG, "held-cause files: removed ${it.deleted} of gone recorders, kept ${it.kept} (owner running or unknown)") }
             DeliveryGuard.onHeld = { word -> HeldCause.note(word) }
             stub.deliveryAuthority = authority
             if (successorNonce != null) AppLogger.i(TAG, "started as a successor (nonce ${successorNonce.take(8)}…)")

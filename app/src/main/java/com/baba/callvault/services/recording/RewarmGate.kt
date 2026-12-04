@@ -78,9 +78,14 @@ class RewarmGate(
         inFlight = false
     }
 
-    /** Gives back an attempt that never really began (Shizuku was not ready): the in-flight mark and the throttle clock go back as they were. */
+    /**
+     * Gives back an attempt that never really began (Shizuku was not ready): the in-flight mark and the throttle clock go back as they were.
+     * [claimedAt] is the `now` this worker passed to [tryEnter]: when a later claim has superseded it (the stuck window passed), this old
+     * worker's give-back is not its claim any more and changes nothing.
+     */
     @Synchronized
-    fun leaveUnused() {
+    fun leaveUnused(claimedAt: Long) {
+        if (claimedAt != startedAtMs) return
         inFlight = false
         hasAttempted = priorHasAttempted
         lastAttemptAtMs = priorLastAttemptAtMs

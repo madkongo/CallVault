@@ -579,6 +579,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Numbers each status recompute as it starts; only the newest publishes (an older, slower result is dropped). */
     private val statusTicket = java.util.concurrent.atomic.AtomicLong()
     @Volatile private var statusEvidence = false
+    /** The stop-card reload and its dismissal are one race: a dismissal invalidates a reload that is still reading (G07-D). */
+    private val stopCardLatest = LatestOnly<Long?> { at -> _uiState.update { it.copy(stoppedByUserAtMillis = at) } }
 
     init {
         viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
@@ -845,8 +847,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun reloadStoppedByUserCard() {
         viewModelScope.launch {
+            val token = stopCardLatest.start()
             val at = withContext(Dispatchers.IO) { com.baba.callvault.system.health.UserStopNotice.cardStopAt(appContext) }
-            _uiState.update { it.copy(stoppedByUserAtMillis = at) }
+            stopCardLatest.finish(token, at)
         }
     }
 
@@ -860,6 +863,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Closes the "you stopped CallVault" card for this stop; a later stop shows it again. */
     fun dismissStoppedByUserCard() {
+        stopCardLatest.start() // a reload that began before this dismissal must not bring the card back
         _uiState.value.stoppedByUserAtMillis?.let { preferences.setStopNoticeCardDismissedAt(it) }
         _uiState.update { it.copy(stoppedByUserAtMillis = null) }
     }

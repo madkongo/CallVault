@@ -243,7 +243,14 @@ internal object SwitchBringUp {
         var r = arm()
         if (r is BoundedResult.Busy) {
             // Busy = an EARLIER arm still holds the slot; this recorder was never asked, so it is not "did not answer". Once more.
-            runCatching { Thread.sleep(VOIP_BUSY_WAIT_MS) }
+            // An interrupt is the switch being told to stop: keep the flag for whoever sent it and skip the second arm (not a timeout, so no restore).
+            try {
+                Thread.sleep(VOIP_BUSY_WAIT_MS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                SwitchLog.line(app, SafeLine.of(SwitchLines.SW_TX_VOIP_WAIT_INTERRUPTED))
+                return VoipArm(armed = false, timedOut = false)
+            }
             r = arm()
         }
         return when (r) {

@@ -108,8 +108,9 @@ object RecorderBackend {
     private val threadShizukuBind = ThreadLocal<ShizukuBind?>()
 
     /**
-     * next slice, so a start for a call that is already over never queues the next call's bring-up behind it. Returns null when it holds
-     * the lock, else how it gave up: the ms waited and whether the call's STOP (not the timeout) ended the wait.
+     * Waits for the Shizuku lock in slices of [POLL_MS], asking [stop] between slices, so a start for a call that is already over never
+     * queues the next call's bring-up behind it. Returns null when it holds the lock, else how it gave up: the ms waited and whether the
+     * call's STOP (not the timeout) ended the wait.
      */
     private fun acquireShizukuLock(stop: () -> Boolean): LockGiveUp? {
         val total = shizukuLockWaitMs
@@ -1081,6 +1082,7 @@ object RecorderBackend {
                 if (++retirements > MAX_STALE_RETIREMENTS) return ShizukuBind.StaleRetiredOut
                 started = ShizukuBackend.start()
                 if (started !is ShizukuStart.Bound) return ShizukuBind.StartFailed
+                deadline = started.ownWindowEndsAtMs ?: (shizukuClock() + bindWaitMs) // the replacement gets a whole window, not what is left of the old one
                 continue
             }
             if (RecorderConnection.isConnected) {

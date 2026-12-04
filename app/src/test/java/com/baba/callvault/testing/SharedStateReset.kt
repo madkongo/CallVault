@@ -44,6 +44,8 @@ object SharedStateReset {
         // G17-C: the schema guard's verdicts are once per process; a test JVM runs many "processes".
         com.baba.callvault.data.SchemaGuard.resetForTest()
         com.baba.callvault.server.ShizukuHostProbe.shared.resetForTest()
+        // The bring-up caller a test named (RecorderBackend.callerOverride) must not name the caller of the next test; production reads the stack.
+        com.baba.callvault.server.RecorderBackend.callerOverride = null
         com.baba.callvault.server.ShizukuRecorderHealth.forgetRetiresForTest()
         // G08-A1: the once-per-process unreadable-input lines of the setup-items reader.
         com.baba.callvault.onboarding.SetupItemsOff.forgetForTest()

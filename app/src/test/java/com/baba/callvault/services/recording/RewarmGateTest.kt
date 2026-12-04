@@ -114,7 +114,7 @@ class RewarmGateTest {
         val gate = gate()
         gate.tryEnter(now = 0L, force = false)
 
-        gate.leaveUnused()
+        gate.leaveUnused(claimedAt = 0L)
 
         assertTrue("the next tick may try at once", gate.tryEnter(now = 1_000L, force = false))
     }
@@ -125,8 +125,30 @@ class RewarmGateTest {
         gate.tryEnter(now = 0L, force = false)
         gate.leave()
         gate.tryEnter(now = throttleMs, force = false)
-        gate.leaveUnused()
+        gate.leaveUnused(claimedAt = throttleMs)
 
         assertTrue("the given-back try spent nothing: measured from the real attempt at 0", gate.tryEnter(now = throttleMs + 1L, force = false))
+    }
+
+    @Test
+    fun `an old worker giving back its claim does not clear the claim that superseded it`() {
+        val gate = gate()
+        assertTrue(gate.tryEnter(now = 0L, force = false))
+        val supersededAt = stuckAfterMs + 1L
+        assertTrue("the stuck attempt is superseded", gate.tryEnter(now = supersededAt, force = true))
+
+        gate.leaveUnused(claimedAt = 0L) // the old worker finally reads a not-ready Shizuku
+
+        assertFalse("the new holder is still in flight", gate.tryEnter(now = supersededAt + 1L, force = true))
+    }
+
+    @Test
+    fun `a worker giving back its own claim still clears it`() {
+        val gate = gate()
+        gate.tryEnter(now = 500L, force = false)
+
+        gate.leaveUnused(claimedAt = 500L)
+
+        assertTrue(gate.tryEnter(now = 501L, force = false))
     }
 }
