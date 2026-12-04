@@ -52,7 +52,7 @@ object UserSidecarBackfill {
     private const val RETRY_HOURS = 6L
 
     /** The pass cap for a run that starts with [dirtyAtStart] dirty rows: one write pass per batch is progress, not a stall. */
-    internal fun passCap(dirtyAtStart: Int, batch: Int): Int = MAX_PASSES + (dirtyAtStart + batch - 1) / batch.coerceAtLeast(1)
+    internal fun passCap(dirtyAtStart: Int, batch: Int): Int = batch.coerceAtLeast(1).let { b -> MAX_PASSES + (dirtyAtStart + b - 1) / b }
 
     /** Never 0: a zero-delay continuation recurses inline under a synchronous executor and spins a run that made no progress. */
     const val MIN_CONTINUATION_MINUTES = 1L
