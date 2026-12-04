@@ -165,7 +165,7 @@ object ShizukuRestarter {
         val heal = AdbShell.heavyAdbLock.withLockBlocking("restarting Shizuku") {
             val wanted = ShizukuHealPolicy.decide(
                 wasRunningBefore = true,
-                answersNow = shizukuAnswers(context),
+                answersNow = answersForHeal(context),
                 recordingLive = isRecordingLive(),
             )
             // N2-044: START only from the proven install dir of the real manager. Anything unproven is the told STOPPED state.
@@ -298,6 +298,17 @@ object ShizukuRestarter {
     }
 
     /** Bounded (BabApps #505): a hung server is "does not answer", never a wait on the binder. */
+    /**
+     * Whether a server is there that must not be started over. A server that does not answer in time (hung, stopped by a signal) is still
+     * a server: starting a second one beside it is the two-hosts hazard, so it counts as "there" and is told, never started over (BabApps #505 r3).
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun answersForHeal(context: Context): Boolean = when (val r = com.baba.callvault.server.ShizukuStatusRead.read(context)) {
+        is com.baba.callvault.server.ShizukuStatusReading.Known ->
+            r.status != com.baba.callvault.server.ShizukuStatus.NOT_RUNNING && r.status != com.baba.callvault.server.ShizukuStatus.NOT_INSTALLED
+        else -> { said(context, AdbLines.SZR_NOT_ANSWERING_NO_START); true }
+    }
+
     private fun shizukuAnswers(context: Context): Boolean = runCatching { com.baba.callvault.server.ShizukuStatusRead.isRunning(context) }.getOrDefault(false)
 
     /**

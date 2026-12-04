@@ -374,6 +374,7 @@ enum class AdbLines(override val text: String) : LogTemplate {
     SZR_ALREADY_RUNNING("Shizuku restart already running: it runs once more when it ends (another adbd restart came in)"),
     SZR_LOOP_ENDED("Shizuku restart loop ended by an unexpected throw"),
     SZR_LOOP_ENDED_DROPPED("Shizuku restart loop ended by an unexpected throw; a queued restart request was dropped"),
+    SZR_NOT_ANSWERING_NO_START("Shizuku restart: the server did not answer a ping in time; nothing started over it"),
     SZR_NOT_STARTED("Shizuku restart: nothing started, the origin of the running server is not proven"),
     SZR_SAMPLED("Shizuku origin read before the adbd restart"),
     SZR_DIR_CHANGED("Shizuku restart: the install dir of the manager changed since the origin was proven; nothing started"),
