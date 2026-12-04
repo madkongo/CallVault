@@ -14,8 +14,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
+import io.mockk.runs
 import io.mockk.unmockkAll
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
@@ -105,11 +107,13 @@ class ShizukuPendingBindWaitTest {
 
     @Test
     fun `a stale host retired late in the wait gives its replacement a whole window`() {
+        val staleAlive = java.util.concurrent.atomic.AtomicBoolean(true)
         val stale = mockk<IRecorderService>(relaxed = true) {
-            every { asBinder() } returns mockk<IBinder>(relaxed = true) { every { isBinderAlive } returns true }
+            every { asBinder() } returns mockk<IBinder>(relaxed = true) { every { isBinderAlive } answers { staleAlive.get() } }
             every { hostApkPath() } returns "/data/app/~~old==/com.baba.callvault-old==/base.apk"
+            every { destroy() } answers { staleAlive.set(false); RecorderConnection.onBinderDied() }
         }
-        every { ShizukuBackend.stop(any()) } answers { RecorderConnection.onBinderDied() }
+        every { ShizukuBackend.stop(any()) } just runs
         val begun = now
         var restartedAt = -1L
         every { ShizukuBackend.start() } answers {
@@ -120,9 +124,9 @@ class ShizukuPendingBindWaitTest {
         var freshSent = false
         RecorderBackend.shizukuSleep = {
             now += it
-            // The stale process's binder lands near the END of the caller's 300 ms; the replacement needs 250 ms more.
-            if (!staleSent && now - begun >= 250) { staleSent = true; RecorderConnection.onBinderReceived(stale) }
-            if (restartedAt > 0 && !freshSent && now - restartedAt >= 250) {
+            // The stale process's binder lands late in the caller's 300 ms; the replacement needs 150 ms more, past the old deadline.
+            if (!staleSent && now - begun >= 150) { staleSent = true; RecorderConnection.onBinderReceived(stale) }
+            if (restartedAt > 0 && !freshSent && now - restartedAt >= 150) {
                 freshSent = true
                 RecorderConnection.onBinderReceived(host())
             }
