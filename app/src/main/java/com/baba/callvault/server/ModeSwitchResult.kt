@@ -111,6 +111,8 @@ enum class ModeSwitchResult(@param:StringRes val messageRes: Int, val isReady: B
                 ShizukuStatus.NOT_RUNNING -> ShizukuNotRunning
                 ShizukuStatus.NO_PERMISSION -> ShizukuNotPermitted
                 ShizukuStatus.READY -> RecorderDidNotStart
+                // Unknown: the recorder did not start, and nothing claims Shizuku is stopped.
+                ShizukuStatus.NOT_ANSWERING -> RecorderDidNotStart
             }
         }
     }

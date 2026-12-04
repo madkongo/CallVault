@@ -45,6 +45,12 @@ enum class Prerequisite {
      * mystery to be blamed on the app.
      */
     SHIZUKU,
+
+    /**
+     * Shizuku did not answer in time (hung, stopped by a signal, or no fresh reading on the main thread). UNKNOWN, never "not running":
+     * Home says it is not answering, and a call is never reported as missed because of it ([leavesCallUnrecorded] is false).
+     */
+    SHIZUKU_NOT_ANSWERING,
 }
 
 /**
@@ -163,7 +169,11 @@ object SetupPrerequisites {
             // service outlives the app, so Shizuku stopping does not stop a live recording — and
             // calling that "not ready" would excuse a genuine failure as the user's fault.
             if (daemonConnected) return null
-            return if (shizuku == ShizukuStatus.READY) null else Prerequisite.SHIZUKU
+            return when (shizuku) {
+                ShizukuStatus.READY -> null
+                ShizukuStatus.NOT_ANSWERING -> Prerequisite.SHIZUKU_NOT_ANSWERING
+                else -> Prerequisite.SHIZUKU
+            }
         }
 
         if (!isPaired) return Prerequisite.ADB_PAIRING
@@ -189,7 +199,7 @@ object SetupPrerequisites {
      * that call is kept inside CallVault and saved once a folder is usable (review N5), so it is not a missed call.
      */
     fun leavesCallUnrecorded(missing: Prerequisite?): Boolean =
-        missing != null && missing != Prerequisite.FOLDER_UNAVAILABLE
+        missing != null && missing != Prerequisite.FOLDER_UNAVAILABLE && missing != Prerequisite.SHIZUKU_NOT_ANSWERING
 
     /** Whether Wireless debugging could be read at all: only an on or an off is a reading. */
     fun wdReadable(state: WdState): Boolean = state == WdState.ON || state == WdState.OFF
@@ -218,6 +228,9 @@ object SetupPrerequisites {
 fun SetupHealthStore.recordMissedForMissingPrerequisite(missing: Prerequisite?, atMillis: Long, label: String?) {
     if (!SetupPrerequisites.leavesCallUnrecorded(missing)) return
     missing ?: return
-    if (!read().everRecorded) return
+    val facts = read()
+    if (!facts.everRecorded) return
+    // The check can finish after the call: a recording that finished since it began means this call recorded (BabApps #505 r3).
+    if (facts.lastRecordedAt >= atMillis) return
     recordMissedWhileNotReady(atMillis, label, missing)
 }

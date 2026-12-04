@@ -3099,7 +3099,7 @@ internal fun heroTone(status: HomeViewModel.HomeStatus): CvTone {
         // Error: CallVault cannot see phone calls until the permission is back (N2-020).
         HomeViewModel.HomeStatus.PHONE_PERMISSION_OFF -> CvTone.Error
         // Warning: nothing has failed yet; the next call may not be recorded.
-        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> CvTone.Warning
+        HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED, HomeViewModel.HomeStatus.SHIZUKU_NOT_ANSWERING -> CvTone.Warning
         // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
         // reboot — this is the state a Shizuku user will meet most often and must not read as cosmetic.
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> CvTone.Error
@@ -3177,7 +3177,7 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)
         HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.ARMED_NEEDS_ALLOW -> stringResource(R.string.home_hero_pill_wifi_allow)
-        HomeViewModel.HomeStatus.ARMED_NO_WIFI, HomeViewModel.HomeStatus.ARMED_NETWORK_UNREADABLE -> stringResource(R.string.home_hero_pill_recorder_down)
+        HomeViewModel.HomeStatus.ARMED_NO_WIFI, HomeViewModel.HomeStatus.ARMED_NETWORK_UNREADABLE, HomeViewModel.HomeStatus.SHIZUKU_NOT_ANSWERING -> stringResource(R.string.home_hero_pill_recorder_down)
         HomeViewModel.HomeStatus.ARMED_CHECKING -> stringResource(R.string.home_hero_pill_starting)
         HomeViewModel.HomeStatus.NO_DEBUGGING -> stringResource(R.string.home_hero_pill_no_debugging)
         HomeViewModel.HomeStatus.SHIZUKU_NO_BIND -> stringResource(R.string.home_hero_pill_shizuku_no_bind)
@@ -3306,7 +3306,7 @@ private fun healthMessage(health: SetupHealth): String {
                     R.string.home_health_missed_developer_options to R.string.home_health_missed_developer_options_unnamed
                 Prerequisite.SECURE_SETTINGS_GRANT ->
                     R.string.home_health_missed_secure_settings to R.string.home_health_missed_secure_settings_unnamed
-                Prerequisite.SHIZUKU ->
+                Prerequisite.SHIZUKU, Prerequisite.SHIZUKU_NOT_ANSWERING ->
                     R.string.home_health_missed_shizuku to R.string.home_health_missed_shizuku_unnamed
             }
             health.label?.let { stringResource(named, it) } ?: stringResource(unnamed)

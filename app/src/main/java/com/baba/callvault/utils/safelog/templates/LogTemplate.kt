@@ -49,6 +49,7 @@ object TemplateRegistry {
         SystemLines::class.java,
         UiLines::class.java,
         CallSwitchLines::class.java,
+        ShizukuLines::class.java,
     )
 
     val all: List<LogTemplate> get() = AREAS.flatMap { it.enumConstants.orEmpty().toList() }

@@ -60,6 +60,7 @@ class ModeSwitchTransactionTest {
 
     @Before
     fun setUp() {
+        com.baba.callvault.server.ShizukuStatusRead.forgetForTest() // the status cache must not carry the last test's answer
         ModeSwitchRunner.resetForTest()
         // Each transaction on its own thread (as production, off the main looper), joined, so a test reads the end state.
         ModeSwitchRunner.execute = { r -> Thread(r, "test-switch").apply { start(); join(60_000) } }

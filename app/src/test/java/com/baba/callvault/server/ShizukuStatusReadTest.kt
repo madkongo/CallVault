@@ -34,12 +34,12 @@ class ShizukuStatusReadTest {
     private val release = CountDownLatch(1)
 
     @Before
-    fun setUp() = BoundedCall.forgetForTest()
+    fun setUp() { BoundedCall.forgetForTest(); ShizukuStatusRead.forgetForTest() }
 
     @After
     fun tearDown() {
         release.countDown()
-        ShizukuStatusRead.reader = { RecorderBackend.shizukuStatus(it) }
+        ShizukuStatusRead.forgetForTest()
         BoundedCall.forgetForTest()
     }
 

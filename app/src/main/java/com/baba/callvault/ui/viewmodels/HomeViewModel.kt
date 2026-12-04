@@ -161,6 +161,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         PAIRING_LOST(R.string.home_status_pairing_lost_title, R.string.home_status_pairing_lost_suggestion),
         UPDATE_REGRANT_NEEDED(R.string.home_status_update_regrant_title, R.string.home_status_update_regrant_suggestion),
         SHIZUKU_NOT_READY(R.string.home_status_shizuku_title, R.string.home_status_shizuku_suggestion),
+        /** Shizuku did not answer in time (BabApps #505): unknown, so no "stopped" and no "start it"; a warning, not an error. */
+        SHIZUKU_NOT_ANSWERING(R.string.home_status_shizuku_title, R.string.g505_shizuku_not_answering),
         /**
          * The recorder is down, there is no Wi-Fi and "Keep recording off Wi-Fi" is off, so nothing can start
          * it (BabApps item 115). Named causes outrank the generic [RECOVERY_STUCK]. Tapping opens Settings.
@@ -438,7 +440,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 dateFilter != null || tagFilter != null || favouritesOnly || appFilter != null
     }
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    // Shizuku mode starts on the neutral STARTING, never on READY: nothing has been checked yet (BabApps #505 r3).
+    private val _uiState = MutableStateFlow(HomeUiState(status = if (AppPreferences(appContext).getPrivilegedMode().needsShizuku) HomeStatus.STARTING else HomeStatus.READY))
 
     /** Observable Home UI state (status + recordings). */
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -541,7 +544,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // screen — so without this the "Pairing expired" card waited for the next resume to appear, and
             // stayed up after a successful re-pair (seen on the OP9, 2026-09-29).
             if (key == AppPreferences.PAIRING_REFUSALS_KEY) {
-                _uiState.update { it.copy(status = computeStatus()) }
+                viewModelScope.launch { recomputeStatus() }
             }
         }
 
@@ -573,6 +576,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * the grace-gated [HomeStatus.STARTING]: the card only admits a warm-up once it has run past the grace.
      */
     @Volatile private var recordingTurnedOnAt: Long = 0L
+    /** Numbers each status recompute as it starts; only the newest publishes (an older, slower result is dropped). */
+    private val statusTicket = java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var statusEvidence = false
 
     init {
         viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
@@ -607,7 +613,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 RecorderConnection.connected, wifiChanges, RecordingFolderCheck.changes, SharedStatusNotice.liveFlow,
                 downAlert = com.baba.callvault.services.recording.RecorderDownState.alertedFlow,
             ).collect {
-                _uiState.update { state -> state.copy(status = computeStatus()) }
+                // Off the main thread: the checks read Shizuku's binder (BabApps #505: a stopped server froze the app here).
+                recomputeStatus()
             }
         }
     }
@@ -638,7 +645,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 DaemonKeepAliveService.stuckRecovery.stuckState.drop(1),
                 DaemonKeepAliveService.shizukuRecovery.stuckState.drop(1),
             ).collect {
-                _uiState.update { state -> state.copy(status = computeStatus()) }
+                recomputeStatus()
             }
         }
     }
@@ -993,7 +1000,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     .onFailure { AppLogger.w(TAG, SafeLine.of(UiLines.HOME_MIC_TOGGLE_READ_FAILED, Arg.failure(it)).render()) }
                 before != MicPrivacy.isBlocked()
             }
-            if (changed) _uiState.update { it.copy(status = computeStatus()) }
+            if (changed) { recomputeStatus() }
         }
     }
 
@@ -1018,7 +1025,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             watchCatalog()
         }
         val updatedTo = preferences.getUpdateSuccessBannerVersion()
-        val status = computeStatus()
+        // Shizuku mode needs Shizuku's binder, never asked on main: the last EXACT status stays (STARTING until there is one) and the list pass
+        // below waits for an exact recompute; no READY is painted or swept on a guess (BabApps #505 r3).
+        val status = if (preferences.getPrivilegedMode().needsShizuku) _uiState.value.status.takeIf { statusEvidence } ?: HomeStatus.STARTING else computeStatus()
         refreshMicToggle()
         val riskCard = com.baba.callvault.system.health.HomeRisk.refresh(appContext)
         _uiState.update {
@@ -1037,6 +1046,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 riskUnchecked = riskCard.unchecked,
             )
         }
+        // On main the status above came from the last worker reading (Shizuku's is never asked here); the exact one follows from a worker.
+        if (preferences.getPrivilegedMode().needsShizuku) viewModelScope.launch { recomputeStatus() }
         evaluateKeepPairedAsk()
         reloadOptionalCards()
         reloadStoppedByUserCard()
@@ -1047,7 +1058,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (SetupPrerequisites.shouldHealGrant(AdbShell.hasWriteSecureSettings(appContext), preferences.getPrivilegedMode())) {
             viewModelScope.launch {
                 val healed = withContext(Dispatchers.IO) { AdbShell.tryHealWriteSecureSettings(appContext) }
-                if (healed) _uiState.update { it.copy(status = computeStatus()) }
+                if (healed) { recomputeStatus() }
             }
         }
         // Coalesce rather than skip. refresh() is also how a delete gets the row off the screen, so
@@ -1100,7 +1111,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun lookAtFolderIfStale(trigger: SafeLine = SafeLine.of(RescueLines.FOLDER_TRIGGER_HOME)) {
         HomeFolderLook.onVisible(appContext, trigger) {
-            viewModelScope.launch { _uiState.update { it.copy(status = computeStatus()) } }
+            viewModelScope.launch { recomputeStatus() }
         }
     }
 
@@ -1110,7 +1121,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // status above came from the stored answer; a stale one is measured on the check's own thread and the
             // status is re-read when it is done.
             lookAtFolderIfStale()
-            val current = status
+            // In Shizuku mode the sweep's isReady comes only from an exact recompute (a guessed READY would not move the window forward).
+            val current = if (preferences.getPrivilegedMode().needsShizuku) recomputeStatus() else status
             val (waiting, waitingBytes) = withContext(Dispatchers.IO) {
                 WaitingRecordings.count(appContext) to WaitingRecordings.totalBytes(appContext)
             }
@@ -1152,7 +1164,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             if (listReloadPending) {
                 listReloadPending = false
                 // Hidden meanwhile: the resume refresh does this pass for a user who can see it.
-                if (quietReloadGate.mayReloadQuietly()) startListPass(computeStatus())
+                if (quietReloadGate.mayReloadQuietly()) startListPass(statusOffMain())
             }
         }
     }
@@ -1387,6 +1399,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * All checks are synchronous, cheap reads (AppPreferences + one Settings.Global int); none
      * launch the daemon or do I/O.
      */
+    /** [computeStatus] on a worker: its checks read Shizuku's binder (BabApps #505), which must never be waited on from the main thread. */
+    private suspend fun statusOffMain(): HomeStatus = withContext(Dispatchers.IO) { computeStatus() }
+
+    /** Recomputes the status off main and publishes it, unless a newer recompute began meanwhile (BabApps #505: concurrent IO results must not land out of order). */
+    private suspend fun recomputeStatus(): HomeStatus {
+        val ticket = statusTicket.incrementAndGet()
+        val status = statusOffMain()
+        statusEvidence = true
+        if (ticket == statusTicket.get()) _uiState.update { it.copy(status = status) }
+        return status
+    }
+
     private fun computeStatus(): HomeStatus {
         // The master switch is the user's explicit intent and outranks everything else: when they have
         // turned recording off, say so plainly (and don't record) rather than showing a setup state they
@@ -1431,6 +1455,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // Shizuku has to be started again after every reboot, so this is the one a Shizuku user
         // will actually see — and it is fixable by them, in one tap, once they know.
         Prerequisite.SHIZUKU -> HomeStatus.SHIZUKU_NOT_READY
+        Prerequisite.SHIZUKU_NOT_ANSWERING -> HomeStatus.SHIZUKU_NOT_ANSWERING
         // Everything is configured, so the only remaining question is whether the recorder can actually
         // be brought up. Gated on the recovery streak rather than on the daemon simply being down —
         // an idle daemon is the normal, healthy state and must never turn the card red.
@@ -1496,44 +1521,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.getOrNull()
 
-    /**
-     * Reconciles the call log against the calls CallVault observed, then derives what the card says.
-     * IO-bound (a content-provider query), so callers must be off the main thread. Best-effort
-     * throughout: anything unreadable yields Unverified rather than an invented failure.
-     *
-     * The newest gap this pass found is persisted via [SetupHealthStore.recordGap] BEFORE deriving,
-     * and derive() reads a fresh copy of the facts afterwards. Deriving straight from the gap this pass
-     * happened to find (and never persisting it) was the bug: the watermark advance a few lines above
-     * moves past that same entry, so the very next resume's sweep no longer finds it, and a warning
-     * that was never written down has nothing to survive on.
-     *
-     * [isReady] is [HomeStatus.isReady] from the status this same [refresh] call just computed. It is
-     * threaded into [SetupHealthStore.observationWindowStart] on EVERY sweep (not only while ready):
-     * a not-ready reading restarts the window forward so a call CallVault genuinely could not have
-     * recorded is never later judged as a failure once the setup is fixed and status returns to READY.
-     * While ready, an already-established window start is left alone — that is what keeps a daemon
-     * that dies mid-call, despite the status card reading READY, still caught as a gap.
-     */
-    private fun sweepSetupHealth(isReady: Boolean): SetupHealth = runCatching {
-        val store = SetupHealthStore(appContext)
-        val facts = store.read()
-        val windowStart = store.observationWindowStart(isReady, System.currentTimeMillis())
-        // N2-088 (G12-A2): each unobserved call is judged by the settings in force at ITS time (the master switch, phone calls and the
-        // two auto-record switches, kept in a history), not by the settings of the moment Home opens. A read that failed keeps a call
-        // pending and the watermark below it; see SetupGapSweep.
-        val liveState = com.baba.callvault.data.health.ExpectState.fromPreferences(preferences)
-        val result = com.baba.callvault.data.health.SetupGapSweep.forApp(appContext) { liveState }.run(
-            entries = CallLogReader.entriesSince(appContext, facts.sweepWatermark),
-            facts = facts,
-            windowStart = windowStart,
-        )
-        if (result.newWatermark != facts.sweepWatermark) store.setSweepWatermark(result.newWatermark)
-        result.gaps.maxByOrNull { it.startedAt }?.let { store.recordGap(it.startedAt, it.label) }
-        SetupHealthDeriver.derive(store.read(), SetupFingerprint.of(preferences))
-    }.getOrElse { e ->
-        AppLogger.w(TAG, SafeLine.of(UiLines.HOME_SETUP_SWEEP_FAILED, Arg.failure(e)).render())
-        SetupHealth.Unverified
-    }
+    /** Reconciles the call log and derives the card's second line; the work and its notes live in [sweepHomeSetupHealth] (moved out of this file, C182). IO-bound: off the main thread. */
+    private fun sweepSetupHealth(isReady: Boolean): SetupHealth = sweepHomeSetupHealth(appContext, preferences, isReady)
 
     /**
      * Deletes [item] from disk (and any same-named copy in the other configured folder) off the main

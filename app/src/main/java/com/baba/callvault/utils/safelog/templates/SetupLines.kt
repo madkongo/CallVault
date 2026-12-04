@@ -287,6 +287,8 @@ enum class SetupLines(override val text: String) : LogTemplate {
     SB_UNBIND_FAILED("unbindUserService failed: {}"),
     SB_STOP_SERVER_SILENT("Shizuku did not answer a ping; its recorder removal is owed and the next stop pays it"),
     SB_OWED_PAID("Shizuku answers again; the owed recorder removal is done now"),
+    SB_OWED_PAID_BY_BIND("Shizuku answers again and a fresh recorder start replaced the service whose removal was owed"),
+    SB_OWED_DROPPED_DEAD("Shizuku is gone for good (no server); the owed recorder removal has nothing left to remove"),
     SB_UNBIND_SLOW("unbindUserService on the main thread took {} ms"),
     RB_LOCK_GAVE_UP("Gave up on {}: another recorder start was still running after {}ms"),
     RB_LOCK_STOPPED_BY_CALL("Stopped waiting on {}: the call it was for ended after {}ms, while another recorder start still held the lock"),

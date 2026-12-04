@@ -52,6 +52,7 @@ class ShizukuPendingBindWaitTest {
 
     @Before
     fun setUp() {
+        com.baba.callvault.server.ShizukuStatusRead.forgetForTest() // the status cache must not carry the last test's answer
         RecorderConnection.forceClear(TestDropReason.R)
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         RecorderBackend.shizukuClock = { now }

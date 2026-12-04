@@ -972,11 +972,7 @@ object RecorderBackend {
      * What the status row on Settings reports. Standalone's readiness is a whole wizard's worth of
      * state and is reported elsewhere; this answers only the Shizuku half honestly.
      */
-    fun shizukuStatus(context: Context): ShizukuStatus = ShizukuStatus.of(
-        isRunning = ShizukuBackend.isRunning(),
-        hasPermission = ShizukuBackend.hasPermission(),
-        isInstalled = ShizukuBackend.isInstalled(context),
-    )
+    fun shizukuStatus(context: Context): ShizukuStatus = ShizukuStatusRead.status(context) // bounded and cached, never a main-thread wait (BabApps #505)
 
     private fun ensureShizukuRunning(context: Context, bindWaitMs: Long, isCall: Boolean, caller: BringUpCaller): ShizukuBind {
         threadShizukuBind.set(null)
@@ -1035,7 +1031,7 @@ object RecorderBackend {
             return if (stillShizuku(context)) ShizukuBind.ReadyBound else ShizukuBind.ModeChanged
         }
 
-        val status = shizukuStatus(context)
+        val status = ShizukuStatusRead.statusBounded(context) // the call path: bounded, never a main-thread guess
         if (status != ShizukuStatus.READY) {
             SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_SHIZUKU_NOT_READY, Arg.code(status)))
             return ShizukuBind.NotReady(status)
