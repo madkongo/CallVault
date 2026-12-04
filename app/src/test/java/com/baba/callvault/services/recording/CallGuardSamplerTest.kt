@@ -314,6 +314,9 @@ class CallGuardSamplerSpansTest {
         repeat(100) { s.tick(); clock += 1_000L }
         assertEquals("a read after the back-off is taken, so a recovered shell is heard", CallGuardSampler.MAX_FAILED_READS + 1, micReads)
         assertEquals("and it counts as a good read", 1, s.seen.micReads)
+        val before = micReads
+        repeat(35) { s.tick(); clock += 1_000L }
+        assertTrue("a good read lifts the back-off: the next read is 30 s on, not 5 min", micReads > before)
     }
 
     @Test

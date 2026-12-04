@@ -624,6 +624,7 @@ object RecorderServerLauncher {
             park = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_PARK_SCAN),
         )
         override fun kill() = killStaleDaemons(context)
+        override fun killHard(pids: List<Int>) { runShell(context, BoundedName.LAUNCHER_KILL, "kill -9 " + pids.filter { it > 1 }.joinToString(" ")) }
         override fun log(line: SafeLine) = SetupLog.i(SetupTag.RECORDER_LAUNCHER, line)
         override fun warn(line: SafeLine) = SetupLog.w(SetupTag.RECORDER_LAUNCHER, line)
         override fun spareAllowed(inCall: Boolean?) = SpareMemory.shared.stillAllowed(SystemClock.elapsedRealtime(), inCall)

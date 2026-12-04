@@ -155,6 +155,7 @@ class CallGuardSampler(
             failedReads++
             return if (failedReads >= MAX_FAILED_READS) s.copy(micReadsGaveUp = true) else s
         }
+        failedReads = 0 // a good read lifts the back-off
         triggeredReads++
         val counted = s.copy(micReads = s.micReads + 1, lastMicReadAtMs = now)
         if (!blocked) return counted.copy(micAllowedAtMs = (counted.micAllowedAtMs + now).takeLast(MAX_KEPT))

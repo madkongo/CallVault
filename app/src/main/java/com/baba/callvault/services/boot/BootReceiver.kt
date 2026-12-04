@@ -51,7 +51,8 @@ class BootReceiver : BroadcastReceiver() {
             countCallsBeforeUnlock(context)
         }
         // Android 16 sends BOOT_COMPLETED on the first launch after a force-stop (no reboot): that must not open a new post-boot window.
-        val repeatedBoot = action == Intent.ACTION_BOOT_COMPLETED && RepeatedBootBroadcast.noteAndIsRepeat(context)
+        // Only past the boot window too: a count an OEM never moves must not cost the first call after a real reboot its window.
+        val repeatedBoot = action == Intent.ACTION_BOOT_COMPLETED && RepeatedBootBroadcast.noteAndIsRepeat(context) && uptime > FAKE_BOOT_UPTIME_LIMIT_MS
         // Same reason as the app-start warmup: gating on pairing meant a Shizuku user got NOTHING
         // on boot — no call monitor, no recorder bind — on the one path where a reboot has just
         // stopped Shizuku too.

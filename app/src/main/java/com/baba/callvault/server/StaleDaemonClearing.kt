@@ -36,6 +36,9 @@ object StaleDaemonClearing {
         fun spareAllowed(inCall: Boolean?): Boolean
         fun noteSpared()
 
+        /** SIGKILLs these pids (the first kill did not take). A no-op by default; the launcher runs `kill -9`. */
+        fun killHard(pids: List<Int>) {}
+
         /** Waits [ms] between the rechecks after a kill (a killed process takes a moment to leave the scan). Overridden in tests. */
         fun pause(ms: Long) { Thread.sleep(ms) }
 
@@ -87,25 +90,35 @@ object StaleDaemonClearing {
     }
 
     /**
-     * Kills, then checks the scanned hosts are gone before the caller may launch (a second host racing the first is the worse failure).
-     * Only a scan that named pids can be checked; an unreadable recheck keeps today's answer (true) and says so.
+     * Kills, then checks the scanned hosts are gone. A survivor is killed hard and checked once more; one that STILL survives is never
+     * reported as "spared" (a lost call with a false "another daemon is recording" line): it is said loudly and the launch goes on, as
+     * before the recheck existed. Only a scan that named pids can be checked; an unreadable recheck keeps true and says so.
      */
     private fun killAndConfirm(env: Env, probe: StaleDaemonPolicy.Probe): Boolean {
         env.kill()
         if (probe !is StaleDaemonPolicy.Probe.Hosts || probe.pids.isEmpty()) return true
-        var survivors: Set<Int> = probe.pids.toSet()
+        val scanned = probe.pids.toSet()
+        var survivors = scanned
         repeat(RECHECKS) { attempt ->
-            val after = StaleDaemonPolicy.parseProbe(env.probeOutput())
-            if (after !is StaleDaemonPolicy.Probe.Hosts) {
-                env.log(SafeLine.of(RecorderLines.RS_SDC_RECHECK_UNREADABLE))
-                return true
-            }
-            survivors = after.pids.toSet().intersect(probe.pids.toSet())
+            survivors = survivorsOf(env, scanned) ?: return true
             if (survivors.isEmpty()) return true
             if (attempt < RECHECKS - 1) env.pause(RECHECK_GAP_MS)
         }
-        env.warn(SafeLine.of(RecorderLines.RS_SDC_STILL_ALIVE, Arg.list(survivors.map { Arg.pid(it) }, ListSep.COMMA)))
-        return false
+        env.killHard(survivors.toList())
+        env.pause(RECHECK_GAP_MS)
+        survivors = survivorsOf(env, scanned) ?: return true
+        if (survivors.isNotEmpty()) env.warn(SafeLine.of(RecorderLines.RS_SDC_KILL_FAILED, Arg.count(survivors.size)))
+        return true
+    }
+
+    /** The scanned pids still in a fresh scan; null when the scan cannot be read (said once). */
+    private fun survivorsOf(env: Env, scanned: Set<Int>): Set<Int>? {
+        val after = StaleDaemonPolicy.parseProbe(env.probeOutput())
+        if (after !is StaleDaemonPolicy.Probe.Hosts) {
+            env.log(SafeLine.of(RecorderLines.RS_SDC_RECHECK_UNREADABLE))
+            return null
+        }
+        return after.pids.toSet().intersect(scanned)
     }
 
     private const val RECHECKS = 3

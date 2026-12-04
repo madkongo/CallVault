@@ -83,6 +83,8 @@ class BootReceiverTest {
         assertFalse("no second window without a reboot", again.any { it.endsWith("CallMonitorService") })
         assertTrue(again.any { it.endsWith("AdbConnectionService") })
         assertTrue(again.any { it.endsWith("DaemonKeepAliveService") })
+        setBootCount(7)
+        assertTrue("an unchanged count with a LOW uptime is a real boot whose count did not move: the window stays", askedAfter(Intent.ACTION_BOOT_COMPLETED, 5_000L).any { it.endsWith("CallMonitorService") })
         setBootCount(8)
         assertTrue("a real reboot changes the count and gets its window", askedAfter(Intent.ACTION_BOOT_COMPLETED, 5_000L).any { it.endsWith("CallMonitorService") })
     }

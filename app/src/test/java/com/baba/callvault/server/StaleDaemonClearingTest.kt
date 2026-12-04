@@ -69,12 +69,36 @@ class StaleDaemonClearingTest {
     }
 
     @Test
-    fun `a killed daemon that is still in the scan after three rechecks means no launch, and says which pid`() {
+    fun `a daemon that survives the rechecks is killed hard, and one that survives that too still never reads as spared`() {
         val alive = "27774 app_process / com.baba.callvault.server.RecorderServer \ncv-end\n"
-        val env = FakeEnv(growing = true, inCallValue = false, probeAfterKill = alive)
-        assertFalse(StaleDaemonClearing.clear(env))
-        assertEquals(1, env.kills)
-        assertTrue(env.warnings.any { it.contains("27774") && it.contains("not launching") })
+        val hard = mutableListOf<List<Int>>()
+        val env = object : Env by FakeEnv(growing = true, inCallValue = false) {
+            private var killed = false
+            override fun kill() { killed = true }
+            override fun killHard(pids: List<Int>) { hard += pids }
+            override fun probeOutput(): String? = if (!killed) alive else alive // never leaves
+            override fun pause(ms: Long) = Unit
+            val warned = mutableListOf<String>()
+            override fun warn(line: SafeLine) { warned += line.render() }
+        }
+        assertTrue("the launch goes on: false would be read as a spared recording daemon", StaleDaemonClearing.clear(env))
+        assertEquals(listOf(listOf(27774)), hard)
+        assertTrue(env.warned.any { it.contains("1 killed daemon") && !it.contains("27774") })
+    }
+
+    @Test
+    fun `a daemon that only the hard kill removes lets the launch go ahead quietly`() {
+        val alive = "27774 app_process / com.baba.callvault.server.RecorderServer \ncv-end\n"
+        var hardKilled = false
+        val env = object : Env by FakeEnv(growing = true, inCallValue = false) {
+            private var killed = false
+            override fun kill() { killed = true }
+            override fun killHard(pids: List<Int>) { hardKilled = true }
+            override fun probeOutput(): String? = if (killed && hardKilled) "cv-end\n" else alive
+            override fun pause(ms: Long) = Unit
+        }
+        assertTrue(StaleDaemonClearing.clear(env))
+        assertTrue(hardKilled)
     }
 
     @Test
