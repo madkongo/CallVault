@@ -1,0 +1,92 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.services.recording
+
+import android.media.AudioManager
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.services.recording.callswitch.ShippedRouteGate
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkAll
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
+
+/**
+ * G02-D3 r5 H4 (coordinator decision 2026-12-04): until K3 exists, a Samsung call whose VOICE_CALL has NO side at all (the #45 Fold2 case) runs 2.5.1's shipped route, with the new route's
+ * switch ON. The real service decides; only the runs and the launch of the switch are seams.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ShippedRouteStepTest {
+    @Before fun setUp() {
+        com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
+        mockkObject(VoipTelephonyGate); every { VoipTelephonyGate.managedCallInProgress(any()) } returns true
+        mockkObject(RecorderConnection); every { RecorderConnection.isConnected } returns true
+    }
+
+    @After fun tearDown() { unmockkAll() }
+
+    private fun fold2Call(manufacturer: String = "samsung", voipSetting: Boolean = true, msIntoCall: Long = 800L): RecordingForegroundService {
+        ShadowBuild.setManufacturer(manufacturer)
+        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        AppPreferences(service).setVoipRecordingEnabled(voipSetting)
+        val audio = service.getSystemService(AudioManager::class.java)
+        audio.mode = AudioManager.MODE_IN_CALL
+        service.routeDecisionForTest() // the route sees IN_CALL first, as a Wi-Fi call's mode does
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        service.setCaptureStartedAtForTest(android.os.SystemClock.elapsedRealtime() - msIntoCall)
+        return service
+    }
+
+    private fun active() = RecordingServiceState.Active(mockk<AudioRecordingEngine>(relaxed = true).also { every { it.isLocalFallback } returns false }, false, mockk(relaxed = true))
+
+    private val noSideAtAll = longArrayOf(-1, -1, 1_600, 1_600, 1_600, -1)
+    private val nearSoundFarZero = longArrayOf(-1, -1, 0, 4_000, 4_000, -1)
+
+    @Test fun `a Samsung call with the app-call setting on whose VOICE_CALL has no side at all starts 2_5_1's shipped switch`() {
+        val service = fold2Call()
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        assertTrue(service.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { launched += it }))
+        assertEquals(listOf(WifiCallRoute.Reason.WIFI_CALL), launched)
+    }
+
+    @Test fun `a call with a near side on VOICE_CALL is left to the new route, no microphone path is started`() {
+        val service = fold2Call()
+        val launched = ArrayList<WifiCallRoute.Reason>()
+        assertFalse(service.shippedRouteStep(active(), readRuns = { nearSoundFarZero }, launch = { launched += it }))
+        assertTrue(launched.isEmpty())
+    }
+
+    @Test fun `a call that the shipped route never switched stays off it, a non-Samsung phone, the setting off, and a call past the 5 s window`() {
+        for (build in listOf({ fold2Call(manufacturer = "google") }, { fold2Call(voipSetting = false) }, { fold2Call(msIntoCall = 6_000L) })) {
+            val case = build() // built one at a time: the maker is a process-wide shadow
+            val launched = ArrayList<WifiCallRoute.Reason>()
+            assertFalse(case.shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { launched += it }))
+            assertTrue(launched.isEmpty())
+        }
+    }
+
+    @Test fun `the gate wants both of VOICE_CALL's channels at zero for 1_5 s, from a recorder that publishes the runs`() {
+        assertTrue(ShippedRouteGate.noSideProven(noSideAtAll))
+        assertFalse(ShippedRouteGate.noSideProven(longArrayOf(-1, -1, 1_499, 5_000, 5_000, -1)))
+        assertFalse(ShippedRouteGate.noSideProven(longArrayOf(-1, -1, 1_600, 1_400, 1_400, -1)))
+        assertFalse("runs unknown (-1) are no proof", ShippedRouteGate.noSideProven(longArrayOf(-1, -1, -1, -1, -1, -1)))
+        assertFalse("an old recorder's two values are no proof", ShippedRouteGate.noSideProven(longArrayOf(5_000, 5_000)))
+    }
+}
