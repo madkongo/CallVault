@@ -52,8 +52,13 @@ internal class WdChangeHandler(
     private val unlockReapply: WdUnlockReapply = WdUnlockReapply(host),
 ) : WdChangeHost by host {
 
+    private val arrival = WdChangeArrival()
+
+    /** The observer calls this the moment a change notification arrives (R4-5); [handle] measures its windows from it. */
+    fun noteArrival() = arrival.note(SystemClock.elapsedRealtime())
+
     /** Runs on the watch thread, never the main looper: it reads through the shell, commits and may wait. */
-    fun handle(arrivedAtElapsedMs: Long = SystemClock.elapsedRealtime()) {
+    fun handle(arrivedAtElapsedMs: Long = arrival.take(SystemClock.elapsedRealtime())) {
             // The off's own time, stamped when the notification arrived (R4-5); every window below is measured from it.
             val arrivedAtWallMs = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - arrivedAtElapsedMs)
             if (!usesAdb() || wdWatch.stopped) return

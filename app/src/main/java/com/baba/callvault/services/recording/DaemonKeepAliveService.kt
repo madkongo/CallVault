@@ -805,12 +805,10 @@ class DaemonKeepAliveService : Service() {
             if (!usesAdb()) return // Shizuku mode: the switches are not ours to act on
             com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED)
             // The shell read and the commits below must not run on the main looper: handled on the watch thread (BabApps #407).
-            wdChangeArrival.note(SystemClock.elapsedRealtime())
+            wdChangeHandler.noteArrival()
             wdWatch.post(wdChangeWork)
         }
     }
-
-    private val wdChangeArrival = WdChangeArrival()
 
     private val wdChangeWork = Runnable { handleWirelessDebuggingChange() }
 
@@ -854,8 +852,7 @@ class DaemonKeepAliveService : Service() {
     private val wdChangeHandler = WdChangeHandler(wdChangeHost, wdOffSettler)
 
     /** Runs on the watch thread, never the main looper: it reads through the shell, commits and may wait. */
-    private fun handleWirelessDebuggingChange() = wdChangeHandler.handle(wdChangeArrival.take(SystemClock.elapsedRealtime()))
-
+    private fun handleWirelessDebuggingChange() = wdChangeHandler.handle()
 
     /**
      * Approves each Wi-Fi the phone joins, while the recorder is alive to do it (opt-in, built-in mode).

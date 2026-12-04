@@ -34,7 +34,7 @@ class WdChangeArrivalTest {
         val src = listOf("src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
             "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt")
             .map { java.io.File(it) }.first { it.exists() }.readText()
-        assertTrue(src.contains("wdChangeArrival.note(SystemClock.elapsedRealtime())"))
-        assertTrue(src.contains("wdChangeHandler.handle(wdChangeArrival.take(SystemClock.elapsedRealtime()))"))
+        assertTrue(src.contains("wdChangeHandler.noteArrival()"))
+        assertTrue(src.contains("private fun handleWirelessDebuggingChange() = wdChangeHandler.handle()"))
     }
 }

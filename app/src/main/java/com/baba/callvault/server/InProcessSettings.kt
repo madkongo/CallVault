@@ -66,14 +66,17 @@ internal class InProcessSettings(
 
         /** The hold [acquireSettingsProvider] took under [token]; without this the activity manager keeps the provider pinned for the life of the process. */
         private fun releaseSettingsProvider(token: IBinder) {
-            val am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null) ?: throw IllegalStateException("no activity manager")
+            val am = activityManager()
             val rcpe = am.javaClass.methods.firstOrNull { it.name == "removeContentProviderExternal" && it.parameterTypes.size == 2 }
                 ?: throw NoSuchMethodException("removeContentProviderExternal(String,IBinder)")
             rcpe.invoke(am, PROVIDER_NAME, token)
         }
 
+        private fun activityManager(): Any =
+            Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null) ?: throw IllegalStateException("no activity manager")
+
         private fun acquireSettingsProvider(token: IBinder): Any {
-            val am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null) ?: throw IllegalStateException("no activity manager")
+            val am = activityManager()
             val gcpe = am.javaClass.methods.firstOrNull { it.name == "getContentProviderExternal" && it.parameterTypes.size == 4 }
                 ?: throw NoSuchMethodException("getContentProviderExternal(String,int,IBinder,String)")
             val holder = gcpe.invoke(am, PROVIDER_NAME, USER_0, token, PROVIDER_NAME) ?: throw IllegalStateException("no settings provider holder")
