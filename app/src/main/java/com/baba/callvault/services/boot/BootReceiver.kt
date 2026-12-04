@@ -50,6 +50,8 @@ class BootReceiver : BroadcastReceiver() {
             LockedBootMirror.write(context)
             countCallsBeforeUnlock(context)
         }
+        // Android 16 sends BOOT_COMPLETED on the first launch after a force-stop (no reboot): that must not open a new post-boot window.
+        val repeatedBoot = action == Intent.ACTION_BOOT_COMPLETED && RepeatedBootBroadcast.noteAndIsRepeat(context)
         // Same reason as the app-start warmup: gating on pairing meant a Shizuku user got NOTHING
         // on boot — no call monitor, no recorder bind — on the one path where a reboot has just
         // stopped Shizuku too.
@@ -60,7 +62,8 @@ class BootReceiver : BroadcastReceiver() {
         startOrLog(context, "boot connection service", SetupLines.BOOT_RECV_START_FAILED_SERVICE) { AdbConnectionService.start(context) }
         // Hold a live telephony listener for a bounded window so the first call(s) after a reboot are
         // detected in real time, instead of via the post-boot-delayed PHONE_STATE broadcast.
-        startOrLog(context, "post-boot call monitor", SetupLines.BOOT_RECV_START_FAILED_MONITOR) { CallMonitorService.start(context) }
+        if (repeatedBoot) SetupLog.i(SetupTag.BOOT_RECEIVER, SafeLine.of(SetupLines.BOOT_RECV_NO_REBOOT))
+        else startOrLog(context, "post-boot call monitor", SetupLines.BOOT_RECV_START_FAILED_MONITOR) { CallMonitorService.start(context) }
         // Persistent anchor: keep the recorder daemon warm from boot onward so calls record instantly
         // (and off-Wi-Fi over binder) without a per-call cold-start. Boot grants the FGS-start exemption.
         startOrLog(context, "keep-alive", SetupLines.BOOT_RECV_START_FAILED_KEEP_ALIVE) { DaemonKeepAliveService.startAfterBoot(context) }
