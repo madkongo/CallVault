@@ -1448,8 +1448,8 @@ class RecordingForegroundService : Service() {
         val decision = routeDecision("change", engineCanSwitch = !active.engine.isLocalFallback, msSinceCaptureStart = sinceStart)
         if (decision.route != WifiCallRoute.Route.APP_CALL_MIX) return false
         val inputs = lastRead()
-        if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF) {
-            // Opted out of "record Wi-Fi calls with both sides": no app-call mix and no microphone for this call, said once (r6 R2-M1).
+        if (inputs?.mix == com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF || (inputs == null && !appPreferences.isWifiBothSidesEnabled())) {
+            // Opted out of "record Wi-Fi calls with both sides" (read from the setting when no route read exists yet): no app-call mix, no microphone, said once.
             if (!shippedOptOutTold) {
                 shippedOptOutTold = true
                 CallEndLog.decision(applicationContext, com.baba.callvault.services.recording.callswitch.CallSwitchLog.micPath(com.baba.callvault.services.recording.callswitch.CallSwitchLog.MicPath.REFUSED_TERM, com.baba.callvault.services.recording.callswitch.RouteReason.USER_OFF))
@@ -1753,7 +1753,7 @@ class RecordingForegroundService : Service() {
         }
         // Whether the call connected comes from the call itself: the start it was recorded from, or (outgoing, recorded from the
         // dial) the call-log row read after the call. Never the live setting (BabApps #432, N2-049, N2-100).
-        // A capture restarted mid-call (Wi-Fi switch) is judged on its own clock, so the dial's answer offset does not apply: unknown.
+        // A capture restarted mid-call (Wi-Fi switch) is judged on its own clock, so the dial's answer offset does not apply: unknown. The app-call capture is left out on purpose: it has its own start.
         val connectionAtStart = if (restartedMidCallAtStop && !appCallMix) {
             Connection.Unknown
         } else {
