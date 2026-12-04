@@ -105,7 +105,7 @@ object RecordingDeleter {
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
-        found.groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString())) }).forEach { (name, lines) ->
+        found.groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString()), row.lastModified) }).forEach { (name, lines) ->
             runCatchingSuspend { recordPending(db, name, lines) }
                 .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
         }
@@ -148,18 +148,31 @@ object RecordingDeleter {
      * still has a row at that URI with that size, so a NEW file that took the same path is never deleted (round 4, L1). A line without
      * a size (an older record) is not acted on.
      */
-    internal data class PendingCopy(val uri: String, val size: Long?) {
+    internal data class PendingCopy(val uri: String, val size: Long?, val modified: Long? = null) {
+        /** Whether the catalog [row] is still the file the user chose: same size, and (when the line carries one) same last-modified. */
+        fun matches(row: com.baba.callvault.data.recordings.db.RecordingEntry): Boolean =
+            size != null && sizeOf(row, uri) == size && (modified == null || row.lastModified == modified)
+
         companion object {
-            fun line(uri: String, size: Long?): String = "$uri\t${size ?: ""}"
+            /**
+             * "uri TAB size:modified". The second field stays ONE field that an older build cannot parse as a number, so after a
+             * downgrade it reads size = null: such a line is never covered and never acted on (safe), where a line with an extra
+             * column would read as no line and widen the scope to the whole recording. No Room version change.
+             */
+            fun line(uri: String, size: Long?, modified: Long? = null): String =
+                if (modified == null) "$uri\t${size ?: ""}" else "$uri\t${size ?: ""}:$modified"
 
             fun sizeOf(row: com.baba.callvault.data.recordings.db.RecordingEntry, uri: String): Long? =
                 if (row.localUri == uri) row.localSizeBytes else row.driveSizeBytes
 
-            /** Null for a line with no identity. */
+            /** Null for a line with no identity. A line without ":modified" is an older record: size only. */
             fun parse(line: String): PendingCopy? {
                 val parts = line.split('\t')
                 if (parts.size != 2) return null
-                return PendingCopy(parts[0], parts[1].toLongOrNull())
+                val id = parts[1]
+                if (!id.contains(':')) return PendingCopy(parts[0], id.toLongOrNull())
+                val modified = id.substringAfter(':').toLongOrNull() ?: return PendingCopy(parts[0], null)
+                return PendingCopy(parts[0], id.substringBefore(':').toLongOrNull(), modified)
             }
         }
     }
@@ -344,13 +357,22 @@ object RecordingDeleter {
         val pending = runCatchingSuspend { dao.all() }.getOrDefault(emptyList())
         if (pending.isEmpty()) return 0
         val recent = pending.filter { now - it.createdMs <= PENDING_MAX_AGE_MS }
-        val stale = pending.map { it.displayName } - recent.map { it.displayName }.toSet()
-        if (stale.isNotEmpty()) runCatchingSuspend { dao.clear(stale) }
+        // A narrow record carries the identity of each copy (URI, size, last-modified) and is checked against the catalog before
+        // anything is touched, so its age does not matter: the promise "will finish deleting" holds until it is kept (lows row 48).
+        // A whole-recording record has no identity to check; after a day it may be a file the user has since put back, so only
+        // that one is dropped, and the drop is logged (counts only), never silent.
+        val staleNarrow = pending.filter { it !in recent && it.copyUris.isNotEmpty() }
+        val staleWhole = pending.filter { it !in recent && it.copyUris.isEmpty() }.map { it.displayName }
+        if (staleWhole.isNotEmpty()) {
+            AppLogger.w(TAG, "${staleWhole.size} whole-recording delete(s) older than 24 h were dropped without acting: no identity to check")
+            runCatchingSuspend { dao.clear(staleWhole) }.onFailure { AppLogger.w(TAG, "Could not clear stale deletes: ${it.javaClass.simpleName}") }
+        }
+        if (staleNarrow.isNotEmpty()) AppLogger.w(TAG, "${staleNarrow.size} copy delete(s) older than 24 h are finished against their stored identity")
         // Each row is finished at the scope the user chose: the whole recording, or only the copies written down. Never wider.
         val whole = recent.filter { it.copyUris.isEmpty() }.map { it.displayName }
         if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList())
-        recent.filter { it.copyUris.isNotEmpty() }.forEach { row -> finishCopies(context, row.displayName, row.copyUris) }
-        return recent.size
+        (recent + staleNarrow).filter { it.copyUris.isNotEmpty() }.forEach { row -> finishCopies(context, row.displayName, row.copyUris) }
+        return recent.size + staleNarrow.size
     }
 
     /**
@@ -365,7 +387,7 @@ object RecordingDeleter {
         for (line in lines) {
             val copy = PendingCopy.parse(line)
             val row = copy?.let { runCatchingSuspend { db.recordingDao().findByUri(it.uri) }.getOrNull() }
-            if (copy != null && row != null && copy.size != null && PendingCopy.sizeOf(row, copy.uri) == copy.size) valid += Uri.parse(copy.uri) else dropped++
+            if (copy != null && row != null && copy.matches(row)) valid += Uri.parse(copy.uri) else dropped++
         }
         if (dropped > 0) AppLogger.w(TAG, "$dropped pending copy delete(s) no longer match a catalog row and size; dropped, not acted on")
         if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid)

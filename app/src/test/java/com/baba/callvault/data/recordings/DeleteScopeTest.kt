@@ -191,4 +191,52 @@ class DeleteScopeTest {
         assertTrue("dev/$a" in TwoFoldersProvider.files)
         assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
     }
+
+    // ---- lows row 28: identity is size AND last-modified
+    @Test
+    fun `a pending copy whose file kept its size but changed its last-modified is dropped, never deleted`() = runBlocking {
+        writePending(RecordingDeleter.PendingCopy.line(uri("dev", a).toString(), 100L, 1_000L))
+        dao.upsert(dao.findByName(a)!!.copy(lastModified = 2_000L)) // another file of the same size took the path
+
+        RecordingDeleter.drain(context)
+
+        assertTrue("the file at that path is untouched", "dev/$a" in TwoFoldersProvider.files)
+        assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
+        assertDriveCopyAndDataIntact()
+    }
+
+    @Test
+    fun `a pending copy with the same size and last-modified is finished`() = runBlocking {
+        writePending(RecordingDeleter.PendingCopy.line(uri("dev", a).toString(), 100L, 1_000L))
+
+        RecordingDeleter.drain(context)
+
+        assertTrue("the chosen copy is gone", "dev/$a" !in TwoFoldersProvider.files)
+        assertTrue("the other copy stays", "drive/$a" in TwoFoldersProvider.files)
+    }
+
+    @Test
+    fun `the stored line round-trips and an older build reads it as no size, never as a wider scope`() {
+        val line = RecordingDeleter.PendingCopy.line("content://x/doc", 100L, 1_000L)
+        assertEquals(RecordingDeleter.PendingCopy("content://x/doc", 100L, 1_000L), RecordingDeleter.PendingCopy.parse(line))
+        assertEquals(RecordingDeleter.PendingCopy("content://x/doc", 100L, null), RecordingDeleter.PendingCopy.parse("content://x/doc\t100"))
+        // The old parser: two tab-separated fields, size = second field as a Long. "100:1000" is not one, so size is null there.
+        assertEquals(2, line.split('\t').size)
+        assertNull(line.split('\t')[1].toLongOrNull())
+    }
+
+    // ---- lows row 48: an old narrow record is still finished against its identity
+    @Test
+    fun `a narrow delete older than 24 hours is still finished, a whole one is dropped`() = runBlocking {
+        val old = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000
+        RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(
+            com.baba.callvault.data.recordings.db.PendingUserDeleteEntry(a, old, RecordingDeleter.PendingCopy.line(uri("dev", a).toString(), 100L, 1_000L)),
+        ))
+
+        RecordingDeleter.drain(context)
+
+        assertTrue("the chosen copy is gone", "dev/$a" !in TwoFoldersProvider.files)
+        assertTrue("the other copy stays", "drive/$a" in TwoFoldersProvider.files)
+        assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
+    }
 }
