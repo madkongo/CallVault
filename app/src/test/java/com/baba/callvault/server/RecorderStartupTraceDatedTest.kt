@@ -132,6 +132,19 @@ class RecorderStartupTraceDatedTest {
     }
 
     @Test
+    fun `with no boot id on either side the record's date against the boot time decides, and the close call stays unknown (256)`() {
+        val bootWall = 10_000_000L
+        fun boot(epoch: Long, id: String = "boot-A", app: String? = null) = RecorderStartupTrace.decide(
+            ring(record(epoch = epoch, boot = id)), null, 0, false, false, nowMs = bootWall + 600_000L, appBootId = app, bootWallMs = bootWall,
+        ).first.lines.single().render()
+        assertTrue(boot(bootWall + 120_000L).contains("boot=THIS_BOOT"))
+        assertTrue(boot(bootWall - 120_000L).contains("boot=EARLIER_BOOT"))
+        assertTrue("within the clock tolerance", boot(bootWall + 5_000L).contains("boot=UNKNOWN"))
+        assertTrue("a readable pair still decides by id", boot(bootWall - 120_000L, app = "boot-A").contains("boot=THIS_BOOT"))
+        assertTrue(boot(bootWall + 120_000L, id = "").contains("boot=THIS_BOOT"))
+    }
+
+    @Test
     fun `a record dated after now is told with age zero, never a negative age`() {
         val line = RecorderStartupTrace.decide(ring(record(epoch = 9_000_000L)), null, 0, false, false, nowMs = 1_000L, appBootId = "boot-A").first.lines.single().render()
         assertTrue(line, line.contains("age=0s "))
