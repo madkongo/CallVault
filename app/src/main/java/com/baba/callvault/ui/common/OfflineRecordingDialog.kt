@@ -57,7 +57,6 @@ fun OfflineRecordingDialog(
     // Read once, when the dialog opens: it decides a sentence in the warning, and a Shizuku that starts or
     // stops while the user reads it would make the text change under them for no benefit.
     // Off the main thread (BabApps #505); false until the bounded read answers, and false when the server does not.
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     // Null when no server runs; otherwise who it runs as, from its uid. One read, so the sentence cannot change under the reader.
     val shizukuKind by androidx.compose.runtime.produceState<ShizukuServerKind?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

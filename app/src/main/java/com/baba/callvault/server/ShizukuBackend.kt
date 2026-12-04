@@ -95,8 +95,9 @@ object ShizukuBackend {
 
     /** Called by [RecorderBackend.ensureRunning], which every bind follows (W3-G05 §15.1). */
     fun attach(context: Context) {
+        // Only records the context: no lock, no disk. The caller may be the main thread at app start, and the bind lock can be held for
+        // seconds by a cold start's bind. The saved debt is read by the first bind, stop or start, which hold the lock already.
         appContext = context.applicationContext ?: context
-        loadOwedOnce()
     }
 
     /** The saved mode as the delivery rule needs it: null when it cannot be read (no context yet, or the read threw). */
@@ -465,23 +466,26 @@ object ShizukuBackend {
      * here first, so no bind or stop can precede it, whatever order the callers run in. A debt found is said; a file that cannot be read
      * is said too (the debt is then taken as not owed). A debt set before the context was known is saved now.
      */
-    private fun loadOwedOnce() {
+    internal fun loadOwedOnce() {
+        if (owedLoaded) return
         val context = appContext ?: return
+        val saved = ShizukuOwedStore.read(context) // the disk read stays out of the lock when this is the outermost caller
+        var say: SafeLine? = null
         synchronized(bindLock) {
             if (owedLoaded) return
             owedLoaded = true
-            when (val saved = ShizukuOwedStore.read(context)) {
-                null -> SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_UNREADABLE))
-                else -> {
-                    savedOwed = saved
-                    if (saved && !owed) {
-                        owed = true
-                        SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_RESTORED))
-                    }
+            if (saved == null) {
+                say = SafeLine.of(ShizukuLines.SB_OWED_UNREADABLE)
+            } else {
+                savedOwed = saved
+                if (saved && !owed) {
+                    owed = true
+                    say = SafeLine.of(ShizukuLines.SB_OWED_RESTORED)
                 }
             }
             persistOwed(sayNoContext = false)
         }
+        say?.let { if (saved == null) SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) else SetupLog.i(SetupTag.SHIZUKU_BACKEND, it) }
     }
 
     /** Every change of the debt goes through here: memory first, then the file when it does not already say the same. */
@@ -512,6 +516,9 @@ object ShizukuBackend {
 
     /** What a new app process starts with: the debt is gone from memory, the saved file stays, nothing is loaded yet. */
     internal fun forgetMemoryOfOwedRemovalForTest() { owed = false; owedLoaded = false; savedOwed = null; abandoned.clear() }
+
+    /** Runs [block] holding the bind lock, as a cold start's bind does (a test of what must never wait for it). */
+    internal fun underBindLockForTest(block: () -> Unit) = synchronized(bindLock) { block() }
 
     internal fun detachContextForTest() { appContext = null; owedLoaded = false; savedOwed = null }
 
@@ -548,7 +555,6 @@ object ShizukuBackend {
      * ping can take a second and main must not wait for it.
      */
     fun stop(remove: Boolean = true) {
-        loadOwedOnce()
         // The local binding goes first and at once, on any thread: a late answer on it is then ignored (the stale-callback rule).
         val conn = synchronized(bindLock) {
             val current = connection
@@ -566,6 +572,7 @@ object ShizukuBackend {
         synchronized(bindLock) {
             // A newer binding began meanwhile: its service is the same one (matched by args), and removing it would kill the new start.
             if (connection != null) return
+            loadOwedOnce() // here, on the worker, under the lock the stop takes anyway
             when (ping) {
                 Ping.ANSWERED -> {
                     val paying = owed

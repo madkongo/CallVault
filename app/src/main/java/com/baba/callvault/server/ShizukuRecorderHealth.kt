@@ -114,7 +114,7 @@ object ShizukuRecorderHealth {
      * retire window ([ShizukuHostProbe.OWN_RETIRE_WINDOW_MS]), the way the probe's retire is, so it is right in either order of the
      * rebind and the death, and a real kill of any other binder still counts (BabApps #519 round 2).
      */
-    fun onRecorderRetiredByUs(binder: android.os.IBinder?, nowMs: Long) { ourRetire = binder?.let { OurRetire(it, nowMs) } }
+    fun onRecorderRetiredByUs(binder: android.os.IBinder?, nowMs: Long) { if (binder != null) ourRetire = OurRetire(binder, nowMs) } // no host named: a pending mark stays
 
     /** True when a death of [binder] at [nowMs] is the retire CallVault made itself: same binder, soon after. */
     fun isOurRetireDeath(binder: android.os.IBinder?, nowMs: Long): Boolean {

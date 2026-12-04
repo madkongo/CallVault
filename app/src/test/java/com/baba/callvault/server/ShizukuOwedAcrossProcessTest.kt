@@ -87,7 +87,8 @@ class ShizukuOwedAcrossProcessTest {
         ShizukuBackend.forgetMemoryOfOwedRemovalForTest()
         assertFalse("the new process starts knowing nothing", ShizukuBackend.removalOwed())
         BoundedCall.forgetForTest()
-        ShizukuBackend.attach(app) // the one place the saved debt is read: every bind and stop goes through it first
+        ShizukuBackend.attach(app) // only records the context: main never takes the lock
+        ShizukuBackend.loadOwedOnce() // what the first bind or stop does, under the bind lock, off main
     }
 
     private fun said(template: com.baba.callvault.utils.safelog.templates.LogTemplate) =
@@ -167,6 +168,7 @@ class ShizukuOwedAcrossProcessTest {
         }
         ShizukuBackend.forgetMemoryOfOwedRemovalForTest()
         ShizukuBackend.attach(throwing)
+        ShizukuBackend.loadOwedOnce()
         verify(exactly = 1) { SetupLog.w(any(), match { it.render() == said(ShizukuLines.SB_OWED_UNREADABLE) }, any()) }
     }
 
@@ -176,8 +178,26 @@ class ShizukuOwedAcrossProcessTest {
         owedByAHungServer()
         verify(exactly = 1) { SetupLog.w(any(), match { it.render() == said(ShizukuLines.SB_OWED_NOT_SAVED_NO_CONTEXT) }, any()) }
         ShizukuBackend.attach(app)
+        ShizukuBackend.loadOwedOnce()
         aNewProcessStarts()
         assertTrue("the debt reached the file once the context was known", ShizukuBackend.removalOwed())
+    }
+
+    @Test
+    fun attachNeverWaitsForTheBindLockSoMainCannotStallOnAColdStart() {
+        ShizukuBackend.forgetMemoryOfOwedRemovalForTest()
+        val held = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = Thread { ShizukuBackend.underBindLockForTest { held.countDown(); release.await(10, TimeUnit.SECONDS) } }.apply { isDaemon = true; start() }
+        try {
+            assertTrue(held.await(5, TimeUnit.SECONDS))
+            val done = CountDownLatch(1)
+            Thread { ShizukuBackend.attach(app); done.countDown() }.apply { isDaemon = true; start() }
+            assertTrue("attach waited for the bind lock", done.await(1, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            holder.join(5_000)
+        }
     }
 
     @Test

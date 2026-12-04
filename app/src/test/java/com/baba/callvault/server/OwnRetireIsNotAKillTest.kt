@@ -110,6 +110,16 @@ class OwnRetireIsNotAKillTest {
     }
 
     @Test
+    fun aRetireWithNoHostDoesNotEraseAPendingMark() {
+        ShizukuRecorderHealth.onConnected(now())
+        ShizukuRecorderHealth.onRecorderRetiredByUs(oldBinder, now())
+        ShizukuRecorderHealth.onRecorderRetiredByUs(null, now() + 1) // a retire that named no host
+        ShizukuRecorderHealth.onConnected(now() + 2)
+        died(oldBinder)
+        assertEquals(0, deaths())
+    }
+
+    @Test
     fun aDeathLongAfterTheRetireWindowCountsAgain() {
         ShizukuRecorderHealth.onConnected(now())
         RecorderConnection.onBinderReceived(oldHost)
