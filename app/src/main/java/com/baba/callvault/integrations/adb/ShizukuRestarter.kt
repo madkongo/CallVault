@@ -137,7 +137,7 @@ object ShizukuRestarter {
         } catch (t: Throwable) {
             // A heal that throws must not take anything with it: by here the ADB work the user asked
             // for has already succeeded, and this is a courtesy to another app.
-            AppLogger.e(TAG, "Restarting Shizuku after ${request.what} failed outright: ${t.message}", t)
+            AppLogger.e(TAG, "Restarting Shizuku after ${request.what} failed outright: ${t.javaClass.simpleName} at ${t.stackTrace.firstOrNull()}")
             runCatching { SilentFailureNotifier.warnShizukuRestartFailed(context) }
         }
     }
