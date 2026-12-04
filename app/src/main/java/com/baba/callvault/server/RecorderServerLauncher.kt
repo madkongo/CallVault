@@ -412,7 +412,7 @@ object RecorderServerLauncher {
             if (keyState.pidLinePrinted()) {
                 SetupLog.w(SetupTag.RECORDER_LAUNCHER, SafeLine.of(SetupLines.TR_LAUNCH_PID_NO_BINDER, Arg.seq(n), Arg.seq(MAX_LAUNCH_ATTEMPTS)))
                 // Round 2, finding 2: a recorder that held or refused its delivery says why through its pid-named file; the app has no binder to ask.
-                HeldCause.afterNoBinder(keyState.pid()) { cmd -> runShell(context, BoundedName.LAUNCHER_SCAN, cmd) }
+                HeldCause.afterNoBinder(keyState.pid(), BringUpDeadline.current()) { cmd -> runShell(context, BoundedName.LAUNCHER_SCAN, cmd) }
                     ?.let { word -> com.baba.callvault.system.diagnostics.TrustLog.launchHeld(context, word) }
             }
             val failuresBefore = keyFailures

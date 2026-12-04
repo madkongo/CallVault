@@ -63,4 +63,41 @@ class HeldCauseTest {
         assertNull(HeldCause.afterNoBinder(LaunchMarkers.Pid(1, 1)) { null })
         assertNull(HeldCause.afterNoBinder(LaunchMarkers.Pid(1, 1)) { "" })
     }
+
+    @Test fun `a call that already ended does not spend a shell command on the cause`() {
+        var read = false
+        assertNull(HeldCause.afterNoBinder(LaunchMarkers.Pid(321, 99L), stopped = { true }) { read = true; "wrong_key" })
+        assertFalse("the cause read waits for a launch nobody needs", read)
+    }
+
+    @Test fun `a stop that cannot be read counts as not stopped, so the cause is still read`() {
+        assertEquals(HeldCause.Word.WRONG_KEY, HeldCause.afterNoBinder(LaunchMarkers.Pid(1, 2L), stopped = { error("unreadable") }) { "wrong_key" })
+    }
+
+    @Test fun `the next start deletes the leftover cause files and nothing else`() {
+        val deleted = mutableListOf<String>()
+        val names = listOf("cv_held_321_99", "cv_held_5_6", "cv_held_x_1", "other_file", "cv_held_321_99.bak")
+        HeldCause.clearLeftovers({ names }) { deleted += it }
+        assertEquals(listOf("cv_held_321_99", "cv_held_5_6").map { "/data/local/tmp/$it" }, deleted)
+    }
+
+    @Test fun `an unreadable folder deletes nothing and does not throw`() {
+        val deleted = mutableListOf<String>()
+        HeldCause.clearLeftovers({ null }) { deleted += it }
+        HeldCause.clearLeftovers({ error("denied") }) { deleted += it }
+        assertTrue(deleted.isEmpty())
+    }
+
+    @Test fun `one file that cannot be deleted does not stop the others`() {
+        val deleted = mutableListOf<String>()
+        HeldCause.clearLeftovers({ listOf("cv_held_1_1", "cv_held_2_2") }) { if (it.endsWith("1_1")) error("busy") else deleted += it }
+        assertEquals(listOf("/data/local/tmp/cv_held_2_2"), deleted)
+    }
+
+    @Test fun `the launcher gives the call's stop to the cause read and the recorder clears leftovers at start`() {
+        val launcher = java.io.File("src/main/java/com/baba/callvault/server/RecorderServerLauncher.kt").readText()
+        assertTrue(launcher.contains("HeldCause.afterNoBinder(keyState.pid(), BringUpDeadline.current())"))
+        val server = java.io.File("src/main/java/com/baba/callvault/server/RecorderServer.kt").readText()
+        assertTrue(server.contains("HeldCause.clearLeftovers()"))
+    }
 }

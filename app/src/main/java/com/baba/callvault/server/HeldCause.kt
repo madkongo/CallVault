@@ -37,11 +37,28 @@ internal object HeldCause {
      * Called in the app after a launch that printed [pid] and got no binder: reads the word through [read] (a shell command's output) and returns it, or
      * null when no pid was printed, nothing was left or it is not one of the words.
      */
-    fun afterNoBinder(pid: LaunchMarkers.Pid?, read: (String) -> String?): Word? {
+    fun afterNoBinder(pid: LaunchMarkers.Pid?, stopped: () -> Boolean = { false }, read: (String) -> String?): Word? {
         if (pid == null) return null
+        // A call that already ended needs no cause from this launch: no shell command for it. The file stays and the next start clears it.
+        // A stop that cannot be read counts as not stopped (unknown keeps today's read).
+        if (runCatching { stopped() }.getOrDefault(false)) return null
         val path = pathFor(pid.pid, pid.startTicks)
         val text = runCatching { read("cat $path 2>/dev/null; rm -f $path") }.getOrNull()?.trim() ?: return null
         return Word.entries.firstOrNull { it.logKey == text }
+    }
+
+    private val LEFTOVER = Regex("""cv_held_\d+_\d+""")
+
+    /**
+     * Called in the recorder at its start: removes the cause files an earlier launch left (its launcher never read them: the call's stop, a
+     * killed app). Only names of exactly this form go. A folder that cannot be listed or a file that cannot be deleted changes nothing else.
+     */
+    fun clearLeftovers(
+        names: () -> List<String>? = { java.io.File(DIR).list()?.toList() },
+        delete: (String) -> Unit = { java.io.File(it).delete() },
+    ) {
+        val found = runCatching { names() }.getOrNull() ?: return
+        found.filter { LEFTOVER.matches(it) }.forEach { name -> runCatching { delete("$DIR/$name") } }
     }
 
     private fun ownTicks(): Long? = runCatching {
