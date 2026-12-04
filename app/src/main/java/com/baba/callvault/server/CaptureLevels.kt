@@ -156,6 +156,13 @@ class CaptureLevelMeter(
 
         /** The length of one silence-judging window. */
         const val WINDOW_MILLIS = 100
+
+        /**
+         * The meter of one capture, wired to [liveRun] the same way in EVERY capture path (the direct session and the handoff encoder): the all-zero run, the any-zero run and each
+         * channel's own run. The Wi-Fi-call route reads the per-channel runs, so a path that left them out would never switch (G02-D3 r5 H2).
+         */
+        fun forLiveRun(channels: Int, sampleRate: Int, liveRun: LiveCaptureZeroRun.Session) =
+            CaptureLevelMeter(channels, sampleRate, liveRun::publish, liveRun::publishAny, liveRun::publishChannels)
     }
 }
 
