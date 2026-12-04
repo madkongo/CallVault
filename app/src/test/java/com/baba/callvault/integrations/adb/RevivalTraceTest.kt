@@ -44,7 +44,7 @@ class RevivalTraceTest {
     }
 
     @Test fun `failure cause with no message and with no exception`() {
-        assertTrue(TraceText.failureCause(IllegalStateException()).toString().startsWith("IllegalStateException"))
+        assertTrue(TraceText.failureCause(IllegalStateException()).toString().startsWith("IllegalStateException (at "))
         assertEquals("returned false (no exception)", TraceText.failureCause(null).toString())
     }
 

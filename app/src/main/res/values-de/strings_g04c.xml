@@ -23,6 +23,6 @@
     <string name="notif_pairing_fail_other">Die Kopplung wurde nicht abgeschlossen. Versuchen Sie es erneut.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Erneut versuchen</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
-    <string name="notif_pairing_fail_stuck">Frühere Kopplungsversuche hängen fest. Schließen Sie CallVault vollständig, öffnen Sie es erneut und versuchen Sie es noch einmal.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">Frühere Kopplungsversuche hängen fest. Starten Sie Ihr Telefon neu und versuchen Sie es dann noch einmal.</string>
 </resources>

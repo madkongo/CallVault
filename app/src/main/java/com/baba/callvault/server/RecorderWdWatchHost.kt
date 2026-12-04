@@ -31,6 +31,9 @@ internal object RecorderWdWatchHost {
 
     /** The hard time limit of the log-only focus query (A2 round 2): past it the word is "not told", the record is already written. */
     const val FOCUS_CAP_MS = 50L
+
+    /** The cap of the FIRST lookup of this process, until one has answered: the package manager's first call is cold and can take longer than [FOCUS_CAP_MS] (A2 r1). */
+    const val FOCUS_COLD_CAP_MS = 400L
     const val SPAWN_FALLBACKS_PER_DAY = 50
 
     private val external = File("/sdcard/Android/data/${BuildConfig.APPLICATION_ID}/files")
@@ -92,6 +95,9 @@ internal object RecorderWdWatchHost {
         /** The package in front at the last change, kept only for [describeFocus] (never written to a record). */
         @Volatile private var frontAtChange: String? = null
 
+        /** True once a lookup has come back in time: from then on the steady [FOCUS_CAP_MS] applies. */
+        @Volatile private var focusWarm = false
+
         override fun lookAround(atEpochMs: Long): Pair<String, String> {
             val fields = WdEvidenceProbe.collect(atEpochMs, BuildConfig.APPLICATION_ID).split(';').drop(1)
                 .mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
@@ -106,7 +112,8 @@ internal object RecorderWdWatchHost {
         override fun describeFocus(): FocusReport? {
             val front = frontAtChange ?: return null
             frontAtChange = null
-            val answer = focusReader.read { DevSettingsQuery.lookup() }
+            val answer = focusReader.read(focusWaitMs(focusWarm)) { DevSettingsQuery.lookup() }
+            if (answer != null) focusWarm = true
             return WdFocusToken.report(front, answer)
         }
 
@@ -119,6 +126,9 @@ internal object RecorderWdWatchHost {
         override fun postDelayed(delayMs: Long, job: () -> Unit) { handler.postDelayed({ runCatching(job).onFailure { AppLogger.w(TAG, "a watch step failed: ${it.javaClass.simpleName}") } }, delayMs) }
     }
 }
+
+/** The wait for one focus lookup: the cold cap until the first answer, then the steady one. */
+internal fun focusWaitMs(warm: Boolean): Long = if (warm) RecorderWdWatchHost.FOCUS_CAP_MS else RecorderWdWatchHost.FOCUS_COLD_CAP_MS
 
 /** At most [perDay] spawns of the fallback read per 24 hours of uptime: past that no read is made (the watch writes a BREAK record). */
 internal class SpawnAllowance(private val perDay: Int, private val dayMs: Long = 24 * 60 * 60 * 1000L) {

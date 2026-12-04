@@ -152,14 +152,31 @@ internal object PairingRefreshRunner {
         // Once per process (the start's own ask). The count is NOT reset here: a stood-down pass keeps its slow tries, and the user is told once.
         if (trigger == CloseTrigger.PROCESS_START && !processStartHandled.compareAndSet(false, true)) return
         val gate = PairingProbeGate.shared
-        if (!gate.tryStart()) return
+        val env = PairingRefreshEnvReal(app, clock, urgent = trigger.urgent)
+        if (!gate.tryStart()) {
+            // Another pass holds the gate: not a verdict, so the retry is planned, never a bare return (G04-E2 r5).
+            PairingRefresh.replanAfterBusyGate(env, clock)
+            return
+        }
         val steps = PairingHopRealSteps(app, DuringCallsWd.signalToken(), gate)
         try {
-            PairingRefresh.closeOnly(PairingRefreshEnvReal(app, clock, urgent = trigger.urgent), steps, clock)
+            PairingRefresh.closeOnly(env, steps, clock)
         } finally {
             steps.finishGate()
         }
+        // A switch change can be seen before adbd reports running: one more look a moment later (G04-E2 r5). The look is not a switch change itself.
+        if (shouldRecheckClose(trigger, AdbShell.adbdState(), clock.marker().stage == HopStage.ARM_SENT)) {
+            kotlinx.coroutines.delay(CLOSE_RECHECK_MS)
+            closeOnly(app, CloseTrigger.RECHECK)
+        }
     }
+
+    /** How long after a switch change a close that found adbd not running looks again. */
+    const val CLOSE_RECHECK_MS = 3_000L
+
+    /** A SWITCH_CHANGED close that left the marker set while adbd was not (yet) running is asked again once. */
+    internal fun shouldRecheckClose(trigger: CloseTrigger, adbd: AdbdState, markerStillSet: Boolean): Boolean =
+        trigger == CloseTrigger.SWITCH_CHANGED && markerStillSet && adbd != AdbdState.RUNNING
 
     /** [urgent]: the exposure has just changed (a network, a switch, the app opening), so the stood-down spacing is 5 minutes, not an hour. */
     enum class CloseTrigger(val urgent: Boolean) {
@@ -170,6 +187,9 @@ internal object PairingRefreshRunner {
 
         /** The app was opened (round 5): the keep-alive may be dead and the mode away. */
         APP_START(true),
+
+        /** The look a moment after a [SWITCH_CHANGED] close that found adbd not running (G04-E2 r5); it never asks for another. */
+        RECHECK(true),
     }
 
     private val processStartHandled = java.util.concurrent.atomic.AtomicBoolean(false)

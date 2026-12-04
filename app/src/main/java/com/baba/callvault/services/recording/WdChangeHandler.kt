@@ -52,8 +52,15 @@ internal class WdChangeHandler(
     private val unlockReapply: WdUnlockReapply = WdUnlockReapply(host),
 ) : WdChangeHost by host {
 
+    private val arrival = WdChangeArrival()
+
+    /** The observer calls this the moment a change notification arrives (R4-5); [handle] measures its windows from it. */
+    fun noteArrival() = arrival.note(SystemClock.elapsedRealtime())
+
     /** Runs on the watch thread, never the main looper: it reads through the shell, commits and may wait. */
-    fun handle() {
+    fun handle(arrivedAtElapsedMs: Long = arrival.take(SystemClock.elapsedRealtime())) {
+            // The off's own time, stamped when the notification arrived (R4-5); every window below is measured from it.
+            val arrivedAtWallMs = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - arrivedAtElapsedMs)
             if (!usesAdb() || wdWatch.stopped) return
             // Any change makes the last shell answer stale: the next non-blocking read must not use it.
             WirelessDebuggingReading.forgetResolved()
@@ -89,9 +96,9 @@ internal class WdChangeHandler(
             }
             val nowOn = wdState == WdState.ON
             val previouslySeenOn = lastSeenWirelessDebuggingOn
-            val msSinceLastOn = lastWirelessDebuggingOnAtMs.takeIf { it != 0L }?.let { SystemClock.elapsedRealtime() - it }
+            val msSinceLastOn = lastWirelessDebuggingOnAtMs.takeIf { it != 0L }?.let { arrivedAtElapsedMs - it }
             lastSeenWirelessDebuggingOn = nowOn
-            if (nowOn) lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime()
+            if (nowOn) lastWirelessDebuggingOnAtMs = arrivedAtElapsedMs
             // A switch that CHANGED value gives adbd a new port, so a port search that failed may run again (#65). The same value
             // reported twice (or our own write seen again) is not a new session and resets nothing (N2-123).
             if (resetsPortSearch(previouslySeenOn, nowOn)) com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
@@ -172,7 +179,7 @@ internal class WdChangeHandler(
                 wifi = WifiState.of(applicationContext),
                 wifiJustLost = wifiLostRecently(),
                 // Our own logged restart command within the tight window, not just "an adbd restart some time ago" (the record is in-process; a process death asks).
-                weJustRestartedAdbd = OwnAdbTraffic.restartCommandWithin(),
+                weJustRestartedAdbd = OwnAdbTraffic.restartCommandWithin(nowMs = arrivedAtWallMs),
                 msSinceLastOn = msSinceLastOn,
                 lastSeenOn = previouslySeenOn,
                 // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
@@ -182,7 +189,7 @@ internal class WdChangeHandler(
                 followsThirdPartyOn = followsThirdPartyOn(ledger),
                 lastOnWasOurs = ledger.lastChange.let { it != null && it.value == 1 && it.by == WdActor.OURS },
                 // #463: soon after the first unlock, and the ON before it is OUR on of THIS boot (the ledger still vouches for it).
-                nearFirstUnlock = com.baba.callvault.integrations.adb.FirstUnlock.withinRevertWindow(SystemClock.elapsedRealtime()) &&
+                nearFirstUnlock = com.baba.callvault.integrations.adb.FirstUnlock.withinRevertWindow(arrivedAtElapsedMs) &&
                     ledger.lastKnownValueThisBoot() == 1 && ledger.lastChange.let { it != null && it.by == WdActor.OURS },
             )
             // Cheap facts first; the recorder is asked only for an off they leave unexplained (UNKNOWN).
@@ -219,7 +226,7 @@ internal class WdChangeHandler(
                     unlockReapply.onRevert(evidence.userSurface, System.currentTimeMillis())
                 }
                 WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF ->
-                    AppLogger.i(TAG, "Wireless debugging off event while the last value seen was already off; an on-off pair, not a user action")
+                    AppLogger.i(TAG, "Wireless debugging off event while the last value seen was already off; nobody was at Settings (probe said so), an on-off pair, not a user action")
                 WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART ->
                     AppLogger.i(TAG, "Wireless debugging went off just after CallVault restarted adbd (another app, such as Shizuku, reacting); not the user's")
                 WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED ->
@@ -242,7 +249,7 @@ internal class WdChangeHandler(
                     // C99 (OP9): Android can write the switch off a few ms before Wi-Fi is reported gone, which reads
                     // exactly like a tap. So no verdict now: look again once the network has settled, and only then
                     // attribute it to the user (Wi-Fi never dropped, same network). One decision, so it cannot flip.
-                    val offAtMs = SystemClock.elapsedRealtime()
+                    val offAtMs = arrivedAtElapsedMs
                     // A fresh read, not a remembered one, which can be older than the flap that caused this off.
                     settler.pendingOffCause = offCause
                     settler.pendingUserSeen = evidence.userSurface == com.baba.callvault.integrations.adb.Probe.YES

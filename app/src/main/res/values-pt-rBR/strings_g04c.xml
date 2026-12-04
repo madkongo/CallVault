@@ -23,6 +23,6 @@
     <string name="notif_pairing_fail_other">O pareamento não foi concluído. Tente novamente.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Tentar novamente</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
-    <string name="notif_pairing_fail_stuck">As tentativas de pareamento anteriores estão travadas. Feche o CallVault completamente, abra-o de novo e tente outra vez.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">As tentativas de pareamento anteriores estão travadas. Reinicie o telefone e tente outra vez.</string>
 </resources>

@@ -63,9 +63,10 @@ internal object AdbWords {
     fun chargingAdb(text: String): Arg =
         if (text == "absent") word(AdbLines.WORD_ABSENT) else text.toIntOrNull()?.let { Arg.status(it) } ?: word(AdbLines.WORD_OTHER)
 
-    /** The USB_STATE broadcast's flags and gadget functions, comma separated (`connected,configured,mtp,adb`), or `?`. */
+    /** The USB_STATE broadcast's flags and gadget functions, comma separated (`connected,configured,mtp,adb`), `?` when unknown, and empty when the state is empty. */
     fun usbState(text: String): Arg {
-        if (text == "?" || text.isEmpty()) return word(AdbLines.WORD_QUESTION)
+        if (text.isEmpty()) return word(AdbLines.WORD_EMPTY)
+        if (text == "?") return word(AdbLines.WORD_QUESTION)
         return Arg.list(
             text.split(',').map {
                 when (it) {

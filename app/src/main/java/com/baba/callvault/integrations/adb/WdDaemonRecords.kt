@@ -68,6 +68,8 @@ object WdDaemonRecords {
     /** [records] of any boot, [lastSeq] the recorder's newest sequence number, [truncated] when a page could not be completed, [unparseable] lines that are no record. */
     class Fetched(
         val records: List<WdWatchRecord>, val lastSeq: Long, val viaFile: Boolean, val truncated: Boolean = false, val unparseable: Int = 0,
+        /** The copy's last line was a write in progress and was skipped (not counted as unparseable). */
+        val tornTail: Boolean = false,
     )
 
     /** What the recorder (or its external copy) holds after [afterSeq] of [boot], or null when neither can be read. */
@@ -113,11 +115,22 @@ object WdDaemonRecords {
     /** The copy in the app's own external files folder, which the app can read with no recorder up (measured on the OP9, 2026-11-26). */
     private fun fromFile(context: Context): Fetched? {
         val dir = runCatching { context.getExternalFilesDir(null) }.getOrNull() ?: return null
-        val lines = listOf(File(dir, "${WdWatchLog.FILE_NAME}.1"), File(dir, WdWatchLog.FILE_NAME))
-            .flatMap { f -> runCatching { f.readLines() }.getOrDefault(emptyList()) }.filter { it.isNotBlank() }
+        val older = runCatching { File(dir, "${WdWatchLog.FILE_NAME}.1").readLines() }.getOrDefault(emptyList())
+        val newest = runCatching { File(dir, WdWatchLog.FILE_NAME).readLines() }.getOrDefault(emptyList())
+        return parseCopyLines(older, newest)
+    }
+
+    /**
+     * The copy's lines to records. A torn LAST line of the newest file is a write caught in the act: skipped, not a break (R7-L3b). A bad line anywhere
+     * else still counts as unparseable, and a record lost in the middle is also caught by the sequence check.
+     */
+    internal fun parseCopyLines(older: List<String>, newest: List<String>): Fetched? {
+        val newestLines = newest.filter { it.isNotBlank() }
+        val tornTail = newestLines.lastOrNull()?.takeIf { WdWatchRecord.parse(it) == null }
+        val lines = older.filter { it.isNotBlank() } + (if (tornTail != null) newestLines.dropLast(1) else newestLines)
         val rows = lines.mapNotNull { WdWatchRecord.parse(it) }
         if (rows.isEmpty()) return null
-        return Fetched(rows, rows.maxOf { it.seq }, viaFile = true, unparseable = lines.size - rows.size)
+        return Fetched(rows, rows.maxOf { it.seq }, viaFile = true, unparseable = lines.size - rows.size, tornTail = tornTail != null)
     }
 
     private fun bootCount(context: Context): Int = runCatching { Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
@@ -141,6 +154,11 @@ object WdDaemonRecords {
         val cursor = if (hasCursor) p.getLong(KEY_SEQ, 0L) else 0L
         val got = runCatching { source.fetch(app, boot, cursor) }.getOrNull()
             ?: return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_SOURCE)) }
+        if (got.tornTail) {
+            val torn = SafeLine.of(WdLines.WDR_TORN_TAIL)
+            AppLogger.i(TAG, torn.render())
+            runCatching { TransportTimeline.event(app, torn) }
+        }
         val thisBoot = got.records.filter { it.boot == boot }.sortedBy { it.seq }.distinctBy { it.seq }
         if (thisBoot.isEmpty()) return Outcome(Coverage.UNKNOWN, emptyList()).also { logCoverage(app, it, SafeLine.of(WdLines.WDR_WHY_NO_BOOT_RECORD)) }
         val base = if (hasCursor) cursor else thisBoot.firstOrNull { it.kind == WdWatchRecord.Kind.START }?.seq

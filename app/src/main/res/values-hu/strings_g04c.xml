@@ -23,6 +23,6 @@
     <string name="notif_pairing_fail_other">A párosítás nem fejeződött be. Próbálja újra.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Újra</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
-    <string name="notif_pairing_fail_stuck">A korábbi párosítási kísérletek elakadtak. Zárja be teljesen a CallVaultot, nyissa meg újra, és próbálja újra.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">A korábbi párosítási kísérletek elakadtak. Indítsa újra a telefont, majd próbálja újra.</string>
 </resources>

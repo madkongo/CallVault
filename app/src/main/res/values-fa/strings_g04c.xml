@@ -23,6 +23,6 @@
     <string name="notif_pairing_fail_other">جفت‌سازی کامل نشد. دوباره تلاش کنید.</string>
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">تلاش دوباره</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
-    <string name="notif_pairing_fail_stuck">تلاش‌های قبلی جفت‌سازی گیر کرده‌اند. CallVault را کاملاً ببندید، دوباره باز کنید و دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-b), needs a native-speaker check -->
+    <string name="notif_pairing_fail_stuck">تلاش‌های قبلی جفت‌سازی گیر کرده‌اند. گوشی را دوباره راه‌اندازی کنید و دوباره تلاش کنید.</string>
 </resources>

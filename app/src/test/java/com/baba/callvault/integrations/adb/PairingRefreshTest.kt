@@ -97,7 +97,8 @@ class PairingRefreshTest {
         override fun readTruth() = read
         override fun nowWall() = 10_000_000_000_000L
         override fun effectiveLimitMs() = limit
-        override fun rearmAt(wall: Long) { rearmed += wall }
+        var rearmThrows = false
+        override fun rearmAt(wall: Long) { if (rearmThrows) throw IllegalStateException("alarm refused"); rearmed += wall }
         override fun cancelAlarm() { cancelled++ }
         override fun say(key: String, line: SafeLine) { said += key + "|" + line.render() }
     }
@@ -244,5 +245,64 @@ class PairingRefreshTest {
     fun aUserNeverAskedIsToldInTheLastDayToo() {
         val (env, _, _) = go(Trigger.ALARM, lastDayRead) { e, _, _ -> e.policy = e.policy.copy(keepPaired = KeepPairedAnswer.NOT_ASKED) }
         assertEquals(1, env.noticeDeadlines.size)
+    }
+
+    // ---- G04-E2 r5 (rows 276, 277) ----
+
+    @Test
+    fun aClosePassThatFindsTheGateBusyPlansTheRetryInFiveMinutes() {
+        val clock = Clock().also { it.mk = HopMarker(HopStage.ARM_SENT, 7) }
+        val env = Env(PairingRead.NoEntry, clock)
+        PairingRefresh.replanAfterBusyGate(env, clock)
+        assertEquals(listOf(now + PairingClosePass.RETRY_ALARM_MS), env.rearmed)
+    }
+
+    @Test
+    fun aBusyGateWithNothingToCloseSetsNoAlarm() {
+        val clock = Clock()
+        val env = Env(PairingRead.NoEntry, clock)
+        PairingRefresh.replanAfterBusyGate(env, clock)
+        assertTrue(env.rearmed.isEmpty())
+    }
+
+    @Test
+    fun aHopCancelledInTheMiddlePlansTheCloseRetryAndThenTheCancellationGoesOn() {
+        val clock2 = Clock()
+        val env2 = Env(dueRead, clock2)
+        val cancelling = object : HopSteps by Steps(clock2, now) {
+            override fun vetoed(): Boolean = throw kotlinx.coroutines.CancellationException("worker stopped")
+            override fun readTruth(): PairingRead = dueRead
+        }
+        var thrown = false
+        try {
+            runBlocking { PairingRefresh.run(Trigger.ALARM, env2, cancelling, clock2) }
+        } catch (e: kotlinx.coroutines.CancellationException) { thrown = true }
+        assertTrue("the cancellation is not swallowed", thrown)
+        assertEquals("the retry was planned before it went on", listOf(now + PairingAlarmPlan.RETRY_MS), env2.rearmed)
+    }
+
+    @Test
+    fun onlyASwitchChangeCloseThatFindsAdbdNotRunningLooksAgainOnce() {
+        val r = PairingRefreshRunner
+        assertTrue(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED, AdbdState.STOPPED, markerStillSet = true))
+        assertTrue(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED, AdbdState.UNKNOWN, markerStillSet = true))
+        assertFalse(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED, AdbdState.RUNNING, markerStillSet = true))
+        assertFalse(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.SWITCH_CHANGED, AdbdState.STOPPED, markerStillSet = false))
+        assertFalse("the look itself never asks for another", r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.RECHECK, AdbdState.STOPPED, markerStillSet = true))
+        assertFalse(r.shouldRecheckClose(PairingRefreshRunner.CloseTrigger.PASS, AdbdState.STOPPED, markerStillSet = true))
+    }
+
+    @Test
+    fun aFailedRetryPlanAfterACancellationIsSaidAndTheCancellationStillGoesOn() {
+        val clock2 = Clock()
+        val env2 = Env(dueRead, clock2).also { it.rearmThrows = true }
+        val cancelling = object : HopSteps by Steps(clock2, now) {
+            override fun vetoed(): Boolean = throw kotlinx.coroutines.CancellationException("worker stopped")
+            override fun readTruth(): PairingRead = dueRead
+        }
+        var thrown: Throwable? = null
+        try { runBlocking { PairingRefresh.run(Trigger.ALARM, env2, cancelling, clock2) } } catch (e: Throwable) { thrown = e }
+        assertTrue("the cancellation is not replaced", thrown is kotlinx.coroutines.CancellationException)
+        assertTrue(env2.said.toString(), env2.said.any { it.startsWith("replan-failed") })
     }
 }

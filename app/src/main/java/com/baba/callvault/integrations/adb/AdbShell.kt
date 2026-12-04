@@ -424,7 +424,7 @@ object AdbShell {
         val raw = runCatching {
             Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "service.adb.tcp.port") as? String
         }.getOrNull() ?: return null
-        return runCatching { LoopbackPorts.isOurs(AppPreferences(context).getLoopbackAdbPort(), LoopbackPorts.parse(raw)) }.getOrNull()
+        return runCatching { LoopbackPorts.isOursOrUnknown(AppPreferences(context).getLoopbackAdbPort(), raw) }.getOrNull()
     }
 
     /**

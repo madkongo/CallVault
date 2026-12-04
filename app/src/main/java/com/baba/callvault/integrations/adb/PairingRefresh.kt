@@ -118,7 +118,38 @@ internal object PairingRefresh {
     /** A worker pass or a join: a leftover listener is closed (never a new one opened), and nothing else. */
     suspend fun closeOnly(env: RefreshEnv, steps: HopSteps, clock: PairingClock) {
         if (clock.marker().stage != HopStage.ARM_SENT) return
-        if (!closeLeftover(Trigger.ALARM, env, steps, clock)) planAfterClose(env, clock)
+        if (!replanIfCancelled(env, clock) { closeLeftover(Trigger.ALARM, env, steps, clock) }) planAfterClose(env, clock)
+    }
+
+    /**
+     * The close pass found the probe gate taken by another pass (G04-E2 r5): the marker is still set, and a bare return would leave no alarm that
+     * closes it. A retry in five minutes, unless an alarm that is already due sooner stands.
+     */
+    fun replanAfterBusyGate(env: RefreshEnv, clock: PairingClock) {
+        if (clock.marker().stage != HopStage.ARM_SENT) return
+        val now = env.nowWall()
+        val at = now + PairingClosePass.RETRY_ALARM_MS
+        if (clock.plannedAt() in (now + 1)..at) return
+        env.say("close-gate-busy", SafeLine.of(WdLines.PR_SKIP, Arg.code(PairingRefreshPolicy.Verdict.GATE)))
+        replan(env, at)
+    }
+
+    /**
+     * A pass cancelled in the middle (the worker was stopped) never reaches the plan at its end: the retry is planned here, then the cancellation goes on
+     * (G04-E2 r5). With the marker set the close retry is soon; otherwise the ordinary retry.
+     */
+    private inline fun <T> replanIfCancelled(env: RefreshEnv, clock: PairingClock, block: () -> T): T = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        // The whole planning is guarded: a throw from the clock or the alarm must neither replace the cancellation nor go unsaid.
+        try {
+            val now = env.nowWall()
+            val soon = if (clock.marker().stage == HopStage.ARM_SENT) PairingClosePass.RETRY_ALARM_MS else PairingAlarmPlan.RETRY_MS
+            if (clock.plannedAt() !in (now + 1)..(now + soon)) replan(env, now + soon)
+        } catch (t: Exception) {
+            runCatching { env.say("replan-failed", SafeLine.of(WdLines.PR_REPLAN_FAILED, Arg.cls(t))) }
+        }
+        throw e
     }
 
     /**
@@ -153,7 +184,7 @@ internal object PairingRefresh {
         maxOf(now + PairingClosePass.RETRY_ALARM_MS, clock.lastTryWall() + PairingRefreshPolicy.backoffMs(clock.failedHops()))
 
     suspend fun run(trigger: Trigger, env: RefreshEnv, steps: HopSteps, clock: PairingClock) {
-        if (clock.marker().stage == HopStage.ARM_SENT && !closeLeftover(trigger, env, steps, clock)) {
+        if (clock.marker().stage == HopStage.ARM_SENT && !replanIfCancelled(env, clock) { closeLeftover(trigger, env, steps, clock) }) {
             // Never a new listener while one may still be open; whatever the close pass left, the alarm is planned from it.
             planAfterClose(env, clock)
             return
@@ -172,7 +203,7 @@ internal object PairingRefresh {
             return
         }
         val via = if (trigger == Trigger.ALARM) PairingHop.Via.ALARM else PairingHop.Via.CALL_END
-        val outcome = PairingHop.run(via, read, steps, clock) { fresh -> PairingRefreshPolicy.clockVerdict(env.inputs(trigger, fresh)) }
+        val outcome = replanIfCancelled(env, clock) { PairingHop.run(via, read, steps, clock) { fresh -> PairingRefreshPolicy.clockVerdict(env.inputs(trigger, fresh)) } }
         val newLast = clock.lastKeyAuthWall()
         when (outcome) {
             is PairingHop.Outcome.Done -> {

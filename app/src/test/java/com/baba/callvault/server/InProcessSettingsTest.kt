@@ -84,4 +84,25 @@ class InProcessSettingsTest {
     fun `any other failure is thrown to the caller, which turns it into no reading`() {
         try { InProcessSettings(sdk = 35, acquire = { ProviderBroken() }).getGlobal("k"); fail() } catch (e: SecurityException) { assertTrue(e.message == "no") }
     }
+
+    @Test
+    fun `the hold is given back with the token it was taken under, and a dead provider's hold is released before the next acquire`() {
+        val taken = mutableListOf<Any>(); val released = mutableListOf<Any>()
+        var n = 0
+        val s = InProcessSettings(sdk = 35, acquire = { t -> taken += t; if (n++ == 0) ProviderDead() else ProviderA12() }, release = { t -> released += t })
+        assertEquals("1", s.getGlobal("k"))
+        assertEquals(2, taken.size)
+        assertEquals("the dead provider's hold was released under its own token", listOf(taken[0]), released)
+        s.close()
+        assertEquals(listOf(taken[0], taken[1]), released)
+        s.close()
+        assertEquals("closing twice releases once", 2, released.size)
+    }
+
+    @Test
+    fun `a failing release never breaks a read`() {
+        var n = 0
+        val s = InProcessSettings(sdk = 35, acquire = { if (n++ == 0) ProviderDead() else ProviderA12() }, release = { throw IllegalStateException("x") })
+        assertEquals("1", s.getGlobal("k"))
+    }
 }
