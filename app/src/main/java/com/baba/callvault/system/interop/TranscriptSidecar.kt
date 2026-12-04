@@ -125,6 +125,10 @@ object TranscriptSidecar {
         return if (result != SidecarApply.STOOD_DOWN && SidecarMarks.foldersNow(context) != folders) SidecarApply.STOOD_DOWN else result
     }
 
+    /** A test seam: runs right after the skipped to-do is recorded, where a finishing check run can settle the mark. */
+    @androidx.annotation.VisibleForTesting
+    internal var afterTodoRecorded: () -> Unit = {}
+
     private suspend fun applyFolders(
         context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean, driveIndex: FolderIndex?,
     ): SidecarApply {
@@ -145,7 +149,14 @@ object TranscriptSidecar {
                     // after this name's own run succeeded.
                     if (!SidecarMarks.noteSkipped(context, displayName)) CallEndLog.record(context, SafeLine.of(SystemLines.TS_TODO_NOT_RECORDED))
                     SidecarMarks.scheduleCheck(context)
-                    return SidecarApply.STOOD_DOWN
+                    afterTodoRecorded()
+                    // A check run that finished while the to-do was being written has already settled the mark: read it again, or
+                    // this save would wait for the next app start (R5-L1). Still unknown stays stood down.
+                    return when (SidecarMarks.markOf(context, name)) {
+                        SidecarMarks.Mark.UNKNOWN -> SidecarApply.STOOD_DOWN
+                        SidecarMarks.Mark.NONE -> SidecarApply.SKIPPED_BY_SETTING
+                        SidecarMarks.Mark.MAY_EXIST -> applyFolders(context, displayName, settingOn, null, drive, driveIndex)
+                    }
                 }
                 SidecarMarks.Mark.MAY_EXIST -> Unit
             }

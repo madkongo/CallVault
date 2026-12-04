@@ -86,10 +86,7 @@ class CloudTranscriber(
                     onProgress = { progressPercent = it },
                     alwaysOn = { line -> CallEndLog.record(context, line) },
                     checkpoints = checkpointsFor(context, token, uri, language, length),
-                    mayKeep = {
-                        val x = token.interrupt
-                        x == null || x is com.baba.callvault.transcription.Interrupt.Yield || x is com.baba.callvault.transcription.Interrupt.SystemStop
-                    },
+                    mayKeep = { mayKeep(token.interrupt) },
                     onPass = { index, total ->
                         token.passIndex = index
                         token.passCount = total
@@ -141,6 +138,15 @@ class CloudTranscriber(
     }
 
     companion object {
+        /**
+         * Whether the passes already uploaded may stay for a resume: while the run is clear, or after a Yield or a SystemStop
+         * (Android or the app asked it to step aside). Never after a Stop or a Delete: the user ended it, and a kept pass is a
+         * stored piece of a call they gave up on.
+         */
+        internal fun mayKeep(interrupt: com.baba.callvault.transcription.Interrupt?): Boolean =
+            interrupt == null || interrupt is com.baba.callvault.transcription.Interrupt.Yield ||
+                interrupt is com.baba.callvault.transcription.Interrupt.SystemStop
+
         private const val TAG = "CV:CloudTranscribe"
 
         /** How far through the current recording, by finished passes; 0 when idle. Read by the worker. */

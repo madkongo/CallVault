@@ -7,18 +7,18 @@
     <string name="maker_steps_open_app_info">Alkalmazásadatok megnyitása</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">%1$s megnyitása</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">Most ezen az Alkalmazásadatok oldalon koppintson az „Akkumulátor” elemre, majd válassza a „Háttértevékenység engedélyezése” (Korlátlan) lehetőséget — erre azért van szükség, hogy a rögzítés a háttérben is működjön OnePlus/OxygenOS rendszeren.</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">Ezen az alkalmazásinfó oldalon nyisd meg az „Akkumulátorkímélő” részt, és válaszd a „Nincs korlátozás” lehetőséget. Kapcsold be az „Automatikus indítás” opciót is a CallVaulthoz (Biztonság alkalmazás › Engedélyek › Automatikus indítás), hogy a háttérben is elindulhasson. Továbbiak: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">Ezen az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, és válaszd a „Korlátlan” lehetőséget. Vedd ki a CallVaultot az „Alvó alkalmazások” és a „Mélyalvó alkalmazások” közül is (Beállítások › Akkumulátor › Háttérhasználati korlátok). Továbbiak: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, majd válaszd a „Háttértevékenység engedélyezése” (Korlátlan) lehetőséget — ez szükséges ahhoz, hogy a felvétel a háttérben is fusson OnePlus/OxygenOS rendszeren.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">Az alkalmazásinfó oldalon nyisd meg az „Akkumulátorkímélő” részt, és válaszd a „Nincs korlátozás” lehetőséget. Kapcsold be az „Automatikus indítás” opciót is a CallVaulthoz (Biztonság alkalmazás › Engedélyek › Automatikus indítás), hogy a háttérben is elindulhasson. Továbbiak: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">Az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, és válaszd a „Korlátlan” lehetőséget. Vedd ki a CallVaultot az „Alvó alkalmazások” és a „Mélyalvó alkalmazások” közül is (Beállítások › Akkumulátor › Háttérhasználati korlátok). Továbbiak: dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">Nyisd meg a Beállítások › Alkalmazások › Alkalmazásindítás részt, keresd meg a CallVaultot, állítsd „Kézi kezelés” módra, és engedélyezd az automatikus indítást, a másodlagos indítást és a háttérben futást. Eközben ne nyisd meg a fejlesztői beállításokat. Továbbiak: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">Ezen az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, és válaszd a „Háttértevékenység engedélyezése” (vagy „Nincs korlátozás”) lehetőséget. Engedélyezd a CallVaultot az „Automatikus indítás” és a „Magas háttér-energiafogyasztás” alatt is. Továbbiak: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">Ezen az alkalmazásinfó oldalon koppints az „Akkumulátorhasználat” elemre, és válaszd a „Háttértevékenység engedélyezése” lehetőséget, majd kapcsold be az „Automatikus indítás engedélyezése” opciót is. Továbbiak: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">Ezen az alkalmazásinfó oldalon nyisd meg az akkumulátor-beállítást, és válaszd a „Korlátlan” vagy a „Háttértevékenység engedélyezése” lehetőséget. Ha a telefonodon van „Automatikus indítás” vagy „Alvó alkalmazások”, a CallVaultot ott is engedélyezd. Továbbiak: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">Az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, és válaszd a „Háttértevékenység engedélyezése” (vagy „Nincs korlátozás”) lehetőséget. Engedélyezd a CallVaultot az „Automatikus indítás” és a „Magas háttér-energiafogyasztás” alatt is. Továbbiak: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">Az alkalmazásinfó oldalon koppints az „Akkumulátorhasználat” elemre, és válaszd a „Háttértevékenység engedélyezése” lehetőséget, majd kapcsold be az „Automatikus indítás engedélyezése” opciót is. Továbbiak: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">Az alkalmazásinfó oldalon nyisd meg az akkumulátor-beállítást, és válaszd a „Korlátlan” vagy a „Háttértevékenység engedélyezése” lehetőséget. Ha a telefonodon van „Automatikus indítás” vagy „Alvó alkalmazások”, a CallVaultot ott is engedélyezd. Továbbiak: dontkillmyapp.com</string>
 </resources>

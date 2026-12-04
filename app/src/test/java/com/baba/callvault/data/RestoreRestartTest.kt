@@ -429,8 +429,84 @@ class RestoreRestartTest {
     @Test
     fun `the arrival is noted once, and the route is taken out of the intent`() {
         val intent = android.content.Intent().putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_HANDOFF)
+            .putExtra(RestartHandoff.EXTRA_AT, android.os.SystemClock.elapsedRealtime())
         RestoreRestart.noteArrival(context, intent)
         assertFalse("consumed, so a recents relaunch or onNewIntent does not log it again", intent.hasExtra(RestartHandoff.EXTRA_VIA))
+        assertFalse("and its stamp with it", intent.hasExtra(RestartHandoff.EXTRA_AT))
+    }
+
+    @Test
+    fun `the route is a one-shot token that expires, so a recents relaunch of an old task root says nothing`() {
+        val now = 10_000_000L
+        fun route(via: String?, at: Long?) = android.content.Intent().apply {
+            via?.let { putExtra(RestartHandoff.EXTRA_VIA, it) }
+            at?.let { putExtra(RestartHandoff.EXTRA_AT, it) }
+        }
+        assertEquals("HANDOFF", RestartHandoff.freshVia(route("HANDOFF", now - 1_000), now))
+        assertEquals("ALARM", RestartHandoff.freshVia(route("ALARM", now - RestartHandoff.MARKER_MAX_AGE_MS), now))
+        assertEquals("older than two minutes", null, RestartHandoff.freshVia(route("HANDOFF", now - RestartHandoff.MARKER_MAX_AGE_MS - 1), now))
+        assertEquals("no stamp", null, RestartHandoff.freshVia(route("HANDOFF", null), now))
+        assertEquals("no route", null, RestartHandoff.freshVia(route(null, now), now))
+        assertEquals("no intent", null, RestartHandoff.freshVia(null, now))
+        assertEquals("a stamp from after a reboot clock reset (in the future)", null, RestartHandoff.freshVia(route("HANDOFF", now + 1), now))
+    }
+
+    @Test
+    fun `both routes are stamped when they start`() {
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(5))
+        var started: android.content.Intent? = null
+        RestartHandoff.run(RestartHandoff.handoffIntent(context, 100), 102, 10_001, me, listThatEmptiesAfter(1, 100), end = { }, pause = { }, startMain = { started = it })
+        assertTrue(started!!.getLongExtra(RestartHandoff.EXTRA_AT, 0L) > 0L)
+        RestoreRestart.scheduleRelaunch(context)
+        assertTrue(shadowOf(alarms.scheduledAlarms.single().operation).savedIntent.getLongExtra(RestartHandoff.EXTRA_AT, 0L) > 0L)
+    }
+
+    @Test
+    fun `an expired route leaves one stale line instead of silence, and an unknown word leaves none`() {
+        val said = mutableListOf<String>()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(10))
+        RestoreRestart.lineSink = { said += it.render() }
+        val stale = android.content.Intent().putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_ALARM).putExtra(RestartHandoff.EXTRA_AT, 1L)
+        assertEquals(RestartHandoff.VIA_ALARM, RestartHandoff.routeOf(stale))
+        assertEquals(null, RestartHandoff.routeOf(android.content.Intent().putExtra(RestartHandoff.EXTRA_VIA, "garbage")))
+
+        RestoreRestart.recordStaleRoute(context, RestartHandoff.VIA_ALARM)
+
+        assertEquals(1, said.size)
+        assertTrue(said.single(), said.single().contains("ignored") && said.single().contains("expired"))
+    }
+
+    @Test
+    fun `noteArrival with an expired route tells the stale line off the main thread`() {
+        val said = java.util.concurrent.CopyOnWriteArrayList<String>()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(10))
+        RestoreRestart.lineSink = { said += it.render() }
+        val stale = android.content.Intent().putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_HANDOFF).putExtra(RestartHandoff.EXTRA_AT, 1L)
+
+        RestoreRestart.noteArrival(context, stale)
+
+        repeat(100) { if (said.isEmpty()) Thread.sleep(20) }
+        assertEquals(1, said.size)
+        assertTrue(said.single(), said.single().contains("expired"))
+        assertFalse("and it is not said as an arrival", said.single().contains("arrived"))
+    }
+
+    private fun markerFile() = java.io.File(context.noBackupFilesDir, RestartHandoff.MARKER_FILE)
+
+    @Test
+    fun `a restart activity that is re-created begins no second hand-over`() {
+        markerFile().delete()
+        val intent = RestartHandoff.handoffIntent(context, 99_999)
+
+        // First creation: a pid that is not ours is refused and the marker says so.
+        org.robolectric.Robolectric.buildActivity(RestartActivity::class.java, intent).create().get()
+        assertTrue("the first creation ran begin()", markerFile().exists())
+        markerFile().delete()
+
+        // Re-creation with saved state: nothing begins, the activity just finishes.
+        val again = org.robolectric.Robolectric.buildActivity(RestartActivity::class.java, intent).create(android.os.Bundle()).get()
+        assertFalse("no second begin()", markerFile().exists())
+        assertTrue(again.isFinishing)
     }
 
     @Test

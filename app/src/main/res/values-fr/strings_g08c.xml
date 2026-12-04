@@ -7,18 +7,18 @@
     <string name="maker_steps_open_app_info">Ouvrir Infos sur l’appli</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">Ouvrir %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">Sur cette page Infos sur l\'appli, touchez maintenant « Batterie », puis choisissez « Autoriser l\'activité en arrière-plan » (Sans restriction) — nécessaire pour que l\'enregistrement continue en arrière-plan sur OnePlus/OxygenOS.</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">Sur cette page d’informations de l’appli, ouvrez « Économiseur de batterie » et choisissez « Aucune restriction ». Activez aussi « Démarrage automatique » pour CallVault (appli Sécurité › Autorisations › Démarrage automatique) pour qu’il puisse démarrer en arrière-plan. Plus d’infos : dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">Sur cette page d’informations de l’appli, touchez « Batterie » et choisissez « Sans restriction ». Retirez aussi CallVault de « Applis en veille » et « Applis en veille prolongée » (Paramètres › Batterie › Limites d’utilisation en arrière-plan). Plus d’infos : dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Sur la page d’informations de l’appli, touchez « Batterie », puis choisissez « Autoriser l’activité en arrière-plan » (Sans restriction) — nécessaire pour que l’enregistrement continue en arrière-plan sur OnePlus/OxygenOS.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">Sur la page d’informations de l’appli, ouvrez « Économiseur de batterie » et choisissez « Aucune restriction ». Activez aussi « Démarrage automatique » pour CallVault (appli Sécurité › Autorisations › Démarrage automatique) pour qu’il puisse démarrer en arrière-plan. Plus d’infos : dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">Sur la page d’informations de l’appli, touchez « Batterie » et choisissez « Sans restriction ». Retirez aussi CallVault de « Applis en veille » et « Applis en veille prolongée » (Paramètres › Batterie › Limites d’utilisation en arrière-plan). Plus d’infos : dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">Ouvrez Paramètres › Applications › Lancement d’applications, trouvez CallVault, passez-le en « Gérer manuellement » et autorisez le lancement automatique, le lancement secondaire et l’exécution en arrière-plan. N’ouvrez pas les options pour les développeurs pendant ce temps. Plus d’infos : dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">Sur cette page d’informations de l’appli, touchez « Batterie » et choisissez « Autoriser l’activité en arrière-plan » (ou « Aucune restriction »). Autorisez aussi CallVault dans « Démarrage automatique » et « Forte consommation en arrière-plan ». Plus d’infos : dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">Sur cette page d’informations de l’appli, touchez « Utilisation de la batterie » et choisissez « Autoriser l’activité en arrière-plan », puis activez aussi « Autoriser le lancement automatique ». Plus d’infos : dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">Sur cette page d’informations de l’appli, ouvrez le réglage de la batterie et choisissez « Sans restriction » ou « Autoriser l’activité en arrière-plan ». Si votre téléphone propose « Démarrage automatique » ou « Applications en veille », autorisez aussi CallVault à cet endroit. Plus d’infos : dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">Sur la page d’informations de l’appli, touchez « Batterie » et choisissez « Autoriser l’activité en arrière-plan » (ou « Aucune restriction »). Autorisez aussi CallVault dans « Démarrage automatique » et « Forte consommation en arrière-plan ». Plus d’infos : dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">Sur la page d’informations de l’appli, touchez « Utilisation de la batterie » et choisissez « Autoriser l’activité en arrière-plan », puis activez aussi « Autoriser le lancement automatique ». Plus d’infos : dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">Sur la page d’informations de l’appli, ouvrez le réglage de la batterie et choisissez « Sans restriction » ou « Autoriser l’activité en arrière-plan ». Si votre téléphone propose « Démarrage automatique » ou « Applications en veille », autorisez aussi CallVault à cet endroit. Plus d’infos : dontkillmyapp.com</string>
 </resources>

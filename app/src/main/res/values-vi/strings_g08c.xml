@@ -7,18 +7,18 @@
     <string name="maker_steps_open_app_info">Mở Thông tin ứng dụng</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">Mở %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">Bây giờ trên trang Thông tin ứng dụng này, nhấn \"Pin\", sau đó chọn \"Cho phép hoạt động nền\" (Không giới hạn) — bắt buộc để việc ghi âm tiếp tục chạy trong nền trên OnePlus/OxygenOS.</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">Trên trang thông tin ứng dụng này, mở “Trình tiết kiệm pin” và chọn “Không hạn chế”. Đồng thời bật “Tự khởi động” cho CallVault (ứng dụng Bảo mật › Quyền › Tự khởi động) để nó có thể chạy trong nền. Xem thêm: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">Trên trang thông tin ứng dụng này, chạm “Pin” và chọn “Không hạn chế”. Đồng thời gỡ CallVault khỏi “Ứng dụng ngủ” và “Ứng dụng ngủ sâu” (Cài đặt › Pin › Giới hạn sử dụng nền). Xem thêm: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Trên trang thông tin ứng dụng, chạm “Pin” và chọn “Cho phép hoạt động nền” (Không hạn chế) — cần để bản ghi tiếp tục chạy nền trên OnePlus/OxygenOS.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">Trên trang thông tin ứng dụng, mở “Trình tiết kiệm pin” và chọn “Không hạn chế”. Đồng thời bật “Tự khởi động” cho CallVault (ứng dụng Bảo mật › Quyền › Tự khởi động) để nó có thể chạy trong nền. Xem thêm: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">Trên trang thông tin ứng dụng, chạm “Pin” và chọn “Không hạn chế”. Đồng thời gỡ CallVault khỏi “Ứng dụng ngủ” và “Ứng dụng ngủ sâu” (Cài đặt › Pin › Giới hạn sử dụng nền). Xem thêm: dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">Mở Cài đặt › Ứng dụng › Khởi chạy ứng dụng, tìm CallVault, chuyển sang “Quản lý thủ công” và cho phép Tự khởi chạy, Khởi chạy phụ và Chạy trong nền. Đừng mở Tùy chọn nhà phát triển khi làm việc này. Xem thêm: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">Trên trang thông tin ứng dụng này, chạm “Pin” và chọn “Cho phép hoạt động nền” (hoặc “Không hạn chế”). Cũng cho phép CallVault trong “Tự khởi động” và “Tiêu thụ điện nền cao”. Xem thêm: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">Trên trang thông tin ứng dụng này, chạm “Mức sử dụng pin” và chọn “Cho phép hoạt động nền”, rồi bật thêm “Cho phép tự khởi chạy”. Xem thêm: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">Trên trang thông tin ứng dụng này, mở cài đặt pin và chọn “Không hạn chế” hoặc “Cho phép hoạt động nền”. Nếu điện thoại có “Tự khởi động” hoặc “Ứng dụng ngủ”, hãy cho phép cả CallVault ở đó. Xem thêm: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">Trên trang thông tin ứng dụng, chạm “Pin” và chọn “Cho phép hoạt động nền” (hoặc “Không hạn chế”). Cũng cho phép CallVault trong “Tự khởi động” và “Tiêu thụ điện nền cao”. Xem thêm: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">Trên trang thông tin ứng dụng, chạm “Mức sử dụng pin” và chọn “Cho phép hoạt động nền”, rồi bật thêm “Cho phép tự khởi chạy”. Xem thêm: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">Trên trang thông tin ứng dụng, mở cài đặt pin và chọn “Không hạn chế” hoặc “Cho phép hoạt động nền”. Nếu điện thoại có “Tự khởi động” hoặc “Ứng dụng ngủ”, hãy cho phép cả CallVault ở đó. Xem thêm: dontkillmyapp.com</string>
 </resources>

@@ -7,18 +7,18 @@
     <string name="maker_steps_open_app_info">Відкрити «Про застосунок»</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">Відкрити: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">На сторінці програми відкрийте «Батарея» й виберіть необмежену фонову активність.</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">На цій сторінці відомостей про застосунок відкрийте «Економія заряду» й виберіть «Без обмежень». Також увімкніть «Автозапуск» для CallVault (застосунок «Безпека» › Дозволи › Автозапуск), щоб він міг запускатися у фоні. Докладніше: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">На цій сторінці відомостей про застосунок торкніться «Батарея» й виберіть «Без обмежень». Також приберіть CallVault зі «Сплячих застосунків» і «Глибоко сплячих застосунків» (Налаштування › Батарея › Обмеження роботи у фоні). Докладніше: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">На сторінці відомостей про застосунок торкніться «Батарея», потім виберіть «Дозволити фонову активність» (Без обмежень) — це потрібно, щоб запис тривав у фоні на OnePlus/OxygenOS.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">На сторінці відомостей про застосунок відкрийте «Економія заряду» й виберіть «Без обмежень». Також увімкніть «Автозапуск» для CallVault (застосунок «Безпека» › Дозволи › Автозапуск), щоб він міг запускатися у фоні. Докладніше: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">На сторінці відомостей про застосунок торкніться «Батарея» й виберіть «Без обмежень». Також приберіть CallVault зі «Сплячих застосунків» і «Глибоко сплячих застосунків» (Налаштування › Батарея › Обмеження роботи у фоні). Докладніше: dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">Відкрийте Налаштування › Застосунки › Запуск застосунків, знайдіть CallVault, перемкніть на «Керувати вручну» й дозвольте автозапуск, додатковий запуск і роботу у фоні. Не відкривайте при цьому параметри розробника. Докладніше: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">На цій сторінці відомостей про застосунок торкніться «Батарея» й виберіть «Дозволити фонову активність» (або «Без обмежень»). Дозвольте CallVault також в «Автозапуску» та «Високому споживанні у фоні». Докладніше: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">На цій сторінці відомостей про застосунок торкніться «Використання батареї» й виберіть «Дозволити фонову активність», потім також увімкніть «Дозволити автозапуск». Докладніше: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">На цій сторінці відомостей про застосунок відкрийте налаштування батареї та виберіть «Без обмежень» або «Дозволити фонову активність». Якщо на телефоні є «Автозапуск» або «Сплячі застосунки», дозвольте CallVault і там. Докладніше: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">На сторінці відомостей про застосунок торкніться «Батарея» й виберіть «Дозволити фонову активність» (або «Без обмежень»). Дозвольте CallVault також в «Автозапуску» та «Високому споживанні у фоні». Докладніше: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">На сторінці відомостей про застосунок торкніться «Використання батареї» й виберіть «Дозволити фонову активність», потім також увімкніть «Дозволити автозапуск». Докладніше: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">На сторінці відомостей про застосунок відкрийте налаштування батареї та виберіть «Без обмежень» або «Дозволити фонову активність». Якщо на телефоні є «Автозапуск» або «Сплячі застосунки», дозвольте CallVault і там. Докладніше: dontkillmyapp.com</string>
 </resources>

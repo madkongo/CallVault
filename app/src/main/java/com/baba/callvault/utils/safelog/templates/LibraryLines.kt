@@ -328,6 +328,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     SCHEMA_RESTART_WAITS("schema guard: restart for the staged restore waits ({})"),
     SCHEMA_RESTART_ARRIVED("schema guard: restart arrived by HANDOFF; staged restore left {}"),
     SCHEMA_RESTART_ARRIVED_ALARM("schema guard: restart arrived by ALARM, the hand-over did not complete ({}); staged restore left {}"),
+    SCHEMA_RESTART_ROUTE_STALE("schema guard: restart route ignored, its stamp had expired (alarm route {})"),
     SCHEMA_RESTART_CANNOT_END("schema guard: restart for the staged restore not done, this process cannot be ended by the hand-over"),
     SCHEMA_RESTART_NOT_SCHEDULED("schema guard: restart for the staged restore not done, relaunch not set ({})"),
     SCHEMA_SETTLED("schema guard: {} unknown at the pre-read; opened, {}"),

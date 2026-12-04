@@ -12,10 +12,13 @@ import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
+import com.baba.callvault.summary.SummaryStoreFailures
 import com.baba.callvault.transcription.RunStore
 import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Deletes everything attached to a recording when the recording goes away — its transcript, the note
@@ -67,6 +70,10 @@ object TranscriptCascade {
         TranscriptionControl.cancelFor(context, displayNames, TranscriptionControl.Scope.RECORDING)
 
         displayNames.forEach { TranscribeAgainBackup.clear(context, it) }
+        // A count of failed summary stores belongs to the name's summary: a later recording that reuses the name starts at zero
+        // (not at a count that would end its generation early). Before the database check: the count lives in its own prefs.
+        runCatchingSuspend { withContext(Dispatchers.IO) { SummaryStoreFailures.clear(context, displayNames) } }
+            .onFailure { AppLogger.w(TAG, "Could not clear the summary store-failure counts: ${it.javaClass.simpleName}") }
         if (!TranscriptDatabase.exists(context)) return
 
         runCatching {

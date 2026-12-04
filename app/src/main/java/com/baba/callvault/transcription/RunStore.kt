@@ -159,11 +159,17 @@ object RunStore {
     /** Moves the run's rows into the forgotten record's key; false (kept, pending) when the move did not happen. */
     private suspend fun park(context: Context, name: String, runId: Long, updatedAt: Long, key: String): Boolean {
         val db = TranscriptDatabase.get(context)
-        if (db.transcriptDao().findTranscript(name)?.updatedAt != updatedAt) {
+        // The "still this run's row" check and the move are ONE transaction (a row replaced in between is never carried away).
+        val moved = runCatchingSuspend {
+            db.withTransaction {
+                if (db.transcriptDao().findTranscript(name)?.updatedAt != updatedAt) null
+                else com.baba.callvault.data.transcripts.TranscriptRekey.rename(context, name, key)
+            }
+        }.getOrDefault(false)
+        if (moved == null) {
             clearMark(context, name, runId)
             return true
         }
-        val moved = runCatchingSuspend { com.baba.callvault.data.transcripts.TranscriptRekey.rename(context, name, key) }.getOrDefault(false)
         val safe = Arg.recording(name)
         if (!moved) {
             CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_PENDING_NOT_SET_ASIDE, safe))
@@ -233,10 +239,15 @@ object RunStore {
                         .onFailure { AppLogger.w(TAG, "after-confirm step failed: ${it.javaClass.simpleName}") }
                     settled++
                 }
-                stamp !is DeleteStamps.Unread && forgottenKey(name, mark.updatedAt) != null -> {
-                    if (park(context, name, mark.runId, mark.updatedAt, forgottenKey(name, mark.updatedAt)!!)) settled++
+                else -> {
+                    // Read once: a second read could differ (a record forgotten in between) and unwrap a null.
+                    val key = if (stamp !is DeleteStamps.Unread) forgottenKey(name, mark.updatedAt) else null
+                    if (key != null) {
+                        if (park(context, name, mark.runId, mark.updatedAt, key)) settled++
+                    } else {
+                        CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_SETTLE_STILL_PENDING, safe))
+                    }
                 }
-                else -> CallEndLog.record(context, SafeLine.of(LibraryLines.VERIFY_SETTLE_STILL_PENDING, safe))
             }
         }
         return settled

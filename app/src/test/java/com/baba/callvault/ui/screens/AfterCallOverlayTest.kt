@@ -16,6 +16,7 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -64,6 +65,32 @@ class AfterCallOverlayTest {
         AfterCallOverlay.show(context)
         waitUntil { !AfterCallOverlay.isShowing }
         assertFalse(AfterCallOverlay.isShowing)
+    }
+
+    /** A context whose window service cannot be had: the pop-up's window cannot be built (G11-D G2). */
+    private class NoWindowContext(base: Context) : android.content.ContextWrapper(base) {
+        override fun getApplicationContext(): Context = this
+        override fun getSystemService(name: String): Any? =
+            if (name == Context.WINDOW_SERVICE) throw IllegalStateException("no window service") else super.getSystemService(name)
+    }
+
+    @Test
+    fun `a window that cannot be built closes and asks by notification exactly once`() {
+        val asked = mutableListOf<Context>()
+        val original = AfterCallOverlay.askByNotification
+        AfterCallOverlay.askByNotification = { asked += it }
+        try {
+            AfterCallOverlay.show(NoWindowContext(context))
+            idle()
+            // A late Back or outside tap finds no window and asks nothing more.
+            AfterCallOverlay.closeUnanswered(context)
+            idle()
+        } finally {
+            AfterCallOverlay.askByNotification = original
+        }
+
+        assertFalse("no window is left up", AfterCallOverlay.isShowing)
+        assertEquals("one ask, no more", 1, asked.size)
     }
 
     @Test

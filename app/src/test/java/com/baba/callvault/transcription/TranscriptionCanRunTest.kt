@@ -41,9 +41,16 @@ class TranscriptionCanRunTest {
 
     @Test
     fun `retrying is blocked`() {
-        assertEquals(Arrival.RETRYING, arrival(w(WorkInfo.State.ENQUEUED, attempts = 1)))
+        assertEquals(Arrival.RETRYING, arrival(w(WorkInfo.State.ENQUEUED, attempts = 2)))
         assertEquals("a recorded failure on a fresh request", Arrival.RETRYING, arrival(w(WorkInfo.State.ENQUEUED), failure = ModelDownloadFailures.Kind.NETWORK))
         assertEquals(Arrival.RETRYING, arrival(w(WorkInfo.State.BLOCKED, attempts = 2, net = NetworkType.NOT_ROAMING)))
+    }
+
+    @Test
+    fun `one stopped attempt with no recorded cause is still arriving, two are a retry`() {
+        assertEquals(Arrival.ARRIVING, arrival(w(WorkInfo.State.ENQUEUED, attempts = 1)))
+        assertEquals("a cause was recorded", Arrival.RETRYING, arrival(w(WorkInfo.State.ENQUEUED, attempts = 1), failure = ModelDownloadFailures.Kind.NETWORK))
+        assertEquals(Arrival.RETRYING, arrival(w(WorkInfo.State.ENQUEUED, attempts = 2)))
     }
 
     @Test

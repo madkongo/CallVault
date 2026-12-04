@@ -11,7 +11,9 @@ package com.baba.callvault.transcription.cloud
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.server.DebugFaults
+import com.baba.callvault.transcription.Interrupt
 import com.baba.callvault.transcription.PassCheckpoint
+import com.baba.callvault.transcription.YieldReason
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.cloud.CloudUploadKit.FakeAudio
 import com.baba.callvault.transcription.cloud.CloudUploadKit.FakeService
@@ -193,5 +195,15 @@ class CloudResumeTest {
         val audio = recording(20)
         run(audio, FakeService { _, _ -> CloudUploadKit.ok() }, store("b.ogg"))
         assertEquals(listOf("remux 1", "remux 2", "remux 3", "remux 4"), audio.calls)
+    }
+
+    @Test
+    fun `the keep rule is kept for clear, yield and system stop, and dropped for stop and delete`() {
+        assertEquals(true, CloudTranscriber.mayKeep(null))
+        assertEquals(true, CloudTranscriber.mayKeep(Interrupt.Yield(YieldReason.CALL)))
+        assertEquals(true, CloudTranscriber.mayKeep(Interrupt.SystemStop("test")))
+        assertEquals(false, CloudTranscriber.mayKeep(Interrupt.UserStop))
+        assertEquals(false, CloudTranscriber.mayKeep(Interrupt.Delete(Interrupt.Delete.Scope.RECORDING)))
+        assertEquals(false, CloudTranscriber.mayKeep(Interrupt.Delete(Interrupt.Delete.Scope.TEXT)))
     }
 }

@@ -7,18 +7,18 @@
     <string name="maker_steps_open_app_info">باز کردن اطلاعات برنامه</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">باز کردن %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">اکنون در همین صفحه اطلاعات برنامه، روی \"باتری\" بزنید، سپس \"اجازه فعالیت در پس‌زمینه\" (بدون محدودیت) را انتخاب کنید — این برای زنده ماندن ضبط در پس‌زمینه روی OnePlus/OxygenOS لازم است.</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">در همین صفحه اطلاعات برنامه، «صرفه‌جویی باتری» را باز کنید و «بدون محدودیت» را انتخاب کنید. همچنین «راه‌اندازی خودکار» را برای CallVault روشن کنید (برنامه امنیت › مجوزها › راه‌اندازی خودکار) تا بتواند در پس‌زمینه شروع شود. بیشتر: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">در همین صفحه اطلاعات برنامه، روی «باتری» بزنید و «بدون محدودیت» را انتخاب کنید. همچنین CallVault را از «برنامه‌های خواب» و «برنامه‌های خواب عمیق» حذف کنید (تنظیمات › باتری › محدودیت‌های استفاده در پس‌زمینه). بیشتر: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">در صفحه اطلاعات برنامه، روی «باتری» بزنید، سپس «مجاز کردن فعالیت در پس‌زمینه» (بدون محدودیت) را انتخاب کنید — برای ادامهٔ ضبط در پس‌زمینه در OnePlus/OxygenOS لازم است.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">در صفحه اطلاعات برنامه، «صرفه‌جویی باتری» را باز کنید و «بدون محدودیت» را انتخاب کنید. همچنین «راه‌اندازی خودکار» را برای CallVault روشن کنید (برنامه امنیت › مجوزها › راه‌اندازی خودکار) تا بتواند در پس‌زمینه شروع شود. بیشتر: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">در صفحه اطلاعات برنامه، روی «باتری» بزنید و «بدون محدودیت» را انتخاب کنید. همچنین CallVault را از «برنامه‌های خواب» و «برنامه‌های خواب عمیق» حذف کنید (تنظیمات › باتری › محدودیت‌های استفاده در پس‌زمینه). بیشتر: dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">به تنظیمات › برنامه‌ها › راه‌اندازی برنامه بروید، CallVault را پیدا کنید، آن را روی «مدیریت دستی» بگذارید و راه‌اندازی خودکار، راه‌اندازی ثانویه و اجرا در پس‌زمینه را مجاز کنید. در این مدت گزینه‌های توسعه‌دهنده را باز نکنید. بیشتر: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">در همین صفحه اطلاعات برنامه، روی «باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» (یا «بدون محدودیت») را انتخاب کنید. CallVault را در «راه‌اندازی خودکار» و «مصرف انرژی بالا در پس‌زمینه» هم مجاز کنید. بیشتر: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">در همین صفحه اطلاعات برنامه، روی «مصرف باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید، سپس «مجاز کردن راه‌اندازی خودکار» را هم روشن کنید. بیشتر: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">در همین صفحه اطلاعات برنامه، تنظیم باتری را باز کنید و «بدون محدودیت» یا «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید. اگر گوشی شما «راه‌اندازی خودکار» یا «برنامه‌های خواب» دارد، CallVault را آنجا هم مجاز کنید. بیشتر: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">در صفحه اطلاعات برنامه، روی «باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» (یا «بدون محدودیت») را انتخاب کنید. CallVault را در «راه‌اندازی خودکار» و «مصرف انرژی بالا در پس‌زمینه» هم مجاز کنید. بیشتر: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">در صفحه اطلاعات برنامه، روی «مصرف باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید، سپس «مجاز کردن راه‌اندازی خودکار» را هم روشن کنید. بیشتر: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">در صفحه اطلاعات برنامه، تنظیم باتری را باز کنید و «بدون محدودیت» یا «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید. اگر گوشی شما «راه‌اندازی خودکار» یا «برنامه‌های خواب» دارد، CallVault را آنجا هم مجاز کنید. بیشتر: dontkillmyapp.com</string>
 </resources>

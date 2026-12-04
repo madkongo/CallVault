@@ -28,6 +28,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -110,6 +111,20 @@ class SidecarMarksTest {
         assertEquals(listOf(name), SidecarMarks.skippedNames(context))
         assertEquals(Mark.MAY_EXIST, SidecarMarks.markOf(context, md))
         assertEquals(SidecarApply.WROTE, apply())
+        assertFalse(files.textOf(folder, md)!!.contains("old deleted words"))
+    }
+
+    @Test
+    fun `r5 - a check run that settles the mark while the to-do is written does not leave this save waiting for the next start`() = runBlocking {
+        files.put(folder, md, "old deleted words")
+        val original = TranscriptSidecar.afterTodoRecorded
+        TranscriptSidecar.afterTodoRecorded = { assertTrue(runBlocking { SidecarMarks.settle(context) }) }
+        try {
+            assertNotEquals(SidecarApply.STOOD_DOWN, apply())
+        } finally {
+            TranscriptSidecar.afterTodoRecorded = original
+        }
+        assertEquals(Mark.MAY_EXIST, SidecarMarks.markOf(context, md))
         assertFalse(files.textOf(folder, md)!!.contains("old deleted words"))
     }
 

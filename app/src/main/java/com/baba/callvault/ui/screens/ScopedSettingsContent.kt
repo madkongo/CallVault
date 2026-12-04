@@ -240,7 +240,7 @@ private fun titleOf(scope: SettingsScope): Int = when (scope) {
     SettingsScope.ALL -> R.string.general_settings
 }
 
-private fun titleOf(group: SettingsGroup): Int = when (group) {
+internal fun titleOf(group: SettingsGroup): Int = when (group) {
     SettingsGroup.CALLS_TO_RECORD -> R.string.settings_group_calls_to_record
     SettingsGroup.CALLS_TO_SKIP -> R.string.settings_group_calls_to_skip
     SettingsGroup.SOUND_AND_NAMES -> R.string.settings_group_sound_and_names

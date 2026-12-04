@@ -51,6 +51,10 @@ object TranscriptRekey {
                 if (moved) {
                     // What else is keyed by the name: the transcribe-again backup, and the sidecar write for the new name.
                     TranscribeAgainBackup.rename(context, from, to)
+                    // The old name's count of failed summary stores goes with it; the new name starts clean.
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.baba.callvault.summary.SummaryStoreFailures.clear(context, listOf(from, to))
+                    }
                     UserDataStore.requestWrite(context)
                 }
                 if (!moved) {
