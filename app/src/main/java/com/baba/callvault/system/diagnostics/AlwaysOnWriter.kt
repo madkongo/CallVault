@@ -62,6 +62,8 @@ object AlwaysOnWriter {
 
     /** A queued line: the text a caller built, or a [SafeLine] that is built here, on the writing thread (design §3.1). */
     internal class LineTask(val atMs: Long, val sink: Sink, private val text: String?, private val safe: SafeLine?, val seq: Long) {
+        /** Set when the sink handed this line back ([repost]) instead of writing it: it is queued again under the same [seq]. */
+        @Volatile internal var handedBack = false
         fun render(): String = safe?.render() ?: text.orEmpty()
     }
 
@@ -84,8 +86,11 @@ object AlwaysOnWriter {
 
     private val lanes = java.util.concurrent.CopyOnWriteArrayList<Lane>()
 
-    /** The lane of one file, registered for the process's life. */
-    fun lane(name: String, max: Int): Lane = Lane(name, max).also { lanes += it }
+    /**
+     * The lane of one file, registered for the process's life. The decisions file's lane ([JOURNAL_QUEUE_MAX]) goes first, so a
+     * bounded crash flush writes the call decisions before the shared file's lines (#148).
+     */
+    fun lane(name: String, max: Int): Lane = Lane(name, max).also { if (max == JOURNAL_QUEUE_MAX) lanes.add(0, it) else lanes += it }
 
     /** The lane of a line posted with no file named (tests, and any caller that has no file of its own). */
     private val defaultLane = lane("default", LINE_QUEUE_MAX)
@@ -154,8 +159,23 @@ object AlwaysOnWriter {
      * file's lock. Called from [AlwaysOnFile] only (WriteEntryPointsTest).
      */
     internal fun repost(atMs: Long, sink: Sink, rendered: String, lane: Lane) {
-        enqueue(atMs, sink, rendered, null, lane)
+        // Same seq as the line being written (#147), so a drop marker that follows that line still finds it; no cap check, the
+        // line already held a place in the lane before this write took it off.
+        val current = writing.get()
+        if (current == null) {
+            enqueue(atMs, sink, rendered, null, lane)
+            return
+        }
+        current.handedBack = true
+        synchronized(lane) {
+            lane.queue.add(LineTask(atMs, sink, rendered, null, current.seq))
+            lane.depth++
+        }
+        schedule()
     }
+
+    /** The line this thread is writing now, so [repost] can keep its seq. */
+    private val writing = ThreadLocal<LineTask?>()
 
     private fun enqueue(atMs: Long, sink: Sink, text: String?, safe: SafeLine?, lane: Lane) {
         synchronized(lane) {
@@ -340,10 +360,16 @@ object AlwaysOnWriter {
             restartPending = false
             runTask { task.sink.write(task.atMs, restartedLine().render()) }
         }
-        runTask { task.sink.write(task.atMs, task.render()) }
-        // This lane's drop run, marked in its own file after the last line queued before it, at the first drop's time.
+        writing.set(task)
+        try {
+            runTask { task.sink.write(task.atMs, task.render()) }
+        } finally {
+            writing.remove()
+        }
+        // This lane's drop run, marked in its own file after the last line queued before it, at the first drop's time. A line
+        // handed back is not written yet: the marker waits for its next turn (#147).
         val mark = synchronized(lane) {
-            if (lane.dropped > 0 && task.seq == lane.markAfterSeq) {
+            if (!task.handedBack && lane.dropped > 0 && task.seq == lane.markAfterSeq) {
                 (lane.dropped to lane.firstDropAtMs).also {
                     lane.dropped = 0
                     lane.markAfterSeq = -1L

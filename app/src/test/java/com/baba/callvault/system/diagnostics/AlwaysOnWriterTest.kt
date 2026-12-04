@@ -76,6 +76,39 @@ class AlwaysOnWriterTest {
     }
 
     @Test
+    fun `a line handed back keeps its place, so the drop marker still follows it (147)`() {
+        AlwaysOnWriter.holdForTest = true
+        val lane = AlwaysOnWriter.lane("handback.txt", 2)
+        val out = Collections.synchronizedList(mutableListOf<String>())
+        var handedBack = false
+        val sinkTwo = AlwaysOnWriter.Sink { at, l ->
+            if (!handedBack) {
+                handedBack = true
+                AlwaysOnWriter.repost(at, { a2, l2 -> out += l2 }, l, lane)
+            } else {
+                out += l
+            }
+        }
+        AlwaysOnWriter.post(1L, { _, l -> out += l }, marker(1), lane)
+        AlwaysOnWriter.post(2L, sinkTwo, marker(2), lane)
+        AlwaysOnWriter.post(3L, { _, l -> out += l }, marker(3), lane) // dropped: the lane holds 2
+        AlwaysOnWriter.flush()
+        assertEquals(listOf("1", "2", "(always-on writer: 1 lines dropped, queue full)"), out.toList())
+    }
+
+    @Test
+    fun `a bounded flush writes the decisions lane before the shared lane (148)`() {
+        AlwaysOnWriter.holdForTest = true
+        val order = Collections.synchronizedList(mutableListOf<String>())
+        val shared = AlwaysOnWriter.lane("shared148.txt", AlwaysOnWriter.LINE_QUEUE_MAX)
+        val decisions = AlwaysOnWriter.lane("decisions148.txt", AlwaysOnWriter.JOURNAL_QUEUE_MAX)
+        AlwaysOnWriter.post(1L, { _, l -> order += "shared$l" }, marker(1), shared)
+        AlwaysOnWriter.post(2L, { _, l -> order += "decision$l" }, marker(2), decisions)
+        AlwaysOnWriter.flush()
+        assertEquals(listOf("decision2", "shared1"), order.toList())
+    }
+
+    @Test
     fun `an off-main line is written at once, on the caller's thread`() {
         AlwaysOnWriter.isMainThread = { false }
         AlwaysOnWriter.submit(7L, sink, marker(55))
