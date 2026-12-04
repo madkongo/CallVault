@@ -440,7 +440,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 dateFilter != null || tagFilter != null || favouritesOnly || appFilter != null
     }
 
-    private val _uiState = MutableStateFlow(HomeUiState())
+    // Shizuku mode starts on the neutral STARTING, never on READY: nothing has been checked yet (BabApps #505 r3).
+    private val _uiState = MutableStateFlow(HomeUiState(status = if (AppPreferences(appContext).getPrivilegedMode().needsShizuku) HomeStatus.STARTING else HomeStatus.READY))
 
     /** Observable Home UI state (status + recordings). */
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -577,6 +578,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var recordingTurnedOnAt: Long = 0L
     /** Numbers each status recompute as it starts; only the newest publishes (an older, slower result is dropped). */
     private val statusTicket = java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var statusEvidence = false
 
     init {
         viewModelScope.launch(Dispatchers.IO) { PairingProof.cancelPairingNotice(appContext) } // a pairing result has no use once Home is open (N2-130)
@@ -1023,9 +1025,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             watchCatalog()
         }
         val updatedTo = preferences.getUpdateSuccessBannerVersion()
-        // In Shizuku mode the status needs Shizuku's binder, which is never asked on main: the previous status stays on screen until the
-        // exact one lands from a worker (no "not answering" painted from a cold guess).
-        val status = if (preferences.getPrivilegedMode().needsShizuku) _uiState.value.status else computeStatus()
+        // Shizuku mode needs Shizuku's binder, never asked on main: the last EXACT status stays (STARTING until there is one) and the list pass
+        // below waits for an exact recompute; no READY is painted or swept on a guess (BabApps #505 r3).
+        val status = if (preferences.getPrivilegedMode().needsShizuku) _uiState.value.status.takeIf { statusEvidence } ?: HomeStatus.STARTING else computeStatus()
         refreshMicToggle()
         val riskCard = com.baba.callvault.system.health.HomeRisk.refresh(appContext)
         _uiState.update {
@@ -1119,7 +1121,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // status above came from the stored answer; a stale one is measured on the check's own thread and the
             // status is re-read when it is done.
             lookAtFolderIfStale()
-            val current = status
+            // In Shizuku mode the sweep's isReady comes only from an exact recompute (a guessed READY would not move the window forward).
+            val current = if (preferences.getPrivilegedMode().needsShizuku) recomputeStatus() else status
             val (waiting, waitingBytes) = withContext(Dispatchers.IO) {
                 WaitingRecordings.count(appContext) to WaitingRecordings.totalBytes(appContext)
             }
@@ -1400,10 +1403,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun statusOffMain(): HomeStatus = withContext(Dispatchers.IO) { computeStatus() }
 
     /** Recomputes the status off main and publishes it, unless a newer recompute began meanwhile (BabApps #505: concurrent IO results must not land out of order). */
-    private suspend fun recomputeStatus() {
+    private suspend fun recomputeStatus(): HomeStatus {
         val ticket = statusTicket.incrementAndGet()
         val status = statusOffMain()
+        statusEvidence = true
         if (ticket == statusTicket.get()) _uiState.update { it.copy(status = status) }
+        return status
     }
 
     private fun computeStatus(): HomeStatus {
