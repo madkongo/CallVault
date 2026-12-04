@@ -20,6 +20,8 @@ enum class ShizukuLines(override val text: String) : LogTemplate {
     SZR_ADBD_RESTARTED_ROOT("adbd was restarted deliberately; the Shizuku server runs as root, which an adbd restart does not stop (the check after it says what happened)"),
     SZR_ADBD_RESTARTED_SHELL("adbd was restarted deliberately, which stops a Shizuku server running as shell"),
     SZR_ADBD_RESTARTED_UID_UNKNOWN("adbd was restarted deliberately; the uid of the Shizuku server is unknown, so whether it stopped is not known (the check after it says what happened)"),
+    SB_OWED_RESTORED("an earlier app process left a Shizuku recorder removal owed; the next stop or bind settles it and says how"),
+    SB_OWED_NOT_SAVED("the owed Shizuku recorder removal could not be saved; a new app process will not know it"),
     ;
     override val area get() = "SHIZUKU"
 }

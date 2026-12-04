@@ -23,6 +23,7 @@ import rikka.shizuku.ShizukuProvider
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.ShizukuLines
 import com.baba.callvault.utils.safelog.templates.SwitchLines
 
 /**
@@ -337,7 +338,7 @@ object ShizukuBackend {
         // replaces the service. Said, never silent (BabApps #505: the debt used to vanish here without a line). The abandoned old
         // connections stay in the list; the next answered stop drops them from Shizuku's set.
         if (owed) {
-            owed = false
+            setOwed(false)
             SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID_BY_BIND))
         }
         // On the main thread like every other change to Shizuku's connection list (see [onShizukuThread]). Its result
@@ -453,7 +454,39 @@ object ShizukuBackend {
 
     internal fun removalOwed(): Boolean = owed
 
-    internal fun resetOwedRemovalForTest() { owed = false; abandoned.clear() }
+    /**
+     * Sets the debt in memory and saves it, so the next app process knows it (BabApps #519 item 2). Every change goes through here.
+     * A failed save is said: the debt then lives in this process only, and the next start will not find it.
+     */
+    private fun setOwed(value: Boolean) {
+        if (owed == value) return
+        owed = value
+        val context = appContext ?: return
+        if (!ShizukuOwedStore.save(context, value, commit = !onMainThread())) {
+            SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_NOT_SAVED))
+        }
+    }
+
+    /**
+     * At app start, before anything stops or binds: takes back a debt an earlier app process saved (an install over replaces the
+     * process), and says so. The next stop then pays it, drops it because no server is left, or a fresh bind replaces it, and each
+     * of those says so already.
+     */
+    fun restoreOwedRemoval(context: Context) {
+        attach(context)
+        if (owed || !ShizukuOwedStore.isSaved(context)) return
+        owed = true
+        SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(ShizukuLines.SB_OWED_RESTORED))
+    }
+
+    internal fun resetOwedRemovalForTest() {
+        owed = false
+        appContext?.let { ShizukuOwedStore.save(it, false, commit = true) }
+        abandoned.clear()
+    }
+
+    /** What a new app process starts with: the debt is gone from memory, the saved file stays. */
+    internal fun forgetMemoryOfOwedRemovalForTest() { owed = false; abandoned.clear() }
 
     /** Test seam: where a main-thread caller's stop/permission work runs. Production: the shared IO executor. */
     @Volatile internal var offMain: (Runnable) -> Unit = { r -> kotlinx.coroutines.Dispatchers.IO.asExecutor().execute(r) }
@@ -509,18 +542,18 @@ object ShizukuBackend {
                 Ping.ANSWERED -> {
                     val paying = owed
                     val old = abandoned.toList()
-                    owed = false
+                    setOwed(false)
                     abandoned.clear()
                     if (paying) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_PAID))
                     unbindOnMain(conn ?: NO_OP_CONNECTION, remove = remove || paying, alsoRemoveOld = old)
                 }
                 Ping.DEAD -> {
                     if (owed) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_OWED_DROPPED_DEAD))
-                    owed = false
+                    setOwed(false)
                     abandoned.clear()
                 }
                 Ping.UNKNOWN -> if (remove) {
-                    owed = true
+                    setOwed(true)
                     if (conn != null && abandoned.none { it === conn }) abandoned.add(conn)
                     SetupLog.w(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_STOP_SERVER_SILENT))
                 }
