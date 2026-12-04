@@ -102,7 +102,11 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             // A session WE abandoned on purpose (older confirm, replace recovery, open failure, a call): its abort is ours, so it
             // touches nothing of the current attempt (tag, spinner, watch) and says nothing. The watch's own abandon already
             // cleared its state when it ran.
-            if (AbandonedSessions.consume(context, sessionId) || UpdateConfirmWatch.wasAbandonedForCall(sessionId)) return
+            if (AbandonedSessions.consume(context, sessionId) || UpdateConfirmWatch.wasAbandonedForCall(sessionId)) {
+                // Said in the log only (G17-A1): a real failure that was taken for our own abandon must still leave a line to find it by.
+                CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_SESSION_OWN_ABANDON, Arg.status(status)))
+                return
+            }
             UpdateConfirmWatch.disarm()
             CallEndLog.record(context, SafeLine.of(SystemLines.UPDATE_SESSION_STATUS, Arg.status(status)))
             AppPreferences(context).setPendingUpdateTag(null)

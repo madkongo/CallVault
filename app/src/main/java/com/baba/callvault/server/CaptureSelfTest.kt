@@ -46,8 +46,7 @@ object CaptureSelfTest {
         val out = StringBuilder()
         out.append("pid=${Process.myPid()} uid=${Process.myUid()} ")
         out.append("attr=${AudioAttribution.describe()} ")
-        val armedHere = !VoipAudioPolicy.isArmed
-        val armed = VoipAudioPolicy.arm()
+        val (armedHere, armed) = CaptureSelfTestGate.armingStep { val here = !VoipAudioPolicy.isArmed; here to VoipAudioPolicy.arm() }
         out.append("arm=$armed ")
         if (!armed) return out.toString()
 

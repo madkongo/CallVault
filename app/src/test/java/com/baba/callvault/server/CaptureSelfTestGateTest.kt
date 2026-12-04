@@ -88,4 +88,21 @@ class CaptureSelfTestGateTest {
         CaptureSelfTestGate.noteRealArm()
         assertFalse(CaptureSelfTestGate.mayDisarm(armedHere = true, captureRunning = false))
     }
+
+    @Test
+    fun `a real arm cannot fall between the self-test's check and its arm, the two steps never interleave`() {
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val testStep = Thread { CaptureSelfTestGate.armingStep { inside.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS); order += "test-done" } }
+        testStep.start()
+        assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val realStep = Thread { CaptureSelfTestGate.armingStep { order += "real" } }
+        realStep.start()
+        Thread.sleep(150) // the real arm is held back while the test is between its check and its arm
+        assertEquals(emptyList<String>(), order.toList())
+        release.countDown()
+        testStep.join(5_000); realStep.join(5_000)
+        assertEquals(listOf("test-done", "real"), order.toList())
+    }
 }
