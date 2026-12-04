@@ -23,7 +23,7 @@ class BootUnlockExpectationTest {
 
     @Test fun `the unlock count and the Home sweep both read the settings through ExpectState`() {
         assertTrue(main("services/boot/BootUnlockGap.kt").contains("ExpectState.fromPreferences("))
-        assertTrue(main("ui/viewmodels/HomeViewModel.kt").contains("ExpectState.fromPreferences("))
+        assertTrue(main("ui/viewmodels/HomeSetupSweep.kt").contains("ExpectState.fromPreferences("))
     }
 
     @Test fun `the unlock count does not read the recording switches itself`() {
