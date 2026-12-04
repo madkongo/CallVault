@@ -5,6 +5,104 @@ All notable changes to CallVault are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.5.2] — TBD
+
+<!-- The release step sets the date. Everything in 2.5.2 is 🧪 VERIFYING: almost every review batch since 2026-11-26 was
+tested on emulators only; the OP9 pass and the real calls are batched for the end (OWNER-ASKS A3, A5). -->
+
+### Highlights
+
+The ten changes on the What's New card (owner-approved selection, 2026-12-03). The detailed entries follow below.
+
+- **A fresh look.** New recording cards with the contact's photo and an in/out arrow, search on top, filters on one row,
+  swipe between tabs, Transcribe and Summarise as icons in the player, a live card on the Hub while a call is recording,
+  a choice of start page (Settings ▸ App ▸ "Open the app on"), system colours on by default (Settings ▸ App ▸ "Use system
+  colours"), and a tidier Settings. The "Show requirements" switch is now an ⓘ on the Summaries card.
+  <!-- 🧪 VERIFYING (BabApps 128-131, 133, 135, 137, 113): look through Hub, Recordings and a recording on a phone. -->
+- **One search finds a call by name, number, tags, summary or what was said.** Best matches first, and a number is found
+  in either form (with or without the country code) and in Arabic-Indic, Persian or Bengali digits.
+  <!-- 🧪 VERIFYING (BabApps 134, C149, N2-107, N2-138, #313): unit-tested; search a few calls on a phone. -->
+- **Turkish and Traditional Chinese, plus Cantonese and Hindi transcription.** CallVault's screens are in Turkish and
+  Traditional Chinese (thanks to junyou1998); calls can be transcribed in Turkish, Cantonese and Hindi; Chinese
+  transcripts come out in Traditional characters on Hong Kong and Taiwan phones.
+  <!-- 🧪 VERIFYING (BabApps 117, 120, 125, 127, 139, PR #91): Hindi is checked with a text-to-speech sample only, and
+  Cantonese has had no native-speaker check. They can be chosen; their quality is not claimed. -->
+- **A call cut off when CallVault was closed: CallVault tries to repair it.** If the file will not open, CallVault repairs
+  it by itself or when you tap "Repair it", keeps the original until you delete it, and says on the Hub what it saved
+  ("Cut-off calls to check"). Rescued calls get their Drive copy and transcription.
+  <!-- 🧪 VERIFYING (G02-E, G02-E2, BabApps #432, C46, #193, N2-028): emulator and unit tests; a repair that can only use
+  the audio says "please check it". -->
+- **You are told when a call is not recorded, and why.** One "Calls are not being recorded" alert per outage; each failed
+  call is named on the Hub by its time with the likely reason (microphone access off, audio sent to Bluetooth, another
+  app using the microphone, one side silent); a "Ready, but at risk" card lists what may stop the next call; calls missed
+  before the first unlock after a restart are counted and told (Android still does not let CallVault record them);
+  force-stops, a lost Phone permission and a switched-off alert channel are told too.
+  <!-- 🧪 VERIFYING (R1, C36, #360, N28, N44, #388, #416, N38, #409, N16b, R5, R29, #374, G07-C, N2-019, G07-D, G08-A1,
+  N2-020, G12-C): emulator gates; needs the OP9 pass. -->
+- **Your stars, notes, tags and transcripts are kept, and nothing is deleted without asking.** Merging, un-merging and
+  renaming a call (even in a file manager) keep its star, notes, tags and transcript; CallVault asks before unstarring
+  ("Unstar this recording?") and before a shorter clean-up period deletes anything ("Delete recordings sooner?"); an
+  older CallVault installed over a newer one leaves your library alone ("This CallVault is older than your data")
+  instead of wiping it.
+  <!-- 🧪 VERIFYING (G01, rf/datafix, G09-B, N2-023, N2-024, G17-C, N2-047, BabApps #447, G11-A, G11-A2). The 2.5.2
+  database versions have no downgrade path (pinned by a guard test); never hand a build older than 2.5.2 to a 2.5.2 user. -->
+- **Transcription and summaries are steadier.** Automatic transcription waits while you are on a call, while the phone
+  is hot or while Battery Saver is on and the phone is not charging; it can be limited to calls on one SIM; a call kept
+  only in Drive can be transcribed (a temporary copy is downloaded); a summary can suggest up to three tags; cloud passes
+  resume without repeating or dropping speech at the seams; the speech model is not deleted by one tap.
+  <!-- 🧪 VERIFYING (G10-C, R10, R37, R38, #369, #377, #378, G10-F2, C69, #216, PR #85, #109, BabApps 136, C168, C172,
+  N2-117). Not "low battery": the code waits for Battery Saver and heat. -->
+- **Wireless debugging: fewer surprises in the built-in mode.** CallVault can stop Android forgetting its pairing after
+  7 days ("Stay paired for good?"); CallVault tells you when Samsung Auto Blocker or Android 17 blocks Wireless
+  debugging, and what to tap; when Wireless debugging is switched off it asks whether that was you instead of guessing;
+  after a restart away from Wi-Fi it tries to bring the recorder back by itself when Wi-Fi joins.
+  <!-- 🧪 VERIFYING (keep-pairing, rf/autoblocker, #418, N2-068, N2-113, #407, #92, C115, rf/a17transport, #143, #115,
+  C99, #246, #408, N2-037, N2-038, G04-A..D). The Auto Blocker and Pixel 8 builds have not been confirmed by their
+  reporters: "tells you", never "fixed". -->
+- **App calls and Wi-Fi calls.** A list in Settings ▸ Recording lets you mark any app as a calling app (or switch one off);
+  LINE calls are recorded on phones where LINE never enters call mode; an app call shows one notification; CallVault no
+  longer takes the microphone back while you have muted yourself. On Android 14 and newer, when the other side of a
+  Wi-Fi call does not come through, CallVault now tries to record it from the call's sound on any phone, not only
+  Samsung; where that cannot act and 2.5.1's Samsung route applies, 2.5.1's route runs as before. It can be turned off
+  in Settings ▸ Recording ▸ "Record Wi-Fi calls with both sides"; turned off, such a call is saved with your side only
+  and says so.
+  <!-- 🧪 VERIFYING (G03-C, N2-067, #428, BabApps 108, BabApps 123, rf/mute, rf/quietretake, N30, #390, G03-B, N2-009, #192;
+  Wi-Fi calls: #393, G02-D3 rounds 1-6, switch ON by the owner's decision of 2026-12-04, -PwifiCallSwitch=false builds it
+  off). The Wi-Fi-call switch is unit- and emulator-tested only; whether the far party hears you on a named non-Samsung
+  phone (OWNER-ASKS A1/A7) is not yet checked on a real Wi-Fi call. -->
+- **Mobile data and roaming are respected.** Drive backup can wait for unmetered Wi-Fi ("Back up to Drive only on
+  unmetered Wi-Fi"); an update on mobile data says its size and asks first; Drive, updates, model downloads and cloud
+  transcription wait while you are roaming.
+  <!-- 🧪 VERIFYING (R20, #371, G17-A2, #370, R19, R25, G16-C, G16-D). Owed: the G17-A2 U6 run on cv-a14 (Wi-Fi off with
+  cellular, Wait / Use mobile data, roaming banner). -->
+
+### Also in 2.5.2 (CHANGELOG only, not on the card)
+
+- **Wireless debugging only during calls (Wi-Fi only).** A new choice for the built-in mode: Wireless debugging stays off
+  between calls, and CallVault turns it on when a call starts and off after. Calls are recorded only on Wi-Fi networks
+  you allowed, the first seconds of a phone call may be missed, and app calls (WhatsApp, Telegram and others) may not be
+  recorded in this mode. Its pairing refresh and the "Turn off USB debugging" button are described below.
+  <!-- 🧪 VERIFYING (#124, G04-E, G04-E2): emulator only; the app-call check D-H7 has not run. Owner 2026-12-03: it goes on
+  the What's New card only if D-H7 passes before release. -->
+- **Shizuku mode no longer freezes or crashes when Shizuku stops answering.** Leaving Shizuku mode while Shizuku hangs no
+  longer crashes CallVault; Settings and the Hub read Shizuku's state off the main thread and show "Checking Shizuku…" or
+  "Shizuku is not answering. You can still switch back to CallVault's own mode." instead of freezing; a silent Shizuku is never
+  counted as "stopped" or as the cause of a missed call.
+  <!-- 🧪 VERIFYING (BabApps #505, #506): reproduced and fixed on an emulator; not seen on the reporters' phones. -->
+- **A recording can continue when its resilient capture stops mid-call.** The recorder takes over a stalled handoff
+  capture instead of ending the call's recording.
+  <!-- 🧪 VERIFYING (#400, G02-D2): emulator only (3 takeovers taken, 0 refused); not yet tested on a phone. -->
+- **Phone storage.** An early "Phone storage is almost full" warning, "Phone storage is full" explained, and "Recordings use
+  about N on this phone" in Settings.
+  <!-- 🧪 VERIFYING (R2, #361, G16-D). -->
+- **Privacy and security.** A plain-http transcription server asks first ("Send calls without encryption?"); a recorder
+  that CallVault did not start is blocked and told; CallVault's data is kept out of cloud backup.
+  <!-- 🧪 VERIFYING (G13, G13-A, G13-C, R32, C87, N2-152). -->
+- **More languages for alerts.** Alerts that were still in English are translated in all 17 languages (machine
+  translations, marked for a native-speaker check).
+  <!-- 🧪 VERIFYING (N2-095, W0/#444). -->
+
+
 ### Added
 
 - **"Only during calls" keeps its pairing.** Android forgets CallVault's Wireless-debugging pairing about a week after its last

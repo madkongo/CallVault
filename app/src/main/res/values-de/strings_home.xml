@@ -134,9 +134,19 @@
     <string name="merge_note_will_keep">Die anderen Anrufe bleiben ebenfalls auf dem Telefon.</string>
     <string name="home_scroll_to_top">Nach oben</string>
     <string name="home_whatsnew_full_notes">Vollständige Versionshinweise</string>
-    <string name="whatsnew_252_title">Jetzt auch auf Türkisch</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Neues Aussehen, und klare Auskunft, wenn ein Anruf nicht aufgenommen wurde</string>
     <string-array name="whatsnew_252_items">
-        <item>Türkisch hinzugefügt: CallVault gibt es auf Türkisch, und Anrufe lassen sich auf Türkisch transkribieren</item>
+        <item>Neues Aussehen – Aufnahmekarten mit dem Foto des Kontakts und einem Pfeil für ein- oder ausgehend, Suche oben, Wischen zwischen den Tabs, eine Live-Karte während eines Anrufs, eine wählbare Startseite und standardmäßig Systemfarben (Einstellungen ▸ App)</item>
+        <item>Eine Suche – findet einen Anruf über Namen, Nummer, Tags, Zusammenfassung oder das Gesagte, beste Treffer zuerst</item>
+        <item>Mehr Sprachen – CallVault auf Türkisch und in traditionellem Chinesisch (danke an junyou1998) und Transkription auf Türkisch, Kantonesisch und Hindi</item>
+        <item>Abgebrochene Anrufe – wird CallVault mitten im Anruf geschlossen und lässt sich die Datei nicht öffnen, versucht CallVault sie zu reparieren und behält das Original, bis du es löschst</item>
+        <item>Du erfährst, wenn ein Anruf nicht aufgenommen wurde – ein klarer Hinweis, wenn der Rekorder nicht läuft, jeder fehlgeschlagene Anruf im Hub mit seinem wahrscheinlichen Grund und eine Karte „Bereit, aber gefährdet“</item>
+        <item>Deine Daten bleiben – Zusammenführen, Trennen und Umbenennen behalten Stern, Notizen, Tags und Transkript eines Anrufs; CallVault fragt, bevor ein Stern entfernt wird oder eine kürzere Aufräumfrist etwas löscht; eine ältere CallVault-Version über einer neueren lässt deine Bibliothek in Ruhe</item>
+        <item>Transkription und Zusammenfassungen – die automatische Transkription wartet während eines Anrufs, wenn das Handy heiß ist oder der Energiesparmodus an ist, und lässt sich auf eine SIM beschränken; Anrufe, die nur in Drive liegen, lassen sich transkribieren; Zusammenfassungen können bis zu drei Tags vorschlagen</item>
+        <item>Drahtloses Debugging – CallVault kann verhindern, dass Android die Kopplung nach 7 Tagen vergisst, sagt dir, wenn Samsung Auto Blocker oder Android 17 das drahtlose Debugging blockiert und was zu tippen ist, und versucht nach einem Neustart den Rekorder zurückzuholen, sobald WLAN verbunden ist</item>
+        <item>App- und WLAN-Anrufe – wähle, welche Apps als Anruf-Apps zählen; LINE-Anrufe werden auf Handys aufgenommen, auf denen LINE nie in den Anrufmodus wechselt; ab Android 14 versucht CallVault auf mehr Handys, nicht nur Samsung, die fehlende Gegenseite eines WLAN-Anrufs aufzunehmen (Einstellungen ▸ Aufnahme)</item>
+        <item>Mobile Daten und Roaming – die Drive-Sicherung kann auf ungemessenes WLAN warten, ein Update über mobile Daten nennt seine Größe und fragt zuerst, und Drive, Updates, Downloads und Cloud-Transkription warten, solange du im Roaming bist</item>
     </string-array>
     <string name="whatsnew_251_title">Längere Aufbewahrung, Stereo-Aufnahme und Samsung WLAN-Anrufe</string>
     <string-array name="whatsnew_251_items">

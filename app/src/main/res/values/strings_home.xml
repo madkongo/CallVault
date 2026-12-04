@@ -161,9 +161,18 @@
     <string name="merge_note_will_keep">The other calls are kept on the phone as well.</string>
     <string name="home_scroll_to_top">Top</string>
     <string name="home_whatsnew_full_notes">Full release notes</string>
-    <string name="whatsnew_252_title">Now in Turkish too</string>
+    <string name="whatsnew_252_title">A fresh look, and clear word when a call isn\'t recorded</string>
     <string-array name="whatsnew_252_items">
-        <item>Turkish added: CallVault is available in Turkish, and calls can be transcribed in Turkish</item>
+        <item>A fresh look — recording cards with the contact\'s photo and an in/out arrow, search on top, swipe between tabs, a live card during a call, a choice of start page, and system colours by default (Settings ▸ App)</item>
+        <item>One search — find a call by its name, number, tags, summary or what was said, best matches first</item>
+        <item>More languages — CallVault in Turkish and Traditional Chinese (thanks to junyou1998), and transcription in Turkish, Cantonese and Hindi</item>
+        <item>Cut-off calls — if CallVault is closed mid-call and the file won\'t open, CallVault tries to repair it and keeps the original until you delete it</item>
+        <item>Told when a call isn\'t recorded — one clear alert when the recorder is down, each failed call listed on the Hub with its likely reason, and a \"Ready, but at risk\" card</item>
+        <item>Your data stays — merging, un-merging and renaming keep a call\'s star, notes, tags and transcript; CallVault asks before unstarring or before a shorter clean-up deletes anything; an older CallVault installed over a newer one leaves your library alone</item>
+        <item>Transcription and summaries — automatic transcription waits during a call, when the phone is hot or on Battery Saver, and can be limited to one SIM; Drive-only calls can be transcribed; summaries can suggest up to three tags</item>
+        <item>Wireless debugging — CallVault can stop Android forgetting its pairing after 7 days, tells you when Samsung Auto Blocker or Android 17 blocks Wireless debugging and what to tap, and tries to bring the recorder back when Wi-Fi joins after a restart</item>
+        <item>App and Wi-Fi calls — choose which apps count as calling apps; LINE calls are recorded on phones where LINE never enters call mode; on Android 14+ CallVault tries to record the missing other side of a Wi-Fi call on more phones, not only Samsung (Settings ▸ Recording)</item>
+        <item>Mobile data and roaming — Drive backup can wait for unmetered Wi-Fi, an update on mobile data shows its size and asks first, and Drive, updates, downloads and cloud transcription wait while you are roaming</item>
     </string-array>
     <string name="whatsnew_251_title">Longer keep times, stereo recording and Samsung Wi-Fi Calling</string>
     <string-array name="whatsnew_251_items">

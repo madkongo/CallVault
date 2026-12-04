@@ -376,9 +376,19 @@
     <string name="row_stored_local">保存在這支手機上</string>
     <string name="row_stored_drive">保存在 Drive</string>
     <string name="row_stored_both">保存在這支手機和 Drive</string>
-    <string name="whatsnew_252_title">現在也支援土耳其語</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">全新外觀，未錄到通話時清楚告訴你</string>
     <string-array name="whatsnew_252_items">
-        <item>新增土耳其語：CallVault 提供土耳其語介面，通話也能以土耳其語轉錄</item>
+        <item>全新外觀——錄音卡片附聯絡人照片和來電/去電箭頭，搜尋在頂端，可在分頁間滑動，通話時有即時卡片，可選擇開啟頁面，並預設使用系統顏色（設定 ▸ App）</item>
+        <item>一次搜尋——依名稱、號碼、標籤、摘要或通話內容找到通話，最相符的排在前面</item>
+        <item>更多語言——CallVault 現有土耳其語和繁體中文（感謝 junyou1998），並可用土耳其語、粵語和印地語轉錄</item>
+        <item>中斷的通話——如果 CallVault 在通話中被關閉且檔案無法開啟，CallVault 會嘗試修復，並保留原檔直到你刪除</item>
+        <item>未錄到通話時你會知道——錄音器停止時只發一則清楚的提醒，每通失敗的通話都會在主頁列出可能原因，還有一張「已就緒，但有風險」卡片</item>
+        <item>你的資料會保留——合併、取消合併和重新命名都會保留通話的星號、筆記、標籤和轉錄；取消星號前或較短的清理期限要刪除任何內容前，CallVault 都會先詢問；在較新版本上安裝較舊的 CallVault 不會動你的資料庫</item>
+        <item>轉錄和摘要——通話中、手機過熱或開啟省電模式時，自動轉錄會等待，並可限定為一張 SIM 卡；只存在 Drive 的通話也能轉錄；摘要最多可建議三個標籤</item>
+        <item>無線偵錯——CallVault 可防止 Android 在 7 天後忘記配對，在 Samsung Auto Blocker 或 Android 17 封鎖無線偵錯時告訴你該點哪裡，並在重新啟動後連上 Wi-Fi 時嘗試讓錄音器恢復</item>
+        <item>App 和 Wi-Fi 通話——自行選擇哪些 App 算作通話應用程式；在 LINE 從不進入通話模式的手機上也能錄製 LINE 通話；在 Android 14 以上版本，CallVault 會在更多手機上（不只三星）嘗試錄下 Wi-Fi 通話中缺少的對方聲音（設定 ▸ 錄音）</item>
+        <item>行動數據和漫遊——Drive 備份可等待不計量的 Wi-Fi，用行動數據更新時會顯示大小並先詢問，漫遊時 Drive、更新、下載和雲端轉錄都會等待</item>
     </string-array>
     <string name="home_health_failed_no_sound">你上一通通話沒有錄到任何聲音。檔案已保留。</string>
     <string name="home_health_failed_daemon_at">你的通話（%1$s）期間錄音已停止。</string>

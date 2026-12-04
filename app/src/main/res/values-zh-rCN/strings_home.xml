@@ -134,9 +134,19 @@
     <string name="merge_note_will_keep">其余通话也会保留在手机上。</string>
     <string name="home_scroll_to_top">回到顶部</string>
     <string name="home_whatsnew_full_notes">完整发行说明</string>
-    <string name="whatsnew_252_title">新增土耳其语</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">全新外观，未录到通话时清楚告诉你</string>
     <string-array name="whatsnew_252_items">
-        <item>新增土耳其语：CallVault 支持土耳其语界面，通话也可以用土耳其语转录成文字</item>
+        <item>全新外观——录音卡片带联系人照片和呼入/呼出箭头，搜索在顶部，可在标签页间滑动，通话时有实时卡片，可选择启动页面，并默认使用系统颜色（设置 ▸ 应用）</item>
+        <item>一次搜索——按名称、号码、标签、摘要或通话内容查找通话，最匹配的排在前面</item>
+        <item>更多语言——CallVault 现有土耳其语和繁体中文（感谢 junyou1998），并可用土耳其语、粤语和印地语转写</item>
+        <item>中断的通话——如果 CallVault 在通话中被关闭且文件无法打开，CallVault 会尝试修复，并保留原文件直到你删除</item>
+        <item>未录到通话时你会知道——录音器停止时只发一条清楚的提醒，每通失败的通话都会在主页列出可能的原因，还有一张“已就绪，但有风险”卡片</item>
+        <item>你的数据会保留——合并、取消合并和重命名都会保留通话的星标、笔记、标签和转写；取消星标前或更短的清理期限要删除任何内容前，CallVault 都会先询问；在较新版本上安装较旧的 CallVault 不会动你的资料库</item>
+        <item>转写和摘要——通话中、手机过热或开启省电模式时，自动转写会等待，并可限定为一张 SIM 卡；只存在 Drive 中的通话也能转写；摘要最多可建议三个标签</item>
+        <item>无线调试——CallVault 可防止 Android 在 7 天后忘记配对，在 Samsung Auto Blocker 或 Android 17 阻止无线调试时告诉你该点哪里，并在重启后连上 Wi-Fi 时尝试让录音器恢复</item>
+        <item>应用和 Wi-Fi 通话——自行选择哪些应用算作通话应用；在 LINE 从不进入通话模式的手机上也能录制 LINE 通话；在 Android 14 及以上版本，CallVault 会在更多手机上（不只三星）尝试录下 Wi-Fi 通话中缺失的对方声音（设置 ▸ 录音）</item>
+        <item>移动数据和漫游——Drive 备份可等待不限流量的 Wi-Fi，用移动数据更新时会显示大小并先询问，漫游时 Drive、更新、下载和云端转写都会等待</item>
     </string-array>
     <string name="whatsnew_251_title">保留更久、立体声录音，以及三星 Wi-Fi 通话</string>
     <string-array name="whatsnew_251_items">

@@ -156,9 +156,19 @@
     <string name="merge_note_will_keep">Diğer aramalar telefonda da saklanır.</string>
     <string name="home_scroll_to_top">Başa dön</string>
     <string name="home_whatsnew_full_notes">Tüm sürüm notları</string>
-    <string name="whatsnew_252_title">Artık Türkçe de var</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Yeni bir görünüm ve bir arama kaydedilmediğinde açık bir uyarı</string>
     <string-array name="whatsnew_252_items">
-        <item>Türkçe eklendi: CallVault artık Türkçe kullanılabiliyor ve aramalar Türkçe olarak yazıya dökülebiliyor</item>
+        <item>Yeni bir görünüm — kişinin fotoğrafı ve gelen/giden okuyla kayıt kartları, üstte arama, sekmeler arasında kaydırma, arama sırasında canlı bir kart, seçilebilir başlangıç sayfası ve varsayılan olarak sistem renkleri (Ayarlar ▸ Uygulama)</item>
+        <item>Tek arama — bir aramayı adından, numarasından, etiketlerinden, özetinden ya da konuşulanlardan bulur, en iyi eşleşmeler önce</item>
+        <item>Daha fazla dil — CallVault Türkçe ve Geleneksel Çince (junyou1998\'e teşekkürler), ayrıca Türkçe, Kantonca ve Hintçe yazıya dökme</item>
+        <item>Yarıda kesilen aramalar — CallVault arama sırasında kapanır ve dosya açılmazsa CallVault onu onarmayı dener ve siz silene kadar orijinali saklar</item>
+        <item>Bir arama kaydedilmediğinde haberiniz olur — kaydedici çalışmadığında tek ve açık bir uyarı, başarısız her arama olası nedeniyle Merkez\'de ve bir \"Hazır, ama risk altında\" kartı</item>
+        <item>Verileriniz korunur — birleştirme, ayırma ve yeniden adlandırma bir aramanın yıldızını, notlarını, etiketlerini ve dökümünü korur; CallVault bir yıldızı kaldırmadan ya da daha kısa bir temizlik süresi bir şey silmeden önce sorar; yenisinin üzerine kurulan daha eski bir CallVault kitaplığınıza dokunmaz</item>
+        <item>Yazıya dökme ve özetler — otomatik yazıya dökme arama sırasında, telefon ısındığında ya da Pil Tasarrufu açıkken bekler ve tek bir SIM ile sınırlanabilir; yalnızca Drive\'da olan aramalar yazıya dökülebilir; özetler en fazla üç etiket önerebilir</item>
+        <item>Kablosuz hata ayıklama — CallVault, Android\'in eşleştirmeyi 7 gün sonra unutmasını önleyebilir, Samsung Auto Blocker ya da Android 17 kablosuz hata ayıklamayı engellediğinde size neye dokunacağınızla birlikte söyler ve yeniden başlatmadan sonra Wi-Fi bağlandığında kaydediciyi geri getirmeyi dener</item>
+        <item>Uygulama ve Wi-Fi aramaları — hangi uygulamaların arama uygulaması sayılacağını seçin; LINE aramaları, LINE\'ın hiç arama moduna geçmediği telefonlarda kaydedilir; Android 14 ve sonrasında CallVault, Wi-Fi aramasının eksik karşı tarafını yalnızca Samsung\'da değil daha fazla telefonda kaydetmeyi dener (Ayarlar ▸ Kayıt)</item>
+        <item>Mobil veri ve dolaşım — Drive yedeklemesi kotasız Wi-Fi\'yi bekleyebilir, mobil verideki bir güncelleme boyutunu gösterip önce sorar, Drive, güncellemeler, indirmeler ve bulutta yazıya dökme ise dolaşımdayken bekler</item>
     </string-array>
     <string name="whatsnew_251_title">Daha uzun saklama süreleri, stereo kayıt ve Samsung Wi-Fi Çağrısı</string>
     <string-array name="whatsnew_251_items">

@@ -134,9 +134,19 @@
     <string name="merge_note_will_keep">As outras chamadas também são mantidas no telefone.</string>
     <string name="home_scroll_to_top">Topo</string>
     <string name="home_whatsnew_full_notes">Notas de versão completas</string>
-    <string name="whatsnew_252_title">Agora também em turco</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Visual novo, e aviso claro quando uma chamada não é gravada</string>
     <string-array name="whatsnew_252_items">
-        <item>Turco adicionado: o CallVault está disponível em turco e as chamadas podem ser transcritas em turco</item>
+        <item>Visual novo: cartões de gravação com a foto do contato e uma seta de entrada/saída, busca no topo, deslizar entre abas, um cartão ao vivo durante a chamada, página inicial à escolha e cores do sistema por padrão (Configurações ▸ App)</item>
+        <item>Uma busca só: encontra uma chamada pelo nome, número, etiquetas, resumo ou pelo que foi dito, com os melhores resultados primeiro</item>
+        <item>Mais idiomas: CallVault em turco e em chinês tradicional (obrigado, junyou1998), e transcrição em turco, cantonês e hindi</item>
+        <item>Chamadas cortadas: se o CallVault for fechado no meio da chamada e o arquivo não abrir, o CallVault tenta repará-lo e mantém o original até você apagá-lo</item>
+        <item>Você fica sabendo quando uma chamada não é gravada: um alerta claro quando o gravador está parado, cada chamada com falha no Hub com a causa provável, e um cartão \"Pronto, mas em risco\"</item>
+        <item>Seus dados ficam: juntar, separar e renomear mantêm a estrela, as notas, as etiquetas e a transcrição da chamada; o CallVault pergunta antes de tirar uma estrela ou antes que uma limpeza mais curta apague algo; um CallVault mais antigo instalado sobre um mais novo não mexe na sua biblioteca</item>
+        <item>Transcrição e resumos: a transcrição automática espera durante uma chamada, com o celular quente ou na Economia de bateria, e pode ser limitada a um SIM; chamadas que estão só no Drive podem ser transcritas; os resumos podem sugerir até três etiquetas</item>
+        <item>Depuração por Wi-Fi: o CallVault pode impedir que o Android esqueça o pareamento após 7 dias, avisa quando o Samsung Auto Blocker ou o Android 17 bloqueia a depuração por Wi-Fi e onde tocar, e tenta trazer o gravador de volta quando o Wi-Fi conecta depois de reiniciar</item>
+        <item>Chamadas por app e por Wi-Fi: escolha quais apps contam como apps de chamada; chamadas do LINE são gravadas em celulares onde o LINE nunca entra em modo de chamada; a partir do Android 14, o CallVault tenta gravar o outro lado que falta numa chamada por Wi-Fi em mais celulares, não só Samsung (Configurações ▸ Gravação)</item>
+        <item>Dados móveis e roaming: o backup no Drive pode esperar por um Wi-Fi sem limite, uma atualização por dados móveis mostra o tamanho e pergunta antes, e Drive, atualizações, downloads e transcrição na nuvem esperam enquanto você está em roaming</item>
     </string-array>
     <string name="whatsnew_251_title">Guarda por mais tempo, gravação estéreo e chamadas Wi-Fi da Samsung</string>
     <string-array name="whatsnew_251_items">

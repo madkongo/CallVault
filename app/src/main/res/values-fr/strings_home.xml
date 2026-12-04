@@ -135,9 +135,19 @@
     <string name="merge_note_will_keep">Les autres appels sont également conservés sur le téléphone.</string>
     <string name="home_scroll_to_top">Haut</string>
     <string name="home_whatsnew_full_notes">Notes de version complètes</string>
-    <string name="whatsnew_252_title">Désormais aussi en turc</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Un nouveau look, et un message clair quand un appel n\'est pas enregistré</string>
     <string-array name="whatsnew_252_items">
-        <item>Turc ajouté : CallVault est disponible en turc et les appels peuvent être transcrits en turc</item>
+        <item>Un nouveau look : des cartes d\'enregistrement avec la photo du contact et une flèche entrant/sortant, la recherche en haut, le balayage entre onglets, une carte en direct pendant l\'appel, une page de démarrage au choix et les couleurs du système par défaut (Réglages ▸ Application)</item>
+        <item>Une seule recherche : trouve un appel par son nom, son numéro, ses étiquettes, son résumé ou ce qui a été dit, les meilleurs résultats d\'abord</item>
+        <item>Plus de langues : CallVault en turc et en chinois traditionnel (merci à junyou1998), et la transcription en turc, cantonais et hindi</item>
+        <item>Appels coupés : si CallVault est fermé en plein appel et que le fichier ne s\'ouvre pas, CallVault essaie de le réparer et garde l\'original jusqu\'à ce que vous le supprimiez</item>
+        <item>Vous savez quand un appel n\'est pas enregistré : une alerte claire quand l\'enregistreur est arrêté, chaque appel manqué affiché sur le Hub avec sa cause probable, et une carte « Prêt, mais à risque »</item>
+        <item>Vos données restent : fusionner, séparer et renommer conservent l\'étoile, les notes, les étiquettes et la transcription d\'un appel ; CallVault demande avant de retirer une étoile ou avant qu\'un nettoyage plus court supprime quoi que ce soit ; un CallVault plus ancien installé sur un plus récent laisse votre bibliothèque intacte</item>
+        <item>Transcription et résumés : la transcription automatique attend pendant un appel, quand le téléphone est chaud ou en économiseur de batterie, et peut se limiter à une SIM ; les appels présents seulement sur Drive peuvent être transcrits ; les résumés peuvent proposer jusqu\'à trois étiquettes</item>
+        <item>Débogage sans fil : CallVault peut empêcher Android d\'oublier son association après 7 jours, vous prévient quand Samsung Auto Blocker ou Android 17 bloque le débogage sans fil et où appuyer, et essaie de relancer l\'enregistreur quand le Wi-Fi se connecte après un redémarrage</item>
+        <item>Appels par appli et par Wi-Fi : choisissez quelles applis comptent comme applis d\'appel ; les appels LINE sont enregistrés sur les téléphones où LINE ne passe jamais en mode appel ; à partir d\'Android 14, CallVault essaie d\'enregistrer le côté manquant d\'un appel Wi-Fi sur plus de téléphones, pas seulement Samsung (Réglages ▸ Enregistrement)</item>
+        <item>Données mobiles et itinérance : la sauvegarde Drive peut attendre un Wi-Fi non limité, une mise à jour sur données mobiles indique sa taille et demande d\'abord, et Drive, les mises à jour, les téléchargements et la transcription en ligne attendent pendant l\'itinérance</item>
     </string-array>
     <string name="whatsnew_251_title">Conservation plus longue, enregistrement stéréo et appels Wi-Fi Samsung</string>
     <string-array name="whatsnew_251_items">

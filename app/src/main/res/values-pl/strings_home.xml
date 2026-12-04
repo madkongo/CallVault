@@ -140,9 +140,19 @@
     <string name="merge_note_will_keep">Pozostałe rozmowy zostaną też zachowane w telefonie.</string>
     <string name="home_scroll_to_top">Do góry</string>
     <string name="home_whatsnew_full_notes">Pełne informacje o wydaniu</string>
-    <string name="whatsnew_252_title">Teraz także po turecku</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Nowy wygląd i jasna informacja, gdy rozmowa nie została nagrana</string>
     <string-array name="whatsnew_252_items">
-        <item>Dodano turecki: CallVault jest dostępny po turecku, a rozmowy można transkrybować po turecku</item>
+        <item>Nowy wygląd – karty nagrań ze zdjęciem kontaktu i strzałką przychodzące/wychodzące, wyszukiwanie na górze, przesuwanie między kartami, karta na żywo w trakcie rozmowy, wybór strony startowej i domyślnie kolory systemowe (Ustawienia ▸ Aplikacja)</item>
+        <item>Jedno wyszukiwanie – znajduje rozmowę po nazwie, numerze, tagach, podsumowaniu lub tym, co powiedziano, najlepsze wyniki najpierw</item>
+        <item>Więcej języków – CallVault po turecku i w chińskim tradycyjnym (dzięki junyou1998) oraz transkrypcja po turecku, kantońsku i w hindi</item>
+        <item>Przerwane rozmowy – jeśli CallVault zostanie zamknięty w trakcie rozmowy, a plik się nie otwiera, CallVault próbuje go naprawić i zachowuje oryginał, dopóki go nie usuniesz</item>
+        <item>Wiesz, gdy rozmowa nie została nagrana – jedno wyraźne ostrzeżenie, gdy rejestrator nie działa, każda nieudana rozmowa w Hubie z prawdopodobną przyczyną i karta „Gotowe, ale zagrożone”</item>
+        <item>Twoje dane zostają – scalanie, rozdzielanie i zmiana nazwy zachowują gwiazdkę, notatki, tagi i transkrypcję rozmowy; CallVault pyta, zanim usunie gwiazdkę lub zanim krótszy okres czyszczenia cokolwiek usunie; starszy CallVault zainstalowany na nowszym zostawia twoją bibliotekę w spokoju</item>
+        <item>Transkrypcja i podsumowania – automatyczna transkrypcja czeka w trakcie rozmowy, gdy telefon jest gorący lub włączony jest Oszczędzanie baterii, i można ją ograniczyć do jednej karty SIM; rozmowy tylko na Dysku można transkrybować; podsumowania mogą proponować do trzech tagów</item>
+        <item>Debugowanie bezprzewodowe – CallVault może sprawić, że Android nie zapomni parowania po 7 dniach, mówi, gdy Samsung Auto Blocker lub Android 17 blokuje debugowanie bezprzewodowe i co kliknąć, oraz próbuje przywrócić rejestrator, gdy po restarcie połączy się Wi-Fi</item>
+        <item>Rozmowy przez aplikacje i Wi-Fi – wybierz, które aplikacje liczą się jako aplikacje do rozmów; rozmowy w LINE są nagrywane na telefonach, na których LINE nigdy nie włącza trybu rozmowy; od Androida 14 CallVault próbuje nagrać brakującą drugą stronę rozmowy przez Wi-Fi na większej liczbie telefonów, nie tylko Samsung (Ustawienia ▸ Nagrywanie)</item>
+        <item>Dane komórkowe i roaming – kopia na Dysku może czekać na Wi-Fi bez limitu, aktualizacja przez dane komórkowe podaje swój rozmiar i najpierw pyta, a Dysk, aktualizacje, pobieranie i transkrypcja w chmurze czekają, gdy jesteś w roamingu</item>
     </string-array>
     <string name="whatsnew_251_title">Dłuższe przechowywanie, nagrywanie stereo i połączenia Wi-Fi na Samsungu</string>
     <string-array name="whatsnew_251_items">

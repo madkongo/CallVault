@@ -134,9 +134,19 @@
     <string name="merge_note_will_keep">Các cuộc gọi kia cũng được giữ lại trên máy.</string>
     <string name="home_scroll_to_top">Lên đầu</string>
     <string name="home_whatsnew_full_notes">Ghi chú phát hành đầy đủ</string>
-    <string name="whatsnew_252_title">Đã có tiếng Thổ Nhĩ Kỳ</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Giao diện mới, và báo rõ khi một cuộc gọi không được ghi âm</string>
     <string-array name="whatsnew_252_items">
-        <item>Thêm tiếng Thổ Nhĩ Kỳ: CallVault có giao diện tiếng Thổ Nhĩ Kỳ và có thể chép lời cuộc gọi bằng tiếng Thổ Nhĩ Kỳ</item>
+        <item>Giao diện mới — thẻ bản ghi có ảnh liên hệ và mũi tên gọi đến/gọi đi, ô tìm kiếm ở trên cùng, vuốt giữa các thẻ, thẻ trực tiếp trong khi gọi, chọn trang mở đầu và màu hệ thống theo mặc định (Cài đặt ▸ Ứng dụng)</item>
+        <item>Một ô tìm kiếm — tìm cuộc gọi theo tên, số, thẻ, bản tóm tắt hoặc nội dung đã nói, kết quả khớp nhất lên trước</item>
+        <item>Thêm ngôn ngữ — CallVault bằng tiếng Thổ Nhĩ Kỳ và tiếng Trung phồn thể (cảm ơn junyou1998), cùng chép lời bằng tiếng Thổ Nhĩ Kỳ, tiếng Quảng Đông và tiếng Hindi</item>
+        <item>Cuộc gọi bị cắt — nếu CallVault bị đóng giữa cuộc gọi và tệp không mở được, CallVault sẽ thử sửa và giữ bản gốc cho đến khi bạn xóa</item>
+        <item>Bạn biết khi một cuộc gọi không được ghi — một cảnh báo rõ ràng khi trình ghi bị dừng, mỗi cuộc gọi thất bại hiện ở Trung tâm kèm lý do có thể, và thẻ \"Sẵn sàng, nhưng có rủi ro\"</item>
+        <item>Dữ liệu của bạn được giữ — gộp, tách và đổi tên vẫn giữ dấu sao, ghi chú, thẻ và bản chép lời của cuộc gọi; CallVault hỏi trước khi bỏ dấu sao hoặc trước khi một thời hạn dọn dẹp ngắn hơn xóa bất cứ thứ gì; một bản CallVault cũ hơn cài đè lên bản mới hơn sẽ để nguyên thư viện của bạn</item>
+        <item>Chép lời và tóm tắt — chép lời tự động sẽ chờ trong khi gọi, khi điện thoại nóng hoặc đang bật Trình tiết kiệm pin, và có thể giới hạn ở một SIM; có thể chép lời các cuộc gọi chỉ nằm trên Drive; bản tóm tắt có thể gợi ý tối đa ba thẻ</item>
+        <item>Gỡ lỗi không dây — CallVault có thể ngăn Android quên việc ghép nối sau 7 ngày, báo cho bạn khi Samsung Auto Blocker hoặc Android 17 chặn gỡ lỗi không dây và cần chạm vào đâu, và thử đưa trình ghi trở lại khi Wi-Fi kết nối sau khi khởi động lại</item>
+        <item>Cuộc gọi qua ứng dụng và Wi-Fi — chọn ứng dụng nào được tính là ứng dụng gọi; cuộc gọi LINE được ghi trên các điện thoại mà LINE không bao giờ vào chế độ gọi; từ Android 14, CallVault thử ghi phía bên kia bị thiếu của cuộc gọi Wi-Fi trên nhiều điện thoại hơn, không chỉ Samsung (Cài đặt ▸ Ghi âm)</item>
+        <item>Dữ liệu di động và chuyển vùng — sao lưu lên Drive có thể chờ Wi-Fi không giới hạn, bản cập nhật qua dữ liệu di động cho biết dung lượng và hỏi trước, còn Drive, cập nhật, tải xuống và chép lời trên đám mây sẽ chờ khi bạn đang chuyển vùng</item>
     </string-array>
     <string name="whatsnew_251_title">Lưu lâu hơn, ghi âm âm thanh nổi và cuộc gọi Wi-Fi trên Samsung</string>
     <string-array name="whatsnew_251_items">
