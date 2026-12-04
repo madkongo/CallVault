@@ -15,6 +15,8 @@ and UnboundedWaitGuardTest) count hits per source file and compare them with a b
   keep "pre-W0 baseline".
 - `-PguardsMode=seed` and the tighten task fail when the `CI` environment variable is set: they are for a developer machine.
 
+FileSize.txt (FileSizeGuardTest, C182 / BabApps #329) is a size ratchet, not a hit count: the count is a file's line count (2026-12-04). A main Kotlin/Java file over 800 lines may not grow past it and a new file may not pass 800. No file is split in 2.5.2 (owner decision); the post-release plan is the archive report g15-d-split-map.md. 🧪 VERIFYING.
+
 Guards with no baseline (the target is 0): UserVisibleTextGuardTest, DurablePrefsCommitGuardTest, MainThreadIoGuardTest
 (`allowMainThreadQueries`), LicenceNoticeGuardTest, LintConfigReasonTest.
 RegexLookBehindIcuGuardTest has a baseline file with no entries (RegexLookBehindIcu.txt, 2026-11-26): the target is 0 and it is 0.

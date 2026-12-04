@@ -1,0 +1,24 @@
+# FILE_SIZE: a main-source Kotlin/Java file over 800 lines may not grow past its listed line count, and a new file may not pass 800 (C182, BabApps #329).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/AppPreferences.kt 2282 # every setting's getter/setter over one SharedPreferences; split by settings group after 2.5.2
+data/recordings/RecordingsRepository.kt 934 # listing, name parsing, delete, contact lookup in one object; split after 2.5.2
+integrations/adb/AdbShell.kt 2741 # adb connect, wireless-debugging plan, adbd revive, loopback arm, join-toggle recovery in one object; recording path, split after the release with the call matrix
+server/RecorderBackend.kt 1104 # bring-up, retire/teardown and mode switch in one object; recording path, split after the release
+server/RecorderServiceImpl.kt 1094 # the recorder binder: start, VoIP start, stray-capture release; recording path, split after the release
+server/VoipCaptureSession.kt 928 # VoIP capture loop, feeders, mic retake, cleanup; recording path, split after the release
+services/call/CallSessionManager.kt 830 # phone-state handling, number evidence, auto-record decision, start-service; call path, split after the release
+services/recording/AudioRecordingEngine.kt 2092 # pipeline start for daemon/handoff/VoIP, late-file publish, release; recording path, split after the release
+services/recording/DaemonKeepAliveService.kt 2488 # keep-alive service: watchers, auto-blocker, backoff, notices; recording path, split after the release
+services/recording/RecordingForegroundService.kt 2924 # recording service: start, route watch, end-of-call finish, call-log reads; recording path, split after the release
+services/recording/VoipCallDetector.kt 1171 # VoIP mode detector: tap handling, episodes, normal-mode judging; recording path, split after the release
+services/recording/VoipRecordingCoordinator.kt 2165 # VoIP call start, hold, end-of-call notices and finish; recording path, split after the release
+services/recording/handoff/HandoffReceiver.kt 1548 # handoff begin/stop/abort, drain and rebuild, takeover; recording path, split after the release
+system/health/SilentFailureNotifier.kt 871 # every silent-failure notice (post/clear) in one object; split by notice family after 2.5.2
+system/storage/SafHelper.kt 822 # SAF create/copy/list/delete helpers in one object; split after 2.5.2
+transcription/TranscriptionRunner.kt 959 # batch run, per-token run, interruption and speed bookkeeping; split after 2.5.2
+ui/common/TranscriptView.kt 945 # transcript body, lines, note dialog, menus in one file; split UI after 2.5.2
+ui/screens/HomeScreen.kt 5002 # the home screen: hub cards, filters, recording rows, dialogs in one 5000-line file; split first after 2.5.2
+ui/screens/PlaybackScreen.kt 1249 # playback screen with header, player, tag and note cards; split UI after 2.5.2
+ui/viewmodels/HomeViewModel.kt 1935 # home state: readiness, tags, filters, delete, update ask, playback; split by section after 2.5.2
+ui/viewmodels/SettingsViewModel.kt 832 # the settings actions interface and its implementation; split by settings group after 2.5.2
+utils/AppLogger.kt 945 # log ring, init, report builder, redaction and levels in one object; split after 2.5.2
