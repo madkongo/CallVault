@@ -44,7 +44,6 @@ import kotlinx.coroutines.withContext
  * Cut-off calls awaiting the user (G02-E §5e): one row per raw the repair kept. "Save raw file anyway" for one that could not be
  * repaired; "Try again"; "Sounds right" for a repair made from the audio alone, the only action that deletes a kept raw. Shown under
  * the waiting card while any row exists. Reads run on IO; each action runs in its own worker, so once tapped it finishes even if Home is left.
- * The open owner question R7 ("Try at 48 kHz") would add a row action here; not built.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
