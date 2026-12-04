@@ -310,9 +310,10 @@ android {
             // for the whole daemon class graph plus on-device verification.
             isMinifyEnabled = false
             isShrinkResources = false
-            // #393 enable gate (D3-6): the Wi-Fi-call far-side switch is OFF in a release build until the coordinator flips it (-PwifiCallSwitch=true),
-            // after the owner's V-checks pass. See CallSwitchEnable.
-            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())
+            // #393 enable gate (D3-6): the Wi-Fi-call far-side switch is ON. The owner decided 2026-12-04 that it ships ON in the
+            // 2.5.2 Telegram build. -PwifiCallSwitch=false still builds it OFF (then 2.5.1's Samsung route is used exactly as
+            // before). See CallSwitchEnable.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -346,8 +347,9 @@ android {
         // everywhere. Plain `installDebug` is likewise unaffected, so the normal
         // reinstall-over-the-top dev loop still works.
         debug {
-            // #393 enable gate: OFF until the r5 fixes are re-reviewed; opt in with -PwifiCallSwitch=true.
-            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())
+            // #393 enable gate: ON, as in release (owner decision 2026-12-04, ships ON in the 2.5.2 Telegram build);
+            // -PwifiCallSwitch=false builds it OFF.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
             if (isolateTestApp) {
                 applicationIdSuffix = ".instrtest"
                 // Two installs cannot share a ContentProvider authority. Only the isolated build

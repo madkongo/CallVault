@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The #393 enable gate: off by default for release, on for debug, flipped only by a build property. */
+/** The #393 enable gate: ON by default for release and debug (owner decision 2026-12-04), turned off only by -PwifiCallSwitch=false. */
 class CallSwitchEnableTest {
 
     @Test fun `the gate follows the build flag and nothing else`() {
@@ -31,14 +31,16 @@ class CallSwitchEnableTest {
         return src.substring(start, i)
     }
 
-    @Test fun `a release build is off unless -PwifiCallSwitch=true is passed`() {
+    @Test fun `a release build is on unless -PwifiCallSwitch=false is passed`() {
         val release = block(gradle(), "release")
-        assertTrue(release.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())"""))
+        assertTrue(release.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())"""))
+        assertFalse(release.contains("""(project.findProperty("wifiCallSwitch") == "true")"""))
     }
 
-    @Test fun `a debug build is off unless -PwifiCallSwitch=true is passed`() {
+    @Test fun `a debug build is on unless -PwifiCallSwitch=false is passed`() {
         val debug = block(gradle(), "debug")
-        assertTrue(debug.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())"""))
+        assertTrue(debug.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())"""))
+        assertFalse(debug.contains("""(project.findProperty("wifiCallSwitch") == "true")"""))
     }
 
     @Test fun `a test override wins over the build and is cleared by null`() {

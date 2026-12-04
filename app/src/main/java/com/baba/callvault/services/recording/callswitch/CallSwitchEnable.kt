@@ -14,12 +14,12 @@ import com.baba.callvault.BuildConfig
  * The enable gate of #393 (the Wi-Fi-call far-side switch; coordinator decision D3-6: the owner's V-checks gate enabling it).
  *
  * How it works:
- *  - `BuildConfig.WIFI_CALL_SWITCH` is set per build type in app/build.gradle.kts: a RELEASE build is OFF unless built with
- *    `-PwifiCallSwitch=true`; a DEBUG build is ON unless built with `-PwifiCallSwitch=false`.
+ *  - `BuildConfig.WIFI_CALL_SWITCH` is set per build type in app/build.gradle.kts: RELEASE and DEBUG builds are both ON unless
+ *    built with `-PwifiCallSwitch=false` (owner decision 2026-12-04: it ships ON in the 2.5.2 Telegram build).
  *  - Off means the feature does not exist at run time: the recorder answers REFUSED_DISABLED to every `switchCallSource`, the app sends
  *    none, arms nothing for it and keeps 2.5.1's shipped Samsung route (WifiCallRoute) exactly as it was.
- *  - The coordinator flips it for a release only by passing the property at build time, after the owner's V-1..V-14 pass.
- *    No setting, no remote switch, and no runtime override can turn it on in a shipped build.
+ *  - Only the build property changes it. No setting, no remote switch, and no runtime override can turn it on or off in a
+ *    shipped build (the user's "Record Wi-Fi calls with both sides" setting works inside an ON build only).
  */
 object CallSwitchEnable {
     /** Pure, so a test can run every case. [buildFlag] is the build's compile-time value. */
