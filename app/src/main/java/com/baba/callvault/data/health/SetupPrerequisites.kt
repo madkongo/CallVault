@@ -228,6 +228,9 @@ object SetupPrerequisites {
 fun SetupHealthStore.recordMissedForMissingPrerequisite(missing: Prerequisite?, atMillis: Long, label: String?) {
     if (!SetupPrerequisites.leavesCallUnrecorded(missing)) return
     missing ?: return
-    if (!read().everRecorded) return
+    val facts = read()
+    if (!facts.everRecorded) return
+    // The check can finish after the call: a recording that finished since it began means this call recorded (BabApps #505 r3).
+    if (facts.lastRecordedAt >= atMillis) return
     recordMissedWhileNotReady(atMillis, label, missing)
 }
