@@ -7,8 +7,8 @@
     <string name="maker_steps_open_app_info">開啟 App 資訊</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">開啟 %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">現在在此 App 資訊頁面，輕觸「電池」，然後選擇「允許背景活動」（無限制）——這是錄音在背景保持執行所必需的（適用於 OnePlus/OxygenOS）。</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">在 App 資訊頁面，輕觸「電池」，然後選擇「允許背景活動」（無限制）——這是錄音在背景保持執行所必需的（適用於 OnePlus/OxygenOS）。</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
     <string name="maker_steps_xiaomi">在 App 資訊頁面，開啟「省電策略」並選擇「無限制」。另外請為 CallVault 開啟「自啟動」（安全中心 ▸ 權限 ▸ 自啟動），讓它能在背景啟動。更多資訊：dontkillmyapp.com/xiaomi</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->

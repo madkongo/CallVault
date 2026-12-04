@@ -7,8 +7,8 @@
     <string name="maker_steps_open_app_info">فتح معلومات التطبيق</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">فتح %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">الآن في صفحة معلومات التطبيق هذه، انقر على "البطارية"، ثم اختر "السماح بالنشاط في الخلفية" (غير مقيد)؛ مطلوب لكي يستمر التسجيل في الخلفية على OnePlus/OxygenOS.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">في صفحة معلومات التطبيق، اضغط على «البطارية»، ثم اختر «السماح بالنشاط في الخلفية» (غير مقيّد) — مطلوب لكي يستمر التسجيل في الخلفية على OnePlus/OxygenOS.</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
     <string name="maker_steps_xiaomi">في صفحة معلومات التطبيق، افتح «توفير البطارية» واختر «بدون قيود». فعّل أيضًا «التشغيل التلقائي» لـ CallVault (تطبيق الأمان › الأذونات › التشغيل التلقائي) ليتمكن من العمل في الخلفية. المزيد: dontkillmyapp.com/xiaomi</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->

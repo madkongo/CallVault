@@ -7,8 +7,8 @@
     <string name="maker_steps_open_app_info">Uygulama bilgisini aç</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">Aç: %1$s</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">Şimdi bu Uygulama bilgisi sayfasında “Pil”e dokunun, ardından “Arka plan etkinliğine izin ver”i (Kısıtlamasız) seçin — OnePlus/OxygenOS’ta kaydın arka planda hayatta kalması için gereklidir.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Uygulama bilgisi sayfasında “Pil”e dokunun, ardından “Arka plan etkinliğine izin ver”i (Kısıtlanmamış) seçin — OnePlus/OxygenOS’ta kaydın arka planda sürmesi için gereklidir.</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
     <string name="maker_steps_xiaomi">Uygulama bilgisi sayfasında “Pil tasarrufu”nu açın ve “Kısıtlama yok”u seçin. Arka planda başlayabilmesi için CallVault’ta “Otomatik başlat”ı da açın (Güvenlik uygulaması › İzinler › Otomatik başlat). Daha fazlası: dontkillmyapp.com/xiaomi</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->

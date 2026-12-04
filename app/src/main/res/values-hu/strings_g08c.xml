@@ -7,8 +7,8 @@
     <string name="maker_steps_open_app_info">Alkalmazásadatok megnyitása</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">%1$s megnyitása</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">Most ezen az Alkalmazásadatok oldalon koppintson az „Akkumulátor” elemre, majd válassza a „Háttértevékenység engedélyezése” (Korlátlan) lehetőséget — erre azért van szükség, hogy a rögzítés a háttérben is működjön OnePlus/OxygenOS rendszeren.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Az alkalmazásinfó oldalon koppints az „Akkumulátor” elemre, majd válaszd a „Háttértevékenység engedélyezése” (Korlátlan) lehetőséget — ez szükséges ahhoz, hogy a felvétel a háttérben is fusson OnePlus/OxygenOS rendszeren.</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
     <string name="maker_steps_xiaomi">Az alkalmazásinfó oldalon nyisd meg az „Akkumulátorkímélő” részt, és válaszd a „Nincs korlátozás” lehetőséget. Kapcsold be az „Automatikus indítás” opciót is a CallVaulthoz (Biztonság alkalmazás › Engedélyek › Automatikus indítás), hogy a háttérben is elindulhasson. Továbbiak: dontkillmyapp.com/xiaomi</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->

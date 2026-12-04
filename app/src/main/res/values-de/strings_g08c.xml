@@ -7,8 +7,8 @@
     <string name="maker_steps_open_app_info">App-Info öffnen</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_open_screen">%1$s öffnen</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oneplus">Tippen Sie nun auf dieser App-Info-Seite auf „Akku“ und wählen Sie dann „Hintergrundaktivität zulassen“ (Uneingeschränkt) — erforderlich, damit die Aufnahme auf OnePlus/OxygenOS im Hintergrund weiterläuft.</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oneplus">Tippen Sie auf der App-Info-Seite auf „Akku“ und wählen Sie dann „Hintergrundaktivität zulassen“ (Uneingeschränkt) — erforderlich, damit die Aufnahme auf OnePlus/OxygenOS im Hintergrund weiterläuft.</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
     <string name="maker_steps_xiaomi">Öffnen Sie auf der App-Info-Seite „Energiesparmodus“ und wählen Sie „Keine Einschränkungen“. Aktivieren Sie außerdem „Autostart“ für CallVault (App „Sicherheit“ › Berechtigungen › Autostart), damit es im Hintergrund starten kann. Mehr: dontkillmyapp.com/xiaomi</string>
     <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
