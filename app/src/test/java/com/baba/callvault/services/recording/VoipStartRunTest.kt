@@ -214,11 +214,14 @@ class VoipStartRunTest {
             override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
             override fun endedUndecided(run: VoipStartRun) = Unit
             override fun stepFailed(run: VoipStartRun, step: VoipStartRun.StepName, failure: VoipStartRun.StepFailure, final: Boolean) { events += "${failure.label} $final" }
+            val late = java.util.concurrent.CountDownLatch(1)
+            override fun startCompletedLate(run: VoipStartRun) { events += "late"; late.countDown() }
         }
         val run = VoipStartRun(1, q, fx) { clock }
         run.begin(); q.drain()
         release.countDown()
         assertTrue(run.startAbandoned)
-        assertEquals(listOf("IllegalStateException false", "TimedOut true"), fx.events.toList())
+        assertTrue("the abandoned retry's late return is said", fx.late.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(listOf("IllegalStateException false", "TimedOut true", "late"), fx.events.toList())
     }
 }

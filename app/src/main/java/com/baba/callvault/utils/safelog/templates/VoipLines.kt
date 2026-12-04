@@ -186,6 +186,7 @@ enum class VoipLines(override val text: String) : LogTemplate {
     EFX_WORD_PROMPT("PROMPT"),
     EFX_WORD_RECORD("RECORD"),
     EFX_STEP_THREW("app call identity #{}: the {} step threw {}; {}"),
+    EFX_START_COMPLETED_LATE("app call identity #{}: the start returned after it was given up on and the call was counted as not recorded; it opened nothing"),
     EFX_STEP_START("start"),
     EFX_STEP_SKIP("skip"),
     EFX_STEP_REVERSAL("reversal"),

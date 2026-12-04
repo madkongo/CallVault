@@ -67,6 +67,9 @@ internal class VoipStartRun(
          * outcome. Always on, counts only (M1).
          */
         fun stepFailed(run: VoipStartRun, step: StepName, failure: StepFailure, final: Boolean)
+
+        /** The retry that was given up on (the start-failed outcome is written) returned after all: said, so the call's log is not silent. */
+        fun startCompletedLate(run: VoipStartRun) = Unit
     }
 
     private val flow = StartSkipFlow<CallAppIdentity.Verdict>(now)
@@ -139,7 +142,9 @@ internal class VoipStartRun(
         runCatching { effects.stepFailed(this, StepName.START, StepFailure.Threw(first), final = false) }
         if (ended) return
         val retry = com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.VOIP_START_RETRY, RETRY_CAP_MS) {
-            effects.proceed(this, step.read, step.confirmTookMs, step.trigger); true
+            effects.proceed(this, step.read, step.confirmTookMs, step.trigger)
+            if (startAbandoned) runCatching { effects.startCompletedLate(this) }
+            true
         }
         val failure = when (retry) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done, com.baba.callvault.integrations.adb.BoundedResult.NoValue -> return
