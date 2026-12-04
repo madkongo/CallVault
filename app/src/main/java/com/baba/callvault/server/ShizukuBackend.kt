@@ -164,7 +164,7 @@ object ShizukuBackend {
     /**
      * Whether a server answers and, if so, which one: `uid` (2000 = adbd-hosted shell server, 0 = root/Sui) and API
      * `version`, for the always-on revival log (#413). Bounded, ping included; every failure is spelled out. Never throws.
-     * A server that does not answer in time, or whose earlier read is still hung, is `answers = false` with the words: UNKNOWN, not gone.
+     * A server that does not answer in time, or whose earlier read is still hung, is `hung = true` with `answers = true` and the words: UNKNOWN, never gone (every caller keeps the server's veto).
      */
     fun probe(): com.baba.callvault.integrations.adb.ShizukuProbe = probeFrom(identityProbe)
 
@@ -173,7 +173,7 @@ object ShizukuBackend {
         return when {
             read == NO_SERVER -> com.baba.callvault.integrations.adb.ShizukuProbe(false, NO_SERVER)
             read == ShizukuIdentityProbe.BUSY || read.startsWith(ShizukuIdentityProbe.NO_ANSWER_PREFIX) ->
-                com.baba.callvault.integrations.adb.ShizukuProbe(false, read)
+                com.baba.callvault.integrations.adb.ShizukuProbe(answers = true, identity = read, hung = true)
             else -> com.baba.callvault.integrations.adb.ShizukuProbe(true, read)
         }
     }

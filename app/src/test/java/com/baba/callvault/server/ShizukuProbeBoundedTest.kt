@@ -28,7 +28,8 @@ class ShizukuProbeBoundedTest {
         val probe = ShizukuBackend.probeFrom(hung)
 
         assertTrue("the probe waited for the hung server", (System.nanoTime() - began) / 1_000_000L < 2_000L)
-        assertFalse(probe.answers)
+        assertTrue("a hung server is unknown, never gone: it still counts as there", probe.answers)
+        assertTrue(probe.hung)
         assertTrue(probe.identity, probe.identity.contains("no answer within"))
     }
 
@@ -45,7 +46,7 @@ class ShizukuProbeBoundedTest {
     }
 
     @Test
-    fun `a probe still busy with an earlier hung read says the server does not answer`() {
+    fun `a probe still busy with an earlier hung read is unknown, not gone`() {
         val gate = java.util.concurrent.CountDownLatch(1)
         val hung = ShizukuIdentityProbe(20L) { gate.await(5, java.util.concurrent.TimeUnit.SECONDS); "uid=0 version=13" }
         ShizukuBackend.probeFrom(hung) // times out, the worker is still hung
@@ -53,7 +54,8 @@ class ShizukuProbeBoundedTest {
         val second = ShizukuBackend.probeFrom(hung)
 
         gate.countDown()
-        assertFalse(second.answers)
+        assertTrue(second.answers)
+        assertTrue(second.hung)
         assertTrue(second.identity, second.identity.contains("busy"))
     }
 
@@ -63,5 +65,29 @@ class ShizukuProbeBoundedTest {
         val probe = ShizukuBackend.probeFrom(broken)
         assertTrue(probe.answers)
         assertTrue(probe.identity, probe.identity.startsWith("identity unreadable"))
+    }
+
+    @Test
+    fun `a hung probe keeps the adbd revival's Shizuku veto, a missing server lifts it`() {
+        fun revival(probe: com.baba.callvault.integrations.adb.ShizukuProbe) = com.baba.callvault.integrations.adb.AdbdRevivalWiring.decide(
+            com.baba.callvault.integrations.adb.RevivalReads(
+                adbdRaw = "stopped", usbOn = false, usbSource = "test", wirelessDebuggingOn = false,
+                wifi = com.baba.callvault.integrations.adb.WifiState.CONNECTED, hasGrant = true, callerMayEnable = true,
+                userTurnedWirelessDebuggingOff = false, shizuku = probe, mode = com.baba.callvault.data.PrivilegedMode.STANDALONE,
+                streak = com.baba.callvault.integrations.adb.AdbdStoppedStreak(1, 0),
+            ),
+        ).decision.revival
+        val hung = ShizukuBackend.probeFrom(ShizukuIdentityProbe(30L) { Thread.sleep(2_000); "uid=2000 version=13" })
+        val none = ShizukuBackend.probeFrom(ShizukuIdentityProbe(500L) { ShizukuBackend.NO_SERVER })
+
+        assertEquals(com.baba.callvault.integrations.adb.AdbdRevival.NOTHING, revival(hung))
+        assertEquals(com.baba.callvault.integrations.adb.AdbdRevival.ENABLE_WIRELESS_DEBUGGING, revival(none))
+    }
+
+    @Test
+    fun `the keep-alive's Auto Blocker signal reads a hung probe as the server answering`() {
+        val src = java.io.File("src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt").readText()
+        assertTrue(src.contains("ShizukuBackend.probe().answers"))
+        assertTrue(ShizukuBackend.probeFrom(ShizukuIdentityProbe(30L) { Thread.sleep(2_000); "x" }).answers)
     }
 }
