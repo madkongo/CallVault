@@ -42,8 +42,8 @@ class ReportedFailureClassesTest {
     @Test
     fun `an unknown class reads unrecognised and counts, never its text`() {
         ReportedFailureClasses.resetForTest()
-        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen: 1))", RouteRead.arg("path=scrcpy (direct failed: DanaCohen: x)").render())
-        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen: 2))", RouteRead.arg("path=scrcpy (direct failed: two words: x)").render())
+        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen since the app process started: 1))", RouteRead.arg("path=scrcpy (direct failed: DanaCohen: x)").render())
+        assertEquals("scrcpy (direct failed: unrecognised (unknown classes seen since the app process started: 2))", RouteRead.arg("path=scrcpy (direct failed: two words: x)").render())
     }
 
     @Test

@@ -86,7 +86,7 @@ internal object ReportedFailureClasses {
 
     fun resolve(reported: String): KClass<*>? = table[reported]
 
-    /** One more unknown class was read from a route line; returns how many have been seen in this process. */
+    /** One more unknown class was read from a route line; returns how many have been seen since this process started (never reset per call, #183). */
     fun noteUnknown(): Int = unknownSeen.incrementAndGet()
 
     /** [reported] as a class argument; a name the table lacks reads `unrecognised`, with a count (no class is loaded by name). */
