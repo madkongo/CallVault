@@ -44,6 +44,7 @@ class FarRunCountedTimeTest {
     private var now = 0L
     private var raw = 0L
     private var counts: Boolean? = true
+    private var countReads = 0
     private var zeroNear = false
     private var probeCode = SwitchCode.HEARD
     private val audio get() = ApplicationProvider.getApplicationContext<Application>().getSystemService(AudioManager::class.java)
@@ -67,7 +68,7 @@ class FarRunCountedTimeTest {
         val ports = CarrierRoutePorts(
             app = ApplicationProvider.getApplicationContext<Application>(), voipSettingOn = { false }, engineCanSwitch = { true }, callToken = { 7L }, showNotice = { notices += it },
             sink = { lines += it.render() }, clock = { now }, nearChannel = { 0 }, readRuns = { longArrayOf(0, 0, if (zeroNear) raw else 0, raw, raw, 0) }, pause = { now += it },
-            countsNow = { counts },
+            countsNow = { countReads++; counts },
         )
         return RouteOrchestrator(ports)
     }
@@ -86,6 +87,7 @@ class FarRunCountedTimeTest {
         audio.mode = AudioManager.MODE_IN_CALL
         val o = route()
         repeat(25) { second(o) }
+        assertEquals("an ordinary IN_CALL call forks no call_state read (r6 R2-H1)", 0, countReads)
         assertTrue("no loud notice on an ordinary call: $notices $lines", notices.isEmpty())
         assertEquals(null, o.declared)
         assertTrue(lines.toString(), lines.none { it.startsWith("route failed") })
@@ -121,6 +123,12 @@ class FarRunCountedTimeTest {
         var probedAt = -1
         for (t in 1..8) { second(o); if (probedAt < 0 && flagProbe in asked) probedAt = t }
         assertTrue("probed 3 to 4 s after the answer, not at once: $probedAt", probedAt in 3..4)
+    }
+
+    @Test fun `under IN_COMMUNICATION the state is read, once a second at most`() {
+        val o = route(); wifiMode(o)
+        repeat(10) { second(o) }
+        assertTrue("read: $countReads", countReads in 1..10)
     }
 
     @Test fun `a call state that cannot be read counts the run as it is`() {

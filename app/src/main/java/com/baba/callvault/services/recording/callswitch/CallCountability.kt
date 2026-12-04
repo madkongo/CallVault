@@ -34,10 +34,10 @@ internal object CallCountability {
         return phones.any { it.fg == CallStateDump.ACTIVE }
     }
 
-    /** The real read: one bounded `call_state` dump from the recorder. Blocking: `cv-route` only. */
+    /** The real read: one bounded `call_state` dump from the recorder, under its OWN bounded name: it never shares a slot with the #416/#400 hold sampler (r6 R2-H1). Blocking: `cv-route` only. */
     fun read(): Boolean? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
-        val outcome = BoundedCall.run(BoundedName.CALL_HOLD_READ, READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
+        val outcome = BoundedCall.run(BoundedName.CALL_COUNT_READ, READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
         return countsFrom((outcome as? BoundedResult.Done)?.value)
     }
 }
