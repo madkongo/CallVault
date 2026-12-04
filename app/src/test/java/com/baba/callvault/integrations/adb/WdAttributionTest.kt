@@ -83,6 +83,7 @@ class WdAttributionTest {
         assertEquals(WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART, cause(off(restarted = true), none))
         assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L, ourOn = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(off(lastOn = false), noneKnown))
+        assertEquals("an unanswered probe asks about a coalesced pair", WirelessDebuggingOffCause.UNKNOWN, cause(off(lastOn = false), none))
         assertEquals(WirelessDebuggingOffCause.ANDROID_SHUTDOWN, cause(off(shutdown = true), userInSettings))
     }
 

@@ -88,8 +88,11 @@ class WirelessDebuggingOffCauseTest {
         lastSeenOn: Boolean? = null,
         weJustTurnedItOff: Boolean = false,
         wifi: WifiState = WifiState.CONNECTED,
+        userKnownAbsent: Boolean = false,
+        userEvidence: Boolean = false,
     ) = WirelessDebuggingOffCause.of(
         weJustTurnedItOff = weJustTurnedItOff, weJustTurnedItOn = false, wifi = wifi,
+        userKnownAbsent = userKnownAbsent, userEvidence = userEvidence,
         msSinceLastOn = msSinceLastOn, lastSeenOn = lastSeenOn, lastOnWasOurs = lastOnWasOurs,
     )
 
@@ -119,7 +122,13 @@ class WirelessDebuggingOffCauseTest {
     @Test
     fun `an off while the last seen value was already off is not a user action`() {
         // The on was coalesced away; there is no switch left for the user to turn off.
-        assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(lastSeenOn = false))
+        assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(lastSeenOn = false, userKnownAbsent = true))
+    }
+
+    @Test
+    fun `a coalesced on-off pair with the probe unanswered is asked about, not dismissed (R4-3)`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(lastSeenOn = false))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(lastSeenOn = false, userEvidence = true))
     }
 
     @Test

@@ -115,7 +115,9 @@ enum class WirelessDebuggingOffCause {
             msSinceLastOn != null && msSinceLastOn in 0 until ANDROID_REVERT_WINDOW_MS && lastOnWasOurs -> ANDROID_REVERTED_AN_ON
             // #463: only with no evidence of the user or of another tool (a person at Settings, or a tool, is asked about / theirs).
             nearFirstUnlock && lastOnWasOurs && !userEvidence && !thirdPartyEvidence -> OEM_UNLOCK_REVERT
-            lastSeenOn == false -> OFF_WHILE_ALREADY_OFF
+            // An on-off pair whose on was coalesced away hides a real tap just as well as a phantom: only the probe's positive "nobody at
+            // Settings" settles it as a phantom; an unanswered or a positive probe is asked about, so the user's explicit off is kept (R4-3).
+            lastSeenOn == false -> if (userKnownAbsent) OFF_WHILE_ALREADY_OFF else UNKNOWN
             // Both a tool and a person in front of Settings: nothing says which, so it is asked about.
             thirdPartyEvidence && userEvidence -> UNKNOWN
             thirdPartyEvidence && userKnownAbsent -> THIRD_PARTY
