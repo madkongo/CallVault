@@ -265,6 +265,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">Esto abre un puerto de depuración en tu teléfono para que las llamadas se graben sin Wi-Fi. El puerto queda abierto en cada red a la que se conecte el teléfono hasta que se reinicie. Solo la clave de depuración de tu teléfono deja entrar a algo, pero es un pequeño riesgo de seguridad. Actívalo solo si necesitas grabar llamadas sin Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Shizuku está en ejecución. Al activar esto se reinicia el servicio de depuración de Android, lo que detiene Shizuku: CallVault volverá a iniciarlo justo después y te avisará si no puede.</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku se está ejecutando como root. Al activar esto se reinicia el servicio de depuración de Android, pero un Shizuku con root sigue en ejecución, así que para él no cambia nada.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku está en ejecución. Al activar esto se reinicia el servicio de depuración de Android, lo que puede detener Shizuku. CallVault lo comprobará justo después y te avisará si hay que volver a iniciar Shizuku.</string>
     <string name="offline_recording_warning_title">¿Activar la grabación sin conexión?</string>
     <string name="permission_adb_description">Necesario para configurar e iniciar la grabadora, y solo funciona con Wi-Fi. Vincula una vez desde la notificación y luego se conecta automáticamente.</string>
     <string name="permission_adb_not_connected">Sin conexión — toque para configurar</string>

@@ -265,6 +265,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">Dadurch wird ein Debugging-Port auf Ihrem Telefon geöffnet, damit Anrufe ohne WLAN aufgenommen werden können. Der Port ist in jedem Netzwerk, dem das Telefon beitritt, bis zum Neustart offen. Nur der Debugging-Schlüssel Ihres Telefons lässt etwas hinein, aber es ist ein kleiner Sicherheitskompromiss. Aktivieren Sie ihn nur, wenn Sie Anrufe ohne WLAN aufnehmen müssen.</string>
     <string name="offline_recording_warning_shizuku">Shizuku läuft gerade. Wenn du dies aktivierst, wird der Debugging-Dienst von Android neu gestartet und Shizuku dadurch beendet – CallVault startet es gleich danach wieder und sagt dir Bescheid, falls das nicht klappt.</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku läuft als Root. Wenn du dies aktivierst, wird der Debugging-Dienst von Android neu gestartet, aber ein Shizuku mit Root-Rechten läuft dabei weiter, für ihn ändert sich also nichts.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku läuft gerade. Wenn du dies aktivierst, wird der Debugging-Dienst von Android neu gestartet, wodurch Shizuku beendet werden kann. CallVault prüft gleich danach und sagt dir Bescheid, falls Shizuku neu gestartet werden muss.</string>
     <string name="offline_recording_warning_title">Offline-Aufnahme aktivieren?</string>
     <string name="permission_adb_description">Nötig, um den Rekorder einzurichten und zu starten, und funktioniert nur im WLAN. Einmal über die Benachrichtigung koppeln, danach verbindet es sich automatisch.</string>
     <string name="permission_adb_not_connected">Nicht verbunden — zum Einrichten tippen</string>

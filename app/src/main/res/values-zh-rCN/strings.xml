@@ -264,6 +264,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">这会在手机上打开一个调试端口，使通话无需 Wi-Fi 也能录音。在手机重启前，该端口在手机加入的每个网络上都保持开放。只有手机的调试密钥才能让任何连接进入，但这仍是一个小小的安全折衷。仅在需要无 Wi-Fi 录音时才开启。</string>
     <string name="offline_recording_warning_shizuku">Shizuku 正在运行。开启此项会重启 Android 的调试服务，从而停止 Shizuku——CallVault 会随后立即重新启动它，若无法启动会通知你。</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku 正以 root 身份运行。开启此项会重启 Android 的调试服务，但以 root 运行的 Shizuku 不会因此停止，所以它不受影响。</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku 正在运行。开启此项会重启 Android 的调试服务，这可能会停止 Shizuku。CallVault 会随后立即检查，若 Shizuku 需要重新启动会通知你。</string>
     <string name="offline_recording_warning_title">启用离线录音？</string>
     <string name="permission_adb_description">设置和启动录音器时需要，且仅在连接 Wi-Fi 时可用。通过通知配对一次，之后会自动连接。</string>
     <string name="permission_adb_not_connected">未连接——点按进行设置</string>

@@ -412,7 +412,7 @@ object AppLogger {
                 writer.println()
 
                 // First of the always-on sections: a drain report is read for this, and Settings cannot show it.
-                battery.lines.forEach { writer.println(redactForReport(it)) }
+                battery.lines.forEach { writer.println(recleanForReport(it)) }
                 writer.println("===========================================")
                 writer.println()
 
@@ -439,7 +439,7 @@ object AppLogger {
 
                 // Always on: every uncaught exception of the app's own processes, logging on or off. Said even
                 // when there are none, so a reader can tell "no crashes" from "this report has no crash section".
-                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)?.let(::recleanForReport)
+                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)?.let { RedactorGeneration.cleanEntries(it) } // each entry by its own stamp
                 if (crashes != null) {
                     writer.println("--- Crashes (always on; newest last) ---")
                     writer.println(crashes.trimEnd())
@@ -460,7 +460,7 @@ object AppLogger {
                 // Always on as well: how many forgotten calls' transcripts and notes are being kept (never deleted).
                 com.baba.callvault.data.recordings.ForgottenRecordings.reportLine(context)?.let { line ->
                     writer.println("--- Forgotten calls kept ---")
-                    writer.println(line)
+                    writer.println(recleanForReport(line))
                     writer.println("===========================================")
                     writer.println()
                 }
@@ -477,7 +477,7 @@ object AppLogger {
                 // across two processes — "the app asked the daemon to stop" and "the daemon released
                 // its AudioRecord" are three lines apart in time and were previously in different files,
                 // one of which did not exist.
-                (appEntries.map(::recleanForReport) + daemonEntries)
+                (appEntries.map(RedactorGeneration::cleanEntry) + daemonEntries)
                     .sortedBy { it.take(TIMESTAMP_LENGTH) }
                     .forEach { writer.println(it) }
 
@@ -590,7 +590,7 @@ object AppLogger {
         // a public issue. One rule for all three sources, applied where they enter the report.
         // In batches: the recorder hands over a bounded slice per call (C138), so ask until it has nothing more. An
         // older recorder returns everything at once and then nothing, which ends the loop the same way.
-        drainAll({ RecorderConnection.service?.drainDiagnostics() ?: emptyArray() }).map { redactForReport(it) }
+        drainAll({ RecorderConnection.service?.drainDiagnostics() ?: emptyArray() }).map(RedactorGeneration::cleanEntry)
     }.onFailure {
         w(TAG, "Could not read the recorder host's diagnostics: ${it.message}")
     }.getOrDefault(emptyList())
@@ -702,7 +702,7 @@ object AppLogger {
         writer.println("Binder connected: ${runCatching { RecorderConnection.isConnected }.getOrDefault(false)}")
         writer.println("Host uid: ${runCatching { RecorderConnection.service?.hostUid()?.toString() }.getOrNull() ?: "?"}")
         // Samsung Auto Blocker turns USB and Wireless debugging off in every mode (BabApps #418): always printed, so a missing line never means "not asked".
-        writer.println("Samsung Auto Blocker: ${runCatching { com.baba.callvault.integrations.adb.AutoBlocker.reportLine(context) }.getOrElse { "could not be read (${it.javaClass.simpleName}: ${it.message})" }}")
+        writer.println(recleanForReport("Samsung Auto Blocker: ${runCatching { com.baba.callvault.integrations.adb.AutoBlocker.reportLine(context) }.getOrElse { "could not be read (${it.javaClass.simpleName}: ${it.message})" }}"))
 
         if (mode?.needsShizuku == true) {
             writer.println("--- Shizuku ---")
@@ -830,7 +830,7 @@ object AppLogger {
         val trace = t?.let { "\n" + redact(Log.getStackTraceString(it)) }.orEmpty()
         val fullMessage = message + trace
 
-        val formattedLine = "$time [$level] $tag: $fullMessage"
+        val formattedLine = "$time${RedactorGeneration.STAMP} [$level] $tag: $fullMessage"
         if (toFile) channel.trySend(formattedLine)
         if (ringEnabled) {
             synchronized(ring) {
@@ -870,7 +870,7 @@ object AppLogger {
      * The rules themselves live in [LogRedaction] so they can be unit tested without Android; all this
      * has to do is find the salt, which is the one part that needs a process and a preference store.
      */
-    private fun redact(msg: String): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate())
+    internal fun redact(msg: String, strict: Boolean = false): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate(), strict)
 
     /**
      * Whether the user's file-name template puts text on both sides of the date, which makes [LogRedaction] hide

@@ -255,7 +255,7 @@ internal object ArgText {
     )
 
     private val PROC_SUFFIXES = setOf(
-        "", " (CallVault's recorder)", " (not CallVault's)", " (CallVault's recorder's scrcpy capture, by its arguments)",
+        "", " (CallVault's recorder)", " (not CallVault's)", " (started from a path, not CallVault's)", " (CallVault's recorder's scrcpy capture, by its arguments)",
         " (likely CallVault's: an audio-only scrcpy while CallVault's recorder is not running)",
     )
 

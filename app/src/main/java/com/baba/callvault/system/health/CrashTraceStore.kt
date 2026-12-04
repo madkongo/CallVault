@@ -82,7 +82,7 @@ object CrashTraceStore {
 
     private fun headerLine(info: ApplicationExitInfo): String = AppLogger.redactForReport(
         "pid=${info.pid} process=${info.processName} importance=${info.importance} status=${info.status} " +
-            "description=\"${TraceFormat.printable(info.description.orEmpty())}\"",
+            "description=\"${TraceFormat.printable(info.description.orEmpty())}\" ${com.baba.callvault.utils.RedactorGeneration.HEADER_KEY}",
     )
 
     /**
@@ -117,9 +117,12 @@ object CrashTraceStore {
         files.flatMap { f ->
             val at = stampOf(f.name)?.let { time.format(Date(it)) } ?: "?"
             val body = if (isOld(f.name)) {
-                listOf(f.bufferedReader().use { it.readLine() }.orEmpty().let { AppLogger.redactForReport(TraceFormat.printable(it)) }, OLD_FORMAT_NOTE)
+                listOf(f.bufferedReader().use { it.readLine() }.orEmpty().let { AppLogger.redact(TraceFormat.printable(it), strict = true) }, OLD_FORMAT_NOTE)
             } else {
-                f.readLines().map { AppLogger.redactForReport(TraceFormat.printable(it)) }
+                // A file without the generation key was written by an older redactor: strict (its first line says which, the rest follow it).
+                val lines = f.readLines()
+                val strict = !com.baba.callvault.utils.RedactorGeneration.headerStamped(lines.firstOrNull())
+                lines.map { AppLogger.redact(TraceFormat.printable(it), strict) }
             }
             listOf("native crash trace, exit $at:") + body.map { "  $it" }
         }

@@ -17,6 +17,13 @@ enum class ShizukuLines(override val text: String) : LogTemplate {
     SZR_SAMPLED("Shizuku origin read before the adbd restart"),
     SZR_DIR_CHANGED("Shizuku restart: the install dir of the manager changed since the origin was proven; nothing started"),
     SZR_NO_STARTER("Shizuku restart: no starter found inside the proven install dir"),
+    SZR_ADBD_RESTARTED_ROOT("adbd was restarted deliberately; the Shizuku server runs as root, which an adbd restart does not stop (the check after it says what happened)"),
+    SZR_ADBD_RESTARTED_SHELL("adbd was restarted deliberately, which stops a Shizuku server running as shell"),
+    SZR_ADBD_RESTARTED_UID_UNKNOWN("adbd was restarted deliberately; the uid of the Shizuku server is unknown, so whether it stopped is not known (the check after it says what happened)"),
+    SB_OWED_RESTORED("an earlier app process left a Shizuku recorder removal owed; the next stop or bind settles it and says how"),
+    SB_OWED_NOT_SAVED("the owed Shizuku recorder removal could not be saved; a new app process will not know it"),
+    SB_OWED_UNREADABLE("the saved Shizuku recorder removal debt could not be read; it is taken as not owed (a standalone start still removes a stray service)"),
+    SB_OWED_NOT_SAVED_NO_CONTEXT("the owed Shizuku recorder removal changed before the app context was known; it is saved as soon as it is"),
     ;
     override val area get() = "SHIZUKU"
 }

@@ -248,6 +248,8 @@
     <string name="offline_recording_warning_continue">仍然繼續</string>
     <string name="offline_recording_warning_message">此操作會在你的手機上開啟一個偵錯埠，讓通話在沒有 Wi-Fi 時也能錄音。在手機重新啟動前，這個埠在手機連上的每個網路上都保持開啟。只有你手機的偵錯金鑰能連入，但這仍是輕微的安全權衡。只有在需要於沒有 Wi-Fi 時錄製通話，才啟用此功能。</string>
     <string name="offline_recording_warning_shizuku">Shizuku 正在執行。開啟此項會重啟 Android 的偵錯服務，從而停止 Shizuku——CallVault 會隨後立即重新啟動它，若無法啟動會通知你。</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku 正以 root 身分執行。開啟此項會重啟 Android 的偵錯服務，但以 root 執行的 Shizuku 不會因此停止，所以它不受影響。</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku 正在執行。開啟此項會重啟 Android 的偵錯服務，這可能會停止 Shizuku。CallVault 會隨後立即檢查，若 Shizuku 需要重新啟動會通知你。</string>
     <string name="offline_recording_warning_title">啟用離線錄音？</string>
     <string name="permission_adb_description">設定和啟動錄音器時需要，且僅在連線 Wi-Fi 時可用。透過通知配對一次，之後會自動連線。</string>
     <string name="permission_adb_not_connected">未連線——輕觸進行設定</string>

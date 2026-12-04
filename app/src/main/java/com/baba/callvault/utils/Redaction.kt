@@ -24,6 +24,9 @@ import com.baba.callvault.integrations.adb.TraceText
  * 4. the new hand-loop rules (phone URIs, paths, mDNS serials, host names, MAC, long hex and digit runs, short numbers
  *    after a phone word), then the existing [LogRedaction] rules (numbers, names, e-mail, API keys) and LAN addresses;
  * 5. linear by construction: no new rule is a regex (RegexCostGuardTest holds the old ones);
+ * 5b. [RedactionLogLines]: an installed-APK path is always cut, and after a throwable's separator quoted spans and `{…}` dumps are cut.
+ *    `strict` is for a line an OLDER redactor wrote (no generation stamp, [RedactorGeneration]): its message is cut, and so are
+ *    loopback ports;
  * 6. FAIL CLOSED: any throw in any step withholds the line, `[line withheld: redactor error <Class>] keys=<k1,…>`, with
  *    only the keys of [KnownLogKeys] and `<key>` for any other. Raw text is never passed.
  *
@@ -58,25 +61,37 @@ object Redaction {
     internal var faultHook: ((stage: String, line: String) -> Unit)? = null
 
     /** Cleans [text] for [target]. [salt] is the app's per-install salt for [Target.EXPORT]; never throws. */
-    fun clean(text: String, target: Target, salt: String? = null, namesAroundDate: Boolean = false): String {
+    fun clean(
+        text: String,
+        target: Target,
+        salt: String? = null,
+        namesAroundDate: Boolean = false,
+        strict: Boolean = false,
+    ): String {
         val effectiveSalt = if (target == Target.ALWAYS_ON) null else salt
         return try {
             if (text.indexOf('\n') < 0) {
-                cleanLineClosed(text, target, effectiveSalt, namesAroundDate)
+                cleanLineClosed(text, target, effectiveSalt, namesAroundDate, strict, continuation = false)
             } else {
-                text.split('\n').joinToString("\n") { cleanLineClosed(it, target, effectiveSalt, namesAroundDate) }
+                // One entry, one treatment: every line is cleaned in the entry's mode, and a line that continues a message is told so.
+                var inMessage = false
+                text.split('\n').joinToString("\n") { line ->
+                    cleanLineClosed(line, target, effectiveSalt, namesAroundDate, strict, inMessage).also {
+                        inMessage = RedactionLogLines.continuesMessage(line, inMessage)
+                    }
+                }
             }
         } catch (t: Throwable) {
             withheld(t, text)
         }
     }
 
-    private fun cleanLineClosed(line: String, target: Target, salt: String?, namesAroundDate: Boolean): String = try {
+    private fun cleanLineClosed(line: String, target: Target, salt: String?, namesAroundDate: Boolean, strict: Boolean, continuation: Boolean): String = try {
         val capped = RedactionNormaliser.rawCap(line)
         stage("raw", capped)
         val normalised = RedactionNormaliser.capAtToken(RedactionNormaliser.normalise(capped), LINE_CAP_CHARS, CUT_SUFFIX)
         stage("normalised", normalised)
-        val out = matchStage(normalised, target, salt, namesAroundDate)
+        val out = matchStage(normalised, target, salt, namesAroundDate, strict, continuation)
         RedactionNormaliser.capAtToken(out, LINE_CAP_CHARS, CUT_SUFFIX).also { stage("done", it) }
     } catch (t: Throwable) {
         withheld(t, line)
@@ -87,11 +102,18 @@ object Redaction {
      * the rules are linear past the cap. Not a public entry point: it does not fail closed and does not normalise.
      */
     @VisibleForTesting
-    internal fun matchStage(normalised: String, target: Target, salt: String? = null, namesAroundDate: Boolean = false): String {
+    internal fun matchStage(
+        normalised: String,
+        target: Target,
+        salt: String? = null,
+        namesAroundDate: Boolean = false,
+        strict: Boolean = false,
+        continuation: Boolean = false,
+    ): String {
         val spans = RedactionSpans()
         var t = spans.protect(normalised)
         stage("protected", t)
-        t = newRules(t)
+        t = newRules(t, strict, continuation)
         stage("rules", t)
         t = spans.restoreContactTokens(t)
         t = TraceText.scrubHosts(LogRedaction.redact(t, if (target == Target.ALWAYS_ON) null else salt, namesAroundDate))
@@ -99,8 +121,12 @@ object Redaction {
         return spans.restoreAll(t)
     }
 
-    private fun newRules(text: String): String {
-        var t = RedactionDigits.unprotectedStamps(text)
+    private fun newRules(text: String, strict: Boolean, continuation: Boolean): String {
+        // First: an installed-APK path holds a random directory name and digits that no later rule should half-read (BabApps #518).
+        var t = RedactionLogLines.apkPaths(text)
+        // A loopback port is not personal data and our own templates print it on purpose: only a line from an older redactor loses it.
+        if (strict) t = RedactionLogLines.loopbackPorts(t)
+        t = RedactionDigits.unprotectedStamps(t)
         t = RedactionDigits.phoneUris(t)
         // content:// first (security R1, r2; both targets), so its encoded document id is cut with it and keeps the
         // text after the URI; then the path rule, which owns file:// and bare roots.
@@ -112,7 +138,8 @@ object Redaction {
         t = RedactionHosts.macs(t)
         t = RedactionDigits.longHexRuns(t)
         t = RedactionDigits.longDigitRuns(t)
-        return RedactionDigits.shortNumbersAfterPhoneWords(t)
+        t = RedactionDigits.shortNumbersAfterPhoneWords(t)
+        return RedactionLogLines.messageRules(t, strict, continuation)
     }
 
     private fun stage(name: String, text: String) {

@@ -358,6 +358,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">این کار یک درگاه اشکال‌زدایی روی گوشی شما باز می‌کند تا تماس‌ها بدون Wi-Fi ضبط شوند. این درگاه روی هر شبکه‌ای که گوشی به آن می‌پیوندد تا راه‌اندازی دوباره باز می‌ماند. فقط کلید اشکال‌زدایی گوشی شما اجازه ورود می‌دهد، اما این یک مصالحه امنیتی کوچک است. فقط اگر باید تماس‌ها را بدون Wi-Fi ضبط کنید روشنش کنید.</string>
     <string name="offline_recording_warning_shizuku">Shizuku در حال اجراست. روشن کردن این، سرویس اشکال‌زدایی Android را دوباره راه‌اندازی می‌کند که Shizuku را متوقف می‌کند — CallVault بلافاصله پس از آن دوباره اجرایش می‌کند و اگر نتواند به شما اطلاع می‌دهد.</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku با دسترسی root در حال اجراست. روشن کردن این، سرویس اشکال‌زدایی Android را دوباره راه‌اندازی می‌کند، اما Shizuku با root به کار خود ادامه می‌دهد و برای آن چیزی تغییر نمی‌کند.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku در حال اجراست. روشن کردن این، سرویس اشکال‌زدایی Android را دوباره راه‌اندازی می‌کند که ممکن است Shizuku را متوقف کند. CallVault بلافاصله پس از آن بررسی می‌کند و اگر لازم باشد Shizuku دوباره اجرا شود به شما اطلاع می‌دهد.</string>
     <string name="offline_recording_warning_title">ضبط آفلاین فعال شود؟</string>
     <string name="permission_adb_description">برای راه‌اندازی و شروع ضبط‌کننده لازم است و فقط روی Wi-Fi کار می‌کند. یک‌بار از طریق اعلان مرتبط‌سازی کنید، سپس به‌صورت خودکار متصل می‌شود.</string>
     <string name="permission_adb_not_connected">متصل نیست — برای راه‌اندازی بزنید</string>

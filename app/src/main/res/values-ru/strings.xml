@@ -285,6 +285,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">Это открывает на телефоне порт отладки, чтобы звонки записывались без Wi-Fi. Порт открыт в каждой сети, к которой подключается телефон, до перезагрузки. Внутрь пускает только ключ отладки вашего телефона, но это небольшой компромисс с безопасностью. Включайте, только если нужно записывать звонки без Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Shizuku сейчас запущен. Включение этой функции перезапустит службу отладки Android, из-за чего Shizuku остановится — CallVault сразу запустит его снова и сообщит, если это не получится.</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku запущен с правами root. Включение этой функции перезапустит службу отладки Android, но Shizuku с root продолжит работать, так что для него ничего не изменится.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku сейчас запущен. Включение этой функции перезапустит службу отладки Android, из-за чего Shizuku может остановиться. CallVault сразу проверит это и сообщит, если Shizuku нужно запустить снова.</string>
     <string name="offline_recording_warning_title">Включить запись без Wi-Fi?</string>
     <string name="permission_adb_description">Нужна для настройки и запуска рекордера и работает только через Wi-Fi. Выполните сопряжение один раз через уведомление — дальше подключение будет автоматическим.</string>
     <string name="permission_adb_not_connected">Не подключено — нажмите, чтобы настроить</string>

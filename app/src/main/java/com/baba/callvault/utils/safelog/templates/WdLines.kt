@@ -218,6 +218,10 @@ enum class WdLines(override val text: String) : LogTemplate {
     BG_RETRY_QUEUED("after the first unlock: the count will be tried once more at the next start of the app ({})"),
     BG_LOOKUP_NOT_CANCELLED("after the first unlock: a contacts lookup passed its {} ms bound without acknowledging the cancel; its provider may still hold the count"),
     BG_RETRY_FINAL("after the first unlock: the count was tried a second time and still could not be finished ({})"),
+    LB_FALSE_WHY("returned false (no exception) after {}ms: {}"),
+    LB_PORT_ACCEPTS("something accepts a TCP connection on the port (adbd, or another listener), so the ADB handshake did not complete"),
+    LB_PORT_REFUSED("nothing accepts a TCP connection on the port, so adbd is not listening there"),
+    LB_PORT_UNREAD("whether the port accepts a TCP connection could not be read"),
     ;
     override val area get() = "WD"
 }

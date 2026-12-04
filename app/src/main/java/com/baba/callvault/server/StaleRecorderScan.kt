@@ -316,7 +316,9 @@ internal class StaleRecorderScan(
 
     /** `pid=123 ppid=45 start=<ticks since boot> argv=app_process / …` for the log. */
     private fun describe(pid: Int, cmdline: String, f: List<String>?): SafeLine {
-        val argv = cmdline.replace('\u0000', ' ').trim().take(120)
+        // Only the process's NAME is printed, but it is worked out from the arguments: cut at 120 characters the install directory fell off
+        // and our own older recorder read as "not CallVault's" (BabApps #519).
+        val argv = cmdline.replace('\u0000', ' ').trim().take(DESCRIBE_ARGV_CHARS)
         val question = Arg.line(SafeLine.of(RecorderLines.RS_UNKNOWN_Q))
         return SafeLine.of(
             RecorderLines.RS_SRS_DESC, Arg.pid(pid),
@@ -341,6 +343,9 @@ internal class StaleRecorderScan(
         private const val DAEMON_CLASS = RecorderProcessFilter.DAEMON_CLASS
         private const val PACKAGE_PREFIX = "com.baba.callvault"
 
+        /** Enough of a command line for the name to be told from its install directory (the kernel allows 4096). */
+        private const val DESCRIBE_ARGV_CHARS = 1024
+
         /**
          * A process worth LOOKING at by its command line (NUL-separated): our daemon's class anywhere on it, or a process named
          * `com.baba.callvault…:recorder`. Whether it is OURS to kill is [RecorderProcessFilter.classify]'s call, never this one's.
@@ -348,7 +353,8 @@ internal class StaleRecorderScan(
         fun isRecorderCandidate(cmdline: String): Boolean {
             if (cmdline.isEmpty()) return false
             if (cmdline.replace('\u0000', ' ').contains(DAEMON_CLASS)) return true
-            val argv0 = cmdline.substringBefore('\u0000').trim()
+            // Also a name given as a PATH (a decoy, a copy of `sh`): not ours to kill, but said in the "leaving" line instead of skipped (BabApps #519).
+            val argv0 = cmdline.substringBefore('\u0000').trim().substringAfterLast('/')
             return argv0.startsWith(PACKAGE_PREFIX) && argv0.endsWith(":recorder")
         }
 

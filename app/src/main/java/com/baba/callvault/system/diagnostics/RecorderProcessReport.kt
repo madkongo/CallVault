@@ -87,7 +87,8 @@ object RecorderProcessReport {
         val argv = args.trim().split(' ').filter { it.isNotEmpty() }
         val base = argv.firstOrNull()?.substringAfterLast('/') ?: return "[other]"
         if (base !in KNOWN_NAMES) return "[other]"
-        if (!base.startsWith("app_process")) return base
+        // Our process names given as a path are a copy or a decoy, never our recorder (the real one's name is not a path).
+        if (!base.startsWith("app_process")) return if (base.startsWith(OUR_PACKAGE) && argv[0].contains('/')) "$base (started from a path, not CallVault's)" else base
         val rest = argv.drop(1)
         // W3-G13 §4.1: ours by the same rule the clearing step uses (exact name, or the daemon class not run from another install).
         if (RecorderProcessFilter.classify(argv.joinToString("\u0000"), OUR_PACKAGE) == RecorderProcessFilter.Class.OURS) return "$base (CallVault's recorder)"

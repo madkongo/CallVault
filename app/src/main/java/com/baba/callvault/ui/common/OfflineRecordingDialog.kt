@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.integrations.adb.LoopbackArm
 import com.baba.callvault.ui.viewmodels.OfflineToggleRunner
+import com.baba.callvault.integrations.adb.ShizukuServerKind
 import kotlinx.coroutines.delay
 
 /** Whether the dialog is turning off-Wi-Fi recording ON (with a warning gate) or OFF. */
@@ -56,9 +57,11 @@ fun OfflineRecordingDialog(
     // Read once, when the dialog opens: it decides a sentence in the warning, and a Shizuku that starts or
     // stops while the user reads it would make the text change under them for no benefit.
     // Off the main thread (BabApps #505); false until the bounded read answers, and false when the server does not.
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val shizukuRunning by androidx.compose.runtime.produceState(false) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.server.ShizukuStatusRead.isRunning(appContext) }
+    // Null when no server runs; otherwise who it runs as, from its uid. One read, so the sentence cannot change under the reader.
+    val shizukuKind by androidx.compose.runtime.produceState<ShizukuServerKind?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.server.ShizukuStatusRead.serverKind() // one bounded probe, not a status read and then a probe
+        }
     }
 
     // Auto-close a short moment after a successful enable; the OK button can close it sooner.
@@ -90,7 +93,7 @@ fun OfflineRecordingDialog(
                 // after the fact. See ShizukuChurnPolicy.
                 OfflineToggleRunner.DialogView.Warning -> Text(
                     stringResource(R.string.offline_recording_warning_message) +
-                        if (shizukuRunning) "\n\n" + stringResource(R.string.offline_recording_warning_shizuku) else ""
+                        shizukuKind?.let { "\n\n" + stringResource(offlineShizukuWarningRes(it)) }.orEmpty()
                 )
                 is OfflineToggleRunner.DialogView.Working -> WorkingRow(
                     if (view.mode == OfflineDialogMode.ENABLE) R.string.home_whatsnew_offline_enabling
@@ -117,6 +120,14 @@ fun OfflineRecordingDialog(
             }
         },
     )
+}
+
+/** The sentence about Shizuku in the warning: a shell server stops, a root one does not, an unknown one is not claimed either way (BabApps #519). */
+@StringRes
+internal fun offlineShizukuWarningRes(kind: ShizukuServerKind): Int = when (kind) {
+    ShizukuServerKind.SHELL -> R.string.offline_recording_warning_shizuku
+    ShizukuServerKind.ROOT -> R.string.offline_recording_warning_shizuku_root
+    ShizukuServerKind.UNKNOWN -> R.string.offline_recording_warning_shizuku_unknown
 }
 
 @Composable
