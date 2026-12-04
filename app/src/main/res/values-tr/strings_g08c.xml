@@ -9,16 +9,16 @@
     <string name="maker_steps_open_screen">Aç: %1$s</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_oneplus">Şimdi bu Uygulama bilgisi sayfasında “Pil”e dokunun, ardından “Arka plan etkinliğine izin ver”i (Kısıtlamasız) seçin — OnePlus/OxygenOS’ta kaydın arka planda hayatta kalması için gereklidir.</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">Bu Uygulama bilgisi sayfasında “Pil tasarrufu”nu açın ve “Kısıtlama yok”u seçin. Arka planda başlayabilmesi için CallVault’ta “Otomatik başlat”ı da açın (Güvenlik uygulaması › İzinler › Otomatik başlat). Daha fazlası: dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">Bu Uygulama bilgisi sayfasında “Pil”e dokunun ve “Kısıtlanmamış”ı seçin. Ayrıca CallVault’u “Uyuyan uygulamalar” ve “Derin uyuyan uygulamalar”dan çıkarın (Ayarlar › Pil › Arka plan kullanım sınırları). Daha fazlası: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">Uygulama bilgisi sayfasında “Pil tasarrufu”nu açın ve “Kısıtlama yok”u seçin. Arka planda başlayabilmesi için CallVault’ta “Otomatik başlat”ı da açın (Güvenlik uygulaması › İzinler › Otomatik başlat). Daha fazlası: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">Uygulama bilgisi sayfasında “Pil”e dokunun ve “Kısıtlanmamış”ı seçin. Ayrıca CallVault’u “Uyuyan uygulamalar” ve “Derin uyuyan uygulamalar”dan çıkarın (Ayarlar › Pil › Arka plan kullanım sınırları). Daha fazlası: dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">Ayarlar › Uygulamalar › Uygulama başlatma bölümünü açın, CallVault’u bulun, “Manuel yönet” olarak değiştirin ve Otomatik başlatma, İkincil başlatma ve Arka planda çalıştırma izinlerini verin. Bunu yaparken Geliştirici seçeneklerini açmayın. Daha fazlası: dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">Bu Uygulama bilgisi sayfasında “Pil”e dokunun ve “Arka plan etkinliğine izin ver”i (veya “Kısıtlama yok”u) seçin. CallVault’a ayrıca “Otomatik başlat” ve “Yüksek arka plan güç tüketimi” altında izin verin. Daha fazlası: dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">Bu Uygulama bilgisi sayfasında “Pil kullanımı”na dokunun ve “Arka plan etkinliğine izin ver”i seçin, ardından “Otomatik başlatmaya izin ver”i de açın. Daha fazlası: dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">Bu Uygulama bilgisi sayfasında pil ayarını açın ve “Kısıtlanmamış” ya da “Arka plan etkinliğine izin ver”i seçin. Telefonunuzda “Otomatik başlat” veya “Uyuyan uygulamalar” varsa CallVault’a orada da izin verin. Daha fazlası: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">Uygulama bilgisi sayfasında “Pil”e dokunun ve “Arka plan etkinliğine izin ver”i (veya “Kısıtlama yok”u) seçin. CallVault’a ayrıca “Otomatik başlat” ve “Yüksek arka plan güç tüketimi” altında izin verin. Daha fazlası: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">Uygulama bilgisi sayfasında “Pil kullanımı”na dokunun ve “Arka plan etkinliğine izin ver”i seçin, ardından “Otomatik başlatmaya izin ver”i de açın. Daha fazlası: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">Uygulama bilgisi sayfasında pil ayarını açın ve “Kısıtlanmamış” ya da “Arka plan etkinliğine izin ver”i seçin. Telefonunuzda “Otomatik başlat” veya “Uyuyan uygulamalar” varsa CallVault’a orada da izin verin. Daha fazlası: dontkillmyapp.com</string>
 </resources>

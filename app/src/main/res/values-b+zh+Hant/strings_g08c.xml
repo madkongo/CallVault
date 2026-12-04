@@ -9,16 +9,16 @@
     <string name="maker_steps_open_screen">開啟 %1$s</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_oneplus">現在在此 App 資訊頁面，輕觸「電池」，然後選擇「允許背景活動」（無限制）——這是錄音在背景保持執行所必需的（適用於 OnePlus/OxygenOS）。</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">在此 App 資訊頁面，開啟「省電策略」並選擇「無限制」。另外請為 CallVault 開啟「自啟動」（安全中心 ▸ 權限 ▸ 自啟動），讓它能在背景啟動。更多資訊：dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">在此 App 資訊頁面，輕觸「電池」並選擇「不受限制」。另外請將 CallVault 從「休眠中的應用程式」和「深度休眠中的應用程式」中移除（設定 ▸ 電池 ▸ 背景使用限制）。更多資訊：dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">在 App 資訊頁面，開啟「省電策略」並選擇「無限制」。另外請為 CallVault 開啟「自啟動」（安全中心 ▸ 權限 ▸ 自啟動），讓它能在背景啟動。更多資訊：dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">在 App 資訊頁面，輕觸「電池」並選擇「不受限制」。另外請將 CallVault 從「休眠中的應用程式」和「深度休眠中的應用程式」中移除（設定 ▸ 電池 ▸ 背景使用限制）。更多資訊：dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">開啟 設定 ▸ 應用程式 ▸ 應用程式啟動管理，找到 CallVault，切換為「手動管理」，並允許自動啟動、關聯啟動和背景活動。進行這些操作時請勿開啟開發人員選項。更多資訊：dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">在此 App 資訊頁面，輕觸「電池」並選擇「允許背景活動」（或「無限制」）。另外請在「自啟動」和「背景高耗電」中允許 CallVault。更多資訊：dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">在此 App 資訊頁面，輕觸「耗電量」並選擇「允許背景活動」，然後再開啟「允許自動啟動」。更多資訊：dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">在此 App 資訊頁面，開啟電池設定並選擇「不受限制」或「允許背景活動」。如果你的手機有「自啟動」或「休眠中的應用程式」，也請在那裡允許 CallVault。更多資訊：dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">在 App 資訊頁面，輕觸「電池」並選擇「允許背景活動」（或「無限制」）。另外請在「自啟動」和「背景高耗電」中允許 CallVault。更多資訊：dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">在 App 資訊頁面，輕觸「耗電量」並選擇「允許背景活動」，然後再開啟「允許自動啟動」。更多資訊：dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">在 App 資訊頁面，開啟電池設定並選擇「不受限制」或「允許背景活動」。如果你的手機有「自啟動」或「休眠中的應用程式」，也請在那裡允許 CallVault。更多資訊：dontkillmyapp.com</string>
 </resources>

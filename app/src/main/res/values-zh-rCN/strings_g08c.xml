@@ -9,16 +9,16 @@
     <string name="maker_steps_open_screen">打开%1$s</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_oneplus">现在在此应用信息页面，点按“电池”，然后选择“允许后台活动”（无限制）——这是录音在后台保持运行所必需的（适用于 OnePlus/OxygenOS）。</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_xiaomi">在此应用信息页打开“省电策略”，选择“无限制”。同时为 CallVault 开启“自启动”（安全中心 › 权限 › 自启动），使其能在后台启动。更多信息：dontkillmyapp.com/xiaomi</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_samsung">在此应用信息页点按“电池”，选择“不受限制”。同时请将 CallVault 从“休眠应用”和“深度休眠应用”中移除（设置 › 电池 › 后台使用限制）。更多信息：dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_xiaomi">在应用信息页打开“省电策略”，选择“无限制”。同时为 CallVault 开启“自启动”（安全中心 › 权限 › 自启动），使其能在后台启动。更多信息：dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_samsung">在应用信息页点按“电池”，选择“不受限制”。同时请将 CallVault 从“休眠应用”和“深度休眠应用”中移除（设置 › 电池 › 后台使用限制）。更多信息：dontkillmyapp.com/samsung</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
     <string name="maker_steps_huawei_honor">打开 设置 › 应用 › 应用启动管理，找到 CallVault，切换为“手动管理”，并允许自启动、关联启动和后台活动。操作期间请勿打开开发者选项。更多信息：dontkillmyapp.com/huawei</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_vivo">在此应用信息页点按“电池”，选择“允许后台活动”（或“无限制”）。同时在“自启动”和“后台高耗电”中允许 CallVault。更多信息：dontkillmyapp.com/vivo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_oppo_realme">在此应用信息页点按“耗电管理”，选择“允许后台活动”，然后再开启“允许自动启动”。更多信息：dontkillmyapp.com/oppo</string>
-    <!-- 🧪 machine translation 2026-11-30 (rf/g08-c), needs a native-speaker check -->
-    <string name="maker_steps_other">在此应用信息页打开电池设置，选择“不受限制”或“允许后台活动”。如果手机有“自启动”或“休眠应用”，也请在那里允许 CallVault。更多信息：dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_vivo">在应用信息页点按“电池”，选择“允许后台活动”（或“无限制”）。同时在“自启动”和“后台高耗电”中允许 CallVault。更多信息：dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_oppo_realme">在应用信息页点按“耗电管理”，选择“允许后台活动”，然后再开启“允许自动启动”。更多信息：dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/lows-d), needs a native-speaker check -->
+    <string name="maker_steps_other">在应用信息页打开电池设置，选择“不受限制”或“允许后台活动”。如果手机有“自启动”或“休眠应用”，也请在那里允许 CallVault。更多信息：dontkillmyapp.com</string>
 </resources>
