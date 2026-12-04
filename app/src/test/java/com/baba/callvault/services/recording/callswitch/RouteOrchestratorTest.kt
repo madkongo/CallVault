@@ -118,6 +118,66 @@ class RouteOrchestratorTest {
         assertTrue("declared DECIDE_ERROR after the declaration time: " + w.calls, w.calls.any { it.startsWith("declare:DECIDE_ERROR") })
     }
 
+    // ---- r5 H3: a non-final answer is retried, an UNKNOWN switch is settled by the recorder's own CHECK ----
+
+    @Test fun `a probe that fell in a silent stretch is asked again after the back-off and the call is then switched`() {
+        val w = World(); w.probeAnswer = ProbeState.SILENT
+        val o = RouteOrchestrator(w)
+        w.inputs = { _, p -> base(4_000).copy(probe = p) }
+        w.now = 0; o.tick()                                   // probe 1: silent
+        w.probeAnswer = ProbeState.HEARD
+        w.now = 1_000; o.tick(); w.now = 3_000; o.tick()      // inside the back-off: stays, asks nothing
+        assertEquals("one probe so far: " + w.calls, 1, w.calls.count { it == "probe" })
+        w.now = 5_000; o.tick()                               // back-off over: probe 2
+        w.now = 6_000; o.tick()
+        assertEquals(listOf("probe", "stay:PROBE_SILENT", "probe", "switch:SINK", "switched:SINK:1"), w.calls.filter { it != "close" })
+        assertEquals(FarChoice.SINK, o.state.far)
+    }
+
+    @Test fun `an unavailable probe and a refused switch are retried, and the retries stop at MAX_PROBES`() {
+        val w = World(); w.probeAnswer = ProbeState.HEARD; w.switchAnswer = SwitchResult.REFUSED
+        val o = RouteOrchestrator(w)
+        w.inputs = { _, p -> base(4_000).copy(probe = p) }
+        for (t in 0..60) { w.now = t * 1_000L; o.tick() }
+        val probes = w.calls.count { it == "probe" }
+        assertEquals("exactly MAX_PROBES probes, then no more: " + w.calls, SwitchThresholds.MAX_PROBES, probes)
+        assertTrue("a refused switch was asked for more than once: " + w.calls, w.calls.count { it.startsWith("switch:") } > 1)
+    }
+
+    @Test fun `a K1 whose answer came late is settled by the next CHECK that says far is the sink, and the working sink is never closed on the stale belief`() {
+        val w = World(); w.switchAnswer = SwitchResult.UNKNOWN
+        val o = RouteOrchestrator(w)
+        w.inputs = { _, p -> base(4_000).copy(probe = p) }
+        w.now = 0; o.tick(); w.now = 1_000; o.tick()          // probe, then the K1 switch answers UNKNOWN
+        assertEquals(FarChoice.VC_FAR, o.state.far)
+        w.inputs = { _, p -> base(4_000).copy(probe = p, recorderFar = FarChoice.SINK) }
+        w.now = 2_000; o.tick()
+        assertEquals("the route follows the recorder", FarChoice.SINK, o.state.far)
+        w.calls.clear()
+        for (t in 3..40) { w.now = t * 1_000L; o.tick() }
+        assertTrue("no declared failure and no close of a working sink: " + w.calls, w.calls.none { it.startsWith("declare") || it == "close" })
+    }
+
+    @Test fun `an UNKNOWN switch is not settled by a CHECK that says the recorder is still on VOICE_CALL's far`() {
+        val w = World(); w.switchAnswer = SwitchResult.UNKNOWN
+        val o = RouteOrchestrator(w)
+        w.inputs = { _, p -> base(4_000).copy(probe = p, recorderFar = FarChoice.VC_FAR) }
+        w.now = 0; o.tick(); w.now = 1_000; o.tick(); w.now = 2_000; o.tick()
+        assertEquals(FarChoice.VC_FAR, o.state.far)
+        assertEquals(0, o.state.switchesUsed)
+    }
+
+    // ---- r5 M2: the call's end and an in-flight tick ----
+
+    @Test fun `after the call has ended a tick tells nothing and changes nothing`() {
+        val w = World(); w.probeAnswer = ProbeState.SILENT
+        val o = RouteOrchestrator(w)
+        w.inputs = { _, p -> base(25_000).copy(probe = p) }
+        o.markEnded()
+        repeat(5) { w.now += 1_000; o.tick() }
+        assertTrue("nothing was asked, closed or declared after the end: " + w.calls, w.calls.isEmpty())
+    }
+
     @Test fun `no port can stop the recording`() {
         // D3-3 by construction: the interface has no stop, end or release; a declared failure only closes the candidate and tells.
         val names = RoutePorts::class.java.methods.map { it.name.lowercase() }

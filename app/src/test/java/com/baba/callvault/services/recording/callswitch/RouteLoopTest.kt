@@ -58,4 +58,19 @@ class RouteLoopTest {
         loop.stop()
         assertEquals("one tick for the first poke, one for all the rest", 2, n.get())
     }
+
+    @Test(timeout = 20_000) fun `awaitStopped waits, bounded, for a tick that is still running after stop`() {
+        val inside = CountDownLatch(1); val release = CountDownLatch(1)
+        val loop = RouteLoop({ inside.countDown(); release.await(10, TimeUnit.SECONDS) }, periodMs = 60_000)
+        loop.start(); loop.poke()
+        assertTrue(inside.await(10, TimeUnit.SECONDS))
+        loop.stop()
+        assertFalse("the tick is still in flight: the wait gives up at its bound", loop.awaitStopped(100))
+        release.countDown()
+        assertTrue("and once the tick is over the loop has ended", loop.awaitStopped(5_000))
+    }
+
+    @Test fun `awaitStopped on a loop that never ran is true at once`() {
+        assertTrue(RouteLoop({}, periodMs = 10).awaitStopped(10))
+    }
 }
