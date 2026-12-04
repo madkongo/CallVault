@@ -107,6 +107,27 @@ class MakerBackgroundScreensTest {
         assertNotNull(MakerBackgroundScreens.resolve(app))
     }
 
+    @Test fun `a failed look is not repeated for a minute, then asked again`() {
+        var looks = 0
+        val failing: (Id) -> CharSequence? = { looks++; throw IllegalStateException("dead package manager") }
+
+        assertNull(MakerBackgroundScreens.resolveWith(app, 1_000L, failing))
+        val afterFirst = looks
+        assertTrue("the first answer looked at the candidates", afterFirst > 0)
+        assertNull(MakerBackgroundScreens.resolveWith(app, 1_000L + MakerBackgroundScreens.UNKNOWN_TTL_MS - 1, failing))
+        assertEquals("no look inside the minute", afterFirst, looks)
+
+        assertNull(MakerBackgroundScreens.resolveWith(app, 1_000L + MakerBackgroundScreens.UNKNOWN_TTL_MS, failing))
+        assertEquals("asked again after it", afterFirst * 2, looks)
+    }
+
+    @Test fun `a screen that appears after a failed look is found once the minute is up`() {
+        val boom: (Id) -> CharSequence? = { throw IllegalStateException("x") }
+        assertNull(MakerBackgroundScreens.resolveWith(app, 0L, boom))
+        val found = MakerBackgroundScreens.resolveWith(app, MakerBackgroundScreens.UNKNOWN_TTL_MS, onlyThese(Id.entries[2]))
+        assertEquals(ComponentName(Id.entries[2].packageName, Id.entries[2].className), found!!.intent.component)
+    }
+
     @Test fun `app info opens this app's own page`() {
         val i = MakerBackgroundScreens.appInfo(app)
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, i.action)

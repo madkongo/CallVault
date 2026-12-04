@@ -13,6 +13,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.net.toUri
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
@@ -63,14 +64,21 @@ object MakerBackgroundScreens {
         /** Every candidate answered "not on this phone". */
         data object None : Outcome
 
-        /** At least one look failed and nothing was found: not a verdict, never cached. */
+        /** At least one look failed and nothing was found: not a verdict; remembered for [UNKNOWN_TTL_MS] only. */
         data object Unknown : Outcome
 
         data class Found(val id: Id, val label: CharSequence) : Outcome
     }
 
-    /** The cache holds a verdict ([Outcome.Found] or [Outcome.None]) only; a failed look is asked again at the next call. */
-    private class Cached(val screen: MakerScreen?)
+    /**
+     * The cache holds a verdict ([Outcome.Found] or [Outcome.None]) for the process. A failed look ([screen] null, [unknownAtMs] set)
+     * is held for [UNKNOWN_TTL_MS] only: asked again after that, but never up to 17 package-manager looks on every Home resume
+     * while the package manager is unhealthy.
+     */
+    private class Cached(val screen: MakerScreen?, val unknownAtMs: Long? = null)
+
+    /** How long a failed look is not repeated. */
+    internal const val UNKNOWN_TTL_MS = 60_000L
 
     @Volatile private var cached: Cached? = null
     private val toldProbeFailure = AtomicBoolean(false)
@@ -96,13 +104,14 @@ object MakerBackgroundScreens {
 
     /**
      * Blocking (one package-manager look per candidate, at most [Id.entries] of them), so never on the main thread; cached per process.
-     * null = none on this phone, or not known right now.
+     * null = none on this phone, or not known right now (a failed look is remembered for [UNKNOWN_TTL_MS]).
      */
-    fun resolve(context: Context): MakerScreen? {
-        cached?.let { return it.screen }
+    fun resolve(context: Context): MakerScreen? = resolve(context, SystemClock.elapsedRealtime())
+
+    internal fun resolve(context: Context, nowMs: Long): MakerScreen? {
         val app = context.applicationContext
         val pm = app.packageManager
-        val outcome = probe(onFailure = { tellProbeFailed(app, it) }) { id ->
+        return resolveWith(app, nowMs) { id ->
             val info = try {
                 pm.getActivityInfo(ComponentName(id.packageName, id.className), 0)
             } catch (e: PackageManager.NameNotFoundException) {
@@ -111,6 +120,15 @@ object MakerBackgroundScreens {
             // Not exported or switched off: the tap would be refused, so it is not offered.
             if (info != null && info.exported && info.enabled) info.loadLabel(pm) else null
         }
+    }
+
+    /** [resolve] over a [look] (a seam for tests): the cached verdict, or one probe. */
+    internal fun resolveWith(app: Context, nowMs: Long, look: (Id) -> CharSequence?): MakerScreen? {
+        cached?.let { c ->
+            val at = c.unknownAtMs
+            if (at == null || nowMs - at in 0 until UNKNOWN_TTL_MS) return c.screen
+        }
+        val outcome = probe(onFailure = { tellProbeFailed(app, it) }, look = look)
         return when (outcome) {
             is Outcome.Found -> MakerScreen(Intent().setComponent(ComponentName(outcome.id.packageName, outcome.id.className)), outcome.label)
                 .also { cached = Cached(it) }
@@ -118,7 +136,10 @@ object MakerBackgroundScreens {
                 cached = Cached(null)
                 null
             }
-            Outcome.Unknown -> null
+            Outcome.Unknown -> {
+                cached = Cached(null, unknownAtMs = nowMs)
+                null
+            }
         }
     }
 
