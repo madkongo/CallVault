@@ -27,7 +27,8 @@ class ConnectWhyTest {
         val why = ConnectWhy.of(thrown = null, elapsedMs = 42, probePort = 5555, accepts = { true })
         assertEquals("returned false (no exception)", why.plain.render())
         assertTrue(why.shown.render(), why.shown.render().startsWith("returned false (no exception) after 42ms"))
-        assertTrue(why.shown.render(), why.shown.render().contains("accepts a TCP connection"))
+        assertTrue(why.shown.render(), why.shown.render().contains("something accepts a TCP connection"))
+        assertFalse("a listener on the port is not proof that adbd is it", why.shown.render().contains("adbd listens"))
         assertTrue(why.shown.render(), why.shown.render().contains("handshake"))
     }
 
@@ -60,6 +61,18 @@ class ConnectWhyTest {
         val why = ConnectWhy.of(thrown = null, elapsedMs = 9, probePort = null, accepts = { probed = true; true })
         assertFalse(probed)
         assertEquals(why.plain.render(), why.shown.render())
+    }
+
+    @Test
+    fun theTraceKeyIsTheShownCauseSoAChangeOfReasonIsNotSwallowedButAChangeOfMillisecondsIs() {
+        val gate = TraceGate(now = { 0L })
+        fun key(why: ConnectWhy.Why) = "connect-failed:loopback tcpip :5555:${why.shown.render()}"
+        val accepts42 = ConnectWhy.of(null, 42, 5555) { true }
+        val accepts900 = ConnectWhy.of(null, 900, 5555) { true }
+        val refused = ConnectWhy.of(null, 5, 5555) { false }
+        assertTrue(gate.admit(key(accepts42)))
+        assertFalse("same reason, other milliseconds: one line", gate.admit(key(accepts900)))
+        assertTrue("the reason changed: said", gate.admit(key(refused)))
     }
 
     @Test

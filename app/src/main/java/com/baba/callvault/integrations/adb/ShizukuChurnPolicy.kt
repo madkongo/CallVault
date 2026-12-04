@@ -32,6 +32,13 @@ enum class ShizukuServerKind {
         private const val ROOT_UID = 0
         private const val SHELL_UID = 2000
 
+        /** One probe answers the dialog: null when no server answers, UNKNOWN when it hangs or has no readable uid, else by uid. */
+        fun ofProbe(probe: ShizukuProbe): ShizukuServerKind? = when {
+            !probe.answers -> null
+            probe.hung -> UNKNOWN
+            else -> ofUid(probe.uid)
+        }
+
         fun ofUid(uid: Int?): ShizukuServerKind = when (uid) {
             ROOT_UID -> ROOT
             SHELL_UID -> SHELL

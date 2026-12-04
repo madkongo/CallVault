@@ -66,6 +66,15 @@ class ShizukuServerKindTest {
     }
 
     @Test
+    fun oneProbeAnswersAllThreeStatesOfTheDialog() {
+        assertEquals(null, ShizukuServerKind.ofProbe(ShizukuProbe(false, "none")))
+        assertEquals(ShizukuServerKind.UNKNOWN, ShizukuServerKind.ofProbe(ShizukuProbe(true, "busy", hung = true)))
+        assertEquals(ShizukuServerKind.ROOT, ShizukuServerKind.ofProbe(ShizukuProbe(true, "uid=0 version=13")))
+        assertEquals(ShizukuServerKind.SHELL, ShizukuServerKind.ofProbe(ShizukuProbe(true, "uid=2000 version=13")))
+        assertEquals(ShizukuServerKind.UNKNOWN, ShizukuServerKind.ofProbe(ShizukuProbe(true, "unreadable")))
+    }
+
+    @Test
     fun aRootServerIsNotSaidToHaveStopped() {
         val line = restartLine(ShizukuProbe(true, "uid=0 version=13"))
         assertTrue(line, line.contains("runs as root"))

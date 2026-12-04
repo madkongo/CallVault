@@ -135,6 +135,13 @@ internal object ShizukuStatusRead {
 
     private fun ShizukuStatusReading?.toStatus(): ShizukuStatus = (this as? ShizukuStatusReading.Known)?.status ?: ShizukuStatus.NOT_ANSWERING
 
+    /**
+     * Who the running server runs as, from ONE bounded probe ([ShizukuBackend.probe], which has its own cap): null when no server answers,
+     * UNKNOWN when it hangs or its uid is unreadable. For the off-Wi-Fi warning, which says a different thing for each. Off the main thread.
+     */
+    fun serverKind(): com.baba.callvault.integrations.adb.ShizukuServerKind? =
+        com.baba.callvault.integrations.adb.ShizukuServerKind.ofProbe(ShizukuBackend.probe())
+
     /** Whether a server answers: true only on a positive answer within the cap. */
     fun isRunning(context: Context): Boolean = (read(context) as? ShizukuStatusReading.Known)?.status?.let { it != ShizukuStatus.NOT_RUNNING && it != ShizukuStatus.NOT_INSTALLED } == true
 }

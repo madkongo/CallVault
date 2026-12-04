@@ -1338,7 +1338,7 @@ object AdbShell {
         } else {
             val cause = ConnectWhy.of(thrown.get(), android.os.SystemClock.elapsedRealtime() - startedAt, probePort)
             lastConnectFailure = cause.shown
-            if (connectTraceGate.admit("connect-failed:$what:${cause.plain}")) {
+            if (connectTraceGate.admit("connect-failed:$what:${cause.shown}")) {
                 runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.CN_FAILED_EVENT, Arg.line(what), Arg.line(lastConnectFailure))) }
             }
         }

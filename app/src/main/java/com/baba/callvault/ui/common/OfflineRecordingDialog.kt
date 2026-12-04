@@ -61,11 +61,7 @@ fun OfflineRecordingDialog(
     // Null when no server runs; otherwise who it runs as, from its uid. One read, so the sentence cannot change under the reader.
     val shizukuKind by androidx.compose.runtime.produceState<ShizukuServerKind?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (com.baba.callvault.server.ShizukuStatusRead.isRunning(appContext)) {
-                ShizukuServerKind.ofUid(com.baba.callvault.server.ShizukuBackend.probe().uid)
-            } else {
-                null
-            }
+            com.baba.callvault.server.ShizukuStatusRead.serverKind() // one bounded probe, not a status read and then a probe
         }
     }
 
