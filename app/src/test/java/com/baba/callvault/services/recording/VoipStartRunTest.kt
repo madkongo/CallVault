@@ -208,7 +208,8 @@ class VoipStartRunTest {
             override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose) = verdict(devyceUnderTeamsMode)
             override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) {
                 if (++calls == 1) throw IllegalStateException("x")
-                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                // A binder call cannot be interrupted: the abandoned retry's call returns on its own time.
+                try { release.await(5, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { release.await(5, java.util.concurrent.TimeUnit.SECONDS) }
             }
             override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) = Unit
             override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
