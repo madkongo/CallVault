@@ -1281,7 +1281,7 @@ object AdbShell {
         // Another app (a Shizuku fork's TCP mode) may have moved adbd to its own port. Use that one rather
         // than re-arming ours: re-arming restarts adbd and stops that app, and its watchdog moves adbd back.
         for (port in LoopbackPorts.candidates(ourPort, adbdTcpPort())) {
-            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port)), budgetMs = budgetMs) { mgr.connect("127.0.0.1", port) }) {
+            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port)), budgetMs = budgetMs, probePort = port) { mgr.connect("127.0.0.1", port) }) {
                 SetupLog.i(
                     SetupTag.ADB_SHELL,
                     SafeLine.of(if (port == ourPort) SetupLines.LOOPBACK_CONNECTED else SetupLines.LOOPBACK_CONNECTED_OTHER_APP, Arg.port(port)),
@@ -1314,11 +1314,10 @@ object AdbShell {
     private fun connectBounded(
         context: Context,
         what: SafeLine,
-        onFailure: (Throwable) -> Unit = {},
-        budgetMs: Long = CONNECT_BUDGET_MS,
+        onFailure: (Throwable) -> Unit = {}, budgetMs: Long = CONNECT_BUDGET_MS, probePort: Int? = null,
         connect: () -> Boolean,
     ): Boolean {
-        val ok = java.util.concurrent.atomic.AtomicBoolean(false)
+        val startedAt = android.os.SystemClock.elapsedRealtime(); val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val thrown = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         val worker = Thread {
             runCatching { ok.set(connect()) }
@@ -1337,8 +1336,9 @@ object AdbShell {
         if (ok.get()) {
             lastConnectFailure = SafeLine.of(AdbLines.WORD_NONE)
         } else {
-            lastConnectFailure = TraceText.failureCause(thrown.get())
-            if (connectTraceGate.admit("connect-failed:$what:$lastConnectFailure")) {
+            val cause = ConnectWhy.of(thrown.get(), android.os.SystemClock.elapsedRealtime() - startedAt, probePort)
+            lastConnectFailure = cause.shown
+            if (connectTraceGate.admit("connect-failed:$what:${cause.plain}")) {
                 runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.CN_FAILED_EVENT, Arg.line(what), Arg.line(lastConnectFailure))) }
             }
         }
