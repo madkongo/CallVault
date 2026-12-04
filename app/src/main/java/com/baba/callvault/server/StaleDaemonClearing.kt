@@ -36,6 +36,9 @@ object StaleDaemonClearing {
         fun spareAllowed(inCall: Boolean?): Boolean
         fun noteSpared()
 
+        /** Waits [ms] between the rechecks after a kill (a killed process takes a moment to leave the scan). Overridden in tests. */
+        fun pause(ms: Long) { Thread.sleep(ms) }
+
         /** The staged session belongs to a call that is over (a later call began, or a call-free moment followed it). */
         fun orphanCallEnded(): Boolean
     }
@@ -64,8 +67,7 @@ object StaleDaemonClearing {
         val action = StaleDaemonPolicy.decide(staging.growing, probe, inCall)
         if (action == StaleDaemonPolicy.Action.SPARE && !env.spareAllowed(inCall)) {
             env.warn(SafeLine.of(RecorderLines.RS_SDC_NOT_SPARING, Arg.line(facts)))
-            env.kill()
-            return true
+            return killAndConfirm(env, probe)
         }
         return when (action) {
             StaleDaemonPolicy.Action.SPARE -> {
@@ -79,9 +81,33 @@ object StaleDaemonClearing {
                 } else {
                     env.log(SafeLine.of(RecorderLines.RS_SDC_KILL_STALE, Arg.line(facts)))
                 }
-                env.kill()
-                true
+                killAndConfirm(env, probe)
             }
         }
     }
+
+    /**
+     * Kills, then checks the scanned hosts are gone before the caller may launch (a second host racing the first is the worse failure).
+     * Only a scan that named pids can be checked; an unreadable recheck keeps today's answer (true) and says so.
+     */
+    private fun killAndConfirm(env: Env, probe: StaleDaemonPolicy.Probe): Boolean {
+        env.kill()
+        if (probe !is StaleDaemonPolicy.Probe.Hosts || probe.pids.isEmpty()) return true
+        var survivors: Set<Int> = probe.pids.toSet()
+        repeat(RECHECKS) { attempt ->
+            val after = StaleDaemonPolicy.parseProbe(env.probeOutput())
+            if (after !is StaleDaemonPolicy.Probe.Hosts) {
+                env.log(SafeLine.of(RecorderLines.RS_SDC_RECHECK_UNREADABLE))
+                return true
+            }
+            survivors = after.pids.toSet().intersect(probe.pids.toSet())
+            if (survivors.isEmpty()) return true
+            if (attempt < RECHECKS - 1) env.pause(RECHECK_GAP_MS)
+        }
+        env.warn(SafeLine.of(RecorderLines.RS_SDC_STILL_ALIVE, Arg.list(survivors.map { Arg.pid(it) }, ListSep.COMMA)))
+        return false
+    }
+
+    private const val RECHECKS = 3
+    private const val RECHECK_GAP_MS = 300L
 }

@@ -25,7 +25,10 @@ class StaleDaemonClearingTest {
         val probe: String? = "27774 app_process / com.baba.callvault.server.RecorderServer \ncv-end\n",
         var spareOk: Boolean = true,
         val orphanEnded: Boolean = false,
+        /** What the scan prints after the kill: by default the daemon is gone. */
+        val probeAfterKill: String? = "cv-end\n",
     ) : Env {
+        override fun pause(ms: Long) = Unit
         var spared = 0
         val warnings = mutableListOf<String>()
         override fun warn(line: SafeLine) { warnings += line.render() }
@@ -37,7 +40,7 @@ class StaleDaemonClearingTest {
         val lines = mutableListOf<String>()
         override fun staging() = Staging("/s/x.ogg", growing, SafeLine.of(RecorderLines.RS_SDC_DETAIL_MISSING))
         override fun inCall() = inCallValue
-        override fun probeOutput(): String? { probes++; return probe }
+        override fun probeOutput(): String? { probes++; return if (kills > 0) probeAfterKill else probe }
         override fun kill() { kills++ }
         override fun log(line: SafeLine) { lines += line.render() }
     }
@@ -63,6 +66,35 @@ class StaleDaemonClearingTest {
         val env = FakeEnv(growing = true, probe = "cv-end\n")
         assertTrue(StaleDaemonClearing.clear(env))
         assertEquals(1, env.kills)
+    }
+
+    @Test
+    fun `a killed daemon that is still in the scan after three rechecks means no launch, and says which pid`() {
+        val alive = "27774 app_process / com.baba.callvault.server.RecorderServer \ncv-end\n"
+        val env = FakeEnv(growing = true, inCallValue = false, probeAfterKill = alive)
+        assertFalse(StaleDaemonClearing.clear(env))
+        assertEquals(1, env.kills)
+        assertTrue(env.warnings.any { it.contains("27774") && it.contains("not launching") })
+    }
+
+    @Test
+    fun `a daemon that leaves the scan on the second recheck lets the launch go ahead`() {
+        val alive = "27774 app_process / com.baba.callvault.server.RecorderServer \ncv-end\n"
+        var scans = 0
+        val env = object : Env by FakeEnv(growing = true, inCallValue = false) {
+            private var killed = false
+            override fun kill() { killed = true }
+            override fun probeOutput(): String? = if (!killed) alive else if (++scans < 2) alive else "cv-end\n"
+            override fun pause(ms: Long) = Unit
+        }
+        assertTrue(StaleDaemonClearing.clear(env))
+    }
+
+    @Test
+    fun `an unreadable recheck keeps today's answer and logs it`() {
+        val env = FakeEnv(growing = true, inCallValue = false, probeAfterKill = null)
+        assertTrue(StaleDaemonClearing.clear(env))
+        assertTrue(env.lines.any { it.contains("could not be read again") })
     }
 
     @Test
