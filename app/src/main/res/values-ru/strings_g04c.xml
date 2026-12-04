@@ -24,5 +24,5 @@
     <!-- 🧪 machine translation 2026-11-29 (rf/g04-c), needs a native-speaker check -->
     <string name="notif_pairing_action_try_again">Повторить</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g04-c), needs a native-speaker check -->
-    <string name="notif_pairing_fail_stuck">Предыдущие попытки сопряжения зависли. Полностью закройте CallVault, откройте его снова и повторите попытку.</string>
+    <string name="notif_pairing_fail_stuck">Предыдущие попытки сопряжения зависли. Перезагрузите телефон и повторите попытку.</string>
 </resources>

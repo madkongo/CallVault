@@ -63,4 +63,13 @@ class PairingNoticesTest {
         assertEquals("an unreadable Wi-Fi is not blamed", UnprovenCause.NO_ANSWER, UnprovenCause.of(WifiState.UNKNOWN) { true })
         assertEquals(R.string.notif_pairing_cause_wd_off, UnprovenCause.WD_OFF.textRes)
     }
+
+    @Test
+    fun `the stuck notice does not ask the user to close an app whose keep-alive keeps running`() {
+        val xml = listOf("src/main/res/values/strings_g04c.xml", "app/src/main/res/values/strings_g04c.xml")
+            .map { java.io.File(it) }.first { it.exists() }.readText()
+        val text = Regex("""<string name="notif_pairing_fail_stuck">([^<]*)</string>""").find(xml)!!.groupValues[1]
+        assertFalse(text, text.contains("Close CallVault", ignoreCase = true))
+        assertTrue(text, text.contains("Restart your phone"))
+    }
 }

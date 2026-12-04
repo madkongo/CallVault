@@ -22,7 +22,7 @@ import com.baba.callvault.utils.safelog.templates.AdbLines
  * An abandoned worker must not make pairing unavailable for the rest of the process: every run takes a slot of its own, so a later
  * "Try again" starts a fresh handshake while an abandoned one still hangs. The leak is bounded by [MAX_ABANDONED] live handshakes
  * (counted atomically, in flight or abandoned); past it a run is [Result.Busy], which ends as [PairingOutcome.STUCK]: the notice tells
- * the user to close CallVault completely and open it again, because only the process ending frees those sockets.
+ * the user to restart the phone (the keep-alive keeps the process running, so closing the app does not end it), because only the process ending frees those sockets.
  */
 object PairingRun {
 
