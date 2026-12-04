@@ -265,6 +265,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">Ez megnyit egy hibakeresési portot a telefonodon, hogy a hívások Wi-Fi nélkül is rögzíthetők legyenek. A port minden hálózaton nyitva van, amelyhez a telefon csatlakozik, az újraindításig. Csak a telefonod hibakeresési kulcsa enged be bármit, de ez egy kis biztonsági kompromisszum. Csak akkor kapcsold be, ha Wi-Fi nélkül kell hívásokat rögzítened.</string>
     <string name="offline_recording_warning_shizuku">A Shizuku éppen fut. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, ami leállítja a Shizukut – a CallVault közvetlenül utána újraindítja, és szól, ha ez nem sikerül.</string>
+    <string name="offline_recording_warning_shizuku_root">A Shizuku rootként fut. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, de a rootként futó Shizuku tovább fut, így neki nem változik semmi.</string>
+    <string name="offline_recording_warning_shizuku_unknown">A Shizuku éppen fut. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, ami leállíthatja a Shizukut. A CallVault közvetlenül utána ellenőrzi, és szól, ha a Shizukut újra el kell indítani.</string>
     <string name="offline_recording_warning_title">Engedélyezi az offline rögzítést?</string>
     <string name="permission_adb_description">A rögzítő beállításához és indításához szükséges, és csak Wi-Fi-n működik. Egyszer párosítsd az értesítésből, utána automatikusan csatlakozik.</string>
     <string name="permission_adb_not_connected">Nincs csatlakoztatva — koppintson a beállításhoz</string>

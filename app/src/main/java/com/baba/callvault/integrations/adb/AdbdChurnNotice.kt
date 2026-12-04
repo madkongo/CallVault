@@ -68,13 +68,15 @@ object AdbdChurnNotice {
             underDialog = underDialog,
         )
         val origin = if (advice == ShizukuChurnAdvice.NOTHING) null else sampleOrigin(context)
+        // Read before the restart, with the origin: afterwards a shell server is gone and a root one says nothing new. A binder call, bounded by probe().
+        val kind = if (advice == ShizukuChurnAdvice.NOTHING) ShizukuServerKind.UNKNOWN else serverKind()
         val vetoed = try { recheck() } catch (e: Exception) { CallBlock.UNREADABLE }
         if (vetoed != null) return onVetoed(vetoed)
         val result = block()
         when (advice) {
             ShizukuChurnAdvice.NOTHING -> Unit
             ShizukuChurnAdvice.WARN_FIRST, ShizukuChurnAdvice.TELL_AFTER -> {
-                AppLogger.w(TAG, "$what restarted adbd, which stopped the Shizuku server that was running")
+                AppLogger.w(TAG, SafeLine.of(ShizukuChurnPolicy.restartLine(kind)).render())
                 runCatching {
                     ShizukuRestarter.healAfterAdbdRestart(
                         context,
@@ -87,6 +89,10 @@ object AdbdChurnNotice {
         }
         return result
     }
+
+    /** The running server's kind from its uid; a hung, silent or unreadable probe is UNKNOWN, never a guess. */
+    private fun serverKind(): ShizukuServerKind =
+        ShizukuServerKind.ofUid(runCatching { com.baba.callvault.server.ShizukuBackend.probe().uid }.getOrNull())
 
     /** The origin of the running server, said once on the timeline; a failure is an unknown origin, never a throw. */
     private fun sampleOrigin(context: Context): ShizukuOrigin {

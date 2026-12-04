@@ -218,6 +218,8 @@
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="offline_recording_warning_message">Bu, aramaların Wi-Fi olmadan kaydedilebilmesi için telefonunuzda bir hata ayıklama bağlantı noktası açar. Bağlantı noktası, telefon yeniden başlatılana kadar katıldığı her ağda açık kalır. İçeri yalnızca telefonunuzun hata ayıklama anahtarı izin verir, ama bu küçük bir güvenlik ödünüdür. Yalnızca Wi-Fi olmadan arama kaydetmeniz gerekiyorsa açın.</string>
     <string name="offline_recording_warning_shizuku">Shizuku çalışıyor. Bunu açmak Android’in hata ayıklama hizmetini yeniden başlatır, bu da Shizuku’yu durdurur — CallVault hemen ardından onu yeniden başlatır ve başaramazsa size söyler.</string>
+    <string name="offline_recording_warning_shizuku_root">Shizuku root olarak çalışıyor. Bunu açmak Android’in hata ayıklama hizmetini yeniden başlatır, ancak root ile çalışan Shizuku bundan etkilenmeden çalışmaya devam eder.</string>
+    <string name="offline_recording_warning_shizuku_unknown">Shizuku çalışıyor. Bunu açmak Android’in hata ayıklama hizmetini yeniden başlatır, bu da Shizuku’yu durdurabilir. CallVault hemen ardından kontrol eder ve Shizuku’nun yeniden başlatılması gerekiyorsa size söyler.</string>
     <string name="offline_recording_warning_continue">Yine de devam et</string>
 
     <string name="settings_file_name_template">Dosya adı şablonu</string>

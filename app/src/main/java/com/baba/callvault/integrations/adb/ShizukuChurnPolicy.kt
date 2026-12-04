@@ -21,6 +21,26 @@ enum class ShizukuChurnAdvice {
 }
 
 /**
+ * Who the running Shizuku server runs as, which decides whether an `adbd` restart stops it (BabApps #519, OP9 2026-12-04): a shell-uid
+ * server is an adbd child and stops; a ROOT server is not one and keeps running (measured: same pid before and after). Any other uid, or
+ * none read, is [UNKNOWN]: the words then claim neither "stopped" nor "kept running".
+ */
+enum class ShizukuServerKind {
+    ROOT, SHELL, UNKNOWN;
+
+    companion object {
+        private const val ROOT_UID = 0
+        private const val SHELL_UID = 2000
+
+        fun ofUid(uid: Int?): ShizukuServerKind = when (uid) {
+            ROOT_UID -> ROOT
+            SHELL_UID -> SHELL
+            else -> UNKNOWN
+        }
+    }
+}
+
+/**
  * Whether a deliberate `adbd` restart has to be explained, because someone else's Shizuku will die in it.
  *
  * **The hazard.** Shizuku's server is a shell-uid process hosted by `adbd`, so anything that restarts
@@ -49,5 +69,12 @@ object ShizukuChurnPolicy {
         !shizukuServerRunning -> ShizukuChurnAdvice.NOTHING
         underDialog -> ShizukuChurnAdvice.WARN_FIRST
         else -> ShizukuChurnAdvice.TELL_AFTER
+    }
+
+    /** The line said right after a deliberate restart, by what is known of the server's uid (never "stopped" for a server that is not known to stop). */
+    fun restartLine(kind: ShizukuServerKind): com.baba.callvault.utils.safelog.templates.ShizukuLines = when (kind) {
+        ShizukuServerKind.ROOT -> com.baba.callvault.utils.safelog.templates.ShizukuLines.SZR_ADBD_RESTARTED_ROOT
+        ShizukuServerKind.SHELL -> com.baba.callvault.utils.safelog.templates.ShizukuLines.SZR_ADBD_RESTARTED_SHELL
+        ShizukuServerKind.UNKNOWN -> com.baba.callvault.utils.safelog.templates.ShizukuLines.SZR_ADBD_RESTARTED_UID_UNKNOWN
     }
 }
