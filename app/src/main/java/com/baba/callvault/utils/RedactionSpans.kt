@@ -98,6 +98,7 @@ internal class RedactionSpans {
             'k' -> saltedKeyEnd(text, i)
             '[' -> contactTokenEnd(text, i)
             's' -> stampEnd(text, i)
+            'u' -> uidEnd(text, i)
             else -> i
         }
     }
@@ -123,6 +124,20 @@ internal class RedactionSpans {
             if (h in 'a'..'f') letter = true
         }
         return if (letter) end else i
+    }
+
+    /**
+     * An Android app uid as `ps` prints it (`u0_a311`, `u10_a1311`, `u0_i9000`, `u0_s1000`): kept whole, so the rules
+     * never read its digits plus the pid after it as one phone number (OP9 run 2026-12-04, BabApps #518).
+     */
+    private fun uidEnd(text: String, i: Int): Int {
+        val userEnd = RedactionChars.digitsEnd(text, i + 1)
+        if (userEnd == i + 1 || userEnd - (i + 1) > MAX_USER_DIGITS || !hasAt(text, userEnd, "_")) return i
+        val kind = charAt(text, userEnd + 1)
+        if (kind != 'a' && kind != 'i' && kind != 's') return i
+        val end = RedactionChars.digitsEnd(text, userEnd + 2)
+        if (end == userEnd + 2 || end - (userEnd + 2) > MAX_UID_DIGITS) return i
+        return if (rightBoundary(text, end)) end else i
     }
 
     private fun contactTokenEnd(text: String, i: Int): Int {
@@ -187,6 +202,7 @@ internal class RedactionSpans {
         private const val STAMP_KEY = "stamp="
         const val STAMP_DIGITS = 17
         private const val MAX_USER_DIGITS = 4
+        private const val MAX_UID_DIGITS = 6
         private const val BUILD_ID_HEX = 40
         private const val DATA_DATA = "/data/data/"
 

@@ -412,7 +412,7 @@ object AppLogger {
                 writer.println()
 
                 // First of the always-on sections: a drain report is read for this, and Settings cannot show it.
-                battery.lines.forEach { writer.println(redactForReport(it)) }
+                battery.lines.forEach { writer.println(recleanForReport(it)) }
                 writer.println("===========================================")
                 writer.println()
 
@@ -439,7 +439,7 @@ object AppLogger {
 
                 // Always on: every uncaught exception of the app's own processes, logging on or off. Said even
                 // when there are none, so a reader can tell "no crashes" from "this report has no crash section".
-                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)?.let(::recleanForReport)
+                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)?.let { redact(it) } // messages stay: they are what a crash entry is for
                 if (crashes != null) {
                     writer.println("--- Crashes (always on; newest last) ---")
                     writer.println(crashes.trimEnd())
@@ -460,7 +460,7 @@ object AppLogger {
                 // Always on as well: how many forgotten calls' transcripts and notes are being kept (never deleted).
                 com.baba.callvault.data.recordings.ForgottenRecordings.reportLine(context)?.let { line ->
                     writer.println("--- Forgotten calls kept ---")
-                    writer.println(line)
+                    writer.println(recleanForReport(line))
                     writer.println("===========================================")
                     writer.println()
                 }
@@ -590,7 +590,7 @@ object AppLogger {
         // a public issue. One rule for all three sources, applied where they enter the report.
         // In batches: the recorder hands over a bounded slice per call (C138), so ask until it has nothing more. An
         // older recorder returns everything at once and then nothing, which ends the loop the same way.
-        drainAll({ RecorderConnection.service?.drainDiagnostics() ?: emptyArray() }).map { redactForReport(it) }
+        drainAll({ RecorderConnection.service?.drainDiagnostics() ?: emptyArray() }).map { recleanForReport(it) }
     }.onFailure {
         w(TAG, "Could not read the recorder host's diagnostics: ${it.message}")
     }.getOrDefault(emptyList())
@@ -861,7 +861,7 @@ object AppLogger {
      * redactor let ICCIDs, MAC addresses, host names and path tails through. The export cleans them again, line by
      * line; [Redaction] is idempotent, so a line written by this version comes out unchanged.
      */
-    private fun recleanForReport(text: String): String = redact(text)
+    private fun recleanForReport(text: String): String = redact(text, cutMessages = true)
 
     /**
      * Strips personal data from a line before it is written anywhere. See [Redaction] for the rules (G12-B0: the same
@@ -870,7 +870,7 @@ object AppLogger {
      * The rules themselves live in [LogRedaction] so they can be unit tested without Android; all this
      * has to do is find the salt, which is the one part that needs a process and a preference store.
      */
-    private fun redact(msg: String): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate())
+    private fun redact(msg: String, cutMessages: Boolean = false): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate(), cutMessages)
 
     /**
      * Whether the user's file-name template puts text on both sides of the date, which makes [LogRedaction] hide
