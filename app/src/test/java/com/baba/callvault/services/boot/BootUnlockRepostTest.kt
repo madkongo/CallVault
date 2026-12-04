@@ -64,6 +64,15 @@ class BootUnlockRepostTest : BootUnlockRunBase() {
         assertNull(UnlockToldRecord.read(app))
     }
 
+    @Test fun `an earlier notice older than the age cap is dropped and said, not posted again (262)`() {
+        logOf(firstCall)
+        run()
+        restart(at = boot + BootUnlockGap.REPOST_MAX_AGE_MS + 24 * 3_600_000L)
+        assertTrue("too old to post: ${texts()}", posted().isEmpty())
+        assertNull(UnlockToldRecord.read(app))
+        assertTrue(log(), has(SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(BootUnlockGap.Skip.NOTICE_TOO_OLD))))
+    }
+
     @Test fun `a restart with calls of its own tells only its own calls, and the earlier notice apart, never added into its number`() {
         logOf(firstCall)
         run()

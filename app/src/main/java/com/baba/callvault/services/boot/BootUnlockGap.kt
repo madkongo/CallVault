@@ -59,7 +59,7 @@ object BootUnlockGap {
     const val MIN_ANSWERED_SECONDS = 5L
 
     enum class Skip { FAILED, NOT_SET_UP, RECORDING_OFF, NOTHING_EXPECTED, LOCKED_STEP_NOT_NOTED, CLOCK_MOVED, NO_CALL_LOG_PERMISSION, CALL_LOG_FAILED, CALL_LOG_TIMED_OUT, CALL_LOG_CAPPED,
-        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN, RETRY_NOT_SAVED, NOTICE_RECORD_NOT_SAVED, NOTICE_RECORD_BUSY }
+        POST_NOTIFICATIONS_DENIED, NOTIFICATIONS_OFF, CHANNEL_OFF, POST_FAILED, RETRY_EXPIRED, RETRY_ABANDONED, CALLS_UNKNOWN, RETRY_NOT_SAVED, NOTICE_RECORD_NOT_SAVED, NOTICE_RECORD_BUSY, NOTICE_TOO_OLD }
 
     /** The calls the notice counts: answered, started between [bootWallMs] and [unlockWallMs], of a direction CallVault records, and not seen by the recorder. */
     fun missed(
@@ -155,6 +155,9 @@ object BootUnlockGap {
         }
     }
 
+    /** An earlier boot's notice is posted once more only within this age; longer ago it is dropped, not shown. */
+    internal const val REPOST_MAX_AGE_MS = 30L * 24 * 3_600_000L
+
     internal fun sameBoot(a: Long, b: Long) = kotlin.math.abs(a - b) <= CLOCK_TOLERANCE_MS
 
     /**
@@ -168,6 +171,11 @@ object BootUnlockGap {
         val record = UnlockToldRecord.read(app) ?: return
         if (sameBoot(record.bootWallMs, bootWall)) return
         if (record.reposted) return UnlockToldRecord.clear(app)
+        // An age cap (#262): a notice about a restart long ago is not news. The record is dropped and the drop is said.
+        if (bootWall - record.bootWallMs > REPOST_MAX_AGE_MS) {
+            UnlockToldRecord.clear(app)
+            return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(Skip.NOTICE_TOO_OLD)))
+        }
         val prefs = AppPreferences(app)
         val expects = ExpectState.fromPreferences(prefs)
         val off = when {
