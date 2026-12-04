@@ -248,6 +248,7 @@ internal object KnownLogKeys {
         "gap_ms",
         "gaps",
         "gate",
+        "gen",
         "gone",
         "gone_by_user",
         "good",
