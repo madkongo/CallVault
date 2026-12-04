@@ -72,6 +72,7 @@ class ShizukuHealthWiringTest {
     @After
     fun tearDown() {
         unmockkAll()
+        com.baba.callvault.server.ShizukuStatusRead.forgetForTest()
         clean()
         KeepAliveStartLog.drainForTest()
     }
@@ -101,7 +102,7 @@ class ShizukuHealthWiringTest {
     @Test
     fun `the keep-alive counts a quick death after a connect, and its failed Shizuku relaunch feeds only the Shizuku streak`() {
         mockkObject(RecorderBackend)
-        every { RecorderBackend.shizukuStatus(any()) } returns ShizukuStatus.READY
+        com.baba.callvault.server.ShizukuStatusRead.reader = { ShizukuStatus.READY }
         every { RecorderBackend.ensureRunning(any(), any(), any()) } returns false
         DaemonKeepAliveService.shizukuRecovery.onAttemptFailed() // one failure before: the relaunch's failure makes it stuck
         val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java))
@@ -127,7 +128,7 @@ class ShizukuHealthWiringTest {
     @Test
     fun `a Shizuku bind that left a recording host of another version alone is not a failed recovery attempt`() {
         mockkObject(RecorderBackend)
-        every { RecorderBackend.shizukuStatus(any()) } returns ShizukuStatus.READY
+        com.baba.callvault.server.ShizukuStatusRead.reader = { ShizukuStatus.READY }
         val asked = java.util.concurrent.CountDownLatch(1)
         every { RecorderBackend.ensureRunning(any(), any(), any()) } answers { asked.countDown(); false }
         every { RecorderBackend.lastShizukuBind } returns ShizukuBind.SparedRecordingHost

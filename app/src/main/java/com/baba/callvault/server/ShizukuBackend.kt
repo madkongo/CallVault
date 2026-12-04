@@ -410,6 +410,7 @@ object ShizukuBackend {
     fun onShizukuDied() {
         var died = false
         synchronized(bindLock) { died = dropStaleBinding() }
+        ShizukuStatusRead.invalidate() // a reading from before the death is not evidence about now
         if (died) SetupLog.i(SetupTag.SHIZUKU_BACKEND, SafeLine.of(SetupLines.SB_DIED))
     }
 

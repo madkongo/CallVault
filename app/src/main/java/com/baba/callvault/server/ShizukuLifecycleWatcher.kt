@@ -82,7 +82,7 @@ object ShizukuLifecycleWatcher {
                 .getOrDefault(false)
             // Read after the attempt, on this thread: the freshest status for the cause (the bind outcome is already counted).
             val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4)
-            runCatching { RecorderBackend.shizukuStatus(context) }.getOrNull()
+            runCatching { ShizukuStatusRead.statusFresh(context) }.getOrNull()
                 ?.takeIf { it != ShizukuStatus.NOT_ANSWERING } // unknown names no cause
                 ?.let { ShizukuStatusCache.record(it, takenAt) }
             if (up) {

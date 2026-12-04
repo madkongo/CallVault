@@ -9,7 +9,6 @@
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
-import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -64,7 +63,7 @@ object AdbdChurnNotice {
         block: () -> T,
     ): T {
         val advice = ShizukuChurnPolicy.decide(
-            shizukuServerRunning = runCatching { ShizukuBackend.isRunning() }.getOrDefault(false),
+            shizukuServerRunning = runCatching { com.baba.callvault.server.ShizukuStatusRead.isRunning(context) }.getOrDefault(false),
             underDialog = underDialog,
         )
         val origin = if (advice == ShizukuChurnAdvice.NOTHING) null else sampleOrigin(context)

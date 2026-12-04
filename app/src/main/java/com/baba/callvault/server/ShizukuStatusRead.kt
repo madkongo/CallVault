@@ -29,7 +29,7 @@ sealed class ShizukuStatusReading {
 }
 
 /**
- * The only way to read Shizuku's status. `Shizuku.pingBinder()` and `checkSelfPermission()` are binder transactions: on a hung
+ * The bounded way to read Shizuku's status (the pings inside ShizukuBackend, such as its stop and start, have their own bounded slots). `Shizuku.pingBinder()` and `checkSelfPermission()` are binder transactions: on a hung
  * server (kill -STOP) they block for as long as it is hung, and a caller on the main thread froze the app (BabApps #505, #506).
  * So the read runs on a bounded worker, a hung server is [ShizukuStatusReading.NotAnswering], and an answer is kept for [CACHE_MS].
  * A caller on the main thread never waits at all: it gets the last reading (up to [MAIN_STALE_MS] old) and a background refresh is started.
@@ -45,7 +45,12 @@ internal object ShizukuStatusRead {
     const val MAIN_STALE_MS = 30_000L
 
     /** Test seam: the read itself. Defaults to the raw, blocking read, which only this object may call (always on a bounded worker). */
-    @Volatile internal var reader: (Context) -> ShizukuStatus = { RecorderBackend.shizukuStatusBlocking(it) }
+    @Volatile internal var reader: (Context) -> ShizukuStatus = { blocking(it) }
+
+    /** The raw read: two binder calls that block as long as the server is hung. Only [read] calls it, on a bounded worker. */
+    private fun blocking(context: Context): ShizukuStatus = ShizukuStatus.of(
+        isRunning = ShizukuBackend.isRunning(), hasPermission = ShizukuBackend.hasPermission(), isInstalled = ShizukuBackend.isInstalled(context),
+    )
 
     /** Test seam: whether the calling thread is the main thread. */
     @Volatile internal var onMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() }
@@ -63,18 +68,20 @@ internal object ShizukuStatusRead {
     internal fun forgetForTest() {
         taken = null
         refreshing.set(false)
-        reader = { RecorderBackend.shizukuStatusBlocking(it) }
+        reader = { blocking(it) }
         onMainThread = { Looper.myLooper() == Looper.getMainLooper() }
         offMain = { ShizukuBackend.offMain(it) }
     }
 
     /** A real read on a bounded worker (never cached on the way in); the result is remembered. Callers run off the main thread. */
     fun read(context: Context): ShizukuStatusReading {
+        val beganMs = nowMs() // dated when the read BEGAN (G07-B r2 L4): a slow answer is not fresher than it was
         val reading = when (val r = BoundedCall.run(BoundedName.SHIZUKU_STATUS, CAP_MS, log = { SetupLog.w(SetupTag.SHIZUKU_BACKEND, it) }, queueMs = CAP_MS) { reader(context) }) {
             is BoundedResult.Done -> ShizukuStatusReading.Known(r.value)
             else -> ShizukuStatusReading.NotAnswering
         }
-        taken = Taken(reading, nowMs())
+        val previous = taken
+        if (previous == null || beganMs >= previous.atMs) taken = Taken(reading, beganMs)
         return reading
     }
 
@@ -102,9 +109,16 @@ internal object ShizukuStatusRead {
     fun statusBounded(context: Context): ShizukuStatus {
         val now = nowMs()
         val last = taken
-        if (last != null && now - last.atMs in 0..CACHE_MS) return last.reading.toStatus()
+        // Only a positive READY may be served from the cache: a cached "not answering" (a slow moment) must never refuse a call's bring-up.
+        if (last != null && now - last.atMs in 0..CACHE_MS && (last.reading as? ShizukuStatusReading.Known)?.status == ShizukuStatus.READY) return ShizukuStatus.READY
         return read(context).toStatus()
     }
+
+    /** A read that never comes from the cache, for code that dates it (the status cache writers): a cached READY must not outlive a death mark. */
+    fun statusFresh(context: Context): ShizukuStatus = read(context).toStatus()
+
+    /** Forgets the remembered reading (Shizuku just died: whatever was read before is no longer evidence about now). */
+    fun invalidate() { taken = null }
 
     private fun refreshInBackground(context: Context) {
         val last = taken

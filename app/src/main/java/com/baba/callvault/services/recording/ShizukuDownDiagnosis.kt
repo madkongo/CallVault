@@ -35,7 +35,7 @@ object ShizukuDownDiagnosis {
     /** One tick's worth: read Shizuku's status, cache it, and say the cause when it changed. Shizuku mode only. */
     fun refresh(
         context: Context,
-        readStatus: () -> ShizukuStatus? = { runCatching { RecorderBackend.shizukuStatus(context) }.getOrNull() },
+        readStatus: () -> ShizukuStatus? = { runCatching { com.baba.callvault.server.ShizukuStatusRead.statusFresh(context) }.getOrNull() },
         nowMs: () -> Long = { SystemClock.elapsedRealtime() },
     ) {
         if (!inShizukuMode(context)) return

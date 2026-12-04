@@ -165,7 +165,7 @@ object ShizukuRestarter {
         val heal = AdbShell.heavyAdbLock.withLockBlocking("restarting Shizuku") {
             val wanted = ShizukuHealPolicy.decide(
                 wasRunningBefore = true,
-                answersNow = shizukuAnswers(),
+                answersNow = shizukuAnswers(context),
                 recordingLive = isRecordingLive(),
             )
             // N2-044: START only from the proven install dir of the real manager. Anything unproven is the told STOPPED state.
@@ -263,9 +263,9 @@ object ShizukuRestarter {
             val output = shellOnce(context, "'$starter'")
             AppLogger.i(TAG, starterNote(output))
             // A candidate for an ABI this phone does not have costs one short look, not the whole budget.
-            if (waitForPing(FIRST_LOOK_MS)) return answered(startedAt)
+            if (waitForPing(context, FIRST_LOOK_MS)) return answered(startedAt)
         }
-        if (waitForPing(BACK_TIMEOUT_MS)) return answered(startedAt)
+        if (waitForPing(context, BACK_TIMEOUT_MS)) return answered(startedAt)
         // Last resort, and a weaker claim: the binder reaches us through Shizuku's own delivery, which we
         // do not drive, so a server that is up but has not sent it yet would otherwise read as a failure.
         if (serverProcessIsUp(context)) return StartResult.STARTED
@@ -279,10 +279,10 @@ object ShizukuRestarter {
     }
 
     /** Polls the binder until a server answers us, or [timeoutMs] runs out. */
-    private fun waitForPing(timeoutMs: Long): Boolean {
+    private fun waitForPing(context: Context, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (shizukuAnswers()) return true
+            if (shizukuAnswers(context)) return true
             Thread.sleep(BACK_POLL_MS)
         }
         return false
@@ -297,7 +297,8 @@ object ShizukuRestarter {
         return true
     }
 
-    private fun shizukuAnswers(): Boolean = runCatching { ShizukuBackend.isRunning() }.getOrDefault(false)
+    /** Bounded (BabApps #505): a hung server is "does not answer", never a wait on the binder. */
+    private fun shizukuAnswers(context: Context): Boolean = runCatching { com.baba.callvault.server.ShizukuStatusRead.isRunning(context) }.getOrDefault(false)
 
     /**
      * Whether the daemon says it is recording. A daemon we cannot reach answers "no" — it is not

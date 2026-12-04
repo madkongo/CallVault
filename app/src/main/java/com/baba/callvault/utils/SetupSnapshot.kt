@@ -80,6 +80,7 @@ object SetupSnapshot {
     /** Reads every fact. Each read is its own guard: one that throws becomes "?" and never hides the others. */
     fun collect(context: Context, screen: String): Facts {
         fun <T> read(block: () -> T, typed: (T) -> Arg): Arg = runCatching { typed(block()) }.getOrDefault(UNKNOWN_READ)
+        val shizuku = (runCatching { com.baba.callvault.server.ShizukuStatusRead.read(context) }.getOrNull() as? com.baba.callvault.server.ShizukuStatusReading.Known)?.status
         return Facts(
             screen = screenWord(screen),
             mode = read({ AppPreferences(context).getPrivilegedMode() }) { Arg.code(it) },
@@ -89,8 +90,9 @@ object SetupSnapshot {
             romId = Arg.romBuild(),
             android = Arg.count(Build.VERSION.SDK_INT),
             shizukuInstalled = read({ ShizukuBackend.isInstalled(context) }) { Arg.flag(it) },
-            shizukuRunning = read({ ShizukuBackend.isRunning() }) { Arg.flag(it) },
-            shizukuPermission = read({ ShizukuBackend.hasPermission() }) { Arg.flag(it) },
+            // One bounded read (BabApps #505): a server that does not answer is "?", never a claim in either direction.
+            shizukuRunning = shizuku?.let { Arg.flag(it != com.baba.callvault.server.ShizukuStatus.NOT_RUNNING && it != com.baba.callvault.server.ShizukuStatus.NOT_INSTALLED) } ?: UNKNOWN_READ,
+            shizukuPermission = shizuku?.let { Arg.flag(it == com.baba.callvault.server.ShizukuStatus.READY) } ?: UNKNOWN_READ,
             recorderConnected = read({ RecorderConnection.isConnected }) { Arg.flag(it) },
         )
     }

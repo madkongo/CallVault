@@ -70,6 +70,7 @@ class WarnRecorderDownNowTest {
     @After
     fun tearDown() {
         unmockkAll()
+        com.baba.callvault.server.ShizukuStatusRead.forgetForTest()
         clean()
     }
 
@@ -155,7 +156,7 @@ class WarnRecorderDownNowTest {
     fun `Shizuku back without a recorder posts the bind cause read on that thread`() {
         prefs.setPrivilegedMode(PrivilegedMode.SHIZUKU)
         mockkObject(RecorderBackend)
-        every { RecorderBackend.shizukuStatus(any()) } returns ShizukuStatus.READY
+        com.baba.callvault.server.ShizukuStatusRead.reader = { ShizukuStatus.READY }
         val asked = CountDownLatch(1)
         every { RecorderBackend.ensureRunning(any(), any(), any()) } answers {
             repeat(2) { ShizukuRecorderHealth.onBindOutcome(com.baba.callvault.server.ShizukuBind.BindTimedOut) }
