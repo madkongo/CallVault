@@ -16,7 +16,7 @@ package com.baba.callvault.ui.screens
  *
  * It follows every composable the row calls (any capitalised name defined under ui/, and lower-case helpers defined in
  * the same file) down to [DEPTH_LIMIT] levels, collecting `R.string.<name>`. It FAILS CLOSED: a row function that is not
- * found, a function body that cannot be brace-matched on the way, or a call still unfollowed at the depth limit throws,
+ * found, a function body that cannot be brace-matched on the way (even when another function of the same name reads fine), or a call still unfollowed at the depth limit throws,
  * so "no strings found" can never pass for a row.
  */
 internal object SettingsSearchScan {
@@ -96,7 +96,7 @@ internal object SettingsSearchScan {
                 if (!seen.add(d)) continue
                 RES.findAll(d.body).forEach { out += it.groupValues[1] }
                 for (c in CALL.findAll(d.body).map { it.groupValues[1] }.toSet()) {
-                    if (c in source.broken && c !in source.defs) error("settings search scan: $root reaches $c, whose body cannot be read")
+                    if (c in source.broken) error("settings search scan: $root reaches $c, whose body cannot be read")
                     val defs = source.defs[c] ?: continue
                     if (!(c[0].isUpperCase() || defs.any { it.file == d.file })) continue
                     if (depth + 1 > DEPTH_LIMIT) unresolved += c else go(c, d.file, depth + 1)

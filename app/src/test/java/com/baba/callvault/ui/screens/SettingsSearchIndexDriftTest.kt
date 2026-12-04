@@ -93,6 +93,22 @@ class SettingsSearchIndexDriftTest {
     }
 
     @Test
+    fun `the scan fails closed when a reached name has one readable and one unreadable definition`() {
+        val source = SettingsSearchScan.parse(
+            mapOf(
+                "A.kt" to "fun Row() { Dup() }\nfun Dup() { Text(R.string.readable) }",
+                "B.kt" to "fun Dup(x: Int) { Text(R.string.hidden",
+            ),
+        )
+        try {
+            SettingsSearchScan.stringsOf(source, "Row")
+            fail("an unreadable overload must not be skipped because another one parsed")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message!!.contains("Dup"))
+        }
+    }
+
+    @Test
     fun `the scan fails closed at the depth limit with calls left`() {
         val chain = (0..SettingsSearchScan.DEPTH_LIMIT + 1).joinToString("\n") { "fun F$it() { F${it + 1}() }" } +
             "\nfun F${SettingsSearchScan.DEPTH_LIMIT + 2}() { Text(R.string.deep) }"
