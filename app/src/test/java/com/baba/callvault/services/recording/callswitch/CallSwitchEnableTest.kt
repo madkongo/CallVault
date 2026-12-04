@@ -36,9 +36,15 @@ class CallSwitchEnableTest {
         assertTrue(release.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())"""))
     }
 
-    @Test fun `a debug build is on unless -PwifiCallSwitch=false is passed`() {
+    @Test fun `a debug build is off unless -PwifiCallSwitch=true is passed`() {
         val debug = block(gradle(), "debug")
-        assertTrue(debug.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())"""))
+        assertTrue(debug.contains("""buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())"""))
+    }
+
+    @Test fun `a test override wins over the build and is cleared by null`() {
+        CallSwitchEnable.overrideForTest(true); assertTrue(CallSwitchEnable.isOn())
+        CallSwitchEnable.overrideForTest(false); assertFalse(CallSwitchEnable.isOn())
+        CallSwitchEnable.overrideForTest(null)
     }
 
     @Test fun `there is exactly one place that reads the build flag`() {
