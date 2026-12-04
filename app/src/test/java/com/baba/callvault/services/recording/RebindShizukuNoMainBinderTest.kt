@@ -41,7 +41,7 @@ class RebindShizukuNoMainBinderTest {
         val body = bodyOf(source(), "private fun rebindShizuku(")
         val worker = body.indexOf("Thread {")
         assertTrue("no worker thread", worker > 0)
-        val read = body.indexOf("shizukuStatus(")
+        val read = body.indexOf("statusFresh(")
         assertTrue("the status read is gone", read >= 0)
         assertTrue("the status is read on the calling (main looper) thread, before the worker starts", read > worker)
     }

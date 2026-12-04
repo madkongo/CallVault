@@ -1583,7 +1583,7 @@ class DaemonKeepAliveService : Service() {
                 when {
                     serviceDestroyed -> com.baba.callvault.server.RebindStart.SERVICE_DESTROYED
                     usesAdb() -> com.baba.callvault.server.RebindStart.MODE_CHANGED
-                    else -> rebindShizuku(force)
+                    else -> rebindShizuku(force, fromRetire = true)
                 }
             }
         }
@@ -1986,26 +1986,19 @@ class DaemonKeepAliveService : Service() {
      * that is ours to touch in this mode. A Shizuku that is not running simply fails, and the
      * "start Shizuku" notice already covers that.
      */
-    private fun rebindShizuku(force: Boolean): com.baba.callvault.server.RebindStart {
-        // This runs on the watchdog handler, the MAIN looper: nothing here may touch a Shizuku binder (BabApps #506). The gate is claimed
-        // here (it is cheap and decides GATE_REFUSED for the retire's forced second try); the status is read in the worker below, and a
-        // Shizuku that is not READY gives the claim back unused, so the throttle is not spent and the next tick tries again.
+    private fun rebindShizuku(force: Boolean, fromRetire: Boolean = false): com.baba.callvault.server.RebindStart {
+        // On the MAIN looper: no Shizuku binder here (BabApps #506). The gate is claimed here; the status is read in the worker, and a Shizuku that is not READY gives the claim back unused.
         if (!rewarmGate.tryEnter(SystemClock.elapsedRealtime(), force)) return com.baba.callvault.server.RebindStart.GATE_REFUSED
         Thread {
-            // Shizuku not running (after a reboot, before the user starts it): asking again every 20 s only fills the log
-            // and spends battery. The status notice and R1 alert already say so; resume the moment it is READY.
-            val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4)
-            val status = runCatching { RecorderBackend.shizukuStatus(applicationContext) }.getOrNull()
-            // NOT_ANSWERING is unknown: it names no cause in the cache and starts nothing.
+            // Not READY (after a reboot, before the user starts Shizuku): asking every 20 s only fills the log; resume the moment it is READY.
+            val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4); a fresh read, never a cached READY; NOT_ANSWERING names no cause
+            val status = runCatching { com.baba.callvault.server.ShizukuStatusRead.statusFresh(applicationContext) }.getOrNull()
             status?.takeIf { it != ShizukuStatus.NOT_ANSWERING }?.let { com.baba.callvault.server.ShizukuStatusCache.record(it, takenAt) }
             if (status != null && status != ShizukuStatus.READY) {
                 rewarmGate.leaveUnused()
-                if (status != lastShizukuSkipStatus) {
-                    lastShizukuSkipStatus = status
-                    AppLogger.i(TAG, "keep-alive (Shizuku): not asking for the recorder while Shizuku is $status")
-                }
-                // Told always-on, never silent: the retire's hand-off learns it did not start; the next tick tries again.
-                com.baba.callvault.server.RetireRebind.reportNotStarted(com.baba.callvault.server.RebindStart.SHIZUKU_NOT_READY)
+                if (status != lastShizukuSkipStatus) { lastShizukuSkipStatus = status; AppLogger.i(TAG, "keep-alive (Shizuku): not asking for the recorder while Shizuku is $status") }
+                // Always-on only when a retire asked for this rebind; a plain tick tries again at the next tick.
+                if (fromRetire) com.baba.callvault.server.RetireRebind.reportNotStarted(com.baba.callvault.server.RebindStart.SHIZUKU_NOT_READY)
                 return@Thread
             }
             lastShizukuSkipStatus = null
