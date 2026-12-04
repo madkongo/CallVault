@@ -53,4 +53,17 @@ class BoundedReaderTest {
         assertTrue(Thread.interrupted()) // and clear it for the next test
         release.countDown()
     }
+
+    @Test
+    fun `a read may be given a longer wait than the reader's cap, for a cold first call`() {
+        val r = BoundedReader(10)
+        assertNull(r.read { Thread.sleep(150); "slow" })
+        assertEquals("slow", BoundedReader(10).read(waitMs = 2_000) { Thread.sleep(150); "slow" })
+    }
+
+    @Test
+    fun `the focus lookup waits longer until it has answered once`() {
+        assertTrue(focusWaitMs(warm = false) > focusWaitMs(warm = true))
+        assertEquals(RecorderWdWatchHost.FOCUS_CAP_MS, focusWaitMs(warm = true))
+    }
 }

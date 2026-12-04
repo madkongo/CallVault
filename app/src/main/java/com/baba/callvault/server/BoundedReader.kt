@@ -23,8 +23,9 @@ internal class BoundedReader(private val capMs: Long, name: String = "cv-wd-read
         ThreadPoolExecutor.DiscardOldestPolicy(),
     )
 
-    fun <T : Any> read(job: () -> T?): T? = try {
-        pool.submit<T?> { job() }.get(capMs, TimeUnit.MILLISECONDS)
+    /** [waitMs] overrides the reader's cap for this one read (a first, cold read may need longer than the steady state). */
+    fun <T : Any> read(waitMs: Long = capMs, job: () -> T?): T? = try {
+        pool.submit<T?> { job() }.get(waitMs, TimeUnit.MILLISECONDS)
     } catch (e: InterruptedException) {
         Thread.currentThread().interrupt() // the caller's own cancellation still stands
         null
