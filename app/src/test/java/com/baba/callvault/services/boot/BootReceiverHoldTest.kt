@@ -56,11 +56,13 @@ class BootReceiverHoldTest {
         val said = AtomicInteger(0)
         val finished = CountDownLatch(1)
         val release = CountDownLatch(1)
-        BootReceiver.runHeld(scope, holdMs = 50, finish = { finished.countDown() }, onDeadline = { said.incrementAndGet() }) {
+        val saidLatch = CountDownLatch(1)
+        BootReceiver.runHeld(scope, holdMs = 50, finish = { finished.countDown() }, onDeadline = { said.incrementAndGet(); saidLatch.countDown() }) {
             release.await(30, TimeUnit.SECONDS)
         }
         assertTrue(finished.await(30, TimeUnit.SECONDS))
-        CountDownLatch(1).await(200, TimeUnit.MILLISECONDS)
+        // The line is said right after finish(): wait for it with a latch, not a fixed sleep (a loaded Mac made 200 ms too short).
+        assertTrue("the deadline line was never said", saidLatch.await(30, TimeUnit.SECONDS))
         assertEquals(1, said.get())
         release.countDown()
     }
