@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.LogTemplate
+import com.baba.callvault.utils.safelog.templates.ShizukuLines
 
 /**
  * Starts a Shizuku server again after CallVault's own `adbd` restart killed it, and says so.
@@ -92,7 +94,7 @@ object ShizukuRestarter {
         }
         if (!healing.compareAndSet(false, true)) {
             AppLogger.i(TAG, "A Shizuku restart is already running; it runs once more when it ends, for $what")
-            runCatching { TransportTimeline.event(appContext, SafeLine.of(AdbLines.SZR_ALREADY_RUNNING)) }
+            runCatching { TransportTimeline.event(appContext, SafeLine.of(ShizukuLines.SZR_ALREADY_RUNNING)) }
             return
         }
         healThread = Thread {
@@ -107,7 +109,7 @@ object ShizukuRestarter {
                 runCatching {
                     TransportTimeline.event(
                         appContext,
-                        SafeLine.of(if (orphaned) AdbLines.SZR_LOOP_ENDED_DROPPED else AdbLines.SZR_LOOP_ENDED),
+                        SafeLine.of(if (orphaned) ShizukuLines.SZR_LOOP_ENDED_DROPPED else ShizukuLines.SZR_LOOP_ENDED),
                     )
                 }
             }
@@ -172,13 +174,13 @@ object ShizukuRestarter {
             var decision = ShizukuHealPolicy.withOrigin(wanted, origin)
             val provenDir = (origin as? ShizukuOrigin.Proven)?.dir
             if (decision == ShizukuHeal.START && provenDir != null && startersFor(context, provenDir).isEmpty()) {
-                said(context, AdbLines.SZR_NO_STARTER)
+                said(context, ShizukuLines.SZR_NO_STARTER)
                 decision = ShizukuHeal.NOT_PROVEN
             }
             AppLogger.i(TAG, "After $what: $decision")
             // Only when the origin itself is the reason: a proven origin with no starter has said SZR_NO_STARTER already.
             if (decision == ShizukuHeal.NOT_PROVEN && wanted == ShizukuHeal.START && origin !is ShizukuOrigin.Proven) {
-                said(context, AdbLines.SZR_NOT_STARTED)
+                said(context, ShizukuLines.SZR_NOT_STARTED)
                 said(context, origin.whyNot?.word ?: AdbLines.OW_NO_MATCH)
             }
             if (decision == ShizukuHeal.START && provenDir != null) {
@@ -199,7 +201,7 @@ object ShizukuRestarter {
     }
 
     /** One line, on the timeline and in the log, built from a closed template (no names, no numbers). */
-    private fun said(context: Context, line: AdbLines) {
+    private fun said(context: Context, line: LogTemplate) {
         runCatching { TransportTimeline.event(context, SafeLine.of(line)) }
         AppLogger.i(TAG, SafeLine.of(line).render())
     }
@@ -240,14 +242,14 @@ object ShizukuRestarter {
         }
         val candidates = startersFor(context, provenDir)
         if (candidates.isEmpty()) {
-            said(context, AdbLines.SZR_NO_STARTER)
+            said(context, ShizukuLines.SZR_NO_STARTER)
             return StartResult.REFUSED
         }
         val startedAt = System.currentTimeMillis()
         for (starter in candidates) {
             // Right before each exec (package-update race): the starter must still sit in the proven dir.
             if (starter !in startersFor(context, provenDir)) {
-                said(context, AdbLines.SZR_DIR_CHANGED)
+                said(context, ShizukuLines.SZR_DIR_CHANGED)
                 return StartResult.REFUSED
             }
             AppLogger.i(TAG, "Starting Shizuku again from the proven install dir")
@@ -306,7 +308,7 @@ object ShizukuRestarter {
     internal fun answersForHeal(context: Context): Boolean = when (val r = com.baba.callvault.server.ShizukuStatusRead.read(context)) {
         is com.baba.callvault.server.ShizukuStatusReading.Known ->
             r.status != com.baba.callvault.server.ShizukuStatus.NOT_RUNNING && r.status != com.baba.callvault.server.ShizukuStatus.NOT_INSTALLED
-        else -> { said(context, AdbLines.SZR_NOT_ANSWERING_NO_START); true }
+        else -> { said(context, ShizukuLines.SZR_NOT_ANSWERING_NO_START); true }
     }
 
     private fun shizukuAnswers(context: Context): Boolean = runCatching { com.baba.callvault.server.ShizukuStatusRead.isRunning(context) }.getOrDefault(false)

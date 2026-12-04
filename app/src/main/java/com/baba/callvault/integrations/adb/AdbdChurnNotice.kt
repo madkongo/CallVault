@@ -13,6 +13,7 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.AdbLines
+import com.baba.callvault.utils.safelog.templates.ShizukuLines
 
 /**
  * Wraps the handful of operations that deliberately restart `adbd`, so one that stops somebody else's
@@ -95,7 +96,7 @@ object AdbdChurnNotice {
             ShizukuOrigin.Unknown(OriginWhy.NO_ANSWER)
         }
         runCatching {
-            TransportTimeline.event(context, SafeLine.of(AdbLines.SZR_SAMPLED))
+            TransportTimeline.event(context, SafeLine.of(ShizukuLines.SZR_SAMPLED))
             TransportTimeline.event(context, SafeLine.of(origin.whyNot?.word ?: AdbLines.OW_PROVEN))
             // The class of what threw, never its message: 2026-12-03 "the shell could not be opened" was all the log said.
             (origin as? ShizukuOrigin.Unknown)?.cause?.let { TransportTimeline.event(context, SafeLine.of(AdbLines.OW_FAILED_WITH, Arg.cls(it))) }
