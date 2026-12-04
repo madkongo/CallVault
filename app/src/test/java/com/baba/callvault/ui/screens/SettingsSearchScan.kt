@@ -16,7 +16,7 @@ package com.baba.callvault.ui.screens
  *
  * It follows every composable the row calls (any capitalised name defined under ui/, and lower-case helpers defined in
  * the same file) down to [DEPTH_LIMIT] levels, collecting `R.string.<name>`. It FAILS CLOSED: a row function that is not
- * found, a function body that cannot be brace-matched on the way (even when another function of the same name reads fine), or a call still unfollowed at the depth limit throws,
+ * found, a function body that cannot be brace-matched on the way (even when another function of the same name reads fine), or a call still unfollowed at the depth limit throws (a broken lower-case helper of another file also throws although it would not be followed: a false failure, the safe direction),
  * so "no strings found" can never pass for a row.
  */
 internal object SettingsSearchScan {

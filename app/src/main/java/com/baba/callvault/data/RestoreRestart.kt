@@ -176,7 +176,7 @@ object RestoreRestart {
 
     private fun relaunchIntent(app: Context, options: android.os.Bundle?): PendingIntent {
         // NEW_TASK only: a late alarm brings the existing task forward and never rebuilds a running app.
-        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_ALARM).putExtra(RestartHandoff.EXTRA_AT, System.currentTimeMillis())
+        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(RestartHandoff.EXTRA_VIA, RestartHandoff.VIA_ALARM).putExtra(RestartHandoff.EXTRA_AT, SystemClock.elapsedRealtime())
         return PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, options)
     }
 
@@ -216,9 +216,14 @@ object RestoreRestart {
      */
     fun noteArrival(app: Context, intent: Intent?) {
         val via = RestartHandoff.freshVia(intent)
+        val refused = if (via == null) RestartHandoff.routeOf(intent) else null
         // Taken out of the intent, so a later onNewIntent does not say it again; the stamp also ends a recents relaunch's copy.
         runCatching { intent?.removeExtra(RestartHandoff.EXTRA_VIA); intent?.removeExtra(RestartHandoff.EXTRA_AT) }
-        if (via == null) return
+        if (via == null) {
+            // A route that is present but expired (an alarm delivered late, a recents relaunch) leaves one line, never silence.
+            if (refused != null) ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) { recordStaleRoute(app, refused) }
+            return
+        }
         onArrival(app, via)
         ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatchingSuspend { SchemaGuard.settle(app) }
@@ -232,6 +237,10 @@ object RestoreRestart {
      */
     internal fun onArrival(app: Context, via: String?) {
         if (via == RestartHandoff.VIA_HANDOFF) runCatching { cancelRelaunch(app.applicationContext) }
+    }
+
+    internal fun recordStaleRoute(app: Context, route: String) {
+        runCatching { line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART_ROUTE_STALE, Arg.flag(route == RestartHandoff.VIA_ALARM))) }
     }
 
     internal fun recordArrival(app: Context, via: String?) {
