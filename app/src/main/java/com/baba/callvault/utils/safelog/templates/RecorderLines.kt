@@ -51,6 +51,8 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_SDC_ORPHAN_ENDED("The growing session belongs to a call that is over; a different call is up now"),
     RS_SDC_CALL_UNREADABLE("call state unreadable; treating a growing session as a call in progress"),
     RS_SDC_FACTS("inCall={} orphanCallEnded={} staging={} ({}) hosts={}"),
+    RS_SDC_RECHECK_UNREADABLE("after the kill the daemon scan could not be read again; launching as before"),
+    RS_SDC_STILL_ALIVE("the killed daemon(s) are still running after three rechecks (pids {}); not launching a second recorder host now"),
     RS_SDC_UNKNOWN("unknown"),
     RS_SDC_NONE("none"),
     RS_SDC_HOSTS("Hosts(pids=[{}])"),

@@ -153,7 +153,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     FGS_START_ENDED_BY_STANDBY_SHOWN("call start #{}: ended by the next call's STANDBY while waiting; its not-recorded notice is shown"),
     FGS_START_ENDED_BY_STANDBY_NOT_POSTED("call start #{}: ended by the next call's STANDBY while waiting; its not-recorded notice could not be posted"),
     FGS_ZERO_RUN_UNREADABLE("capture zero run not readable (the recorder predates it): no hold probing, and this call will not be judged part silent"),
-    FGS_MIC_READS_GAVE_UP("capture mic read: gave up after {} failed reads this call"),
+    FGS_MIC_READS_GAVE_UP("capture mic read: {} failed reads this call, slowing to one try per 5 min"),
     FGS_OTHER_RECORDERS("other recorders during the call: {}"),
     FGS_CALL_LOG_LOOKUP_FAILED("call-log lookup failed: {}; the connection is unknown"),
     FGS_CALL_END("call end {}"),
