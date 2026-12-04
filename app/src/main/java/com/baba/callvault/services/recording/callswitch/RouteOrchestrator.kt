@@ -58,25 +58,38 @@ interface RoutePorts {
  * then tells (so a failed call never keeps the sink), and the capture goes on.
  */
 class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = RouteState()) {
-    var state: RouteState = initial
+    @Volatile var state: RouteState = initial
         private set
     private var probe: ProbeState = ProbeState.NOT_RUN
     private var lastTickMs: Long? = null
-    private var declaredFor: RouteReason? = null
+    @Volatile private var declaredFor: RouteReason? = null
     private var lastStay: RouteReason? = null
-    private var swaps = 0
-    private var failures = 0
+    @Volatile private var swaps = 0
+    @Volatile private var failures = 0
     private var lastProbeWhy: RouteReason? = null
 
+    /** When a non-final probe or switch answer is tried again (r5 H3); null while none waits. */
+    private var retryAtMs: Long? = null
+
+    /** The far source an UNKNOWN switch was asking for: the next CHECK's `far=` settles it (r5 H3). */
+    private var unknownTo: FarChoice? = null
+
     // The spans of the file (design §4.6): one per far-source stretch, on the route's own clock from its first tick (a tick is about 1 s, so the edges are good to that).
-    private val spans = ArrayList<SourceSpan>()
-    private var spanStartMs = 0L
-    private var spanFar = FarChoice.VC_FAR
-    private var spanFarZeroMs = 0L
+    // Written on `cv-route`, read by the call's finish on another thread (r5 M2): every field the summary reads is volatile or a thread-safe collection.
+    private val spans = java.util.concurrent.CopyOnWriteArrayList<SourceSpan>()
+    @Volatile private var spanStartMs = 0L
+    @Volatile private var spanFar = FarChoice.VC_FAR
+    @Volatile private var spanFarZeroMs = 0L
     private var firstTickAtMs: Long? = null
-    private var lastNearChannel: Int? = null
-    private var lastNearBasis = NearBasis.MAP
-    private var lastTickAtMs = 0L
+    @Volatile private var lastNearChannel: Int? = null
+    @Volatile private var lastNearBasis = NearBasis.MAP
+    @Volatile private var lastTickAtMs = 0L
+
+    /** Set when the call is over (told on the main thread at the stop): a tick still running tells the user nothing and changes nothing from then on (r5 M2). */
+    @Volatile private var ended = false
+
+    /** The call is over: no notice, no switch and no declaration from any tick that is still in flight. */
+    fun markEnded() { ended = true }
     private val gateFailed = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var epochNow = 0
 
@@ -104,16 +117,17 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
      */
     fun summary(maxOffsetMs: Long = 0L): CallSummary {
         val closed = closedSpans()
+        val swapsNow = swaps; val failuresNow = failures
         // No span (the user's channel was never read, so nothing can have switched) is no verdict, never an empty OK.
-        val judged = if (swaps > 0 && closed.isNotEmpty()) SegmentVerdict.judge(closed) else null
+        val judged = if (swapsNow > 0 && closed.isNotEmpty()) SegmentVerdict.judge(closed) else null
         val verdict = when {
-            judged is SegmentVerdict.Failed || failures > 0 -> CallSwitchLog.VerdictLabel.FAILED
+            judged is SegmentVerdict.Failed || failuresNow > 0 -> CallSwitchLog.VerdictLabel.FAILED
             judged is SegmentVerdict.Ok -> CallSwitchLog.VerdictLabel.OK
             else -> CallSwitchLog.VerdictLabel.UNKNOWN
         }
         return CallSummary(
-            segments = swaps + 1, swaps = swaps, probes = state.probesUsed, failures = failures, maxOffsetMs = maxOffsetMs,
-            shape = if (swaps > 0) CallSwitchLog.ShapeLabel.SEPARATED else CallSwitchLog.ShapeLabel.UNKNOWN, verdict = verdict, gate = runCatching { ports.gateLabel() }.getOrDefault(CallSwitchLog.GateLabel.NOT_RUN),
+            segments = swapsNow + 1, swaps = swapsNow, probes = state.probesUsed, failures = failuresNow, maxOffsetMs = maxOffsetMs,
+            shape = if (swapsNow > 0) CallSwitchLog.ShapeLabel.SEPARATED else CallSwitchLog.ShapeLabel.UNKNOWN, verdict = verdict, gate = runCatching { ports.gateLabel() }.getOrDefault(CallSwitchLog.GateLabel.NOT_RUN),
         )
     }
 
@@ -136,26 +150,49 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
      */
     fun finish(recorderLines: List<com.baba.callvault.utils.safelog.SafeLine> = emptyList(), maxOffsetMs: Long = 0L) {
         runCatching { if (recorderLines.isNotEmpty()) ports.logLines(recorderLines) }
-        if (swaps > 0 && closedSpans().isNotEmpty()) runCatching {
+        // One snapshot, taken inside the guard: a failure reading it loses the span lines, never the summary line (r5 M1).
+        runCatching {
             val closed = closedSpans()
-            ports.logSpans(closed, SegmentVerdict.judge(closed))
-            ports.publishSources(closed)
+            if (swaps > 0 && closed.isNotEmpty()) {
+                ports.logSpans(closed, SegmentVerdict.judge(closed))
+                ports.publishSources(closed)
+            }
         }
         runCatching { ports.logSummary(summary(maxOffsetMs)) }
     }
 
     fun tick() {
+        if (ended) return
         // A far-only gate that failed after a swap (told by the relay): back to VOICE_CALL's far and forward is barred until the mode changes (L2). Acted on HERE, on the route's own thread.
         if (gateFailed.compareAndSet(true, false) && state.far == FarChoice.SINK) onForwardGateFailed(epochNow)
         val now = ports.nowMs()
         val tickMs = lastTickMs?.let { (now - it).coerceIn(0L, MAX_TICK_MS) } ?: 0L
         lastTickMs = now
+        // r5 H3: a probe that heard nothing (SILENT), could not run (UNAVAILABLE) or a refused/unknown switch is not the answer for the rest of the call: it is asked again after a back-off, up to MAX_PROBES.
+        retryAtMs?.let { if (now >= it && state.probesUsed < SwitchThresholds.MAX_PROBES) { probe = ProbeState.NOT_RUN; retryAtMs = null } }
         val inputs = runCatching { ports.readInputs(state, probe) }.getOrNull()
+        inputs?.let { reconcile(it, now) }
         val (d, next) = if (inputs == null) CallSourceRoute.decideSafely(state, FALLBACK_INPUTS.copy(nowMs = now), tickMs) { _, _ -> throw IllegalStateException("inputs") }
         else CallSourceRoute.decideSafely(state, inputs, tickMs)
         state = next
         if (inputs != null) observeSpan(now, inputs)
         act(d, inputs)
+    }
+
+    /**
+     * The route's belief follows the recorder's truth (r5 H3, §6.1): an UNKNOWN switch (a K1 whose answer came after the app's bound, a K2 whose reply was lost) is settled by the next CHECK.
+     * Only the direction the UNKNOWN asked for is taken: a recorder that went back to VOICE_CALL's far on its own (a foreign player) is the decision's own case (back rule c).
+     */
+    private fun reconcile(i: RouteInputs, now: Long) {
+        val to = unknownTo ?: return
+        val truth = i.recorderFar ?: return
+        if (truth != to) return // a recorder still opening answers its old far: kept until a matching answer or the retry (r6 R2-L1)
+        unknownTo = null
+        if (state.far == truth) return
+        closeSpanAt(truth); swaps++
+        state = state.afterSwitch(truth, now)
+        probe = ProbeState.NOT_RUN; retryAtMs = null; lastStay = null
+        runCatching { ports.logSwitched(truth, RouteDecision(if (truth == FarChoice.SINK) RouteAction.SWITCH_SINK else RouteAction.SWITCH_VC_FAR, RouteReason.RECONCILED), state.switchesUsed) }
     }
 
     /** The span in progress: its longest far zero run so far (the sink's run while the sink is selected), and the user's channel as the map told it. */
@@ -168,12 +205,14 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
     }
 
     private fun act(d: RouteDecision, inputs: RouteInputs?) {
+        if (ended) return
         when (d.action) {
             RouteAction.STAY -> if (d.reason != lastStay) { lastStay = d.reason; ports.logStay(d) }
             RouteAction.PROBE -> {
                 state = state.afterProbe()
                 probe = runCatching { ports.probe() }.getOrDefault(ProbeState.UNAVAILABLE)
                 runCatching { ports.logProbe(probe, d.reason, state.probesUsed) }
+                if (probe == ProbeState.SILENT || probe == ProbeState.UNAVAILABLE) retryAtMs = ports.nowMs() + SwitchThresholds.PROBE_RETRY_MS
                 lastStay = null
             }
             RouteAction.SWITCH_SINK -> doSwitch(FarChoice.SINK, d)
@@ -186,9 +225,14 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
         val result = runCatching { ports.switchTo(to) }.getOrDefault(SwitchResult.UNKNOWN)
         val now = ports.nowMs()
         when (result) {
-            SwitchResult.OK -> { closeSpanAt(to); swaps++; runCatching { ports.logSwitchDone(to, 0L) }; state = state.afterSwitch(to, now); probe = ProbeState.NOT_RUN; lastStay = null; ports.logSwitched(to, d, state.switchesUsed) }
-            // A refused or unknown switch changed nothing we can rely on: the far source stays what it was, the next CHECK reconciles it, and the attempt is counted as a probe.
-            SwitchResult.REFUSED, SwitchResult.UNKNOWN -> { probe = ProbeState.UNAVAILABLE; lastStay = null }
+            SwitchResult.OK -> { closeSpanAt(to); swaps++; runCatching { ports.logSwitchDone(to, 0L) }; state = state.afterSwitch(to, now); probe = ProbeState.NOT_RUN; retryAtMs = null; unknownTo = null; lastStay = null; ports.logSwitched(to, d, state.switchesUsed) }
+            // A refused or unknown switch changed nothing we can rely on: the far source stays what it was, and it is tried again after a back-off (up to MAX_PROBES, the same bound as the probes). An UNKNOWN
+            // one is also settled by the next CHECK: if the recorder says it did switch, the route follows it.
+            SwitchResult.REFUSED, SwitchResult.UNKNOWN -> {
+                probe = ProbeState.UNAVAILABLE; lastStay = null
+                retryAtMs = ports.nowMs() + SwitchThresholds.PROBE_RETRY_MS
+                if (result == SwitchResult.UNKNOWN) unknownTo = to
+            }
         }
     }
 
@@ -200,6 +244,7 @@ class RouteOrchestrator(private val ports: RoutePorts, initial: RouteState = Rou
     }
 
     private fun declare(d: RouteDecision, inputs: RouteInputs?) {
+        if (ended) return // the call is over: nothing is told after the hang-up (r5 M2)
         val key = d.blockedBy ?: d.reason
         if (declaredFor == key) return
         declaredFor = key

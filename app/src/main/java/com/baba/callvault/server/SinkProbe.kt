@@ -54,9 +54,9 @@ internal class SinkProbe(
                         CarrierUidSet.PlayerVerdict.CARRIER_ONLY -> {}
                     }
                 }
-                val n = source.read(chunk, 0, chunk.size)
+                val n = source.readNow(chunk, 0, chunk.size)
                 if (n < 0) return ProbeAnswer(SwitchCode.UNAVAILABLE, "")
-                if (n == 0) continue
+                if (n == 0) { runCatching { Thread.sleep(ZERO_READ_PAUSE_MS) }; continue } // a sink that returns nothing never makes this loop spin; the time bound above still ends it (r5 Kotlin M4)
                 val frames = n / source.channels
                 val m = ShortArray(frames) { f -> var sum = 0; for (c in 0 until source.channels) sum += chunk[f * source.channels + c]; (sum / source.channels).toShort() }
                 mono += m
@@ -81,5 +81,6 @@ internal class SinkProbe(
     private companion object {
         const val CHUNK_MS = 20
         const val SOUND_PEAK = 100
+        const val ZERO_READ_PAUSE_MS = 5L
     }
 }

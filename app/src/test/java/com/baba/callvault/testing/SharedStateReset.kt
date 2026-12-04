@@ -26,6 +26,7 @@ package com.baba.callvault.testing
  */
 object SharedStateReset {
     fun resetAll() {
+        com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(null)
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.integrations.adb.FirstUnlock.forgetForTest()
         // G04-C: the new process-wide state of the pairing and connect-port work. PairingRun.live is left alone on purpose: a reset

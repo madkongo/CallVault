@@ -39,6 +39,8 @@ import org.robolectric.annotation.Config
 class RouteTokenWiringTest {
     private val asked = ArrayList<Long>()
 
+    @org.junit.Before fun setUp() { com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true) }
+
     private fun recorder(liveToken: () -> Long): IRecorderService {
         val svc = mockk<IRecorderService>(relaxed = true)
         every { svc.recorderApiLevel() } returns 9

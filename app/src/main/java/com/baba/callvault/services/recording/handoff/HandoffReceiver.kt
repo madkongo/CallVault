@@ -1015,13 +1015,15 @@ object HandoffReceiver {
                 val exit = AudioHandoffNative.DrainExit.of(code ?: -1)
                 // Native closed the recording's own pipe on a clean stop: say so BEFORE anything below that can throw, or the
                 // outer finally closes the same descriptor number again.
-                if (exit.isClean) (segment?.pipe ?: pipe).nativeClosedIt()
+                if (exit.isClean || exit == AudioHandoffNative.DrainExit.SEGMENT_CLOSED) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
                 // The final flush (only at a stop: exit STOPPED) left bytes unwritten, abandoned or on a broken pipe: the end of the call
                 // was not saved (round 2 B1-3, round 3 N2/L3). Kept for THIS session only.
-                if (exit.isClean && s.unwrittenBytes > 0L) {
+                // A segment end that gave up on its flush (r5, Kotlin H1) dropped audio too: told the same way, so the gap the takeover reports is not understated.
+                val segmentEndLike = exit == AudioHandoffNative.DrainExit.SEGMENT_END || exit == AudioHandoffNative.DrainExit.SEGMENT_CLOSED
+                if ((exit.isClean || segmentEndLike) && s.unwrittenBytes > 0L) {
                     val ms = s.droppedTailMs(geometry.sampleRate, geometry.frameSize)
-                    addTail(session, ms)
+                    if (exit.isClean) addTail(session, ms)
                     AppLogger.e(T, "handoff final flush: ${s.unwrittenBytes} bytes (${ms} ms) of the end of the call were not saved")
                 }
                 // Everything the native side knows, in the log that survives an export. Ring overrun is
@@ -1052,8 +1054,15 @@ object HandoffReceiver {
 
                 // K1 (G02-D3): the segment was ended on purpose. Its audio ends at the last frame the drain READ (when native could say), the pipe is still open and the recorder's
                 // composite takes the call over; a stop that landed meanwhile, or any refusal, ends exactly as a source end does today.
+                // The pipe was closed by native (a partial frame it could not complete): there is no stream to continue in, so it ends as a broken pipe does, loudly, and the takeover is not tried.
+                if (exit == AudioHandoffNative.DrainExit.SEGMENT_CLOSED) {
+                    AppLogger.e(T, "segment end: half a frame could not be completed and the pipe was closed; the recording ends here")
+                    endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms, session, EndCause.PIPE_BROKEN)
+                    return
+                }
                 if (exit == AudioHandoffNative.DrainExit.SEGMENT_END) {
-                    if (s.lastReadBoottimeNs > 0L) lastDrainEndNs = s.lastReadBoottimeNs
+                    // The gap starts where the FILE'S audio ends: the last frame read, less what was staged and dropped at the flush bound (design §4.3).
+                    if (s.lastReadBoottimeNs > 0L) lastDrainEndNs = s.lastReadBoottimeNs - s.droppedTailMs(geometry.sampleRate, geometry.frameSize) * 1_000_000L
                     endCaptureAndRelease(exit, HandoffEarlyEnd.Outcome.BUDGET_SPENT, rearms, session, EndCause.SEGMENT_END)
                     return
                 }

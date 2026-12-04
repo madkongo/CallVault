@@ -23,6 +23,9 @@ internal interface SinkSource {
     /** A blocking read of up to [len] shorts into [buf] at [off]; negative on an error. */
     fun read(buf: ShortArray, off: Int, len: Int): Int
 
+    /** A read that never blocks: 0 when nothing is ready, negative on an error. The probe uses it, so its time bound holds even when the sink stalls (r6 Kotlin M4). Defaults to [read]. */
+    fun readNow(buf: ShortArray, off: Int, len: Int): Int = read(buf, off, len)
+
     /** (BOOTTIME nanos, frame position) from `getTimestamp`, or null. */
     fun timestamp(): Pair<Long, Long>?
 
@@ -168,6 +171,7 @@ internal class SinkReaderHost(
         var sinceStamp = 0
         val clock = com.baba.callvault.services.recording.callswitch.StreamClock(source.sampleRate)
         var lost = false
+        var zeroReads = 0
         try {
             // Ends when the sink is closed (the flag), fails, or the read is unblocked by the release.
             while (!run.stop.get()) {
@@ -179,7 +183,13 @@ internal class SinkReaderHost(
                 }
                 val n = source.read(chunk, 0, chunk.size)
                 if (n < 0) { lost = !run.stop.get(); break }
-                if (n == 0) continue
+                if (n == 0) {
+                    // A sink that keeps returning nothing is a lost far candidate, never a spin (r5 Kotlin M4): paused between reads, and given up on after a bounded run of them.
+                    if (++zeroReads >= MAX_ZERO_READS) { lost = !run.stop.get(); break }
+                    runCatching { Thread.sleep(ZERO_READ_PAUSE_MS) }
+                    continue
+                }
+                zeroReads = 0
                 val frames = n / source.channels
                 // Placed by the sink's own refreshed timestamp (BOOTTIME, design §4.2a); the read moment when it has none.
                 if (sinceStamp++ % STAMP_EVERY == 0) clock.refresh(runCatching { source.timestamp() }.getOrNull())
@@ -203,5 +213,7 @@ internal class SinkReaderHost(
         const val OPEN_WAIT_MS = 1_000L
         private const val CHUNK_MS = 20
         private const val STAMP_EVERY = 25
+        const val MAX_ZERO_READS = 200
+        const val ZERO_READ_PAUSE_MS = 5L
     }
 }

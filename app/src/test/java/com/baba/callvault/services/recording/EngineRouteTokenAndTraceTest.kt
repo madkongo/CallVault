@@ -34,6 +34,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class EngineRouteTokenAndTraceTest {
     @Before fun setUp() {
+        com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         RecorderConnection.forceClear(com.baba.callvault.server.TestDropReason.R)
         com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
     }

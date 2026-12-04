@@ -28,8 +28,8 @@ class CallSourceRouteTest {
     private fun i(
         now: Long = 100_000, managed: CallRead = CallRead.UP, mode: ModeKind = ModeKind.IN_COMMUNICATION, epoch: Int = 1, inCallFirst: Boolean = true,
         player: Boolean = false, held: Boolean = false, mix: MixAnswer = MixAnswer.READY, engine: Boolean = true, near: NearKnowledge = NearKnowledge.MAP_LEARNED,
-        vcRun: Long = 4_000, sinkRun: Long = 0, vcSound: Boolean = false, probe: ProbeState = ProbeState.HEARD, flip: Boolean = false, foreign: Boolean = false,
-    ) = RouteInputs(now, managed, mode, epoch, inCallFirst, player, held, mix, engine, near, vcRun, sinkRun, vcSound, probe, flip, foreign)
+        vcRun: Long = 4_000, sinkRun: Long = 0, vcSound: Boolean = false, probe: ProbeState = ProbeState.HEARD, flip: Boolean = false, foreign: Boolean = false, nearRun: Long = 0,
+    ) = RouteInputs(now, managed, mode, epoch, inCallFirst, player, held, mix, engine, near, vcRun, sinkRun, vcSound, probe, flip, foreign, nearRunMs = nearRun)
 
     private fun fwd(s: RouteState = s0, x: RouteInputs) = CallSourceRoute.decide(s, x)
 
@@ -187,6 +187,24 @@ class CallSourceRouteTest {
 
     // ---- exhaustive walk and the maker ----
 
+    // r5 H1: this walk used to REQUIRE a declaration under IN_CALL (MODE_POINTS_HERE was missing from the allowed stays), which pinned the false failure on an ordinary carrier call.
+    @Test fun `IN_CALL and an unread managed call never declare a Wi-Fi-call failure on their own, an unreadable mode still does`() {
+        assertEquals(RouteDecision(STAY, RouteReason.MODE_POINTS_HERE), fwd(x = i(mode = ModeKind.IN_CALL, vcRun = 25_000)))
+        assertEquals(RouteDecision(STAY, RouteReason.MODE_POINTS_HERE), fwd(x = i(mode = ModeKind.NOT_A_CALL, vcRun = 25_000)))
+        assertEquals(RouteDecision(STAY, RouteReason.NOT_MANAGED), fwd(x = i(managed = CallRead.DOWN, vcRun = 25_000)))
+        assertEquals(RouteDecision(STAY, RouteReason.NOT_MANAGED), fwd(x = i(managed = CallRead.UNKNOWN, vcRun = 25_000)))
+        assertEquals(RouteDecision(DECLARE, RouteReason.LOST_SIDE_NO_ROUTE, RouteReason.MODE_UNKNOWN), fwd(x = i(mode = ModeKind.UNKNOWN, vcRun = 25_000)))
+    }
+
+    // r5 M3: NO_SIDE_NO_MIC was never decided, so a call with neither side was told "only your side".
+    @Test fun `a lost far side with the user's side gone too is declared NO_SIDE_NO_MIC, and with the user's side there it is the one-sided failure`() {
+        val both = fwd(x = i(probe = ProbeState.SILENT, vcRun = 20_000, nearRun = 20_000))
+        assertEquals(RouteDecision(DECLARE, RouteReason.NO_SIDE_NO_MIC, RouteReason.PROBE_SILENT), both)
+        val oneSided = fwd(x = i(probe = ProbeState.SILENT, vcRun = 20_000, nearRun = 0))
+        assertEquals(RouteDecision(DECLARE, RouteReason.LOST_SIDE_NO_ROUTE, RouteReason.PROBE_SILENT), oneSided)
+        assertEquals("under 20 s of both zero nothing is declared yet", STAY, fwd(x = i(probe = ProbeState.SILENT, vcRun = 19_000, nearRun = 19_000)).action)
+    }
+
     @Test fun `no state of a lost far side exits without a switch, a declaration or a stay that still counts`() {
         var checked = 0
         for (far in FarChoice.values()) for (mode in ModeKind.values()) for (mix in MixAnswer.values()) for (probe in ProbeState.values()) for (near in NearKnowledge.values())
@@ -196,7 +214,7 @@ class CallSourceRouteTest {
                 checked++
                 // a loss of the full declaration time on the chosen source never stays silent forever without a way out: the reason is typed
                 if (run >= SwitchThresholds.DECLARE_MS && d.action == STAY) {
-                    assertTrue("$far $mode $mix $probe $near stays at DECLARE_MS with ${d.reason}", d.reason in setOf(RouteReason.BACKOFF, RouteReason.NEAR_LOST, RouteReason.BACK_WAITING, RouteReason.NOT_MANAGED, RouteReason.ENGINE_CANNOT_SWITCH, RouteReason.CAP_SPENT, RouteReason.FAR_NOT_LOST, RouteReason.ROUTE_FAR_UNPROVABLE))
+                    assertTrue("$far $mode $mix $probe $near stays at DECLARE_MS with ${d.reason}", d.reason in setOf(RouteReason.BACKOFF, RouteReason.NEAR_LOST, RouteReason.BACK_WAITING, RouteReason.NOT_MANAGED, RouteReason.MODE_POINTS_HERE, RouteReason.ENGINE_CANNOT_SWITCH, RouteReason.CAP_SPENT, RouteReason.FAR_NOT_LOST, RouteReason.ROUTE_FAR_UNPROVABLE))
                 }
             }
         assertTrue(checked > 1000)

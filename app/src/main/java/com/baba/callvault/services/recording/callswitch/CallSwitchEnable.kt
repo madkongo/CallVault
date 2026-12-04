@@ -23,5 +23,11 @@ import com.baba.callvault.BuildConfig
  */
 object CallSwitchEnable {
     /** Pure, so a test can run every case. [buildFlag] is the build's compile-time value. */
-    fun isOn(buildFlag: Boolean = BuildConfig.WIFI_CALL_SWITCH): Boolean = buildFlag
+    fun isOn(buildFlag: Boolean? = null): Boolean = buildFlag ?: testOverride ?: BuildConfig.WIFI_CALL_SWITCH
+
+    /** A test's own answer; null (the default, and after [com.baba.callvault.testing.SharedStateReset]) means the build's value. Tests never depend on the build type's default. */
+    @Volatile private var testOverride: Boolean? = null
+
+    /** Does nothing in a build that is not a debug build (r6): a shipped build can never be switched by it. */
+    internal fun overrideForTest(on: Boolean?) { if (BuildConfig.DEBUG) testOverride = on }
 }

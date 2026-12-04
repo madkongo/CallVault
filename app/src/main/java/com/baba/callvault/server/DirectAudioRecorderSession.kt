@@ -410,7 +410,7 @@ internal class DirectAudioRecorderSession(
         // was heard at all. One pass over bytes already in memory.
         // One live-run session per capture: a later capture makes this one's publishes stale (N2-066).
         val liveRun = liveRunSession ?: LiveCaptureZeroRun.begin()
-        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE, liveRun::publish, liveRun::publishAny, liveRun::publishChannels)
+        val meter = CaptureLevelMeter.forLiveRun(captureChannels, SAMPLE_RATE, liveRun)
         var totalFrames = 0L
         if (faults.has(DebugFaults.Fault.ENC_FEED_STALL)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_FEED_STALL)) }
         // PCM-16: 2 bytes per sample per channel, matching what we feed the encoder. Getting this wrong

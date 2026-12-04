@@ -18,6 +18,8 @@ internal class AndroidSinkSource private constructor(private val record: AudioRe
 
     override fun read(buf: ShortArray, off: Int, len: Int): Int = record.read(buf, off, len)
 
+    override fun readNow(buf: ShortArray, off: Int, len: Int): Int = record.read(buf, off, len, AudioRecord.READ_NON_BLOCKING)
+
     override fun timestamp(): Pair<Long, Long>? {
         val ts = AudioTimestamp()
         val status = runCatching { record.getTimestamp(ts, AudioTimestamp.TIMEBASE_BOOTTIME) }.getOrDefault(AudioRecord.ERROR)

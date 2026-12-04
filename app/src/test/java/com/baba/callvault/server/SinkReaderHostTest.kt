@@ -119,4 +119,26 @@ class SinkReaderHostTest {
         val after = s.push(2_000, ShortArray(320 * 5) { 1 }, 320 * 5)
         assertEquals(2_000L, after.first().atMs)
     }
+
+    // ---- r5 Kotlin M4: a sink that keeps returning nothing is a lost candidate, never a spin ----
+
+    @Test(timeout = 30_000)
+    fun `a sink that only ever returns zero frames is given up on after a bounded number of reads`() {
+        val reads = AtomicInteger()
+        val zero = object : SinkSource {
+            override val sampleRate = 16_000
+            override val channels = 1
+            override fun read(buf: ShortArray, off: Int, len: Int): Int { reads.incrementAndGet(); return 0 }
+            override fun timestamp(): Pair<Long, Long>? = null
+            override fun stop() {}
+            override fun release() {}
+        }
+        val clock = java.util.concurrent.atomic.AtomicLong(1_000)
+        val host = SinkReaderHost(rate, openSink = { zero }, readUids = { listOf(1000) }, nowMs = { clock.addAndGet(5) })
+        val composite = CallComposite(rate, 0, { clock.get() }, host)
+        assertEquals(SwitchCode.OK, composite.openCandidate(carrier, 1))
+        val ended = (0 until 500).any { if (!composite.sinkLive) true else { Thread.sleep(10); false } }
+        assertTrue("the reader gave up", ended)
+        assertTrue("after about ${SinkReaderHost.MAX_ZERO_READS} reads, not an endless spin: ${reads.get()}", reads.get() in SinkReaderHost.MAX_ZERO_READS..SinkReaderHost.MAX_ZERO_READS + 5)
+    }
 }

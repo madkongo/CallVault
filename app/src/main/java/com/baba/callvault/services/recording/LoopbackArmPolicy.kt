@@ -23,7 +23,7 @@ import com.baba.callvault.services.recording.callswitch.CallSwitchEnable
  */
 object LoopbackArmPolicy {
     /** The closed list of reasons, logged as it is. */
-    enum class Why { APP_CALLS, WIFI_BOTH_SIDES, GATE_OFF, CARRIER_OFF, UNSUPPORTED, USER_OFF, RECORDING_STOPPED, NOT_CONNECTED }
+    enum class Why { APP_CALLS, WIFI_BOTH_SIDES, GATE_OFF, CARRIER_OFF, UNSUPPORTED, USER_OFF, RECORDING_STOPPED, NOT_CONNECTED, CALL_UP }
 
     data class Answer(val wanted: Boolean, val why: Why)
 

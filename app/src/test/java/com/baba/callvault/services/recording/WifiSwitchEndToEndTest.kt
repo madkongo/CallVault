@@ -34,6 +34,7 @@ import com.baba.callvault.server.TakeoverReply
 import com.baba.callvault.server.TakeoverState
 import com.baba.callvault.server.TakeoverTimestamp
 import com.baba.callvault.services.recording.callswitch.CallSwitchLog
+import com.baba.callvault.services.recording.callswitch.SwitchThresholds
 import com.baba.callvault.services.recording.callswitch.CompositeTraceLines
 import com.baba.callvault.services.recording.callswitch.FarChoice
 import com.baba.callvault.services.recording.callswitch.RouteSeams
@@ -92,6 +93,7 @@ class WifiSwitchEndToEndTest {
     private val uncaught = CopyOnWriteArrayList<String>()
 
     @Before fun setUp() {
+        com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         // A feed thread that dies with an Error (not an Exception) would end its stream with the default reason; the test says so instead of hiding it.
         Thread.setDefaultUncaughtExceptionHandler { t, e -> uncaught += "${t.name}: ${e.javaClass.simpleName}: ${e.message}" }
         LiveCaptureZeroRun.clear()
@@ -292,12 +294,27 @@ class WifiSwitchEndToEndTest {
 
         /** One second of the route's time. [farZeroMs] is how long VOICE_CALL's far has been at exact zero as the app's own meter sees it (before K1 the app is the one capturing). */
         fun tick(farZeroMs: Long? = null) {
-            if (farZeroMs != null) liveMeter.publishChannels(0L, farZeroMs)
+            if (farZeroMs != null) feedMeterUpTo(farZeroMs)
             appNow += 1_000
             orchestrator.tick()
         }
 
         val liveMeter: LiveCaptureZeroRun.Session by lazy { LiveCaptureZeroRun.begin() }
+
+        /**
+         * The app's OWN capture meter of a handoff call, built the way production builds it ([CaptureLevelMeter.forLiveRun], which HandoffEncoder and the direct session both call), fed real
+         * stereo PCM: the user's side (channel 0) has sound, VOICE_CALL's far channel is exact zero. The runs the route reads come out of the meter, never from a hand-made publish (r5 H2).
+         */
+        private val appMeter by lazy { com.baba.callvault.server.CaptureLevelMeter.forLiveRun(2, rate, liveMeter) }
+        private var meterFedMs = 0L
+        private fun feedMeterUpTo(untilMs: Long) {
+            val frames = ((untilMs - meterFedMs).coerceAtLeast(0L) * rate / 1000).toInt()
+            if (frames == 0) return
+            val pcm = ByteArray(frames * 4)
+            for (f in 0 until frames) { val v = nearSample(f).toInt(); pcm[f * 4] = v.toByte(); pcm[f * 4 + 1] = (v shr 8).toByte() }
+            appMeter.accept(pcm, pcm.size)
+            meterFedMs = untilMs
+        }
 
         /** What a failed assertion needs to see: the lines, how the takeover segment ended and what the recorder's takeover trace says. */
         fun why(): String {
@@ -422,7 +439,9 @@ class WifiSwitchEndToEndTest {
         verify(exactly = 0) { c.engine.release(any()) }
         c.endCallAndFinish()
         val summary = lines.last { it.startsWith("call switch summary:") }
-        assertTrue(summary, summary.contains("segments=1 swaps=0 probes=1 failures=1") && summary.contains("verdict=FAILED"))
+        // r5 H3: a silent probe is asked again after a back-off (up to MAX_PROBES), so the count is more than one; it used to pin the one-probe-forever bug.
+        val probes = Regex("probes=(\\d+)").find(summary)!!.groupValues[1].toInt()
+        assertTrue(summary, probes in 2..SwitchThresholds.MAX_PROBES && summary.contains("segments=1 swaps=0") && summary.contains("failures=1") && summary.contains("verdict=FAILED"))
         assertTrue("no spans for a call that never switched", CapturedSources.take(77L).isEmpty() && lines.none { it.startsWith("source span") })
     }
 

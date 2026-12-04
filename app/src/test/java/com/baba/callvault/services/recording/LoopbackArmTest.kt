@@ -43,6 +43,7 @@ class LoopbackArmTest {
     private val svc = mockk<IRecorderService>(relaxed = true)
 
     @Before fun setUp() {
+        com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
         prefs.setVoipRecordingEnabled(false)
         prefs.setCarrierRecordingEnabled(true)
@@ -86,6 +87,21 @@ class LoopbackArmTest {
         prefs.setVoipRecordingEnabled(true); prefs.setWifiBothSidesEnabled(false)
         assertTrue(VoipCaptureController.sync(app))
         verify(exactly = 1) { svc.armVoipCapture() }
+    }
+
+    // r5 M1: the arm runs at every recorder bind, and a bind can land inside a live carrier call.
+    @Test fun `a bind during a carrier call arms nothing, and the arm is made when the call is over`() {
+        var up = true
+        VoipCaptureController.callUp = { up }
+        try {
+            assertFalse(VoipCaptureController.sync(app))
+            verify(exactly = 0) { svc.armVoipCapture() }
+            up = false
+            VoipCaptureController.resumeDeferred(app)
+            verify(exactly = 1) { svc.armVoipCapture() }
+            VoipCaptureController.resumeDeferred(app)
+            verify(exactly = 1) { svc.armVoipCapture() } // nothing is armed twice
+        } finally { VoipCaptureController.callUp = { c -> VoipTelephonyGate.managedCallInProgress(c) } }
     }
 
     @Test fun `a refused arm is false`() {

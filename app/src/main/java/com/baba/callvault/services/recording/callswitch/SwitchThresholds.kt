@@ -18,6 +18,9 @@ object SwitchThresholds {
     const val PROBE_ACTIVE_MS = 6_000L
     const val PROBE_MIN_SINK_SOUND_MS = 2_000L
     const val MAX_PROBES = 6
+
+    /** A probe that heard nothing, or could not run, and a switch that was refused or unknown, are tried again after this long, up to [MAX_PROBES] probes in all (r5 H3, design §2.2 point 8). */
+    const val PROBE_RETRY_MS = 4_000L
     const val MAX_SWITCHES = 6
     const val SWITCH_BACKOFF_MS = 10_000L
 
@@ -51,6 +54,9 @@ object SwitchThresholds {
      */
     const val COMPOSITE_DELAY_MS = FAR_HOLD_MS + PLAYER_POLL_MS + PLAYER_READ_BOUND_MS + 50L
 
+    /** The composite's queue may hold the delay plus this much before the oldest slots leave regardless of their stamp (r5 M4). */
+    const val COMPOSITE_QUEUE_SLACK_MS = 1_000L
+
     /** The held window is never longer than this: a stalled reader zeroes the oldest samples, it never commits them unverified. */
     const val FAR_HOLD_MAX_MS = 3_000L
 
@@ -58,6 +64,9 @@ object SwitchThresholds {
     const val K1_APP_BOUND_MS = 5_000L
     const val K2_APP_BOUND_MS = 2_000L
     const val PROBE_APP_BOUND_MS = 8_000L
+
+    /** The longest the route waits for ONE answer of the recorder that is not a probe (r5 Kotlin M4): a wedged recorder costs the route this much per ask, never the rest of the call. */
+    const val ASK_APP_BOUND_MS = 4_000L
     const val SEGMENT_FLUSH_MS = 1_000L
 
     /** 2.5.1's shipped window for the R1-1 carve-out (WifiCallRoute.SWITCH_WINDOW_MS), copied, not shared, so the old route can be removed. */

@@ -98,7 +98,14 @@ class StreamClock(private val rate: Int) {
     class Placed(val nanos: Long, val untrusted: Boolean)
 
     /** The BOOTTIME time of the first frame of a chunk. [readNanos] is when the read returned, [chunkFrames] its length: only the fallback uses them. */
-    fun place(firstFrame: Long, readNanos: Long, chunkFrames: Int): Placed =
-        if (haveRef) Placed(refNanos + (firstFrame - refFrame) * 1_000_000_000L / rate, untrusted = false)
-        else Placed(readNanos - chunkFrames * 1_000_000_000L / rate, untrusted = true)
+    fun place(firstFrame: Long, readNanos: Long, chunkFrames: Int): Placed {
+        val byRead = readNanos - chunkFrames * 1_000_000_000L / rate
+        if (!haveRef) return Placed(byRead, untrusted = true)
+        val byStamp = refNanos + (firstFrame - refFrame) * 1_000_000_000L / rate
+        // r5 M4: a stamp that lands more than MAX_SKEW from the moment the chunk was read is a wrong stamp (a frame position that was reset or counted differently, a time in the future): the chunk is
+        // placed by its read moment and flagged, so one bad `getTimestamp` can never hold the whole composite back (the caller tells the report once).
+        return if (abs(byStamp - byRead) > MAX_SKEW_NANOS) Placed(byRead, untrusted = true) else Placed(byStamp, untrusted = false)
+    }
+
+    companion object { const val MAX_SKEW_NANOS = 1_000_000_000L }
 }

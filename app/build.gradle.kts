@@ -346,8 +346,8 @@ android {
         // everywhere. Plain `installDebug` is likewise unaffected, so the normal
         // reinstall-over-the-top dev loop still works.
         debug {
-            // #393 enable gate: ON in a debug build (the emulator and the V/O device rows), unless -PwifiCallSwitch=false.
-            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
+            // #393 enable gate: OFF until the r5 fixes are re-reviewed; opt in with -PwifiCallSwitch=true.
+            buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") == "true").toString())
             if (isolateTestApp) {
                 applicationIdSuffix = ".instrtest"
                 // Two installs cannot share a ContentProvider authority. Only the isolated build
