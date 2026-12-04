@@ -103,6 +103,14 @@ object ShizukuRecorderHealth {
     @Synchronized
     fun onRecorderRetiredByProbe() { boundAtMs = null }
 
+    /**
+     * CallVault is about to destroy its own recorder host on purpose (a stale host after an install over, [RecorderBackend.retireShizukuService]):
+     * its death is not "this phone stopped it" and must not count toward SHIZUKU_KILLED (BabApps #519, OP9 2026-12-04). Same effect as the
+     * probe's retire: the death finds no bind to count against, and the next fresh binder starts counting again.
+     */
+    @Synchronized
+    fun onRecorderRetiredByUs() { boundAtMs = null }
+
     internal fun forgetRetiresForTest() { retiresThisBoot = 0 }
 
     @Synchronized
