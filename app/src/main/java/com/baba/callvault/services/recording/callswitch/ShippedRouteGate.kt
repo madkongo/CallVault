@@ -23,6 +23,8 @@ object ShippedRouteGate {
      * route's last read, null when it never read; with nothing known and no proof of "no side" nothing is guessed (null).
      */
     fun standDownReason(inputs: RouteInputs?, six: LongArray): RouteReason? = when {
+        // The user's own opt-out comes first, in EVERY case (r6 R2-M1): opted out means no mix and no microphone.
+        inputs?.mix == MixAnswer.USER_OFF -> null
         noSideProven(six) -> RouteReason.SHIPPED_NO_SIDE
         inputs == null -> null
         inputs.near == NearKnowledge.UNKNOWN -> RouteReason.SHIPPED_NO_MAP

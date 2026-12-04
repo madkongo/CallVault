@@ -117,6 +117,17 @@ class ShippedRouteStepTest {
         }
     }
 
+    @Test fun `the user's opt-out is respected in every case, no map, no runs, no side at all, and nothing is launched`() {
+        val u = com.baba.callvault.services.recording.callswitch.MixAnswer.USER_OFF
+        val kn = com.baba.callvault.services.recording.callswitch.NearKnowledge.entries
+        for (near in kn) {
+            val launched = ArrayList<WifiCallRoute.Reason>()
+            assertFalse("$near", fold2Call().shippedRouteStep(active(), readRuns = { noSideAtAll }, launch = { r, _ -> launched += r }, lastRead = { read(near, u) }))
+            assertTrue(launched.isEmpty())
+        }
+        assertEquals(null, ShippedRouteGate.standDownReason(read(com.baba.callvault.services.recording.callswitch.NearKnowledge.UNKNOWN, u), noSideAtAll))
+    }
+
     @Test fun `the gate wants both of VOICE_CALL's channels at zero for 1_5 s, from a recorder that publishes the runs`() {
         assertTrue(ShippedRouteGate.noSideProven(noSideAtAll))
         assertFalse(ShippedRouteGate.noSideProven(longArrayOf(-1, -1, 1_499, 5_000, 5_000, -1)))
