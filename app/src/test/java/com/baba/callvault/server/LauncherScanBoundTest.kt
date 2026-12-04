@@ -39,9 +39,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * How long a parked fake read blocks if nothing gives up on it. The assertions compare against HALF of this, not an absolute time: a
- * read that waited for the parked stream would take all of it, one that gave up at its cap takes a small fraction even on a loaded
- * Mac (#167; no wall-clock limit that a busy host can break).
+ * How long a parked fake read blocks if nothing gives up on it. A read that waited for the parked stream takes all of it; the
+ * assertions pin the cap's own value (the log line, the constant) and keep a generous wall bound below 10 s (#167).
  */
 private const val PARKED_READ_MS = 30_000L
 
@@ -110,10 +109,12 @@ class LauncherScanBoundTest {
     fun `a parked read gives up at the cap, keeps what arrived and closes the stream`() {
         val parked = ParkedInput("123 app_process\n")
         val shell = FakeShell(parked)
+        val said = mutableListOf<String>()
         val began = System.nanoTime()
-        val out = LauncherShellRead.read(com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_SCAN, open = { shell }, input = { it.input }, log = {}, capMs = 400)
+        val out = LauncherShellRead.read(com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_SCAN, open = { shell }, input = { it.input }, log = { said += it.toString() }, capMs = 400)
         val tookMs = (System.nanoTime() - began) / 1_000_000
-        assertTrue("took $tookMs ms: it waited for the parked read instead of giving up at its cap", tookMs < PARKED_READ_MS / 2)
+        assertTrue("took $tookMs ms: it waited for the parked read instead of giving up at its cap", tookMs < 5_000)
+        assertTrue("the cap that fired is the one given (400 ms): $said", said.any { it.contains("gave up after 400 ms") })
         assertEquals("123 app_process\n", out)
         assertTrue("the parked stream was closed", shell.closedFlag.get())
         assertEquals("without the end marker the scan is unknown", StaleDaemonPolicy.Probe.Unknown, StaleDaemonPolicy.parseProbe(out))
@@ -185,7 +186,8 @@ class LauncherScanBoundTest {
             val ok = pool.submit<Boolean> { method.invoke(RecorderServerLauncher, *args) as Boolean }.get(60, TimeUnit.SECONDS)
             val tookMs = (System.nanoTime() - began) / 1_000_000
             assertTrue(ok)
-            assertTrue("the kill read gave up at its cap, took $tookMs ms", tookMs < PARKED_READ_MS / 2)
+            assertEquals("the launcher reads use the 1.5 s cap", 1_500L, LauncherShellRead.CAP_MS)
+            assertTrue("the kill read gave up at its cap, took $tookMs ms", tookMs < 8_000)
             assertEquals("the parked kill stream was closed", 0L, killStream.closed.count)
         } finally {
             killStream.close()
@@ -255,7 +257,8 @@ class LauncherScanBoundTest {
         assertTrue("the run says it spared a daemon", launch.sparedDaemon)
         assertEquals("only the scan was opened: no kill, no second launch", listOf("scan"), opened.toList())
         assertEquals("the parked scan stream was closed", 0L, scan.closed.count)
-        assertTrue("scan cap + the spared wait, took $tookMs ms", tookMs < PARKED_READ_MS / 2)
+        assertEquals("the launcher reads use the 1.5 s cap", 1_500L, LauncherShellRead.CAP_MS)
+        assertTrue("scan cap + the spared wait, took $tookMs ms", tookMs < 9_000)
     }
 
     @Test

@@ -131,7 +131,7 @@ object BootUnlockGap {
         val app = context.applicationContext
         gate.withLock {
             // First: the notice of an earlier restart that this restart cleared, worded with its own date, before the fresh count writes its record (N2-019 r3 LEFT-1).
-            runCatchingSuspend { rePostClearedNotice(app, nowWallMs - nowElapsedMs) }
+            runCatchingSuspend { rePostClearedNotice(app, nowWallMs - nowElapsedMs, nowWallMs) }
                 .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
             runCatchingSuspend { runChecked(app, nowWallMs, nowElapsedMs, hooks) }
                 .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
@@ -149,10 +149,26 @@ object BootUnlockGap {
             val pending = UnlockCountPending.readAll(app)
             if (pending.isEmpty()) return@withLock
             // Before any retry writes its own record, as a fresh count does.
-            runCatchingSuspend { rePostClearedNotice(app, nowWallMs - hooks.elapsedClock()) }
+            runCatchingSuspend { rePostClearedNotice(app, nowWallMs - hooks.elapsedClock(), nowWallMs) }
                 .onFailure { say(app, SafeLine.of(WdLines.BG_COUNT_FAILED, Arg.code(Skip.FAILED), Arg.failure(it))) }
             pending.forEach { retryLocked(app, it, nowWallMs, hooks) }
         }
+    }
+
+    /** Earliest wall time taken as a synced clock (2020-01-01): anything before it is a clock that was not set yet. */
+    private const val SANE_CLOCK_FLOOR_MS = 1_577_836_800_000L
+
+    /**
+     * True only when the notice is OLDER than [REPOST_MAX_AGE_MS] by two clock readings that agree (the notice's own stamp and its boot) and
+     * no reading is doubtful: no stamp (an older record), a stamp in the future, a stamp or now before a synced clock, or a stamp before
+     * its own boot. Any doubt keeps the notice.
+     */
+    internal fun confidentlyTooOld(record: UnlockToldRecord.Record, currentBootWall: Long, nowWallMs: Long): Boolean {
+        val stamp = record.postedAtWallMs
+        val doubtful = stamp <= 0L || stamp > nowWallMs || stamp < SANE_CLOCK_FLOOR_MS || nowWallMs < SANE_CLOCK_FLOOR_MS ||
+            stamp < record.bootWallMs - CLOCK_TOLERANCE_MS
+        if (doubtful) return false
+        return nowWallMs - stamp > REPOST_MAX_AGE_MS && currentBootWall - record.bootWallMs > REPOST_MAX_AGE_MS
     }
 
     /** An earlier boot's notice is posted once more only within this age; longer ago it is dropped, not shown. */
@@ -167,12 +183,13 @@ object BootUnlockGap {
      * A notice the user swiped or tapped has no record any more ([MissedNoticeSeen]). Nothing is said while recording is switched off or not set up:
      * the record is kept for a boot when it is on again.
      */
-    private fun rePostClearedNotice(app: Context, bootWall: Long) {
+    private fun rePostClearedNotice(app: Context, bootWall: Long, nowWallMs: Long) {
         val record = UnlockToldRecord.read(app) ?: return
         if (sameBoot(record.bootWallMs, bootWall)) return
         if (record.reposted) return UnlockToldRecord.clear(app)
-        // An age cap (#262): a notice about a restart long ago is not news. The record is dropped and the drop is said.
-        if (bootWall - record.bootWallMs > REPOST_MAX_AGE_MS) {
+        // An age cap (#262): a notice about a restart long ago is not news. The age is the NOTICE's own (its record stamp), and the notice
+        // is kept whenever the clock is in doubt: only a confident "older than the cap" drops it, never a wrong pre-sync clock.
+        if (confidentlyTooOld(record, bootWall, nowWallMs)) {
             UnlockToldRecord.clear(app)
             return say(app, SafeLine.of(WdLines.BG_NOTICE_SKIPPED, Arg.code(Skip.NOTICE_TOO_OLD)))
         }
@@ -376,7 +393,7 @@ object BootUnlockGap {
         val shown = notice is SilentFailureNotifier.MissedNoticeResult.Shown
         // The record first, the marks second: a call is marked as seen only once a reboot cannot lose what was said about it. A record that cannot be
         // written (or whose place is taken by another live notice) leaves the calls unmarked (Home may raise them as well: a duplicate at worst).
-        val recorded = shown && !busy && UnlockToldRecord.write(app, UnlockToldRecord.Record(currentBootWall, toldTotal, capped, reposted = false, aboutBootWallMs = bootWall))
+        val recorded = shown && !busy && UnlockToldRecord.write(app, UnlockToldRecord.Record(currentBootWall, toldTotal, capped, reposted = false, aboutBootWallMs = bootWall, postedAtWallMs = hooks.wallClock()))
         if (shown && busy) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NOTICE_RECORD_BUSY)))
         if (shown && !busy && !recorded) say(app, SafeLine.of(WdLines.BG_COUNT_UNKNOWN, Arg.code(Skip.NOTICE_RECORD_NOT_SAVED)))
         if (recorded) markSeen(app, callEnds)

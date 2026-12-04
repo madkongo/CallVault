@@ -83,13 +83,13 @@ internal object RecorderStartupTrace {
 
             /**
              * Fallback when a boot id could not be read on either side (#256): the record's epoch against the phone's wall-clock boot
-             * time (now minus elapsed realtime). Only a record clearly after or clearly before it is told; one within the clock
-             * tolerance, or with no boot time, stays UNKNOWN (a stepped wall clock must not give a confident answer).
+             * time (now minus elapsed realtime). Only a record clearly AFTER it is told (THIS_BOOT). A record that dates
+             * earlier is never told EARLIER_BOOT from the clock alone: a forward NTP step after a record of this boot was written with the
+             * pre-sync clock looks exactly like an earlier boot, so it stays UNKNOWN, as does one within the tolerance or with no boot time.
              */
             private fun byClock(recordEpochMs: Long, bootWallMs: Long?): BootFact = when {
                 bootWallMs == null || recordEpochMs <= 0L -> UNKNOWN
                 recordEpochMs >= bootWallMs + CLOCK_TOLERANCE_MS -> THIS_BOOT
-                recordEpochMs <= bootWallMs - CLOCK_TOLERANCE_MS -> EARLIER_BOOT
                 else -> UNKNOWN
             }
 

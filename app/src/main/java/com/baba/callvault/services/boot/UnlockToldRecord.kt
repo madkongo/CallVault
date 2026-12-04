@@ -24,13 +24,14 @@ internal object UnlockToldRecord {
     private const val KEY_CAPPED = "capped"
     private const val KEY_REPOSTED = "reposted"
     private const val KEY_ABOUT = "about_boot_wall_ms"
+    private const val KEY_POSTED_AT = "posted_at_wall_ms"
 
     /**
      * [bootWallMs] is the boot that POSTED the notice now on screen (a retry in a later boot writes the later boot, never the window's); [aboutBootWallMs]
      * is the restart whose calls it tells (the same boot, or an earlier one: then the notice is worded with that restart's date); [total] is the count
      * of that restart's calls only: an earlier restart's total is never added into a newer one's.
      */
-    data class Record(val bootWallMs: Long, val total: Int, val capped: Boolean, val reposted: Boolean, val aboutBootWallMs: Long = bootWallMs)
+    data class Record(val bootWallMs: Long, val total: Int, val capped: Boolean, val reposted: Boolean, val aboutBootWallMs: Long = bootWallMs, val postedAtWallMs: Long = 0L)
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -40,13 +41,13 @@ internal object UnlockToldRecord {
         val boot = p.getLong(KEY_BOOT, 0L)
         val total = p.getInt(KEY_TOTAL, 0)
         if (boot <= 0L || total <= 0) return null
-        return Record(boot, total, p.getBoolean(KEY_CAPPED, false), p.getBoolean(KEY_REPOSTED, false), p.getLong(KEY_ABOUT, 0L).takeIf { it > 0L } ?: boot)
+        return Record(boot, total, p.getBoolean(KEY_CAPPED, false), p.getBoolean(KEY_REPOSTED, false), p.getLong(KEY_ABOUT, 0L).takeIf { it > 0L } ?: boot, p.getLong(KEY_POSTED_AT, 0L))
     }
 
     /** True when the record is on disk. */
     @androidx.annotation.WorkerThread
     fun write(context: Context, record: Record): Boolean = prefs(context).edit()
-        .putLong(KEY_BOOT, record.bootWallMs).putInt(KEY_TOTAL, record.total).putBoolean(KEY_CAPPED, record.capped).putBoolean(KEY_REPOSTED, record.reposted).putLong(KEY_ABOUT, record.aboutBootWallMs)
+        .putLong(KEY_BOOT, record.bootWallMs).putInt(KEY_TOTAL, record.total).putBoolean(KEY_CAPPED, record.capped).putBoolean(KEY_REPOSTED, record.reposted).putLong(KEY_ABOUT, record.aboutBootWallMs).putLong(KEY_POSTED_AT, record.postedAtWallMs)
         .commit()
 
     @androidx.annotation.WorkerThread
