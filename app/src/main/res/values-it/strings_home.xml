@@ -134,9 +134,19 @@
     <string name="merge_note_will_keep">Le altre chiamate restano anche sul telefono.</string>
     <string name="home_scroll_to_top">Su</string>
     <string name="home_whatsnew_full_notes">Note di rilascio complete</string>
-    <string name="whatsnew_252_title">Ora anche in turco</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Un nuovo aspetto, e un avviso chiaro quando una chiamata non viene registrata</string>
     <string-array name="whatsnew_252_items">
-        <item>Aggiunto il turco: CallVault è disponibile in turco e le chiamate si possono trascrivere in turco</item>
+        <item>Un nuovo aspetto: schede di registrazione con la foto del contatto e una freccia in entrata/uscita, ricerca in alto, scorrimento tra le schede, una scheda dal vivo durante la chiamata, pagina iniziale a scelta e colori di sistema predefiniti (Impostazioni ▸ App)</item>
+        <item>Una sola ricerca: trova una chiamata per nome, numero, etichette, riassunto o ciò che è stato detto, prima i risultati migliori</item>
+        <item>Più lingue: CallVault in turco e in cinese tradizionale (grazie a junyou1998), e trascrizione in turco, cantonese e hindi</item>
+        <item>Chiamate interrotte: se CallVault viene chiuso durante una chiamata e il file non si apre, CallVault prova a ripararlo e conserva l\'originale finché non lo elimini</item>
+        <item>Sai quando una chiamata non è stata registrata: un avviso chiaro quando il registratore non funziona, ogni chiamata fallita nel Centro con la causa probabile e una scheda \"Pronto, ma a rischio\"</item>
+        <item>I tuoi dati restano: unire, separare e rinominare mantengono stella, note, etichette e trascrizione di una chiamata; CallVault chiede prima di togliere una stella o prima che una pulizia più breve elimini qualcosa; un CallVault più vecchio installato su uno più nuovo lascia intatta la tua libreria</item>
+        <item>Trascrizione e riassunti: la trascrizione automatica attende durante una chiamata, quando il telefono è caldo o con il Risparmio energetico, e può limitarsi a una SIM; le chiamate presenti solo su Drive si possono trascrivere; i riassunti possono suggerire fino a tre etichette</item>
+        <item>Debug wireless: CallVault può impedire ad Android di dimenticare l\'associazione dopo 7 giorni, ti avvisa quando Samsung Auto Blocker o Android 17 bloccano il debug wireless e cosa toccare, e prova a riportare su il registratore quando il Wi-Fi si collega dopo un riavvio</item>
+        <item>Chiamate via app e Wi-Fi: scegli quali app contano come app di chiamata; le chiamate LINE vengono registrate sui telefoni in cui LINE non entra mai in modalità chiamata; da Android 14 CallVault prova a registrare il lato mancante di una chiamata Wi-Fi su più telefoni, non solo Samsung (Impostazioni ▸ Registrazione)</item>
+        <item>Dati mobili e roaming: il backup su Drive può attendere un Wi-Fi senza limiti di dati, un aggiornamento su dati mobili mostra la sua dimensione e chiede prima, e Drive, aggiornamenti, download e trascrizione cloud attendono mentre sei in roaming</item>
     </string-array>
     <string name="whatsnew_251_title">Conservazione più lunga, registrazione stereo e chiamate Wi-Fi Samsung</string>
     <string-array name="whatsnew_251_items">

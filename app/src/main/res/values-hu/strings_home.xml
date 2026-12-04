@@ -134,9 +134,19 @@
     <string name="merge_note_will_keep">A többi hívás is a telefonon marad.</string>
     <string name="home_scroll_to_top">Az elejére</string>
     <string name="home_whatsnew_full_notes">Teljes kiadási jegyzék</string>
-    <string name="whatsnew_252_title">Most már törökül is</string>
+    <!-- 🧪 machine translation 2026-12-04 (rf/g14-b), needs a native-speaker check -->
+    <string name="whatsnew_252_title">Új megjelenés, és egyértelmű jelzés, ha egy hívás nem lett rögzítve</string>
     <string-array name="whatsnew_252_items">
-        <item>Török nyelv hozzáadva: a CallVault törökül is elérhető, a hívások pedig törökül is átírhatók</item>
+        <item>Új megjelenés – felvételkártyák a névjegy fotójával és bejövő/kimenő nyíllal, keresés felül, lapozás a lapok között, élő kártya hívás közben, választható kezdőlap és alapból rendszerszínek (Beállítások ▸ Alkalmazás)</item>
+        <item>Egy keresés – név, szám, címkék, összefoglaló vagy az elhangzottak alapján megtalálja a hívást, a legjobb találatok elöl</item>
+        <item>Több nyelv – CallVault törökül és hagyományos kínaiul (köszönet junyou1998-nak), átírás törökül, kantoniul és hindiül</item>
+        <item>Megszakadt hívások – ha a CallVault hívás közben bezárul és a fájl nem nyílik meg, a CallVault megpróbálja kijavítani, és megtartja az eredetit, amíg ki nem törlöd</item>
+        <item>Megtudod, ha egy hívás nem lett rögzítve – egy egyértelmű figyelmeztetés, ha a rögzítő leállt, minden sikertelen hívás a Központban a valószínű okával, és egy „Kész, de veszélyben” kártya</item>
+        <item>Az adataid megmaradnak – az egyesítés, a szétválasztás és az átnevezés megtartja a hívás csillagát, jegyzeteit, címkéit és átiratát; a CallVault rákérdez, mielőtt levenne egy csillagot, vagy mielőtt egy rövidebb törlési idő bármit törölne; egy újabbra telepített régebbi CallVault békén hagyja a könyvtáradat</item>
+        <item>Átírás és összefoglalók – az automatikus átírás vár hívás közben, ha a telefon forró, vagy be van kapcsolva az Energiatakarékos mód, és egy SIM-re korlátozható; a csak Drive-on lévő hívások is átírhatók; az összefoglalók legfeljebb három címkét javasolhatnak</item>
+        <item>Vezeték nélküli hibakeresés – a CallVault megakadályozhatja, hogy az Android 7 nap után elfelejtse a párosítást, szól, ha a Samsung Auto Blocker vagy az Android 17 blokkolja a vezeték nélküli hibakeresést, és megmondja, mire koppints, újraindítás után pedig megpróbálja visszahozni a rögzítőt, amikor csatlakozik a Wi-Fi</item>
+        <item>Alkalmazás- és Wi-Fi-hívások – válaszd ki, mely alkalmazások számítanak hívóalkalmazásnak; a LINE-hívások rögzülnek azokon a telefonokon is, ahol a LINE sosem lép hívás módba; Android 14-től a CallVault több telefonon, nem csak Samsungon, megpróbálja rögzíteni egy Wi-Fi-hívás hiányzó másik oldalát (Beállítások ▸ Felvétel)</item>
+        <item>Mobiladat és roaming – a Drive-mentés várhat nem forgalomkorlátos Wi-Fi-re, a mobiladaton érkező frissítés megmondja a méretét és előbb rákérdez, a Drive, a frissítések, a letöltések és a felhős átírás pedig várnak, amíg roamingolsz</item>
     </string-array>
     <string name="whatsnew_251_title">Hosszabb megőrzés, sztereó felvétel és Samsung Wi-Fi-hívás</string>
     <string-array name="whatsnew_251_items">
