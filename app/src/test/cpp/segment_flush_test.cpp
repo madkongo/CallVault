@@ -78,6 +78,26 @@ int main() {
         CHECK(got.size() == 16 && got[7] == 7 && got[8] == 100 && got[15] == 107, "the next writer starts exactly on a frame boundary");
         close(p[0]); close(p[1]);
     }
+    { // r6 H1b: a backlog past 1 MiB trimmed while the write stands mid-frame, then a SEGMENT_END: no misaligned byte reaches the pipe
+        const size_t big = (1u << 20) + 2 + 64;                       // the stage: a MiB and a bit, whole frames
+        std::vector<uint8_t> st(big - big % fsz + fsz);
+        for (size_t i = 0; i < st.size(); i++) st[i] = static_cast<uint8_t>(i * 7);
+        const std::vector<uint8_t> original = st;
+        size_t off = (1u << 20) + 2;                                  // past 1 MiB, landing 2 bytes into a frame
+        trimWrittenFrames(st, off, fsz);
+        CHECK(off == 2, "the trim keeps the half-written frame's written part (off % frame stays 2)");
+        CHECK(st.size() == original.size() - ((1u << 20)), "only whole frames were cut");
+        int p[2]; makePipe(p);
+        CHECK(completeFrame(p[1], st.data(), st.size(), off, fsz, 100), "completes after the trim");
+        CHECK(off == 4 && off % fsz == 0, "off is on a frame boundary of the REAL stream");
+        auto got = drain(p[0]);
+        CHECK(got.size() == 2 && got[0] == original[(1u << 20) + 2] && got[1] == original[(1u << 20) + 3], "the missing bytes are the real ones of that frame");
+        // the old erase (to off, not to a frame) would have reported 'aligned' with half a frame in the pipe
+        std::vector<uint8_t> bad = original; size_t badOff = (1u << 20) + 2;
+        bad.erase(bad.begin(), bad.begin() + badOff); badOff = 0;
+        CHECK(completeFrame(p[1], bad.data(), bad.size(), badOff, fsz, 100) && drain(p[0]).empty(), "(the old erase says aligned and writes nothing: the bug)");
+        close(p[0]); close(p[1]);
+    }
     if (failures == 0) std::printf("ALL OK\n");
     return failures == 0 ? 0 : 1;
 }

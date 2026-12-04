@@ -473,7 +473,7 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
             exitReason = DRAIN_EXIT_STAGE_FULL;
             break;
         }
-        if (drainOff > (1u << 20)) { stage.erase(stage.begin(), stage.begin() + drainOff); drainOff = 0; }
+        if (drainOff > (1u << 20)) trimWrittenFrames(stage, drainOff, static_cast<size_t>(fsz)); // whole frames only: drainOff may be mid-frame (r6 H1b)
         if ((i + 1) % cyclesPerSec == 0) {
             LOGI("drainToPipe t=%2ds rear=%u (+%u) bytes=%ld staged=%zu", tick, rear, rear - prevRear, totalBytes, stage.size() - drainOff);
             prevRear = rear; tick++;

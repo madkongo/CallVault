@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <ctime>
 #include <unistd.h>
+#include <vector>
 
 // A write on a non-blocking pipe may take only part of what it was given, and the part is not a whole number of frames. The stage holds whole frames, so the bytes still waiting at
 // stage[off ...] start in the middle of a frame whenever off is not a multiple of frameSize. A SEGMENT_END flush that is abandoned then leaves HALF A FRAME in a pipe that stays open for the
@@ -41,4 +42,14 @@ inline bool completeFrame(int fd, const uint8_t *stage, size_t stageSize, size_t
         return false;                                // the reader is gone, or another failure
     }
     return true;
+}
+
+// Drops the already-written head of the stage (r6, Kotlin review H1b). Only WHOLE frames are cut: [off] may stand in the middle of a frame (a partial pipe write ends at any byte), and cutting up
+// to it would leave stage[0] in the middle of a frame, so completeFrame() would measure alignment from a byte that is not a frame start and call a half frame "aligned". What stays in
+// [off] is the part of the half-written frame that is already in the pipe.
+inline void trimWrittenFrames(std::vector<uint8_t> &stage, size_t &off, size_t frameSize) {
+    const size_t cut = frameSize == 0 ? off : off - off % frameSize;
+    if (cut == 0) return;
+    stage.erase(stage.begin(), stage.begin() + static_cast<std::ptrdiff_t>(cut));
+    off -= cut;
 }
