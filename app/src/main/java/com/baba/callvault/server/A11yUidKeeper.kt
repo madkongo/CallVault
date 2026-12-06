@@ -76,6 +76,19 @@ internal class A11yUidKeeper(
     /** The list as read once now (no retry); null when unreadable. For the settle loop. */
     @Synchronized fun snapshot(): List<Int>? = readList(retry = false)
 
+    /**
+     * One read, no write: whether [uid] is on the list now. Null when unreadable. A missing uid forgets the confirmation at once, so no re-take
+     * trusts a list that no longer holds us (Android can rewrite it when a service binds or unbinds, with no Settings change).
+     */
+    @Synchronized fun checkPresent(): Boolean? {
+        if (closed) return null
+        val epochAtStart = epoch.get()
+        val read = readList(retry = false) ?: return null
+        val has = A11yUids.holds(read, uid)
+        if (!has && epoch.get() == epochAtStart) clearConfirmation()
+        return has
+    }
+
     /** An accessibility change was seen: "ON" is no longer known, so no re-take trusts it until a read says so. */
     fun clearConfirmation() { epoch.incrementAndGet(); confirmedAtMs = NEVER }
 

@@ -104,6 +104,9 @@ internal class NearGuard(
         /** Said just before [giveUp] when a STEP failed ([A11yWord.REASSERT_FAILED], [A11yWord.REOPEN_FAILED]): that is not the phone ignoring the list. */
         fun noteFailure(word: A11yWord) {}
 
+        /** The call app's capture appeared or changed source: the list must be checked before any re-take is allowed. */
+        fun callAppChanged() {}
+
         /** Stops re-taking for this call and fails the recording, saying why ([uid] is the call app). */
         fun giveUp(uid: Int)
     }
@@ -201,6 +204,8 @@ internal class NearGuard(
             if (before == key) continue
             val word = if (before == null) A11yWord.APPEARED else A11yWord.CHANGED
             note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(word), Arg.uid(c.uid), Arg.status(c.source), Arg.code(A11yWord.tri(c.silenced))))
+            // appeared or changed SOURCE (not just the silenced flag, which is the guard's own evidence and has its own re-assert)
+            if (before == null || before.substringBefore('/') != key.substringBefore('/')) runCatching { actions.callAppChanged() }
         }
         for ((uid, key) in seen) if (uid !in now) note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.ENDED), Arg.uid(uid), Arg.status(key.substringBefore('/').toIntOrNull() ?: -1), Arg.code(A11yWord.tri(false))))
         seen = now

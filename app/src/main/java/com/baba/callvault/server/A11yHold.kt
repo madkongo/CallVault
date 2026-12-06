@@ -134,14 +134,75 @@ internal class A11yHold(
         val last = lastPostMs[why]
         if (last != null && now - last < cap) return
         // ONE re-assert job at a time, queued or running: evidence repeats every second while a list read can take seconds (it never builds a queue).
-        if (!reassertPending.compareAndSet(false, true)) return
-        lastPostMs[why] = now
+        if (postReassert(why)) lastPostMs[why] = now
+    }
+
+    private fun postReassert(why: A11yWord): Boolean {
+        if (!reassertPending.compareAndSet(false, true)) return false
         post(0L, Runnable {
             try {
                 if (closed) return@Runnable
                 val o = reassert(why)
                 if (o is A11yUidKeeper.Outcome.On && o.wrote) onListWritten()
-            } finally { reassertPending.set(false) }
+            } finally { jobDone() }
+        })
+        return true
+    }
+
+    /** The one list job ended: a check that was asked while it ran (a call-app change) is posted now, never dropped. */
+    private fun jobDone() {
+        reassertPending.set(false)
+        waitingCheck.getAndSet(null)?.let { if (!closed) postReassert(it) }
+    }
+
+    private val waitingCheck = java.util.concurrent.atomic.AtomicReference<A11yWord?>(null)
+
+    /**
+     * A re-assert check NOW for [why] (the call app's capture appeared or changed source): the confirmation is forgotten at once, so no re-take
+     * runs on the old answer, and the worker puts the list back through [reassert] (no write when ours is still there). Never reads on the caller's thread.
+     */
+    fun requestCheck(why: A11yWord) {
+        if (!held || closed || path.path == A11yWord.NO_LIST) return
+        keeper.clearConfirmation()
+        if (!postReassert(why)) {
+            waitingCheck.set(why)
+            if (!reassertPending.get()) waitingCheck.getAndSet(null)?.let { postReassert(it) } // the running job ended in between
+        }
+    }
+
+    @Volatile private var lastPeriodicMs = NEVER_MS
+    private val periodicRepairs = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var periodicUnreadableSaid = false
+
+    /**
+     * Driven by the call being live (the guard's tick), every [PERIODIC_MS]: the worker reads the list once. Nothing is written or logged when ours is
+     * there. When it is gone (Android rewrote the list with no Settings change, so the app's observer never fired) the confirmation is cleared and the
+     * normal settle/merge path puts it back, reason [A11yWord.PERIODIC_CHECK]. Only the list path is checked; one list job at a time; no I/O on the caller's thread.
+     */
+    fun periodicCheck() {
+        if (!held || closed || (path.path != A11yWord.A11Y && path.path != A11yWord.QUIRK)) return
+        val now = nowMs()
+        val last = lastPeriodicMs
+        if (last != NEVER_MS && now - last < PERIODIC_MS) return
+        if (!reassertPending.compareAndSet(false, true)) return
+        lastPeriodicMs = now
+        post(0L, Runnable {
+            try {
+                if (closed) return@Runnable
+                when (guarded<Boolean?>(null) { keeper.checkPresent() }) {
+                    true -> periodicUnreadableSaid = false
+                    null -> if (!periodicUnreadableSaid) { periodicUnreadableSaid = true; record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.FAILED_UNREADABLE), Arg.uid(-1))) }
+                    false -> {
+                        periodicUnreadableSaid = false
+                        if (periodicRepairs.incrementAndGet() > MAX_PERIODIC_REPAIRS) {
+                            if (periodicRepairs.get() == MAX_PERIODIC_REPAIRS + 1) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.PERIODIC_CAPPED), Arg.uid(ownUid)))
+                        } else {
+                            record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_MISSING), Arg.uid(ownUid)))
+                            startSettle(null, emptySet(), A11yWord.PERIODIC_CHECK)
+                        }
+                    }
+                }
+            } finally { jobDone() }
         })
     }
 
@@ -205,8 +266,12 @@ internal class A11yHold(
         keeper.clearConfirmation()
         val removed = if (app != null) (lastApp ?: emptySet()) - app else emptySet()
         if (app != null) lastApp = app
+        startSettle(app, removed, A11yWord.APP_OBSERVER)
+    }
+
+    private fun startSettle(app: Set<Int>?, removed: Set<Int>, why: A11yWord) {
         val mine = generation.incrementAndGet()
-        post(0L, Runnable { settle(mine, app, removed, null, 0L) })
+        post(0L, Runnable { settle(mine, app, removed, null, 0L, why) })
     }
 
     /** One per observer change: an older settle chain stops at its next step, so two overlapping chains never write each other's stale sets. */
@@ -214,20 +279,20 @@ internal class A11yHold(
 
     @Volatile private var lastApp: Set<Int>? = null
 
-    private fun settle(mine: Int, app: Set<Int>?, removed: Set<Int>, previous: List<Int>?, spentMs: Long) {
+    private fun settle(mine: Int, app: Set<Int>?, removed: Set<Int>, previous: List<Int>?, spentMs: Long, why: A11yWord) {
         if (closed || mine != generation.get()) return
         val read = guarded<List<Int>?>(null) { keeper.snapshot() }
         if ((read == null || read != previous) && spentMs < SETTLE_MAX_MS) {
-            post(SETTLE_GAP_MS, Runnable { settle(mine, app, removed, read, spentMs + SETTLE_GAP_MS) })
+            post(SETTLE_GAP_MS, Runnable { settle(mine, app, removed, read, spentMs + SETTLE_GAP_MS, why) })
             return
         }
         if (mine != generation.get()) return // a newer change came while this chain read
-        writeSettled(app, removed)
-        post(RECHECK_MS, Runnable { if (!closed && mine == generation.get()) writeSettled(app, removed) })
+        writeSettled(app, removed, why)
+        post(RECHECK_MS, Runnable { if (!closed && mine == generation.get()) writeSettled(app, removed, why) })
     }
 
-    private fun writeSettled(app: Set<Int>?, removed: Set<Int>) {
-        val o = guarded<A11yUidKeeper.Outcome>(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertReconciled(A11yWord.REASSERT, A11yWord.APP_OBSERVER, app, removed) }
+    private fun writeSettled(app: Set<Int>?, removed: Set<Int>, why: A11yWord) {
+        val o = guarded<A11yUidKeeper.Outcome>(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertReconciled(A11yWord.REASSERT, why, app, removed) }
         if (o is A11yUidKeeper.Outcome.On && o.wrote) onListWritten()
         if (o.isOn && path.path == A11yWord.NO_LIST && path.reason != A11yWord.LIST_NOT_SET) { path = MicPath.of(o); record(path.line()) }
     }
@@ -244,6 +309,11 @@ internal class A11yHold(
         const val RECHECK_MS = 1_500L
         const val EVIDENCE_CAP_MS = 1_000L
         const val ZERO_RUN_CAP_MS = 2_000L
+
+        /** How often the live call's list is read to see that our uid is still on it, and how many repairs one call may log and make this way. */
+        const val PERIODIC_MS = 3_000L
+        const val MAX_PERIODIC_REPAIRS = 10
+        private const val NEVER_MS = Long.MIN_VALUE
 
         @Volatile private var startupNote = ""
 

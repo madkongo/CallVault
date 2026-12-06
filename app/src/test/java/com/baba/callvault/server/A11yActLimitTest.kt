@@ -27,10 +27,14 @@ class A11yActLimitTest {
     @Test fun `a list job blocked for seconds delays the re-open by 1_5 s at most when the confirmation is fresh`() {
         val f = Fake(); val worker = A11yWorker()
         var reopenedAtMs = -1L
+        var silencedNow = false
         val hold = A11yHold(f, { System.nanoTime() / 1_000_000L }, 1_500L, worker::post)
-        val kit = NearGuardKit(hold, { listOf(RawCap(10500, 1, true, true)) }, { 10500 }, { false }, {}, { reopenedAtMs = System.nanoTime() / 1_000_000L; true }, {})
+        val kit = NearGuardKit(hold, { listOf(RawCap(10500, 1, silencedNow, true)) }, { 10500 }, { false }, {}, { reopenedAtMs = System.nanoTime() / 1_000_000L; true }, {})
         try {
             hold.begin()
+            kit.near.tick(0) { null } // the call app's capture appears: its list check runs and confirms before the list job below blocks
+            Thread.sleep(100)
+            silencedNow = true // same source, now silenced: the guard's own evidence, not a new capture
             val gate = CountDownLatch(1); f.gate = gate
             hold.confirmOn(A11yWord.NEAR_SILENCED) // a list job now blocks in its read
             Thread.sleep(100)

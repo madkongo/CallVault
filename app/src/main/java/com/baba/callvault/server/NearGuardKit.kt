@@ -44,6 +44,7 @@ internal class NearGuardKit(
 
     /** One guard reading, on the worker. The feeder is told (through the hold) that the guard is acting, so it neither re-takes nor reads the released record as a failure. */
     fun tickOnWorker(nowMs: Long, nearSilenced: () -> Boolean?): Boolean {
+        if (mayHold()) hold.periodicCheck() // the call being live drives it, guard evidence or not; it only posts to the list worker
         if (!mayHold() || !hasNear()) return false // suspended or ended: the capture is not ours to guard now, and a give-up here would end a call that resumes
         return try { near.tick(nowMs, nearSilenced) } finally { hold.guardActing(false) }
     }
@@ -77,6 +78,8 @@ internal class NearGuardKit(
         hold.record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.REASSERT_TIMEOUT), Arg.uid(-1)))
         return hold.confirmedWithin(FRESH_MS)
     }
+
+    override fun callAppChanged() = hold.requestCheck(A11yWord.CALL_APP_CHANGED)
 
     override fun reopen(): Boolean = reopenNear()
 
