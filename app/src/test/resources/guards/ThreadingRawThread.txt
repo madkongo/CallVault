@@ -27,6 +27,7 @@ server/VoipCaptureSession.kt 4 # 4 raw Thread/HandlerThread/Executor start carri
 server/WifiJoinHost.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/WirelessDebuggingApproval.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/echo/EchoAligner.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/A11yListObserver.kt 1 # BabApps #522: one HandlerThread for the accessibility-settings observer of an app call; started with the call, quit at its end (A11yCallWatch.stop); carries one immediate binder call, never the main looper
 services/recording/AppPauseWatch.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 services/recording/DaemonKeepAliveService.kt 9 # 12 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 services/recording/KeepAliveStartLog.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
