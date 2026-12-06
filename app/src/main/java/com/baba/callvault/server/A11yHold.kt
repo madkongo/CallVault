@@ -149,6 +149,22 @@ internal class A11yHold(
 
     @Volatile private var closed = false
 
+    /**
+     * [reassert] on the list worker, waited for at most [limitMs]; null when it did not answer in time (a list job ahead of it holds the keeper's lock).
+     * For the guard's act, which must not leave our near released for seconds.
+     */
+    fun reassertWithin(why: A11yWord, limitMs: Long): A11yUidKeeper.Outcome? {
+        val answer = java.util.concurrent.CompletableFuture<A11yUidKeeper.Outcome>()
+        post(0L, Runnable { answer.complete(reassert(why)) })
+        return try { answer.get(limitMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: Exception) {
+            if (e is InterruptedException) Thread.currentThread().interrupt()
+            null
+        }
+    }
+
+    /** Whether ON was confirmed within [ms] and no accessibility change cleared it since (a clear forgets the confirmation). */
+    fun confirmedWithin(ms: Long): Boolean = keeper.isConfirmedWithin(ms)
+
     /** Puts the list back now (a trigger, not a read from the cache); true when ON is read back. When the path was NO_LIST and this worked, it is A11Y from here on. */
     fun reassert(why: A11yWord): A11yUidKeeper.Outcome {
         if (ownUid == A11yUids.ROOT_UID) return A11yUidKeeper.Outcome.Failed(A11yWord.ROOT_HOST)

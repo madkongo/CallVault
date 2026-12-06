@@ -36,7 +36,7 @@ internal enum class A11yWord {
     CLOSED, LIST_PENDING, NOT_OURS, NO_MARKER, SHELL_CAPTURE_LIVE, CAPS_NOT_READ,
 
     // the recorder's own uid, the marker that proves an entry is ours, a host that does not use the list, and the guard's own failed steps
-    LIST_ENTRY, MARKER_FAILED, ROOT_HOST, REASSERT_FAILED, REOPEN_FAILED,
+    LIST_ENTRY, MARKER_FAILED, ROOT_HOST, REASSERT_FAILED, REOPEN_FAILED, REASSERT_TIMEOUT,
 
     // a flag the platform may not answer: printed as the word, never null as false
     TRUE, FALSE, NULL;

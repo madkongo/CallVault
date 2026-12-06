@@ -67,7 +67,16 @@ internal class NearGuardKit(
 
     override fun releaseNear() { hold.guardActing(true); releaseNear.invoke() }
 
-    override fun reassert(): Boolean = hold.reassert(A11yWord.CALL_APP_SILENCED).isOn
+    /**
+     * The act's re-assert waits [REASSERT_LIMIT_MS] at most. On a timeout a confirmation younger than [FRESH_MS] (and not cleared since) is trusted and the
+     * re-open goes ahead (the guard re-checks [NearGuard.SOON_MS] later as usual); otherwise the act fails as REASSERT_FAILED. The timeout is logged.
+     */
+    override fun reassert(): Boolean {
+        val outcome = hold.reassertWithin(A11yWord.CALL_APP_SILENCED, REASSERT_LIMIT_MS)
+        if (outcome != null) return outcome.isOn
+        hold.record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.REASSERT_TIMEOUT), Arg.uid(-1)))
+        return hold.confirmedWithin(FRESH_MS)
+    }
 
     override fun reopen(): Boolean = reopenNear()
 
@@ -91,6 +100,10 @@ internal class NearGuardKit(
 
     companion object {
         private const val NO_REQUEST = Long.MIN_VALUE
+
+        /** How long the act waits for its re-assert, and how old a confirmation may be to be trusted when it did not answer. */
+        const val REASSERT_LIMIT_MS = 1_500L
+        const val FRESH_MS = 5_000L
 
         /** A wanted re-take that has not happened this long after the list change is not wanted any more. */
         const val REQUEST_TTL_MS = 10_000L
