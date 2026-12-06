@@ -27,6 +27,9 @@ internal object A11yUids {
     /** The recorder's own uid (the shell). */
     const val SHELL_UID = 2000
 
+    /** A root host: the list is not used there (root mode is out of scope). */
+    const val ROOT_UID = 0
+
     private const val HEADER = "Accessibility UIDs:"
     private val ENTRY = Regex("""^\s*UID\[(\d{1,4})]=(\d{1,10})\s*$""")
     private const val NONE_PRESENT = "No UIDs present."

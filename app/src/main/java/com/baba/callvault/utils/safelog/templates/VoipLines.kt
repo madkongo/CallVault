@@ -373,6 +373,8 @@ enum class VoipLines(override val text: String) : LogTemplate {
     CO_A11Y("{}"),
     RT_A11Y_OBSERVER("a11y settings changed during the app call: told the recorder ({}), {} so far"),
     RT_A11Y_GUARD("VoIP a11y guard: {} (call app uid {})"),
+    RT_A11Y_OWN("VoIP a11y {} (recorder uid {})"),
+    RT_A11Y_ROOT("root host, list not used"),
     ;
     override val area get() = "VOIP"
 }

@@ -77,7 +77,10 @@ internal class A11yUidKeeper(
     @Synchronized fun snapshot(): List<Int>? = readList(retry = false)
 
     /** An accessibility change was seen: "ON" is no longer known, so no re-take trusts it until a read says so. */
-    fun clearConfirmation() { confirmedAtMs = NEVER }
+    fun clearConfirmation() { epoch.incrementAndGet(); confirmedAtMs = NEVER }
+
+    /** Bumped by every [clearConfirmation]: a job confirms ON only when no clear came between its read and its answer (a stale ON after a clear would let a re-take trust a list that was just rewritten). */
+    private val epoch = java.util.concurrent.atomic.AtomicLong(0)
     @Volatile var lastOutcome: Outcome? = null; private set
 
     fun isConfirmedWithin(windowMs: Long): Boolean = confirmedAtMs.let { it != NEVER && nowMs() - it <= windowMs }
@@ -97,19 +100,27 @@ internal class A11yUidKeeper(
 
     private fun assertWith(action: A11yWord, why: A11yWord, retry: Boolean, target: (List<Int>) -> List<Int>): Outcome {
         if (closed) return fail(action, why, emptyList(), false, emptyList(), A11yWord.CLOSED)
+        val epochAtStart = epoch.get()
         val before = readList(retry)
         if (before == null) return fail(action, why, emptyList(), false, emptyList(), A11yWord.FAILED_UNREADABLE)
         val wanted = target(before)
-        if (wanted == before) return on(action, why, before, false, before)
+        if (wanted == before) {
+            // Our own marker says a daemon of ours wrote this entry and its removal failed: it is ours to take off at this call's end (never a uid that was there on its own).
+            if (action == A11yWord.SET && A11yUids.holds(before, uid) && marker.isSet()) owned = true
+            return on(action, why, before, false, before, epochAtStart)
+        }
         // Ours to take off at the end only when this write adds it (never a uid that was already there); an unconfirmed write may still have landed.
-        if (!A11yUids.holds(before, uid)) { marker.set(); owned = true }
+        if (!A11yUids.holds(before, uid)) {
+            if (!marker.set()) sink(SafeLine.of(V.RT_A11Y_OWN, Arg.code(A11yWord.MARKER_FAILED), Arg.uid(uid)))
+            owned = true
+        }
         val status = try { access.write(wanted) } catch (t: Throwable) {
             if (t is InterruptedException) Thread.currentThread().interrupt()
             return fail(action, why, before, false, emptyList(), A11yWord.FAILED_SETTER_THREW)
         }
         if (status != 0) return fail(action, why, before, true, emptyList(), A11yWord.FAILED_SETTER_STATUS)
         val after = readList(retry) ?: return fail(action, why, before, true, emptyList(), A11yWord.FAILED_UNREADABLE)
-        return if (A11yUids.holds(after, uid)) on(action, why, before, true, after) else fail(action, why, before, true, after, A11yWord.FAILED_NOT_STORED)
+        return if (A11yUids.holds(after, uid)) on(action, why, before, true, after, epochAtStart) else fail(action, why, before, true, after, A11yWord.FAILED_NOT_STORED)
     }
 
     /**
@@ -143,8 +154,8 @@ internal class A11yUidKeeper(
         return finishRemove(action, why, before, true, after.orEmpty(), word)
     }
 
-    private fun on(action: A11yWord, why: A11yWord, before: List<Int>, wrote: Boolean, after: List<Int>): Outcome {
-        confirmedAtMs = nowMs()
+    private fun on(action: A11yWord, why: A11yWord, before: List<Int>, wrote: Boolean, after: List<Int>, epochAtStart: Long): Outcome {
+        if (epoch.get() == epochAtStart) confirmedAtMs = nowMs()
         return done(Outcome.On(wrote), action, why, before, wrote, after, A11yWord.ON)
     }
 

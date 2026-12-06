@@ -43,9 +43,11 @@ internal class A11yHold(
     /** Runs a job on the call's ONE list worker after [delayMs] (the default runs it at once, for tests). Every list read/write goes through it, never the feeder. */
     private val post: (Long, Runnable) -> Unit = { _, r -> r.run() },
     marker: A11yMarker = A11yMarker.NONE,
+    /** The recorder's real uid (the daemon's `Process.myUid()`): the one the list entry is for. 0 is a root host, which does not use the list. */
+    private val ownUid: Int = A11yUids.SHELL_UID,
 ) : A11yNear {
     private val lines = CopyOnWriteArrayList<String>()
-    private val keeper = A11yUidKeeper(access, nowMs, sink = ::record, marker = marker)
+    private val keeper = A11yUidKeeper(access, nowMs, ownUid, sink = ::record, marker = marker)
 
     @Volatile var path: MicPath = MicPath(A11yWord.NO_LIST, A11yWord.LIST_NOT_SET); private set
     @Volatile private var held = false
@@ -95,7 +97,14 @@ internal class A11yHold(
      * worker confirms. Never throws.
      */
     fun begin() {
+        if (ownUid == A11yUids.ROOT_UID) { // root mode is out of scope: the list is never touched, the no-list gate decides
+            closed = true
+            path = MicPath(A11yWord.NO_LIST, A11yWord.ROOT_HOST)
+            record(SafeLine.of(V.RT_A11Y_ROOT)); record(path.line())
+            return
+        }
         held = true
+        record(SafeLine.of(V.RT_A11Y_OWN, Arg.code(A11yWord.LIST_ENTRY), Arg.uid(ownUid)))
         val done = java.util.concurrent.CountDownLatch(1)
         post(0L, Runnable {
             val outcome = guarded(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertList(A11yWord.SET, A11yWord.CALL_START, retry = false) }
@@ -142,6 +151,7 @@ internal class A11yHold(
 
     /** Puts the list back now (a trigger, not a read from the cache); true when ON is read back. When the path was NO_LIST and this worked, it is A11Y from here on. */
     fun reassert(why: A11yWord): A11yUidKeeper.Outcome {
+        if (ownUid == A11yUids.ROOT_UID) return A11yUidKeeper.Outcome.Failed(A11yWord.ROOT_HOST)
         val o = guarded<A11yUidKeeper.Outcome>(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertList(A11yWord.REASSERT, why) }
         if (o.isOn && path.path == A11yWord.NO_LIST && path.reason != A11yWord.LIST_NOT_SET) { path = MicPath.of(o); record(path.line()) }
         return o
@@ -179,20 +189,25 @@ internal class A11yHold(
         keeper.clearConfirmation()
         val removed = if (app != null) (lastApp ?: emptySet()) - app else emptySet()
         if (app != null) lastApp = app
-        post(0L, Runnable { settle(app, removed, null, 0L) })
+        val mine = generation.incrementAndGet()
+        post(0L, Runnable { settle(mine, app, removed, null, 0L) })
     }
+
+    /** One per observer change: an older settle chain stops at its next step, so two overlapping chains never write each other's stale sets. */
+    private val generation = java.util.concurrent.atomic.AtomicInteger(0)
 
     @Volatile private var lastApp: Set<Int>? = null
 
-    private fun settle(app: Set<Int>?, removed: Set<Int>, previous: List<Int>?, spentMs: Long) {
-        if (closed) return
+    private fun settle(mine: Int, app: Set<Int>?, removed: Set<Int>, previous: List<Int>?, spentMs: Long) {
+        if (closed || mine != generation.get()) return
         val read = guarded<List<Int>?>(null) { keeper.snapshot() }
         if ((read == null || read != previous) && spentMs < SETTLE_MAX_MS) {
-            post(SETTLE_GAP_MS, Runnable { settle(app, removed, read, spentMs + SETTLE_GAP_MS) })
+            post(SETTLE_GAP_MS, Runnable { settle(mine, app, removed, read, spentMs + SETTLE_GAP_MS) })
             return
         }
+        if (mine != generation.get()) return // a newer change came while this chain read
         writeSettled(app, removed)
-        post(RECHECK_MS, Runnable { if (!closed) writeSettled(app, removed) })
+        post(RECHECK_MS, Runnable { if (!closed && mine == generation.get()) writeSettled(app, removed) })
     }
 
     private fun writeSettled(app: Set<Int>?, removed: Set<Int>) {
@@ -226,16 +241,18 @@ internal class A11yHold(
             marker: A11yMarker = A11yMarker.NONE,
             shellCaptureLive: () -> Boolean? = { null },
             nowMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+            ownUid: Int = A11yUids.SHELL_UID,
         ): A11yWord = try {
             var said = ""
-            val k = A11yUidKeeper(access, nowMs, sink = { line -> said = line.render(); AppLogger.i(TAG, said) }, marker = marker)
+            val k = A11yUidKeeper(access, nowMs, ownUid, sink = { line -> said = line.render(); AppLogger.i(TAG, said) }, marker = marker)
             val word = when {
+                ownUid == A11yUids.ROOT_UID -> A11yWord.ROOT_HOST
                 !marker.isSet() -> A11yWord.NO_MARKER
                 shellCaptureLive() != false -> A11yWord.SHELL_CAPTURE_LIVE
                 else -> k.remove(A11yWord.CLEAN_STALE, A11yWord.DAEMON_START)
             }
             if (word == A11yWord.SHELL_CAPTURE_LIVE) {
-                said = SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(A11yUids.SHELL_UID)).render()
+                said = SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(ownUid)).render()
                 AppLogger.i(TAG, said)
             }
             // Only a stale uid that was really there, or one left alone on purpose, is worth a line in the next call's health (decided on the word).

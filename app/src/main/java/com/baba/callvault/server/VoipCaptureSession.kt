@@ -203,7 +203,7 @@ internal class VoipCaptureSession(
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
     private val a11yWorker = A11yWorker()
     private val guardKit = NearGuardKit(
-        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
+        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid()), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
         { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null },
     )
 
