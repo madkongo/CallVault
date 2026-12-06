@@ -38,11 +38,20 @@ internal class NearCapture<T : Any>(
      * purpose: a caller that forgets it would re-take blind and could mute the user to the far side.
      */
     private val otherCaptures: () -> OtherCaptures.Reading,
+    /** #522: the accessibility-uid list state; [A11yNear.OFF] (no list: today's gate) unless the recorder wired one. */
+    private val a11y: A11yNear = A11yNear.OFF,
 ) {
     companion object {
         /** Stale-mute re-takes allowed per call (#412 G3): a mute that really is applied would only churn the mic, and whose it is cannot be told. */
         const val MAX_STALE_RESCUES = 1
+
+        /** #522: this long of continuous EXACT-zero near samples while not muted is evidence the mic was taken, also where Android does not say silenced. */
+        const val EXACT_ZERO_EVIDENCE_MS = 2_000L
+        private const val NO_RUN = Long.MIN_VALUE
     }
+
+    /** Where the current run of exact-zero chunks, not muted, began (ms since the capture started). */
+    private var exactZeroSinceMs = NO_RUN
 
     enum class Kind { IDLE, OPEN_FAILED, RETOOK, REJECTED }
 
@@ -73,12 +82,15 @@ internal class NearCapture<T : Any>(
         current: T, allZero: Boolean, paused: Boolean, nowMs: Long,
         isSilenced: (T) -> Boolean?, openFresh: (T) -> T?, swapAudit: () -> Unit,
         callAppLive: () -> Boolean? = { null },
+        /** #522: a re-take now, without waiting for the quiet streak (the list was just put back and a start makes Android recalculate). */
+        forceRetake: Boolean = false,
     ): Result<T> {
         if (!allZero) skipRunOpen = false
         val muted = if (allZero || mute.muted) sampleMute(nowMs) else false
+        if (!allZero || muted) exactZeroSinceMs = NO_RUN else if (exactZeroSinceMs == NO_RUN) exactZeroSinceMs = nowMs
         if (allZero) mode.sample(nowMs)
         val ended = mode.blocks(nowMs)
-        val blocked = !mayHold() || ended
+        val blocked = !mayHold() || ended || a11y.retakesStopped
         if (blocked && allZero && ended) noteEnded()
         var silenced: Boolean? = null
         var silencedRead = false
@@ -92,16 +104,22 @@ internal class NearCapture<T : Any>(
         fun othersNow(): OtherCaptures.Reading =
             othersRead ?: runCatching(otherCaptures).getOrDefault(OtherCaptures.Reading.Unread).also { othersRead = it }
         fun retakeAllowed(): Boolean = OtherCaptures.decide(othersNow(), silencedNow()) == OtherCaptures.Retake.RETAKE
-        if (!quiet.onChunk(
-                allZero, paused, muted, blocked,
-                silencedWhileMuted = { silencedNow() == true || staleMuteRescue(callAppLive, ::retakeAllowed) },
-                silencedOnRun = { silencedNow() },
-            )) return Result(Kind.IDLE)
+        // #522: with the list confirmed ON the call app and our near never silence each other, so the 2.5.1 rule is back: re-take after a full
+        // streak of zeros, muted or not, while the call app captures. Only when the other captures could be READ (the guard's check after the
+        // re-take reads the same list; a re-take that cannot be checked is never made). Asked once per chunk, and only when a streak asks.
+        var simple: Boolean? = null
+        fun simpleRule(): Boolean = simple ?: (othersNow() !is OtherCaptures.Reading.Unread && a11y.confirmOn(evidenceWord(nowMs, ::silencedNow))).also { simple = it }
+        val fire = if (forceRetake && !blocked) simpleRule() else quiet.onChunk(
+            allZero, paused, muted, blocked,
+            silencedWhileMuted = { simpleRule() || silencedNow() == true || staleMuteRescue(callAppLive, ::retakeAllowed) },
+            silencedOnRun = { if (simpleRule()) true else silencedNow() },
+        )
+        if (!fire) return Result(Kind.IDLE)
         val platformSilenced = silencedNow()
         // §5.3: never take the mic back while another app may be capturing it (or while that cannot be told): a re-take can silence
         // the call app's own capture, which mutes the user. The near side is then lost and reported, never rescued by muting.
         val others = othersNow()
-        when (OtherCaptures.decide(others, platformSilenced)) {
+        when (if (simple == true) OtherCaptures.Retake.RETAKE else OtherCaptures.decide(others, platformSilenced)) {
             OtherCaptures.Retake.RETAKE -> Unit
             OtherCaptures.Retake.PAUSE -> return Result(Kind.IDLE)
             OtherCaptures.Retake.OTHER_LIVE, OtherCaptures.Retake.OTHER_UNREAD -> {
@@ -122,6 +140,13 @@ internal class NearCapture<T : Any>(
         if (!swap.accepted) return Result(Kind.REJECTED)
         swap.previous?.let(release)
         return Result(Kind.RETOOK, fresh, platformSilenced)
+    }
+
+    /** Why the list is asked about now: Android says our near is silenced, or 2 s of exact zeros while not muted, else the routine check before a re-take. */
+    private fun evidenceWord(nowMs: Long, silenced: () -> Boolean?): A11yWord = when {
+        silenced() == true -> A11yWord.NEAR_SILENCED
+        exactZeroSinceMs != NO_RUN && nowMs - exactZeroSinceMs >= EXACT_ZERO_EVIDENCE_MS -> A11yWord.ZERO_RUN
+        else -> A11yWord.BEFORE_RETAKE
     }
 
     /** One count and one line per zero run, not per streak: a long quiet run asks again every streak and says nothing new. */
