@@ -194,12 +194,11 @@ internal class A11yHold(
                     null -> if (!periodicUnreadableSaid) { periodicUnreadableSaid = true; record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.FAILED_UNREADABLE), Arg.uid(-1))) }
                     false -> {
                         periodicUnreadableSaid = false
-                        if (periodicRepairs.incrementAndGet() > MAX_PERIODIC_REPAIRS) {
-                            if (periodicRepairs.get() == MAX_PERIODIC_REPAIRS + 1) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.PERIODIC_CAPPED), Arg.uid(ownUid)))
-                        } else {
-                            record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_MISSING), Arg.uid(ownUid)))
-                            startSettle(null, emptySet(), A11yWord.PERIODIC_CHECK)
-                        }
+                        // The repair is NEVER capped (a list that keeps losing us would otherwise cut the call); only its log lines are.
+                        val n = periodicRepairs.incrementAndGet()
+                        if (n <= MAX_PERIODIC_REPAIRS) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_MISSING), Arg.uid(ownUid)))
+                        else if (n == MAX_PERIODIC_REPAIRS + 1) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.PERIODIC_CAPPED), Arg.uid(ownUid)))
+                        startSettle(null, emptySet(), A11yWord.PERIODIC_CHECK)
                     }
                 }
             } finally { jobDone() }
@@ -310,7 +309,7 @@ internal class A11yHold(
         const val EVIDENCE_CAP_MS = 1_000L
         const val ZERO_RUN_CAP_MS = 2_000L
 
-        /** How often the live call's list is read to see that our uid is still on it, and how many repairs one call may log and make this way. */
+        /** How often the live call's list is read to see that our uid is still on it, and how many of its repairs one call logs (repairs themselves are never capped). */
         const val PERIODIC_MS = 3_000L
         const val MAX_PERIODIC_REPAIRS = 10
         private const val NEVER_MS = Long.MIN_VALUE

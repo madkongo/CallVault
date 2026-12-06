@@ -102,4 +102,15 @@ class A11yPeriodicCheckTest {
         q.drain()
         assertTrue(2000 in f.list)
     }
+
+    @Test fun `repairs never stop after the log cap, only the log lines do`() {
+        val f = Fake(mutableListOf(10320)); val q = Queue(); val h = started(f, q)
+        repeat(A11yHold.MAX_PERIODIC_REPAIRS + 5) {
+            f.list = mutableListOf(10320); now += A11yHold.PERIODIC_MS
+            h.periodicCheck(); q.drain()
+            assertTrue("repair ${it + 1}: ${f.list}", 2000 in f.list)
+        }
+        assertEquals(A11yHold.MAX_PERIODIC_REPAIRS, Regex("UID_MISSING").findAll(h.diagnostics()).count())
+        assertTrue(h.diagnostics().contains("PERIODIC_CAPPED"))
+    }
 }
