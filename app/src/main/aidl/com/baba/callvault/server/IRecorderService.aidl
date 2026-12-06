@@ -516,10 +516,12 @@ interface IRecorderService {
     /**
      * BabApps #522: the app saw an accessibility setting change during an app call (ENABLED_ACCESSIBILITY_SERVICES or ACCESSIBILITY_ENABLED). Android
      * rewrites the audio policy's accessibility-uid list on every such change, which drops the recorder's uid from it; the recorder puts it back and,
-     * if it had to write it, re-takes its near capture once. [reason] is a closed word for the log (`app_observer`); the recorder never reads other text.
-     * Answers at once with `v1;queued` (the work runs on the recorder's worker), `v1;no-call` (nothing is recording); null from a recorder that lacks
+     * if it had to write it, re-takes its near capture once. [reason] is a versioned payload, `v1;<call_start|app_observer>[;apps=<uid>,...]`: the uids of the
+     * enabled accessibility services as AudioService computes them (the recorder merges them into the list and drops the ones that are no longer enabled);
+     * without `apps=` the recorder works from the list it reads. The recorder caps and validates it and never trusts other text.
+     * Answers at once with `v1;queued` (the list work runs on the recorder's worker), `v1;no-call` (nothing is recording); null from a recorder that lacks
      * the transaction (an older APK answers an empty reply), which the app reads as "nothing to do": such a recorder keeps no list.
-     * Slot first+51 (AIDL-SLOTS.md; confirm with the coordinator). The recorder API level is NOT raised: the answer's own `v1;` prefix and the
+     * Slot first+51 (recorded in AIDL-SLOTS.md). The recorder API level is NOT raised: the answer's own `v1;` prefix and the
      * null of an old recorder carry the version, so no other level check moves. Appended last: transaction codes are positional.
      */
     String reassertA11yUid(String reason);

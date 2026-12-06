@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.provider.Settings
+import com.baba.callvault.server.A11yPayload
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -24,7 +25,7 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
 
 /** What the recorder answered to [com.baba.callvault.server.IRecorderService.reassertA11yUid] (BabApps #522); a closed set, never the raw text. */
 internal enum class A11yObserverReply {
-    QUEUED, NO_CALL, OLD_RECORDER, NO_RECORDER, FAILED;
+    QUEUED, NO_CALL, OLD_RECORDER, NO_RECORDER, FAILED, CAP_REACHED;
 
     companion object {
         /** A recorder without the transaction answers null (empty reply): the old recorder keeps no list, so there is nothing to put back. */
@@ -76,11 +77,24 @@ internal object A11yCallWatch {
     @Synchronized
     fun start(context: android.content.Context) {
         if (watch != null) return
-        val t = HandlerThread("cv-a11y-watch").also { it.start() }
-        val app = context.applicationContext
-        tells = 0
-        watch = A11yListObserver(app.contentResolver, t.looper) { tell(app) }.also { it.register() }
-        thread = t
+        var t: HandlerThread? = null
+        try {
+            t = HandlerThread("cv-a11y-watch").also { it.start() }
+            val app = context.applicationContext
+            tells = 0
+            val w = A11yListObserver(app.contentResolver, t.looper) { tell(app, A11yPayload.APP_OBSERVER) }
+            w.register()
+            watch = w
+            thread = t
+            Handler(t.looper).post { tell(app, A11yPayload.CALL_START) } // the enabled set at the call's start, before any change
+        } catch (e: Throwable) {
+            // A failed start leaves no thread and no observer behind (the call records without the watch).
+            AppLogger.w(TAG, "a11y watch could not start: ${e.javaClass.simpleName}")
+            runCatching { watch?.unregister() }
+            watch = null
+            t?.quitSafely()
+            thread = null
+        }
     }
 
     @Synchronized
@@ -91,11 +105,31 @@ internal object A11yCallWatch {
         thread = null
     }
 
-    private fun tell(context: android.content.Context) {
+    private fun tell(context: android.content.Context, reason: String) {
         val n = synchronized(this) { ++tells }
-        if (n > MAX_TELLS) return
-        val reply = runCatching { A11yObserverReply.of(RecorderConnection.service?.reassertA11yUid("app_observer")).takeIf { RecorderConnection.service != null } ?: A11yObserverReply.NO_RECORDER }
-            .getOrElse { AppLogger.w(TAG, "reassertA11yUid failed: ${it.javaClass.simpleName}"); A11yObserverReply.FAILED }
+        if (n > MAX_TELLS) {
+            if (n == MAX_TELLS + 1) CallEndLog.record(context, SafeLine.of(VoipLines.RT_A11Y_OBSERVER, Arg.code(A11yObserverReply.CAP_REACHED), Arg.count(MAX_TELLS)))
+            return
+        }
+        val service = RecorderConnection.service
+        val reply = if (service == null) A11yObserverReply.NO_RECORDER else runCatching {
+            A11yObserverReply.of(service.reassertA11yUid(A11yPayload.encode(reason, A11yServiceUids.enabled(context))))
+        }.getOrElse { AppLogger.w(TAG, "reassertA11yUid failed: ${it.javaClass.simpleName}"); A11yObserverReply.FAILED }
         CallEndLog.record(context, SafeLine.of(VoipLines.RT_A11Y_OBSERVER, Arg.code(reply), Arg.count(n)))
     }
+}
+
+/**
+ * The uids of the accessibility services Android has bound, which is what AudioService puts on the policy's list. AOSP (`AccessibilityManagerService`,
+ * main, checked 2026-12-06) builds it from `userState.mBoundServices`, each `resolveInfo.serviceInfo.applicationInfo.uid`, and
+ * `AccessibilityManager.getEnabledAccessibilityServiceList(FEEDBACK_ALL_MASK)` returns those same bound services, so the two match. Null when the
+ * manager cannot be asked.
+ */
+internal object A11yServiceUids {
+    fun enabled(context: android.content.Context): Set<Int>? = runCatching {
+        val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) ?: return@runCatching null
+        manager.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .mapNotNull { it.resolveInfo?.serviceInfo?.applicationInfo?.uid }
+            .toSet()
+    }.getOrNull()
 }
