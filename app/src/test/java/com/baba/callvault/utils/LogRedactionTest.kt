@@ -715,4 +715,21 @@ class LogRedactionTest {
         assertFalse(LogRedaction.namesAroundDate("no date here"))
         assertFalse(LogRedaction.namesAroundDate(""))
     }
+
+    // -------- Audio dump columns (BabApps #523)
+
+    @Test
+    fun `an audio record row keeps its Source and Server columns after the sample rate`() {
+        val row = "no  30327    7070/   2000  221729   30779  I  0x000 0x00000001  48000      1 00000000   9600      0   n       new"
+        assertTrue(redact(row), redact(row).contains("48000      1 00000000   9600"))
+        val voice = row.replace("      1 00000000", "      7 00000000")
+        assertTrue(redact(voice), redact(voice).contains("48000      7 00000000   9600"))
+    }
+
+    @Test
+    fun `a phone number right after a sample rate is still redacted`() {
+        assertFalse(redact("rate 48000 then 0544557278 called").contains("0544557278"))
+        assertFalse(redact("rate 48000      0544557278 called").contains("0544557278"))
+        assertFalse(redact("rate 48000      +972544557278 end").contains("972544557278"))
+    }
 }

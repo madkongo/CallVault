@@ -330,7 +330,7 @@ object LogRedaction {
      */
     private fun redactNumbers(text: String): String {
         var digits = 0
-        for (c in text) if (c in '0'..'9' && ++digits >= PHONE_MIN_DIGITS) return PHONE_REGEX.replace(text, ::phoneOrValueList)
+        for (c in text) if (c in '0'..'9' && ++digits >= PHONE_MIN_DIGITS) return PHONE_REGEX.replace(text) { phoneOrValueList(text, it) }
         return text
     }
 
@@ -341,7 +341,25 @@ object LogRedaction {
      * (`4800/4800/4800`). Anything else with a slash is a number: `415/555/1234`, `1/415/555/1234`, `415/555-1234`.
      * A random number passes the progression test about 0.3 % of the time (security review r2).
      */
-    private fun phoneOrValueList(match: MatchResult): String = if (isValueList(match.value)) match.value else PHONE_PLACEHOLDER
+    private fun phoneOrValueList(text: String, match: MatchResult): String =
+        if (isValueList(match.value) || isDumpColumns(text, match)) match.value else PHONE_PLACEHOLDER
+
+    /**
+     * An audio dump's record row prints `SRate  Source Server`: `48000      1 00000000`. Source (1-2 digits) and Server (8 hex digits that
+     * happen to be all digits), with the FrmCnt after them, are columns, not a number (BabApps #523). Only a match of exactly that shape, right after a sample rate and
+     * at least two spaces of column padding, is kept; a number after a rate is still redacted.
+     */
+    private val DUMP_COLUMNS = Regex("""\d{1,2} \d{8}(?: {1,3}\d{1,5})?""")
+    private val DUMP_RATES = listOf("8000", "11025", "16000", "22050", "24000", "32000", "44100", "48000", "96000")
+
+    private fun isDumpColumns(text: String, match: MatchResult): Boolean {
+        if (!DUMP_COLUMNS.matches(match.value)) return false
+        var i = match.range.first
+        var spaces = 0
+        while (i > 0 && text[i - 1] == ' ') { i--; spaces++ }
+        if (spaces < 2) return false
+        return DUMP_RATES.any { r -> i >= r.length && text.regionMatches(i - r.length, r, 0, r.length) && (i == r.length || !text[i - r.length - 1].isDigit()) }
+    }
 
     private const val MIN_LIST_GROUPS = 3
     private const val RATIO_LOW = 1.9
