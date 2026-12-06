@@ -23,6 +23,7 @@ import com.baba.callvault.utils.safelog.templates.VoipLines as V
 internal object A11yHealthText {
     private const val LIST_PREFIX = "VoIP a11y "
     private const val PATH_PREFIX = "app-call mic path: "
+    private const val ROOT_TEXT = "root host, list not used"
 
     private const val WORD = """([A-Z][A-Z0-9_]{1,40})"""
     private const val UIDS = """((?:\d{1,10} ){0,30}\d{1,10})?"""
@@ -31,10 +32,11 @@ internal object A11yHealthText {
     private val PATH = Regex("""app-call mic path: $WORD \($WORD\)""")
     private val CALL_APP = Regex("""VoIP a11y call app capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD""")
     private val NEAR = Regex("""VoIP a11y near capture silenced=$WORD""")
+    private val OWN = Regex("""VoIP a11y $WORD \(recorder uid (\d{1,10})\)""")
     private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10})\)""")
 
     fun linesIn(health: String?): List<String> =
-        health?.lineSequence()?.map { it.trim() }?.filter { it.startsWith(LIST_PREFIX) || it.startsWith(PATH_PREFIX) }?.toList().orEmpty()
+        health?.lineSequence()?.map { it.trim() }?.filter { it.startsWith(LIST_PREFIX) || it.startsWith(PATH_PREFIX) || it == ROOT_TEXT }?.toList().orEmpty()
 
     private fun word(name: String): A11yWord? = A11yWord.byName(name)
 
@@ -42,6 +44,8 @@ internal object A11yHealthText {
 
     fun parse(text: String): Arg? {
         val t = RecorderHealthText.cap(text)
+        if (t == ROOT_TEXT) return RecorderHealthText.line(V.RT_A11Y_ROOT)
+        OWN.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_OWN, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
         LIST.matchEntire(t)?.let { m ->
             val g = m.groupValues
             return RecorderHealthText.line(

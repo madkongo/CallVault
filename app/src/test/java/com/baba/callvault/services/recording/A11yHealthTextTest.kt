@@ -36,6 +36,15 @@ class A11yHealthTextTest {
         for (l in lines) assertEquals(l, typed(l))
     }
 
+    @Test fun `the own-uid, marker and root-host lines read back, and the root line is one of ours`() {
+        listOf(
+            SafeLine.of(V.RT_A11Y_OWN, Arg.code(A11yWord.LIST_ENTRY), Arg.uid(2000)),
+            SafeLine.of(V.RT_A11Y_OWN, Arg.code(A11yWord.MARKER_FAILED), Arg.uid(2000)),
+            SafeLine.of(V.RT_A11Y_ROOT),
+        ).forEach { assertEquals(it.render(), typed(it.render())) }
+        assertEquals(1, A11yHealthText.linesIn("x\nroot host, list not used\ny").size)
+    }
+
     @Test fun `the call app, near and guard lines read back`() {
         listOf(
             SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.APPEARED), Arg.uid(10417), Arg.status(1), Arg.code(A11yWord.TRUE)),

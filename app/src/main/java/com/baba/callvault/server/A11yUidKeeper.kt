@@ -32,7 +32,7 @@ internal interface A11yMarker {
     companion object {
         val NONE: A11yMarker = object : A11yMarker {
             override fun isSet() = false
-            override fun set() = false
+            override fun set() = true // no marker is kept: nothing to write, nothing failed
             override fun clear() {}
         }
     }
