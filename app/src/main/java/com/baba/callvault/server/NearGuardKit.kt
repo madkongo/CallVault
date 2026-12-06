@@ -71,6 +71,8 @@ internal class NearGuardKit(
 
     override fun reopen(): Boolean = reopenNear()
 
+    override fun mayAct(): Boolean = mayHold()
+
     @Volatile private var failedStep: A11yWord? = null
     override fun noteFailure(word: A11yWord) { failedStep = word }
 

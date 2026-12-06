@@ -66,6 +66,9 @@ internal class CallAppGuard {
 
     @Synchronized fun gaveUp() { phase = Phase.GAVE_UP }
 
+    /** The act was cut short by a suspension or a stop: the cycle is not counted and the guard is back to NORMAL (GAVE_UP only comes with a real give-up). */
+    @Synchronized fun abandoned() { if (phase != Phase.GAVE_UP) { phase = Phase.NORMAL; if (cycles > 0) cycles-- } }
+
     companion object {
         /** Release/re-open cycles one call may spend before the guard gives up for good. */
         const val MAX_CYCLES = 2
@@ -94,6 +97,9 @@ internal class NearGuard(
 
         /** Opens our near capture again; true when it started. */
         fun reopen(): Boolean
+
+        /** False when the capture is suspended or stopping: an act in progress is then abandoned, never turned into a give-up. */
+        fun mayAct(): Boolean = true
 
         /** Said just before [giveUp] when a STEP failed ([A11yWord.REASSERT_FAILED], [A11yWord.REOPEN_FAILED]): that is not the phone ignoring the list. */
         fun noteFailure(word: A11yWord) {}
@@ -143,7 +149,9 @@ internal class NearGuard(
     private fun act(uid: Int, nowMs: Long) {
         release(A11yWord.GUARD_RELEASED_NEAR, uid)
         val on = runCatching { actions.reassert() }.getOrDefault(false)
+        if (!actions.mayAct()) return abandon()
         val reopened = on && runCatching { actions.reopen() }.getOrDefault(false)
+        if (!actions.mayAct()) return abandon()
         if (reopened) {
             guard.reopened()
             soon(nowMs)
@@ -153,6 +161,11 @@ internal class NearGuard(
             actions.noteFailure(if (on) A11yWord.REOPEN_FAILED else A11yWord.REASSERT_FAILED)
             actions.giveUp(uid)
         }
+    }
+
+    private fun abandon() {
+        guard.abandoned()
+        log(SafeLine.of(V.RT_A11Y_ABANDONED))
     }
 
     private var nearSaid = false
