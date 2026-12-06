@@ -197,6 +197,7 @@ internal class A11yUidKeeper(
         /** A confirmation this young answers a re-take's "is the list on" without a read (design §3). */
         const val CONFIRM_WINDOW_MS = 2_000L
 
-        fun uids(list: List<Int>): Arg = Arg.list(list.map { Arg.uid(it) }, ListSep.SPACE)
+        /** `u10320,u2000`: each uid carries a letter, so a list can never read as a phone number to the redactor. */
+        fun uids(list: List<Int>): Arg = Arg.list(list.map { Arg.line(SafeLine.of(V.RT_A11Y_UID, Arg.uid(it))) }, ListSep.COMMA_TIGHT)
     }
 }

@@ -148,7 +148,7 @@ class A11yUidKeeperTest {
     @Test fun `every action leaves one always-on line with the list before, after and the result`() {
         val p = FakePolicy(mutableListOf(10320))
         keeper(p).assertList(A11yWord.SET, A11yWord.CALL_START)
-        assertEquals("VoIP a11y SET (CALL_START): before=[10320] wrote=true after=[10320 2000] result=ON", lines.single().render())
+        assertEquals("VoIP a11y SET (CALL_START): before=[u10320] wrote=true after=[u10320,u2000] result=ON", lines.single().render())
     }
 
     @Test fun `removing the confirmation on remove means a later re-take reads again`() {

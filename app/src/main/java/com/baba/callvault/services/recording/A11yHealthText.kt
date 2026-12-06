@@ -11,7 +11,6 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.server.A11yUidKeeper
 import com.baba.callvault.server.A11yWord
 import com.baba.callvault.utils.safelog.Arg
-import com.baba.callvault.utils.safelog.ListSep
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines as V
 
@@ -27,7 +26,7 @@ internal object A11yHealthText {
     private const val ABANDONED_TEXT = "guard act abandoned: suspended"
 
     private const val WORD = """([A-Z][A-Z0-9_]{1,40})"""
-    private const val UIDS = """((?:\d{1,10} ){0,30}\d{1,10})?"""
+    private const val UIDS = """((?:u\d{1,10},){0,29}u\d{1,10})?"""
 
     private val LIST = Regex("""VoIP a11y $WORD \($WORD\): before=\[$UIDS] wrote=(true|false) after=\[$UIDS] result=$WORD""")
     private val PATH = Regex("""app-call mic path: $WORD \($WORD\)""")
@@ -41,7 +40,7 @@ internal object A11yHealthText {
 
     private fun word(name: String): A11yWord? = A11yWord.byName(name)
 
-    private fun uids(text: String): Arg = A11yUidKeeper.uids(if (text.isEmpty()) emptyList() else text.split(' ').map { it.toInt() })
+    private fun uids(text: String): Arg = A11yUidKeeper.uids(if (text.isEmpty()) emptyList() else text.split(',').map { it.removePrefix("u").toInt() })
 
     fun parse(text: String): Arg? {
         val t = RecorderHealthText.cap(text)
