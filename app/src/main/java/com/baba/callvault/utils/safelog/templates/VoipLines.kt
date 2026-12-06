@@ -370,6 +370,8 @@ enum class VoipLines(override val text: String) : LogTemplate {
     RT_A11Y_PATH("app-call mic path: {} ({})"),
     RT_A11Y_CALLAPP("VoIP a11y call app capture {}: uid {} source {} silenced={}"),
     RT_A11Y_NEAR("VoIP a11y near capture silenced={}"),
+    CO_A11Y("{}"),
+    RT_A11Y_OBSERVER("a11y settings changed during the app call: told the recorder ({}), {} so far"),
     RT_A11Y_GUARD("VoIP a11y guard: {} (call app uid {})"),
     ;
     override val area get() = "VOIP"

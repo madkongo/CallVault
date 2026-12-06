@@ -508,7 +508,7 @@ object VoipRecordingCoordinator {
             return StartResult.REFUSED
         }
 
-        recording = true
+        recording = true; A11yCallWatch.start(context) // #522: tell the recorder when accessibility settings change during the call
         VoipArmState.onRecording(android.os.SystemClock.elapsedRealtime())   // #469: the app-call recorder took the call
         if (reentry) notReadyMiss.clear(VoipNotReadyMiss.ClearReason.RECONNECT_START_RECORDED, notReadyEnv)
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
@@ -1365,7 +1365,7 @@ object VoipRecordingCoordinator {
         callEndedAtMs: Long,
         key: Long?,
     ): Boolean {
-        recording = false
+        recording = false; A11yCallWatch.stop()
         // The app call's recording ended: a transcription held for this call may go now (G10-C r2, M1). Only an enqueue.
         com.baba.callvault.transcription.TranscriptionKick.request(context, com.baba.callvault.transcription.TranscriptionKick.Reason.CALL_END)
         // A next recording of the same app moments from now is this call split, not a new outgoing one (C20).
@@ -1629,6 +1629,7 @@ object VoipRecordingCoordinator {
         QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
         // The re-takes that were not made because another app captured (G03 §5.3, #390): how often the call app wins the mic.
         com.baba.callvault.server.OtherCaptures.skippedLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
+        A11yHealthText.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_A11Y, A11yHealthText.parse(it) ?: RecorderHealthText.skeleton(it))) } // #522
 
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not

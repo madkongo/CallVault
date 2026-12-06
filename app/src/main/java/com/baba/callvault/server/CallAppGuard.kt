@@ -103,11 +103,12 @@ internal class NearGuard(
 
     fun due(nowMs: Long): Boolean = nextAtMs == Long.MIN_VALUE || nowMs >= nextAtMs
 
-    /** Runs one reading if due. [nearSilenced]: Android's flag on our own near record, logged when it changes. Returns true when the guard acted. */
-    fun tick(nowMs: Long, nearSilenced: Boolean?): Boolean {
+    /** Runs one reading if due. [nearSilenced]: Android's flag on our own near record, asked only when a reading is due and logged when it changes. Returns true when the guard acted. */
+    fun tick(nowMs: Long, nearSilenced: () -> Boolean?): Boolean {
         if (!due(nowMs) || guard.isGivenUp) return false
         nextAtMs = nowMs + PERIOD_MS
-        if (nearSilenced != lastNear) { lastNear = nearSilenced; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.flag(nearSilenced == true))) }
+        val near = runCatching(nearSilenced).getOrNull()
+        if (near != lastNear) { lastNear = near; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.flag(near == true))) }
         val caps = readCaps() ?: return false // unreadable is unknown: nothing changes
         val uid = callUid()
         noteCallApp(CallAppCaptures.of(caps, uid))

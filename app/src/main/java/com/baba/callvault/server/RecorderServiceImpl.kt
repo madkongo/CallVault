@@ -124,28 +124,21 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     private val approvalCalls = RecorderApprovalCalls()
 
     init {
-        // Which package this process presents to the audio stack, which is NOT obvious and differs
-        // between hosts. AudioFlinger authorises a capture against (uid, package): our own daemon has
-        // no ActivityThread, so it presents nothing and the framework resolves uid 2000 to
-        // "com.android.shell" — which AudioService's own recording log shows on every successful
-        // capture. A host that has initialised an ActivityThread for OUR package presents
-        // "com.baba.callvault" under uid 2000 instead, which is a pairing no app owns.
+        // Which package this process presents to the audio stack differs between hosts. AudioFlinger authorises a capture against (uid, package): our daemon
+        // has no ActivityThread, so uid 2000 resolves to "com.android.shell" (as AudioService's recording log shows); a host with an ActivityThread for OUR
+        // package presents "com.baba.callvault" under uid 2000, a pairing no app owns.
         AppLogger.i(TAG, "recorder host: ${AudioAttribution.describe()}")
-        // Pre-warm the codec list once, on the worker, so the first call after a recorder boot does not pay for it between
-        // the answer and its first frame (BabApps #432, #327). Only a warm-up: the capture start's order is unchanged.
+        // Pre-warm the codec list once, on the worker, so the first call after a boot does not pay for it (BabApps #432, #327); the start's order is unchanged.
         postJob { com.baba.callvault.server.encoder.EncoderPrewarm.run() }
         // The recorder keeps watching Wireless debugging while the app is dead (BabApps #454).
         RecorderWdWatchHost.start()
+        // #522: a uid 2000 left on the accessibility-uid list by a daemon that died mid-call comes off now (ours only), before any call starts: the worker runs jobs in order.
+        postJob { A11yHold.cleanStale() }
     }
 
     /**
-     * Routes Shizuku's out-of-band destroy to the same teardown [destroy] does.
-     *
-     * Shizuku shuts a user service down by transacting [SHIZUKU_DESTROY_TRANSACTION] straight at the
-     * binder rather than by calling a method on our interface, so nothing dispatches it for us. Handling
-     * it here — instead of declaring it in the AIDL — is what keeps our own transaction IDs untouched:
-     * `IRecorderService.aidl` numbers methods by position, so adding one anywhere but the end would
-     * renumber the rest and a daemon left running by the previous version would answer the wrong call.
+     * Routes Shizuku's out-of-band destroy to the same teardown [destroy] does. Shizuku transacts [SHIZUKU_DESTROY_TRANSACTION] straight at the binder, so it
+     * is handled here, not declared in the AIDL: our transaction ids are positional and an insertion would renumber them for a daemon the previous version left running.
      */
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
         if (code == SHIZUKU_DESTROY_TRANSACTION) {
@@ -969,6 +962,13 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         return CallComposite(
             rate, nearChannel, { audioWorld.nowMs() }, host, runs = CompositeRuns(rate, publish), initialFar = initialFar, nearKnown = nearKnown, trace = compositeTrace,
         )
+    }
+
+    /** #522: the app saw an accessibility change in an app call. Answers at once; the list work runs on the worker (see the AIDL). */
+    override fun reassertA11yUid(reason: String?): String {
+        if (!recordingActive.get()) return "v1;no-call"
+        postJob { runCatching { lastVoipSession?.reassertA11y() } }
+        return "v1;queued"
     }
 
     override fun switchCallSource(target: String?, callToken: Long, seq: Int, flags: Int): String =

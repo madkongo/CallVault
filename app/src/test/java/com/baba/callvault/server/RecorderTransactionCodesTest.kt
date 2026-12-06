@@ -102,6 +102,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 49, IRecorderService.Stub.TRANSACTION_takeOverCapture)
         // G02-D3 (BabApps #393): the call-source switch, first+50 with recorder API level 4 (AIDL-SLOTS.md, 2026-12-03).
         assertEquals(first + 50, IRecorderService.Stub.TRANSACTION_switchCallSource)
+        // BabApps #522: the app tells the recorder the accessibility settings changed during an app call (first+51, no API level change).
+        assertEquals(first + 51, IRecorderService.Stub.TRANSACTION_reassertA11yUid)
     }
 
     @Test

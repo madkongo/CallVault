@@ -118,35 +118,35 @@ class CallAppGuardTest {
 
     @Test fun `the sequence is release, re-assert once, re-open`() {
         val f = Fake(silencedCall)
-        assertTrue(runner(f).tick(0, null))
+        assertTrue(runner(f).tick(0) { null })
         assertEquals(listOf("release", "reassert", "reopen"), f.calls)
     }
 
     @Test fun `a list that will not come back gives up after the release, with no re-open`() {
         val f = Fake(silencedCall, reassertOn = false)
-        runner(f).tick(0, null)
+        runner(f).tick(0) { null }
         assertEquals(listOf("release", "reassert", "giveup:$telegram"), f.calls)
     }
 
     @Test fun `a re-open that fails gives up`() {
         val f = Fake(silencedCall, reopens = false)
-        runner(f).tick(0, null)
+        runner(f).tick(0) { null }
         assertEquals(listOf("release", "reassert", "reopen", "giveup:$telegram"), f.calls)
     }
 
     @Test fun `a second silenced reading after the re-open gives up`() {
         val f = Fake(silencedCall)
         val r = runner(f)
-        r.tick(0, null)
+        r.tick(0) { null }
         f.calls.clear()
-        assertTrue(r.tick(300, null))
+        assertTrue(r.tick(300) { null })
         assertEquals(listOf("release", "giveup:$telegram"), f.calls)
     }
 
     @Test fun `the check after a capture start is due soon and is never skipped by a budget`() {
         val f = Fake(emptyList())
         val r = runner(f)
-        r.tick(0, null)
+        r.tick(0) { null }
         assertFalse(r.due(500))
         r.soon(500)
         assertFalse(r.due(700))
@@ -157,17 +157,17 @@ class CallAppGuardTest {
 
     @Test fun `an unreadable list of captures is unknown and does nothing`() {
         val f = Fake(null)
-        assertFalse(runner(f).tick(0, null))
+        assertFalse(runner(f).tick(0) { null })
         assertTrue(f.calls.isEmpty())
     }
 
     @Test fun `changes of the call app capture are logged once each, with the near flag`() {
         val f = Fake(listOf(RawCap(telegram, mic, false, active = true)))
         val r = runner(f)
-        r.tick(0, false)
-        r.tick(1_000, false)
+        r.tick(0) { false }
+        r.tick(1_000) { false }
         f.caps = emptyList()
-        r.tick(2_000, true)
+        r.tick(2_000) { true }
         val text = lines.map { it.render() }
         assertEquals(
             listOf(

@@ -213,7 +213,7 @@ internal object RecorderHealthText {
 
     /** One health line typed, or null when no parser knows it. */
     fun healthLine(text: String): Arg? =
-        micContention(text) ?: mute(text) ?: quiet(text) ?: sync(text) ?: fault(text) ?: readFaults(text) ?: finish(text)
+        micContention(text) ?: A11yHealthText.parse(text) ?: mute(text) ?: quiet(text) ?: sync(text) ?: fault(text) ?: readFaults(text) ?: finish(text)
 
     /** The capture-health text as it was written: one typed or skeleton item per line, plus a count only when a line was not known. */
     fun health(text: String): Arg {
