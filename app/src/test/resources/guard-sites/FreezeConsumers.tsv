@@ -177,4 +177,3 @@ utils/AppLogger.kt	File.delete	clearLogs	our own log, key, journal, download or 
 utils/DebugLogFile.kt	File.delete	moveOldOnce	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	clear	our own log, key, journal, download or cache file; no recording
 utils/SetupJournal.kt	File.delete	writeAtomically	our own log, key, journal, download or cache file; no recording
-server/A11yUidAccessReal.kt	File.delete	clear	our own a11y-list marker file in /data/local/tmp; no recording or user data
