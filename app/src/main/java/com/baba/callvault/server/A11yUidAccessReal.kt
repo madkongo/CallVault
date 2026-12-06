@@ -46,7 +46,8 @@ internal object A11yUidAccessReal : A11yUidAccess {
 internal object A11yMarkerFile : A11yMarker {
     private val file = java.io.File("/data/local/tmp/callvault-a11y-uid-2000")
 
-    override fun isSet(): Boolean = runCatching { file.exists() }.getOrDefault(false)
+    override fun isSet(): Boolean = runCatching { file.exists() && file.readText().trim() == "1" }.getOrDefault(false)
     override fun set(): Boolean = runCatching { file.writeText("1"); true }.getOrDefault(false)
-    override fun clear() { runCatching { file.delete() } }
+    /** Cleared by writing "0", never by deleting: the file stays our own tiny marker (no delete sink, G09-A). */
+    override fun clear() { runCatching { file.writeText("0") } }
 }
