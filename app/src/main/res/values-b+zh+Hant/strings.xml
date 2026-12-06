@@ -915,6 +915,7 @@
     <string name="wifi_call_far_unknown">這通 Wi-Fi 通話已錄音，但 CallVault 無法確認其中錄到了對方的聲音。請收聽錄音確認。</string>
     <string name="voip_missed_capture_failed">有一通 App 通話未被錄音 — 錄音器無法在這支手機上開啟通話音訊。如果再次發生，請從設定分享一份偵錯報告。</string>
     <string name="voip_mic_yielded_warning">這通 App 通話無法在不讓你靜音的情況下錄音，因此已停止錄音。目前已錄下的音訊會保留。</string>
+    <string name="voip_mic_sharing_ignored_warning">這支手機忽略了共用設定，因此 CallVault 已停止錄下你這一側的聲音，以確保通話正常。目前已錄下的音訊會保留。</string>
     <string name="placeholder_day_desc">日期，例如 20261112</string>
     <string name="placeholder_day_dashed_desc">以連字號分隔的日期，例如 2026-11-12</string>
     <string name="placeholder_time_desc">時間，例如 143520</string>

@@ -136,6 +136,7 @@
     <string name="voip_one_sided_warning">ওই অ্যাপ কলে শুধু আপনার দিকটি রেকর্ড হয়েছে — অন্য অ্যাপটি তার কলের অডিও ধারণ করতে দেয় না।</string>
     <string name="voip_recorder_died_warning">ওই অ্যাপ কলের সময় রেকর্ডারটি বন্ধ হয়ে যায়, তাই রেকর্ডিং আগেই থেমে গেছে। এ পর্যন্ত রেকর্ড হওয়া অংশ রাখা হয়েছে।</string>
     <string name="voip_mic_yielded_warning">আপনাকে মিউট না করে এই অ্যাপ কলটি রেকর্ড করা সম্ভব হয়নি, তাই রেকর্ডিং বন্ধ হয়েছে। এ পর্যন্ত সংরক্ষিত অডিও রাখা হয়েছে।</string>
+    <string name="voip_mic_sharing_ignored_warning">এই ফোনটি শেয়ারিং সেটিং উপেক্ষা করেছে, তাই কল চালু রাখতে CallVault আপনার দিকের রেকর্ডিং বন্ধ করেছে। এ পর্যন্ত সংরক্ষিত অডিও রাখা হয়েছে।</string>
     <string name="voip_one_sided_warning_vivo">ওই অ্যাপ কলে শুধু আপনার দিকটি রেকর্ড হয়েছে। vivo-তে Recorder অ্যাপ → In-app call recording খুলে চালু করুন (Auto-start recording সহ), তাহলে অন্য ব্যক্তিও রেকর্ড হবেন।</string>
     <string name="voip_one_sided_warning_vivo_overseas">ওই অ্যাপ কলে শুধু আপনার দিকটি রেকর্ড হয়েছে। এই vivo ফোন অ্যাপ কলে অন্য ব্যক্তিকে রেকর্ড করতে দেয় না, এবং এর Recorder অ্যাপে তা চালু করার কোনো বিকল্প নেই। সাধারণ ফোন কলে এখনও দুই দিকই রেকর্ড হয়।</string>
     <string name="voip_recording_unavailable">এই ডিভাইসে চালু করা যায়নি — এখানে VoIP রেকর্ডিং উপলব্ধ নয়।</string>

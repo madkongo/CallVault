@@ -1617,7 +1617,7 @@ object VoipRecordingCoordinator {
             if (MicYield.wasYielded(micContention)) {
                 runCatching {
                     RecordingNotificationHelper(context)
-                        .showErrorNotice(R.string.voip_mic_yielded_warning, NoticeRoute.APP)
+                        .showErrorNotice(MicYield.noticeFor(micContention), NoticeRoute.APP)
                 }.onFailure { AppLogger.w(TAG, "Could not tell the user the recording stopped to keep them audible: ${it.message}") }
             }
         }

@@ -109,6 +109,15 @@ internal object MicYield {
             if (action == Action.YIELD) "action=yielded (our mic released, recording stopped)"
             else "action=kept re-taking (yield is off)"
 
+    /**
+     * The user's words for a yield: when the guard gave up because the phone ignored the sharing setting (cause QUIRK) or never took it (NO_LIST), the
+     * specific "this phone ignored the sharing setting" text; otherwise the generic "could not be recorded without muting you".
+     */
+    fun noticeFor(evidence: String): Int = when (packOf(evidence)) {
+        "QUIRK", "NO_LIST" -> com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
+        else -> com.baba.callvault.R.string.voip_mic_yielded_warning
+    }
+
     /** True when the evidence line says the recording was stopped for the user's sake. */
     fun wasYielded(evidence: String): Boolean = evidence.contains("action=yielded")
 
