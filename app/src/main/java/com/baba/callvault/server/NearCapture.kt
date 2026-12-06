@@ -40,6 +40,11 @@ internal class NearCapture<T : Any>(
     private val otherCaptures: () -> OtherCaptures.Reading,
     /** #522: the accessibility-uid list state; [A11yNear.OFF] (no list: today's gate) unless the recorder wired one. */
     private val a11y: A11yNear = A11yNear.OFF,
+    /**
+     * #522: the other captures as the worker last read them, for a pending forced re-take, which asks every chunk (20 ms): the feeder never forks a read for it.
+     * Null: no cache, the forced path reads through [otherCaptures] like any other.
+     */
+    private val cachedOthers: (() -> OtherCaptures.Reading)? = null,
 ) {
     companion object {
         /** Stale-mute re-takes allowed per call (#412 G3): a mute that really is applied would only churn the mic, and whose it is cannot be told. */
@@ -109,7 +114,14 @@ internal class NearCapture<T : Any>(
         // re-take reads the same list; a re-take that cannot be checked is never made). Asked once per chunk, and only when a streak asks.
         var simple: Boolean? = null
         fun simpleRule(): Boolean = simple ?: (a11y.callUidKnown && othersNow() !is OtherCaptures.Reading.Unread && a11y.confirmOn(evidenceWord(nowMs, ::silencedNow))).also { simple = it }
-        val fire = if (forceRetake && !blocked && !paused) simpleRule() else quiet.onChunk(
+        // A pending forced re-take is tried every chunk, so it asks only cheap things (the worker's cached reading and the 2 s confirmation). When it cannot
+        // go ahead it falls through to the normal path: a re-take that waits must never turn off the quiet streak's own rule.
+        fun forcedNow(): Boolean {
+            if (!forceRetake || blocked || paused) return false
+            val read = cachedOthers?.let { runCatching(it).getOrDefault(OtherCaptures.Reading.Unread) } ?: othersNow()
+            return (a11y.callUidKnown && read !is OtherCaptures.Reading.Unread && a11y.confirmOn(A11yWord.BEFORE_RETAKE)).also { if (it) simple = true }
+        }
+        val fire = forcedNow() || quiet.onChunk(
             allZero, paused, muted, blocked,
             silencedWhileMuted = { simpleRule() || silencedNow() == true || staleMuteRescue(callAppLive, ::retakeAllowed) },
             silencedOnRun = { if (simpleRule()) true else silencedNow() },

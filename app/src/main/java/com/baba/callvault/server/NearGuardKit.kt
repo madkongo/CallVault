@@ -71,6 +71,9 @@ internal class NearGuardKit(
 
     override fun reopen(): Boolean = reopenNear()
 
+    /** The other captures as the guard last read them (no read of the feeder's own): Unread when the reading is missing or old. */
+    fun cachedOthers(nowMs: Long, ownUid: Int, target: Int?): OtherCaptures.Reading = OtherCaptures.read(near.cachedCaps(nowMs), ownUid, target)
+
     override fun giveUp(uid: Int) {
         if (!mayHold()) return // a stop or a carrier-call suspension got in during the act: that is not the phone ignoring the list
         hold.stopRetakes()

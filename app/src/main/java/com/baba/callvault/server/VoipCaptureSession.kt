@@ -211,7 +211,7 @@ internal class VoipCaptureSession(
         nearSlot, quietStreak, muteWatch, callModeWatch, ::mayHoldRecords,
         { releaseRecord(it) }, { AppLogger.i(TAG, it.render()) }, { AppLogger.w(TAG, it.render()) },
         { runCatching { HostAudioRecord.start("VoIP mic re-take", it) }.exceptionOrNull() },
-        otherCaptures = otherCaptureProbe::reading, a11y = guardKit.hold,
+        otherCaptures = otherCaptureProbe::reading, a11y = guardKit.hold, cachedOthers = { guardKit.cachedOthers((System.nanoTime() - startedNanos) / 1_000_000L, android.os.Process.myUid(), OtherCaptures.targetUid(guardKit.hold.path, callAppUid)) },
     )
 
     /** The feeder threads, kept so [stop] can wait for them to leave their read before the records are released. */

@@ -100,6 +100,12 @@ internal class NearGuard(
     }
 
     private val nextAtMs = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
+    @Volatile private var lastCaps: List<VoipCallCandidates.RawCap>? = null
+    @Volatile private var lastCapsAtMs = Long.MIN_VALUE
+
+    /** The call's captures as the last reading saw them, for the feeder (no read of its own); null when none was read or it is older than [CACHE_MS]. */
+    fun cachedCaps(nowMs: Long): List<VoipCallCandidates.RawCap>? = lastCaps.takeIf { lastCapsAtMs != Long.MIN_VALUE && nowMs - lastCapsAtMs <= CACHE_MS }
+
     private var seen: Map<Int, String> = emptyMap()
     private var lastNear: Boolean? = null
     private var lines = 0
@@ -119,6 +125,7 @@ internal class NearGuard(
         val near = runCatching(nearSilenced).getOrNull()
         if (near != lastNear || !nearSaid) { lastNear = near; nearSaid = true; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.tri(near)))) }
         val caps = readCaps()
+        lastCaps = caps; lastCapsAtMs = nowMs
         if (caps == null) { noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
         val uid = callUid()
         if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
@@ -185,6 +192,7 @@ internal class NearGuard(
 
     companion object {
         const val PERIOD_MS = 1_000L
+        const val CACHE_MS = 2_500L
         const val SOON_MS = 250L
         const val MAX_LINES = 40
         const val UNREADABLE_GAP_MS = 10_000L
