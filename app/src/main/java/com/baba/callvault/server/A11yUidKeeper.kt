@@ -155,7 +155,10 @@ internal class A11yUidKeeper(
     }
 
     private fun on(action: A11yWord, why: A11yWord, before: List<Int>, wrote: Boolean, after: List<Int>, epochAtStart: Long): Outcome {
-        if (epoch.get() == epochAtStart) confirmedAtMs = nowMs()
+        if (epoch.get() == epochAtStart) {
+            confirmedAtMs = nowMs()
+            if (epoch.get() != epochAtStart) confirmedAtMs = NEVER // a clear landed between the check and the set
+        }
         return done(Outcome.On(wrote), action, why, before, wrote, after, A11yWord.ON)
     }
 
