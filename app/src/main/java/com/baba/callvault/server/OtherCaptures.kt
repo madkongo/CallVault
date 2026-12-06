@@ -45,10 +45,14 @@ internal object OtherCaptures {
      * [ownUid] is the recorder's uid; platform uids (below 10000) are neither "our" captures nor an app's, so they do not count (§0).
      * One anonymised uid (-1) makes the whole read UNREAD: the list may hide the very capture that matters.
      */
-    fun read(captures: List<VoipCallCandidates.RawCap>?, ownUid: Int): Reading {
+    fun read(captures: List<VoipCallCandidates.RawCap>?, ownUid: Int, callUid: Int? = null): Reading {
         if (captures == null) return Reading.Unread
         if (captures.any { it.uid < 0 }) return Reading.Unread
-        val other = captures.firstOrNull { it.uid != ownUid && it.uid >= APP_UID_START && !isIgnoredSource(it.source) }
+        // A paused capture is not a capture, and, once the call app is known, only ITS captures are "the call app captures": another app's
+        // background capture (WhatsApp's paused mic during a Telegram call, silenced by Android's app-op) is neither (BabApps #522, Motorola edge 70 fusion).
+        val other = captures.firstOrNull {
+            it.uid != ownUid && it.uid >= APP_UID_START && !isIgnoredSource(it.source) && it.active != false && (callUid == null || it.uid == callUid)
+        }
             ?: return Reading.None
         return Reading.Live(other.uid, other.source)
     }

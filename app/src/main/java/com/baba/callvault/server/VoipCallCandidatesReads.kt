@@ -56,12 +56,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
      * configurations, bounded by [capMs]. TIMEOUT MEANING: unread, which never allows a re-take. A debug build may be told to
      * answer for the call app instead ([fault], the `voip_callapp_capture` hook).
      */
-    fun otherCaptures(capMs: Long, fault: String? = null): OtherCaptures.Reading {
+    fun otherCaptures(capMs: Long, fault: String? = null, callUid: Int? = null): OtherCaptures.Reading {
         OtherCaptures.fromFault(fault)?.let { return it }
         val captures = (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             audioService()?.let(::captures)
         } as? BoundedResult.Done)?.value
-        return OtherCaptures.read(captures, android.os.Process.myUid())
+        return OtherCaptures.read(captures, android.os.Process.myUid(), callUid)
     }
 
     private fun reflectNow(): VoipCallCandidates.Reflected {
@@ -89,9 +89,14 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             val uid = c.javaClass.getMethod("getClientUid").invoke(c) as? Int ?: -1
             val source = c.javaClass.getMethod("getClientAudioSource").invoke(c) as? Int ?: -1
             val silenced = runCatching { c.javaClass.getMethod("isClientSilenced").invoke(c) as? Boolean }.getOrNull()
-            VoipCallCandidates.RawCap(uid, source, silenced)
+            val active = runCatching { c.javaClass.getMethod("isClientActive").invoke(c) as? Boolean }.getOrNull()
+            VoipCallCandidates.RawCap(uid, source, silenced, active)
         }
     }
+
+    /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
+    fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =
+        (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
 
     private fun players(service: Any): List<Int>? {
         val list = service.javaClass.getMethod("getActivePlaybackConfigurations").invoke(service) as? List<*> ?: return null
