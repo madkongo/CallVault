@@ -127,7 +127,7 @@ internal class VoipCaptureSession(
     @Volatile private var captureLevelsLine: String = ""
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, guardKit.hold.diagnostics(), A11yHold.takeStartupNote(), muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, nearCapture.retakeSkipNote(), quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, GuardEvidence.pick(contentionEvidence, giveUpEvidence), guardKit.hold.diagnostics(), A11yHold.takeStartupNote(), muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, nearCapture.retakeSkipNote(), quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -197,13 +197,14 @@ internal class VoipCaptureSession(
 
     /** Whether another app captures right now, read when a full quiet streak asks for a re-take (§5.3). */
     private val otherCaptureProbe = OtherCaptures.Probe(others = {
-        VoipCallCandidatesReads.otherCaptures(OtherCaptures.READ_CAP_MS, retakeFaults.text(DebugFaults.Fault.VOIP_CALLAPP_CAPTURE), callAppUid.takeIf { it != VoipAppIdentity.UID_UNKNOWN })
+        VoipCallCandidatesReads.otherCaptures(OtherCaptures.READ_CAP_MS, retakeFaults.text(DebugFaults.Fault.VOIP_CALLAPP_CAPTURE), OtherCaptures.targetUid(guardKit.hold.path, callAppUid))
     })
 
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
+    private val a11yWorker = A11yWorker()
     private val guardKit = NearGuardKit(
-        A11yHold(), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow, { muteWatch.readNow() },
-        ::releaseNearNow, ::reopenNear, ::giveUpNear,
+        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
+        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN },
     )
 
     private val nearCapture = NearCapture(
@@ -291,6 +292,7 @@ internal class VoipCaptureSession(
         HostAudioRecord.start("VoIP far", far)
         HostAudioRecord.start("VoIP near", near)
         guardKit.near.soon(0)
+        a11yWorker.every(GUARD_POLL_MS) { guardKit.tickOnWorker((System.nanoTime() - startedNanos) / 1_000_000L) { nearSlot.current?.activeRecordingConfiguration?.isClientSilenced } }
         // #412 G7: one look, once per call, at whether Android already silenced the mic record it just handed us (an unread answer says nothing).
         if (runCatching { near.activeRecordingConfiguration?.isClientSilenced }.getOrNull() == true) {
             muteWatch.noteStaleVerdict(com.baba.callvault.utils.safelog.templates.VoipLines.RT_NEAR_SILENCED_AT_START.text)
@@ -618,7 +620,7 @@ internal class VoipCaptureSession(
                 frameIndex = 0L
                 side.newRecord()
             }
-            if (record == null || suspended.get() || yielded.get()) {
+            if (record == null || suspended.get() || yielded.get() || guardKit.hold.retakesStopped) {
                 // Waiting, not dying. The old feeder ended itself the moment a read failed, which is
                 // right for a broken capture and fatal for a suspended one — the thread would be gone
                 // by the time the phone call ended and there would be nothing left to resume into.
@@ -632,7 +634,7 @@ internal class VoipCaptureSession(
                 if (r <= 0) {
                     // A failed read while suspending is the record being released underneath us, not
                     // a fault. Go back to waiting instead of ending the thread for good.
-                    if (suspended.get() || stopRequested.get() || yielded.get()) { interrupted = true; break }
+                    if (suspended.get() || stopRequested.get() || yielded.get() || guardKit.hold.retakesStopped) { interrupted = true; break }
                     // Said in the capture health and the always-on summary, not only at debug level: from here to the end
                     // of the call this side is silence in the file, and a report must be able to say why.
                     val failedAt = (System.nanoTime() - startedNanos) / 1_000_000L
@@ -663,10 +665,6 @@ internal class VoipCaptureSession(
                 if (allZero) side.zeroChunk()
                 val nowMs = (System.nanoTime() - startedNanos) / 1_000_000L
                 val retakeStart = System.nanoTime()
-                if (guardKit.near.tick(nowMs) { record.activeRecordingConfiguration?.isClientSilenced }) {
-                    if (!q.offer(Chunk(buf.copyOf(), contentNanos))) side.dropped()
-                    continue
-                }
                 // Asked BEFORE the re-take, of the record that went quiet: did Android silence it, or is this a pause or
                 // the call app's mute? Null when the platform will not say. The call app's mute button zeroes the mic
                 // without anything being silenced (no re-take); see NearCapture for the order of the checks.
@@ -680,7 +678,7 @@ internal class VoipCaptureSession(
                     },
                     openFresh = ::retakeMic,
                     callAppLive = { callAppLiveProbe.request(); callAppLiveProbe.latest() },
-                    forceRetake = guardKit.takeRetakeRequest(),
+                    forceRetake = guardKit.peekRetakeRequest(nowMs),
                     swapAudit = {
                         // Under the slot's lock, with the swap: a stop or suspend never sees the new record with the old id.
                         CaptureAudit.released(nearAuditId.getAndSet(0))
@@ -689,6 +687,7 @@ internal class VoipCaptureSession(
                 )
                 when (outcome.kind) {
                     NearCapture.Kind.RETOOK -> {
+                        guardKit.clearRetakeRequest()
                         // The gap is what the near side loses: from the last chunk of the old record
                         // to the fresh one being started. Its first read adds one buffer on top.
                         val gap = System.nanoTime() - retakeStart
@@ -762,7 +761,7 @@ internal class VoipCaptureSession(
     }
 
     /** The app saw an accessibility change during the call (#522): put the list back and, if it was gone, re-take once. False when this call holds no list. */
-    fun reassertA11y(): Boolean = guardKit.hold.isActive && guardKit.reassertFromApp { (System.nanoTime() - startedNanos) / 1_000_000L }
+    fun reassertA11y(apps: Set<Int>?): Boolean = guardKit.hold.isActive.also { if (it) guardKit.hold.onAppChange(apps) }
 
     /** Takes our near record out of its slot and releases it at once (the guard, the yield). */
     private fun releaseNearNow() {
@@ -782,12 +781,12 @@ internal class VoipCaptureSession(
 
     /** The guard gave up (the list did not help, or the call app is silenced again): the recording ends as failed, said in the contention evidence the app tells the user from. */
     private fun giveUpNear(uid: Int) {
-        if (contentionEvidence.isEmpty()) {
-            val state = MicYield.ClientState("unknown", "MIC", true)
-            contentionEvidence = MicYield.evidenceLine(state, (System.nanoTime() - startedNanos) / 1_000_000L, 0, 0, MicYield.Action.YIELD)
-        }
+        // Its own field: a "kept re-taking" line the contention check wrote first can never hide it (the app tells the user from the yielded one).
+        giveUpEvidence = GuardEvidence.line(guardKit.giveUpCause, (System.nanoTime() - startedNanos) / 1_000_000L, ledger.near.retakes)
+        AppLogger.w(TAG, giveUpEvidence)
         yieldMic()
     }
+    @Volatile private var giveUpEvidence: String = ""
 
     /** The default-off yield: give our mic back for the rest of the call and end the capture loop (stop() still finalises). */
     private fun yieldMic() {
@@ -864,6 +863,7 @@ internal class VoipCaptureSession(
         if (!writerDone) reportFault("VoIP stop: the capture thread is still finishing the file after ${STOP_JOIN_MS}ms; it finishes on its own")
         encoder = null; muxer = null
         guardKit.hold.end()
+        a11yWorker.shutdown()
         AppLogger.i(TAG, "VoIP capture stopped: ${finishLine()}")
         CaptureAudit.assertNoneLive("after stopping VoIP capture")
     }
@@ -882,12 +882,14 @@ internal class VoipCaptureSession(
         nearSlot.take()?.let(::releaseRecord)
         nearAuditId.getAndSet(0).let { if (it != 0) CaptureAudit.released(it) }
         guardKit.hold.end()
+        a11yWorker.shutdown()
         runCatching { encoder?.release() }
         runCatching { muxer?.release() }
         encoder = null; muxer = null
     }
 
     companion object {
+        private const val GUARD_POLL_MS = 250L
         /**
          * Consecutive all-zero chunks before we conclude the platform has silenced us rather than the
          * room simply being quiet. A real mic never returns exact zeros — even silence carries a noise

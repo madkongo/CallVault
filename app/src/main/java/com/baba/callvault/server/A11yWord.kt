@@ -29,10 +29,17 @@ internal enum class A11yWord {
     // what the call app's capture did (watch lines)
     APPEARED, ENDED, CHANGED,
 
-    // the guard's steps
-    GUARD_RELEASED_NEAR, GUARD_REOPENED, GUARD_GAVE_UP;
+    // the guard's steps and what it could not decide
+    GUARD_RELEASED_NEAR, GUARD_REOPENED, GUARD_GAVE_UP, THIRD_PARTY, CAPS_UNREADABLE, UID_UNKNOWN, RETAKE_EXPIRED,
+
+    // a list that cannot be touched, and the start that did not wait for it
+    CLOSED, LIST_PENDING, NOT_OURS, NO_MARKER, SHELL_CAPTURE_LIVE, CAPS_NOT_READ,
+
+    // a flag the platform may not answer: printed as the word, never null as false
+    TRUE, FALSE, NULL;
 
     companion object {
+        fun tri(b: Boolean?): A11yWord = when (b) { true -> TRUE; false -> FALSE; null -> NULL }
         private val BY_NAME = entries.associateBy { it.name }
         fun byName(name: String): A11yWord? = BY_NAME[name]
     }

@@ -27,30 +27,49 @@ class NearGuardKitTest {
     private var released = 0
     private var reopened = 0
     private val kit = NearGuardKit(
-        A11yHold(fake) { 0L }, { listOf(RawCap(10500, 1, true, true)) }, { 10500 }, { false },
+        A11yHold(fake, { 0L }), { listOf(RawCap(10500, 1, true, true)) }, { 10500 }, { false },
         { released++ }, { reopened++; true }, { gaveUp += it },
     )
 
-    @Test fun `a change that took our uid off the list puts it back and asks for one re-take`() {
+    @Test fun `a change that took our uid off the list puts it back and asks for one re-take that stays until it is made`() {
         kit.hold.begin()
         fake.list = mutableListOf(10187) // AudioService rewrote the list
-        assertTrue(kit.reassertFromApp { 5_000L })
+        kit.hold.onAppChange(setOf(10187))
         assertEquals(listOf(10187, 2000), fake.list)
-        assertTrue(kit.takeRetakeRequest())
-        assertFalse("the request is taken once", kit.takeRetakeRequest())
+        assertTrue(kit.peekRetakeRequest(5_000L))
+        assertTrue("a request that was not made is not dropped by looking at it", kit.peekRetakeRequest(5_001L))
+        kit.clearRetakeRequest()
+        assertFalse(kit.peekRetakeRequest(5_002L))
+    }
+
+    @Test fun `a re-take request that is not made within the time limit expires, said in the log`() {
+        kit.hold.begin()
+        fake.list = mutableListOf(10187)
+        kit.hold.onAppChange(setOf(10187))
+        assertFalse(kit.peekRetakeRequest(NearGuardKit.REQUEST_TTL_MS + 1))
+        assertTrue(kit.hold.diagnostics().contains("RETAKE_EXPIRED"))
     }
 
     @Test fun `a change that left our uid on the list writes nothing and asks for no re-take`() {
         kit.hold.begin()
-        assertFalse(kit.reassertFromApp { 5_000L })
-        assertFalse(kit.takeRetakeRequest())
+        kit.hold.onAppChange(null)
+        assertFalse(kit.peekRetakeRequest(5_000L))
     }
 
-    @Test fun `a list that cannot be put back asks for no re-take`() {
+    @Test fun `a list that cannot be read asks for no re-take`() {
         val unreadable = object : A11yUidAccess { override fun readDump(): String? = null; override fun write(uids: List<Int>) = 0 }
-        val k = NearGuardKit(A11yHold(unreadable) { 0L }, { null }, { 10500 }, { false }, {}, { true }, {})
-        assertFalse(k.reassertFromApp { 1L })
-        assertFalse(k.takeRetakeRequest())
+        val k = NearGuardKit(A11yHold(unreadable, { 0L }), { null }, { 10500 }, { false }, {}, { true }, {})
+        k.hold.onAppChange(null)
+        assertFalse(k.peekRetakeRequest(1L))
+    }
+
+    @Test fun `the give-up cause is the real one`() {
+        kit.hold.begin(); kit.giveUp(10500)
+        assertEquals(A11yWord.QUIRK, kit.giveUpCause)
+        val noStore = object : A11yUidAccess { override fun readDump() = "\tAccessibility UIDs: No UIDs present."; override fun write(uids: List<Int>) = 0 }
+        val k = NearGuardKit(A11yHold(noStore, { 0L }), { null }, { 10500 }, { false }, {}, { true }, {})
+        k.hold.begin(); k.giveUp(10500)
+        assertEquals(A11yWord.NO_LIST, k.giveUpCause)
     }
 
     @Test fun `giving up with the list confirmed marks the quirk, stops the re-takes and ends the recording`() {
@@ -64,7 +83,7 @@ class NearGuardKitTest {
 
     @Test fun `giving up on the no-list path keeps that path and its reason`() {
         val noStore = object : A11yUidAccess { override fun readDump() = "\tAccessibility UIDs: No UIDs present."; override fun write(uids: List<Int>) = 0 }
-        val k = NearGuardKit(A11yHold(noStore) { 0L }, { null }, { 10500 }, { false }, {}, { true }, { gaveUp += it })
+        val k = NearGuardKit(A11yHold(noStore, { 0L }), { null }, { 10500 }, { false }, {}, { true }, { gaveUp += it })
         k.hold.begin()
         k.giveUp(10500)
         assertEquals(A11yWord.NO_LIST, k.hold.path.path)

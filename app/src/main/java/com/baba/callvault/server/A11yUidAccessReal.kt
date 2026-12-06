@@ -41,3 +41,12 @@ internal object A11yUidAccessReal : A11yUidAccess {
         }
     }
 }
+
+/** The real marker: a file in the shell's own temp directory. Set before our uid is added to the list, cleared when it is taken off. */
+internal object A11yMarkerFile : A11yMarker {
+    private val file = java.io.File("/data/local/tmp/callvault-a11y-uid-2000")
+
+    override fun isSet(): Boolean = runCatching { file.exists() }.getOrDefault(false)
+    override fun set(): Boolean = runCatching { file.writeText("1"); true }.getOrDefault(false)
+    override fun clear() { runCatching { file.delete() } }
+}

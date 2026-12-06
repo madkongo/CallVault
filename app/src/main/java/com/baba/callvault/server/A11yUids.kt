@@ -54,6 +54,14 @@ internal object A11yUids {
         return out
     }
 
+    /**
+     * The list to write (BabApps #522, design C): what the system lists now ([read]) plus the enabled accessibility services' uids the app computed
+     * ([app], when it could), plus [uid], minus the uids the app says were enabled before and are not now ([removed]). Never [uid] removed, never
+     * built from an unreadable read (the caller does not call this then).
+     */
+    fun reconcile(read: List<Int>, app: Set<Int>?, removed: Set<Int>, uid: Int): List<Int> =
+        ((read + (app?.sorted() ?: emptyList()) + uid).distinct()).filter { it == uid || it !in removed }
+
     fun holds(list: List<Int>, uid: Int): Boolean = uid in list
 
     /** [list] with [uid] appended once; every other uid kept, in order. */

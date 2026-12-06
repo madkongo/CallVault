@@ -39,18 +39,22 @@ internal object CallAppCaptures {
  * two-read wait of rc2 let the call stay cut), gives up when the re-opened capture silences it again, and never acts again after that.
  */
 internal class CallAppGuard {
-    enum class Step { NOTHING, ACT, GIVE_UP }
+    enum class Step { NOTHING, ACT, GIVE_UP, THIRD_PARTY }
     private enum class Phase { NORMAL, REOPENED, GAVE_UP }
 
     @Volatile private var phase = Phase.NORMAL
+    private var cycles = 0
     val isGivenUp: Boolean get() = phase == Phase.GAVE_UP
 
     /** [userMuted] null (unreadable) is treated as not muted: acting costs a short gap in our near side, not acting can leave the user cut. */
     @Synchronized
-    fun onReading(callAppSilenced: Boolean?, userMuted: Boolean?): Step {
+    fun onReading(callAppSilenced: Boolean?, userMuted: Boolean?, nearSilenced: Boolean? = null): Step {
         if (phase == Phase.GAVE_UP) return Step.NOTHING
         if (callAppSilenced == true && userMuted != true) {
-            if (phase == Phase.REOPENED) { phase = Phase.GAVE_UP; return Step.GIVE_UP }
+            // Both silenced: a third party (a call waiting, an assistant) holds the mic. Releasing ours would not help and is not counted.
+            if (nearSilenced == true) return Step.THIRD_PARTY
+            if (phase == Phase.REOPENED || cycles >= MAX_CYCLES) { phase = Phase.GAVE_UP; return Step.GIVE_UP }
+            cycles++
             return Step.ACT
         }
         if (callAppSilenced == false && phase == Phase.REOPENED) phase = Phase.NORMAL
@@ -61,11 +65,16 @@ internal class CallAppGuard {
     @Synchronized fun reopened() { if (phase != Phase.GAVE_UP) phase = Phase.REOPENED }
 
     @Synchronized fun gaveUp() { phase = Phase.GAVE_UP }
+
+    companion object {
+        /** Release/re-open cycles one call may spend before the guard gives up for good. */
+        const val MAX_CYCLES = 2
+    }
 }
 
 /**
  * Reads the call app's captures from the audio service (in-process, bounded; no fork), logs what changed and runs the guard. Called from the
- * near feeder; not thread-safe. A reading is due [PERIOD_MS] after the last one, or [SOON_MS] after a capture start or a list change ([soon]), so the
+ * call's one worker thread (never the near feeder); only [soon] and [due] may come from other threads. A reading is due [PERIOD_MS] after the last one, or [SOON_MS] after a capture start or a list change ([soon]), so the
  * check that follows every re-take can never be skipped by a budget: it has none.
  */
 internal class NearGuard(
@@ -90,7 +99,7 @@ internal class NearGuard(
         fun giveUp(uid: Int)
     }
 
-    private var nextAtMs = Long.MIN_VALUE
+    private val nextAtMs = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
     private var seen: Map<Int, String> = emptyMap()
     private var lastNear: Boolean? = null
     private var lines = 0
@@ -98,22 +107,24 @@ internal class NearGuard(
     /** A capture start or a list change just happened: read again soon. */
     fun soon(nowMs: Long) {
         val at = nowMs + SOON_MS
-        if (nextAtMs == Long.MIN_VALUE || at < nextAtMs) nextAtMs = at
+        nextAtMs.updateAndGet { if (it == Long.MIN_VALUE || at < it) at else it }
     }
 
-    fun due(nowMs: Long): Boolean = nextAtMs == Long.MIN_VALUE || nowMs >= nextAtMs
+    fun due(nowMs: Long): Boolean = nextAtMs.get().let { it == Long.MIN_VALUE || nowMs >= it }
 
     /** Runs one reading if due. [nearSilenced]: Android's flag on our own near record, asked only when a reading is due and logged when it changes. Returns true when the guard acted. */
     fun tick(nowMs: Long, nearSilenced: () -> Boolean?): Boolean {
         if (!due(nowMs) || guard.isGivenUp) return false
-        nextAtMs = nowMs + PERIOD_MS
+        nextAtMs.set(nowMs + PERIOD_MS)
         val near = runCatching(nearSilenced).getOrNull()
-        if (near != lastNear) { lastNear = near; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.flag(near == true))) }
-        val caps = readCaps() ?: return false // unreadable is unknown: nothing changes
+        if (near != lastNear || !nearSaid) { lastNear = near; nearSaid = true; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.tri(near)))) }
+        val caps = readCaps()
+        if (caps == null) { noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
         val uid = callUid()
+        if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
         noteCallApp(CallAppCaptures.of(caps, uid))
-        return when (guard.onReading(CallAppCaptures.silenced(caps, uid), runCatching(userMuted).getOrNull())) {
-            CallAppGuard.Step.NOTHING -> false
+        return when (guard.onReading(CallAppCaptures.silenced(caps, uid), runCatching(userMuted).getOrNull(), near).also { noteThirdParty(it, uid) }) {
+            CallAppGuard.Step.NOTHING, CallAppGuard.Step.THIRD_PARTY -> false
             CallAppGuard.Step.GIVE_UP -> { release(A11yWord.GUARD_RELEASED_NEAR, uid); actions.giveUp(uid); true }
             CallAppGuard.Step.ACT -> { act(uid, nowMs); true }
         }
@@ -132,6 +143,25 @@ internal class NearGuard(
         }
     }
 
+    private var nearSaid = false
+    private var uidSaid = false
+    private var thirdPartySaid = false
+    private var unreadableAtMs = Long.MIN_VALUE
+
+    /** The call app's captures could not be read: said, at most once per [UNREADABLE_GAP_MS]. */
+    private fun noteUnreadable(nowMs: Long) {
+        if (unreadableAtMs != Long.MIN_VALUE && nowMs - unreadableAtMs < UNREADABLE_GAP_MS) return
+        unreadableAtMs = nowMs
+        note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(-1)))
+    }
+
+    /** Both silenced: said once per episode. */
+    private fun noteThirdParty(step: CallAppGuard.Step, uid: Int) {
+        if (step == CallAppGuard.Step.THIRD_PARTY) {
+            if (!thirdPartySaid) { thirdPartySaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.THIRD_PARTY), Arg.uid(uid))) }
+        } else thirdPartySaid = false
+    }
+
     private fun release(word: A11yWord, uid: Int) {
         runCatching { actions.releaseNear() }
         log(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(uid)))
@@ -145,9 +175,9 @@ internal class NearGuard(
             val key = now.getValue(c.uid)
             if (before == key) continue
             val word = if (before == null) A11yWord.APPEARED else A11yWord.CHANGED
-            note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(word), Arg.uid(c.uid), Arg.status(c.source), Arg.flag(c.silenced == true)))
+            note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(word), Arg.uid(c.uid), Arg.status(c.source), Arg.code(A11yWord.tri(c.silenced))))
         }
-        for ((uid, key) in seen) if (uid !in now) note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.ENDED), Arg.uid(uid), Arg.status(key.substringBefore('/').toIntOrNull() ?: -1), Arg.flag(false)))
+        for ((uid, key) in seen) if (uid !in now) note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.ENDED), Arg.uid(uid), Arg.status(key.substringBefore('/').toIntOrNull() ?: -1), Arg.code(A11yWord.tri(false))))
         seen = now
     }
 
@@ -157,5 +187,6 @@ internal class NearGuard(
         const val PERIOD_MS = 1_000L
         const val SOON_MS = 250L
         const val MAX_LINES = 40
+        const val UNREADABLE_GAP_MS = 10_000L
     }
 }

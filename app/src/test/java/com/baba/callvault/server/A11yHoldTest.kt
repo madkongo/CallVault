@@ -22,8 +22,14 @@ class A11yHoldTest {
         override fun write(uids: List<Int>): Int { writes += uids; if (store) list = uids.toMutableList(); return 0 }
     }
 
+    private class Marker(var set: Boolean) : A11yMarker {
+        override fun isSet() = set
+        override fun set(): Boolean { set = true; return true }
+        override fun clear() { set = false }
+    }
+
     private var now = 0L
-    private fun hold(f: Fake) = A11yHold(f) { now }
+    private fun hold(f: Fake) = A11yHold(f, { now })
 
     @Test fun `a stored list is the A11Y path, said once with its reason`() {
         val h = hold(Fake(mutableListOf(10320))); h.begin()
@@ -78,7 +84,7 @@ class A11yHoldTest {
 
     @Test fun `a stale 2000 from a crashed daemon is removed at start and the others kept`() {
         val f = Fake(mutableListOf(10320, 2000))
-        A11yHold.cleanStale(f) { now }
+        A11yHold.cleanStale(f, Marker(true), { false }, { now })
         assertEquals(listOf(10320), f.list)
         assertTrue(A11yHold.takeStartupNote().contains("result=REMOVED"))
         assertEquals("", A11yHold.takeStartupNote())
@@ -86,7 +92,7 @@ class A11yHoldTest {
 
     @Test fun `nothing stale writes nothing and leaves no note`() {
         val f = Fake(mutableListOf(10320))
-        A11yHold.cleanStale(f) { now }
+        A11yHold.cleanStale(f, Marker(true), { false }, { now })
         assertTrue(f.writes.isEmpty())
         assertEquals("", A11yHold.takeStartupNote())
     }

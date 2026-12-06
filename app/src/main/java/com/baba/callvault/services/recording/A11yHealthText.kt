@@ -29,9 +29,9 @@ internal object A11yHealthText {
 
     private val LIST = Regex("""VoIP a11y $WORD \($WORD\): before=\[$UIDS] wrote=(true|false) after=\[$UIDS] result=$WORD""")
     private val PATH = Regex("""app-call mic path: $WORD \($WORD\)""")
-    private val CALL_APP = Regex("""VoIP a11y call app capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=(true|false)""")
-    private val NEAR = Regex("""VoIP a11y near capture silenced=(true|false)""")
-    private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (\d{1,10})\)""")
+    private val CALL_APP = Regex("""VoIP a11y call app capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD""")
+    private val NEAR = Regex("""VoIP a11y near capture silenced=$WORD""")
+    private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10})\)""")
 
     fun linesIn(health: String?): List<String> =
         health?.lineSequence()?.map { it.trim() }?.filter { it.startsWith(LIST_PREFIX) || it.startsWith(PATH_PREFIX) }?.toList().orEmpty()
@@ -54,9 +54,9 @@ internal object A11yHealthText {
         }
         CALL_APP.matchEntire(t)?.let { m ->
             val g = m.groupValues
-            return RecorderHealthText.line(V.RT_A11Y_CALLAPP, Arg.code(word(g[1]) ?: return null), Arg.uid(g[2].toInt()), Arg.status(g[3].toInt()), Arg.flag(g[4].toBoolean()))
+            return RecorderHealthText.line(V.RT_A11Y_CALLAPP, Arg.code(word(g[1]) ?: return null), Arg.uid(g[2].toInt()), Arg.status(g[3].toInt()), Arg.code(word(g[4]) ?: return null))
         }
-        NEAR.matchEntire(t)?.let { return RecorderHealthText.line(V.RT_A11Y_NEAR, Arg.flag(it.groupValues[1].toBoolean())) }
+        NEAR.matchEntire(t)?.let { return RecorderHealthText.line(V.RT_A11Y_NEAR, Arg.code(word(it.groupValues[1]) ?: return null)) }
         GUARD.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
         return null
     }

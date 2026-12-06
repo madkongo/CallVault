@@ -171,12 +171,64 @@ class CallAppGuardTest {
         val text = lines.map { it.render() }
         assertEquals(
             listOf(
-                "VoIP a11y near capture silenced=false",
-                "VoIP a11y call app capture APPEARED: uid $telegram source 1 silenced=false",
-                "VoIP a11y near capture silenced=true",
-                "VoIP a11y call app capture ENDED: uid $telegram source 1 silenced=false",
+                "VoIP a11y near capture silenced=FALSE",
+                "VoIP a11y call app capture APPEARED: uid $telegram source 1 silenced=FALSE",
+                "VoIP a11y near capture silenced=TRUE",
+                "VoIP a11y call app capture ENDED: uid $telegram source 1 silenced=FALSE",
             ),
             text,
         )
+    }
+
+    @Test fun `the guard gives up after two release and re-open cycles even when each one cleared`() {
+        val g = CallAppGuard()
+        repeat(CallAppGuard.MAX_CYCLES) {
+            assertEquals(CallAppGuard.Step.ACT, g.onReading(true, false)); g.reopened()
+            assertEquals(CallAppGuard.Step.NOTHING, g.onReading(false, false))
+        }
+        assertEquals(CallAppGuard.Step.GIVE_UP, g.onReading(true, false))
+        assertTrue(g.isGivenUp)
+    }
+
+    @Test fun `both silenced is a third party, so no action and nothing counted`() {
+        val g = CallAppGuard()
+        repeat(5) { assertEquals(CallAppGuard.Step.THIRD_PARTY, g.onReading(true, false, nearSilenced = true)) }
+        assertEquals("the cap is untouched", CallAppGuard.Step.ACT, g.onReading(true, false, nearSilenced = false))
+    }
+
+    @Test fun `an unknown near flag still lets the guard act so the user is never left cut`() {
+        assertEquals(CallAppGuard.Step.ACT, CallAppGuard().onReading(true, false, nearSilenced = null))
+    }
+
+    @Test fun `when our near is silenced too the guard releases nothing and says so once`() {
+        val f = Fake(silencedCall)
+        val r = runner(f)
+        assertFalse(r.tick(0) { true })
+        assertFalse(r.tick(1_000) { true })
+        assertTrue(f.calls.isEmpty())
+        assertEquals(1, lines.count { it.render().contains("THIRD_PARTY") })
+    }
+
+    @Test fun `an unreadable capture list is said, at most once per ten seconds`() {
+        val f = Fake(caps = null)
+        val r = runner(f)
+        r.tick(0) { false }; r.tick(1_000) { false }; r.tick(11_000) { false }
+        assertEquals(2, lines.count { it.render().contains("CAPS_UNREADABLE") })
+    }
+
+    @Test fun `an unknown call uid is said once and the guard cannot act`() {
+        val f = Fake(silencedCall)
+        val r = NearGuard(CallAppGuard(), { f.caps }, { -1 }, { false }, f) { lines += it }
+        r.tick(0) { false }; r.tick(1_000) { false }
+        assertEquals(1, lines.count { it.render().contains("UID_UNKNOWN") })
+        assertTrue(f.calls.isEmpty())
+    }
+
+    @Test fun `a flag the platform will not answer is printed as NULL, never as false`() {
+        val f = Fake(listOf(RawCap(telegram, mic, null, active = true)))
+        runner(f).tick(0) { null }
+        val text = lines.joinToString("\n") { it.render() }
+        assertTrue(text, text.contains("near capture silenced=NULL"))
+        assertTrue(text, text.contains("silenced=NULL") && !text.contains("capture APPEARED: uid $telegram source 1 silenced=FALSE"))
     }
 }

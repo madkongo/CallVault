@@ -133,7 +133,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // The recorder keeps watching Wireless debugging while the app is dead (BabApps #454).
         RecorderWdWatchHost.start()
         // #522: a uid 2000 left on the accessibility-uid list by a daemon that died mid-call comes off now (ours only), before any call starts: the worker runs jobs in order.
-        postJob { A11yHold.cleanStale() }
+        postJob { A11yHold.cleanStale(marker = A11yMarkerFile, shellCaptureLive = { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS)?.any { it.uid == A11yUids.SHELL_UID } }) }
     }
 
     /**
@@ -967,7 +967,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     /** #522: the app saw an accessibility change in an app call. Answers at once; the list work runs on the worker (see the AIDL). */
     override fun reassertA11yUid(reason: String?): String {
         if (!recordingActive.get()) return "v1;no-call"
-        postJob { runCatching { lastVoipSession?.reassertA11y() } }
+        runCatching { lastVoipSession?.reassertA11y(A11yPayload.parse(reason).apps) }
         return "v1;queued"
     }
 

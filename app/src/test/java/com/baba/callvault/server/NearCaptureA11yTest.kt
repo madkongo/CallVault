@@ -30,6 +30,8 @@ class NearCaptureA11yTest {
     private class FakeA11y(var on: Boolean = true) : A11yNear {
         val asked = ArrayList<A11yWord>()
         override var retakesStopped = false
+        var known = true
+        override val callUidKnown: Boolean get() = known
         override fun confirmOn(why: A11yWord): Boolean { asked += why; return on }
     }
 
@@ -49,8 +51,8 @@ class NearCaptureA11yTest {
 
     private fun start(): Rec = Rec(live).also { slot.install(it) { true }; modeWatch.sample(0) }
     private fun open(@Suppress("UNUSED_PARAMETER") old: Rec): Rec? { opened++; return Rec(live) }
-    private fun chunk(rec: Rec, atMs: Long, force: Boolean = false, zero: Boolean = true) =
-        near.onChunk(rec, zero, false, atMs, { silenced }, ::open, { }, { null }, forceRetake = force)
+    private fun chunk(rec: Rec, atMs: Long, force: Boolean = false, zero: Boolean = true, paused: Boolean = false) =
+        near.onChunk(rec, zero, paused, atMs, { silenced }, ::open, { }, { null }, forceRetake = force)
     private fun zeros(rec: Rec, from: Long, count: Int) = (0 until count).map { chunk(rec, from + it * 20L) }
 
     @Test fun `list ON - a full streak is re-taken while the call app captures, Android not saying silenced`() {
@@ -122,5 +124,24 @@ class NearCaptureA11yTest {
         assertTrue(zeros(rec, 100, 90).all { it.kind == NearCapture.Kind.IDLE })
         assertEquals(NearCapture.Kind.IDLE, chunk(rec, 3_000, force = true).kind)
         assertEquals(0, opened)
+    }
+
+    @Test fun `with an unknown call uid the plain rule never applies and the no-list gate decides`() {
+        a11y.known = false
+        val rec = start()
+        // The forced request needs the plain rule: without the uid it is not made, and the list is not even asked.
+        assertEquals(NearCapture.Kind.IDLE, chunk(rec, 100, force = true, zero = false).kind)
+        assertTrue(a11y.asked.isEmpty())
+        // A zero streak falls back to the gate: another app live blocks it.
+        assertTrue(zeros(rec, 200, 120).all { it.kind == NearCapture.Kind.IDLE })
+        assertEquals(0, opened)
+    }
+
+    @Test fun `a forced re-take does not happen while paused`() {
+        val rec = start()
+        assertEquals(NearCapture.Kind.IDLE, chunk(rec, 100, force = true, zero = false, paused = true).kind)
+        assertEquals(0, opened)
+        // The request is the caller's to keep: asked again once not paused, it is made.
+        assertEquals(NearCapture.Kind.RETOOK, chunk(rec, 200, force = true, zero = false).kind)
     }
 }

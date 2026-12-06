@@ -36,6 +36,12 @@ internal object OtherCaptures {
         object Unread : Reading()
     }
 
+    /**
+     * The uid the other-captures read narrows to: only on the A11Y path with a known call app (the list keeps both sides, so another app's capture is
+     * not ours to wait for). On the no-list path, and with an unknown uid, ANY active capture by another app blocks, as in 2.5.2 (null).
+     */
+    fun targetUid(path: MicPath, callUid: Int): Int? = callUid.takeIf { path.path == A11yWord.A11Y && it != VoipAppIdentity.UID_UNKNOWN }
+
     /** The two sources that never count: a hotword detector and the echo reference are not a call app's capture (N1). */
     private fun isIgnoredSource(source: Int): Boolean =
         source == VoipCallCandidates.SOURCE_HOTWORD || source == VoipCallCandidates.SOURCE_ECHO_REFERENCE

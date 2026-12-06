@@ -22,6 +22,22 @@ internal interface A11yUidAccess {
     fun write(uids: List<Int>): Int
 }
 
+/** A file (or a stand-in) that says "a daemon of ours wrote [A11yUids.SHELL_UID] to the list": the proof the next daemon needs before it removes a stale uid. */
+internal interface A11yMarker {
+    fun isSet(): Boolean
+    /** True when it was written. */
+    fun set(): Boolean
+    fun clear()
+
+    companion object {
+        val NONE: A11yMarker = object : A11yMarker {
+            override fun isSet() = false
+            override fun set() = false
+            override fun clear() {}
+        }
+    }
+}
+
 /**
  * Keeps the recorder's own uid on the accessibility-uid list for the length of an app call, and takes it off again (BabApps #522, design §3).
  *
@@ -39,6 +55,7 @@ internal class A11yUidKeeper(
     private val nowMs: () -> Long,
     private val uid: Int = A11yUids.SHELL_UID,
     private val sink: (SafeLine) -> Unit = {},
+    private val marker: A11yMarker = A11yMarker.NONE,
 ) {
     sealed class Outcome {
         /** [uid] is on the list, confirmed by a read; [wrote] says whether this call had to write it. */
@@ -48,25 +65,50 @@ internal class A11yUidKeeper(
     }
 
     @Volatile private var confirmedAtMs = NEVER
+
+    /** After [closeAndRemove] no write happens any more (a late re-assert is a logged no-op). Read and set under the lock. */
+    private var closed = false
+
+    /** True while this keeper wrote [uid] and has not taken it off: only then does the call's end remove it. */
+    @get:Synchronized val owns: Boolean get() = owned
+    private var owned = false
+
+    /** The list as read once now (no retry); null when unreadable. For the settle loop. */
+    @Synchronized fun snapshot(): List<Int>? = readList(retry = false)
+
+    /** An accessibility change was seen: "ON" is no longer known, so no re-take trusts it until a read says so. */
+    fun clearConfirmation() { confirmedAtMs = NEVER }
     @Volatile var lastOutcome: Outcome? = null; private set
 
     fun isConfirmedWithin(windowMs: Long): Boolean = confirmedAtMs.let { it != NEVER && nowMs() - it <= windowMs }
 
     /** Reads the list; one retry when the first read is unreadable. */
-    private fun readList(): List<Int>? = A11yUids.parse(access.readDump()) ?: A11yUids.parse(access.readDump())
+    private fun readList(retry: Boolean = true): List<Int>? = A11yUids.parse(access.readDump()) ?: if (retry) A11yUids.parse(access.readDump()) else null
 
     /** Puts [uid] on the list and reads it back. [action] and [why] only name the line. */
     @Synchronized
-    fun assertList(action: A11yWord, why: A11yWord): Outcome {
-        val before = readList()
+    fun assertList(action: A11yWord, why: A11yWord, retry: Boolean = true): Outcome =
+        assertWith(action, why, retry) { A11yUids.withUid(it, uid) }
+
+    /** Like [assertList], writing [A11yUids.reconcile] of the settled read and the app's set (design C). */
+    @Synchronized
+    fun assertReconciled(action: A11yWord, why: A11yWord, app: Set<Int>?, removed: Set<Int>): Outcome =
+        assertWith(action, why, true) { A11yUids.reconcile(it, app, removed, uid) }
+
+    private fun assertWith(action: A11yWord, why: A11yWord, retry: Boolean, target: (List<Int>) -> List<Int>): Outcome {
+        if (closed) return fail(action, why, emptyList(), false, emptyList(), A11yWord.CLOSED)
+        val before = readList(retry)
         if (before == null) return fail(action, why, emptyList(), false, emptyList(), A11yWord.FAILED_UNREADABLE)
-        if (A11yUids.holds(before, uid)) return on(action, why, before, false, before)
-        val status = try { access.write(A11yUids.withUid(before, uid)) } catch (t: Throwable) {
+        val wanted = target(before)
+        if (wanted == before) return on(action, why, before, false, before)
+        // Ours to take off at the end only when this write adds it (never a uid that was already there); an unconfirmed write may still have landed.
+        if (!A11yUids.holds(before, uid)) { marker.set(); owned = true }
+        val status = try { access.write(wanted) } catch (t: Throwable) {
             if (t is InterruptedException) Thread.currentThread().interrupt()
             return fail(action, why, before, false, emptyList(), A11yWord.FAILED_SETTER_THREW)
         }
         if (status != 0) return fail(action, why, before, true, emptyList(), A11yWord.FAILED_SETTER_STATUS)
-        val after = readList() ?: return fail(action, why, before, true, emptyList(), A11yWord.FAILED_UNREADABLE)
+        val after = readList(retry) ?: return fail(action, why, before, true, emptyList(), A11yWord.FAILED_UNREADABLE)
         return if (A11yUids.holds(after, uid)) on(action, why, before, true, after) else fail(action, why, before, true, after, A11yWord.FAILED_NOT_STORED)
     }
 
@@ -117,7 +159,17 @@ internal class A11yUidKeeper(
         return o
     }
 
+    /** The call's end: closes the keeper, then takes [uid] off only when this call wrote it; otherwise nothing is touched (NOT_OURS). */
+    @Synchronized
+    fun closeAndRemove(action: A11yWord, why: A11yWord): A11yWord {
+        closed = true
+        confirmedAtMs = NEVER
+        if (!owned) return finishRemove(action, why, emptyList(), false, emptyList(), A11yWord.NOT_OURS)
+        return remove(action, why)
+    }
+
     private fun finishRemove(action: A11yWord, why: A11yWord, before: List<Int>, wrote: Boolean, after: List<Int>, result: A11yWord): A11yWord {
+        if (result == A11yWord.REMOVED || result == A11yWord.NOT_PRESENT) { owned = false; marker.clear() }
         sink(line(action, why, before, wrote, after, result))
         return result
     }

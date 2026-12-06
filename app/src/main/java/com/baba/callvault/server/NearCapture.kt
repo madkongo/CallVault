@@ -108,8 +108,8 @@ internal class NearCapture<T : Any>(
         // streak of zeros, muted or not, while the call app captures. Only when the other captures could be READ (the guard's check after the
         // re-take reads the same list; a re-take that cannot be checked is never made). Asked once per chunk, and only when a streak asks.
         var simple: Boolean? = null
-        fun simpleRule(): Boolean = simple ?: (othersNow() !is OtherCaptures.Reading.Unread && a11y.confirmOn(evidenceWord(nowMs, ::silencedNow))).also { simple = it }
-        val fire = if (forceRetake && !blocked) simpleRule() else quiet.onChunk(
+        fun simpleRule(): Boolean = simple ?: (a11y.callUidKnown && othersNow() !is OtherCaptures.Reading.Unread && a11y.confirmOn(evidenceWord(nowMs, ::silencedNow))).also { simple = it }
+        val fire = if (forceRetake && !blocked && !paused) simpleRule() else quiet.onChunk(
             allZero, paused, muted, blocked,
             silencedWhileMuted = { simpleRule() || silencedNow() == true || staleMuteRescue(callAppLive, ::retakeAllowed) },
             silencedOnRun = { if (simpleRule()) true else silencedNow() },

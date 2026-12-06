@@ -29,7 +29,7 @@ class A11yHealthTextTest {
             override fun readDump() = "\tAccessibility UIDs: \n" + list.mapIndexed { i, u -> "\t\tUID[$i]=$u" }.joinToString("\n")
             override fun write(uids: List<Int>): Int { list = uids.toMutableList(); return 0 }
         }
-        val h = A11yHold(access) { 0L }
+        val h = A11yHold(access, { 0L })
         h.begin(); h.reassert(A11yWord.NEAR_SILENCED); h.markQuirk(); h.end()
         val lines = h.diagnostics().lines()
         assertTrue(lines.toString(), lines.size >= 3)
@@ -38,8 +38,8 @@ class A11yHealthTextTest {
 
     @Test fun `the call app, near and guard lines read back`() {
         listOf(
-            SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.APPEARED), Arg.uid(10417), Arg.status(1), Arg.flag(true)),
-            SafeLine.of(V.RT_A11Y_NEAR, Arg.flag(false)),
+            SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.APPEARED), Arg.uid(10417), Arg.status(1), Arg.code(A11yWord.TRUE)),
+            SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.FALSE)),
             SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.GUARD_REOPENED), Arg.uid(10500)),
         ).forEach { assertEquals(it.render(), typed(it.render())) }
     }
@@ -51,7 +51,7 @@ class A11yHealthTextTest {
     }
 
     @Test fun `the health text yields only our lines`() {
-        val health = "VoIP sync summary x\napp-call mic path: A11Y (LIST_CONFIRMED)\nVoIP mic muted by the call app at 5ms\nVoIP a11y near capture silenced=false"
+        val health = "VoIP sync summary x\napp-call mic path: A11Y (LIST_CONFIRMED)\nVoIP mic muted by the call app at 5ms\nVoIP a11y near capture silenced=FALSE"
         assertEquals(2, A11yHealthText.linesIn(health).size)
     }
 

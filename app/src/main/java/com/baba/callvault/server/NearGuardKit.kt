@@ -11,7 +11,7 @@ package com.baba.callvault.server
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines as V
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One app call's guard and list hold, wired together (BabApps #522): the [NearGuard] reads the call app's captures and acts, through the session's own
@@ -25,26 +25,41 @@ internal class NearGuardKit(
     private val releaseNear: () -> Unit,
     private val reopenNear: () -> Boolean,
     private val giveUpNear: (Int) -> Unit,
+    private val elapsedMs: () -> Long = { 0L },
+    uidKnown: () -> Boolean = { true },
 ) : NearGuard.Actions {
     val guard = CallAppGuard()
     val near = NearGuard(guard, readCaps, callUid, userMuted, this, hold::record)
-    private val retakeWanted = AtomicBoolean(false)
+    private val retakeWantedAtMs = AtomicLong(NO_REQUEST)
 
-    /** True once, after a list change asked for a re-take (a start makes Android recalculate who is silenced). */
-    fun takeRetakeRequest(): Boolean = retakeWanted.getAndSet(false)
-
-    /**
-     * The app saw an accessibility change (design §3 trigger a): put the list back. When it had to be written, one re-take is wanted at once and a reading
-     * is due soon; returns whether the list had to be written.
-     */
-    fun reassertFromApp(nowMs: () -> Long): Boolean {
-        val o = hold.reassert(A11yWord.APP_OBSERVER)
-        val wrote = o is A11yUidKeeper.Outcome.On && o.wrote
-        if (wrote) { retakeWanted.set(true); near.soon(nowMs()) }
-        return wrote
+    init {
+        // The worker put our uid back because it was gone: a start makes Android recalculate who is silenced, so one re-take now, and a reading soon.
+        hold.onListWritten = { retakeWantedAtMs.set(elapsedMs()); near.soon(elapsedMs()) }
+        hold.uidKnownProvider = uidKnown
     }
 
-    override fun releaseNear() = releaseNear.invoke()
+    /** One guard reading, on the worker. The feeder is told (through the hold) that the guard is acting, so it neither re-takes nor reads the released record as a failure. */
+    fun tickOnWorker(nowMs: Long, nearSilenced: () -> Boolean?): Boolean =
+        try { near.tick(nowMs, nearSilenced) } finally { hold.guardActing(false) }
+
+    /**
+     * Whether a list change asked for a re-take and it is still wanted. The request STAYS until [clearRetakeRequest] (a re-take that was blocked or paused
+     * is tried again, never dropped silently) and expires after [REQUEST_TTL_MS], said in the log.
+     */
+    fun peekRetakeRequest(nowMs: Long): Boolean {
+        val at = retakeWantedAtMs.get()
+        if (at == NO_REQUEST) return false
+        if (nowMs - at <= REQUEST_TTL_MS) return true
+        if (retakeWantedAtMs.compareAndSet(at, NO_REQUEST)) hold.record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.RETAKE_EXPIRED), Arg.uid(-1)))
+        return false
+    }
+
+    fun clearRetakeRequest() { retakeWantedAtMs.set(NO_REQUEST) }
+
+    /** Why the guard gave up, for the evidence the app reads: the real cause, never a generic word. */
+    @Volatile var giveUpCause: A11yWord = A11yWord.GUARD_GAVE_UP; private set
+
+    override fun releaseNear() { hold.guardActing(true); releaseNear.invoke() }
 
     override fun reassert(): Boolean = hold.reassert(A11yWord.CALL_APP_SILENCED).isOn
 
@@ -53,7 +68,15 @@ internal class NearGuardKit(
     override fun giveUp(uid: Int) {
         hold.stopRetakes()
         if (hold.path.path == A11yWord.A11Y) hold.markQuirk()
+        giveUpCause = hold.path.path.takeIf { it == A11yWord.QUIRK || it == A11yWord.NO_LIST } ?: A11yWord.GUARD_GAVE_UP
         hold.record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.GUARD_GAVE_UP), Arg.uid(uid)))
         giveUpNear(uid)
+    }
+
+    companion object {
+        private const val NO_REQUEST = Long.MIN_VALUE
+
+        /** A wanted re-take that has not happened this long after the list change is not wanted any more. */
+        const val REQUEST_TTL_MS = 10_000L
     }
 }

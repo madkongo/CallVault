@@ -17,6 +17,9 @@ internal interface A11yNear {
      */
     fun confirmOn(why: A11yWord): Boolean
 
+    /** Whether the call app's uid is known; the plain rule never applies without it. */
+    val callUidKnown: Boolean get() = true
+
     /** The guard gave up: the near side is released for good and nothing is re-taken. */
     val retakesStopped: Boolean
 
