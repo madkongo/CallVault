@@ -27,6 +27,10 @@ internal class NearGuardKit(
     private val giveUpNear: (Int) -> Unit,
     private val elapsedMs: () -> Long = { 0L },
     uidKnown: () -> Boolean = { true },
+    /** False while the capture is suspended (a carrier call), stopping or yielded: the call app's silence then is not ours to act on. */
+    private val mayHold: () -> Boolean = { true },
+    /** Whether our near capture exists: with none (suspended, released) there is nothing to give up or re-open. */
+    private val hasNear: () -> Boolean = { true },
 ) : NearGuard.Actions {
     val guard = CallAppGuard()
     val near = NearGuard(guard, readCaps, callUid, userMuted, this, hold::record)
@@ -39,8 +43,10 @@ internal class NearGuardKit(
     }
 
     /** One guard reading, on the worker. The feeder is told (through the hold) that the guard is acting, so it neither re-takes nor reads the released record as a failure. */
-    fun tickOnWorker(nowMs: Long, nearSilenced: () -> Boolean?): Boolean =
-        try { near.tick(nowMs, nearSilenced) } finally { hold.guardActing(false) }
+    fun tickOnWorker(nowMs: Long, nearSilenced: () -> Boolean?): Boolean {
+        if (!mayHold() || !hasNear()) return false // suspended or ended: the capture is not ours to guard now, and a give-up here would end a call that resumes
+        return try { near.tick(nowMs, nearSilenced) } finally { hold.guardActing(false) }
+    }
 
     /**
      * Whether a list change asked for a re-take and it is still wanted. The request STAYS until [clearRetakeRequest] (a re-take that was blocked or paused
@@ -66,6 +72,7 @@ internal class NearGuardKit(
     override fun reopen(): Boolean = reopenNear()
 
     override fun giveUp(uid: Int) {
+        if (!mayHold()) return // a stop or a carrier-call suspension got in during the act: that is not the phone ignoring the list
         hold.stopRetakes()
         if (hold.path.path == A11yWord.A11Y) hold.markQuirk()
         giveUpCause = hold.path.path.takeIf { it == A11yWord.QUIRK || it == A11yWord.NO_LIST } ?: A11yWord.GUARD_GAVE_UP

@@ -69,6 +69,9 @@ internal class A11yHold(
     @Volatile private var acting = false
     override val retakesStopped: Boolean get() = stopped || acting
 
+    /** Whether a feeder waits instead of reading: the guard's act holds only the NEAR one (the far side keeps writing), a give-up holds both. */
+    fun feederWaits(near: Boolean): Boolean = stopped || (near && acting)
+
     /** Set by the kit: the worker wrote the list because it had lost ours, so one re-take is wanted. */
     @Volatile var onListWritten: () -> Unit = {}
 
@@ -121,13 +124,19 @@ internal class A11yHold(
         val cap = if (why == A11yWord.ZERO_RUN) ZERO_RUN_CAP_MS else EVIDENCE_CAP_MS
         val last = lastPostMs[why]
         if (last != null && now - last < cap) return
+        // ONE re-assert job at a time, queued or running: evidence repeats every second while a list read can take seconds (it never builds a queue).
+        if (!reassertPending.compareAndSet(false, true)) return
         lastPostMs[why] = now
         post(0L, Runnable {
-            if (closed) return@Runnable
-            val o = reassert(why)
-            if (o is A11yUidKeeper.Outcome.On && o.wrote) onListWritten()
+            try {
+                if (closed) return@Runnable
+                val o = reassert(why)
+                if (o is A11yUidKeeper.Outcome.On && o.wrote) onListWritten()
+            } finally { reassertPending.set(false) }
         })
     }
+
+    private val reassertPending = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Volatile private var closed = false
 

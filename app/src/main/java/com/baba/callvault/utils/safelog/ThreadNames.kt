@@ -16,6 +16,7 @@ package com.baba.callvault.utils.safelog
  */
 internal object ThreadNames {
     val NAMES: Set<String> = setOf(
+        "cv-a11y-guard",
         "cv-a11y-watch",
         "cv-a11y-worker",
         "cv-adb-connect",

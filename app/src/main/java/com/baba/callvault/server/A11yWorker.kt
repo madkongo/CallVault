@@ -14,23 +14,26 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
- * The ONE thread of an app call that does accessibility-list work, the call-app uid lookup and the guard's readings (BabApps #522 review): the near feeder
- * only reads cached state and posts requests here, so a slow dumpsys can never stall the capture. Jobs never throw out of the thread.
+ * The threads of an app call's accessibility work (BabApps #522 review): ONE for the list jobs and the call-app uid lookup ([post]) and ONE for the guard's
+ * readings ([every]), so a slow list read or write (up to ~4 s) can never delay the guard's release of our near capture. The near feeder only reads cached
+ * state and posts requests here, so a slow dumpsys can never stall the capture. Jobs never throw out of their thread.
  */
 internal class A11yWorker {
-    private val exec = ScheduledThreadPoolExecutor(1) { r -> Thread(r, THREAD).apply { isDaemon = true } }.apply { removeOnCancelPolicy = true }
+    private fun newExec(name: String) = ScheduledThreadPoolExecutor(1) { r -> Thread(r, name).apply { isDaemon = true } }.apply { removeOnCancelPolicy = true }
+    private val exec = newExec(THREAD)
+    private val guardExec = newExec(GUARD_THREAD)
 
     /** Runs [job] after [delayMs]; false when the worker is already shut down. */
     fun post(delayMs: Long, job: Runnable): Boolean = try {
         exec.schedule({ safely(job) }, delayMs, TimeUnit.MILLISECONDS); true
     } catch (e: RejectedExecutionException) { false }
 
-    /** Runs [job] now and then every [periodMs] after it finishes. */
+    /** Runs [job] now and then every [periodMs] after it finishes, on the guard's own thread (never behind list jobs). */
     fun every(periodMs: Long, job: Runnable) {
-        try { exec.scheduleWithFixedDelay({ safely(job) }, 0L, periodMs, TimeUnit.MILLISECONDS) } catch (e: RejectedExecutionException) { /* shut down */ }
+        try { guardExec.scheduleWithFixedDelay({ safely(job) }, 0L, periodMs, TimeUnit.MILLISECONDS) } catch (e: RejectedExecutionException) { /* shut down */ }
     }
 
-    fun shutdown() { exec.shutdownNow() }
+    fun shutdown() { guardExec.shutdownNow(); exec.shutdownNow() }
 
     private fun safely(job: Runnable) {
         try { job.run() } catch (t: Throwable) { AppLogger.w(TAG, "a11y worker job failed: ${t.javaClass.simpleName}") }
@@ -38,6 +41,7 @@ internal class A11yWorker {
 
     companion object {
         const val THREAD = "cv-a11y-worker"
+        const val GUARD_THREAD = "cv-a11y-guard"
         private const val TAG = "CV:A11yWorker"
     }
 }

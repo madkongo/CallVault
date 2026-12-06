@@ -45,8 +45,9 @@ class A11yHoldWorkerTest {
         val h = A11yHold(f, { now }, 0L, q::post)
         repeat(50) { now += 20; h.confirmOn(A11yWord.ZERO_RUN) }
         assertEquals(1, q.jobs.size)
+        q.drain() // one job at a time: the next question waits for the pending one
         now += 2_000; h.confirmOn(A11yWord.ZERO_RUN)
-        assertEquals(2, q.jobs.size)
+        assertEquals(1, q.jobs.size)
     }
 
     @Test fun `the start waits for the worker only a bounded time and falls back to no-list, then upgrades`() {

@@ -204,7 +204,7 @@ internal class VoipCaptureSession(
     private val a11yWorker = A11yWorker()
     private val guardKit = NearGuardKit(
         A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
-        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN },
+        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null },
     )
 
     private val nearCapture = NearCapture(
@@ -620,7 +620,7 @@ internal class VoipCaptureSession(
                 frameIndex = 0L
                 side.newRecord()
             }
-            if (record == null || suspended.get() || yielded.get() || guardKit.hold.retakesStopped) {
+            if (record == null || suspended.get() || yielded.get() || guardKit.hold.feederWaits(tag == "near")) {
                 // Waiting, not dying. The old feeder ended itself the moment a read failed, which is
                 // right for a broken capture and fatal for a suspended one — the thread would be gone
                 // by the time the phone call ended and there would be nothing left to resume into.
@@ -634,7 +634,7 @@ internal class VoipCaptureSession(
                 if (r <= 0) {
                     // A failed read while suspending is the record being released underneath us, not
                     // a fault. Go back to waiting instead of ending the thread for good.
-                    if (suspended.get() || stopRequested.get() || yielded.get() || guardKit.hold.retakesStopped) { interrupted = true; break }
+                    if (suspended.get() || stopRequested.get() || yielded.get() || guardKit.hold.feederWaits(tag == "near")) { interrupted = true; break }
                     // Said in the capture health and the always-on summary, not only at debug level: from here to the end
                     // of the call this side is silence in the file, and a report must be able to say why.
                     val failedAt = (System.nanoTime() - startedNanos) / 1_000_000L
@@ -845,6 +845,7 @@ internal class VoipCaptureSession(
 
     override fun stop() {
         if (!stopRequested.compareAndSet(false, true)) return
+        a11yWorker.shutdown() // first: no guard reading or act runs against records being released, and none writes give-up evidence for a call that is ending
         runCatching { muxThread?.join(STOP_JOIN_MS) }
         val writerDone = muxThread?.isAlive != true
         // The feeders leave their read (bounded) before the records are released under them, so none of them is
@@ -863,7 +864,6 @@ internal class VoipCaptureSession(
         if (!writerDone) reportFault("VoIP stop: the capture thread is still finishing the file after ${STOP_JOIN_MS}ms; it finishes on its own")
         encoder = null; muxer = null
         guardKit.hold.end()
-        a11yWorker.shutdown()
         AppLogger.i(TAG, "VoIP capture stopped: ${finishLine()}")
         CaptureAudit.assertNoneLive("after stopping VoIP capture")
     }
