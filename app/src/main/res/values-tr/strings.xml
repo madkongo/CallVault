@@ -156,7 +156,7 @@
     <string name="voip_one_sided_warning">O uygulama aramasının yalnızca sizin tarafınız kaydedildi — diğer uygulama arama sesinin yakalanmasına izin vermiyor.</string>
     <string name="voip_recorder_died_warning">Kaydedici o uygulama araması sırasında kapandı, bu yüzden kayıt erken durdu. Şimdiye kadar kaydedilen bölüm saklandı.</string>
     <string name="voip_mic_yielded_warning">Bu uygulama görüşmesi sizi sessize almadan kaydedilemedi, bu nedenle kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>
-    <string name="voip_mic_sharing_ignored_warning">Bu telefon paylaşım ayarını yok saydı, bu yüzden CallVault görüşmenin çalışmaya devam etmesi için sizin tarafınızı kaydetmeyi durdurdu. Şimdiye kadar kaydedilen ses saklanır.</string>
+    <string name="voip_mic_sharing_ignored_warning">Bu telefon CallVault\'ın mikrofonu arama uygulamasıyla paylaşmasına izin vermedi; bu yüzden sesiniz duyulmaya devam etsin diye kayıt durduruldu. Şimdiye kadar kaydedilen ses saklanır.</string>
     <string name="voip_one_sided_warning_vivo">O uygulama aramasının yalnızca sizin tarafınız kaydedildi. vivo’da, karşı kişiyi de kaydetmek için Recorder uygulamasını açın → Uygulama içi arama kaydı’nı açın (Kaydı otomatik başlat ile birlikte).</string>
     <string name="voip_one_sided_warning_vivo_overseas">O uygulama aramasının yalnızca sizin tarafınız kaydedildi. Bu vivo telefon, uygulamaların uygulama aramalarında karşı kişiyi kaydetmesini engelliyor ve Recorder uygulamasında buna izin verme seçeneği yok. Normal telefon aramaları yine her iki tarafı da kaydeder.</string>
     <string name="voip_recording_unavailable">Bu cihazda açılamadı — VoIP kaydı burada kullanılamıyor.</string>

@@ -191,7 +191,7 @@
     <string name="voip_one_sided_warning">Only your side of that app call was recorded — the other app does not allow its call audio to be captured.</string>
     <string name="voip_recorder_died_warning">The recorder was closed during that app call, so the recording stopped early. The part recorded so far is kept.</string>
     <string name="voip_mic_yielded_warning">This app call couldn\'t be recorded without muting you, so recording stopped. The audio saved so far is kept.</string>
-    <string name="voip_mic_sharing_ignored_warning">This phone ignored the sharing setting, so CallVault stopped recording your side to keep the call working. The audio saved so far is kept.</string>
+    <string name="voip_mic_sharing_ignored_warning">This phone did not let CallVault share the microphone with the call app, so recording stopped to keep you audible. The audio saved so far is kept.</string>
     <string name="voip_one_sided_warning_vivo">Only your side of that app call was recorded. On vivo, open the Recorder app → In-app call recording and turn it on (with Auto-start recording) to record the other person too.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Only your side of that app call was recorded. This vivo phone blocks apps from recording the other person in app calls, and its Recorder app has no option to allow it. Normal phone calls still record both sides.</string>
     <string name="voip_recording_unavailable">Couldn\'t enable on this device — VoIP recording isn\'t available here.</string>

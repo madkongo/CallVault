@@ -865,7 +865,7 @@
     <string name="voip_one_sided_warning">De esa llamada solo se grabó tu lado: la otra app no permite capturar el audio de sus llamadas.</string>
     <string name="voip_recorder_died_warning">La grabadora se cerró durante esa llamada de app, así que la grabación se detuvo antes de tiempo. Se conserva la parte grabada hasta ese momento.</string>
     <string name="voip_mic_yielded_warning">No se pudo grabar esta llamada de aplicación sin silenciarte, así que la grabación se detuvo. Se conserva el audio guardado hasta ahora.</string>
-    <string name="voip_mic_sharing_ignored_warning">Este teléfono ignoró el ajuste de uso compartido, así que CallVault dejó de grabar tu parte para que la llamada siguiera funcionando. Se conserva el audio guardado hasta ahora.</string>
+    <string name="voip_mic_sharing_ignored_warning">Este teléfono no permitió que CallVault compartiera el micrófono con la app de la llamada, así que la grabación se detuvo para que te sigan oyendo. El audio guardado hasta ahora se conserva.</string>
     <string name="voip_one_sided_warning_vivo">De esa llamada de app solo se grabó tu lado. En teléfonos vivo, abre la app Grabadora → Grabación de llamadas en apps y actívala (con Inicio automático) para grabar también a la otra persona.</string>
     <string name="voip_one_sided_warning_vivo_overseas">De esa llamada de app solo se grabó tu lado. Este teléfono vivo impide que las apps graben a la otra persona en llamadas de apps, y su app Grabadora no tiene ninguna opción para permitirlo. Las llamadas telefónicas normales se siguen grabando por ambos lados.</string>
     <string name="voip_prompt_text">Toca Grabar para grabar esta llamada.</string>

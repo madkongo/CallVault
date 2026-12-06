@@ -863,7 +863,7 @@
     <string name="voip_one_sided_warning">那通应用内通话只录到了你这一方——对方应用不允许捕获其通话音频。</string>
     <string name="voip_recorder_died_warning">那通应用内通话进行中录音程序被关闭，录音因此提前停止。已录下的部分会保留。</string>
     <string name="voip_mic_yielded_warning">无法在不让你静音的情况下录制这通应用通话，因此录音已停止。目前已保存的音频会保留。</string>
-    <string name="voip_mic_sharing_ignored_warning">这部手机忽略了共享设置，因此 CallVault 已停止录制你这一侧的声音，以保证通话正常。目前已保存的音频会保留。</string>
+    <string name="voip_mic_sharing_ignored_warning">这部手机不允许 CallVault 与通话应用共用麦克风，因此录音已停止，以确保对方能听到你的声音。已保存的音频会保留。</string>
     <string name="voip_one_sided_warning_vivo">该应用通话仅录下了你这一方。在 vivo 手机上，打开“录音机”应用 → 应用内通话录音并开启（同时开启自动开始录音），即可同时录下对方。</string>
     <string name="voip_one_sided_warning_vivo_overseas">该应用通话仅录下了你这一方。这台 vivo 手机不允许应用在应用通话中录制对方的声音，且其“录音机”应用没有可开启此功能的选项。普通电话通话仍会录下双方。</string>
     <string name="voip_prompt_text">点按“录制”即可录制此通话。</string>

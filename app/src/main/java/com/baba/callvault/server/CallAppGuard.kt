@@ -95,6 +95,9 @@ internal class NearGuard(
         /** Opens our near capture again; true when it started. */
         fun reopen(): Boolean
 
+        /** Said just before [giveUp] when a STEP failed ([A11yWord.REASSERT_FAILED], [A11yWord.REOPEN_FAILED]): that is not the phone ignoring the list. */
+        fun noteFailure(word: A11yWord) {}
+
         /** Stops re-taking for this call and fails the recording, saying why ([uid] is the call app). */
         fun giveUp(uid: Int)
     }
@@ -140,12 +143,14 @@ internal class NearGuard(
     private fun act(uid: Int, nowMs: Long) {
         release(A11yWord.GUARD_RELEASED_NEAR, uid)
         val on = runCatching { actions.reassert() }.getOrDefault(false)
-        if (on && runCatching { actions.reopen() }.getOrDefault(false)) {
+        val reopened = on && runCatching { actions.reopen() }.getOrDefault(false)
+        if (reopened) {
             guard.reopened()
             soon(nowMs)
             log(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.GUARD_REOPENED), Arg.uid(uid)))
         } else {
             guard.gaveUp()
+            actions.noteFailure(if (on) A11yWord.REOPEN_FAILED else A11yWord.REASSERT_FAILED)
             actions.giveUp(uid)
         }
     }

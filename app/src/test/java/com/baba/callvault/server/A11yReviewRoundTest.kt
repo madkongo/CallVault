@@ -145,7 +145,7 @@ class A11yReviewRoundTest {
         assertEquals(kept, GuardEvidence.pick(kept, ""))
         assertEquals(com.baba.callvault.R.string.voip_mic_sharing_ignored_warning, MicYield.noticeFor(picked))
         assertEquals(com.baba.callvault.R.string.voip_mic_yielded_warning, MicYield.noticeFor(GuardEvidence.line(A11yWord.GUARD_GAVE_UP, 1, 1)))
-        assertEquals(com.baba.callvault.R.string.voip_mic_sharing_ignored_warning, MicYield.noticeFor(GuardEvidence.line(A11yWord.NO_LIST, 1, 1)))
+        assertEquals("only a real quirk gets the sharing text", com.baba.callvault.R.string.voip_mic_yielded_warning, MicYield.noticeFor(GuardEvidence.line(A11yWord.NO_LIST, 1, 1)))
     }
 
     @Test fun `the payload is versioned, capped and never trusted`() {

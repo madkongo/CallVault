@@ -71,14 +71,18 @@ internal class NearGuardKit(
 
     override fun reopen(): Boolean = reopenNear()
 
+    @Volatile private var failedStep: A11yWord? = null
+    override fun noteFailure(word: A11yWord) { failedStep = word }
+
     /** The other captures as the guard last read them (no read of the feeder's own): Unread when the reading is missing or old. */
     fun cachedOthers(nowMs: Long, ownUid: Int, target: Int?): OtherCaptures.Reading = OtherCaptures.read(near.cachedCaps(nowMs), ownUid, target)
 
     override fun giveUp(uid: Int) {
         if (!mayHold()) return // a stop or a carrier-call suspension got in during the act: that is not the phone ignoring the list
         hold.stopRetakes()
-        if (hold.path.path == A11yWord.A11Y) hold.markQuirk()
-        giveUpCause = hold.path.path.takeIf { it == A11yWord.QUIRK || it == A11yWord.NO_LIST } ?: A11yWord.GUARD_GAVE_UP
+        val step = failedStep // a failed step (re-assert, re-open) is named as that; only a confirmed list the call app was still silenced under is a QUIRK
+        if (step == null && hold.path.path == A11yWord.A11Y) hold.markQuirk()
+        giveUpCause = step ?: hold.path.path.takeIf { it == A11yWord.QUIRK || it == A11yWord.NO_LIST } ?: A11yWord.GUARD_GAVE_UP
         hold.record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.GUARD_GAVE_UP), Arg.uid(uid)))
         giveUpNear(uid)
     }

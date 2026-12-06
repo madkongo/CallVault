@@ -110,11 +110,11 @@ internal object MicYield {
             else "action=kept re-taking (yield is off)"
 
     /**
-     * The user's words for a yield: when the guard gave up because the phone ignored the sharing setting (cause QUIRK) or never took it (NO_LIST), the
-     * specific "this phone ignored the sharing setting" text; otherwise the generic "could not be recorded without muting you".
+     * The user's words for a yield: only a real QUIRK (the list was confirmed ON and the call app was still silenced) gets the specific "this phone did not let
+     * CallVault share the microphone" text; every other cause (NO_LIST, a failed read, re-assert or re-open) keeps the generic "could not be recorded without muting you".
      */
     fun noticeFor(evidence: String): Int = when (packOf(evidence)) {
-        "QUIRK", "NO_LIST" -> com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
+        "QUIRK" -> com.baba.callvault.R.string.voip_mic_sharing_ignored_warning
         else -> com.baba.callvault.R.string.voip_mic_yielded_warning
     }
 
