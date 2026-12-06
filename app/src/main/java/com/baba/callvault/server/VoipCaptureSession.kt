@@ -782,7 +782,7 @@ internal class VoipCaptureSession(
      * ROMs, which do not answer these keys.
      */
     private fun vendorAudioLists(): String = runCatching {
-        val get = Class.forName("android.media.AudioSystem").getMethod("getParameters", String::class.java)
+        val get = A11yUidAccessReal.audioSystemClass().getMethod("getParameters", String::class.java)
         listOf("LiveAppList", "RemoteProtectList", "RemoteSubmixSupp", "APPShare").joinToString(" ") { key ->
             "$key=[${(get.invoke(null, key) as String?).orEmpty().take(VENDOR_LIST_MAX_CHARS)}]"
         }

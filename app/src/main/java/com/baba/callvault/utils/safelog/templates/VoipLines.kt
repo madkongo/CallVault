@@ -366,6 +366,11 @@ enum class VoipLines(override val text: String) : LogTemplate {
     RT_REFUSED_NOT_CONTEXT("the constructor crash is not a Context lookup on null"),
     RT_REFUSED_RUNTIME("the rebuild failed at run time, not for a missing field, method or class ({})"),
     RT_OWN_PLAYER("{}/{}"),
+    RT_A11Y_LIST("VoIP a11y {} ({}): before=[{}] wrote={} after=[{}] result={}"),
+    RT_A11Y_PATH("app-call mic path: {} ({})"),
+    RT_A11Y_CALLAPP("VoIP a11y call app capture {}: uid {} source {} silenced={}"),
+    RT_A11Y_NEAR("VoIP a11y near capture silenced={}"),
+    RT_A11Y_GUARD("VoIP a11y guard: {} (call app uid {})"),
     ;
     override val area get() = "VOIP"
 }
