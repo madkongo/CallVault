@@ -177,6 +177,26 @@ class WaitingPublisherTest {
     }
 
     @Test
+    fun `a 191-byte stub leaves no recording and writes the discard line with its size`() = runBlocking {
+        val stub = waiting("s.ogg", 191, finished = true)
+        val env = FakeEnv(listOf(stub), now = now)
+        val result = WaitingPublisher.run(env)
+        assertFalse(stub.exists())
+        assertTrue(env.published.isEmpty())
+        assertTrue(env.catalogued.isEmpty())
+        assertEquals(0, result.saved)
+        assertTrue(env.lines.toString(), env.lines.any { it.contains("holds no audio (191 bytes)") })
+    }
+
+    @Test
+    fun `a 256-byte waiting file is still published`() = runBlocking {
+        val f = waiting("t.ogg", 256, finished = true)
+        val env = FakeEnv(listOf(f), now = now)
+        assertEquals(1, WaitingPublisher.run(env).saved)
+        assertEquals(listOf("t.ogg"), env.published)
+    }
+
+    @Test
     fun `a recording with no note is never deleted`() = runBlocking {
         val f = waiting("n.ogg", 500, finished = false, ageMs = CutOffRescuePolicy.QUIET_MS, withNote = false)
         val env = FakeEnv(listOf(f), now = now)

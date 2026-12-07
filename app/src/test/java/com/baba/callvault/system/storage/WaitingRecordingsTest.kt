@@ -152,7 +152,7 @@ class WaitingRecordingsTest {
 
     @Test
     fun `publishing - a finished recording goes now, a cut-off one only once quiet with no call`() {
-        fun d(finished: Boolean, age: Long, call: Boolean, live: Boolean = false, size: Long = 10L, note: Boolean = true) =
+        fun d(finished: Boolean, age: Long, call: Boolean, live: Boolean = false, size: Long = 4_096L, note: Boolean = true) =
             WaitingPolicy.publishDecision(hasNote = note, sizeBytes = size, finished = finished, ageMs = age, callActive = call, live = live)
         assertEquals(WaitingPolicy.Publish.NOW, d(finished = true, age = 0L, call = true))
         assertEquals(WaitingPolicy.Publish.WAIT, d(finished = true, age = 0L, call = false, live = true))

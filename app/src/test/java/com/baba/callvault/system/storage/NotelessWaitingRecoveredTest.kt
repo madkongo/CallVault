@@ -76,16 +76,16 @@ class NotelessWaitingRecoveredTest {
     fun `T1 rows as a table`() {
         fun d(hasNote: Boolean, size: Long?, finished: Boolean = false, age: Long = quiet + 1, call: Boolean = false, live: Boolean = false, tmpNote: Boolean = false, staging: Boolean = false) =
             WaitingPolicy.publishDecision(hasNote, size, finished, age, call, live, tmpNote, staging)
-        assertEquals("1", WaitingPolicy.Publish.WAIT, d(true, 10, finished = true, live = true))
-        assertEquals("2", WaitingPolicy.Publish.WAIT, d(false, 10, age = 1))
-        assertEquals("2 call", WaitingPolicy.Publish.WAIT, d(false, 10, call = true))
+        assertEquals("1", WaitingPolicy.Publish.WAIT, d(true, 4_096, finished = true, live = true))
+        assertEquals("2", WaitingPolicy.Publish.WAIT, d(false, 4_096, age = 1))
+        assertEquals("2 call", WaitingPolicy.Publish.WAIT, d(false, 4_096, call = true))
         assertEquals("3", WaitingPolicy.Publish.DISCARD_EMPTY, d(true, 0))
-        assertEquals("4", WaitingPolicy.Publish.NOW, d(true, 10, finished = true))
-        assertEquals("5", WaitingPolicy.Publish.NOW, d(true, 10))
+        assertEquals("4", WaitingPolicy.Publish.NOW, d(true, 4_096, finished = true))
+        assertEquals("5", WaitingPolicy.Publish.NOW, d(true, 4_096))
         assertEquals("6", WaitingPolicy.Publish.DISCARD_EMPTY, d(false, 0))
-        assertEquals("7", WaitingPolicy.Publish.RECOVER_FROM_TMP, d(false, 10, tmpNote = true, staging = true))
-        assertEquals("8", WaitingPolicy.Publish.RECOVER_FROM_STAGING_NOTE, d(false, 10, staging = true))
-        assertEquals("9", WaitingPolicy.Publish.RECOVER_FROM_FILE, d(false, 10))
+        assertEquals("7", WaitingPolicy.Publish.RECOVER_FROM_TMP, d(false, 4_096, tmpNote = true, staging = true))
+        assertEquals("8", WaitingPolicy.Publish.RECOVER_FROM_STAGING_NOTE, d(false, 4_096, staging = true))
+        assertEquals("9", WaitingPolicy.Publish.RECOVER_FROM_FILE, d(false, 4_096))
         assertEquals("11", WaitingPolicy.Publish.WAIT, d(true, null, finished = true))
     }
 
