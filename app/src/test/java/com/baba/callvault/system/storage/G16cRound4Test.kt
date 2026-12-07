@@ -64,10 +64,13 @@ class G16cRound4Test {
         prefs.setRetentionDriveDays(0)
         DriveSweepHarness.files[call] = size
         runBlocking { RecordingCatalog.forgetUnconfirmedDriveSizesOnce(context) }
+        // Row 27: both folders' marks are read before a phone copy goes; these folders hold no sidecar (an empty, readable folder).
+        DurableKeep.ioFactory = { com.baba.callvault.data.userdata.FakeSidecarFolderIo() }
     }
 
     @After
     fun tearDown() {
+        DurableKeep.ioFactory = { com.baba.callvault.data.userdata.SafSidecarFolderIo(it) }
         DriveStillThere.statForTest = null
         RecordingCopyWorker.copierFactory = null
         prefs.setRetentionLocalDays(0)
