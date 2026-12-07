@@ -76,7 +76,7 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
             mutedSinceMs = nowMs
             spells++
             if (spells <= MAX_SPELL_LINES) {
-                lines += "VoIP mic muted by the call app at ${nowMs}ms" +
+                lines += "VoIP system mic mute turned on at ${nowMs}ms" +
                     if (mutedAtStart && spells == 1) " (already on at capture start: suspect, possibly stale)" else ""
             }
         } else if (!now && muted) {
@@ -109,7 +109,7 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     companion object {
         private val VERDICT_PREFIXES = listOf("VoIP stale mute", "VoIP mute began during the call", "VoIP near capture silenced at call start")
 
-        private val MUTED_AT = Regex("""VoIP mic muted by the call app at (\d+)ms""")
+        private val MUTED_AT = Regex("""VoIP system mic mute turned on at (\d+)ms""")
         private val UNMUTED_AT = Regex("""VoIP mic unmuted at (\d+)ms""")
 
         /**

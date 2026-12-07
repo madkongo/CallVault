@@ -36,6 +36,7 @@ internal object ThreadNames {
         "cv-call-count-read",
         "cv-call-episodes",
         "cv-call-hold-read",
+        "cv-callapp-device",
         "cv-callapp-live",
         "cv-cand-audio",
         "cv-cand-reflect",

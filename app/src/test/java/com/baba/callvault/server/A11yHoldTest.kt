@@ -8,6 +8,9 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -95,5 +98,64 @@ class A11yHoldTest {
         A11yHold.cleanStale(f, Marker(true), { false }, { now })
         assertTrue(f.writes.isEmpty())
         assertEquals("", A11yHold.takeStartupNote())
+    }
+
+    // ---- BabApps #523 (matrix 5.2 item 7): what the recorder's own uid may do, said once, off the start thread ----
+
+    @Test fun `the shell permissions are said once, after the path`() {
+        val h = A11yHold(Fake(mutableListOf(10320)), { now }, shellPermissions = { A11yPermissions(PermAnswer.GRANTED, PermAnswer.DENIED) })
+        h.begin()
+        val lines = h.diagnostics().lines()
+        val at = lines.indexOf("VoIP a11y shell permissions: capture-output=GRANTED concurrent-bypass=DENIED")
+        assertTrue(lines.toString(), at >= 0)
+        assertEquals(1, lines.count { it.startsWith("VoIP a11y shell permissions") })
+        assertTrue(lines.toString(), lines.indexOfFirst { it.startsWith("app-call mic path") } in 0 until at)
+    }
+
+    @Test fun `a permission read that fails says why, and a throwing probe does not stop the start`() {
+        val h = A11yHold(Fake(mutableListOf(10320)), { now }, shellPermissions = { A11yPermissions(PermAnswer.NO_METHOD, PermAnswer.NO_BINDER) })
+        h.begin()
+        assertTrue(h.diagnostics(), h.diagnostics().contains("capture-output=NO_METHOD concurrent-bypass=NO_BINDER"))
+        val t = A11yHold(Fake(mutableListOf(10320)), { now }, shellPermissions = { throw IllegalStateException("boom") })
+        t.begin()
+        assertTrue(t.diagnostics(), t.diagnostics().contains("capture-output=THREW concurrent-bypass=THREW"))
+        assertEquals(A11yWord.A11Y, t.path.path)
+    }
+
+    @Test fun `with no probe no permissions line is written`() {
+        val h = hold(Fake(mutableListOf(10320))); h.begin()
+        assertTrue(h.diagnostics(), !h.diagnostics().contains("shell permissions"))
+    }
+
+    @Test fun `a probe that blocks never delays begin() beyond its own wait, and the path is answered first`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val h = A11yHold(
+                Fake(mutableListOf(10320)), { now }, beginWaitMs = 2_000L,
+                post = { _, job -> pool.execute(job) },
+                shellPermissions = { entered.countDown(); release.await(); A11yPermissions(PermAnswer.GRANTED, PermAnswer.GRANTED) },
+            )
+            val t0 = System.nanoTime()
+            h.begin()
+            val tookMs = (System.nanoTime() - t0) / 1_000_000
+            assertTrue("the probe is running on the worker", entered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue("begin() returned while the probe still blocked (${tookMs}ms)", tookMs < 1_500)
+            assertEquals(A11yWord.A11Y, h.path.path)
+            assertTrue(!h.diagnostics().contains("shell permissions"))
+            release.countDown()
+            pool.shutdown(); assertTrue(pool.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(h.diagnostics().contains("shell permissions: capture-output=GRANTED"))
+        } finally { release.countDown(); pool.shutdownNow() }
+    }
+
+    @Test fun `over its own cap a diagnostic line is dropped once with one capped line, and the core lines keep their room`() {
+        val h = hold(Fake(mutableListOf(10320))); h.begin()
+        repeat(A11yHold.MAX_DIAG_LINES + 10) { h.recordDiag(SafeLine.of(VoipLines.RT_A11Y_NEAR, Arg.code(A11yWord.TRUE), Arg.ms(it.toLong()))) }
+        h.end()
+        val lines = h.diagnostics().lines()
+        assertEquals(1, lines.count { it == "VoIP a11y lines capped: CAP_DIAG" })
+        assertTrue(lines.toString(), lines.any { it.startsWith("VoIP a11y REMOVE") })
     }
 }

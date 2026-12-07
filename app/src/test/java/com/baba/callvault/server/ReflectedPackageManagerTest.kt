@@ -26,6 +26,7 @@ class ReflectedPackageManagerTest {
     class FakeLong {
         var lastFlags: Any? = null
         fun getPackagesForUid(uid: Int): Array<String> = arrayOf("p$uid")
+        fun checkUidPermission(permission: String, uid: Int): Int = if (permission == "granted.perm" && uid == 2000) 0 else -1
         fun resolveContentProvider(name: String, flags: Long, userId: Int): ProviderInfo? {
             lastFlags = flags
             return if (name == "auth") ProviderInfo().apply { packageName = "com.baba.callvault"; applicationInfo = android.content.pm.ApplicationInfo().apply { uid = 1_010_234; sourceDir = "/data/app/~~y==/com.baba.callvault-NEW==/base.apk" } } else null
@@ -53,6 +54,15 @@ class ReflectedPackageManagerTest {
         assertNull(r.providerOwner("other"))
         r.signerHashes("com.baba.callvault")
         assertEquals(0x08000000L, fake.lastFlags)
+    }
+
+    @Test fun `a uid permission is granted, denied, or fails with a named reason`() {
+        val r = ReflectedPackageManager(FakeLong())
+        assertEquals(PermAnswer.GRANTED, r.uidPermission("granted.perm", 2000))
+        assertEquals(PermAnswer.DENIED, r.uidPermission("other.perm", 2000))
+        assertEquals(PermAnswer.NO_METHOD, ReflectedPackageManager(FakeInt()).uidPermission("granted.perm", 2000))
+        class Throws { fun checkUidPermission(p: String, u: Int): Int = throw IllegalStateException("x") }
+        assertEquals(PermAnswer.THREW, ReflectedPackageManager(Throws()).uidPermission("granted.perm", 2000))
     }
 
     @Test fun `int-flag platform`() {

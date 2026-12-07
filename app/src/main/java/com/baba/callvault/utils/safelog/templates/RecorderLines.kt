@@ -21,7 +21,7 @@ enum class RecorderLines(override val text: String) : LogTemplate {
     RS_NC_RETAKE_FAILED("VoIP re-take: the fresh mic record failed to start ({}); keeping the current record, will try again"),
     RS_NC_AUDIT_FAILED("VoIP re-take: audit bookkeeping failed ({}); the swap itself went through"),
     RS_NC_QUIET_ENDED("VoIP near mic quiet after the call audio ended (mode left call mode at {}ms since capture start): no re-take"),
-    RS_NC_MUTED("VoIP mic muted by the call app at {}ms since capture start"),
+    RS_NC_MUTED("VoIP system mic mute turned on at {}ms since capture start"),
     RS_NC_UNMUTED("VoIP mic unmuted at {}ms since capture start (spell {}, {}ms muted so far, {} re-takes avoided)"),
     RS_NC_UNREADABLE("VoIP mic mute state unreadable; re-takes behave as before"),
     RS_NC_SKIPPED_LIVE("VoIP re-take skipped: another app is capturing (uid {}, audio source {}); the near side may be lost and is reported, the call app is never muted"),

@@ -202,9 +202,9 @@ internal class VoipCaptureSession(
 
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
     private val a11yWorker = A11yWorker()
-    private val guardKit = NearGuardKit(
-        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid()), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
-        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null },
+    private val guardKit: NearGuardKit = NearGuardKit(
+        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
+        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null }, { FlingerTracks.snapshot(it, { startedNanos }, guardKit.hold::recordDiag) }, { VoipCallCandidatesReads.callAppDevice(it, OtherCaptures.READ_CAP_MS) },
     )
 
     private val nearCapture = NearCapture(
@@ -292,7 +292,7 @@ internal class VoipCaptureSession(
         HostAudioRecord.start("VoIP far", far)
         HostAudioRecord.start("VoIP near", near)
         guardKit.near.soon(0)
-        a11yWorker.every(GUARD_POLL_MS) { guardKit.tickOnWorker((System.nanoTime() - startedNanos) / 1_000_000L) { nearSlot.current?.activeRecordingConfiguration?.isClientSilenced } }
+        a11yWorker.every(GUARD_POLL_MS) { guardKit.tickOnWorker((System.nanoTime() - startedNanos) / 1_000_000L, { VoipCaptureDiagnostics.routeOf(nearSlot.current) }) { nearSlot.current?.activeRecordingConfiguration?.isClientSilenced } }
         // #412 G7: one look, once per call, at whether Android already silenced the mic record it just handed us (an unread answer says nothing).
         if (runCatching { near.activeRecordingConfiguration?.isClientSilenced }.getOrNull() == true) {
             muteWatch.noteStaleVerdict(com.baba.callvault.utils.safelog.templates.VoipLines.RT_NEAR_SILENCED_AT_START.text)
@@ -845,7 +845,7 @@ internal class VoipCaptureSession(
 
     override fun stop() {
         if (!stopRequested.compareAndSet(false, true)) return
-        a11yWorker.shutdown() // first: no guard reading or act runs against records being released, and none writes give-up evidence for a call that is ending
+        val endLook = FlingerTracks.snapshot(A11yWord.CALL_END, { startedNanos }, guardKit.hold::recordDiag); a11yWorker.shutdown() // endLook: started while the tracks are live, on its own thread, NEVER joined (stop gains no latency); shutdown first: no guard reading or act runs against records being released, and none writes give-up evidence for a call that is ending
         runCatching { muxThread?.join(STOP_JOIN_MS) }
         val writerDone = muxThread?.isAlive != true
         // The feeders leave their read (bounded) before the records are released under them, so none of them is
@@ -862,7 +862,7 @@ internal class VoipCaptureSession(
         // going (bounded by EncoderPump); its finish line says UNFINALISED until it is done. Nothing here touches the encoder,
         // the muxer or the descriptor, so nothing is stopped or released under a live writer.
         if (!writerDone) reportFault("VoIP stop: the capture thread is still finishing the file after ${STOP_JOIN_MS}ms; it finishes on its own")
-        encoder = null; muxer = null
+        encoder = null; muxer = null; endLook?.closeOut({ startedNanos }, guardKit.hold::recordDiag) // never waited for: a look still reading says ONE TRACKS_LATE line
         guardKit.hold.end()
         AppLogger.i(TAG, "VoIP capture stopped: ${finishLine()}")
         CaptureAudit.assertNoneLive("after stopping VoIP capture")

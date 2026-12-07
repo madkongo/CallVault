@@ -76,7 +76,7 @@ class A11yHoldWorkerTest {
     @Test fun `soon keeps the earliest reading time under concurrent callers`() {
         val g = NearGuard(CallAppGuard(), { emptyList() }, { 1 }, { false }, object : NearGuard.Actions {
             override fun releaseNear() {}; override fun reassert() = true; override fun reopen() = true; override fun giveUp(uid: Int) {}
-        }, {})
+        }, log = {})
         val ts = (1..8).map { i -> Thread { g.soon(1_000L + i * 10) } }
         ts.forEach { it.start() }; ts.forEach { it.join() }
         assertTrue(g.due(1_000L + 10 + NearGuard.SOON_MS))

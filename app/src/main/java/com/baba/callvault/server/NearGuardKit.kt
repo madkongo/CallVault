@@ -31,9 +31,15 @@ internal class NearGuardKit(
     private val mayHold: () -> Boolean = { true },
     /** Whether our near capture exists: with none (suspended, released) there is nothing to give up or re-open. */
     private val hasNear: () -> Boolean = { true },
+    /** BabApps #523: one bounded look at AudioFlinger's tracks at a moment ([A11yWord.FIRST_MUTE]); must not block the worker. */
+    private val tracksSnapshot: (A11yWord) -> Unit = {},
+    /** BabApps #523: the call app's captures with their routed device, for one uid (bounded); only the guard asks. */
+    callAppDevice: (Int) -> List<VoipCallCandidates.RawCap>? = { null },
 ) : NearGuard.Actions {
+    override fun trackSnapshot(moment: A11yWord) = tracksSnapshot(moment)
+
     val guard = CallAppGuard()
-    val near = NearGuard(guard, readCaps, callUid, userMuted, this, hold::record)
+    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, callAppDevice = callAppDevice, log = hold::record)
     private val retakeWantedAtMs = AtomicLong(NO_REQUEST)
 
     init {
@@ -43,10 +49,10 @@ internal class NearGuardKit(
     }
 
     /** One guard reading, on the worker. The feeder is told (through the hold) that the guard is acting, so it neither re-takes nor reads the released record as a failure. */
-    fun tickOnWorker(nowMs: Long, nearSilenced: () -> Boolean?): Boolean {
+    fun tickOnWorker(nowMs: Long, nearRoute: () -> NearGuard.NearRoute? = { null }, nearSilenced: () -> Boolean?): Boolean {
         if (mayHold()) hold.periodicCheck() // the call being live drives it, guard evidence or not; it only posts to the list worker
         if (!mayHold() || !hasNear()) return false // suspended or ended: the capture is not ours to guard now, and a give-up here would end a call that resumes
-        return try { near.tick(nowMs, nearSilenced) } finally { hold.guardActing(false) }
+        return try { near.tick(nowMs, nearRoute, nearSilenced) } finally { hold.guardActing(false) }
     }
 
     /**

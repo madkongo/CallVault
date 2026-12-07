@@ -31,6 +31,22 @@ internal data class MicPath(val path: A11yWord, val reason: A11yWord) {
 }
 
 /**
+ * Whether the recorder's uid holds the two permissions that let a capture ride out Android's in-call silencing (BabApps #523, research note §1.3):
+ * `CAPTURE_AUDIO_OUTPUT` and `BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION`. a failed read says why (NO_BINDER, NO_METHOD, THREW), never DENIED.
+ */
+internal data class A11yPermissions(val captureOutput: PermAnswer, val concurrentBypass: PermAnswer) {
+    companion object {
+        val UNKNOWN = A11yPermissions(PermAnswer.THREW, PermAnswer.THREW)
+
+        /** Read through the platform's package manager binder; one read per call, never throws. */
+        fun read(uid: Int, reads: PackageReads = SystemPackageReads): A11yPermissions = A11yPermissions(
+            reads.uidPermission("android.permission.CAPTURE_AUDIO_OUTPUT", uid),
+            reads.uidPermission("android.permission.BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION", uid),
+        )
+    }
+}
+
+/**
  * One app call's hold on the accessibility-uid list: sets it before the captures open, answers the near re-take's "is it ON", re-asserts on evidence,
  * and takes ours off at the call's end. Every step leaves an always-on line (capped) that rides on the capture health to the app's log.
  * Calls come from the capture start, the near feeder, the worker and the app's request; the keeper holds the one lock.
@@ -45,6 +61,8 @@ internal class A11yHold(
     marker: A11yMarker = A11yMarker.NONE,
     /** The recorder's real uid (the daemon's `Process.myUid()`): the one the list entry is for. 0 is a root host, which does not use the list. */
     private val ownUid: Int = A11yUids.SHELL_UID,
+    /** BabApps #523: what the recorder's uid may do, said once at the start; null (the default) says nothing. */
+    private val shellPermissions: (() -> A11yPermissions)? = null,
 ) : A11yNear {
     private val lines = CopyOnWriteArrayList<String>()
     private val keeper = A11yUidKeeper(access, nowMs, ownUid, sink = ::record, marker = marker)
@@ -89,6 +107,29 @@ internal class A11yHold(
         val text = line.render()
         AppLogger.i(TAG, text)
         if (lines.size < MAX_LINES) lines += text
+        else if (coreCapSaid.compareAndSet(false, true)) capped(A11yWord.CAP_HOLD)
+    }
+
+    private val diagLines = CopyOnWriteArrayList<String>()
+    private val coreCapSaid = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val diagCapSaid = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * The BabApps #523 lines (route, other captures, permissions, track snapshots) have their own buffer, so they can never use the slots the hold's and the
+     * guard's end-of-call evidence needs. Over [MAX_DIAG_LINES] a line is dropped and ONE "capped" line says so.
+     */
+    fun recordDiag(line: SafeLine) {
+        val text = line.render()
+        AppLogger.i(TAG, text)
+        if (diagLines.size < MAX_DIAG_LINES) diagLines += text
+        else if (diagCapSaid.compareAndSet(false, true)) capped(A11yWord.CAP_DIAG)
+    }
+
+    /** One line that says a cap was reached ([word] names which); it has its own slots after the cap, so the marker itself is never dropped. */
+    fun capped(word: A11yWord) {
+        val text = SafeLine.of(V.RT_A11Y_CAPPED, Arg.code(word)).render()
+        AppLogger.i(TAG, text)
+        diagLines += text
     }
 
     /**
@@ -110,6 +151,11 @@ internal class A11yHold(
             val outcome = guarded(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertList(A11yWord.SET, A11yWord.CALL_START, retry = false) }
             synchronized(this) { beginAnswered = true; path = MicPath.of(outcome); record(path.line()) }
             done.countDown()
+            // After the answer the start waits for: a slow package manager delays only this worker, never the capture start (BabApps #523).
+            shellPermissions?.let { probe ->
+                val p = runCatching(probe).getOrDefault(A11yPermissions.UNKNOWN)
+                recordDiag(SafeLine.of(V.RT_A11Y_PERMS, Arg.code(p.captureOutput), Arg.code(p.concurrentBypass)))
+            }
         })
         val inTime = runCatching { done.await(beginWaitMs, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrDefault(false)
         if (!inTime) synchronized(this) {
@@ -297,11 +343,14 @@ internal class A11yHold(
     }
 
     /** The lines this call wrote, for the capture health; "" when the list was never touched. */
-    fun diagnostics(): String = lines.joinToString("\n")
+    fun diagnostics(): String = (lines + diagLines).joinToString("\n")
 
     companion object {
         private const val TAG = "CV:A11yHold"
         private const val MAX_LINES = 60
+
+        /** Own cap of the #523 lines (apart from [MAX_LINES]); the capped markers come on top of it. */
+        const val MAX_DIAG_LINES = 40
         const val BEGIN_WAIT_MS = 1_500L
         const val SETTLE_GAP_MS = 300L
         const val SETTLE_MAX_MS = 2_000L
