@@ -38,8 +38,9 @@ class WaitingNoAudioStubTest {
     }
 
     @Test
-    fun `a noteless stub is discarded too and a noteless 256-byte file is recovered`() {
-        assertEquals(WaitingPolicy.Publish.DISCARD_EMPTY, d(191L, hasNote = false))
+    fun `a noteless file keeps the old rule, only an empty one is discarded, a small one is recovered`() {
+        assertEquals(WaitingPolicy.Publish.DISCARD_EMPTY, d(0L, hasNote = false))
+        assertEquals(WaitingPolicy.Publish.RECOVER_FROM_FILE, d(191L, hasNote = false))
         assertEquals(WaitingPolicy.Publish.RECOVER_FROM_FILE, d(256L, hasNote = false))
     }
 }

@@ -610,6 +610,7 @@ internal object KnownLogKeys {
         "text",
         "thirdParty",
         "thread",
+        "thread_died",
         "ticks",
         "timeout",
         "title",

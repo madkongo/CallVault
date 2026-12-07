@@ -2055,7 +2055,7 @@ object VoipRecordingCoordinator {
         CutOffRescueWorker.schedule(context)
     }
 
-    private fun appCallEvidence(
+    internal fun appCallEvidence(
         context: Context, levels: CaptureLevels?, health: String?, wallMs: Long, neverConnected: Boolean, micRead: EndMicRead, endedAtElapsed: Long,
         finish: FinishState,
     ): AppCallEvidence {

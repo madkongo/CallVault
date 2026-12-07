@@ -134,7 +134,7 @@ class OneVerdictGuardTest {
     @Test
     fun `an app call's file is published before Microphone access is read, never after waiting on the shell`() {
         val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
-        val evidence = voip.substringAfter("private fun appCallEvidence(").substringBefore("private fun appCallOutcome(")
+        val evidence = voip.substringAfter("internal fun appCallEvidence(").substringBefore("private fun appCallOutcome(")
         assertFalse("appCallEvidence runs before the file is published", evidence.contains("readNow") || evidence.contains("refresh"))
         assertTrue("the read starts at the stop and the verdict joins it", voip.contains("MicPrivacy.readNow(") && voip.substringAfter("private fun appCallOutcome(").contains(".await("))
     }

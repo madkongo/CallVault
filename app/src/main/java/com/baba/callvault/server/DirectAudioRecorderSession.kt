@@ -231,7 +231,8 @@ internal class DirectAudioRecorderSession(
         readThread = Thread { runCatching { readLoop(record, queue, captureChannels) }
             .onFailure {
                 AppLogger.w(TAG, "Direct capture loop ended: ${it.message}")
-                if (threadFailureLine.isEmpty()) {
+                // After stop was asked the call was already captured whole: a read that throws then (a wedged HAL read let go by stop) is not a fault of the call (review i7-b1 L5).
+                if (threadFailureLine.isEmpty() && !stopRequested.get()) {
                     threadFailureLine = CaptureFaultLines.threadFailed("direct capture read", it.message)
                     reportFault(threadFailureLine)
                 }

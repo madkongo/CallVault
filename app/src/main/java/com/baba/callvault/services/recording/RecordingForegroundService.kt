@@ -1802,7 +1802,7 @@ class RecordingForegroundService : Service() {
                 // the ones taken at release were absent or not final (BabApps #432, #388 hole 3).
                 // Also the scrcpy file's post-call decode (§2e), which runs with no late finish (lateOutcome NONE).
                 levels = activeSession.lateLevels,
-                droppedTailMs = activeSession.droppedTailMs,
+                droppedTailMs = activeSession.droppedTailMs, captureThreadDied = activeSession.lastCaptureThreadDied,
                 connection = if (connectionNeedsCallLog) {
                     runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
                         .onFailure { CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CALL_LOG_LOOKUP_FAILED, Arg.failure(it))) }
@@ -2875,9 +2875,9 @@ internal data class MixResult(
     }
 
     /** The same call with what could only be known after release: the finished file's state, and the connection from the call log. */
-    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null, droppedTailMs: Long = this.droppedTailMs): MixResult =
+    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null, droppedTailMs: Long = this.droppedTailMs, captureThreadDied: Boolean = this.captureThreadDied): MixResult =
         copy(
-            droppedTailMs = droppedTailMs,
+            droppedTailMs = droppedTailMs, captureThreadDied = captureThreadDied,
             finish = finish, connection = connection ?: this.connection, callConnected = (connection ?: this.connection) is Connection.Yes,
             levels = levels ?: this.levels,
             offsetSource = if (connection != null) "call-log" else offsetSource,

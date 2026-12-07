@@ -171,7 +171,7 @@ class WaitingRecordingsTest {
         val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!
         result.descriptor.close()
         val file = result.stagingFile!!
-        file.writeBytes(ByteArray(100))
+        file.writeBytes(ByteArray(1_000))
         assertTrue(WaitingRecordings.end(context, file, "start.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertTrue("still owned: the publisher must not take it before its final name", LiveStagingFiles.isLive(file))
         assertNull(WaitingNote.read(file)!!.finishedAt)
@@ -221,10 +221,19 @@ class WaitingRecordingsTest {
     }
 
     @Test
+    fun `the end of a call that holds only a header is removed, as the publisher would (BabApps #334)`() {
+        val file = WaitingRecordings.create(context, null, "stub.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
+        file.writeBytes(ByteArray(191))
+        assertFalse(WaitingRecordings.end(context, file, "stub.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
+        assertFalse(file.exists())
+        assertFalse(LiveStagingFiles.isLive(file))
+    }
+
+    @Test
     fun `two waiting calls never share a name, so neither can be taken for the other when saved`() {
         val a = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
         val b = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
-        a.writeBytes(ByteArray(10)); b.writeBytes(ByteArray(10))
+        a.writeBytes(ByteArray(1_000)); b.writeBytes(ByteArray(1_000))
         assertTrue(WaitingRecordings.end(context, a, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertTrue(WaitingRecordings.end(context, b, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         val names = setOf(WaitingNote.read(a)!!.note.fileName, WaitingNote.read(b)!!.note.fileName)

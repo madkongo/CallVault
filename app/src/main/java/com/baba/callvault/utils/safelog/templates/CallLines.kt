@@ -23,7 +23,7 @@ enum class CallLines(override val text: String) : LogTemplate {
     OTHER_REC_EMPTY("not read: the recorder returned nothing"),
     OTHER_REC_FAILED("not read: the read failed ({})"),
     FGS_REFUSED("service start refused for {}: {} batteryExempt={}"),
-    VERDICT_EVIDENCE("verdict={} path={} finish={} connected={} offset_source={} near_ch={} near_src={} measured_ms={}{} sides={} dead_ch={} zero_from_first_window={} tail_ms={} tail_covered_ms={} mute_spans={} hold_spans={} hold_unreadable_spans={} mic_access={} mic_reads={} read_fault_ms={} dropped_tail_ms={}{}"),
+    VERDICT_EVIDENCE("verdict={} path={} finish={} connected={} offset_source={} near_ch={} near_src={} measured_ms={}{} sides={} dead_ch={} zero_from_first_window={} tail_ms={} tail_covered_ms={} mute_spans={} hold_spans={} hold_unreadable_spans={} mic_access={} mic_reads={} read_fault_ms={} dropped_tail_ms={} thread_died={}{}"),
     VERDICT_VERIFIED("VERIFIED"),
     VERDICT_FAILED("FAILED {}"),
     VERDICT_FAILED_DETAIL("FAILED {} ({})"),

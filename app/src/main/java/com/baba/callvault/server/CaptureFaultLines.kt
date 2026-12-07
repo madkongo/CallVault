@@ -108,14 +108,16 @@ internal object CaptureFaultLines {
         "$what$THREAD_FAILED_MARK ${reason?.takeIf { it.isNotBlank() } ?: "no message"}"
 
     /** The words [threadFailed] puts after what failed; the one place the call end looks for them ([threadDiedIn]). */
-    private const val THREAD_FAILED_MARK = " failed and the capture ended there:"
+    internal const val THREAD_FAILED_MARK = " failed and the capture ended there:"
 
     /**
      * Whether the recorder's capture health says a read or encode thread died (BabApps #185, C38). No text (an older recorder, no
      * answer) is not a died thread: the call is then judged as before. Counted read faults and a side that stopped reading are
-     * other lines and do not match.
+     * other lines and do not match. Only the session's own health part is read: the recovery summary after
+     * [CaptureRecoveryLog.MARKER] is process-global and may hold an earlier call's fault line (review i7-b1 M1). The wording is pinned
+     * in [THREAD_FAILED_MARK], used by the writer ([threadFailed]) and by this matcher, and by a test that fails if either drifts.
      */
-    fun threadDiedIn(text: String?): Boolean = text != null && text.contains(THREAD_FAILED_MARK)
+    fun threadDiedIn(text: String?): Boolean = CaptureRecoveryLog.split(text).first?.contains(THREAD_FAILED_MARK) == true
 
     /** The encoder never produced its end-of-stream; the file was finalised without its tail. */
     fun eosTimedOut(budgetMillis: Long, eosQueued: Boolean): String =

@@ -528,6 +528,7 @@ class AudioRecordingEngine {
         if (confirmed) {
             // The levels the recorder measured, re-read with the finished line: the release's read may have come before them.
             lateLevels = CaptureLevels.parse(last)
+            lastCaptureThreadDied = lastCaptureThreadDied || com.baba.callvault.server.CaptureFaultLines.threadDiedIn(last) // a thread that died while the tail drained (M2)
             AppLogger.i(TAG, "The recorder finished the file after the call ended; publishing it now")
         } else {
             AppLogger.e(TAG, "The recorder did not confirm its file finished (lost=$lost); checking whether it opens")
@@ -1614,6 +1615,7 @@ class AudioRecordingEngine {
     fun release(discard: Boolean = false): Boolean {
         if (released) return true
         released = true
+        lastReadFaultMs = 0L; lastCaptureThreadDied = false // this call's own, never a left-over (review i7-b1 HIGH)
         AppLogger.i(TAG, "Releasing session resources and recording pipeline...")
         livenessHandler.removeCallbacks(livenessWatch)
         livenessHandler.removeCallbacks(captureStartWatch)

@@ -126,7 +126,8 @@ object WaitingPolicy {
         live -> Publish.WAIT
         !finished && (callActive || ageMs < CutOffRescuePolicy.QUIET_MS) -> Publish.WAIT
         sizeBytes == null -> Publish.WAIT
-        sizeBytes < NO_AUDIO_BELOW_BYTES -> Publish.DISCARD_EMPTY
+        // A file with a note is judged by the shared bound; one without keeps the old rule (empty only), as the rescue path never deletes a noteless file.
+        sizeBytes <= 0L || (hasNote && sizeBytes < NO_AUDIO_BELOW_BYTES) -> Publish.DISCARD_EMPTY
         hasNote -> Publish.NOW
         tmpNote -> Publish.RECOVER_FROM_TMP
         stagingNote -> Publish.RECOVER_FROM_STAGING_NOTE

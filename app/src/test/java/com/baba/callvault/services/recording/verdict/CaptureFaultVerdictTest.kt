@@ -75,4 +75,41 @@ class CaptureFaultVerdictTest {
         assertFalse(CaptureFaultLines.threadDiedIn(""))
         assertFalse(CaptureFaultLines.threadDiedIn(null))
     }
+
+    @Test
+    fun `a fault line only in the process-global recovery summary is not this call's fault`() {
+        val line = CaptureFaultLines.threadFailed("direct encode", "boom")
+        val own = "a=1\n$line"
+        val others = "a=1" + com.baba.callvault.server.CaptureRecoveryLog.MARKER + line
+        assertTrue(CaptureFaultLines.threadDiedIn(own))
+        assertFalse(CaptureFaultLines.threadDiedIn(others))
+    }
+
+    @Test
+    fun `the wording is pinned, the writer and the VoIP parser agree with the matcher`() {
+        assertEquals("direct encode failed and the capture ended there: boom", CaptureFaultLines.threadFailed("direct encode", "boom"))
+        assertEquals(" failed and the capture ended there:", CaptureFaultLines.THREAD_FAILED_MARK)
+        val voip = CaptureFaultLines.threadFailed("VoIP capture loop", "boom")
+        assertTrue(com.baba.callvault.services.recording.RecorderHealthText.fault(voip) != null)
+    }
+
+    @Test
+    fun `the evidence line carries the flag even when another rule wins`() {
+        val f = facts(threadDied = true).copy(daemonLost = true)
+        val text = CallVerdict.evidence(f, CallVerdict.judge(f)).render()
+        assertTrue(text, text.contains("thread_died=true"))
+        val clean = facts()
+        assertTrue(CallVerdict.evidence(clean, CallVerdict.judge(clean)).render().contains("thread_died=false"))
+    }
+
+    @Test
+    fun `the app-call evidence builder reads the fault from the capture health`() {
+        val line = CaptureFaultLines.threadFailed("VoIP capture loop", "boom")
+        fun ev(health: String?) = com.baba.callvault.services.recording.VoipRecordingCoordinator.appCallEvidence(
+            io.mockk.mockk(relaxed = true), null, health, 1_000L, false, io.mockk.mockk(relaxed = true), 0L, FinishState.FINALISED,
+        )
+        assertTrue(ev("x=1\n$line").captureThreadDied)
+        assertFalse(ev("x=1").captureThreadDied)
+        assertFalse(ev(null).captureThreadDied)
+    }
 }
