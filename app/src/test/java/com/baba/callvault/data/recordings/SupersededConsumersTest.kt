@@ -33,7 +33,6 @@ class SupersededConsumersTest {
         "transcription/TranscriptionRunner.kt" to "URI lookup for a name the queue already chose",
         "transcription/TranscriptionWorker.kt" to "URI lookup for a name the queue already chose",
         "system/storage/repair/ReferenceConfig.kt" to "candidates need a known length; a cut-off original has none",
-        "summary/SummaryRunner.kt" to "reads listRecordings, which applies the predicate (visibleRows)",
         "ui/viewmodels/HomeViewModel.kt" to "reads listRecordings, which applies the predicate (visibleRows)",
     )
 

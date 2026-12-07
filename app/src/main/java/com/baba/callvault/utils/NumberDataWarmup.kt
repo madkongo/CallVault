@@ -183,8 +183,23 @@ object NumberDataWarmup {
     fun request(context: Context) {
         val app = context.applicationContext
         if (!needsWork(once.isDone, NumberDataGuard.hasCold(), country.isStale(SystemClock.elapsedRealtime()))) return
-        executor().execute { runOnIo(app) }
+        // Row 39 (#528): one refresh waits in the queue at a time. It clears the flag as it starts, so a request that arrives while it
+        // runs (a region found cold meanwhile) queues the next one.
+        if (!refreshQueued.compareAndSet(false, true)) return
+        try {
+            executor().execute {
+                refreshQueued.set(false)
+                runOnIo(app)
+            }
+        } catch (t: Throwable) {
+            refreshQueued.set(false)
+            throw t
+        }
     }
+
+    private val refreshQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @androidx.annotation.VisibleForTesting internal fun resetQueuedForTest() = refreshQueued.set(false)
 
     /** Runs [recheck] on IO once the warm-up has finished (at once if it has); dropped if the warm-up gave up. */
     fun afterWarm(context: Context, recheck: () -> Unit) {

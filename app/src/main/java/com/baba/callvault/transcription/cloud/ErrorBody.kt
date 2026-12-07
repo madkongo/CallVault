@@ -16,7 +16,7 @@ import java.io.InputStream
  * refusal (G10 §5.2).
  *
  * Bounded twice: at most [MAX_BYTES] (the rest is left unread) and [READ_TIMEOUT_MS] IN TOTAL: set as the read timeout
- * before the stream is opened, and checked as a deadline between reads, so a body that drips a byte at a time still ends. A timeout or any IOException gives an empty body, which reads as "no token" (NONE): an unread body never
+ * before the stream is opened, then lowered before each read to the time left, and checked as a deadline between reads, so a body that drips a byte at a time still ends. A timeout or any IOException gives an empty body, which reads as "no token" (NONE): an unread body never
  * becomes a verdict. The text stays in memory for the classifier only; it is never logged, stored or shown.
  */
 internal object ErrorBody {
@@ -31,7 +31,7 @@ internal object ErrorBody {
     fun read(setReadTimeout: (Int) -> Unit, nowMs: () -> Long = ::monotonicMs, open: () -> InputStream?): String = try {
         setReadTimeout(READ_TIMEOUT_MS)
         val deadline = nowMs() + READ_TIMEOUT_MS
-        open()?.use { readUpTo(it, nowMs, deadline) }?.toString(Charsets.UTF_8).orEmpty()
+        open()?.use { readUpTo(it, setReadTimeout, nowMs, deadline) }?.toString(Charsets.UTF_8).orEmpty()
     } catch (e: IOException) {
         // SocketTimeoutException included. Never the message: the body is unread, and that is all we need to know.
         ""
@@ -42,12 +42,15 @@ internal object ErrorBody {
     private const val NANOS_PER_MS = 1_000_000L
 
     /** The first [MAX_BYTES] bytes; a longer body is cut, never an error. */
-    private fun readUpTo(input: InputStream, nowMs: () -> Long, deadline: Long): ByteArray {
+    private fun readUpTo(input: InputStream, setReadTimeout: (Int) -> Unit, nowMs: () -> Long, deadline: Long): ByteArray {
         val out = ByteArray(MAX_BYTES)
         var filled = 0
         while (filled < MAX_BYTES) {
             // Past the total deadline the body is unread (UNKNOWN), never a part of it: a cut body could drop a token.
-            if (nowMs() > deadline) throw java.net.SocketTimeoutException("error body deadline")
+            val left = deadline - nowMs()
+            if (left < 0) throw java.net.SocketTimeoutException("error body deadline")
+            // Row 104 (#528): this read may block only for the time that is left, never a fresh 5 s past the deadline.
+            setReadTimeout(left.coerceIn(1L, READ_TIMEOUT_MS.toLong()).toInt())
             val read = input.read(out, filled, MAX_BYTES - filled)
             if (read < 0) break
             filled += read
