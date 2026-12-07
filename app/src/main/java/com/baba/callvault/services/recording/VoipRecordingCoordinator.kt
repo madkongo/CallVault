@@ -2071,7 +2071,7 @@ object VoipRecordingCoordinator {
             endedAtElapsedMs = endedAtElapsed,
             micRead = micRead,
             // Each side's failed-read stretch (§2d); rule 8 judges the longer one.
-            readFaultMs = com.baba.callvault.server.VoipReadFaults.longestMsIn(health),
+            readFaultMs = com.baba.callvault.server.VoipReadFaults.longestMsIn(health), captureThreadDied = com.baba.callvault.server.CaptureFaultLines.threadDiedIn(health),
         )
     }
 

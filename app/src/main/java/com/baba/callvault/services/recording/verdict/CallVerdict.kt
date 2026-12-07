@@ -77,6 +77,8 @@ object CallVerdict {
 
         // 11: nothing failed, but is there proof it worked?
         return when {
+            // A capture thread that died ended the capture early (BabApps #185, C38): the record covers only what was captured, never "Verified".
+            f.captureThreadDied -> CallOutcome.Unverified(UnverifiedReason.CAPTURE_FAULT)
             // A dropped end of the call (> 0), or one that could not be known (< 0): never Verified (round 3, N2).
             f.droppedTailMs != 0L -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNFINALISED -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)

@@ -54,6 +54,9 @@ enum class UnverifiedReason {
 
     /** The level record was cut at its size cap, so the cut part was not measured (never read as silence or as sound). */
     TRUNCATED,
+
+    /** The capture's read or encode thread died with an exception (BabApps #185, C38): the file holds only what came before, so it is never verified. */
+    CAPTURE_FAULT,
 }
 
 /**

@@ -662,9 +662,9 @@ class AudioRecordingEngine {
     @Volatile var finishState: FinishState = FinishState.UNKNOWN
         private set
 
-    /** The longest run of failed capture reads the recorder reported at release, in ms (BabApps #185); 0 when none or not reported. */
-    @Volatile var lastReadFaultMs: Long = 0L
-        private set
+    /** The longest run of failed capture reads the recorder reported at release, in ms (BabApps #185); 0 when none or not reported. And whether its health said a capture thread died (C38). */
+    @Volatile var lastReadFaultMs: Long = 0L; private set
+    @Volatile var lastCaptureThreadDied: Boolean = false; private set
 
     /** The recorder at release is not the one the call started on (BabApps #210). */
     @Volatile var recorderLostAtRelease: Boolean = false
@@ -1757,10 +1757,8 @@ class AudioRecordingEngine {
                     ?.let { CaptureLevels.strip(it) }
                     ?.takeIf { it.isNotBlank() }
                     ?.let { AppLogger.w(TAG, "Capture health for the recording just ended: $it") }
-                lastReadFaultMs = maxOf(
-                    com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics),
-                    com.baba.callvault.server.VoipReadFaults.longestMsIn(diagnostics), // an app-call mix reports each side (§2d)
-                )
+                lastReadFaultMs = maxOf(com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics), com.baba.callvault.server.VoipReadFaults.longestMsIn(diagnostics)) // an app-call mix reports each side (§2d)
+                lastCaptureThreadDied = com.baba.callvault.server.CaptureFaultLines.threadDiedIn(diagnostics)
                 // Asked after stopRecording, as the app-call path does: the session measured it.
                 if (isAppCallMix) {
                     farPartyHeard = runCatching { daemon.voipFarPartyHeard() }.getOrNull()

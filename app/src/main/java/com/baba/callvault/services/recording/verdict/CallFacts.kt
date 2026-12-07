@@ -100,6 +100,8 @@ data class CallFacts(
      * "heard" or "no sound" only, never the exact-zero rules (brief correction 6).
      */
     val trackLossy: Boolean = false,
+    /** The capture's read or encode thread died (BabApps #185, C38): the call is never Verified. Not the counted read faults of [readFaultMs]. */
+    val captureThreadDied: Boolean = false,
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     companion object {

@@ -1774,7 +1774,7 @@ class RecordingForegroundService : Service() {
             capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
-            readFaultMs = activeSession.lastReadFaultMs,
+            readFaultMs = activeSession.lastReadFaultMs, captureThreadDied = activeSession.lastCaptureThreadDied,
             nearChannel = if (appCallMix) 0 else evidence.nearChannel,
             nearSource = if (appCallMix) com.baba.callvault.services.recording.verdict.CallFacts.NEAR_CERTAIN else evidence.nearSource,
             droppedTailMs = activeSession.droppedTailMs,
@@ -2756,7 +2756,7 @@ internal data class MixResult(
     /** Whether the call connected, from the call itself. */
     val connection: com.baba.callvault.services.recording.verdict.Connection = com.baba.callvault.services.recording.verdict.Connection.Unknown,
     /** The longest run of failed capture reads, in ms. */
-    val readFaultMs: Long = 0L,
+    val readFaultMs: Long = 0L, val captureThreadDied: Boolean = false, // the second: a capture thread died (BabApps #185, C38)
     /** Audio the handoff drain dropped at the end of the call (BabApps #432 round 2, B1-3), in ms. */
     val droppedTailMs: Long = 0L,
     /** Where the connection came from: start, answer-wait, call-log or none (for the verdict line). */
@@ -2809,7 +2809,7 @@ internal data class MixResult(
             zeroRunSupported = startKnown && !guard.zeroRunUnsupported,
             micBlockedAtMs = guard.micBlockedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
             micAllowedAtMs = guard.micAllowedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
-            readFaultMs = readFaultMs,
+            readFaultMs = readFaultMs, captureThreadDied = captureThreadDied,
             droppedTailMs = droppedTailMs,
             voip = if (appCallMix) com.baba.callvault.services.recording.verdict.VoipFacts(farHeard ?: false) else null,
             noSoundReason = noSoundCause.reason,

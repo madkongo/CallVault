@@ -105,7 +105,17 @@ internal object CaptureFaultLines {
 
     /** The encode or capture thread died with an exception; whatever was written before it is all the file has. */
     fun threadFailed(what: String, reason: String?): String =
-        "$what failed and the capture ended there: ${reason?.takeIf { it.isNotBlank() } ?: "no message"}"
+        "$what$THREAD_FAILED_MARK ${reason?.takeIf { it.isNotBlank() } ?: "no message"}"
+
+    /** The words [threadFailed] puts after what failed; the one place the call end looks for them ([threadDiedIn]). */
+    private const val THREAD_FAILED_MARK = " failed and the capture ended there:"
+
+    /**
+     * Whether the recorder's capture health says a read or encode thread died (BabApps #185, C38). No text (an older recorder, no
+     * answer) is not a died thread: the call is then judged as before. Counted read faults and a side that stopped reading are
+     * other lines and do not match.
+     */
+    fun threadDiedIn(text: String?): Boolean = text != null && text.contains(THREAD_FAILED_MARK)
 
     /** The encoder never produced its end-of-stream; the file was finalised without its tail. */
     fun eosTimedOut(budgetMillis: Long, eosQueued: Boolean): String =
