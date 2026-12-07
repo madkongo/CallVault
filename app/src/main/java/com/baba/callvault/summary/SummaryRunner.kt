@@ -11,7 +11,6 @@ package com.baba.callvault.summary
 import android.content.Context
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.SpeakerNames
-import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.db.CallSummaryEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -26,7 +25,12 @@ import com.baba.callvault.utils.AppLogger
 import androidx.room.withTransaction
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
+import com.baba.callvault.transcription.ContactNameResolver
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.templates.UiLines
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** A loaded model, for the length of one run. Substituted in tests. */
 fun interface SummarySession {
@@ -403,12 +407,14 @@ class SummaryRunner(
      * saved, the model is told "the other person" — which is true, and better than quoting a phone
      * number back as though it were a fact worth keeping.
      */
-    private suspend fun contactNameFor(displayName: String): String =
-        com.baba.callvault.utils.runCatchingSuspend {
-            RecordingsRepository.listRecordings(context)
-                .firstOrNull { it.displayName == displayName }
-                ?.contactName
-        }.getOrNull().orEmpty().ifBlank { "the other person" }
+    internal suspend fun contactNameFor(displayName: String): String {
+        val resolved = withContext(Dispatchers.IO) {
+            com.baba.callvault.utils.runCatchingSuspend { contactNameLookup(context, displayName) }
+                .onFailure { AppLogger.w(TAG, SafeLine.of(UiLines.SUMMARY_NAME_RESOLVE_FAILED, Arg.cls(it)).render()) }
+                .getOrNull()
+        }
+        return resolved.orEmpty().ifBlank { "the other person" }
+    }
 
     /** The transcript row with its words in order, or null when there is no transcript. */
     private suspend fun transcriptFor(displayName: String): TranscriptWithSegments? {
@@ -423,8 +429,15 @@ class SummaryRunner(
         @androidx.annotation.VisibleForTesting
         internal var beforeStore: suspend () -> Unit = {}
 
+        /** R45 (#382): the one resolver the transcription path uses, so the summary never lists the library for a name. */
         @androidx.annotation.VisibleForTesting
-        internal fun resetForTest() { beforeStore = {} }
+        internal var contactNameLookup: (Context, String) -> String? = { c, n -> ContactNameResolver.nameFor(c, n) }
+
+        @androidx.annotation.VisibleForTesting
+        internal fun resetForTest() {
+            beforeStore = {}
+            contactNameLookup = { c, n -> ContactNameResolver.nameFor(c, n) }
+        }
 
         /**
          * Tokens allowed for one chunk's JSON.

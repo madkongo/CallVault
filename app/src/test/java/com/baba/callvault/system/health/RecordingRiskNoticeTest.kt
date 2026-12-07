@@ -301,4 +301,13 @@ class RecordingRiskNoticeTest {
         assertTrue(tickAt(1, phoneOff(null)).startsWith("not due"))
         assertTrue(!tickAt(2, null).startsWith("not due"))
     }
+
+    @Test
+    fun `Home drops a reason the card dropped from the notice at once`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, holding(RiskReason.BATTERY_LIMITS, RiskReason.BACKGROUND_RESTRICTED))
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.HOME, 10 * day + 60_000, holding(RiskReason.BACKGROUND_RESTRICTED))
+
+        assertTrue(outcome, outcome.startsWith("updated"))
+        assertEquals("Android set CallVault to \"Restricted\"", shown().single().extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
 }

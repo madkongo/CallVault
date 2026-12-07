@@ -48,6 +48,7 @@ internal object ThreadNames {
         "cv-dump-reader",
         "cv-early-adbd-check",
         "cv-end",
+        "cv-errorbody-watchdog",
         "cv-folder-check",
         "cv-folder-probe",
         "cv-folder-protection",

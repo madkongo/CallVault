@@ -150,6 +150,16 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
 
 ### Fixed
 
+- **Small notice, wording and background fixes (item-7 batch B3).** The "Calls may not be recorded" notice drops a reason the Home card
+  has already dropped, at once, instead of keeping it up to a day (row 158). The "Unstar this recording?" dialog says "today" or
+  "tomorrow" correctly after midnight while it is open (row 54). The model row's "Waiting for Wi-Fi" note follows a Wi-Fi drop while
+  the screen is shown (row 125). Empty answers from Android within a minute of each other no longer wipe the remembered app language (row 55). A summary finds
+  the caller's name from that one recording, not by listing the whole library (BabApps #382, R45). A Summarise tap skipped because an
+  older name is still waiting no longer resets the failure count (row 118). A cloud error reply that stalls is cut off at its 5 s limit by closing the connection
+  (row 104). Repeated phone-number data refreshes queue once (row 39). The unused `WirelessDebuggingPolicy.mayRelease` is gone
+  (C181, BabApps #328).
+  <!-- 🧪 VERIFYING (158, 54, 125, 55, R45/#382, 118, 104, 39, C181/#328): unit tests only; no phone or emulator run. Needs a look at the
+  unstar dialog across midnight and the model screen's Wi-Fi note on a phone. -->
 - **When the phone closes CallVault, it now comes back by itself and tells you.** Honor's power manager (SmartClean, PowerGenie), the
   cleaners on Xiaomi and vivo, and some memory kills close CallVault's app while its service runs. On Honor the phone also leaves the app
   "stopped", which CallVault used to read as your own Force stop: it stayed down for hours (6 h and 16 h seen), calls were missed, and

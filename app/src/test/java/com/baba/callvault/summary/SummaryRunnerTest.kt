@@ -301,6 +301,43 @@ class SummaryRunnerTest {
 
     // ---- helpers ----
 
+    // R45 (BabApps #382): the name comes from the same resolver as the transcription path, never from listing the whole library.
+    @Test
+    fun `the contact name is resolved for the one recording and the library is not listed`() = runBlocking {
+        val asked = mutableListOf<String>()
+        SummaryRunner.contactNameLookup = { _, displayName -> asked += displayName; "Dana Levi" }
+        try {
+            assertEquals("Dana Levi", runner(FakeModel(json("x"))).contactNameFor(CALL))
+            assertEquals(listOf(CALL), asked)
+            val source = java.io.File("src/main/java/com/baba/callvault/summary/SummaryRunner.kt").readText()
+            assertFalse("the summary must not list the library for a name", source.contains("listRecordings"))
+        } finally {
+            SummaryRunner.resetForTest()
+        }
+    }
+
+    @Test
+    fun `an unknown caller is the other person`() = runBlocking {
+        SummaryRunner.contactNameLookup = { _, _ -> null }
+        try {
+            assertEquals("the other person", runner(FakeModel(json("x"))).contactNameFor(CALL))
+            SummaryRunner.contactNameLookup = { _, _ -> "  " }
+            assertEquals("the other person", runner(FakeModel(json("x"))).contactNameFor(CALL))
+        } finally {
+            SummaryRunner.resetForTest()
+        }
+    }
+
+    @Test
+    fun `a lookup that throws is the other person and the summary goes on`() = runBlocking {
+        SummaryRunner.contactNameLookup = { _, _ -> throw SecurityException("contacts revoked") }
+        try {
+            assertEquals("the other person", runner(FakeModel(json("x"))).contactNameFor(CALL))
+        } finally {
+            SummaryRunner.resetForTest()
+        }
+    }
+
     private fun runner(model: FakeModel) = SummaryRunner(context, model, wasAborted = { false })
 
     private suspend fun giveTranscript(words: List<String>) {

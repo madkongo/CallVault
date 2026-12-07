@@ -116,8 +116,6 @@ object SummaryScheduler {
     }
 
     private suspend fun requestAcquired(context: Context, displayName: String, model: SummaryModel) {
-        // The user's own tap starts the store-failure count again (review G10-D r2).
-        SummaryStoreFailures.clear(context, TranscriptionControl.resolvedNames(context, listOf(displayName)))
         // Already waiting under a name this recording had before a rename: a second request would summarise it twice
         // (review G10-D r1, G-L2). An unread list does not block the tap (KEEP still holds per name).
         val older = TranscriptionControl.resolvedNames(context, listOf(displayName)) - displayName
@@ -126,6 +124,8 @@ object SummaryScheduler {
             requests.release(displayName)
             return
         }
+        // The user's own ACCEPTED tap starts the store-failure count again (review G10-D r2). A tap skipped above is not one (row 118, #528).
+        SummaryStoreFailures.clear(context, TranscriptionControl.resolvedNames(context, listOf(displayName)))
         val read = DeleteStamps.requestSeqNow(context)
         if (read.unread) CallEndLog.record(context, SafeLine.of(LibraryLines.SUMMARY_REQUEST_DELETE_SEQ_UNREAD))
         enqueue(context, displayName, model.id, requestSeq = if (read.unread) null else read.seq, requestSeqUnread = read.unread)

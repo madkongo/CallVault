@@ -226,10 +226,14 @@ fun rememberModelDownloadState(
         ),
         workManager, workName, importName, model.id, refreshKey
     ) {
-        combine(
-            workManager.getWorkInfosForUniqueWorkFlow(workName),
-            workManager.getWorkInfosForUniqueWorkFlow(importName)
-        ) { downloads, imports -> downloads.lastOrNull() to imports.lastOrNull() }
+        // Row 125 (#528): a network event re-reads the state too, so the Wi-Fi note follows a drop while the screen is shown.
+        withNetworkTicks(
+            combine(
+                workManager.getWorkInfosForUniqueWorkFlow(workName),
+                workManager.getWorkInfosForUniqueWorkFlow(importName)
+            ) { downloads, imports -> downloads.lastOrNull() to imports.lastOrNull() },
+            networkChanges(appContext),
+        )
             .collect { (info, importInfo) ->
             // Unique work, so there is at most one of each that matters; a retry replaces.
             val onDisk = withContext(Dispatchers.IO) {

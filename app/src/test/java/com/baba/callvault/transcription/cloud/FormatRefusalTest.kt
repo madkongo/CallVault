@@ -104,7 +104,7 @@ class FormatRefusalTest {
     fun `the body has its own 5 s read timeout, set before the stream is opened`() {
         val events = mutableListOf<String>()
         ErrorBody.read({ events += "timeout=$it" }) { events += "open"; ByteArrayInputStream("x".toByteArray()) }
-        assertEquals(listOf("timeout=5000", "open"), events)
+        assertEquals(listOf("timeout=5000", "open"), events.take(2))
     }
 
     @Test
@@ -174,5 +174,68 @@ class FormatRefusalTest {
         }
         assertEquals("", ErrorBody.read({ }, { now }) { dripping })
         assertTrue("stopped well before 4 KB of reads", now <= ErrorBody.READ_TIMEOUT_MS + 1_000L)
+    }
+
+    // Row 104 (BabApps #528): each blocking read waits at most the time LEFT to the deadline, so one slow read cannot run past it.
+    @Test
+    fun `a slow read is given only the time left, so the total stays inside the deadline`() {
+        var now = 0L
+        var timeoutMs = 0
+        val slow = object : InputStream() {
+            private var reads = 0
+            override fun read(): Int = 'a'.code
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val takes = if (reads++ == 0) 4_000L else 4_500L // the body answers 4 s, then 4.5 s later
+                if (takes > timeoutMs) { now += timeoutMs; throw java.net.SocketTimeoutException("read timed out") }
+                now += takes
+                b[off] = 'a'.code.toByte()
+                return 1
+            }
+        }
+        assertEquals("", ErrorBody.read({ timeoutMs = it }, { now }) { slow })
+        assertTrue("took $now ms", now <= ErrorBody.READ_TIMEOUT_MS + 50L)
+    }
+
+    @Test
+    fun `the time left is never zero or negative when set on the connection`() {
+        var now = 0L
+        val seen = mutableListOf<Int>()
+        val drip = object : InputStream() {
+            override fun read(): Int = 'a'.code
+            override fun read(b: ByteArray, off: Int, len: Int): Int { now += 2_500L; b[off] = 'a'.code.toByte(); return 1 }
+        }
+        ErrorBody.read({ seen += it }, { now }) { drip }
+        assertTrue(seen.toString(), seen.all { it in 1..ErrorBody.READ_TIMEOUT_MS })
+    }
+
+    // Row 104, round 2: the deadline is enforced from outside, so a read that ignores its timeout still ends.
+    @Test
+    fun `a read parked until the stream is closed ends at the deadline and the body counts as unread`() {
+        val closed = java.util.concurrent.CountDownLatch(1)
+        var disconnected = false
+        val parked = object : InputStream() {
+            override fun read(): Int = 'a'.code
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                closed.await() // ignores every timeout; only close() frees it
+                throw java.io.IOException("closed")
+            }
+            override fun close() { closed.countDown() }
+        }
+        val started = System.nanoTime()
+        val body = ErrorBody.read({ }, deadlineMs = 200L, onDeadline = { disconnected = true }) { parked }
+        val tookMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals("", body)
+        assertTrue("took $tookMs ms", tookMs < 3_000L)
+        assertTrue("the connection was disconnected", disconnected)
+    }
+
+    @Test
+    fun `a body that arrives in time is read and the watchdog is cancelled`() {
+        var disconnected = false
+        val body = ErrorBody.read({ }, deadlineMs = 300L, onDeadline = { disconnected = true }) { ByteArrayInputStream("Bad file (ogg).".toByteArray()) }
+        Thread.sleep(500)
+        assertEquals("Bad file (ogg).", body)
+        assertTrue("no disconnect after a finished read", !disconnected)
     }
 }

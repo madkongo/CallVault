@@ -43,7 +43,7 @@ object LocalizedContext {
         // boot, a worker, a notification after an update): AppCompat answers only once an activity loaded it
         // (review C143). On 13+ the mirror follows the system's own answer, so a language reset in Android's
         // settings does not leave a stale tag that a downgrade or a backup restore would replay (O3, BabApps #441).
-        prefs?.let { apply(it, mirrorAction(systemKnows, fromCompat, systemRead)) }
+        prefs?.let { apply(it, mirrorAction(systemKnows, fromCompat, systemRead, noneConfirmed = noneStreak.confirms(systemRead, android.os.SystemClock.elapsedRealtime()))) }
         return resolve(fromCompat, fromSystem, prefs?.getAppLanguageTag(), systemKnows)
     }
 
@@ -82,15 +82,40 @@ object LocalizedContext {
     }
 
     /**
-     * On 13+ only a SUCCESSFUL system read writes: a language is mirrored, "none" removes the key. An unread system
-     * changes nothing (a failed read is not "no language"). Below 13, unchanged: the AppCompat answer is mirrored when
-     * there is one, and nothing is cleared.
+     * Row 55 (BabApps #528): an empty answer from the system is not yet "no per-app language" (a transient empty answer at boot
+     * would wipe the mirror, and several callers read within milliseconds of each other). [confirms] is true for an empty answer that
+     * comes at least [gapMs] (on the clock that counts deep sleep) after the FIRST empty one of the run; any real answer or an
+     * unread resets the run.
      */
-    internal fun mirrorAction(systemKnowsLocale: Boolean, compat: Locale?, system: SystemRead): MirrorAction =
+    internal class NoneStreak(private val gapMs: Long = NONE_CONFIRM_GAP_MS) {
+        private var firstAt = NOT_SEEN
+
+        @Synchronized fun confirms(read: SystemRead, nowMs: Long): Boolean {
+            if (read != SystemRead.None) { firstAt = NOT_SEEN; return false }
+            if (firstAt == NOT_SEEN) { firstAt = nowMs; return false }
+            return nowMs - firstAt >= gapMs
+        }
+
+        private companion object { const val NOT_SEEN = Long.MIN_VALUE }
+    }
+
+    /** How long after the first empty answer a later empty answer confirms "no per-app language". */
+    const val NONE_CONFIRM_GAP_MS = 60_000L
+
+    private val noneStreak = NoneStreak()
+
+    @androidx.annotation.VisibleForTesting internal fun resetNoneStreakForTest() { noneStreak.confirms(SystemRead.Unread, 0L) }
+
+    /**
+     * On 13+ only a SUCCESSFUL system read writes: a language is mirrored, a CONFIRMED "none" ([noneConfirmed]: an empty answer a
+     * minute after the first) removes the key. An unread system, or a first empty answer, changes nothing (a failed read is not "no
+     * language"). Below 13, unchanged: the AppCompat answer is mirrored when there is one, and nothing is cleared.
+     */
+    internal fun mirrorAction(systemKnowsLocale: Boolean, compat: Locale?, system: SystemRead, noneConfirmed: Boolean = true): MirrorAction =
         if (systemKnowsLocale) {
             when (system) {
                 is SystemRead.Has -> MirrorAction.Set(system.locale.toLanguageTag())
-                SystemRead.None -> MirrorAction.Clear
+                SystemRead.None -> if (noneConfirmed) MirrorAction.Clear else MirrorAction.Keep
                 SystemRead.Unread -> MirrorAction.Keep
             }
         } else {

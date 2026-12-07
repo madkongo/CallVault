@@ -125,6 +125,21 @@ class SummaryUniqueWorkTest {
         assertEquals(1, SummaryStoreFailures.record(context, "A.ogg"))
     }
 
+    // Row 118 (BabApps #528): a tap skipped because an older name is unfinished is not the user's accepted tap.
+    @Test
+    fun `a tap skipped for an unfinished older name does not reset the store-failure count`() = runBlocking {
+        SummaryScheduler.runNow(context, "A.ogg")
+        RenameForwarding.commit(context, "A.ogg", "A2.ogg")
+        SummaryStoreFailures.record(context, "A.ogg")
+        SummaryStoreFailures.record(context, "A2.ogg")
+
+        SummaryScheduler.requestNow(context, "A2.ogg")
+
+        assertTrue("the skip queued nothing", SummaryTestKit.infos(context, "A2.ogg").isEmpty())
+        assertEquals("the older name's count is kept", 2, SummaryStoreFailures.record(context, "A.ogg"))
+        assertEquals("this name's count is kept", 2, SummaryStoreFailures.record(context, "A2.ogg"))
+    }
+
     @Test
     fun `a Stop of one of two recordings with the same safe name reaches only its own run`() = runBlocking {
         val a = RunToken(RunKind.SUMMARY, "Ann 0501.ogg", RunEngine.LLAMA).also(EngineRuns::register)

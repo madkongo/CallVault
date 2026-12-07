@@ -250,8 +250,10 @@ class UrlConnectionPoster(
             }
             // A refusal: its body is read (4 KB, 5 s) only so FormatRefusal can tell a refused container from any
             // other refusal; it is never surfaced (see CloudError), logged or stored.
-            val errorBody = ErrorBody.read({ connection.readTimeout = it }) { connection.errorStream }
-            return HttpReply(status, "", connection.getHeaderField("Retry-After"), errorBody)
+            // Headers first: the body's deadline may disconnect the connection (review rv-i7-b3 round 2).
+            val retryAfter = connection.getHeaderField("Retry-After")
+            val errorBody = ErrorBody.read({ connection.readTimeout = it }, onDeadline = { connection.disconnect() }) { connection.errorStream }
+            return HttpReply(status, "", retryAfter, errorBody)
         } finally {
             connection.disconnect()
         }

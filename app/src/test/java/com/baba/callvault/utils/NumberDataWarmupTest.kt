@@ -150,4 +150,40 @@ class NumberDataWarmupTest {
         println("WARMUP_COST regions=$n cpuMs=$cpuMs wallMs=$wallMs heapDeltaKb=$heapKb")
         assertTrue("warm-up took ${wallMs} ms", wallMs < 5_000)
     }
+
+    /** Row 39 (BabApps #528): many requests while the data is stale or cold queue ONE IO refresh, not one each. */
+    @Test fun `rapid requests while stale queue one IO refresh`() {
+        val queued = mutableListOf<Runnable>()
+        val app = object : android.content.ContextWrapper(null) {
+            override fun getApplicationContext(): android.content.Context = this
+        }
+        NumberDataWarmup.ioForTest = java.util.concurrent.Executor { queued += it }
+        NumberDataWarmup.resetQueuedForTest()
+        try {
+            repeat(50) { NumberDataWarmup.request(app) }
+            assertEquals(1, queued.size)
+        } finally {
+            NumberDataWarmup.ioForTest = null
+            NumberDataWarmup.resetQueuedForTest()
+        }
+    }
+
+    @Test fun `an executor that refuses the refresh does not leave later requests blocked`() {
+        val app = object : android.content.ContextWrapper(null) {
+            override fun getApplicationContext(): android.content.Context = this
+        }
+        var refuse = true
+        val queued = mutableListOf<Runnable>()
+        NumberDataWarmup.ioForTest = java.util.concurrent.Executor { if (refuse) throw java.util.concurrent.RejectedExecutionException("full") else queued += it }
+        NumberDataWarmup.resetQueuedForTest()
+        try {
+            runCatching { NumberDataWarmup.request(app) }
+            refuse = false
+            NumberDataWarmup.request(app)
+            assertEquals(1, queued.size)
+        } finally {
+            NumberDataWarmup.ioForTest = null
+            NumberDataWarmup.resetQueuedForTest()
+        }
+    }
 }
