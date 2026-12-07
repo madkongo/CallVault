@@ -57,8 +57,8 @@ object SavedCallSteps {
         val kind: Kind,
         val held: Boolean,
         val cut: CutFacts?,
-        /** The length step: always for a cut or repaired copy; a FINISHED call that has none in the library yet asks for it. */
-        val storeLength: Boolean = kind != Kind.FINISHED,
+        /** The length step: every saved call reads the length of its own audio once (BabApps #530), so the list never has to trust the call log's. */
+        val storeLength: Boolean = true,
         /** The details file was already copied into every folder (G02-E2's repaired 2.5.1 copy): no second Drive copy is queued. */
         val sidecarAlreadyCopied: Boolean = false,
     )
@@ -158,7 +158,7 @@ object SavedCallSteps {
 
         override fun waveform(name: String, uri: Uri) = WaveformDrawWorker.enqueue(context, name, uri)
 
-        override suspend fun storeLength(name: String, uri: Uri) = RescuedDuration.store(context, name, uri)
+        override suspend fun storeLength(name: String, uri: Uri) = FinishedCallLength.store(context, name, uri)
 
         override fun recordHealth(saved: Saved) {
             val c = saved.cut ?: return
