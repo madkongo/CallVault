@@ -157,7 +157,7 @@ object RecordingRiskNotice {
         val urgentNow = RecordingRiskNoticePolicy.urgentNow(eligible, unknown, recordingOff)
         // Home only takes a stale notice down; anything else it leaves to the daily check.
         // Row 158 (#528): it also takes a reason the card dropped out of a notice that is up (a Post that only shrinks the set).
-        val shrinks = decision is RecordingRiskNoticePolicy.Decision.Post && decision.updating && decision.reasons.all { it in state.lastPostedSet }
+        val shrinks = decision is RecordingRiskNoticePolicy.Decision.Post && decision.shrinkOnly
         if (trigger == Trigger.HOME && decision !is RecordingRiskNoticePolicy.Decision.Cancel && !shrinks) {
             return Result("idle: notice still applies", Kind.IDLE, eligible, unknown)
         }

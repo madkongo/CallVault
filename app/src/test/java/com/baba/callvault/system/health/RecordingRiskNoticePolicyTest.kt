@@ -270,14 +270,14 @@ class RecordingRiskNoticePolicyTest {
     fun `a now-false reason leaves the notice at once while another reason is unreadable`() {
         val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
         val d = RecordingRiskNoticePolicy.decide(state, now, emptyList(), unknown = setOf(APP_HIBERNATION), recordingOff = false, noticeShowing = { true })
-        assertEquals(Decision.Post(listOf(APP_HIBERNATION), updating = true), d)
+        assertEquals(Decision.Post(listOf(APP_HIBERNATION), updating = true, shrinkOnly = true), d)
     }
 
     @Test
     fun `a now-false reason is dropped at once when the others still hold`() {
         val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
         val d = RecordingRiskNoticePolicy.decide(state, now, listOf(APP_HIBERNATION), unknown = emptySet(), recordingOff = false, noticeShowing = { true })
-        assertEquals(Decision.Post(listOf(APP_HIBERNATION), updating = true), d)
+        assertEquals(Decision.Post(listOf(APP_HIBERNATION), updating = true, shrinkOnly = true), d)
     }
 
     @Test
@@ -299,5 +299,19 @@ class RecordingRiskNoticePolicyTest {
         val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS))
         val d = RecordingRiskNoticePolicy.decide(state, now, listOf(BACKGROUND_RESTRICTED), unknown = emptySet(), recordingOff = false, noticeShowing = { true })
         assertTrue(d is Decision.Skip)
+    }
+
+    @Test
+    fun `a shrink does not restart the once-a-day wait for a reason that joins later`() {
+        val first = State(lastCheckAt = now - 2 * day, lastPostedAt = now - day + 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
+        val shrink = RecordingRiskNoticePolicy.decide(first, now, listOf(APP_HIBERNATION), unknown = emptySet(), recordingOff = false, noticeShowing = { true })
+        val after = RecordingRiskNoticePolicy.nextState(first, shrink, now)
+        assertEquals(first.lastPostedAt, after.lastPostedAt)
+        assertEquals(setOf(APP_HIBERNATION), after.lastPostedSet)
+
+        // a day after the ORIGINAL post a new reason is told; the shrink did not push that out
+        val later = now + 1001
+        val d = RecordingRiskNoticePolicy.decide(after, later, listOf(APP_HIBERNATION, BACKGROUND_RESTRICTED), unknown = emptySet(), recordingOff = false)
+        assertTrue(d is Decision.Post)
     }
 }

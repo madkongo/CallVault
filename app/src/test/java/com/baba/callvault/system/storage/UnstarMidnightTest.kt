@@ -41,6 +41,11 @@ class UnstarMidnightTest {
     }
 
     @Test
+    fun `the wait for midnight is cut into short pieces`() {
+        assertEquals(30_000L, UnstarWhen.MAX_WAIT_PIECE_MS)
+    }
+
+    @Test
     fun `the refresh is due just after the next local midnight`() {
         val now = at("2026-11-27T23:50:00")
         assertEquals(10 * 60_000L + UnstarWhen.REFRESH_SLACK_MS, UnstarWhen.millisUntilDateChange(now))

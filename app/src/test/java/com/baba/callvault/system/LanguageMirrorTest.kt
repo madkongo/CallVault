@@ -48,8 +48,9 @@ class LanguageMirrorTest {
     }
 
     @Test
-    fun `system reports no per-app language twice in a row, so the stale tag is removed`() {
+    fun `system reports no per-app language again after the gap, so the stale tag is removed`() {
         LocalizedContext.appLocale(app)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(LocalizedContext.NONE_CONFIRM_GAP_MS))
         LocalizedContext.appLocale(app)
         assertNull(AppPreferences(app).getAppLanguageTag())
     }
@@ -97,19 +98,43 @@ class LanguageMirrorTest {
     }
 
     @Test
-    fun `an empty answer, an unreadable one, then an empty one is not a confirmed none`() {
+    fun `a boot burst of empty answers within milliseconds keeps the mirror`() {
+        repeat(8) {
+            LocalizedContext.appLocale(app)
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(5))
+        }
+        assertEquals("fa", AppPreferences(app).getAppLanguageTag())
+    }
+
+    @Test
+    fun `an empty answer, a real one, then an empty one past the gap keeps the mirror`() {
+        LocalizedContext.appLocale(app)
+        app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags("he")
+        LocalizedContext.appLocale(app)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(LocalizedContext.NONE_CONFIRM_GAP_MS))
+        app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.getEmptyLocaleList()
+        LocalizedContext.appLocale(app)
+        assertEquals("he", AppPreferences(app).getAppLanguageTag())
+    }
+
+    @Test
+    fun `an unreadable answer between two empty ones restarts the wait`() {
         LocalizedContext.appLocale(app)
         LocalizedContext.appLocale(UnreadableLocales(app, throws = true))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(LocalizedContext.NONE_CONFIRM_GAP_MS))
         LocalizedContext.appLocale(app)
         assertEquals("fa", AppPreferences(app).getAppLanguageTag())
     }
 
     @Test
-    fun `the streak confirms from the second empty answer only`() {
-        val streak = LocalizedContext.NoneStreak()
-        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.None))
-        assertEquals(true, streak.confirms(LocalizedContext.SystemRead.None))
-        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.Unread))
-        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.None))
+    fun `the streak confirms only an empty answer a gap after the first`() {
+        val streak = LocalizedContext.NoneStreak(gapMs = 1_000L)
+        val none = LocalizedContext.SystemRead.None
+        assertEquals(false, streak.confirms(none, 10_000L))
+        assertEquals(false, streak.confirms(none, 10_001L))
+        assertEquals(false, streak.confirms(none, 10_999L))
+        assertEquals(true, streak.confirms(none, 11_000L))
+        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.Unread, 12_000L))
+        assertEquals(false, streak.confirms(none, 20_000L))
     }
 }

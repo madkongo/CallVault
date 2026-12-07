@@ -391,4 +391,12 @@ class ModelDownloadStateTest {
         assertEquals(listOf("a", "b"), seen)
         job.cancel()
     }
+
+    @Test
+    fun `a signal-strength change that repeats the same unmetered answer is not a tick`() = runTest {
+        val states = kotlinx.coroutines.flow.flowOf(true, true, true, false, false, true)
+        val ticks = mutableListOf<Unit>()
+        unmeteredTicks(states).collect { ticks += it }
+        assertEquals(3, ticks.size)
+    }
 }

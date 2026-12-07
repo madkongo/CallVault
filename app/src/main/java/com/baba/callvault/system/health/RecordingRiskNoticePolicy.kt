@@ -34,7 +34,11 @@ object RecordingRiskNoticePolicy {
 
     sealed interface Decision {
         /** Post, or [updating] the notice that is already up, with these reasons. */
-        data class Post(val reasons: List<RiskReason>, val updating: Boolean) : Decision
+        /**
+         * [shrinkOnly]: the set only lost reasons (row 158); the once-a-day wait is not restarted, so a reason that joins later is told
+         * a day after the last time the user was told something new, not a day after a silent shrink.
+         */
+        data class Post(val reasons: List<RiskReason>, val updating: Boolean, val shrinkOnly: Boolean = false) : Decision
         data class Cancel(val why: String) : Decision
         /** [adoptSet] is a set that becomes the posted set without a post (an urgent reason went away and no notice is showing to update). */
         data class Skip(val why: String, val moveCheck: Boolean = true, val adoptSet: Set<RiskReason>? = null) : Decision
@@ -102,7 +106,7 @@ object RecordingRiskNoticePolicy {
         // Row 158 (#528): a reason the card dropped also leaves a notice that is on screen at once when nothing new joins (a smaller set is
         // never news, so it needs no day gate). A new reason alongside, or a notice not known to be up, keeps the day gate below.
         val onlyShrunk = effective.all { it in state.lastPostedSet }
-        if (onlyShrunk && noticeShowing() == true) return Decision.Post(effective, updating = true)
+        if (onlyShrunk && noticeShowing() == true) return Decision.Post(effective, updating = true, shrinkOnly = true)
         val sincePost = now - state.lastPostedAt
         if (state.lastPostedAt != 0L && sincePost in 0 until DAY_MS) return Decision.Skip("a notice was posted less than a day ago", moveCheck = !keepCheck)
         return Decision.Post(effective, updating = state.lastPostedSet.isNotEmpty())
@@ -115,7 +119,7 @@ object RecordingRiskNoticePolicy {
     fun nextState(state: State, decision: Decision, now: Long, urgentNow: Set<RiskReason>? = null): State {
         val judged = urgentNow ?: state.lastJudgedUrgent
         return when (decision) {
-            is Decision.Post -> State(lastCheckAt = now, lastPostedAt = now, lastPostedSet = decision.reasons.toSet(), lastJudgedUrgent = judged)
+            is Decision.Post -> State(lastCheckAt = now, lastPostedAt = if (decision.shrinkOnly) state.lastPostedAt else now, lastPostedSet = decision.reasons.toSet(), lastJudgedUrgent = judged)
             is Decision.Cancel -> state.copy(lastCheckAt = now, lastPostedSet = emptySet(), lastJudgedUrgent = judged)
             is Decision.Skip -> {
                 val adopted = decision.adoptSet?.let { state.copy(lastPostedSet = it) } ?: state

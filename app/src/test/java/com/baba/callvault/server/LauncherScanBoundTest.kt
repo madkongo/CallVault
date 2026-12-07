@@ -109,12 +109,12 @@ class LauncherScanBoundTest {
     fun `a parked read gives up at the cap, keeps what arrived and closes the stream`() {
         val parked = ParkedInput("123 app_process\n")
         val shell = FakeShell(parked)
-        val said = mutableListOf<String>()
+        val said = java.util.Collections.synchronizedList(mutableListOf<String>())
         val began = System.nanoTime()
         val out = LauncherShellRead.read(com.baba.callvault.integrations.adb.BoundedName.LAUNCHER_SCAN, open = { shell }, input = { it.input }, log = { said += it.toString() }, capMs = 400)
         val tookMs = (System.nanoTime() - began) / 1_000_000
         assertTrue("took $tookMs ms: it waited for the parked read instead of giving up at its cap", tookMs < 5_000)
-        assertTrue("the cap that fired is the one given (400 ms): $said", said.any { it.contains("gave up after 400 ms") })
+        assertTrue("the cap that fired is the one given (400 ms): $said", said.toList().any { it.contains("gave up after 400 ms") })
         assertEquals("123 app_process\n", out)
         assertTrue("the parked stream was closed", shell.closedFlag.get())
         assertEquals("without the end marker the scan is unknown", StaleDaemonPolicy.Probe.Unknown, StaleDaemonPolicy.parseProbe(out))

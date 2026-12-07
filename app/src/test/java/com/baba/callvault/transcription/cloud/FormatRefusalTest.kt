@@ -207,4 +207,35 @@ class FormatRefusalTest {
         ErrorBody.read({ seen += it }, { now }) { drip }
         assertTrue(seen.toString(), seen.all { it in 1..ErrorBody.READ_TIMEOUT_MS })
     }
+
+    // Row 104, round 2: the deadline is enforced from outside, so a read that ignores its timeout still ends.
+    @Test
+    fun `a read parked until the stream is closed ends at the deadline and the body counts as unread`() {
+        val closed = java.util.concurrent.CountDownLatch(1)
+        var disconnected = false
+        val parked = object : InputStream() {
+            override fun read(): Int = 'a'.code
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                closed.await() // ignores every timeout; only close() frees it
+                throw java.io.IOException("closed")
+            }
+            override fun close() { closed.countDown() }
+        }
+        val started = System.nanoTime()
+        val body = ErrorBody.read({ }, deadlineMs = 200L, onDeadline = { disconnected = true }) { parked }
+        val tookMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals("", body)
+        assertTrue("took $tookMs ms", tookMs < 3_000L)
+        assertTrue("the connection was disconnected", disconnected)
+    }
+
+    @Test
+    fun `a body that arrives in time is read and the watchdog is cancelled`() {
+        var disconnected = false
+        val body = ErrorBody.read({ }, deadlineMs = 300L, onDeadline = { disconnected = true }) { ByteArrayInputStream("Bad file (ogg).".toByteArray()) }
+        Thread.sleep(500)
+        assertEquals("Bad file (ogg).", body)
+        assertTrue("no disconnect after a finished read", !disconnected)
+    }
 }

@@ -20,6 +20,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 /**
@@ -31,7 +33,16 @@ internal fun <T> withNetworkTicks(source: Flow<T>, ticks: Flow<Unit>): Flow<T> =
     combine(source, ticks.onStart { emit(Unit) }) { value, _ -> value }
 
 /** The phone's default network changing (up, down, or a change of what it can do), while collected. Never throws; a failure is logged. */
-internal fun networkChanges(context: Context): Flow<Unit> = callbackFlow {
+internal fun networkChanges(context: Context): Flow<Unit> = unmeteredTicks(unmeteredStates(context))
+
+/** One tick per CHANGE of the unmetered answer. */
+internal fun unmeteredTicks(states: Flow<Boolean>): Flow<Unit> = states.distinctUntilChanged().map { }
+
+/**
+ * Whether the default network is unmetered with internet; each capability change says it again, so the caller drops repeats
+ * (a signal-strength change is not news to the Wi-Fi note).
+ */
+private fun unmeteredStates(context: Context): Flow<Boolean> = callbackFlow {
     val cm = context.getSystemService(ConnectivityManager::class.java)
     if (cm == null) {
         AppLogger.w(TAG, SafeLine.of(UiLines.MODEL_NET_WATCH_NONE).render())
@@ -39,9 +50,10 @@ internal fun networkChanges(context: Context): Flow<Unit> = callbackFlow {
         return@callbackFlow
     }
     val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { trySend(Unit) }
-        override fun onLost(network: Network) { trySend(Unit) }
-        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { trySend(Unit) }
+        override fun onLost(network: Network) { trySend(false) }
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            trySend(caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+        }
     }
     if (!register(cm, callback)) {
         close()

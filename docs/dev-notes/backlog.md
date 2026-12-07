@@ -1252,7 +1252,7 @@ Asked for by mirror176 in #30 (2026-09-10). Agreed by the maintainer 2026-09-11,
 issue.
 
 **What 2.3.0 already does:** CallVault only turns Wireless debugging off if CallVault turned it on
-(`WirelessDebuggingPolicy.mayRelease`, pref `wd_enabled_by_us`). A switch the user flips is left alone.
+(`WirelessDebuggingPolicy.releaseDecision`, pref `wd_enabled_by_us`). A switch the user flips is left alone.
 
 **The ask:**
 

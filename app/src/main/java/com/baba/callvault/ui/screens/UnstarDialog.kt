@@ -15,6 +15,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.content.BroadcastReceiver
+import android.os.SystemClock
+import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -116,7 +121,14 @@ private fun DateChangeTick(nowMillis: Long, onTick: () -> Unit) {
     val context = LocalContext.current
     val latest by rememberUpdatedState(onTick)
     LaunchedEffect(nowMillis) {
-        delay(UnstarWhen.millisUntilDateChange(nowMillis))
+        // The due time is on the clock that counts deep sleep; the wait is cut into short pieces and checked against it, so a phone that
+        // slept past midnight refreshes at the next piece instead of waiting out the whole uptime delay.
+        val due = SystemClock.elapsedRealtime() + UnstarWhen.millisUntilDateChange(nowMillis)
+        while (true) {
+            val left = due - SystemClock.elapsedRealtime()
+            if (left <= 0L) break
+            delay(left.coerceAtMost(UnstarWhen.MAX_WAIT_PIECE_MS))
+        }
         latest()
     }
     DisposableEffect(context) {
@@ -128,7 +140,23 @@ private fun DateChangeTick(nowMillis: Long, onTick: () -> Unit) {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        val registered = try {
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            true
+        } catch (e: RuntimeException) {
+            AppLogger.w(TAG, SafeLine.of(UiLines.UNSTAR_TICK_REGISTER_FAILED, Arg.cls(e)).render())
+            false
+        }
+        onDispose {
+            if (registered) {
+                try {
+                    context.unregisterReceiver(receiver)
+                } catch (e: RuntimeException) {
+                    AppLogger.w(TAG, SafeLine.of(UiLines.UNSTAR_TICK_UNREGISTER_FAILED, Arg.cls(e)).render())
+                }
+            }
+        }
     }
 }
+
+private const val TAG = "CV:UnstarDialog"
