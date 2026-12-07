@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.A11yUidKeeper
+import com.baba.callvault.server.PermAnswer
 import com.baba.callvault.server.A11yWord
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
@@ -34,6 +35,10 @@ internal object A11yHealthText {
     private val NEAR = Regex("""VoIP a11y near capture silenced=$WORD at (\d{1,12})ms""")
     private val NEAR_ROUTE = Regex("""VoIP a11y near capture route: device type (-?\d{1,5}) mic $WORD at (\d{1,12})ms""")
     private val OTHER = Regex("""VoIP a11y other capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD active=$WORD at (\d{1,12})ms""")
+    private val CAPPED = Regex("""VoIP a11y lines capped: $WORD""")
+    private val CALLAPP_ROUTE = Regex("""VoIP a11y call app capture route: uid (\d{1,10}) device type (-?\d{1,5}) mic $WORD at (\d{1,12})ms""")
+    private val TRACK = Regex("""VoIP a11y flinger track $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD at (\d{1,12})ms""")
+    private val TRACKS = Regex("""VoIP a11y flinger tracks $WORD: $WORD at (\d{1,12})ms""")
     private val PERMS = Regex("""VoIP a11y shell permissions: capture-output=$WORD concurrent-bypass=$WORD""")
     private val OWN = Regex("""VoIP a11y $WORD \(recorder uid (\d{1,10})\)""")
     private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10})\)""")
@@ -42,6 +47,8 @@ internal object A11yHealthText {
         health?.lineSequence()?.map { it.trim() }?.filter { it.startsWith(LIST_PREFIX) || it.startsWith(PATH_PREFIX) || it == ROOT_TEXT || it == ABANDONED_TEXT }?.toList().orEmpty()
 
     private fun word(name: String): A11yWord? = A11yWord.byName(name)
+
+    private fun moment(name: String): A11yWord? = word(name)?.takeIf { it == A11yWord.FIRST_MUTE || it == A11yWord.CALL_END }
 
     private fun uids(text: String): Arg = A11yUidKeeper.uids(if (text.isEmpty()) emptyList() else text.split(',').map { it.removePrefix("u").toInt() })
 
@@ -82,7 +89,24 @@ internal object A11yHealthText {
             return if (pack == null) RecorderHealthText.line(V.RT_A11Y_OTHER, head, Arg.uid(uid), source, silenced, active, at)
             else Arg.line(SafeLine.of(V.RT_A11Y_OTHER_PKG, head, Arg.uid(uid), Arg.pkg(pack), source, silenced, active, at))
         }
-        PERMS.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_PERMS, Arg.code(word(m.groupValues[1]) ?: return null), Arg.code(word(m.groupValues[2]) ?: return null)) }
+        PERMS.matchEntire(t)?.let { m ->
+            val a = PermAnswer.entries.firstOrNull { it.name == m.groupValues[1] } ?: return null
+            val b = PermAnswer.entries.firstOrNull { it.name == m.groupValues[2] } ?: return null
+            return RecorderHealthText.line(V.RT_A11Y_PERMS, Arg.code(a), Arg.code(b))
+        }
+        CAPPED.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_CAPPED, Arg.code(word(m.groupValues[1])?.takeIf { it.name.startsWith("CAP_") } ?: return null)) }
+        CALLAPP_ROUTE.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            return RecorderHealthText.line(V.RT_A11Y_CALLAPP_ROUTE, Arg.uid(g[1].toInt()), Arg.status(g[2].toInt()), Arg.code(word(g[3])?.takeIf { it.name.startsWith("MIC_") } ?: return null), Arg.ms(g[4].toLong()))
+        }
+        TRACK.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            return RecorderHealthText.line(V.RT_A11Y_TRACK, Arg.code(moment(g[1]) ?: return null), Arg.uid(g[2].toInt()), Arg.status(g[3].toInt()), Arg.code(word(g[4]) ?: return null), Arg.ms(g[5].toLong()))
+        }
+        TRACKS.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            return RecorderHealthText.line(V.RT_A11Y_TRACKS, Arg.code(moment(g[1]) ?: return null), Arg.code(word(g[2]) ?: return null), Arg.ms(g[3].toLong()))
+        }
         GUARD.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
         return null
     }

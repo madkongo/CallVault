@@ -173,14 +173,17 @@ class CallAppGuardTest {
             listOf(
                 "VoIP a11y near capture silenced=FALSE at 0ms",
                 "VoIP a11y call app capture APPEARED: uid $telegram source 1 silenced=FALSE at 0ms",
+                "VoIP a11y call app capture route: uid $telegram device type -1 mic MIC_NONE at 0ms",
                 "VoIP a11y near capture silenced=TRUE at 2000ms",
-                "VoIP a11y call app capture ENDED: uid $telegram source 1 silenced=FALSE at 2000ms",
+                "VoIP a11y call app capture ENDED: uid $telegram source 1 silenced=NULL at 2000ms",
             ),
             text,
         )
     }
 
     // ---- BabApps #523: what the call app's mic capture did, and when ----
+
+    private fun only(word: String) = lines.map { it.render() }.filter { it.contains(word) }
 
     @Test fun `a source change of the call app capture is one line with the time it happened`() {
         val f = Fake(listOf(RawCap(telegram, 7, false, active = true)))
@@ -189,43 +192,60 @@ class CallAppGuardTest {
         f.caps = listOf(RawCap(telegram, 1, false, active = true))
         r.tick(8_500) { false }
         r.tick(9_500) { false }
-        val text = lines.map { it.render() }.filter { it.contains("call app capture") }
         assertEquals(
             listOf(
                 "VoIP a11y call app capture APPEARED: uid $telegram source 7 silenced=FALSE at 0ms",
                 "VoIP a11y call app capture CHANGED: uid $telegram source 1 silenced=FALSE at 8500ms",
             ),
-            text,
+            only("call app capture ").filter { !it.contains("route") },
         )
     }
 
-    @Test fun `the route of our near capture is said on the first reading and on each change, never twice`() {
+    @Test fun `the call app's own device is said when it first shows and on a change, -1 when the platform does not tell`() {
+        val f = Fake(listOf(RawCap(telegram, 7, false, active = true)))
+        val r = runner(f)
+        r.tick(0) { false }
+        f.caps = listOf(RawCap(telegram, 7, false, active = true, deviceType = 15, deviceAddress = "back"))
+        r.tick(1_000) { false }
+        r.tick(2_000) { false }
+        assertEquals(
+            listOf(
+                "VoIP a11y call app capture route: uid $telegram device type -1 mic MIC_NONE at 0ms",
+                "VoIP a11y call app capture route: uid $telegram device type 15 mic MIC_BACK at 1000ms",
+            ),
+            only("capture route"),
+        )
+    }
+
+    @Test fun `the route of our near capture is read at most every few seconds, said on the first reading and on each change, never twice`() {
         val f = Fake(emptyList())
         val r = runner(f)
         var route: NearGuard.NearRoute? = NearGuard.NearRoute(15, "bottom")
-        r.tick(0, { route }) { false }
-        r.tick(1_000, { route }) { false }
+        var reads = 0
+        val read = { reads++; route }
+        r.tick(0, read) { false }
+        r.tick(1_000, read) { false }
+        assertEquals("the second reading, 1 s later, did not ask for the route", 1, reads)
         route = NearGuard.NearRoute(15, "back")
-        r.tick(2_000, { route }) { false }
+        r.tick(5_000, read) { false }
         route = NearGuard.NearRoute(7, "00:11:22:33:44:55")
-        r.tick(3_000, { route }) { false }
+        r.tick(10_000, read) { false }
         route = null
-        r.tick(4_000, { route }) { false }
-        r.tick(5_000, { route }) { false }
+        r.tick(15_000, read) { false }
+        r.tick(20_000, read) { false }
         assertEquals(
             listOf(
                 "VoIP a11y near capture route: device type 15 mic MIC_BOTTOM at 0ms",
-                "VoIP a11y near capture route: device type 15 mic MIC_BACK at 2000ms",
-                "VoIP a11y near capture route: device type 7 mic MIC_NONE at 3000ms",
-                "VoIP a11y near capture route: device type -1 mic MIC_NONE at 4000ms",
+                "VoIP a11y near capture route: device type 15 mic MIC_BACK at 5000ms",
+                "VoIP a11y near capture route: device type 7 mic MIC_NONE at 10000ms",
+                "VoIP a11y near capture route: device type -1 mic MIC_NONE at 15000ms",
             ),
-            lines.map { it.render() }.filter { it.contains("route") },
+            only("near capture route"),
         )
     }
 
     @Test fun `a Bluetooth address or an unknown mic name is never printed`() {
-        val f = Fake(emptyList())
-        val r = runner(f)
+        val r = runner(Fake(emptyList()))
         r.tick(0, { NearGuard.NearRoute(15, "Dana-phone 0544557278") }) { false }
         val text = lines.joinToString("\n") { it.render() }
         assertTrue(text, text.contains("mic MIC_OTHER"))
@@ -235,25 +255,45 @@ class CallAppGuardTest {
     private val unresolved = { -1 }
     private fun unresolvedRunner(f: Fake) = NearGuard(CallAppGuard(), { f.caps }, unresolved, { false }, f) { lines += it }
 
-    @Test fun `with no call app uid every other app capture is listed once with its source, flags and time`() {
-        val f = Fake(listOf(RawCap(10394, 7, false, active = true), RawCap(10580, 6, null, active = false), RawCap(2000, 1, false, active = true), RawCap(1041, 1, false, active = true)))
+    @Test fun `with no call app uid every live capture of another app is listed once with its source, flags and time`() {
+        val f = Fake(listOf(RawCap(10394, 7, false, active = true), RawCap(10580, 6, null, active = true), RawCap(2000, 1, false, active = true), RawCap(1041, 1, false, active = true)))
         val r = unresolvedRunner(f)
         r.tick(0) { false }
         r.tick(1_000) { false }
         assertEquals(
             listOf(
                 "VoIP a11y other capture APPEARED: uid 10394 source 7 silenced=FALSE active=TRUE at 0ms",
-                "VoIP a11y other capture APPEARED: uid 10580 source 6 silenced=NULL active=FALSE at 0ms",
+                "VoIP a11y other capture APPEARED: uid 10580 source 6 silenced=NULL active=TRUE at 0ms",
             ),
-            lines.map { it.render() }.filter { it.contains("other capture") },
+            only("other capture"),
         )
     }
 
-    @Test fun `an other capture that changes or ends is said once more, and a quiet call says nothing more`() {
+    @Test fun `a paused capture is not listed`() {
+        val f = Fake(listOf(RawCap(10394, 7, false, active = false)))
+        unresolvedRunner(f).tick(0) { false }
+        assertTrue(only("other capture").isEmpty())
+    }
+
+    @Test fun `two captures of one app are two entries, and the order the platform lists them in changes nothing`() {
+        val vc = RawCap(10394, 7, false, active = true)
+        val mic = RawCap(10394, 1, false, active = true)
+        val f = Fake(listOf(vc, mic))
+        val r = unresolvedRunner(f)
+        r.tick(0) { false }
+        f.caps = listOf(mic, vc)
+        r.tick(1_000) { false }
+        f.caps = listOf(vc, mic)
+        r.tick(2_000) { false }
+        assertEquals(listOf("source 1 ", "source 7 "), only("other capture").map { l -> Regex("source \\d+ ").find(l)!!.value }.sorted())
+        assertTrue(only("CHANGED").isEmpty())
+    }
+
+    @Test fun `an other capture that changes or ends is said once more, an ended one with unknown flags`() {
         val f = Fake(listOf(RawCap(10394, 7, false, active = true)))
         val r = unresolvedRunner(f)
         r.tick(0) { false }
-        f.caps = listOf(RawCap(10394, 1, true, active = true))
+        f.caps = listOf(RawCap(10394, 7, true, active = true))
         r.tick(1_000) { false }
         f.caps = emptyList()
         r.tick(2_000) { false }
@@ -261,28 +301,83 @@ class CallAppGuardTest {
         assertEquals(
             listOf(
                 "VoIP a11y other capture APPEARED: uid 10394 source 7 silenced=FALSE active=TRUE at 0ms",
-                "VoIP a11y other capture CHANGED: uid 10394 source 1 silenced=TRUE active=TRUE at 1000ms",
-                "VoIP a11y other capture ENDED: uid 10394 source 1 silenced=FALSE active=FALSE at 2000ms",
+                "VoIP a11y other capture CHANGED: uid 10394 source 7 silenced=TRUE active=TRUE at 1000ms",
+                "VoIP a11y other capture ENDED: uid 10394 source 7 silenced=NULL active=NULL at 2000ms",
             ),
-            lines.map { it.render() }.filter { it.contains("other capture") },
+            only("other capture"),
         )
     }
 
-    @Test fun `other captures that keep flickering cannot use more than their own cap, nor starve the guard lines`() {
-        val f = Fake(emptyList())
-        val r = unresolvedRunner(f)
-        for (i in 0 until 100) {
-            f.caps = listOf(RawCap(10_000 + i, 1, false, active = true))
-            r.tick(i * 1_000L) { false }
-        }
-        assertEquals(NearGuard.MAX_OTHER_LINES, lines.count { it.render().contains("other capture") })
-        assertTrue(lines.size < 60)
+    @Test fun `once the call app is known the list of others is forgotten, so losing it again starts clean`() {
+        val f = Fake(listOf(RawCap(10394, 7, false, active = true)))
+        var uid = -1
+        val r = NearGuard(CallAppGuard(), { f.caps }, { uid }, { false }, f) { lines += it }
+        r.tick(0) { false }
+        uid = 10394
+        r.tick(1_000) { false }
+        uid = -1
+        r.tick(2_000) { false }
+        assertEquals(listOf("APPEARED", "APPEARED"), only("other capture").map { it.substringAfter("capture ").substringBefore(":") })
+    }
+
+    @Test fun `the ended call app capture is said with an unknown silenced flag, not false`() {
+        val f = Fake(listOf(RawCap(telegram, 1, false, active = true)))
+        val r = runner(f)
+        r.tick(0) { false }
+        f.caps = emptyList()
+        r.tick(1_000) { false }
+        assertTrue(only("ENDED").single().contains("silenced=NULL"))
     }
 
     @Test fun `with a known call app the bystander captures are not listed`() {
         val f = Fake(listOf(RawCap(telegram, 1, false, active = true), RawCap(10580, 6, null, active = true)))
         runner(f).tick(0) { false }
-        assertTrue(lines.none { it.render().contains("other capture") })
+        assertTrue(only("other capture").isEmpty())
+    }
+
+    @Test fun `the first mute of the call asks for one track snapshot, never a second`() {
+        val snaps = ArrayList<A11yWord>()
+        val f = object : NearGuard.Actions {
+            override fun releaseNear() {}
+            override fun reassert() = true
+            override fun reopen() = true
+            override fun giveUp(uid: Int) {}
+            override fun trackSnapshot(moment: A11yWord) { snaps += moment }
+        }
+        var muted = false
+        val r = NearGuard(CallAppGuard(), { emptyList() }, { telegram }, { muted }, f) { lines += it }
+        r.tick(0) { false }
+        assertTrue(snaps.isEmpty())
+        muted = true
+        r.tick(1_000) { false }; r.tick(2_000) { false }
+        muted = false; r.tick(3_000) { false }; muted = true; r.tick(4_000) { false }
+        assertEquals(listOf(A11yWord.FIRST_MUTE), snaps)
+    }
+
+    @Test fun `each cap says so once, in the diagnostic buffer, and a real hold keeps its end-of-call lines after 100 flickering bystanders`() {
+        val access = object : A11yUidAccess {
+            var list = mutableListOf(10320)
+            override fun readDump() = "\tAccessibility UIDs: \n" + list.mapIndexed { i, u -> "\t\tUID[$i]=$u" }.joinToString("\n")
+            override fun write(uids: List<Int>): Int { list = uids.toMutableList(); return 0 }
+        }
+        var caps: List<RawCap>? = emptyList()
+        val hold = A11yHold(access, { 0L })
+        val gave = ArrayList<Int>()
+        val kit = NearGuardKit(hold, { caps }, { -1 }, { false }, {}, { true }, { gave += it })
+        hold.begin()
+        for (i in 0 until 100) {
+            caps = listOf(RawCap(10_000 + i, 1, false, active = true))
+            kit.near.tick(i * 1_000L, { NearGuard.NearRoute(15 + i, "bottom") }) { i % 2 == 0 }
+        }
+        kit.giveUp(10320)
+        hold.end()
+        val text = hold.diagnostics()
+        assertEquals(NearGuard.MAX_OTHER_LINES, text.lines().count { it.contains("other capture") })
+        assertEquals(1, text.lines().count { it == "VoIP a11y lines capped: CAP_OTHER" })
+        assertEquals(1, text.lines().count { it == "VoIP a11y lines capped: CAP_ROUTE" })
+        assertEquals(1, text.lines().count { it == "VoIP a11y lines capped: CAP_GUARD" })
+        assertTrue(text, text.contains("VoIP a11y guard: GUARD_GAVE_UP (call app uid 10320)"))
+        assertTrue(text, text.contains("VoIP a11y SET (CALL_START)") || text.lines().any { it.startsWith("VoIP a11y REMOVE") })
     }
 
     @Test fun `the guard gives up after two release and re-open cycles even when each one cleared`() {

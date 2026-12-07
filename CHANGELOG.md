@@ -162,7 +162,7 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   mode or plain mic) or was silenced by Android, which of the phone's microphones CallVault's own capture is using and
   when that changed, whether CallVault's recorder is allowed to share the microphone, and, when CallVault cannot tell
   which app is the call app, every other app that is capturing. The debug report's microphone section also lists the
-  last recording events Android itself logged (time, source, silenced or not). Package names and audio sources only,
+  last recording events Android itself logged (time, source, silenced or not). At your first mute of a call and at the end of it, the log also lists which recording tracks Android had silenced. Package names and audio sources only,
   never a phone number or a contact name. Nothing about how calls are recorded changes. (BabApps #523)
   <!-- 🧪 VERIFYING (BabApps #523): unit-tested only; make an app call and read the always-on log and the debug report. -->
 - **The recording buzz now tells Android what it is for, so it is not dropped.** The start, pause, resume and end buzz

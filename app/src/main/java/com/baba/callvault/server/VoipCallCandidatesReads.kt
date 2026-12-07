@@ -91,7 +91,11 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             val silenced = runCatching { c.javaClass.getMethod("isClientSilenced").invoke(c) as? Boolean }.getOrNull()
             val active = runCatching { c.javaClass.getMethod("isClientActive").invoke(c) as? Boolean }.getOrNull()
             noteActiveFlag(c, active)
-            VoipCallCandidates.RawCap(uid, source, silenced, active)
+            // BabApps #523: the capture's own device from the same record (null when the platform does not tell).
+            val device = runCatching { c.javaClass.getMethod("getAudioDevice").invoke(c) }.getOrNull()
+            val deviceType = runCatching { device?.javaClass?.getMethod("getType")?.invoke(device) as? Int }.getOrNull()
+            val deviceAddress = if (deviceType == 15) runCatching { device?.javaClass?.getMethod("getAddress")?.invoke(device) as? String }.getOrNull() else null
+            VoipCallCandidates.RawCap(uid, source, silenced, active, deviceType, deviceAddress)
         }
     }
 

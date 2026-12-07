@@ -10,13 +10,16 @@ package com.baba.callvault.server
 
 import java.lang.reflect.Method
 
+/** The answer to "does this uid hold this permission": the failures are named, never folded into "denied" (BabApps #523). */
+internal enum class PermAnswer { GRANTED, DENIED, NO_BINDER, NO_METHOD, THREW }
+
 /** The package facts the recorder reads (W3-G13 §3.2, §3.3). Null from any read means unreadable, never "no". */
 internal interface PackageReads {
     /** The packages a uid owns. */
     fun packagesForUid(uid: Int): Array<String>?
 
-    /** Whether [uid] holds [permission]: true granted, false denied, null unreadable (BabApps #523, a log line only). */
-    fun uidHoldsPermission(permission: String, uid: Int): Boolean? = null
+    /** Whether [uid] holds [permission] (BabApps #523, a log line only). */
+    fun uidPermission(permission: String, uid: Int): PermAnswer = PermAnswer.NO_METHOD
 
     /** The package that owns the provider [authority], and its uid. */
     fun providerOwner(authority: String): ProviderOwner?
@@ -46,9 +49,16 @@ internal class ReflectedPackageManager(private val pm: Any) : PackageReads {
         method("getPackagesForUid", 1).invoke(pm, uid) as? Array<String>
     }.getOrNull()
 
-    override fun uidHoldsPermission(permission: String, uid: Int): Boolean? = runCatching {
-        (method("checkUidPermission", 2).invoke(pm, permission, uid) as? Int)?.let { it == PERMISSION_GRANTED }
-    }.getOrNull()
+    override fun uidPermission(permission: String, uid: Int): PermAnswer {
+        val m = try { method("checkUidPermission", 2) } catch (e: NoSuchMethodException) { return PermAnswer.NO_METHOD }
+        return try {
+            when (m.invoke(pm, permission, uid) as? Int) {
+                null -> PermAnswer.THREW
+                PERMISSION_GRANTED -> PermAnswer.GRANTED
+                else -> PermAnswer.DENIED
+            }
+        } catch (e: Exception) { PermAnswer.THREW }
+    }
 
     override fun providerOwner(authority: String): PackageReads.ProviderOwner? = runCatching {
         val m = method("resolveContentProvider", 3)
@@ -93,7 +103,7 @@ internal object SystemPackageReads : PackageReads {
     private val system: ReflectedPackageManager? by lazy { ReflectedPackageManager.system() }
 
     override fun packagesForUid(uid: Int): Array<String>? = system?.packagesForUid(uid)
-    override fun uidHoldsPermission(permission: String, uid: Int): Boolean? = system?.uidHoldsPermission(permission, uid)
+    override fun uidPermission(permission: String, uid: Int): PermAnswer = system?.uidPermission(permission, uid) ?: PermAnswer.NO_BINDER
     override fun providerOwner(authority: String): PackageReads.ProviderOwner? = system?.providerOwner(authority)
     override fun providerSourceDir(authority: String): String? = system?.providerSourceDir(authority)
     override fun signerHashes(packageName: String): List<String>? = system?.signerHashes(packageName)

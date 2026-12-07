@@ -202,7 +202,7 @@ class NearCaptureTest {
         chunk(rec, 1_234_567L)
         muteState = false
         chunk(rec, 1_234_600L, allZero = false)
-        val said = lines.filter { it.contains("mic muted") || it.contains("mic unmuted") }
+        val said = lines.filter { it.contains("mic mute turned on") || it.contains("mic unmuted") }
         assertEquals(lines.toString(), 2, said.size)
         assertTrue(said.toString(), said[0].contains("at 1234567ms since capture start"))
         assertTrue(said.toString(), said[1].contains("since capture start"))

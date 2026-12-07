@@ -17,24 +17,24 @@ class MicMuteSpansTest {
 
     @Test
     fun `a closed spell is a span from its mute to its unmute`() {
-        val health = "VoIP mic muted by the call app at 12000ms\nVoIP mic unmuted at 20000ms after 8000ms"
+        val health = "VoIP system mic mute turned on at 12000ms\nVoIP mic unmuted at 20000ms after 8000ms"
         assertEquals(listOf(Span(12_000L, 20_000L)), MicMuteWatch.spansIn(health, endMs = 60_000L))
     }
 
     @Test
     fun `a spell still open at the end runs to the end of the call`() {
-        assertEquals(listOf(Span(30_000L, 60_000L)), MicMuteWatch.spansIn("VoIP mic muted by the call app at 30000ms", 60_000L))
+        assertEquals(listOf(Span(30_000L, 60_000L)), MicMuteWatch.spansIn("VoIP system mic mute turned on at 30000ms", 60_000L))
     }
 
     @Test
     fun `a spell that was already on at capture start keeps its suspect note and still counts`() {
-        val health = "VoIP mic muted by the call app at 0ms (already on at capture start: suspect, possibly stale)"
+        val health = "VoIP system mic mute turned on at 0ms (already on at capture start: suspect, possibly stale)"
         assertEquals(listOf(Span(0L, 60_000L)), MicMuteWatch.spansIn(health, 60_000L))
     }
 
     @Test
     fun `several spells and no health text`() {
-        val health = "VoIP mic muted by the call app at 1000ms\nVoIP mic unmuted at 2000ms after 1000ms\nVoIP mic muted by the call app at 5000ms\nVoIP mic unmuted at 6500ms after 1500ms"
+        val health = "VoIP system mic mute turned on at 1000ms\nVoIP mic unmuted at 2000ms after 1000ms\nVoIP system mic mute turned on at 5000ms\nVoIP mic unmuted at 6500ms after 1500ms"
         assertEquals(listOf(Span(1_000L, 2_000L), Span(5_000L, 6_500L)), MicMuteWatch.spansIn(health, 9_000L))
         assertEquals(emptyList<Span>(), MicMuteWatch.spansIn(null, 9_000L))
         assertEquals(emptyList<Span>(), MicMuteWatch.spansIn("nothing here", 9_000L))

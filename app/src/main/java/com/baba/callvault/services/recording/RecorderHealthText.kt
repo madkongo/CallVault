@@ -66,7 +66,7 @@ internal object RecorderHealthText {
 
     // ---- mic mute (MicMuteWatch, NearCapture) ----
 
-    private val MUTE_ON = Regex("""VoIP mic muted by the call app at (\d{1,9})ms( \(already on at capture start: suspect, possibly stale\))?""")
+    private val MUTE_ON = Regex("""VoIP system mic mute turned on at (\d{1,9})ms( \(already on at capture start: suspect, possibly stale\))?""")
     private val MUTE_OFF = Regex("""VoIP mic unmuted at (\d{1,9})ms after (\d{1,9})ms""")
     private val MUTE_SUMMARY = Regex("""VoIP mic mute summary: spells=(\d{1,7}) mutedMs=(\d{1,9}) retakesAvoided=(\d{1,7})""")
     private val MUTE_UNREADABLE = Regex("""VoIP mic mute state unreadable \(([^)]{1,300})\); re-takes behave as without mute detection""")

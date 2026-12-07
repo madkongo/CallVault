@@ -11,6 +11,7 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.server.A11yHold
 import com.baba.callvault.server.A11yUidAccess
 import com.baba.callvault.server.A11yWord
+import com.baba.callvault.server.PermAnswer
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.VoipLines as V
@@ -51,7 +52,11 @@ class A11yHealthTextTest {
             SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.FALSE), Arg.ms(0)),
             SafeLine.of(V.RT_A11Y_NEAR_ROUTE, Arg.status(15), Arg.code(A11yWord.MIC_BACK), Arg.ms(2_000)),
             SafeLine.of(V.RT_A11Y_NEAR_ROUTE, Arg.status(-1), Arg.code(A11yWord.MIC_NONE), Arg.ms(4_000)),
-            SafeLine.of(V.RT_A11Y_PERMS, Arg.code(A11yWord.TRUE), Arg.code(A11yWord.NULL)),
+            SafeLine.of(V.RT_A11Y_PERMS, Arg.code(PermAnswer.GRANTED), Arg.code(PermAnswer.NO_METHOD)),
+            SafeLine.of(V.RT_A11Y_CAPPED, Arg.code(A11yWord.CAP_OTHER)),
+            SafeLine.of(V.RT_A11Y_CALLAPP_ROUTE, Arg.uid(10417), Arg.status(15), Arg.code(A11yWord.MIC_BOTTOM), Arg.ms(300)),
+            SafeLine.of(V.RT_A11Y_TRACK, Arg.code(A11yWord.FIRST_MUTE), Arg.uid(10417), Arg.status(7), Arg.code(A11yWord.TRUE), Arg.ms(8_000)),
+            SafeLine.of(V.RT_A11Y_TRACKS, Arg.code(A11yWord.CALL_END), Arg.code(A11yWord.TRACKS_NO_ROWS), Arg.ms(9_000)),
             SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.GUARD_REOPENED), Arg.uid(10500)),
         ).forEach { assertEquals(it.render(), typed(it.render())) }
     }
@@ -63,7 +68,7 @@ class A11yHealthTextTest {
     }
 
     @Test fun `the health text yields only our lines`() {
-        val health = "VoIP sync summary x\napp-call mic path: A11Y (LIST_CONFIRMED)\nVoIP mic muted by the call app at 5ms\nVoIP a11y near capture silenced=FALSE at 0ms"
+        val health = "VoIP sync summary x\napp-call mic path: A11Y (LIST_CONFIRMED)\nVoIP system mic mute turned on at 5ms\nVoIP a11y near capture silenced=FALSE at 0ms"
         assertEquals(2, A11yHealthText.linesIn(health).size)
     }
 
@@ -91,7 +96,7 @@ class A11yHealthTextTest {
     }
 
     @Test fun `the new lines travel through the health text and the old, time-less shapes are not read as typed`() {
-        val health = listOf(other.render(), "VoIP a11y shell permissions: capture-output=TRUE concurrent-bypass=FALSE", "VoIP a11y near capture route: device type 15 mic MIC_BOTTOM at 0ms").joinToString("\n")
+        val health = listOf(other.render(), "VoIP a11y shell permissions: capture-output=GRANTED concurrent-bypass=DENIED", "VoIP a11y near capture route: device type 15 mic MIC_BOTTOM at 0ms").joinToString("\n")
         assertEquals(3, A11yHealthText.linesIn(health).size)
         assertNull(A11yHealthText.parse("VoIP a11y near capture silenced=FALSE"))
         assertNull(A11yHealthText.parse("VoIP a11y near capture route: device type 15 mic SECRET at 0ms".replace("SECRET", "Dana")))

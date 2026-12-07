@@ -11,6 +11,7 @@ integrations/scrcpy/ScrcpyLauncher.kt 2 # 2 raw Thread/HandlerThread/Executor st
 server/AppStartBinderSender.kt 3 # 3 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/BoundedProcess.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/BoundedReader.kt 1 # the single daemon reader thread of the Wireless debugging watch's in-process reads, one waiting read at most (BabApps #454, G04-A r8)
+server/FlingerTracks.kt 1 # the one daemon thread of a bounded AudioFlinger track look (800 ms process limit), at most two per call (first mute, call end), joined 1 s at stop (BabApps #523)
 server/DeliveryPackageCheck.kt 1 # cv-delivery-read: the single worker for the recorder's delivery package reads (one overall budget per decision, W3-G13 round 1 finding 4); never shared with the identity reads; process lifetime, daemon thread
 server/DirectAudioRecorderSession.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 server/RecorderClientPolicy.kt 1 # cv-identity-read: the single worker for the recorder's bounded package reads (1 s per caller read, W3-G13 §3.2, §17.4); process lifetime, daemon thread

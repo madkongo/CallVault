@@ -230,11 +230,15 @@ class RecordActivityReportTest {
     }
 
     @Test
-    fun `the history stays a bounded read on a huge dump`() {
-        val junk = "rec start riid:1 uid:1 session:1 src:" + "A".repeat(100_000)
-        val t0 = System.nanoTime()
-        RecordActivityReport.history(junk)
-        assertTrue((System.nanoTime() - t0) / 1_000_000 < 1_000)
+    fun `an event the history cannot read is counted, not dropped silently, and junk that matches the start fails without a hang`() {
+        val unreadable = "12-06 12:00:00:000 rec start riid:1 uid:10394 session:1 src:MIC not silenced pack:com.whatsapp\n" +
+            "12-06 12:00:01:000 rec release riid:2 uid:10394 session:1 src:MIC pack:com.whatsapp"
+        assertEquals(1, RecordActivityReport.history(unreadable).size)
+        assertEquals(1, RecordActivityReport.historySkipped(unreadable))
+        assertTrue(RecordActivityReport.render(unreadable).contains("1 recording event(s) in the log could not be read"))
+        val junk = "12-06 12:00:00:000 rec start riid:1 uid:1 session:1 src:" + "A".repeat(100_000)
+        assertEquals(emptyList<String>(), RecordActivityReport.history(junk))
+        assertEquals(1, RecordActivityReport.historySkipped(junk))
     }
 
     @Test

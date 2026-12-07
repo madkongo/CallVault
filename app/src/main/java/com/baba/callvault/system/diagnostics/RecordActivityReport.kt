@@ -176,6 +176,11 @@ object RecordActivityReport {
      */
     fun history(dumpsysAudio: String): List<String> = historyAll(dumpsysAudio).takeLast(HISTORY_MAX)
 
+    private val ANY_EVENT = Regex("""\brec (?:start|update|stop|release) riid:""")
+
+    /** Events in the dump the history could not read (an unknown layout, no package): said in the section, never silent. */
+    fun historySkipped(dumpsysAudio: String): Int = (ANY_EVENT.findAll(dumpsysAudio).count() - HISTORY_EVENT.findAll(dumpsysAudio).count()).coerceAtLeast(0)
+
     private fun historyAll(dumpsysAudio: String): List<String> = HISTORY_EVENT.findAll(dumpsysAudio).map { m ->
         val (day, ms, kind, riid, uid, src, sil, pack) = m.destructured
         val silenced = sil.trim().ifEmpty { "silence unknown" }
@@ -221,6 +226,8 @@ object RecordActivityReport {
                 if (all.size > HISTORY_MAX) appendLine("    (${all.size - HISTORY_MAX} older event(s) left out)")
                 all.takeLast(HISTORY_MAX).forEach { appendLine("    $it") }
             }
+            val skipped = historySkipped(dumpsysAudio)
+            if (skipped > 0) appendLine("    ($skipped recording event(s) in the log could not be read into this list: unknown layout or no package)")
 
             if (scan.ringSaturated) {
                 appendLine()

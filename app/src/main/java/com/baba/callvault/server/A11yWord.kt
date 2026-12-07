@@ -38,6 +38,9 @@ internal enum class A11yWord {
     // the recorder's own uid, the marker that proves an entry is ours, a host that does not use the list, and the guard's own failed steps
     LIST_ENTRY, MARKER_FAILED, ROOT_HOST, REASSERT_FAILED, REOPEN_FAILED, REASSERT_TIMEOUT,
 
+    // which cap of the #523 lines was reached, and the moments a track snapshot is taken
+    CAP_HOLD, CAP_GUARD, CAP_ROUTE, CAP_OTHER, CAP_DIAG, FIRST_MUTE, TRACKS_UNREADABLE, TRACKS_NO_ROWS,
+
     // which built-in microphone our near capture is routed to (the address Android gives it; any other address is never printed)
     MIC_BOTTOM, MIC_BACK, MIC_TOP, MIC_FRONT, MIC_OTHER, MIC_NONE,
 

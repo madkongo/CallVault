@@ -31,9 +31,13 @@ internal class NearGuardKit(
     private val mayHold: () -> Boolean = { true },
     /** Whether our near capture exists: with none (suspended, released) there is nothing to give up or re-open. */
     private val hasNear: () -> Boolean = { true },
+    /** BabApps #523: one bounded look at AudioFlinger's tracks at a moment ([A11yWord.FIRST_MUTE]); must not block the worker. */
+    private val tracksSnapshot: (A11yWord) -> Unit = {},
 ) : NearGuard.Actions {
+    override fun trackSnapshot(moment: A11yWord) = tracksSnapshot(moment)
+
     val guard = CallAppGuard()
-    val near = NearGuard(guard, readCaps, callUid, userMuted, this, hold::record)
+    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, log = hold::record)
     private val retakeWantedAtMs = AtomicLong(NO_REQUEST)
 
     init {

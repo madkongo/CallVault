@@ -56,11 +56,13 @@ class ReflectedPackageManagerTest {
         assertEquals(0x08000000L, fake.lastFlags)
     }
 
-    @Test fun `a uid permission is read as granted, denied, or unreadable`() {
+    @Test fun `a uid permission is granted, denied, or fails with a named reason`() {
         val r = ReflectedPackageManager(FakeLong())
-        assertEquals(true, r.uidHoldsPermission("granted.perm", 2000))
-        assertEquals(false, r.uidHoldsPermission("other.perm", 2000))
-        assertNull(ReflectedPackageManager(FakeInt()).uidHoldsPermission("granted.perm", 2000))
+        assertEquals(PermAnswer.GRANTED, r.uidPermission("granted.perm", 2000))
+        assertEquals(PermAnswer.DENIED, r.uidPermission("other.perm", 2000))
+        assertEquals(PermAnswer.NO_METHOD, ReflectedPackageManager(FakeInt()).uidPermission("granted.perm", 2000))
+        class Throws { fun checkUidPermission(p: String, u: Int): Int = throw IllegalStateException("x") }
+        assertEquals(PermAnswer.THREW, ReflectedPackageManager(Throws()).uidPermission("granted.perm", 2000))
     }
 
     @Test fun `int-flag platform`() {

@@ -78,7 +78,7 @@ class MicMuteWatchTest {
         feed.value = true; watch.sample(11_000)
         feed.value = false; watch.sample(22_000)
         assertEquals(
-            "VoIP mic muted by the call app at 11000ms\n" +
+            "VoIP system mic mute turned on at 11000ms\n" +
                 "VoIP mic unmuted at 22000ms after 11000ms\n" +
                 "VoIP mic mute summary: spells=1 mutedMs=11000 retakesAvoided=29",
             watch.diagnostics(retakesAvoided = 29),
@@ -164,7 +164,7 @@ class MicMuteWatchRecoveryTest {
     @Test
     fun `the verdict lines are picked out of the capture health text`() {
         val health = listOf(
-            "VoIP sync summary", "VoIP mic muted by the call app at 100ms",
+            "VoIP sync summary", "VoIP system mic mute turned on at 100ms",
             "VoIP stale mute verdict: the mute was already on", "VoIP mute began during the call and our mic reads zeros",
             "VoIP stale mute: 3 re-takes already made", "VoIP mic mute summary: spells=1",
         ).joinToString("\n")

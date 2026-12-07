@@ -202,9 +202,9 @@ internal class VoipCaptureSession(
 
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
     private val a11yWorker = A11yWorker()
-    private val guardKit = NearGuardKit(
+    private val guardKit: NearGuardKit = NearGuardKit(
         A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
-        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null },
+        { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null }, { FlingerTracks.snapshot(it, { startedNanos }, guardKit.hold::recordDiag) },
     )
 
     private val nearCapture = NearCapture(
@@ -845,7 +845,7 @@ internal class VoipCaptureSession(
 
     override fun stop() {
         if (!stopRequested.compareAndSet(false, true)) return
-        a11yWorker.shutdown() // first: no guard reading or act runs against records being released, and none writes give-up evidence for a call that is ending
+        val endTracks = FlingerTracks.snapshot(A11yWord.CALL_END, { startedNanos }, guardKit.hold::recordDiag); a11yWorker.shutdown() // endTracks: taken while the tracks are live, joined (bounded) after the release; shutdown first: no guard reading or act runs against records being released, and none writes give-up evidence for a call that is ending
         runCatching { muxThread?.join(STOP_JOIN_MS) }
         val writerDone = muxThread?.isAlive != true
         // The feeders leave their read (bounded) before the records are released under them, so none of them is
@@ -862,7 +862,7 @@ internal class VoipCaptureSession(
         // going (bounded by EncoderPump); its finish line says UNFINALISED until it is done. Nothing here touches the encoder,
         // the muxer or the descriptor, so nothing is stopped or released under a live writer.
         if (!writerDone) reportFault("VoIP stop: the capture thread is still finishing the file after ${STOP_JOIN_MS}ms; it finishes on its own")
-        encoder = null; muxer = null
+        encoder = null; muxer = null; runCatching { endTracks?.join(FlingerTracks.JOIN_MS) }
         guardKit.hold.end()
         AppLogger.i(TAG, "VoIP capture stopped: ${finishLine()}")
         CaptureAudit.assertNoneLive("after stopping VoIP capture")
