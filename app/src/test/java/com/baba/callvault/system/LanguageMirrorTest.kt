@@ -38,6 +38,7 @@ class LanguageMirrorTest {
     fun setUp() {
         app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.getEmptyLocaleList()
         prefs.setAppLanguageTag("fa")
+        LocalizedContext.resetNoneStreakForTest()
     }
 
     /** A context whose LocaleManager lookup throws, or answers null: the system's answer is not in hand. */
@@ -47,7 +48,8 @@ class LanguageMirrorTest {
     }
 
     @Test
-    fun `system reports no per-app language, so the stale tag is removed`() {
+    fun `system reports no per-app language twice in a row, so the stale tag is removed`() {
+        LocalizedContext.appLocale(app)
         LocalizedContext.appLocale(app)
         assertNull(AppPreferences(app).getAppLanguageTag())
     }
@@ -82,5 +84,32 @@ class LanguageMirrorTest {
         // Below 13: unchanged, the AppCompat answer is mirrored when there is one, and nothing is cleared.
         assertEquals(LocalizedContext.MirrorAction.Set("he"), LocalizedContext.mirrorAction(false, compat = he, system = LocalizedContext.SystemRead.Unread))
         assertEquals(LocalizedContext.MirrorAction.Keep, LocalizedContext.mirrorAction(false, compat = null, system = LocalizedContext.SystemRead.Unread))
+    }
+
+    // Row 55 (BabApps #528)
+    @Test
+    fun `one empty answer then a real one keeps the mirror and follows the real one`() {
+        LocalizedContext.appLocale(app) // empty answer: not yet confirmed
+        assertEquals("fa", AppPreferences(app).getAppLanguageTag())
+        app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags("he")
+        LocalizedContext.appLocale(app)
+        assertEquals("he", AppPreferences(app).getAppLanguageTag())
+    }
+
+    @Test
+    fun `an empty answer, an unreadable one, then an empty one is not a confirmed none`() {
+        LocalizedContext.appLocale(app)
+        LocalizedContext.appLocale(UnreadableLocales(app, throws = true))
+        LocalizedContext.appLocale(app)
+        assertEquals("fa", AppPreferences(app).getAppLanguageTag())
+    }
+
+    @Test
+    fun `the streak confirms from the second empty answer only`() {
+        val streak = LocalizedContext.NoneStreak()
+        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.None))
+        assertEquals(true, streak.confirms(LocalizedContext.SystemRead.None))
+        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.Unread))
+        assertEquals(false, streak.confirms(LocalizedContext.SystemRead.None))
     }
 }

@@ -43,7 +43,7 @@ object LocalizedContext {
         // boot, a worker, a notification after an update): AppCompat answers only once an activity loaded it
         // (review C143). On 13+ the mirror follows the system's own answer, so a language reset in Android's
         // settings does not leave a stale tag that a downgrade or a backup restore would replay (O3, BabApps #441).
-        prefs?.let { apply(it, mirrorAction(systemKnows, fromCompat, systemRead)) }
+        prefs?.let { apply(it, mirrorAction(systemKnows, fromCompat, systemRead, noneConfirmed = noneStreak.confirms(systemRead))) }
         return resolve(fromCompat, fromSystem, prefs?.getAppLanguageTag(), systemKnows)
     }
 
@@ -82,15 +82,33 @@ object LocalizedContext {
     }
 
     /**
-     * On 13+ only a SUCCESSFUL system read writes: a language is mirrored, "none" removes the key. An unread system
-     * changes nothing (a failed read is not "no language"). Below 13, unchanged: the AppCompat answer is mirrored when
-     * there is one, and nothing is cleared.
+     * Row 55 (BabApps #528): one empty answer from the system is not yet "no per-app language" (a transient empty answer would
+     * wipe the mirror). [confirms] is true from the second empty answer in a row; any real answer or an unread resets the count.
      */
-    internal fun mirrorAction(systemKnowsLocale: Boolean, compat: Locale?, system: SystemRead): MirrorAction =
+    internal class NoneStreak(private val needed: Int = 2) {
+        private var run = 0
+
+        @Synchronized fun confirms(read: SystemRead): Boolean {
+            if (read != SystemRead.None) { run = 0; return false }
+            run++
+            return run >= needed
+        }
+    }
+
+    private val noneStreak = NoneStreak()
+
+    @androidx.annotation.VisibleForTesting internal fun resetNoneStreakForTest() = noneStreak.confirms(SystemRead.Unread)
+
+    /**
+     * On 13+ only a SUCCESSFUL system read writes: a language is mirrored, a CONFIRMED "none" ([noneConfirmed]: the second empty
+     * answer in a row) removes the key. An unread system, or a first empty answer, changes nothing (a failed read is not "no
+     * language"). Below 13, unchanged: the AppCompat answer is mirrored when there is one, and nothing is cleared.
+     */
+    internal fun mirrorAction(systemKnowsLocale: Boolean, compat: Locale?, system: SystemRead, noneConfirmed: Boolean = true): MirrorAction =
         if (systemKnowsLocale) {
             when (system) {
                 is SystemRead.Has -> MirrorAction.Set(system.locale.toLanguageTag())
-                SystemRead.None -> MirrorAction.Clear
+                SystemRead.None -> if (noneConfirmed) MirrorAction.Clear else MirrorAction.Keep
                 SystemRead.Unread -> MirrorAction.Keep
             }
         } else {

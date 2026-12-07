@@ -13,6 +13,12 @@ import androidx.work.WorkInfo
 import com.baba.callvault.transcription.model.ModelDownloadFailures
 import com.baba.callvault.ui.screens.waitingLabelOf
 import com.baba.callvault.transcription.model.ModelDownloadWorker
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -354,5 +360,35 @@ class ModelDownloadStateTest {
         val labels = ModelDownloadState.WaitWhy.entries.associateWith { waitingLabelOf(it) }
         assertEquals(com.baba.callvault.R.string.transcription_model_waiting, labels.getValue(ModelDownloadState.WaitWhy.WIFI))
         assertEquals("two reasons share words: $labels", labels.size, labels.values.toSet().size)
+    }
+
+    // Row 125 (BabApps #528): the Wi-Fi note follows a network event while the screen is shown, not only a resume.
+    @Test
+    fun `a network event re-reads the state without any work change or resume`() = runTest {
+        val work = MutableStateFlow("enqueued")
+        val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+        var onUnmetered = true
+        val seen = mutableListOf<Pair<String, Boolean>>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            withNetworkTicks(work, ticks).collect { seen += it to onUnmetered }
+        }
+        assertEquals(listOf("enqueued" to true), seen)
+
+        onUnmetered = false // the Wi-Fi dropped
+        ticks.emit(Unit)
+        assertEquals(listOf("enqueued" to true, "enqueued" to false), seen)
+        job.cancel()
+    }
+
+    @Test
+    fun `without network events the state is read once per work change as before`() = runTest {
+        val work = MutableStateFlow("a")
+        val seen = mutableListOf<String>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            withNetworkTicks(work, emptyFlow()).collect { seen += it }
+        }
+        work.value = "b"
+        assertEquals(listOf("a", "b"), seen)
+        job.cancel()
     }
 }
