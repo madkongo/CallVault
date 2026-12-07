@@ -221,12 +221,23 @@ class WaitingRecordingsTest {
     }
 
     @Test
-    fun `the end of a call that holds only a header is removed, as the publisher would (BabApps #334)`() {
+    fun `the end of a call that holds only a header keeps it, so the verdict sees the real size and the publisher discards it later (BabApps #334)`() {
         val file = WaitingRecordings.create(context, null, "stub.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
         file.writeBytes(ByteArray(191))
-        assertFalse(WaitingRecordings.end(context, file, "stub.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
-        assertFalse(file.exists())
-        assertFalse(LiveStagingFiles.isLive(file))
+        assertTrue("kept: waitingEmpty must stay false, or an empty-capture notice and a Failed(EMPTY_FILE) follow", WaitingRecordings.end(context, file, "stub.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun `a never-connected 191-byte stub is NotConnected and discardable, never a failure`() {
+        val facts = com.baba.callvault.services.recording.verdict.CallFacts(
+            path = com.baba.callvault.services.recording.verdict.CapturePath.DIRECT,
+            finish = com.baba.callvault.services.recording.verdict.FinishState.FINALISED, sizeBytes = 191L,
+            connection = com.baba.callvault.services.recording.verdict.Connection.No,
+        )
+        val outcome = com.baba.callvault.services.recording.verdict.CallVerdict.judge(facts)
+        assertEquals(com.baba.callvault.data.health.CallOutcome.NotConnected, outcome)
+        assertTrue(com.baba.callvault.services.recording.verdict.CallVerdict.isDiscardableStub(facts, outcome))
     }
 
     @Test
