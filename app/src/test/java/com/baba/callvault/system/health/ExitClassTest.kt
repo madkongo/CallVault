@@ -80,7 +80,7 @@ class ExitClassTest {
 
     @Test
     fun `an unknown text with stop is UNKNOWN_STOP and still a user stop`() {
-        listOf("stop $pkg due to oem cleaner", "stop $pkg due to clear data", "[FORCE STOP] something new", "kill and stop by vendor").forEach {
+        listOf("stop $pkg due to vendor tool", "stop $pkg due to clear data", "[FORCE STOP] something new", "kill and stop by vendor").forEach {
             assertClass(ExitClass.UNKNOWN_STOP, it)
             assertTrue(it, AppStopHistory.isUserStop(userRequested(it)))
         }

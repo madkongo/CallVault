@@ -185,6 +185,12 @@ object DebugFaults {
 
         /** G02-D2 (#400): the takeover's capture delivers exact zeros instead of what it read (the both-sides gate must refuse it). Recorder side, debug only. */
         TAKEOVER_SILENT("takeover_silent"),
+
+        /**
+         * BabApps #533 proof seam: the recorder reads the app's newest exit as reason OTHER with this text (for example
+         * `iAwareR[SmartClean] -1ms(fg-service)`), so `am force-stop` on an emulator exercises the phone-kill return. No commas in the text.
+         */
+        OEM_EXIT_TEXT("oem_exit_text", textValued = true),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

@@ -246,11 +246,11 @@ class SharedStateResetTest {
         }
         com.baba.callvault.server.IdleDeathReturn.run(env)
         com.baba.callvault.server.AppStartBinderSender.idleReturnForTest = { }
-        org.junit.Assert.assertEquals(3, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
+        org.junit.Assert.assertEquals(3, com.baba.callvault.server.IdleDeathReturn.deliveriesLast24h(System.nanoTime() / 1_000_000L))
 
         SharedStateReset.resetAll()
 
-        org.junit.Assert.assertEquals("the lifetime count starts again", 0, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
+        org.junit.Assert.assertEquals("the 24-hour count starts again", 0, com.baba.callvault.server.IdleDeathReturn.deliveriesLast24h(System.nanoTime() / 1_000_000L))
         org.junit.Assert.assertNull("the idle seam is gone", com.baba.callvault.server.AppStartBinderSender.idleReturnForTest)
     }
 

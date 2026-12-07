@@ -9,6 +9,9 @@
 package com.baba.callvault.server
 
 import com.baba.callvault.server.AppDeathRedelivery.IdleVerdict
+import com.baba.callvault.system.health.OemKillText.ExitCause
+import com.baba.callvault.system.health.OemKillText.Feature
+import com.baba.callvault.system.health.OemKillText.Maker
 import com.baba.callvault.utils.safelog.SafeLine
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,7 +29,13 @@ class IdleDeathReturnTest {
 
     @get:Rule val tmp = TemporaryFolder()
 
+    private val HOUR = 3_600_000L
+
     @Before @After fun reset() = IdleDeathReturn.forgetForTest()
+
+    private companion object {
+        const val START_MS = 1_000_000_000L
+    }
 
     /** A scripted world: [running] is the answer of the process read at each look, in order; the last one repeats. */
     private class World(
@@ -35,6 +44,12 @@ class IdleDeathReturnTest {
         var stopped: Boolean? = false,
         running: List<Boolean?> = listOf(false),
         var apkGone: Boolean = false,
+        /** The stopped flag as read 2 s after the death; null = the same as [stopped]. */
+        var stoppedAtDeath: Boolean? = null,
+        var exit: ExitInfoRead.Result = ExitInfoRead.Result.UNREADABLE,
+        var oemOnly: Boolean = false,
+        var providerAnswers: Boolean = true,
+        startMs: Long = START_MS,
     ) : IdleDeathReturn.Env {
         private val script = running
         var looks = 0
@@ -43,19 +58,25 @@ class IdleDeathReturnTest {
         var cutAfterSleeps: Int? = null
         val said = mutableListOf<String>()
         var deliverThrows = false
+        private var clockMs = startMs
+        private var stoppedReads = 0
 
         override fun isCurrent() = current
         override fun isRecording() = recording
         override fun mainProcessRunning(): Boolean? = script[minOf(looks++, script.size - 1)]
-        override fun isStopped() = stopped
+        override fun isStopped(): Boolean? = if (stoppedReads++ == 0 && stoppedAtDeath != null) stoppedAtDeath else stopped
         override fun apkGone() = apkGone
+        override fun nowMs() = clockMs
+        override fun readExit() = exit
+        override fun oemOnly() = oemOnly
         override fun deliver(): Boolean {
             deliveries++
             if (deliverThrows) throw IllegalStateException("provider")
-            return true
+            return providerAnswers
         }
         override fun sleep(ms: Long): Boolean {
             slept += ms
+            clockMs += ms
             return cutAfterSleeps?.let { slept.size <= it } ?: true
         }
         override fun say(line: SafeLine) { said += line.render() }
@@ -64,7 +85,7 @@ class IdleDeathReturnTest {
     @Test
     fun `a stopped or unreadable-stopped app is never delivered to`() {
         val stopped = World(stopped = true)
-        assertEquals(IdleVerdict.STOPPED, IdleDeathReturn.run(stopped))
+        assertEquals("a stopped app whose exit cannot be read is left alone", IdleVerdict.STOPPED_CAUSE_UNKNOWN, IdleDeathReturn.run(stopped))
         assertEquals(0, stopped.deliveries)
         val unknown = World(stopped = null)
         assertEquals(IdleVerdict.STOPPED_UNKNOWN, IdleDeathReturn.run(unknown))
@@ -100,7 +121,7 @@ class IdleDeathReturnTest {
         val world = World(running = listOf(false, true))
         assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(world))
         assertEquals(1, world.deliveries)
-        assertEquals(listOf(30_000L, 30_000L), world.slept)
+        assertEquals(listOf(2_000L, 28_000L, 30_000L), world.slept)
     }
 
     @Test
@@ -108,23 +129,26 @@ class IdleDeathReturnTest {
         val world = World(running = listOf(false))
         assertEquals(IdleVerdict.CAP_DEATH, IdleDeathReturn.run(world))
         assertEquals(3, world.deliveries)
-        assertEquals(listOf(30_000L, 30_000L, 300_000L, 30_000L, 1_800_000L, 30_000L), world.slept)
-        assertEquals(3, IdleDeathReturn.lifetimeDeliveries())
+        assertEquals(listOf(2_000L, 28_000L, 30_000L, 300_000L, 30_000L, 1_800_000L, 30_000L), world.slept)
+        assertEquals(3, IdleDeathReturn.deliveriesLast24h(START_MS + HOUR))
     }
 
     @Test
-    fun `twelve deliveries per recorder lifetime across deaths, then none`() {
+    fun `twelve deliveries in a rolling 24 hours across deaths, then none until they are a day old`() {
         repeat(4) { IdleDeathReturn.run(World(running = listOf(false))) }
-        assertEquals(12, IdleDeathReturn.lifetimeDeliveries())
-        val fifth = World(running = listOf(false))
-        assertEquals(IdleVerdict.CAP_LIFETIME, IdleDeathReturn.run(fifth))
+        assertEquals(12, IdleDeathReturn.deliveriesLast24h(START_MS + HOUR))
+        val fifth = World(running = listOf(false), startMs = START_MS + HOUR)
+        assertEquals(IdleVerdict.CAP_DAY, IdleDeathReturn.run(fifth))
         assertEquals(0, fifth.deliveries)
+        val nextDay = World(running = listOf(false), startMs = START_MS + 25 * HOUR)
+        assertEquals("a recorder that lives for days is not stopped for good", IdleVerdict.CAP_DEATH, IdleDeathReturn.run(nextDay))
+        assertEquals(3, nextDay.deliveries)
     }
 
     @Test
     fun `a death that is superseded during a wait ends the thread without another delivery`() {
         val world = World(running = listOf(false))
-        world.cutAfterSleeps = 1
+        world.cutAfterSleeps = 2
         assertEquals(IdleVerdict.SUPERSEDED, IdleDeathReturn.run(world))
         assertEquals("the first wait finished, the verify wait was cut", 1, world.deliveries)
     }
@@ -134,7 +158,7 @@ class IdleDeathReturnTest {
         val world = World(running = listOf(false, true)).apply { deliverThrows = true }
         assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(world))
         assertTrue(world.said.any { it.contains("delivery threw") })
-        assertEquals(1, IdleDeathReturn.lifetimeDeliveries())
+        assertEquals(1, IdleDeathReturn.deliveriesLast24h(START_MS + HOUR))
     }
 
     @Test
@@ -152,7 +176,7 @@ class IdleDeathReturnTest {
         val world = World(running = listOf(true), apkGone = true)
         assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(world))
         assertEquals(1, world.deliveries)
-        assertEquals(1, IdleDeathReturn.lifetimeDeliveries())
+        assertEquals(1, IdleDeathReturn.deliveriesLast24h(START_MS + HOUR))
     }
 
     @Test
@@ -172,7 +196,7 @@ class IdleDeathReturnTest {
         assertEquals(0, rec.deliveries)
         repeat(12) { IdleDeathReturn.run(World(running = listOf(true), apkGone = true)) }
         val late = World(running = listOf(true), apkGone = true)
-        assertEquals(IdleVerdict.CAP_LIFETIME, IdleDeathReturn.run(late))
+        assertEquals(IdleVerdict.CAP_DAY, IdleDeathReturn.run(late))
         assertEquals(0, late.deliveries)
     }
 
@@ -188,6 +212,153 @@ class IdleDeathReturnTest {
         assertEquals(IdleVerdict.DELIVER, AppDeathRedelivery.idleVerdict(true, false, true, false, 0, 0, apkGone = true))
         assertEquals(IdleVerdict.RUNNING, AppDeathRedelivery.idleVerdict(true, false, true, false, 1, 0, apkGone = true))
         assertEquals(IdleVerdict.RUNNING, AppDeathRedelivery.idleVerdict(true, false, true, false, 0, 0, apkGone = false))
+    }
+
+    // ---- BabApps #533: the phone closed the app and left it stopped ----
+
+    private val smartClean = ExitCause.OemAuto(Maker.HONOR_HUAWEI, Feature.SMART_CLEAN)
+    private fun read(cause: ExitCause?, newerUser: Boolean = false) =
+        ExitInfoRead.Result(cause, true, newerUser, ExitInfoRead.Source.BINDER, ExitInfoRead.Match.PID, 13, 125)
+
+    private fun phoneKilled(running: List<Boolean?> = listOf(false, true), startMs: Long = START_MS) =
+        World(running = running, stopped = true, stoppedAtDeath = true, exit = read(smartClean), startMs = startMs)
+
+    @Test
+    fun `a stopped app that the phone closed is delivered to, once, and ends when it runs again`() {
+        val world = phoneKilled()
+        assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(world))
+        assertEquals(1, world.deliveries)
+        assertEquals("the stopped flag is read at 2 s, the decision at 30 s", listOf(2_000L, 28_000L, 30_000L), world.slept)
+        assertTrue(world.said.any { it.contains("oem return: verdict RETURN_AFTER_OEM cause OEM_AUTO feature SMART_CLEAN") })
+        assertTrue(world.said.any { it.contains("provider answered") })
+        assertTrue(world.said.any { it.contains("the app's process is running again") })
+    }
+
+    @Test
+    fun `a user force stop is left stopped and nothing is delivered`() {
+        val world = World(stopped = true, stoppedAtDeath = true, exit = read(ExitCause.User("settings")))
+        assertEquals(IdleVerdict.STOPPED_BY_USER, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `a stop that came after the kill is respected`() {
+        val world = World(stopped = true, stoppedAtDeath = false, exit = read(smartClean))
+        assertEquals(IdleVerdict.STOPPED_AFTER_KILL, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `a stopped read at the death that failed trusts the phone's cause`() {
+        val world = World(running = listOf(false, true), stopped = true, stoppedAtDeath = null, exit = read(smartClean))
+        // stoppedAtDeath null means "same as stopped"; force the unreadable death-time read through a throwing first read instead.
+        val env = object : IdleDeathReturn.Env by world {
+            private var first = true
+            override fun isStopped(): Boolean? = if (first) { first = false; throw IllegalStateException("pm") } else true
+        }
+        assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(env))
+        assertEquals(1, world.deliveries)
+    }
+
+    @Test
+    fun `an exit history that cannot be read leaves the stopped app alone and says so`() {
+        val world = World(stopped = true, stoppedAtDeath = true)
+        assertEquals(IdleVerdict.STOPPED_CAUSE_UNKNOWN, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+        assertTrue(world.said.any { it.contains("exit history could not be read") })
+    }
+
+    @Test
+    fun `a newer user stop after the phone's kill is respected`() {
+        val world = World(stopped = true, stoppedAtDeath = true, exit = read(smartClean, newerUser = true))
+        assertEquals(IdleVerdict.STOPPED_BY_USER, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `a throwing exit read is unreadable, never a delivery`() {
+        val env = object : IdleDeathReturn.Env by World(stopped = true, stoppedAtDeath = true) {
+            override fun readExit(): ExitInfoRead.Result = throw IllegalStateException("binder")
+        }
+        assertEquals(IdleVerdict.STOPPED_CAUSE_UNKNOWN, IdleDeathReturn.run(env))
+    }
+
+    @Test
+    fun `a provider that does not answer is logged as a refused hand-over, distinct from an app that stays down`() {
+        val world = phoneKilled(running = listOf(false)).apply { providerAnswers = false }
+        assertEquals(IdleVerdict.CAP_DEATH, IdleDeathReturn.run(world))
+        assertEquals(3, world.deliveries)
+        assertEquals(3, world.said.count { it.contains("did not answer the hand-over") })
+        assertTrue(world.said.any { it.contains("provider answered but") }.not())
+    }
+
+    @Test
+    fun `an app that stays down after an answered hand-over logs the not-back line`() {
+        val world = phoneKilled(running = listOf(false))
+        assertEquals(IdleVerdict.CAP_DEATH, IdleDeathReturn.run(world))
+        assertTrue(world.said.any { it.contains("provider answered but the app's process is still not running") })
+    }
+
+    @Test
+    fun `the seventh phone-kill return in 24 hours is not made and the cap is told`() {
+        repeat(6) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        assertEquals(6, IdleDeathReturn.phoneReturnsLast24h(START_MS + 3 * HOUR))
+        val seventh = phoneKilled(startMs = START_MS + 2 * HOUR)
+        assertEquals(IdleVerdict.CAP_DAY, IdleDeathReturn.run(seventh))
+        assertEquals(0, seventh.deliveries)
+        assertTrue(seventh.said.any { it.contains("not bringing the app back again today") })
+    }
+
+    @Test
+    fun `the cap clears when the returns are a day old`() {
+        repeat(6) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        val later = phoneKilled(startMs = START_MS + 26 * HOUR)
+        assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(later))
+        assertEquals(1, later.deliveries)
+    }
+
+    @Test
+    fun `one death's own repeated deliveries do not count against its cap`() {
+        repeat(5) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        val sixth = phoneKilled(running = listOf(false), startMs = START_MS + 2 * HOUR)
+        assertEquals("all three deliveries of the sixth death are made", IdleVerdict.CAP_DEATH, IdleDeathReturn.run(sixth))
+        assertEquals(3, sixth.deliveries)
+    }
+
+    @Test
+    fun `a death within 10 minutes of the last return doubles the first wait`() {
+        IdleDeathReturn.run(phoneKilled())
+        val bounced = phoneKilled(startMs = START_MS + 3 * 60_000L)
+        IdleDeathReturn.run(bounced)
+        assertEquals(listOf(2_000L, 58_000L, 30_000L), bounced.slept)
+        val third = phoneKilled(startMs = START_MS + 6 * 60_000L)
+        IdleDeathReturn.run(third)
+        assertEquals("120 s in all", listOf(2_000L, 118_000L, 30_000L), third.slept)
+    }
+
+    @Test
+    fun `an ordinary idle death far from our last return waits the usual 30 seconds`() {
+        IdleDeathReturn.run(phoneKilled())
+        val later = phoneKilled(startMs = START_MS + 40 * 60_000L)
+        IdleDeathReturn.run(later)
+        assertEquals(listOf(2_000L, 28_000L, 30_000L), later.slept)
+    }
+
+    @Test
+    fun `the shizuku host leaves an ordinary idle death alone but still returns after a phone kill`() {
+        val ordinary = World(oemOnly = true)
+        assertEquals(IdleVerdict.LEAVE_ALONE, IdleDeathReturn.run(ordinary))
+        assertEquals(0, ordinary.deliveries)
+        val phone = phoneKilled().apply { oemOnly = true }
+        assertEquals(IdleVerdict.RUNNING, IdleDeathReturn.run(phone))
+        assertEquals(1, phone.deliveries)
+    }
+
+    @Test
+    fun `the always-on lines of the new decisions carry no text of the exit`() {
+        val world = phoneKilled()
+        IdleDeathReturn.run(world)
+        assertTrue(world.said.none { it.contains("SmartClean") || it.contains("iAware") })
     }
 
     // ---- the /proc read ----
@@ -222,6 +393,6 @@ class IdleDeathReturnTest {
         val dir = proc("7" to pkg.replace("callvault", "other"))
         File(dir, "7/cmdline").apply { delete(); mkdirs() } // a directory where the file should be: reading it fails, the pid still exists
         assertNull(IdleDeathReturn.ProcessList.mainRunning(pkg, dir))
-        assertFalse(IdleDeathReturn.lifetimeDeliveries() > 0)
+        assertFalse(IdleDeathReturn.deliveriesLast24h(START_MS + HOUR) > 0)
     }
 }

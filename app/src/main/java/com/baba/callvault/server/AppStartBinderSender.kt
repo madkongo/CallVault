@@ -84,6 +84,7 @@ internal object AppStartBinderSender {
         watchedProvider = null
         ownerTouch = null
         idleReturnForTest = null
+        synchronized(recentClientPids) { recentClientPids.clear() }
     }
 
     /** The Shizuku host's provider touch (null in the standalone host, which learns the provider binder from its own deliveries). */
@@ -150,8 +151,26 @@ internal object AppStartBinderSender {
     /** The dump the app queries ("self_stop"): "self_stop_at=<ms>" or "none". */
     fun selfStopFact(): String = selfStopAtMillis.takeIf { it > 0L }?.let { "self_stop_at=$it" } ?: "none"
 
+    /**
+     * The process ids that recently called this host (the app's main process and its `:drive` copier). The exit record of the app's death
+     * is matched by one of them (BabApps #533, [ExitInfoRead.pick]); a record of another process never is, whatever its id.
+     */
+    private val recentClientPids = java.util.ArrayDeque<Int>()
+
+    private fun rememberClientPid(pid: Int) {
+        if (pid <= 0 || pid == android.os.Process.myPid()) return
+        synchronized(recentClientPids) {
+            if (recentClientPids.contains(pid)) return
+            if (recentClientPids.size >= MAX_CLIENT_PIDS) recentClientPids.removeFirst()
+            recentClientPids.addLast(pid)
+        }
+    }
+
+    private fun clientPids(): Set<Int> = synchronized(recentClientPids) { recentClientPids.toSet() }
+
     /** Called for every transaction an app process makes on this daemon's binder: the app holds the binder. */
     fun noteClientCall() {
+        rememberClientPid(Binder.getCallingPid())
         lastClientCallElapsed = android.os.SystemClock.elapsedRealtime()
         clientSignals.noteHold(lastClientCallElapsed)
         // The Shizuku host after an app death: the restarted app's provider is a new binder, and its first call on this host is the
@@ -250,9 +269,9 @@ internal object AppStartBinderSender {
         }
         ownerTouch?.onAppDied()
         if (!recording) {
-            // The standalone host brings an idle app back with the call it already makes (G07-D); the Shizuku host's watch is G05's.
-            if (ctx.wake == WakeStrategy.SEND_BINDER) startIdleReturn(ctx, generation)
-            else AppLogger.i(TAG, "The app's process died; idle, leaving the app alone")
+            // The standalone host brings an idle app back with the call it already makes (G07-D). The Shizuku host does so only after the
+            // phone closed it (BabApps #533, IdleDeathReturn.Env.oemOnly): an ordinary idle death is left to the next call's broadcast.
+            startIdleReturn(ctx, generation, System.currentTimeMillis())
             return
         }
         if (mayRestart) {
@@ -268,8 +287,13 @@ internal object AppStartBinderSender {
      * One thread per idle death (G07-D, [IdleDeathReturn]): ends at the first rule that says so, and its waits end within a second of a
      * newer death, so a crash loop never piles threads up.
      */
-    private fun startIdleReturn(ctx: DeathContext, generation: Int) {
+    private fun startIdleReturn(ctx: DeathContext, generation: Int, diedAtWallMs: Long) {
         val env = object : IdleDeathReturn.LoggingEnv() {
+            override fun oemOnly() = ctx.wake == WakeStrategy.TOUCH_PROVIDER
+            override fun readExit(): ExitInfoRead.Result {
+                val pkg = appPackage(ctx.authority) ?: return ExitInfoRead.Result.UNREADABLE
+                return ExitInfoRead.read(pkg, clientPids(), diedAtWallMs, DebugFaults.current().text(DebugFaults.Fault.OEM_EXIT_TEXT))
+            }
             override fun isCurrent() = generation == loopGeneration
             override fun isRecording() = ctx.isRecording()
             override fun mainProcessRunning(): Boolean? = appPackage(ctx.authority)?.let { IdleDeathReturn.ProcessList.mainRunning(it) }
@@ -277,7 +301,7 @@ internal object AppStartBinderSender {
             // One exists() per app death, no polling (G04-D2 §2.11).
             override fun apkGone() = !java.nio.file.Files.exists(java.nio.file.Paths.get(ctx.apkPath))
             override fun deliver(): Boolean {
-                val ok = wakeApp(ctx.binder, ctx.authority, ctx.apkPath, WakeStrategy.SEND_BINDER)
+                val ok = wakeApp(ctx.binder, ctx.authority, ctx.apkPath, ctx.wake)
                 // The delivery starts the app's process, which fires the uid observer: the echo window keeps it from sending a second time.
                 lastSentAt = android.os.SystemClock.elapsedRealtime()
                 return ok
@@ -600,6 +624,9 @@ internal object AppStartBinderSender {
     }
 
     private const val WATCH_TICK_MS = 1_000L
+
+    /** Process ids of recent callers kept for the exit-record match. */
+    private const val MAX_CLIENT_PIDS = 6
 
     /** An idle death's waits check for a newer death at this gap. */
     private const val IDLE_SLICE_MS = 1_000L

@@ -71,8 +71,12 @@ object ExitEvents {
 
     /** The kind of a reason. A USER_REQUESTED exit is a force-stop only when its text says "stop" ([AppStopHistory.isUserStop]). */
     fun kindOf(record: ExitRecord): Kind = when (record.reason) {
-        ApplicationExitInfo.REASON_USER_REQUESTED ->
-            if (AppStopHistory.isUserStop(record)) Kind.FORCE_STOP else Kind.CLOSED_BY_YOU
+        ApplicationExitInfo.REASON_USER_REQUESTED -> when {
+            AppStopHistory.isUserStop(record) -> Kind.FORCE_STOP
+            // The phone's own cleaner force-stopped it (BabApps #533): a background kill, not the user's Force stop.
+            AppStopHistory.classify(record) == AppStopHistory.ExitClass.OEM_STOP -> Kind.BACKGROUND_KILL
+            else -> Kind.CLOSED_BY_YOU
+        }
         ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_OTHER,
         ApplicationExitInfo.REASON_FREEZER, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> Kind.BACKGROUND_KILL
         ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR,

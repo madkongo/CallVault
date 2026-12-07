@@ -81,8 +81,12 @@ object AppDeathRedelivery {
     /** Deliveries for one idle death. */
     const val IDLE_MAX_PER_DEATH = 3
 
-    /** Deliveries for one recorder lifetime (a recorder restart is a fresh start of everything; the app tells every stand-down, G07 §5.5). */
-    const val IDLE_MAX_PER_LIFETIME = 12
+    /**
+     * Deliveries in any rolling 24 hours (BabApps #533). It was 12 for the whole recorder lifetime, which stops a long-lived recorder from
+     * returning the app for good after a few days of a daily killer. The phone-kill returns have their own, smaller cap
+     * ([StoppedReturnPolicy.MAX_RETURNS_PER_DAY]); the app tells every stand-down.
+     */
+    const val IDLE_MAX_PER_DAY = 12
 
     /** What one look at an idle death decides, in the order the reads are made. */
     enum class IdleVerdict {
@@ -98,14 +102,31 @@ object AppDeathRedelivery {
         /** The process list could not be read: unknown is "running", no delivery. */
         PROC_UNREADABLE,
 
-        /** Force-stopped: left stopped (item 115). */
+        /** Force-stopped: left stopped (item 115). Only a RUNNING process with the flag reads this now; an absent one goes through [StoppedReturnPolicy]. */
         STOPPED,
+
+        /** BabApps #533: stopped, and the exit record says the user (or a cause we cannot place) did it: left stopped. */
+        STOPPED_BY_USER,
+
+        /** BabApps #533: stopped, and the exit record could not be read or found: left stopped. */
+        STOPPED_CAUSE_UNKNOWN,
+
+        /** BabApps #533: the flag was not set when the app died, so someone stopped the dead app: left stopped. */
+        STOPPED_AFTER_KILL,
+
+        /** BabApps #533: the phone closed the app and left it stopped: a delivery is due. */
+        DELIVER_OEM,
+
+        /** BabApps #533: the Shizuku host brings back only after a phone kill; this death was not one. */
+        LEAVE_ALONE,
 
         /** The stopped state could not be read: no delivery. */
         STOPPED_UNKNOWN,
 
         CAP_DEATH,
-        CAP_LIFETIME,
+
+        /** Too many deliveries in the last 24 hours (for the phone-kill returns, [StoppedReturnPolicy.MAX_RETURNS_PER_DAY] of them). */
+        CAP_DAY,
         DELIVER,
     }
 
@@ -115,7 +136,7 @@ object AppDeathRedelivery {
      * stopped state read as false.
      */
     fun idleVerdict(
-        current: Boolean, recording: Boolean, mainRunning: Boolean?, stopped: Boolean?, deliveriesThisDeath: Int, deliveriesLifetime: Int,
+        current: Boolean, recording: Boolean, mainRunning: Boolean?, stopped: Boolean?, deliveriesThisDeath: Int, deliveriesLastDay: Int,
         apkGone: Boolean = false,
     ): IdleVerdict = when {
         !current -> IdleVerdict.SUPERSEDED
@@ -127,7 +148,7 @@ object AppDeathRedelivery {
         stopped == true -> IdleVerdict.STOPPED
         stopped == null -> IdleVerdict.STOPPED_UNKNOWN
         deliveriesThisDeath >= IDLE_MAX_PER_DEATH -> IdleVerdict.CAP_DEATH
-        deliveriesLifetime >= IDLE_MAX_PER_LIFETIME -> IdleVerdict.CAP_LIFETIME
+        deliveriesLastDay >= IDLE_MAX_PER_DAY -> IdleVerdict.CAP_DAY
         else -> IdleVerdict.DELIVER
     }
 

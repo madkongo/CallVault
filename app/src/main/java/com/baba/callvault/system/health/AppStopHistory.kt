@@ -88,6 +88,12 @@ object AppStopHistory {
 
         /** "stop" with a reason we do not know (an OEM text, a future AOSP one). Counted as a user stop, as before. */
         UNKNOWN_STOP,
+
+        /**
+         * The phone's own cleaner force-stopped the app (Honor's PowerGenie: "from pid N (system) iAwareR[PowerGenie ...]"; vivo's
+         * "single-cleaner"; Xiaomi's "LockScreenClean"), BabApps #533. Not a user stop: nobody is told "You stopped CallVault".
+         */
+        OEM_STOP,
     }
 
     private const val UPDATE_REASON = "installPackageLI"
@@ -106,6 +112,8 @@ object AppStopHistory {
     fun classify(exit: ExitRecord): ExitClass? {
         if (exit.reason != ApplicationExitInfo.REASON_USER_REQUESTED) return null
         val description = exit.description ?: return ExitClass.NO_TEXT
+        // The caller named in the text decides (OemKillText): a Settings stop stays the user's even when a phone tag follows it.
+        if (OemKillText.classify(exit.reason, description, exit.importance) is OemKillText.ExitCause.OemAuto) return ExitClass.OEM_STOP
         if (!description.contains("stop", ignoreCase = true)) return ExitClass.CLOSED
         val text = withoutTag(description)
         // Case-blind where Android's or an OEM's wording may vary; the package-manager reasons are code names, exact.

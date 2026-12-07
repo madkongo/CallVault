@@ -32,7 +32,18 @@ object KillReport {
 
     /** The anchored kill events of the last 24 hours, newest first. */
     fun recent(events: List<Event>, nowMillis: Long): List<Event> =
-        events.filter { it.kind == Kind.BACKGROUND_KILL && nowMillis - it.atMillis in 0..WINDOW_MS }.sortedByDescending { it.atMillis }
+        events.filter { it.kind == Kind.BACKGROUND_KILL && nowMillis - it.atMillis in 0..WINDOW_MS && !isNamedPhoneKill(it) }
+            .sortedByDescending { it.atMillis }
+
+    /**
+     * A kill the phone's own feature is named in (SmartClean, a lock-screen clean, an iAware low-memory kill ...): [OemKillNotice] tells it
+     * from the first one (BabApps #533), so this card does not count it a second time. A plain memory kill with no phone tag stays here.
+     */
+    fun isNamedPhoneKill(event: Event): Boolean = when (val cause = OemKillText.classify(event.reason, event.description, event.importance)) {
+        is OemKillText.ExitCause.OemAuto, is OemKillText.ExitCause.OemGesture -> true
+        is OemKillText.ExitCause.Memory -> cause.maker != null
+        else -> false
+    }
 
     /** The message, or null: unreadable history, fewer than [MIN_EVENTS], or every one already dismissed (a newer event shows it again). */
     fun decide(events: List<Event>?, nowMillis: Long, dismissedAtMillis: Long): Message? {

@@ -17,8 +17,8 @@ import org.junit.Test
 class AppDeathRedeliveryIdleTest {
 
     private fun verdict(
-        current: Boolean = true, recording: Boolean = false, running: Boolean? = false, stopped: Boolean? = false, death: Int = 0, life: Int = 0,
-    ) = AppDeathRedelivery.idleVerdict(current, recording, running, stopped, death, life)
+        current: Boolean = true, recording: Boolean = false, running: Boolean? = false, stopped: Boolean? = false, death: Int = 0, day: Int = 0,
+    ) = AppDeathRedelivery.idleVerdict(current, recording, running, stopped, death, day)
 
     @Test
     fun `delivery needs every positive read`() {
@@ -36,10 +36,10 @@ class AppDeathRedeliveryIdleTest {
     }
 
     @Test
-    fun `the caps are three per death and twelve per lifetime`() {
-        assertEquals(IdleVerdict.DELIVER, verdict(death = 2, life = 11))
+    fun `the caps are three per death and twelve in any rolling 24 hours`() {
+        assertEquals(IdleVerdict.DELIVER, verdict(death = 2, day = 11))
         assertEquals(IdleVerdict.CAP_DEATH, verdict(death = 3))
-        assertEquals(IdleVerdict.CAP_LIFETIME, verdict(life = 12))
+        assertEquals(IdleVerdict.CAP_DAY, verdict(day = 12))
     }
 
     @Test
