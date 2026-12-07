@@ -130,18 +130,26 @@ internal class NearGuard(
 
     fun due(nowMs: Long): Boolean = nextAtMs.get().let { it == Long.MIN_VALUE || nowMs >= it }
 
-    /** Runs one reading if due. [nearSilenced]: Android's flag on our own near record, asked only when a reading is due and logged when it changes. Returns true when the guard acted. */
-    fun tick(nowMs: Long, nearSilenced: () -> Boolean?): Boolean {
+    /** The device our near record is routed to (BabApps #523): [type] is `AudioDeviceInfo.getType()`, [address] only read for a built-in mic. */
+    data class NearRoute(val type: Int, val address: String?)
+
+    /**
+     * Runs one reading if due. [nearSilenced]: Android's flag on our own near record, [nearRoute]: the device it is routed to; both asked only when a
+     * reading is due and logged when they change. Returns true when the guard acted.
+     */
+    fun tick(nowMs: Long, nearRoute: () -> NearRoute? = { null }, nearSilenced: () -> Boolean?): Boolean {
         if (!due(nowMs) || guard.isGivenUp) return false
         nextAtMs.set(nowMs + PERIOD_MS)
         val near = runCatching(nearSilenced).getOrNull()
-        if (near != lastNear || !nearSaid) { lastNear = near; nearSaid = true; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.tri(near)))) }
+        if (near != lastNear || !nearSaid) { lastNear = near; nearSaid = true; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.tri(near)), Arg.ms(nowMs))) }
+        noteRoute(runCatching(nearRoute).getOrNull(), nowMs)
         val caps = readCaps()
         lastCaps = caps; lastCapsAtMs = nowMs
         if (caps == null) { noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
         val uid = callUid()
         if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
-        noteCallApp(CallAppCaptures.of(caps, uid))
+        noteCallApp(CallAppCaptures.of(caps, uid), nowMs)
+        if (uid < 0) noteOthers(caps, nowMs)
         return when (guard.onReading(CallAppCaptures.silenced(caps, uid), runCatching(userMuted).getOrNull(), near).also { noteThirdParty(it, uid) }) {
             CallAppGuard.Step.NOTHING, CallAppGuard.Step.THIRD_PARTY -> false
             CallAppGuard.Step.GIVE_UP -> { release(A11yWord.GUARD_RELEASED_NEAR, uid); actions.giveUp(uid); true }
@@ -195,19 +203,60 @@ internal class NearGuard(
         log(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(uid)))
     }
 
+    private var routeSaid = false
+    private var lastRoute: NearRoute? = null
+    private var routeLines = 0
+
+    /** Our near record's routed device: said at the first reading that has one and again on each change (a lost route is said once), at most [MAX_ROUTE_LINES] a call. */
+    private fun noteRoute(route: NearRoute?, nowMs: Long) {
+        if (!routeSaid && route == null) return
+        if (routeSaid && route == lastRoute) return
+        routeSaid = true; lastRoute = route
+        if (routeLines++ >= MAX_ROUTE_LINES) return
+        val mic = if (route?.type == TYPE_BUILTIN_MIC) A11yWord.micAddress(route.address) else A11yWord.MIC_NONE
+        log(SafeLine.of(V.RT_A11Y_NEAR_ROUTE, Arg.status(route?.type ?: -1), Arg.code(mic), Arg.ms(nowMs)))
+    }
+
+    private var seenOthers: Map<Int, String> = emptyMap()
+    private var otherLines = 0
+
+    /**
+     * The call app is not known (BabApps #523, matrix 5.2 item 8): every capture of another app, once when it appears, when its source or flags change and when
+     * it ends, so a report shows who held the mic when the guard could not name the call app. Platform uids (below 10000, ours among them) are left out,
+     * and the lines have their own cap [MAX_OTHER_LINES] so a flickering bystander cannot use up the guard's.
+     */
+    private fun noteOthers(caps: List<VoipCallCandidates.RawCap>, nowMs: Long) {
+        val others = caps.filter { it.uid >= APP_UID_START }.associateBy { it.uid }
+        val now = others.mapValues { "${it.value.source}/${it.value.silenced}/${it.value.active}" }
+        for ((uid, cap) in others) {
+            val before = seenOthers[uid]
+            if (before == now.getValue(uid)) continue
+            noteOther(if (before == null) A11yWord.APPEARED else A11yWord.CHANGED, cap, nowMs)
+        }
+        for ((uid, key) in seenOthers) if (uid !in others) {
+            noteOther(A11yWord.ENDED, VoipCallCandidates.RawCap(uid, key.substringBefore('/').toIntOrNull() ?: -1, false, false), nowMs)
+        }
+        seenOthers = now
+    }
+
+    private fun noteOther(word: A11yWord, cap: VoipCallCandidates.RawCap, nowMs: Long) {
+        if (otherLines++ >= MAX_OTHER_LINES) return
+        log(SafeLine.of(V.RT_A11Y_OTHER, Arg.code(word), Arg.uid(cap.uid), Arg.status(cap.source), Arg.code(A11yWord.tri(cap.silenced)), Arg.code(A11yWord.tri(cap.active)), Arg.ms(nowMs)))
+    }
+
     /** One line per change of the call app's captures (by uid and shape), at most [MAX_LINES] a call. */
-    private fun noteCallApp(mine: List<VoipCallCandidates.RawCap>) {
+    private fun noteCallApp(mine: List<VoipCallCandidates.RawCap>, nowMs: Long) {
         val now = mine.associate { it.uid to "${it.source}/${it.silenced}/${it.active}" }
         for (c in mine) {
             val before = seen[c.uid]
             val key = now.getValue(c.uid)
             if (before == key) continue
             val word = if (before == null) A11yWord.APPEARED else A11yWord.CHANGED
-            note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(word), Arg.uid(c.uid), Arg.status(c.source), Arg.code(A11yWord.tri(c.silenced))))
+            note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(word), Arg.uid(c.uid), Arg.status(c.source), Arg.code(A11yWord.tri(c.silenced)), Arg.ms(nowMs)))
             // appeared or changed SOURCE (not just the silenced flag, which is the guard's own evidence and has its own re-assert)
             if (before == null || before.substringBefore('/') != key.substringBefore('/')) runCatching { actions.callAppChanged() }
         }
-        for ((uid, key) in seen) if (uid !in now) note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.ENDED), Arg.uid(uid), Arg.status(key.substringBefore('/').toIntOrNull() ?: -1), Arg.code(A11yWord.tri(false))))
+        for ((uid, key) in seen) if (uid !in now) note(SafeLine.of(V.RT_A11Y_CALLAPP, Arg.code(A11yWord.ENDED), Arg.uid(uid), Arg.status(key.substringBefore('/').toIntOrNull() ?: -1), Arg.code(A11yWord.tri(false)), Arg.ms(nowMs)))
         seen = now
     }
 
@@ -219,5 +268,15 @@ internal class NearGuard(
         const val SOON_MS = 250L
         const val MAX_LINES = 40
         const val UNREADABLE_GAP_MS = 10_000L
+
+        /** Own caps of the #523 lines, apart from [MAX_LINES], so the guard's own evidence is never crowded out. */
+        const val MAX_OTHER_LINES = 12
+        const val MAX_ROUTE_LINES = 12
+
+        /** `AudioDeviceInfo.TYPE_BUILTIN_MIC`. */
+        private const val TYPE_BUILTIN_MIC = 15
+
+        /** The first uid Android gives an installed app (the same line as [OtherCaptures]). */
+        private const val APP_UID_START = 10_000
     }
 }

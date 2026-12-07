@@ -30,8 +30,11 @@ internal object A11yHealthText {
 
     private val LIST = Regex("""VoIP a11y $WORD \($WORD\): before=\[$UIDS] wrote=(true|false) after=\[$UIDS] result=$WORD""")
     private val PATH = Regex("""app-call mic path: $WORD \($WORD\)""")
-    private val CALL_APP = Regex("""VoIP a11y call app capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD""")
-    private val NEAR = Regex("""VoIP a11y near capture silenced=$WORD""")
+    private val CALL_APP = Regex("""VoIP a11y call app capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD at (\d{1,12})ms""")
+    private val NEAR = Regex("""VoIP a11y near capture silenced=$WORD at (\d{1,12})ms""")
+    private val NEAR_ROUTE = Regex("""VoIP a11y near capture route: device type (-?\d{1,5}) mic $WORD at (\d{1,12})ms""")
+    private val OTHER = Regex("""VoIP a11y other capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD active=$WORD at (\d{1,12})ms""")
+    private val PERMS = Regex("""VoIP a11y shell permissions: capture-output=$WORD concurrent-bypass=$WORD""")
     private val OWN = Regex("""VoIP a11y $WORD \(recorder uid (\d{1,10})\)""")
     private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10})\)""")
 
@@ -42,7 +45,8 @@ internal object A11yHealthText {
 
     private fun uids(text: String): Arg = A11yUidKeeper.uids(if (text.isEmpty()) emptyList() else text.split(',').map { it.removePrefix("u").toInt() })
 
-    fun parse(text: String): Arg? {
+    /** [packageOf]: the package of an app uid, asked only for the "other capture" lines (the app side has the PackageManager, the recorder's line has the uid only). */
+    fun parse(text: String, packageOf: (Int) -> String? = { null }): Arg? {
         val t = RecorderHealthText.cap(text)
         if (t == ROOT_TEXT) return RecorderHealthText.line(V.RT_A11Y_ROOT)
         if (t == ABANDONED_TEXT) return RecorderHealthText.line(V.RT_A11Y_ABANDONED)
@@ -59,9 +63,26 @@ internal object A11yHealthText {
         }
         CALL_APP.matchEntire(t)?.let { m ->
             val g = m.groupValues
-            return RecorderHealthText.line(V.RT_A11Y_CALLAPP, Arg.code(word(g[1]) ?: return null), Arg.uid(g[2].toInt()), Arg.status(g[3].toInt()), Arg.code(word(g[4]) ?: return null))
+            return RecorderHealthText.line(V.RT_A11Y_CALLAPP, Arg.code(word(g[1]) ?: return null), Arg.uid(g[2].toInt()), Arg.status(g[3].toInt()), Arg.code(word(g[4]) ?: return null), Arg.ms(g[5].toLong()))
         }
-        NEAR.matchEntire(t)?.let { return RecorderHealthText.line(V.RT_A11Y_NEAR, Arg.code(word(it.groupValues[1]) ?: return null)) }
+        NEAR.matchEntire(t)?.let { return RecorderHealthText.line(V.RT_A11Y_NEAR, Arg.code(word(it.groupValues[1]) ?: return null), Arg.ms(it.groupValues[2].toLong())) }
+        NEAR_ROUTE.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            return RecorderHealthText.line(V.RT_A11Y_NEAR_ROUTE, Arg.status(g[1].toInt()), Arg.code(word(g[2])?.takeIf { it.name.startsWith("MIC_") } ?: return null), Arg.ms(g[3].toLong()))
+        }
+        OTHER.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            val uid = g[2].toInt()
+            val pack = runCatching { packageOf(uid) }.getOrNull()?.takeIf { it.length in 1..200 }
+            val head = Arg.code(word(g[1]) ?: return null)
+            val source = Arg.status(g[3].toInt())
+            val silenced = Arg.code(word(g[4]) ?: return null)
+            val active = Arg.code(word(g[5]) ?: return null)
+            val at = Arg.ms(g[6].toLong())
+            return if (pack == null) RecorderHealthText.line(V.RT_A11Y_OTHER, head, Arg.uid(uid), source, silenced, active, at)
+            else Arg.line(SafeLine.of(V.RT_A11Y_OTHER_PKG, head, Arg.uid(uid), Arg.pkg(pack), source, silenced, active, at))
+        }
+        PERMS.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_PERMS, Arg.code(word(m.groupValues[1]) ?: return null), Arg.code(word(m.groupValues[2]) ?: return null)) }
         GUARD.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
         return null
     }

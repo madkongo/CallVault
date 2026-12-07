@@ -162,6 +162,26 @@ object RecordActivityReport {
 
     private const val OUR_PACKAGE = com.baba.callvault.BuildConfig.APPLICATION_ID
 
+    /** How many of the newest events the report prints (BabApps #523); the ring holds [RING_CAPACITY]. */
+    const val HISTORY_MAX = 40
+
+    private val HISTORY_EVENT = Regex(
+        """(\d\d-\d\d \d\d:\d\d:\d\d):(\d{3}) rec (start|update|stop) riid:(\d{1,10}) uid:(\d{1,10}) session:\d{1,10} src:(\w{1,40})( not silenced| silenced)? pack:(\S+)""",
+    )
+
+    /**
+     * The ring's events as Android logged them, oldest first, at most [HISTORY_MAX] of the newest (BabApps #523, matrix 5.2 item 2): time, kind,
+     * riid, uid, audio source, silenced state and who. This is what shows WHEN a call app moved from VOICE_COMMUNICATION to MIC or was silenced.
+     * The package is named only when [ReportPackages] allows it; any other app is `another app (uid n)`. Nothing here is a number or a name of a person.
+     */
+    fun history(dumpsysAudio: String): List<String> = historyAll(dumpsysAudio).takeLast(HISTORY_MAX)
+
+    private fun historyAll(dumpsysAudio: String): List<String> = HISTORY_EVENT.findAll(dumpsysAudio).map { m ->
+        val (day, ms, kind, riid, uid, src, sil, pack) = m.destructured
+        val silenced = sil.trim().ifEmpty { "silence unknown" }
+        "$day.$ms $kind riid=$riid uid=$uid src=$src $silenced pack=${ReportPackages.shown(pack, uid, OUR_PACKAGE)}"
+    }.toList()
+
     /** What a shell-uid capture is called when the recorder runs as the shell user. */
     const val OURS_LABEL = "CallVault's privileged capture"
 
@@ -192,6 +212,14 @@ object RecordActivityReport {
                         "open. Listed only so this section is not mistaken for a parse failure."
                 )
                 scan.unpairable.forEach { appendLine("    ${it.describe(recorder)}") }
+            }
+
+            val all = historyAll(dumpsysAudio)
+            if (all.isNotEmpty()) {
+                appendLine()
+                appendLine("Recent recording events (Android's own log, oldest first; src is the audio source, e.g. VOICE_COMMUNICATION or MIC):")
+                if (all.size > HISTORY_MAX) appendLine("    (${all.size - HISTORY_MAX} older event(s) left out)")
+                all.takeLast(HISTORY_MAX).forEach { appendLine("    $it") }
             }
 
             if (scan.ringSaturated) {

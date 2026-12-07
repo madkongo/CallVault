@@ -27,6 +27,9 @@ internal object VoipCaptureDiagnostics {
         }
     }.getOrElse { "unavailable (${it.javaClass.simpleName})" }
 
+    /** The device [record] is routed to, for the guard's route line (BabApps #523); null when there is no record, no route yet, or the read threw. */
+    fun routeOf(record: AudioRecord?): NearGuard.NearRoute? = runCatching { record?.routedDevice?.let { NearGuard.NearRoute(it.type, it.address) } }.getOrNull()
+
     /** Android's own account of a record: silenced or not, routed device, source, session. Diagnostics only. */
     fun recordStatus(record: AudioRecord?): String = runCatching {
         if (record == null) return@runCatching "none"

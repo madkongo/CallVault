@@ -38,6 +38,9 @@ internal enum class A11yWord {
     // the recorder's own uid, the marker that proves an entry is ours, a host that does not use the list, and the guard's own failed steps
     LIST_ENTRY, MARKER_FAILED, ROOT_HOST, REASSERT_FAILED, REOPEN_FAILED, REASSERT_TIMEOUT,
 
+    // which built-in microphone our near capture is routed to (the address Android gives it; any other address is never printed)
+    MIC_BOTTOM, MIC_BACK, MIC_TOP, MIC_FRONT, MIC_OTHER, MIC_NONE,
+
     // a flag the platform may not answer: printed as the word, never null as false
     TRUE, FALSE, NULL;
 
@@ -45,5 +48,15 @@ internal enum class A11yWord {
         fun tri(b: Boolean?): A11yWord = when (b) { true -> TRUE; false -> FALSE; null -> NULL }
         private val BY_NAME = entries.associateBy { it.name }
         fun byName(name: String): A11yWord? = BY_NAME[name]
+
+        /** A built-in mic's address word; a Bluetooth address or any other text is [MIC_OTHER], never printed. [MIC_NONE] for no address. */
+        fun micAddress(address: String?): A11yWord = when (address?.lowercase()) {
+            null, "" -> MIC_NONE
+            "bottom" -> MIC_BOTTOM
+            "back" -> MIC_BACK
+            "top" -> MIC_TOP
+            "front" -> MIC_FRONT
+            else -> MIC_OTHER
+        }
     }
 }

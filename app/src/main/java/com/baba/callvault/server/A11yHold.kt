@@ -31,6 +31,20 @@ internal data class MicPath(val path: A11yWord, val reason: A11yWord) {
 }
 
 /**
+ * Whether the recorder's uid holds the two permissions that let a capture ride out Android's in-call silencing (BabApps #523, research note §1.3):
+ * `CAPTURE_AUDIO_OUTPUT` and `BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION`. null = the platform did not answer (printed as NULL, never as false).
+ */
+internal data class A11yPermissions(val captureOutput: Boolean?, val concurrentBypass: Boolean?) {
+    companion object {
+        /** Read through the platform's package manager binder; one read per call, never throws. */
+        fun read(uid: Int, reads: PackageReads = SystemPackageReads): A11yPermissions = A11yPermissions(
+            reads.uidHoldsPermission("android.permission.CAPTURE_AUDIO_OUTPUT", uid),
+            reads.uidHoldsPermission("android.permission.BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION", uid),
+        )
+    }
+}
+
+/**
  * One app call's hold on the accessibility-uid list: sets it before the captures open, answers the near re-take's "is it ON", re-asserts on evidence,
  * and takes ours off at the call's end. Every step leaves an always-on line (capped) that rides on the capture health to the app's log.
  * Calls come from the capture start, the near feeder, the worker and the app's request; the keeper holds the one lock.
@@ -45,6 +59,8 @@ internal class A11yHold(
     marker: A11yMarker = A11yMarker.NONE,
     /** The recorder's real uid (the daemon's `Process.myUid()`): the one the list entry is for. 0 is a root host, which does not use the list. */
     private val ownUid: Int = A11yUids.SHELL_UID,
+    /** BabApps #523: what the recorder's uid may do, said once at the start; null (the default) says nothing. */
+    private val shellPermissions: (() -> A11yPermissions)? = null,
 ) : A11yNear {
     private val lines = CopyOnWriteArrayList<String>()
     private val keeper = A11yUidKeeper(access, nowMs, ownUid, sink = ::record, marker = marker)
@@ -105,6 +121,10 @@ internal class A11yHold(
         }
         held = true
         record(SafeLine.of(V.RT_A11Y_OWN, Arg.code(A11yWord.LIST_ENTRY), Arg.uid(ownUid)))
+        shellPermissions?.let { probe ->
+            val p = runCatching(probe).getOrDefault(A11yPermissions(null, null))
+            record(SafeLine.of(V.RT_A11Y_PERMS, Arg.code(A11yWord.tri(p.captureOutput)), Arg.code(A11yWord.tri(p.concurrentBypass))))
+        }
         val done = java.util.concurrent.CountDownLatch(1)
         post(0L, Runnable {
             val outcome = guarded(A11yUidKeeper.Outcome.Failed(A11yWord.FAILED_SETTER_THREW)) { keeper.assertList(A11yWord.SET, A11yWord.CALL_START, retry = false) }

@@ -178,4 +178,72 @@ class RecordActivityReportTest {
         assertEquals("MIC", open[0].source)
         assertTrue(RecordActivityReport.render(dump).contains("STILL OPEN"))
     }
+
+    // ---- BabApps #523 (matrix 5.2 item 2): the event history, not only what is still open ----
+
+    private val callDump = """
+        12-06 12:18:15:763 rec start riid:1 uid:10394 session:11 src:VOICE_COMMUNICATION not silenced pack:com.whatsapp
+        12-06 12:18:15:900 rec start riid:2 uid:2000 session:12 src:MIC not silenced pack:com.android.shell
+        12-06 12:18:25:266 rec update riid:1 uid:10394 session:11 src:MIC silenced pack:com.whatsapp
+        12-06 12:18:25:300 rec update riid:2 uid:2000 session:12 src:MIC silenced pack:com.android.shell
+        12-06 12:18:30:000 rec stop riid:1 uid:10394 session:11 src:MIC silenced pack:com.whatsapp
+        12-06 12:18:31:000 rec update riid:5 uid:10555 session:15 src:MIC not silenced pack:com.someone.private
+    """.trimIndent()
+
+    @Test
+    fun `the history lists every event with its time, source, silenced state and who`() {
+        val h = RecordActivityReport.history(callDump)
+        assertEquals(
+            listOf(
+                "12-06 12:18:15.763 start riid=1 uid=10394 src=VOICE_COMMUNICATION not silenced pack=com.whatsapp",
+                "12-06 12:18:15.900 start riid=2 uid=2000 src=MIC not silenced pack=com.android.shell",
+                "12-06 12:18:25.266 update riid=1 uid=10394 src=MIC silenced pack=com.whatsapp",
+                "12-06 12:18:25.300 update riid=2 uid=2000 src=MIC silenced pack=com.android.shell",
+                "12-06 12:18:30.000 stop riid=1 uid=10394 src=MIC silenced pack=com.whatsapp",
+                "12-06 12:18:31.000 update riid=5 uid=10555 src=MIC not silenced pack=another app (uid 10555)",
+            ),
+            h,
+        )
+    }
+
+    @Test
+    fun `the rendered section carries the history and never names an app that is not on the known list`() {
+        val rendered = RecordActivityReport.render(callDump)
+        assertTrue(rendered, rendered.contains("Recent recording events"))
+        assertTrue(rendered, rendered.contains("update riid=1 uid=10394 src=MIC silenced pack=com.whatsapp"))
+        assertTrue(rendered, !rendered.contains("com.someone.private"))
+    }
+
+    @Test
+    fun `a long history keeps the newest events and says how many older ones were left out`() {
+        val many = (1..60).joinToString("\n") { "12-06 12:00:%02d:000 rec update riid:$it uid:10394 session:1 src:MIC not silenced pack:com.whatsapp".format(it % 60) }
+        val h = RecordActivityReport.history(many)
+        assertEquals(RecordActivityReport.HISTORY_MAX, h.size)
+        assertTrue(h.last().contains("riid=60 "))
+        assertTrue(RecordActivityReport.render(many).contains("${60 - RecordActivityReport.HISTORY_MAX} older event(s) left out"))
+    }
+
+    @Test
+    fun `no events gives an empty history and no history section`() {
+        assertEquals(emptyList<String>(), RecordActivityReport.history("nothing here"))
+        assertTrue(!RecordActivityReport.render("nothing here").contains("Recent recording events"))
+    }
+
+    @Test
+    fun `the history stays a bounded read on a huge dump`() {
+        val junk = "rec start riid:1 uid:1 session:1 src:" + "A".repeat(100_000)
+        val t0 = System.nanoTime()
+        RecordActivityReport.history(junk)
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 1_000)
+    }
+
+    @Test
+    fun `the history reads a real dumpsys audio from a phone, not only our own sample`() {
+        val real = fixture("dumpsys_audio_healthy.txt")
+        val newest = RecordActivityReport.history(real)
+        assertEquals(RecordActivityReport.HISTORY_MAX, newest.size)
+        assertTrue(newest.toString(), newest.all { Regex("""\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} (start|update|stop) riid=\d+ uid=\d+ src=\w+ (not silenced|silenced) pack=\S.*""").matches(it) })
+        val oldest = RecordActivityReport.history(real.lineSequence().take(8).joinToString("\n"))
+        assertTrue(oldest.toString(), "08-31 20:13:49.297 start riid=43847 uid=10394 src=MIC not silenced pack=com.whatsapp" in oldest)
+    }
 }

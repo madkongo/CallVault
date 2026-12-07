@@ -15,6 +15,9 @@ internal interface PackageReads {
     /** The packages a uid owns. */
     fun packagesForUid(uid: Int): Array<String>?
 
+    /** Whether [uid] holds [permission]: true granted, false denied, null unreadable (BabApps #523, a log line only). */
+    fun uidHoldsPermission(permission: String, uid: Int): Boolean? = null
+
     /** The package that owns the provider [authority], and its uid. */
     fun providerOwner(authority: String): ProviderOwner?
 
@@ -41,6 +44,10 @@ internal class ReflectedPackageManager(private val pm: Any) : PackageReads {
     override fun packagesForUid(uid: Int): Array<String>? = runCatching {
         @Suppress("UNCHECKED_CAST")
         method("getPackagesForUid", 1).invoke(pm, uid) as? Array<String>
+    }.getOrNull()
+
+    override fun uidHoldsPermission(permission: String, uid: Int): Boolean? = runCatching {
+        (method("checkUidPermission", 2).invoke(pm, permission, uid) as? Int)?.let { it == PERMISSION_GRANTED }
     }.getOrNull()
 
     override fun providerOwner(authority: String): PackageReads.ProviderOwner? = runCatching {
@@ -71,6 +78,7 @@ internal class ReflectedPackageManager(private val pm: Any) : PackageReads {
 
     companion object {
         private const val USER_OWNER = 0
+        private const val PERMISSION_GRANTED = 0
         private const val GET_SIGNING_CERTIFICATES = 0x08000000
 
         /** The system's package manager binder, or null when this process cannot reach it. Never creates an activity thread. */
@@ -85,6 +93,7 @@ internal object SystemPackageReads : PackageReads {
     private val system: ReflectedPackageManager? by lazy { ReflectedPackageManager.system() }
 
     override fun packagesForUid(uid: Int): Array<String>? = system?.packagesForUid(uid)
+    override fun uidHoldsPermission(permission: String, uid: Int): Boolean? = system?.uidHoldsPermission(permission, uid)
     override fun providerOwner(authority: String): PackageReads.ProviderOwner? = system?.providerOwner(authority)
     override fun providerSourceDir(authority: String): String? = system?.providerSourceDir(authority)
     override fun signerHashes(packageName: String): List<String>? = system?.signerHashes(packageName)

@@ -203,7 +203,7 @@ internal class VoipCaptureSession(
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
     private val a11yWorker = A11yWorker()
     private val guardKit = NearGuardKit(
-        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid()), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
+        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
         { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null },
     )
 
@@ -292,7 +292,7 @@ internal class VoipCaptureSession(
         HostAudioRecord.start("VoIP far", far)
         HostAudioRecord.start("VoIP near", near)
         guardKit.near.soon(0)
-        a11yWorker.every(GUARD_POLL_MS) { guardKit.tickOnWorker((System.nanoTime() - startedNanos) / 1_000_000L) { nearSlot.current?.activeRecordingConfiguration?.isClientSilenced } }
+        a11yWorker.every(GUARD_POLL_MS) { guardKit.tickOnWorker((System.nanoTime() - startedNanos) / 1_000_000L, { VoipCaptureDiagnostics.routeOf(nearSlot.current) }) { nearSlot.current?.activeRecordingConfiguration?.isClientSilenced } }
         // #412 G7: one look, once per call, at whether Android already silenced the mic record it just handed us (an unread answer says nothing).
         if (runCatching { near.activeRecordingConfiguration?.isClientSilenced }.getOrNull() == true) {
             muteWatch.noteStaleVerdict(com.baba.callvault.utils.safelog.templates.VoipLines.RT_NEAR_SILENCED_AT_START.text)

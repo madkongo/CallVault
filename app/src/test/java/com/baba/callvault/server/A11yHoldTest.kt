@@ -96,4 +96,31 @@ class A11yHoldTest {
         assertTrue(f.writes.isEmpty())
         assertEquals("", A11yHold.takeStartupNote())
     }
+
+    // ---- BabApps #523 (matrix 5.2 item 7): what the recorder's own uid may do, said once at the start ----
+
+    @Test fun `the shell permissions are said once, before the path`() {
+        val h = A11yHold(Fake(mutableListOf(10320)), { now }, shellPermissions = { A11yPermissions(captureOutput = true, concurrentBypass = false) })
+        h.begin()
+        val lines = h.diagnostics().lines()
+        val at = lines.indexOf("VoIP a11y shell permissions: capture-output=TRUE concurrent-bypass=FALSE")
+        assertTrue(lines.toString(), at >= 0)
+        assertEquals(1, lines.count { it.startsWith("VoIP a11y shell permissions") })
+        assertTrue(lines.toString(), lines.indexOfFirst { it.startsWith("app-call mic path") } > at)
+    }
+
+    @Test fun `a permission the platform will not answer is NULL, never false, and a throwing probe does not stop the start`() {
+        val h = A11yHold(Fake(mutableListOf(10320)), { now }, shellPermissions = { A11yPermissions(null, null) })
+        h.begin()
+        assertTrue(h.diagnostics(), h.diagnostics().contains("VoIP a11y shell permissions: capture-output=NULL concurrent-bypass=NULL"))
+        val t = A11yHold(Fake(mutableListOf(10320)), { now }, shellPermissions = { throw IllegalStateException("boom") })
+        t.begin()
+        assertTrue(t.diagnostics(), t.diagnostics().contains("capture-output=NULL concurrent-bypass=NULL"))
+        assertEquals(A11yWord.A11Y, t.path.path)
+    }
+
+    @Test fun `with no probe no permissions line is written`() {
+        val h = hold(Fake(mutableListOf(10320))); h.begin()
+        assertTrue(h.diagnostics(), !h.diagnostics().contains("shell permissions"))
+    }
 }

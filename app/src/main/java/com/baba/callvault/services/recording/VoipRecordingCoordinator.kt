@@ -1629,7 +1629,7 @@ object VoipRecordingCoordinator {
         QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
         // The re-takes that were not made because another app captured (G03 §5.3, #390): how often the call app wins the mic.
         com.baba.callvault.server.OtherCaptures.skippedLinesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_MIC_QUIET, RecorderHealthText.quiet(it) ?: RecorderHealthText.skeleton(it))) }
-        A11yHealthText.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_A11Y, Arg.list(listOf(A11yHealthText.parse(it) ?: RecorderHealthText.skeleton(it)), com.baba.callvault.utils.safelog.ListSep.NEWLINE))) } // #522
+        A11yHealthText.linesIn(captureHealth).forEach { CallEndLog.record(context, SafeLine.of(VoipLines.CO_A11Y, Arg.list(listOf(A11yHealthText.parse(it, packageOf = { uid -> runCatching { context.packageManager.getPackagesForUid(uid)?.firstOrNull() }.getOrNull() }) ?: RecorderHealthText.skeleton(it)), com.baba.callvault.utils.safelog.ListSep.NEWLINE))) } // #522
 
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
