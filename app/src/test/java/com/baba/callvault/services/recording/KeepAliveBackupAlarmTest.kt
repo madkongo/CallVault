@@ -79,6 +79,8 @@ class KeepAliveBackupAlarmTest {
 
     @Before
     fun setUp() {
+        // A stop() sent in an earlier test is never delivered by Robolectric; in the app it always is (#531).
+        KeepAliveStop.resetForTest()
         workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )

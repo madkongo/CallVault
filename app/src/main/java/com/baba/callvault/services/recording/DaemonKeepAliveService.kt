@@ -1301,6 +1301,7 @@ class DaemonKeepAliveService : Service() {
             )
             logNoticePost("service start (startForeground)")
         }.onFailure { AppLogger.e(TAG, "keep-alive startForeground failed", it) }.isSuccess
+        if (KeepAliveStop.onStartCommand(this, intent, startId)) return START_NOT_STICKY // #531: after startForeground, never before
         logDecisionIfChanged(applicationContext)
         reconcileAdbWatchers(WatchWhy.START_COMMAND)
         if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTick.arm()
@@ -1315,7 +1316,7 @@ class DaemonKeepAliveService : Service() {
             val app = applicationContext
             KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.START_FOREGROUND_FAILED) }
             KeepAliveBackupAlarm.armAsync(app, KeepAliveBackupAlarm.ArmWhy.START_FOREGROUND_FAILED) // #362: re-checked even if no retry runs
-            stopSelf()
+            stopSelfResult(startId) // its own id only (#531): a later start still owing startForeground is not brought down
             return START_NOT_STICKY
         }
         // Up in the foreground: a queued retry would only wake the app for nothing (BabApps #421).
@@ -2442,7 +2443,7 @@ class DaemonKeepAliveService : Service() {
             // Runs in every mode (P1a): in Shizuku mode it is the process anchor + status notice (and the app-call
             // detector when those are on), never our ADB daemon — see [KeepAlivePolicy].
             logDecisionIfChanged(context)
-            val outcome = ForegroundStartGuard.attempt {
+            val outcome = KeepAliveStop.trackedStart { // counted as owed, atomically with a stop's send (#531)
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, DaemonKeepAliveService::class.java).apply {
@@ -2460,29 +2461,7 @@ class DaemonKeepAliveService : Service() {
             return true
         }
 
-        /** Stop the keep-alive anchor (e.g. if the user disables persistence). */
-        fun stop(context: Context) {
-            // Clear the relaunch hook FIRST, and synchronously.
-            //
-            // `stopService` only *asks*; the service keeps running until the framework delivers
-            // onDestroy, and that is where the hook used to be cleared. In the window between the two, a
-            // binder death still triggers an immediate relaunch — and a mode switch produces exactly
-            // that death, on purpose, one line later.
-            //
-            // Measured on the OP9 switching into Shizuku mode: the death signal fired at 11:46:49.893,
-            // 46 ms BEFORE "Privileged mode is now SHIZUKU", the keep-alive relaunched our ADB daemon,
-            // and that daemon's killStaleRecorders then killed the Shizuku service that had just
-            // started. The phone settled in Shizuku mode being served by our own ADB daemon — a wrong
-            // host, silently, with every layer reporting success.
-            RecorderConnection.onDeath = null
-            // A retry queued earlier must not bring back a keep-alive that was stopped on purpose (review R3).
-            runCatching { KeepAliveRetry.cancel(context) }
-            // Stopped on purpose: the down notice goes with it (G07 §2.1).
-            val app = context.applicationContext ?: context
-            KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app) }
-            // The backup alarm is cancelled here only, never by onDestroy (#362).
-            KeepAliveBackupAlarm.cancelAsync(app)
-            runCatching { context.stopService(Intent(context, DaemonKeepAliveService::class.java)) }
-        }
+        /** Stop the keep-alive anchor (e.g. if the user disables persistence). The order and the #531 rule: [KeepAliveStop.stop]. */
+        fun stop(context: Context) = KeepAliveStop.stop(context)
     }
 }
