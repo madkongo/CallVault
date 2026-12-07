@@ -46,6 +46,7 @@ class HandoffReceiverTakeoverOrderTest {
         var proxyAtAsk: Binder? = null
         var asked = false
         lateinit var weak: WeakReference<Binder>
+        TakeoverSwitch.forceForTest(true) // the takeover is OFF in 2.5.2; its code keeps being tested for 2.5.3
         HandoffReceiver.callEndWaitMsForTest = 10L
         HandoffReceiver.begin(target, onCaptureEnded = {}, callUp = { true }, takeover = hooks { asked = true; proxyAtAsk = weak.get() })
         weak = holdAProxy()

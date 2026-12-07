@@ -38,6 +38,7 @@ class HandoffReceiverTakeoverWiringTest {
     )
 
     private fun begin(said: Said, h: TakeoverHooks?) {
+        TakeoverSwitch.forceForTest(true) // the takeover is OFF in 2.5.2; its code keeps being tested for 2.5.3
         HandoffReceiver.callEndWaitMsForTest = 10L
         HandoffReceiver.begin(target, onCaptureEnded = { said.told += it.render() }, callUp = { true }, takeover = h)
         HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true, keepSession = true)

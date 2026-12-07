@@ -29,7 +29,7 @@ enum class CallRead {
 
 /** Why a takeover was not tried (design §3.2 step 3); the first refusal wins, in this order. */
 enum class SkipCode {
-    SINK_LOST, RESILIENT_UNAVAILABLE, NOT_CURRENT, STOPPING, CALL_NOT_UP, CALL_UNKNOWN, SINK_BUSY, SINK_UNKNOWN, SHIZUKU_HOST, RECORDER_DOWN, RECORDER_OLD, CAP_SPENT, OTHER_CAPTURE,
+    SINK_LOST, RESILIENT_UNAVAILABLE, NOT_CURRENT, STOPPING, CALL_NOT_UP, CALL_UNKNOWN, SINK_BUSY, SINK_UNKNOWN, SHIZUKU_HOST, RECORDER_DOWN, RECORDER_OLD, CAP_SPENT, OTHER_CAPTURE, SWITCHED_OFF,
 }
 
 /** Whether the recording's pipe is drained (FIONREAD on a dup of the encoder's read end). */

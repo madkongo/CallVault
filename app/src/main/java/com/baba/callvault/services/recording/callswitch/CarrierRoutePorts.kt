@@ -82,6 +82,7 @@ internal class CarrierRoutePorts(
     private var startTold = false
     private var lastNearLogged: NearKnowledge? = null
     private var nearTestTold = false
+    private var k1OffTold = false
     private var firstReadAtMs: Long? = null
     @Volatile private var lastInputs: RouteInputs? = null
 
@@ -169,7 +170,13 @@ internal class CarrierRoutePorts(
         val askNow = bothSidesOn() && (mode == ModeKind.IN_COMMUNICATION || state.far == FarChoice.SINK || (nearCh != null && !nearTold))
         val reply = if (askNow) ask("SINK", FLAG_CHECK) else null
         if (reply != null && nearCh != null) nearTold = true
-        val mix = if (!bothSidesOn()) MixAnswer.USER_OFF else if (mode != ModeKind.IN_COMMUNICATION) MixAnswer.UNKNOWN else when (reply?.code) {
+        // The takeover is off in 2.5.2 (TakeoverSwitch): K1 cannot end the segment, so the route cannot act on a handoff call. Saying so (UNAVAILABLE) hands the call to 2.5.1's own switch inside its window.
+        val k1Off = isHandoffCall() && !com.baba.callvault.services.recording.handoff.TakeoverSwitch.isOn()
+        if (k1Off && !k1OffTold) {
+            k1OffTold = true // once per call: why the new route stood down for this handoff call (review rv-takeover-off r2)
+            line(com.baba.callvault.services.recording.handoff.TakeoverLog.result(com.baba.callvault.services.recording.handoff.TakeoverResult.Skipped(com.baba.callvault.services.recording.handoff.SkipCode.SWITCHED_OFF)))
+        }
+        val mix = if (!bothSidesOn()) MixAnswer.USER_OFF else if (k1Off) MixAnswer.UNAVAILABLE else if (mode != ModeKind.IN_COMMUNICATION) MixAnswer.UNKNOWN else when (reply?.code) {
             SwitchCode.READY -> MixAnswer.READY
             SwitchCode.MIX_NOT_ARMED -> MixAnswer.NOT_ARMED
             SwitchCode.MIX_TOO_LATE -> MixAnswer.TOO_LATE
@@ -268,7 +275,10 @@ internal class CarrierRoutePorts(
     private fun takeOverWithComposite(): SwitchResult {
         val n = near() ?: return SwitchResult.REFUSED
         val set = uids ?: return SwitchResult.REFUSED // the carrier set is unreadable: the recorder could not tell the carrier from another app
-        if (!endSegment(CompositeSource.encode(n, set))) return SwitchResult.REFUSED
+        if (!endSegment(CompositeSource.encode(n, set))) {
+            line(com.baba.callvault.services.recording.handoff.TakeoverLog.result(com.baba.callvault.services.recording.handoff.TakeoverResult.Skipped(com.baba.callvault.services.recording.handoff.SkipCode.SWITCHED_OFF)))
+            return SwitchResult.REFUSED
+        }
         lastSwitchWasK1 = true
         val deadline = clock() + SwitchThresholds.K1_APP_BOUND_MS
         while (clock() < deadline) {
