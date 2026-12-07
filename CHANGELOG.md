@@ -89,9 +89,8 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   "Shizuku is not answering. You can still switch back to CallVault's own mode." instead of freezing; a silent Shizuku is never
   counted as "stopped" or as the cause of a missed call.
   <!-- 🧪 VERIFYING (BabApps #505, #506): reproduced and fixed on an emulator; not seen on the reporters' phones. -->
-- **A recording can continue when its resilient capture stops mid-call.** The recorder takes over a stalled handoff
-  capture instead of ending the call's recording.
-  <!-- 🧪 VERIFYING (#400, G02-D2): emulator only (3 takeovers taken, 0 refused); not yet tested on a phone. -->
+  <!-- Removed from the notes 2026-12-07 (owner): the #400 recorder takeover was refused on the OnePlus 12 (PROOF
+  STILL_LISTED, test B2 with handoff_end_for_good) — it fails safely, as 2.5.1 did, but it is not claimed. -->
 - **Phone storage.** An early "Phone storage is almost full" warning, "Phone storage is full" explained, and "Recordings use
   about N on this phone" in Settings.
   <!-- 🧪 VERIFYING (R2, #361, G16-D). -->
