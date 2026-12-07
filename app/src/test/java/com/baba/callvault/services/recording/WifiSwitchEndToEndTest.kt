@@ -93,6 +93,7 @@ class WifiSwitchEndToEndTest {
     private val uncaught = CopyOnWriteArrayList<String>()
 
     @Before fun setUp() {
+        com.baba.callvault.services.recording.handoff.TakeoverSwitch.forceForTest(true) // K1 is OFF in 2.5.2; its code keeps being tested for 2.5.3
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         // A feed thread that dies with an Error (not an Exception) would end its stream with the default reason; the test says so instead of hiding it.
         Thread.setDefaultUncaughtExceptionHandler { t, e -> uncaught += "${t.name}: ${e.javaClass.simpleName}: ${e.message}" }
@@ -102,7 +103,7 @@ class WifiSwitchEndToEndTest {
         every { VoipTelephonyGate.managedCallInProgress(any()) } returns true
     }
 
-    @After fun tearDown() { unmockkAll() }
+    @After fun tearDown() { unmockkAll(); com.baba.callvault.services.recording.handoff.TakeoverSwitch.forceForTest(null) }
 
     // ---- the fake audio -------------------------------------------------------------------------------------------------------------------------------------
 

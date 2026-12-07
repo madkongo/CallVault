@@ -54,6 +54,7 @@ class CarrierRoutePortsJoinTest {
     private fun reply(code: SwitchCode, far: FarSrc, seq: Int = 1) = SwitchReply(code, far, NearSrc.VC, seq)
 
     @Before fun setUp() {
+        com.baba.callvault.services.recording.handoff.TakeoverSwitch.forceForTest(true) // K1 is OFF in 2.5.2; its code keeps being tested for 2.5.3
         com.baba.callvault.services.recording.callswitch.CallSwitchEnable.overrideForTest(true)
         val svc = mockk<IRecorderService>(relaxed = true)
         every { svc.recorderApiLevel() } returns 9
@@ -64,7 +65,7 @@ class CarrierRoutePortsJoinTest {
         every { RecorderConnection.service } returns svc
     }
 
-    @After fun tearDown() { unmockkObject(RecorderConnection) }
+    @After fun tearDown() { unmockkObject(RecorderConnection); com.baba.callvault.services.recording.handoff.TakeoverSwitch.forceForTest(null) }
 
     private fun ports(near: Int? = 1, token: Long = 0x777L) = CarrierRoutePorts(
         app = ApplicationProvider.getApplicationContext<Application>(),
@@ -257,5 +258,24 @@ class CarrierRoutePortsJoinTest {
         p.closeCandidate()
         assertTrue("the close reached the recorder while the check was wedged: $flagsSeen", flagClose in flagsSeen)
         release.countDown(); t.join(10_000)
+    }
+
+    @Test fun `with the takeover off a handoff call reads as a route that cannot act, so 2_5_1's own switch stands in, and no segment end is asked`() {
+        com.baba.callvault.services.recording.handoff.TakeoverSwitch.forceForTest(null) // the shipped default: OFF
+        handoff = true
+        val inputs = ports(near = 1).readInputs(RouteState(), ProbeState.NOT_RUN)
+        assertEquals(MixAnswer.UNAVAILABLE, inputs.mix)
+        assertEquals("2.5.1's Samsung route runs on the first tick, inside its 5 s window", RouteReason.SHIPPED_NEW_ROUTE_REFUSED, ShippedRouteGate.standDownReason(inputs, longArrayOf(-1, -1, 0, 4_000, 4_000, -1)))
+        assertTrue("no segment end was asked: $k1Sources", k1Sources.isEmpty())
+    }
+
+    @Test fun `with the takeover off a direct call is unchanged and a refused segment end is logged`() {
+        com.baba.callvault.services.recording.handoff.TakeoverSwitch.forceForTest(null)
+        handoff = false
+        assertTrue(ports(near = 1).readInputs(RouteState(), ProbeState.NOT_RUN).mix != MixAnswer.UNAVAILABLE)
+        handoff = true; k1Accepts = false
+        script = { reply(SwitchCode.REFUSED_NO_COMPOSITE, FarSrc.VC_FAR) }
+        ports(near = 1).switchTo(FarChoice.SINK)
+        assertTrue(lines.toString(), lines.any { it.contains("takeover not tried: SWITCHED_OFF") })
     }
 }

@@ -73,4 +73,15 @@ class TakeoverSwitchedOffTest {
         end(EndCause.REBUILD_REFUSED)
         assertEquals(said.lines.toString(), 1, said.lines.count { it.contains("takeover not tried: SWITCHED_OFF") })
     }
+
+    @Test fun `a segment end is refused for a live session with hooks while off, and accepted once the gate is on`() {
+        begin(Said())
+        HandoffReceiver.setStopFlagForTest(java.nio.ByteBuffer.allocateDirect(16).order(java.nio.ByteOrder.nativeOrder()))
+        try {
+            val session = HandoffReceiver.currentSession
+            assertFalse("off: refused", HandoffReceiver.requestSegmentEnd(session, "COMPOSITE;near=0;uids=1000;ims=0"))
+            TakeoverSwitch.forceForTest(true)
+            assertTrue("on: the same live session accepts it, so the gate is what refused", HandoffReceiver.requestSegmentEnd(session, "COMPOSITE;near=0;uids=1000;ims=0"))
+        } finally { HandoffReceiver.setStopFlagForTest(null) }
+    }
 }
