@@ -16,5 +16,7 @@
     <string name="oem_kill_again">CallVault se cerró de nuevo después de cambiar el ajuste. Puede que el ajuste no se haya guardado, o que el teléfono lo cierre por otro motivo.</string>
     <string name="oem_kill_capped">El teléfono cerró CallVault %1$d veces hoy. CallVault no volverá a abrirse solo hoy, así que se pueden perder llamadas hasta que lo abras. Abre CallVault ahora y cambia el ajuste que ofrece tu teléfono.</string>
     <string name="oem_kill_notif_text">El teléfono cerró CallVault y volvió a abrirse solo. Abre CallVault para ver cómo evitarlo.</string>
+    <string name="oem_kill_unconfirmed">El teléfono cerró CallVault%1$s y, mientras está cerrado, pueden perderse llamadas. Permite que CallVault se ejecute en segundo plano en los ajustes de batería del teléfono y bloquéalo en Recientes.</string>
+    <string name="oem_kill_notif_unconfirmed">El teléfono cerró CallVault. Abre CallVault para ver cómo evitarlo.</string>
     <string name="home_health_call_not_recorded_oem">El teléfono había cerrado CallVault, por eso no pudo oír la llamada.</string>
 </resources>

@@ -16,5 +16,7 @@
     <string name="oem_kill_again">Το CallVault έκλεισε ξανά αφού αλλάξατε τη ρύθμιση. Η ρύθμιση μπορεί να μην αποθηκεύτηκε ή το τηλέφωνο το κλείνει για άλλο λόγο.</string>
     <string name="oem_kill_capped">Το τηλέφωνο έκλεισε το CallVault %1$d φορές σήμερα. Το CallVault δεν θα ξανανοίξει μόνο του σήμερα, οπότε μπορεί να χαθούν κλήσεις μέχρι να το ανοίξετε. Ανοίξτε τώρα το CallVault και μετά αλλάξτε τη ρύθμιση που προσφέρει το τηλέφωνό σας.</string>
     <string name="oem_kill_notif_text">Το τηλέφωνο έκλεισε το CallVault και ξανάνοιξε μόνο του. Ανοίξτε το CallVault για να δείτε πώς θα το αποτρέψετε.</string>
+    <string name="oem_kill_unconfirmed">Το τηλέφωνο έκλεισε το CallVault%1$s και ενώ είναι κλειστό μπορεί να χάνονται κλήσεις. Επιτρέψτε στο CallVault να εκτελείται στο παρασκήνιο από τις ρυθμίσεις μπαταρίας του τηλεφώνου και κλειδώστε το στις Πρόσφατες εφαρμογές.</string>
+    <string name="oem_kill_notif_unconfirmed">Το τηλέφωνο έκλεισε το CallVault. Ανοίξτε το CallVault για να δείτε πώς θα το αποτρέψετε.</string>
     <string name="home_health_call_not_recorded_oem">Το CallVault είχε κλείσει από το τηλέφωνο, γι’ αυτό δεν άκουσε την κλήση.</string>
 </resources>

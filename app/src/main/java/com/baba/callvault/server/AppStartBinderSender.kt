@@ -290,8 +290,10 @@ internal object AppStartBinderSender {
     private fun startIdleReturn(ctx: DeathContext, generation: Int, diedAtWallMs: Long) {
         val env = object : IdleDeathReturn.LoggingEnv() {
             override fun oemOnly() = ctx.wake == WakeStrategy.TOUCH_PROVIDER
+            override fun tellCapSpent(returns: Int): IdleDeathReturn.CapTold = OemCapNotice.post()
             override fun readExit(): ExitInfoRead.Result {
-                val pkg = appPackage(ctx.authority) ?: return ExitInfoRead.Result.UNREADABLE
+                val pkg = appPackage(ctx.authority)
+                    ?: return ExitInfoRead.Result.UNREADABLE.copy(attempts = listOf(ExitInfoRead.Attempt(ExitInfoRead.Source.NONE, ExitInfoRead.Outcome.PACKAGE_UNRESOLVED)))
                 return ExitInfoRead.read(pkg, clientPids(), diedAtWallMs, DebugFaults.current().text(DebugFaults.Fault.OEM_EXIT_TEXT))
             }
             override fun isCurrent() = generation == loopGeneration
@@ -301,8 +303,9 @@ internal object AppStartBinderSender {
             // One exists() per app death, no polling (G04-D2 §2.11).
             override fun apkGone() = !java.nio.file.Files.exists(java.nio.file.Paths.get(ctx.apkPath))
             override fun deliver(): Boolean {
+                // The echo window opens BEFORE the wake (the uid observer can fire as the process starts) and again after it (Kotlin M4).
+                lastSentAt = android.os.SystemClock.elapsedRealtime()
                 val ok = wakeApp(ctx.binder, ctx.authority, ctx.apkPath, ctx.wake)
-                // The delivery starts the app's process, which fires the uid observer: the echo window keeps it from sending a second time.
                 lastSentAt = android.os.SystemClock.elapsedRealtime()
                 return ok
             }

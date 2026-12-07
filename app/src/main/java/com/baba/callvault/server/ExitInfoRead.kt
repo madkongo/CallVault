@@ -29,6 +29,14 @@ internal object ExitInfoRead {
     /** How the death's record was found: by the app's known process id, by the time window, or not at all. */
     enum class Match { PID, TIME, NONE }
 
+    /** How one route went, for the log (review GP-M4): a route that gave nothing says why, with the exception class when it threw. */
+    enum class Outcome { READ, EMPTY, THREW, INTERRUPTED, PACKAGE_UNRESOLVED }
+
+    data class Attempt(val route: Source, val outcome: Outcome, val error: Throwable? = null)
+
+    /** What one route returned: the records (null = none to use) and how it went. */
+    data class Fetch(val records: List<ExitRecord>?, val attempt: Attempt)
+
     /** What one read says. [readable] false = neither route answered; [cause] null with [readable] true = no record fits the death. */
     data class Result(
         val cause: ExitCause?,
@@ -38,6 +46,8 @@ internal object ExitInfoRead {
         val match: Match,
         val reason: Int?,
         val importance: Int?,
+        /** The routes tried, in order; a failed one is logged by the caller, one line each. */
+        val attempts: List<Attempt> = emptyList(),
     ) {
         companion object {
             val UNREADABLE = Result(null, false, false, Source.NONE, Match.NONE, null, null)
@@ -78,17 +88,26 @@ internal object ExitInfoRead {
     /** A stop by the user, or one we cannot place: both count as the user's (the answer that leaves the app alone). */
     private fun isUserLike(record: ExitRecord): Boolean = classify(record).kind.let { it == CauseKind.USER || it == CauseKind.UNKNOWN }
 
-    fun resultOf(records: List<ExitRecord>, source: Source, packageName: String, knownPids: Set<Int>, diedAtWallMs: Long): Result {
+    fun resultOf(records: List<ExitRecord>, source: Source, packageName: String, knownPids: Set<Int>, diedAtWallMs: Long, attempts: List<Attempt> = emptyList()): Result {
         val pick = pick(records, packageName, knownPids, diedAtWallMs)
         val death = pick.death
-        return Result(death?.let(::classify), true, pick.newerUser, source, pick.match, death?.reason, death?.importance)
+        return Result(death?.let(::classify), true, pick.newerUser, source, pick.match, death?.reason, death?.importance, attempts)
     }
 
     /** Binder first, then dumpsys. Never throws; blocks for at most the dumpsys bound. Call from the recorder's own worker only. */
-    fun read(packageName: String, knownPids: Set<Int>, diedAtWallMs: Long, fakeText: String? = null): Result {
-        binderRecords(packageName)?.let { return resultOf(withFake(it, packageName, fakeText), Source.BINDER, packageName, knownPids, diedAtWallMs) }
-        dumpRecords(packageName)?.let { return resultOf(withFake(it, packageName, fakeText), Source.DUMPSYS, packageName, knownPids, diedAtWallMs) }
-        return Result.UNREADABLE
+    fun read(packageName: String, knownPids: Set<Int>, diedAtWallMs: Long, fakeText: String? = null): Result =
+        readFrom({ binderFetch(packageName) }, { dumpFetch(packageName) }, packageName, knownPids, diedAtWallMs, fakeText)
+
+    /** [read] over two routes given as functions (a test seam: the real ones are reflection and a process). */
+    fun readFrom(binder: () -> Fetch, dump: () -> Fetch, packageName: String, knownPids: Set<Int>, diedAtWallMs: Long, fakeText: String? = null): Result {
+        val first = binder()
+        first.records?.let { return resultOf(withFake(it, packageName, fakeText), Source.BINDER, packageName, knownPids, diedAtWallMs, listOf(first.attempt)) }
+        // A thread that was told to stop does not go on to the second route.
+        if (first.attempt.outcome == Outcome.INTERRUPTED) return Result.UNREADABLE.copy(attempts = listOf(first.attempt))
+        val second = dump()
+        val tried = listOf(first.attempt, second.attempt)
+        second.records?.let { return resultOf(withFake(it, packageName, fakeText), Source.DUMPSYS, packageName, knownPids, diedAtWallMs, tried) }
+        return Result.UNREADABLE.copy(attempts = tried)
     }
 
     /**
@@ -104,37 +123,49 @@ internal object ExitInfoRead {
     private const val REASON_OTHER = 13
     private const val FAKE_IMPORTANCE = 125
 
-    /** `IActivityManager.getHistoricalProcessExitReasons(pkg, 0, n, user 0)` through reflection, or null when it cannot be had. */
-    private fun binderRecords(packageName: String): List<ExitRecord>? = try {
+    /** `IActivityManager.getHistoricalProcessExitReasons(pkg, 0, n, user 0)` through reflection. Every way it can fail is an [Attempt], never silence. */
+    private fun binderFetch(packageName: String): Fetch = try {
         val am = android.app.ActivityManager::class.java.getMethod("getService").invoke(null)
         val method = am?.javaClass?.methods?.firstOrNull { it.name == "getHistoricalProcessExitReasons" && it.parameterTypes.size == 4 }
         val slice = method?.invoke(am, packageName, 0, BINDER_MAX_NUM, 0)
         val list = slice?.javaClass?.getMethod("getList")?.invoke(slice) as? List<*>
-        list?.filterIsInstance<android.app.ApplicationExitInfo>()?.map {
+        val records = list?.filterIsInstance<android.app.ApplicationExitInfo>()?.map {
             ExitRecord(it.timestamp, it.reason, it.description, it.pid, it.processName, it.importance)
         }
+        Fetch(records, Attempt(Source.BINDER, if (records == null) Outcome.EMPTY else Outcome.READ))
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        Fetch(null, Attempt(Source.BINDER, Outcome.INTERRUPTED, e))
     } catch (t: Throwable) {
-        null
+        Fetch(null, Attempt(Source.BINDER, Outcome.THREW, t))
     }
 
-    private fun dumpRecords(packageName: String): List<ExitRecord>? = try {
+    private fun dumpFetch(packageName: String): Fetch = try {
         val text = BoundedProcess.runText(arrayOf(DUMPSYS, "activity", "exit-info", packageName), DUMPSYS_TIMEOUT_MS, TAG)
-        text?.let { parseDump(it, TimeZone.getDefault()) }?.takeIf { it.isNotEmpty() }
+        val records = text?.let { parseDump(it, TimeZone.getDefault()) }?.takeIf { it.isNotEmpty() }
+        Fetch(records, Attempt(Source.DUMPSYS, if (records == null) Outcome.EMPTY else Outcome.READ))
+    } catch (e: InterruptedException) {
+        // BoundedProcess joins its reader: an interrupt is the death watch telling this thread to stop, so it is kept, not swallowed.
+        Thread.currentThread().interrupt()
+        Fetch(null, Attempt(Source.DUMPSYS, Outcome.INTERRUPTED, e))
     } catch (t: Throwable) {
-        null
+        Fetch(null, Attempt(Source.DUMPSYS, Outcome.THREW, t))
     }
 
     private val BLOCK = Regex("""ApplicationExitInfo #\d+:""")
-    private val TIMESTAMP = Regex("""timestamp=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)""")
+    private val TIMESTAMP = Regex("""\btimestamp=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?)""")
     private val PID = Regex("""\bpid=(\d+)""")
-    private val PROCESS = Regex("""\bprocess=(\S+)""")
-    private val REASON = Regex("""\breason=(\d+)""")
+    private val PROCESS_REASON = Regex("""\bprocess=(\S+)\s+reason=(\d+)""")
     private val IMPORTANCE = Regex("""\bimportance=(\d+)""")
-    private const val DESCRIPTION = "description="
+
+    /** The text after `description=` up to the ` state=` / ` trace=` that AOSP prints after it on the same line (either may be missing). */
+    private val DESCRIPTION = Regex("""\bdescription=(.*?)(?:\s+state=\S+)?(?:\s+trace=\S*)?\s*$""")
 
     /**
-     * The records in `dumpsys activity exit-info <pkg>` (AOSP's ApplicationExitInfo.dump: a `timestamp= pid=` line, a `process= reason=
-     * ... importance=` line, a `description=` line). A block missing its time or reason is skipped, never guessed.
+     * The records in `dumpsys activity exit-info <pkg>`. The layout is AOSP's `ApplicationExitInfo.dump`, confirmed against a real Android 14
+     * dump (test resource exit-info/android14-emulator-settings.txt): `timestamp= pid= ...`, then `process= reason= subreason= status=`, then
+     * `importance= pss= rss= description=<text> state= trace=` all on ONE line. Each field is therefore searched in its own place and not by
+     * line start. A block missing its time or reason is skipped, never guessed.
      */
     fun parseDump(text: String, zone: TimeZone): List<ExitRecord> {
         val blocks = text.split(BLOCK).drop(1)
@@ -142,19 +173,17 @@ internal object ExitInfoRead {
     }
 
     private fun parseBlock(block: String, zone: TimeZone): ExitRecord? {
-        val lines = block.lines()
-        val stampLine = lines.firstOrNull { TIMESTAMP.containsMatchIn(it) } ?: return null
-        val at = parseTime(TIMESTAMP.find(stampLine)!!.groupValues[1], zone) ?: return null
-        val reasonLine = lines.firstOrNull { REASON.containsMatchIn(it) && PROCESS.containsMatchIn(it) } ?: return null
-        val reason = REASON.find(reasonLine)!!.groupValues[1].toIntOrNull() ?: return null
-        val description = lines.firstOrNull { it.trim().startsWith(DESCRIPTION) }?.trim()?.removePrefix(DESCRIPTION)
+        val at = TIMESTAMP.find(block)?.groupValues?.get(1)?.let { parseTime(it, zone) } ?: return null
+        val processReason = PROCESS_REASON.find(block) ?: return null
+        val reason = processReason.groupValues[2].toIntOrNull() ?: return null
+        val description = block.lineSequence().mapNotNull { DESCRIPTION.find(it)?.groupValues?.get(1)?.trim() }.firstOrNull()
         return ExitRecord(
             atMillis = at,
             reason = reason,
             description = description,
-            pid = PID.find(stampLine)?.groupValues?.get(1)?.toIntOrNull() ?: 0,
-            processName = PROCESS.find(reasonLine)?.groupValues?.get(1),
-            importance = IMPORTANCE.find(reasonLine)?.groupValues?.get(1)?.toIntOrNull(),
+            pid = PID.find(block)?.groupValues?.get(1)?.toIntOrNull() ?: 0,
+            processName = processReason.groupValues[1],
+            importance = IMPORTANCE.find(block)?.groupValues?.get(1)?.toIntOrNull(),
         )
     }
 

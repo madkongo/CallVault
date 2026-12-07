@@ -16,5 +16,7 @@
     <string name="oem_kill_again">پس از تغییر تنظیم، CallVault دوباره بسته شد. شاید تنظیم ذخیره نشده باشد یا گوشی به دلیل دیگری آن را می‌بندد.</string>
     <string name="oem_kill_capped">گوشی امروز %1$d بار CallVault را بست. CallVault امروز دیگر خودش باز نمی‌شود، پس تا وقتی آن را باز نکنید ممکن است تماس‌ها از دست بروند. همین حالا CallVault را باز کنید و سپس تنظیمی را که گوشی‌تان پیشنهاد می‌کند تغییر دهید.</string>
     <string name="oem_kill_notif_text">گوشی CallVault را بست و خودش دوباره باز شد. CallVault را باز کنید تا ببینید چگونه جلوی این را بگیرید.</string>
+    <string name="oem_kill_unconfirmed">گوشی CallVault را بست%1$s و تا زمانی که بسته است ممکن است تماس‌ها از دست بروند. در تنظیمات باتری گوشی اجازه دهید CallVault در پس‌زمینه اجرا شود و آن را در برنامه‌های اخیر قفل کنید.</string>
+    <string name="oem_kill_notif_unconfirmed">گوشی CallVault را بست. CallVault را باز کنید تا ببینید چگونه جلوی این کار را بگیرید.</string>
     <string name="home_health_call_not_recorded_oem">CallVault توسط گوشی بسته شده بود و به همین دلیل نتوانست تماس را بشنود.</string>
 </resources>

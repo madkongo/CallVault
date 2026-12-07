@@ -30,6 +30,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     APP_SETTLE_FAILED("Settling pending transcript checks failed: {}"),
     APP_ROWS_RELEASED("Released {} stale transcription row(s)"),
     APP_USERSTOP_FAILED("User-stop notice at start failed: {}"),
+    APP_OEMNOTICE_FAILED("Phone-kill notice at start failed: {}"),
     APP_HANDOFF_CHECK_FAILED("#469 leftover hand-off check at start failed: {}"),
     APP_MODE_RESTORED("Turned back on at start (supported in {}): {}"),
     APP_MODE_TURNED_OFF("Turned off on start (unsupported in this mode or on Android {}): {}"),

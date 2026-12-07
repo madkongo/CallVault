@@ -102,4 +102,19 @@ class StoppedReturnPolicyTest {
         assertEquals(2, StoppedReturnPolicy.countInWindow(listOf(now - 1, now - 23 * h, now - 25 * h, now - 24 * h), now))
         assertEquals(0, StoppedReturnPolicy.countInWindow(emptyList(), now))
     }
+
+    @Test
+    fun `row 7 with a plain memory kill and an unreadable flag at the death leaves the app alone (GP-L5)`() {
+        val plain = ExitCause.Memory(null, Feature.MEMORY)
+        assertEquals(
+            Verdict.STOPPED_UNKNOWN,
+            StoppedReturnPolicy.verdict(Input(stoppedAtDeath = null, stoppedNow = true, exit = plain, exitReadable = true, newerExitIsUser = false, phoneReturnsLast24h = 0)),
+        )
+        val named = ExitCause.Memory(Maker.HONOR_HUAWEI, Feature.LOW_MEM)
+        assertEquals(
+            "a memory kill the phone's own tag names still returns",
+            Verdict.RETURN_AFTER_OEM,
+            StoppedReturnPolicy.verdict(Input(stoppedAtDeath = null, stoppedNow = true, exit = named, exitReadable = true, newerExitIsUser = false, phoneReturnsLast24h = 0)),
+        )
+    }
 }

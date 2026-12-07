@@ -19,7 +19,7 @@ import com.baba.callvault.system.health.OemKillText.ExitCause
 object StoppedReturnPolicy {
 
     /** How many returns after a phone kill one rolling 24 hours may hold; the next one is [Verdict.CAP_DAY] and the app is told. */
-    const val MAX_RETURNS_PER_DAY = 6
+    const val MAX_RETURNS_PER_DAY = com.baba.callvault.system.health.OemReturnFact.RETURNS_PER_DAY
 
     const val WINDOW_MS = 24L * 60 * 60 * 1000
 
@@ -72,6 +72,8 @@ object StoppedReturnPolicy {
         }
         val exit = input.exit ?: return Verdict.STOPPED_CAUSE_UNKNOWN
         if (!OemKillText.isPhoneCause(exit)) return Verdict.STOPPED_BY_USER
+        // Row 7 with a plain memory kill: the flag at the death could not be read and nothing names the phone, so it is not proven to be one.
+        if (input.stoppedAtDeath == null && exit is OemKillText.ExitCause.Memory && exit.maker == null) return Verdict.STOPPED_UNKNOWN
         return when {
             input.stoppedAtDeath == false -> Verdict.STOPPED_AFTER_KILL
             input.newerExitIsUser -> Verdict.STOPPED_BY_USER

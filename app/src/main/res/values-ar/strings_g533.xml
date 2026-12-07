@@ -16,5 +16,7 @@
     <string name="oem_kill_again">أُغلق CallVault مرة أخرى بعد أن غيّرت الإعداد. ربما لم يُحفظ الإعداد، أو أن الهاتف يغلقه لسبب آخر.</string>
     <string name="oem_kill_capped">أغلق الهاتف CallVault %1$d مرات اليوم. لن يعيد CallVault تشغيل نفسه مرة أخرى اليوم، لذا قد تفوتك مكالمات حتى تفتحه. افتح CallVault الآن ثم غيّر الإعداد الذي يقدمه هاتفك.</string>
     <string name="oem_kill_notif_text">أغلق الهاتف CallVault وأعاد تشغيل نفسه. افتح CallVault لترى كيف تمنع ذلك.</string>
+    <string name="oem_kill_unconfirmed">أغلق الهاتف CallVault%1$s، وقد تفوتك مكالمات أثناء إغلاقه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات البطارية في الهاتف وثبّته في التطبيقات الأخيرة.</string>
+    <string name="oem_kill_notif_unconfirmed">أغلق الهاتف CallVault. افتح CallVault لترى كيف تمنع ذلك.</string>
     <string name="home_health_call_not_recorded_oem">كان الهاتف قد أغلق CallVault فلم يستطع سماع المكالمة.</string>
 </resources>

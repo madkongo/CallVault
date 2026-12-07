@@ -25,7 +25,11 @@ object OemKillNotifier {
     /** Returns whether the system took it (false without the notification permission). */
     fun post(context: Context, variant: Variant, kill: Kill, killsLastDay: Int): Boolean {
         val words = LocalizedContext.of(context)
-        val text = if (variant == Variant.CAPPED) words.getString(R.string.oem_kill_capped, killsLastDay) else words.getString(R.string.oem_kill_notif_text)
+        val text = when (variant) {
+            Variant.CAPPED -> words.getString(R.string.oem_kill_capped, killsLastDay)
+            Variant.CLOSED_UNCONFIRMED -> words.getString(R.string.oem_kill_notif_unconfirmed)
+            else -> words.getString(R.string.oem_kill_notif_text)
+        }
         return SilentFailureNotifier.post(context, id = ID_OEM_KILL, title = words.getString(R.string.oem_kill_title), text = text)
     }
 }

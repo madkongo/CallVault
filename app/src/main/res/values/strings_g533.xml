@@ -16,5 +16,7 @@
     <string name="oem_kill_again">CallVault was closed again after you changed the setting. The setting may not have stuck, or the phone closes it for another reason.</string>
     <string name="oem_kill_capped">The phone closed CallVault %1$d times today. CallVault will not bring itself back again today, so calls can be missed until you open it. Open CallVault now, then change the setting your phone offers.</string>
     <string name="oem_kill_notif_text">The phone closed CallVault and it brought itself back. Open CallVault to see how to stop this.</string>
+    <string name="oem_kill_unconfirmed">The phone closed CallVault%1$s, and calls can be missed while it is closed. Allow CallVault to run in the background in the phone’s battery settings and lock it in Recents.</string>
+    <string name="oem_kill_notif_unconfirmed">The phone closed CallVault. Open CallVault to see how to stop this.</string>
     <string name="home_health_call_not_recorded_oem">CallVault had been closed by the phone, so it could not hear the call.</string>
 </resources>

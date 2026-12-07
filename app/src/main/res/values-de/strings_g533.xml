@@ -16,5 +16,7 @@
     <string name="oem_kill_again">CallVault wurde erneut beendet, nachdem Sie die Einstellung geändert haben. Die Einstellung wurde möglicherweise nicht übernommen, oder das Handy beendet die App aus einem anderen Grund.</string>
     <string name="oem_kill_capped">Das Handy hat CallVault heute %1$d Mal beendet. CallVault startet sich heute nicht mehr selbst, daher können Anrufe verpasst werden, bis Sie es öffnen. Öffnen Sie CallVault jetzt und ändern Sie dann die Einstellung, die Ihr Handy anbietet.</string>
     <string name="oem_kill_notif_text">Das Handy hat CallVault beendet und es hat sich selbst wieder gestartet. Öffnen Sie CallVault, um zu sehen, wie sich das verhindern lässt.</string>
+    <string name="oem_kill_unconfirmed">Das Handy hat CallVault beendet%1$s, und solange es beendet ist, können Anrufe verpasst werden. Erlauben Sie CallVault in den Akku-Einstellungen des Handys, im Hintergrund zu laufen, und sperren Sie es in den zuletzt verwendeten Apps.</string>
+    <string name="oem_kill_notif_unconfirmed">Das Handy hat CallVault beendet. Öffnen Sie CallVault, um zu sehen, wie sich das verhindern lässt.</string>
     <string name="home_health_call_not_recorded_oem">CallVault war vom Handy beendet worden und konnte den Anruf deshalb nicht hören.</string>
 </resources>

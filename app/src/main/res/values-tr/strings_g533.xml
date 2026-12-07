@@ -16,5 +16,7 @@
     <string name="oem_kill_again">Ayarı değiştirdikten sonra CallVault yine kapatıldı. Ayar kaydedilmemiş olabilir ya da telefon onu başka bir nedenle kapatıyor.</string>
     <string name="oem_kill_capped">Telefon bugün CallVault’u %1$d kez kapattı. CallVault bugün kendiliğinden yeniden açılmayacak; siz açana kadar aramalar kaçabilir. CallVault’u şimdi açın, sonra telefonunuzun sunduğu ayarı değiştirin.</string>
     <string name="oem_kill_notif_text">Telefon CallVault’u kapattı ve kendiliğinden yeniden açıldı. Nasıl önleyeceğinizi görmek için CallVault’u açın.</string>
+    <string name="oem_kill_unconfirmed">Telefon CallVault’u kapattı%1$s ve kapalıyken aramalar kaçırılabilir. Telefonun pil ayarlarında CallVault’un arka planda çalışmasına izin verin ve Son uygulamalar ekranında kilitleyin.</string>
+    <string name="oem_kill_notif_unconfirmed">Telefon CallVault’u kapattı. Bunu nasıl engelleyeceğinizi görmek için CallVault’u açın.</string>
     <string name="home_health_call_not_recorded_oem">CallVault telefon tarafından kapatılmıştı, bu yüzden aramayı duyamadı.</string>
 </resources>

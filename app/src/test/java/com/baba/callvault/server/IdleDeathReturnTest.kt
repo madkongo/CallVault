@@ -395,4 +395,140 @@ class IdleDeathReturnTest {
         assertNull(IdleDeathReturn.ProcessList.mainRunning(pkg, dir))
         assertFalse(IdleDeathReturn.deliveriesLast24h(START_MS + HOUR) > 0)
     }
+
+    // ---- review round 2 (BabApps #533) ----
+
+    @Test
+    fun `the first death of a recorder process says its day counts began at zero, once`() {
+        val first = phoneKilled()
+        IdleDeathReturn.run(first)
+        assertEquals(1, first.said.count { it.contains("its 24 h return counts begin at zero") })
+        val second = phoneKilled(startMs = START_MS + 5 * HOUR)
+        IdleDeathReturn.run(second)
+        assertEquals("told once per process, not per death", 0, second.said.count { it.contains("begin at zero") })
+    }
+
+    @Test
+    fun `the recorder's numbers for the app are the stamps it keeps`() {
+        repeat(2) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        val fact = IdleDeathReturn.fact(START_MS + HOUR, processAgeMs = 7_200_000L)
+        assertEquals(2, fact.returns24)
+        assertFalse(fact.capped)
+        assertEquals(7_200L, fact.processAgeS)
+        assertTrue("the last return is seconds before the asked time", fact.lastReturnAgeS!! in 1..HOUR / 1000)
+        assertEquals(OemReturnFactNone, IdleDeathReturn.fact(START_MS + 30 * HOUR, 0L).returns24)
+    }
+
+    private val OemReturnFactNone = 0
+
+    @Test
+    fun `the cap is capped on the recorder's own count`() {
+        repeat(6) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        assertTrue(IdleDeathReturn.fact(START_MS + 3 * HOUR, 0L).capped)
+    }
+
+    @Test
+    fun `a read that throws an interrupt keeps the interrupt and leaves the stopped app alone (Kotlin M1)`() {
+        val env = object : IdleDeathReturn.Env by World(stopped = true, stoppedAtDeath = true) {
+            override fun readExit(): ExitInfoRead.Result = throw InterruptedException("newer death")
+        }
+        try {
+            assertEquals(IdleVerdict.STOPPED_CAUSE_UNKNOWN, IdleDeathReturn.run(env))
+            assertTrue("the stop signal is not swallowed", Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun `every failed route of the exit read is one line with its route and its exception class (GP-M4)`() {
+        val failedRoutes = ExitInfoRead.Result.UNREADABLE.copy(
+            attempts = listOf(
+                ExitInfoRead.Attempt(ExitInfoRead.Source.BINDER, ExitInfoRead.Outcome.THREW, SecurityException("x")),
+                ExitInfoRead.Attempt(ExitInfoRead.Source.DUMPSYS, ExitInfoRead.Outcome.EMPTY),
+            ),
+        )
+        val world = World(stopped = true, stoppedAtDeath = true, exit = failedRoutes)
+        IdleDeathReturn.run(world)
+        assertTrue(world.said.toString(), world.said.any { it.contains("exit history by BINDER failed with") && it.contains("SecurityException") })
+        assertTrue(world.said.toString(), world.said.any { it.contains("exit history by DUMPSYS gave nothing to use (EMPTY)") })
+        assertTrue(world.said.any { it.contains("exit history could not be read") })
+    }
+
+    @Test
+    fun `a record found by time only is read once more after a short wait before the app is returned (Kotlin L1)`() {
+        val byTime = read(smartClean).copy(match = ExitInfoRead.Match.TIME)
+        val world = World(running = listOf(false, true), stopped = true, stoppedAtDeath = true, exit = byTime)
+        var reads = 0
+        val env = object : IdleDeathReturn.Env by world {
+            override fun readExit(): ExitInfoRead.Result { reads++; return if (reads == 1) byTime else read(ExitCause.User("settings")) }
+        }
+        assertEquals("the second read found the user's stop that landed late", IdleVerdict.STOPPED_BY_USER, IdleDeathReturn.run(env))
+        assertEquals(2, reads)
+        assertEquals(0, world.deliveries)
+        assertTrue(world.said.any { it.contains("matched by time only") })
+    }
+
+    @Test
+    fun `a record found by process id is read once`() {
+        val world = phoneKilled()
+        var reads = 0
+        val env = object : IdleDeathReturn.Env by world {
+            override fun readExit(): ExitInfoRead.Result { reads++; return world.exit }
+        }
+        IdleDeathReturn.run(env)
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun `the spent cap is told by the recorder itself, once in six hours, and only a posted notice counts as told (GP-M3)`() {
+        repeat(6) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        var told = 0
+        var answer = IdleDeathReturn.CapTold.FAILED
+        fun capDeath(at: Long): World {
+            val w = phoneKilled(startMs = at)
+            val env = object : IdleDeathReturn.Env by w {
+                override fun tellCapSpent(returns: Int): IdleDeathReturn.CapTold { told++; return answer }
+            }
+            assertEquals(IdleVerdict.CAP_DAY, IdleDeathReturn.run(env))
+            return w
+        }
+        val failedTry = capDeath(START_MS + 2 * HOUR)
+        assertEquals(1, told)
+        assertTrue(failedTry.said.any { it.contains("recorder's own notice to the user: FAILED") })
+        answer = IdleDeathReturn.CapTold.POSTED
+        val posted = capDeath(START_MS + 2 * HOUR + 10 * 60_000L)
+        assertEquals("a failed post is tried again at the next death", 2, told)
+        assertTrue(posted.said.any { it.contains("recorder's own notice to the user: POSTED") })
+        capDeath(START_MS + 3 * HOUR)
+        assertEquals("posted less than six hours ago: not again", 2, told)
+        capDeath(START_MS + 9 * HOUR)
+        assertEquals("six hours later it is told again while the cap still holds", 3, told)
+    }
+
+    @Test
+    fun `an env with no way to post says so and the death still ends as capped`() {
+        repeat(6) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
+        val seventh = phoneKilled(startMs = START_MS + 2 * HOUR)
+        assertEquals(IdleVerdict.CAP_DAY, IdleDeathReturn.run(seventh))
+        assertTrue(seventh.said.any { it.contains("recorder's own notice to the user: NO_ROUTE") })
+    }
+
+    @Test
+    fun `after a phone-kill return the Shizuku host keeps trying like the standalone one (GP-L4)`() {
+        val world = World(running = listOf(false), stopped = true, stoppedAtDeath = true, exit = read(smartClean), oemOnly = true)
+        val env = object : IdleDeathReturn.Env by world {
+            override fun deliver(): Boolean = world.deliver().also { world.stopped = false }
+        }
+        assertEquals(IdleVerdict.CAP_DEATH, IdleDeathReturn.run(env))
+        assertEquals(3, world.deliveries)
+        assertFalse(world.said.any { it.contains("leaving the app alone") })
+    }
+
+    @Test
+    fun `the Shizuku host still leaves an ordinary idle death alone`() {
+        val world = World(running = listOf(false), stopped = false, oemOnly = true)
+        assertEquals(IdleVerdict.LEAVE_ALONE, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
 }

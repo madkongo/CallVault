@@ -58,6 +58,19 @@ class AppStopHistoryOemTest {
     }
 
     @Test
+    fun `a system force stop tagged LowMem is the phone's too, as the recorder reads it (GP-M5)`() {
+        val lowMem = "[FORCE STOP] stop $pkg due to from pid 2959 (system) iAwareR[LowMem] -1ms"
+        assertEquals(ExitClass.OEM_STOP, AppStopHistory.classify(stop(lowMem)))
+        assertFalse(AppStopHistory.isUserStop(stop(lowMem)))
+    }
+
+    @Test
+    fun `a system stop with an unnamed iAware tag is the user's, so the app is not revived and not blamed on the phone (GP-M1)`() {
+        val other = "[FORCE STOP] stop $pkg due to from pid 2959 (system) iAwareR[CloseHeavyApp] -1ms"
+        assertTrue(AppStopHistory.isUserStop(stop(other)))
+    }
+
+    @Test
     fun `an oem stop is a background kill in the exit events, not a force stop`() {
         assertEquals(Kind.BACKGROUND_KILL, ExitEvents.kindOf(stop(powerGenie)))
         assertEquals(Kind.FORCE_STOP, ExitEvents.kindOf(stop("stop $pkg due to from pid 4242")))

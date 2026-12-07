@@ -11,6 +11,7 @@ package com.baba.callvault.server
 import com.baba.callvault.server.AppDeathRedelivery.IdleVerdict
 import com.baba.callvault.server.StoppedReturnPolicy.Verdict
 import com.baba.callvault.system.health.OemKillText
+import com.baba.callvault.system.health.OemReturnFact
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.RecorderLines
@@ -49,8 +50,18 @@ internal object IdleDeathReturn {
         /** One hand-over; false when the provider did not answer. May throw. */
         fun deliver(): Boolean
 
-        /** A monotonic clock in milliseconds (the 24-hour windows and the bounce gap read it; never the wall clock, which can be set back). */
-        fun nowMs(): Long = System.nanoTime() / 1_000_000L
+        /**
+         * A clock in milliseconds that counts time asleep and never goes back (the 24-hour windows and the bounce gap read it; never the wall clock,
+         * which can be set back, and never `System.nanoTime`, which stops in deep sleep and would stretch "24 h" to 24 h of awake time: BabApps #533 H1).
+         * No default on purpose: an env that forgets it must not silently get the wrong clock.
+         */
+        fun nowMs(): Long
+
+        /** How long this recorder process has been alive, for the line that says its counts began at zero. */
+        fun processAgeMs(): Long = 0L
+
+        /** The cap is spent: the recorder tells the user itself (the app is dead and cannot). Bounded; never throws. */
+        fun tellCapSpent(returns: Int): CapTold = CapTold.NO_ROUTE
 
         /**
          * Why the app died, read when (and only when) the package is in the stopped state (BabApps #533). Blocks for a bounded time; never throws.
@@ -66,6 +77,9 @@ internal object IdleDeathReturn {
         fun say(line: SafeLine)
     }
 
+    /** How the recorder's own notice about a spent cap went. */
+    enum class CapTold { POSTED, FAILED, NO_ROUTE }
+
     private const val TAG = "CV:RecorderServer"
 
     /** An [Env] whose lines go to the recorder's log; the death watch's own file names no safe-log type (it uses reflection). */
@@ -73,9 +87,22 @@ internal object IdleDeathReturn {
         override fun say(line: SafeLine) {
             com.baba.callvault.utils.AppLogger.i(TAG, line.render())
         }
+
+        override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
+
+        override fun processAgeMs(): Long = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
     }
 
     private val toldProcUnreadable = AtomicBoolean(false)
+
+    /** Said once per recorder process: the day counts below live in memory, so a restart begins them at zero (BabApps #533 Kotlin M2). */
+    private val toldCountsFresh = AtomicBoolean(false)
+
+    /** When (on [Env.nowMs]) the spent-cap notice was last posted, or null. Set only after the post worked. */
+    private var lastCapToldAt: Long? = null
+
+    /** A spent cap is told again only after this long (a loop of deaths must not post a notice each time). */
+    private const val CAP_TELL_SPACING_MS = 6L * 60 * 60 * 1000
 
     /** Stamps ([Env.nowMs]) of every delivery, and of every death the phone-kill route returned (in memory: a recorder restart is a fresh start). */
     private val deliveryStamps = ArrayList<Long>()
@@ -101,6 +128,17 @@ internal object IdleDeathReturn {
 
     private fun reading(value: Boolean?): Reading = when (value) { true -> Reading.YES; false -> Reading.NO; null -> Reading.UNREAD }
 
+    /** The recorder's own numbers, for the app's card and the cap notice (see [OemReturnFact]). */
+    fun fact(nowMs: Long, processAgeMs: Long): OemReturnFact.Fact = synchronized(deliveryStamps) {
+        val returns = StoppedReturnPolicy.countInWindow(phoneReturnStamps, nowMs)
+        OemReturnFact.Fact(
+            returns24 = returns,
+            capped = returns >= StoppedReturnPolicy.MAX_RETURNS_PER_DAY,
+            lastReturnAgeS = lastPhoneReturnAt?.let { ((nowMs - it) / 1000).coerceAtLeast(0L) },
+            processAgeS = processAgeMs / 1000,
+        )
+    }
+
     /** The stopped state is read this long after the death (design 2.3: the flag at the death, not only at the decision). */
     private const val DEATH_READ_MS = 2_000L
 
@@ -108,6 +146,7 @@ internal object IdleDeathReturn {
     fun run(env: Env): IdleVerdict {
         var made = 0
         val bounce = noteBounce(env.nowMs())
+        if (toldCountsFresh.compareAndSet(false, true)) env.say(SafeLine.of(RecorderLines.OEM_COUNTS_FRESH, Arg.count((env.processAgeMs() / 1000).toInt())))
         val firstWait = StoppedReturnPolicy.firstWaitMs(bounce, AppDeathRedelivery.IDLE_RETURN_MS)
         env.say(SafeLine.of(RecorderLines.IDLE_WAIT, Arg.count((firstWait / 1000).toInt())))
         if (!env.sleep(DEATH_READ_MS)) return IdleVerdict.SUPERSEDED
@@ -146,14 +185,17 @@ internal object IdleDeathReturn {
         return when {
             // An absent process in the stopped state: a user's Force stop or the phone's cleaner. The exit record tells which.
             base == IdleVerdict.STOPPED && running == false -> stoppedVerdict(env, made, death)
+            // After a phone-kill return the death stays a phone-kill death: the Shizuku host keeps trying like the standalone one (GP-L4).
+            base == IdleVerdict.DELIVER && death.returnedAfterPhoneKill -> IdleVerdict.DELIVER_OEM
             base == IdleVerdict.DELIVER && env.oemOnly() -> IdleVerdict.LEAVE_ALONE
             else -> base
         }
     }
 
     private fun stoppedVerdict(env: Env, made: Int, death: Death): IdleVerdict {
-        val exit = runCatching { env.readExit() }.getOrDefault(ExitInfoRead.Result.UNREADABLE)
+        val exit = readSettled(env)
         death.exit = exit
+        exit.attempts.filter { it.outcome != ExitInfoRead.Outcome.READ }.forEach { env.say(routeLine(it)) }
         val now = env.nowMs()
         // Our own stamp for this death (set at its first delivery) is not a second return.
         val returns = phoneReturnsLast24h(now) - if (death.returnedAfterPhoneKill) 1 else 0
@@ -173,7 +215,10 @@ internal object IdleDeathReturn {
         return when (policy) {
             Verdict.RETURN_AFTER_OEM -> IdleVerdict.DELIVER_OEM
             Verdict.CAP_DAY -> {
-                if (!death.capSaid) env.say(SafeLine.of(RecorderLines.OEM_CAP_DAY, Arg.count(returns)))
+                if (!death.capSaid) {
+                    env.say(SafeLine.of(RecorderLines.OEM_CAP_DAY, Arg.count(returns)))
+                    tellCap(env, returns)
+                }
                 death.capSaid = true
                 IdleVerdict.CAP_DAY
             }
@@ -183,6 +228,44 @@ internal object IdleDeathReturn {
             Verdict.STOPPED_UNKNOWN -> IdleVerdict.STOPPED_UNKNOWN
             Verdict.NOT_STOPPED -> IdleVerdict.STOPPED
         }
+    }
+
+    /** One exit read; a record found by time only (no process id matched) is read again after a short wait, because the real record may not have landed yet. */
+    private fun readSettled(env: Env): ExitInfoRead.Result {
+        val first = readOnce(env)
+        if (first.match != ExitInfoRead.Match.TIME || first.cause?.let(OemKillText::isPhoneCause) != true) return first
+        env.say(SafeLine.of(RecorderLines.OEM_EXIT_SETTLE))
+        if (!env.sleep(SETTLE_MS)) return first
+        val second = readOnce(env)
+        return if (second.readable) second else first
+    }
+
+    /** The settle wait for a time-matched record (Kotlin L1). */
+    private const val SETTLE_MS = 2_000L
+
+    /** A read that throws is "could not read" (never "no cause"); an interrupt is the death watch's stop signal and is kept for the next wait. */
+    private fun readOnce(env: Env): ExitInfoRead.Result = try {
+        env.readExit()
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        ExitInfoRead.Result.UNREADABLE
+    } catch (e: Exception) {
+        ExitInfoRead.Result.UNREADABLE.copy(attempts = listOf(ExitInfoRead.Attempt(ExitInfoRead.Source.NONE, ExitInfoRead.Outcome.THREW, e)))
+    }
+
+    private fun routeLine(attempt: ExitInfoRead.Attempt): SafeLine = when {
+        attempt.error != null -> SafeLine.of(RecorderLines.OEM_EXIT_ROUTE_THREW, Arg.code(attempt.route), Arg.cls(attempt.error))
+        else -> SafeLine.of(RecorderLines.OEM_EXIT_ROUTE_FAILED, Arg.code(attempt.route), Arg.code(attempt.outcome))
+    }
+
+    /** The spent cap is told by the recorder itself, at most once in [CAP_TELL_SPACING_MS]; the mark is set only after the notice was posted. */
+    private fun tellCap(env: Env, returns: Int) {
+        val now = env.nowMs()
+        val last = synchronized(deliveryStamps) { lastCapToldAt }
+        if (last != null && now - last < CAP_TELL_SPACING_MS) return
+        val told = runCatching { env.tellCapSpent(returns) }.getOrDefault(CapTold.FAILED)
+        env.say(SafeLine.of(RecorderLines.OEM_CAP_TOLD, Arg.code(told)))
+        if (told == CapTold.POSTED) synchronized(deliveryStamps) { lastCapToldAt = now }
     }
 
     private fun deliverOnce(env: Env, number: Int, death: Death, afterPhoneKill: Boolean) {
@@ -292,5 +375,7 @@ internal object IdleDeathReturn {
             bounceStreakNow = 0
         }
         toldProcUnreadable.set(false)
+        toldCountsFresh.set(false)
+        synchronized(deliveryStamps) { lastCapToldAt = null }
     }
 }

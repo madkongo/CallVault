@@ -156,7 +156,7 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   it said "You stopped CallVault". The recorder now tells the phone's closing from your Force stop, brings the app back about 30
   seconds later without opening anything (at most 6 times in 24 hours, and it tells you when that is used up), keeps respecting a real
   Force stop, and the first time it happens CallVault shows a card and one notification naming the phone's feature and where to switch it
-  off. (BabApps #533) 🧪 VERIFYING: unit-tested only; the return itself is unmeasured on an Honor phone.
+  off. When the day's returns are used up the recorder posts a notice itself, so you are told even though CallVault is closed. (BabApps #533) 🧪 VERIFYING: unit-tested only; the return itself is unmeasured on an Honor phone.
 - **Muting yourself during an app call no longer costs your side.** On some phones WhatsApp re-opens its microphone in
   a different mode after a mute, and then either your side of the recording went silent or the other person stopped
   hearing you. CallVault now asks Android to let its recorder share the microphone with the call app for the length of

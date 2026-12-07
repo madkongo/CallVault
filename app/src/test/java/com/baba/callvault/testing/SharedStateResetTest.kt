@@ -241,6 +241,7 @@ class SharedStateResetTest {
             override fun mainProcessRunning(): Boolean? = false
             override fun isStopped(): Boolean? = false
             override fun deliver() = true
+            override fun nowMs() = System.nanoTime() / 1_000_000L
             override fun sleep(ms: Long) = true
             override fun say(line: com.baba.callvault.utils.safelog.SafeLine) = Unit
         }

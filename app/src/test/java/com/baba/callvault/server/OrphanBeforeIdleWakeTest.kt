@@ -122,7 +122,9 @@ class OrphanBeforeIdleWakeTest {
         recipients.last().binderDied()
         val env = idleEnvs.single()
         assertTrue("the Shizuku host brings the app back only after a phone kill", env.oemOnly())
-        assertEquals("the exit read is unreadable on a JVM, never a throw", ExitInfoRead.Result.UNREADABLE, env.readExit())
+        val read = env.readExit()
+        assertFalse("the exit read is unreadable on a JVM, never a throw", read.readable)
+        assertEquals("and it says why: no package to read", listOf(ExitInfoRead.Outcome.PACKAGE_UNRESOLVED), read.attempts.map { it.outcome })
     }
 
     @Test

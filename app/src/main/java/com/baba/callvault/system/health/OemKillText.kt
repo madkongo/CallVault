@@ -22,7 +22,7 @@ object OemKillText {
     enum class Maker { HONOR_HUAWEI, XIAOMI, VIVO, OPLUS }
 
     /** The phone feature that did it (closed words; they also pick the wording the user reads). */
-    enum class Feature { SMART_CLEAN, POWER_GENIE, LOW_MEM, LOCK_CLEAN, ONE_KEY_CLEAN, SWIPE_CLEAN, CLEANER, GAME_MEMORY, MEMORY, IAWARE_UNNAMED, NONE }
+    enum class Feature { SMART_CLEAN, POWER_GENIE, LOW_MEM, LOCK_CLEAN, ONE_KEY_CLEAN, SWIPE_CLEAN, CLEANER, GAME_MEMORY, MEMORY, NONE }
 
     /** The cause family, as a closed word for the always-on lines. */
     enum class CauseKind { USER, OEM_AUTO, OEM_GESTURE, MEMORY, UPDATE, CRASH, CLOSED, BACKGROUND, UNKNOWN }
@@ -76,8 +76,6 @@ object OemKillText {
         POWER_GENIE(Maker.HONOR_HUAWEI, Feature.POWER_GENIE, false, Regex("""iaware\w?\[powergenie""")),
         // Eugene, 2026-12-05/06: "iAwareR[LowMemQuick](fg-service) -1ms", "iAwareR[LowMem](fg-service) -1ms".
         LOW_MEM(Maker.HONOR_HUAWEI, Feature.LOW_MEM, false, Regex("""iaware\w?\[lowmem""")),
-        // Any other iAware tag (iAwareK idle kills): an Honor kill whose feature we do not name.
-        IAWARE_UNNAMED(Maker.HONOR_HUAWEI, Feature.IAWARE_UNNAMED, false, Regex("""iaware\w?\[""")),
         // Xiaomi 2201117SG: USER_REQUESTED, importance 400, text "LockScreenClean" (no "stop" in it).
         LOCK_CLEAN(Maker.XIAOMI, Feature.LOCK_CLEAN, false, Regex("""lockscreenclean""")),
         // Xiaomi 2201117SG: OTHER 125 "OneKeyClean" (Clear all in Recents).

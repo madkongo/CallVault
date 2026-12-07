@@ -1,0 +1,8 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 2026-11-28 07:32:31.083
+  package: com.android.settings
+    Historical Process Exit for uid=1000
+        ApplicationExitInfo #0:
+          timestamp=2026-12-07 15:32:39.165 pid=939 realUid=1000 packageUid=1000 definingUid=1000 user=0
+          process=com.android.settings reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=100 pss=48MB rss=171MB description=stop com.android.settings due to from pid 2587 state=empty trace=null

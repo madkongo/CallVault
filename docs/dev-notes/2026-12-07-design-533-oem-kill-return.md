@@ -417,3 +417,10 @@ Differences from the design text above (the code wins):
 - The "sweep at return" notification (design part 3, item 1) and `OEM_EXEMPTION_LOST` / `OEM_GAP_SWEEP` are NOT built; the call-not-recorded card does
   say "closed by the phone" when the start history proves it (item 2), and says nothing new when the history is missing.
 - Q78 is catalogued (`PROBE`, `CALL_LOSS`) with no profile predicate; the report section carries the facts.
+
+### Round 2 changes (2026-12-07, after the two reviews)
+- The 24 h windows and the bounce gap run on `SystemClock.elapsedRealtime` (counts deep sleep); `Env.nowMs` has no default. The counts stay in recorder memory: they are NOT persisted (a restart starts them at zero, and the log says so once per process: OEM_COUNTS_FRESH), because the stamps would need two clocks (elapsed does not survive a reboot) for a gain that only shows when the killer also restarts the recorder.
+- The dumpsys parser reads the real AOSP layout, tested on an unedited capture from an Android 14 emulator (test resource exit-info/android14-emulator-settings.txt).
+- Only SmartClean, PowerGenie and LowMem tags count as the phone's; any other iAware tag is unknown and the app is left alone. The app classifies a system force stop with a LowMem tag as the phone's, like the recorder.
+- The recorder reports its own numbers (dump key oem_return: returns in 24 h, capped, last return age). The card says "brought itself back" only when that fact shows a return after this kill; "capped" only when the recorder says so; without an answer the text claims nothing (variant CLOSED_UNCONFIRMED).
+- A spent cap is told by the recorder itself with `cmd notification post` (shell/root uid), using the text the app registered (dump key oem_cap_text), once per 6 hours, marked told only after the command exited 0. Not run on a device: unverified.

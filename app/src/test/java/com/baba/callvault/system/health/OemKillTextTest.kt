@@ -12,6 +12,7 @@ import com.baba.callvault.system.health.OemKillText.ExitCause
 import com.baba.callvault.system.health.OemKillText.Feature
 import com.baba.callvault.system.health.OemKillText.Maker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -110,8 +111,22 @@ class OemKillTextTest {
     }
 
     @Test
-    fun `an unknown iAware tag is still an honor kill with a generic feature`() {
-        assertEquals(ExitCause.OemAuto(Maker.HONOR_HUAWEI, Feature.IAWARE_UNNAMED), c(OTHER, "iAwareK[TooManyEmpty]", 400))
+    fun `an iAware tag that is not SmartClean PowerGenie or LowMem is not the phone's kill (GP-M1)`() {
+        assertEquals(ExitCause.Background, c(OTHER, "iAwareK[TooManyEmpty]", 400))
+        assertFalse(OemKillText.isPhoneCause(c(OTHER, "iAwareK[TooManyEmpty]", 400)))
+    }
+
+    @Test
+    fun `a stop the system made with an unnamed iAware tag is unknown, so the app is left alone (GP-M1)`() {
+        val cause = c(USER_REQUESTED, "stop com.baba.callvault due to from pid 1234 (system) iAwareR[CloseHeavyApp]")
+        assertEquals(ExitCause.Unknown(null), cause)
+        assertFalse(OemKillText.isPhoneCause(cause))
+    }
+
+    @Test
+    fun `a stop the system made with a named iAware tag stays the phone's (GP-M1 allow-list)`() {
+        assertEquals(ExitCause.OemAuto(Maker.HONOR_HUAWEI, Feature.POWER_GENIE), c(USER_REQUESTED, "stop com.baba.callvault due to from pid 1 (system) iAwareR[PowerGenie] x"))
+        assertEquals(ExitCause.Memory(Maker.HONOR_HUAWEI, Feature.LOW_MEM), c(USER_REQUESTED, "[FORCE STOP] from pid 1 (system) iAwareR[LowMem] x"))
     }
 
     @Test

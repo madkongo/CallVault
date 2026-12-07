@@ -21,7 +21,7 @@ import com.baba.callvault.system.health.OemKillText.ExitCause
 object OemKillNotice {
 
     /** One kill worth telling: when, which phone feature, and whether it left the app stopped. */
-    data class Kill(val atMillis: Long, val cause: ExitCause, val importance: Int?, val leftStopped: Boolean)
+    data class Kill(val atMillis: Long, val cause: ExitCause, val importance: Int?, val forceStopRecord: Boolean)
 
     /** What is saved between starts (one private file, see [OemKillStore]). Zero = never. */
     data class State(
@@ -32,13 +32,16 @@ object OemKillNotice {
     )
 
     enum class Variant {
-        /** The first kill, or a later one: names the phone's feature. */
+        /** The recorder says it returned the app after this kill: names the phone's feature and says CallVault brought itself back. */
         PHONE_CLOSED,
+
+        /** The recorder did not say it returned the app (no answer, or no return after this kill): the kill is told, with no claim about a return. */
+        CLOSED_UNCONFIRMED,
 
         /** Closed again after the user opened the phone's setting screen from here. */
         CLOSED_AGAIN,
 
-        /** The day cap of returns is spent: CallVault will not bring itself back again today. */
+        /** The recorder says its day cap of returns is spent: CallVault will not bring itself back again today. */
         CAPPED,
     }
 
@@ -53,11 +56,8 @@ object OemKillNotice {
     const val HELD_AFTER_MS = 7L * 24 * 60 * 60 * 1000
     const val DAY_MS = 24L * 60 * 60 * 1000
 
-    /** Same number as `StoppedReturnPolicy.MAX_RETURNS_PER_DAY` (a test holds the two together; this file loads nothing from the recorder's package). */
-    const val RETURNS_PER_DAY = 6
-
-    /** The recorder returns this many times in 24 hours; one more kill in the day is the one it will not return from. */
-    const val KILLS_PER_DAY_CAPPED = RETURNS_PER_DAY + 1
+    /** A return counts as this kill's when it came within this long after it (the recorder waits about 30 s, longer after a bounce). */
+    const val RETURN_MATCH_MS = 10L * 60 * 1000
 
     /** Two records of one kill (a restart racing it) inside this gap are one kill. */
     private const val MERGE_MS = 5_000L
@@ -69,9 +69,10 @@ object OemKillNotice {
         val kills = records.filter { it.processName == packageName }.mapNotNull { record ->
             val cause = OemKillText.classify(record.reason, record.description, record.importance)
             if (!isTold(cause)) return@mapNotNull null
-            val leftStopped = record.reason == USER_REQUESTED
+            // A record of reason USER_REQUESTED (a force stop); SmartClean's own kill is reason OTHER yet may also leave the app stopped, which the exit record alone cannot say.
+            val forceStopRecord = record.reason == USER_REQUESTED
             val anchored = record.importance != null && record.importance <= ANCHORED_IMPORTANCE
-            if (!anchored && !leftStopped) null else Kill(record.atMillis, cause, record.importance, leftStopped)
+            if (!anchored && !forceStopRecord) null else Kill(record.atMillis, cause, record.importance, forceStopRecord)
         }.sortedBy { it.atMillis }
         val merged = ArrayList<Kill>()
         for (kill in kills) if (merged.isEmpty() || kill.atMillis - merged.last().atMillis > MERGE_MS) merged += kill
@@ -87,7 +88,7 @@ object OemKillNotice {
         else -> false
     }
 
-    fun decide(kills: List<Kill>, state: State, nowMs: Long, recordingOn: Boolean): Decision {
+    fun decide(kills: List<Kill>, state: State, nowMs: Long, recordingOn: Boolean, fact: OemReturnFact.Fact? = null): Decision {
         if (!recordingOn) return Decision(null, null, false, false, Why.MASTER_OFF)
         val newest = kills.maxByOrNull { it.atMillis }
         if (newest == null) {
@@ -99,7 +100,7 @@ object OemKillNotice {
         if (state.heldSince > 0L && newest.atMillis <= state.heldSince) return Decision(null, newest, false, false, Why.HELD)
         // Only the FIRST kill after a held spell is told again: once a notification went out after heldSince, later kills are the card's.
         val afterHeld = state.heldSince > 0L && state.lastNotifiedAt < state.heldSince
-        val variant = variantOf(kills, newest, state, nowMs)
+        val variant = variantOf(newest, state, nowMs, fact)
         val cardUp = newest.atMillis > state.cardDismissedAt
         val fresh = newest.atMillis > state.lastNotifiedAt && nowMs - newest.atMillis <= NOTIFY_MAX_AGE_MS
         val spaced = state.lastNotifiedAt == 0L || nowMs - state.lastNotifiedAt >= NOTIFY_SPACING_MS
@@ -108,9 +109,18 @@ object OemKillNotice {
         return Decision(if (cardUp) variant else null, newest, notify, false, if (cardUp) Why.CARD else Why.DISMISSED)
     }
 
-    private fun variantOf(kills: List<Kill>, newest: Kill, state: State, nowMs: Long): Variant = when {
-        kills.count { nowMs - it.atMillis in 0 until DAY_MS } >= KILLS_PER_DAY_CAPPED -> Variant.CAPPED
+    /** Capped and "brought itself back" come from the recorder's own numbers ([fact]), never from the app's count of exit records (GP-M2). */
+    private fun variantOf(newest: Kill, state: State, nowMs: Long, fact: OemReturnFact.Fact?): Variant = when {
+        fact?.capped == true -> Variant.CAPPED
         state.screenOpenedAt > 0L && newest.atMillis > state.screenOpenedAt -> Variant.CLOSED_AGAIN
-        else -> Variant.PHONE_CLOSED
+        returnedAfter(newest, fact, nowMs) -> Variant.PHONE_CLOSED
+        else -> Variant.CLOSED_UNCONFIRMED
+    }
+
+    /** True only when the recorder reports a return that came after [kill] and within [RETURN_MATCH_MS] of it. */
+    fun returnedAfter(kill: Kill, fact: OemReturnFact.Fact?, nowMs: Long): Boolean {
+        val age = fact?.lastReturnAgeS ?: return false
+        val returnedAt = nowMs - age * 1000
+        return returnedAt >= kill.atMillis && returnedAt - kill.atMillis <= RETURN_MATCH_MS
     }
 }

@@ -56,6 +56,7 @@ internal fun OemKillCard() {
     val text = when (shown.variant) {
         Variant.CAPPED -> stringResource(R.string.oem_kill_capped, shown.killsLastDay)
         Variant.CLOSED_AGAIN -> stringResource(R.string.oem_kill_again)
+        Variant.CLOSED_UNCONFIRMED -> stringResource(R.string.oem_kill_unconfirmed, suffix)
         Variant.PHONE_CLOSED -> when (body) {
             Body.HONOR -> stringResource(R.string.oem_kill_honor, OemKillWording.featureWord(shown.kill.cause).orEmpty(), suffix)
             Body.MEMORY -> stringResource(R.string.oem_kill_memory, suffix)

@@ -113,7 +113,7 @@ object AppStopHistory {
         if (exit.reason != ApplicationExitInfo.REASON_USER_REQUESTED) return null
         val description = exit.description ?: return ExitClass.NO_TEXT
         // The caller named in the text decides (OemKillText): a Settings stop stays the user's even when a phone tag follows it.
-        if (OemKillText.classify(exit.reason, description, exit.importance) is OemKillText.ExitCause.OemAuto) return ExitClass.OEM_STOP
+        if (OemKillText.isPhoneCause(OemKillText.classify(exit.reason, description, exit.importance))) return ExitClass.OEM_STOP
         if (!description.contains("stop", ignoreCase = true)) return ExitClass.CLOSED
         val text = withoutTag(description)
         // Case-blind where Android's or an OEM's wording may vary; the package-manager reasons are code names, exact.

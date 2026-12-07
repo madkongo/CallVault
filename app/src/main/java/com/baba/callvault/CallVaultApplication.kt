@@ -351,7 +351,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             // Never throws: its own failure is one typed line in the always-on log.
             com.baba.callvault.system.health.ExitReports.onAppStart(applicationContext)
             // BabApps #533: the first time the phone's own cleaner closed us is told here (card + one notification), never silent.
-            com.baba.callvault.system.health.OemKillNoticeRunner.onAppStart(applicationContext)
+            runCatching { com.baba.callvault.system.health.OemKillNoticeRunner.onAppStart(applicationContext) }
+                .onFailure { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_OEMNOTICE_FAILED, Arg.cls(it))) }
             runCatching { com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true) }
                 .onFailure { setupFailure('w', SetupLines.APP_HANDOFF_CHECK_FAILED, it) }
         }.apply { isDaemon = true }.start()

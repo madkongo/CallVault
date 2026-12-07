@@ -16,5 +16,7 @@
     <string name="oem_kill_again">您更改设置后，CallVault 又被关闭了。设置可能没有保存，或者手机出于其他原因关闭了它。</string>
     <string name="oem_kill_capped">手机今天已关闭 CallVault %1$d 次。今天 CallVault 不会再自动重新启动，因此在您打开它之前可能会漏掉通话。请现在打开 CallVault，然后更改手机提供的设置。</string>
     <string name="oem_kill_notif_text">手机关闭了 CallVault，它已自动重新启动。打开 CallVault 查看如何避免这种情况。</string>
+    <string name="oem_kill_unconfirmed">手机关闭了 CallVault%1$s，在它关闭期间可能会漏掉通话。请在手机的电池设置中允许 CallVault 在后台运行，并在最近任务中锁定它。</string>
+    <string name="oem_kill_notif_unconfirmed">手机关闭了 CallVault。打开 CallVault 查看如何避免这种情况。</string>
     <string name="home_health_call_not_recorded_oem">CallVault 当时已被手机关闭，因此没能听到这通电话。</string>
 </resources>

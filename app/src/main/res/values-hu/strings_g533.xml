@@ -16,5 +16,7 @@
     <string name="oem_kill_again">A CallVault ismét bezárult, miután módosította a beállítást. Lehet, hogy a beállítás nem mentődött el, vagy a telefon más okból zárja be.</string>
     <string name="oem_kill_capped">A telefon ma %1$d alkalommal zárta be a CallVaultot. A CallVault ma már nem indul újra magától, ezért hívások maradhatnak ki, amíg meg nem nyitja. Nyissa meg most a CallVaultot, majd módosítsa a telefonja által kínált beállítást.</string>
     <string name="oem_kill_notif_text">A telefon bezárta a CallVaultot, és az magától újraindult. Nyissa meg a CallVaultot, hogy lássa, hogyan előzheti meg.</string>
+    <string name="oem_kill_unconfirmed">A telefon bezárta a CallVaultot%1$s, és amíg le van zárva, hívások maradhatnak le. Engedélyezze a CallVault háttérben futását a telefon akkumulátorbeállításaiban, és rögzítse a legutóbbi alkalmazások között.</string>
+    <string name="oem_kill_notif_unconfirmed">A telefon bezárta a CallVaultot. Nyissa meg a CallVaultot, hogy megtudja, hogyan előzhető ez meg.</string>
     <string name="home_health_call_not_recorded_oem">A telefon bezárta a CallVaultot, ezért nem hallhatta a hívást.</string>
 </resources>

@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import com.baba.callvault.system.diagnostics.SystemLogFilter
+import com.baba.callvault.system.health.OemReturnFact
 import com.baba.callvault.system.diagnostics.battery.BatteryCheckin
 import com.baba.callvault.utils.AppLogger
 
@@ -247,6 +248,11 @@ object DiagnosticDumps {
 
     /** Runs [key] and returns its output, or null if it is not allowed, fails, or times out. */
     fun run(key: String, arg: String?): String? {
+        // BabApps #533: the recorder's own phone-kill return numbers, and the localized text for its spent-cap notice (no process is run).
+        if (key == OemReturnFact.DUMP_KEY || key == OemReturnFact.CAP_TEXT_KEY) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            return OemCapNotice.answer(key, arg, now, now - android.os.Process.getStartElapsedRealtime())
+        }
         if (key == LOGCAT_OURS) return runLogcatOurs(arg)
         if (key == LOGCAT_LIFECYCLE) return runLifecycle()
         if (key == BATTERY_STATS) return runBatteryStats()

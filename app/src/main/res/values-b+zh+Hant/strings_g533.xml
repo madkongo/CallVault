@@ -16,5 +16,7 @@
     <string name="oem_kill_again">您變更設定後，CallVault 又被關閉了。設定可能沒有儲存，或是手機因其他原因關閉了它。</string>
     <string name="oem_kill_capped">手機今天已關閉 CallVault %1$d 次。今天 CallVault 不會再自動重新啟動，因此在您開啟它之前可能會漏接來電。請現在開啟 CallVault，然後變更手機提供的設定。</string>
     <string name="oem_kill_notif_text">手機關閉了 CallVault，它已自動重新啟動。開啟 CallVault 查看如何避免這種情況。</string>
+    <string name="oem_kill_unconfirmed">手機關閉了 CallVault%1$s，在它關閉期間可能會漏接通話。請在手機的電池設定中允許 CallVault 在背景執行，並在最近使用的應用程式中鎖定它。</string>
+    <string name="oem_kill_notif_unconfirmed">手機關閉了 CallVault。開啟 CallVault 查看如何避免這種情況。</string>
     <string name="home_health_call_not_recorded_oem">CallVault 當時已被手機關閉，因此沒能聽到這通來電。</string>
 </resources>

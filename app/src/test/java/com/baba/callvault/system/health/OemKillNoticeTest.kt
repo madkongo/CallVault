@@ -32,7 +32,13 @@ class OemKillNoticeTest {
         ExitRecord(now - ago, reason, text, 100 + (ago / 1000).toInt(), proc, importance)
 
     private fun kills(vararg ago: Long) = OemKillNotice.consider(ago.map { exit(it) }, pkg)
-    private fun decide(kills: List<OemKillNotice.Kill>, state: State = State(), on: Boolean = true) = OemKillNotice.decide(kills, state, now, on)
+    /** What the recorder says when it returned the app 30 s after the newest kill (the common case). */
+    private fun returned(kills: List<OemKillNotice.Kill>) = kills.maxByOrNull { it.atMillis }?.let {
+        OemReturnFact.Fact(returns24 = 1, capped = false, lastReturnAgeS = (now - it.atMillis) / 1000 - 30, processAgeS = 99_999)
+    }
+
+    private fun decide(kills: List<OemKillNotice.Kill>, state: State = State(), on: Boolean = true, fact: OemReturnFact.Fact? = returned(kills)) =
+        OemKillNotice.decide(kills, state, now, on, fact)
 
     // ---- which exits are told ----
 
@@ -157,17 +163,38 @@ class OemKillNoticeTest {
     }
 
     @Test
-    fun `the day cap is told, never a silent stop`() {
+    fun `the day cap is told, never a silent stop, and only on the recorder's own word (GP-M2)`() {
         val seven = kills(1 * hour, 2 * hour, 3 * hour, 4 * hour, 5 * hour, 6 * hour, 7 * hour)
-        val d = decide(seven, State(lastNotifiedAt = now - 10 * day, cardDismissedAt = now - 8 * hour))
+        val capped = OemReturnFact.Fact(returns24 = 6, capped = true, lastReturnAgeS = 3600, processAgeS = 99_999)
+        val d = decide(seven, State(lastNotifiedAt = now - 10 * day, cardDismissedAt = now - 8 * hour), fact = capped)
         assertEquals(Variant.CAPPED, d.card)
         assertTrue("capped is news even when an earlier kill was notified", d.notify)
-        assertEquals(Variant.PHONE_CLOSED, decide(kills(1 * hour, 2 * hour, 3 * hour, 4 * hour, 5 * hour, 6 * hour)).card)
     }
 
     @Test
-    fun `the cap number is the recorder's`() {
-        assertEquals(StoppedReturnPolicy.MAX_RETURNS_PER_DAY, OemKillNotice.RETURNS_PER_DAY)
+    fun `seven kills in the app's own history are not a cap when the recorder does not say so`() {
+        val seven = kills(1 * hour, 2 * hour, 3 * hour, 4 * hour, 5 * hour, 6 * hour, 7 * hour)
+        val notCapped = OemReturnFact.Fact(returns24 = 3, capped = false, lastReturnAgeS = 12 * 3600L, processAgeS = 99_999)
+        assertEquals(Variant.CLOSED_UNCONFIRMED, decide(seven, fact = notCapped).card)
+        assertEquals("no answer from the recorder is not a cap either", Variant.CLOSED_UNCONFIRMED, decide(seven, fact = null).card)
+    }
+
+    @Test
+    fun `brought itself back is claimed only when the recorder returned the app after this kill (GP-M2)`() {
+        val one = kills(hour)
+        assertEquals(Variant.CLOSED_UNCONFIRMED, decide(one, fact = null).card)
+        val never = OemReturnFact.Fact(returns24 = 0, capped = false, lastReturnAgeS = null, processAgeS = 99_999)
+        assertEquals("a Shizuku host leaves a not-stopped kill alone", Variant.CLOSED_UNCONFIRMED, decide(one, fact = never).card)
+        val older = OemReturnFact.Fact(returns24 = 1, capped = false, lastReturnAgeS = 3 * 3600L, processAgeS = 99_999)
+        assertEquals("a return from before this kill is not this kill's", Variant.CLOSED_UNCONFIRMED, decide(one, fact = older).card)
+        assertEquals(Variant.PHONE_CLOSED, decide(one, fact = returned(one)).card)
+    }
+
+    @Test
+    fun `an unconfirmed first kill is still told once`() {
+        val d = decide(kills(hour), fact = null)
+        assertEquals(Variant.CLOSED_UNCONFIRMED, d.card)
+        assertTrue(d.notify)
     }
 
     @Test

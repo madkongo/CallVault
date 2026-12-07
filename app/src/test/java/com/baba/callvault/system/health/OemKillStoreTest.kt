@@ -37,6 +37,10 @@ class OemKillStoreTest {
         assertEquals(OemKillNotice.State(cardDismissedAt = 100L, lastNotifiedAt = 200L, heldSince = 300L), OemKillStore.load(context))
         assertTrue(OemKillStore.markScreenOpened(context, 400L))
         assertEquals("a new tap ends a held spell", OemKillNotice.State(cardDismissedAt = 100L, lastNotifiedAt = 200L, screenOpenedAt = 400L), OemKillStore.load(context))
+        assertTrue(OemKillStore.markHeld(context, 500L))
+        assertTrue("one edit: the tap clears the held mark in the same commit as it writes the screen mark", OemKillStore.markScreenOpened(context, 600L))
+        assertEquals(0L, OemKillStore.load(context).heldSince)
+        assertEquals(600L, OemKillStore.load(context).screenOpenedAt)
         assertTrue(OemKillStore.markLogged(context, 55L))
         assertEquals(55L, OemKillStore.loggedKillAt(context))
     }

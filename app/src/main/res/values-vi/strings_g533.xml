@@ -16,5 +16,7 @@
     <string name="oem_kill_again">CallVault lại bị đóng sau khi bạn đổi cài đặt. Có thể cài đặt chưa được lưu, hoặc điện thoại đóng nó vì lý do khác.</string>
     <string name="oem_kill_capped">Điện thoại đã đóng CallVault %1$d lần hôm nay. Hôm nay CallVault sẽ không tự mở lại nữa nên cuộc gọi có thể bị lỡ cho đến khi bạn mở nó. Hãy mở CallVault ngay, rồi đổi cài đặt mà điện thoại của bạn cung cấp.</string>
     <string name="oem_kill_notif_text">Điện thoại đã đóng CallVault và nó đã tự mở lại. Hãy mở CallVault để xem cách ngăn điều này.</string>
+    <string name="oem_kill_unconfirmed">Điện thoại đã đóng CallVault%1$s, và trong lúc nó bị đóng có thể bị lỡ cuộc gọi. Hãy cho phép CallVault chạy nền trong phần cài đặt pin của điện thoại và khóa nó trong danh sách ứng dụng gần đây.</string>
+    <string name="oem_kill_notif_unconfirmed">Điện thoại đã đóng CallVault. Hãy mở CallVault để xem cách ngăn điều này.</string>
     <string name="home_health_call_not_recorded_oem">CallVault đã bị điện thoại đóng nên không nghe được cuộc gọi.</string>
 </resources>

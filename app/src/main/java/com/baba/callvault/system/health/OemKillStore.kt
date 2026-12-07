@@ -17,6 +17,10 @@ import com.baba.callvault.system.health.OemKillNotice.State
  */
 object OemKillStore {
 
+    /** The marks, as closed words for the line that says one was not saved. */
+    enum class Mark { DISMISSED, SCREEN, HELD, NOTIFIED, LOGGED }
+
+
     private const val FILE = "cv_oem_kill"
     private const val KEY_DISMISSED = "dismissed_at"
     private const val KEY_SCREEN = "screen_opened_at"
@@ -37,7 +41,12 @@ object OemKillStore {
 
     fun dismiss(context: Context, newestKillAt: Long): Boolean = put(context, KEY_DISMISSED, newestKillAt)
 
-    fun markScreenOpened(context: Context, nowMs: Long): Boolean = put(context, KEY_SCREEN, nowMs) && put(context, KEY_HELD, 0L)
+    /** One edit: a tap restarts the held check, and a crash cannot leave the new tap with the old held mark (Kotlin L2). */
+    fun markScreenOpened(context: Context, nowMs: Long): Boolean = try {
+        prefs(context).edit().putLong(KEY_SCREEN, nowMs).putLong(KEY_HELD, 0L).commit()
+    } catch (e: Exception) {
+        false
+    }
 
     fun markHeld(context: Context, nowMs: Long): Boolean = put(context, KEY_HELD, nowMs)
 
@@ -51,7 +60,7 @@ object OemKillStore {
 
     private fun put(context: Context, key: String, value: Long): Boolean = try {
         prefs(context).edit().putLong(key, value).commit()
-    } catch (e: RuntimeException) {
+    } catch (e: Exception) {
         false
     }
 }

@@ -32,7 +32,7 @@ class OemKillWordingTest {
         assertEquals(Body.RECENTS_CLEAN, OemKillWording.bodyOf(ExitCause.OemGesture(Maker.XIAOMI, Feature.ONE_KEY_CLEAN)))
         assertEquals(Body.RECENTS_CLEAN, OemKillWording.bodyOf(ExitCause.OemGesture(Maker.XIAOMI, Feature.SWIPE_CLEAN)))
         assertEquals(Body.VIVO, OemKillWording.bodyOf(ExitCause.OemAuto(Maker.VIVO, Feature.CLEANER)))
-        assertEquals("an unnamed iAware tag gets the generic text, not the App launch steps", Body.GENERIC, OemKillWording.bodyOf(ExitCause.OemAuto(Maker.HONOR_HUAWEI, Feature.IAWARE_UNNAMED)))
+        assertEquals("an automatic kill with no named feature gets the generic text, not the App launch steps", Body.GENERIC, OemKillWording.bodyOf(ExitCause.OemAuto(Maker.HONOR_HUAWEI, Feature.NONE)))
     }
 
     @Test

@@ -16,5 +16,7 @@
     <string name="oem_kill_again">CallVault został ponownie zamknięty po zmianie ustawienia. Ustawienie mogło się nie zapisać albo telefon zamyka aplikację z innego powodu.</string>
     <string name="oem_kill_capped">Telefon zamknął CallVault dziś %1$d razy. Dziś CallVault nie uruchomi się już sam, więc rozmowy mogą zostać pominięte, dopóki go nie otworzysz. Otwórz CallVault teraz, a potem zmień ustawienie, które oferuje telefon.</string>
     <string name="oem_kill_notif_text">Telefon zamknął CallVault, a on uruchomił się sam. Otwórz CallVault, aby zobaczyć, jak temu zapobiec.</string>
+    <string name="oem_kill_unconfirmed">Telefon zamknął CallVault%1$s, a gdy jest zamknięty, połączenia mogą zostać nieodebrane. Zezwól CallVault na działanie w tle w ustawieniach baterii telefonu i zablokuj go na liście ostatnich aplikacji.</string>
+    <string name="oem_kill_notif_unconfirmed">Telefon zamknął CallVault. Otwórz CallVault, aby zobaczyć, jak temu zapobiec.</string>
     <string name="home_health_call_not_recorded_oem">CallVault został zamknięty przez telefon, więc nie usłyszał rozmowy.</string>
 </resources>

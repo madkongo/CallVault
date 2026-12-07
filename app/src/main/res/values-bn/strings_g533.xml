@@ -16,5 +16,7 @@
     <string name="oem_kill_again">আপনি সেটিং বদলানোর পর CallVault আবার বন্ধ হয়েছে। সেটিং হয়তো সংরক্ষিত হয়নি, অথবা ফোন অন্য কোনো কারণে এটি বন্ধ করছে।</string>
     <string name="oem_kill_capped">ফোন আজ CallVault %1$d বার বন্ধ করেছে। আজ CallVault আর নিজে থেকে চালু হবে না, তাই আপনি না খোলা পর্যন্ত কল মিস হতে পারে। এখনই CallVault খুলুন, তারপর আপনার ফোনের দেওয়া সেটিংটি বদলান।</string>
     <string name="oem_kill_notif_text">ফোন CallVault বন্ধ করেছে এবং সেটি নিজে থেকেই আবার চালু হয়েছে। কীভাবে ঠেকাবেন দেখতে CallVault খুলুন।</string>
+    <string name="oem_kill_unconfirmed">ফোনটি CallVault%1$s বন্ধ করে দিয়েছে, আর এটি বন্ধ থাকাকালে কল মিস হতে পারে। ফোনের ব্যাটারি সেটিংসে CallVault-কে ব্যাকগ্রাউন্ডে চলতে দিন এবং রিসেন্টসে এটিকে লক করুন।</string>
+    <string name="oem_kill_notif_unconfirmed">ফোনটি CallVault বন্ধ করে দিয়েছে। কীভাবে এটি ঠেকানো যায় তা দেখতে CallVault খুলুন।</string>
     <string name="home_health_call_not_recorded_oem">ফোন CallVault বন্ধ করে রেখেছিল, তাই এটি কলটি শুনতে পায়নি।</string>
 </resources>
