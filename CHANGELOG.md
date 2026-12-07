@@ -60,8 +60,8 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   C99, #246, #408, N2-037, N2-038, G04-A..D). The Auto Blocker and Pixel 8 builds have not been confirmed by their
   reporters: "tells you", never "fixed". -->
 - **App calls and Wi-Fi calls.** A list in Settings ▸ Recording lets you mark any app as a calling app (or switch one off);
-  LINE calls are recorded on phones where LINE never enters call mode; an app call shows one notification; CallVault no
-  longer takes the microphone back while you have muted yourself. On Android 14 and newer, when the other side of a
+  LINE calls are recorded on phones where LINE never enters call mode; an app call shows one notification; muting and
+  unmuting yourself during an app call keeps both sides of the call and of the recording. On Android 14 and newer, when the other side of a
   Wi-Fi call does not come through, CallVault now tries to record it from the call's sound on any phone, not only
   Samsung; where that cannot act and 2.5.1's Samsung route applies, 2.5.1's route runs as before. It can be turned off
   in Settings ▸ Recording ▸ "Record Wi-Fi calls with both sides"; turned off, such a call is saved with your side only
@@ -150,6 +150,13 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
 
 ### Fixed
 
+- **Muting yourself during an app call no longer costs your side.** On some phones WhatsApp re-opens its microphone in
+  a different mode after a mute, and then either your side of the recording went silent or the other person stopped
+  hearing you. CallVault now asks Android to let its recorder share the microphone with the call app for the length of
+  the call (no root, no new permission; removed at hang-up, other apps' entries untouched), checks every few seconds
+  that it is still allowed, and takes your side back after a silence. If a phone ignores that, CallVault stops the
+  recording so you stay audible, keeps what was saved, and says so. (BabApps #522) ✅ VERIFIED 2026-12-07 by the owner
+  on a OnePlus 12 (WhatsApp mute calls and a Telegram call, both phones' recordings checked); other phones unconfirmed.
 - **After a restart away from Wi-Fi, the recorder now tries to come back by itself once Wi-Fi joins.** On a Pixel 8
   (Android 17) the recorder stayed down for hours after a restart even though Wi-Fi came back and a call was lost.
   When Wi-Fi joins and the recorder is still down, CallVault now switches Wireless debugging off and on once (never if
