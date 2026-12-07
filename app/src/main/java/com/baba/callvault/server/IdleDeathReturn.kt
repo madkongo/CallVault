@@ -162,9 +162,9 @@ internal object IdleDeathReturn {
         if (toldCountsFresh.compareAndSet(false, true)) env.say(SafeLine.of(RecorderLines.OEM_COUNTS_FRESH, Arg.count((env.processAgeMs() / 1000).toInt())))
         val firstWait = StoppedReturnPolicy.firstWaitMs(bounce, AppDeathRedelivery.IDLE_RETURN_MS)
         env.say(SafeLine.of(RecorderLines.IDLE_WAIT, Arg.count((firstWait / 1000).toInt())))
-        if (!env.sleep(DEATH_READ_MS)) return IdleVerdict.SUPERSEDED
+        if (!env.sleep(DEATH_READ_MS)) return superseded(env)
         val death = Death(runCatching { env.isStopped() }.getOrNull(), bounce)
-        if (!env.sleep(firstWait - DEATH_READ_MS)) return IdleVerdict.SUPERSEDED
+        if (!env.sleep(firstWait - DEATH_READ_MS)) return superseded(env)
         while (made < AppDeathRedelivery.IDLE_MAX_PER_DEATH) {
             val first = verdict(env, made, death)
             if (first != IdleVerdict.DELIVER && first != IdleVerdict.DELIVER_OEM) return end(env, first, made, death)
@@ -172,14 +172,20 @@ internal object IdleDeathReturn {
             if (!env.isCurrent()) return end(env, IdleVerdict.SUPERSEDED, made, death)
             deliverOnce(env, made + 1, death, first == IdleVerdict.DELIVER_OEM)
             made++
-            if (!env.sleep(AppDeathRedelivery.IDLE_VERIFY_MS)) return IdleVerdict.SUPERSEDED
+            if (!env.sleep(AppDeathRedelivery.IDLE_VERIFY_MS)) return superseded(env)
             val checked = verdict(env, made, death)
             if (checked != IdleVerdict.DELIVER && checked != IdleVerdict.DELIVER_OEM) return end(env, checked, made, death)
             val gap = AppDeathRedelivery.idleGapAfterMs(made) ?: return end(env, IdleVerdict.CAP_DEATH, made, death)
             env.say(SafeLine.of(if (death.returnedAfterPhoneKill && death.lastAnswered) RecorderLines.OEM_RETURN_NOT_BACK else RecorderLines.IDLE_NOT_BACK, Arg.count((gap / 1000).toInt())))
-            if (!env.sleep(gap)) return IdleVerdict.SUPERSEDED
+            if (!env.sleep(gap)) return superseded(env)
         }
         return end(env, IdleVerdict.CAP_DEATH, made, death)
+    }
+
+    /** A wait that a newer death cut short: the death ends, and says so (every branch logs why it ended). */
+    private fun superseded(env: Env): IdleVerdict {
+        env.say(SafeLine.of(RecorderLines.IDLE_SUPERSEDED))
+        return IdleVerdict.SUPERSEDED
     }
 
     /** The bounce streak for a death now: a death within 10 minutes of our last phone-kill return grows it. */
