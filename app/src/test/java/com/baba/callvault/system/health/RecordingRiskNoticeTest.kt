@@ -219,6 +219,23 @@ class RecordingRiskNoticeTest {
     private fun fullEvaluates(trigger: RecordingRiskNotice.Trigger, ticks: Int, reading: RecordingRiskReasons.Reading, startMin: Int = 0): Int =
         (startMin until startMin + ticks).count { RecordingRiskNotice.evaluate(app, trigger, 10 * day + it * 60_000L, reading).let { out -> !out.startsWith("not due") } }
 
+    /** Design W3-G08 section 11: how many times the daily check's saved state moved (every commit stamps a new check time). */
+    private fun commits(run: (Int) -> Unit, ticks: Int, startMin: Int = 0): Int {
+        val prefs = app.getSharedPreferences("cv_risk_notice", 0)
+        var last = prefs.getLong("check_at", 0L)
+        var moved = 0
+        for (i in startMin until startMin + ticks) {
+            run(i)
+            val now = prefs.getLong("check_at", 0L)
+            if (now != last) moved++
+            last = now
+        }
+        return moved
+    }
+
+    private fun tickAt(minute: Int, reading: RecordingRiskReasons.Reading?, trigger: RecordingRiskNotice.Trigger = RecordingRiskNotice.Trigger.TICK) =
+        RecordingRiskNotice.evaluate(app, trigger, 10 * day + minute * 60_000L, reading)
+
     @Test
     fun `a stopped recording with a lost permission is judged once over 100 ticks`() {
         com.baba.callvault.data.AppPreferences(app).setRecordingState(com.baba.callvault.data.RecordingState.STOPPED)
@@ -243,5 +260,45 @@ class RecordingRiskNoticeTest {
     fun `an unreadable phone permission stays unjudged over 100 backup ticks`() {
         RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(false))
         assertEquals(0, fullEvaluates(RecordingRiskNotice.Trigger.BACKUP, 100, phoneOff(null), startMin = 1))
+    }
+
+    @Test
+    fun `a stopped recording with a lost permission commits its state at most once over 100 ticks`() {
+        com.baba.callvault.data.AppPreferences(app).setRecordingState(com.baba.callvault.data.RecordingState.STOPPED)
+        assertEquals(1, commits({ tickAt(it, phoneOff(true)) }, 100))
+    }
+
+    @Test
+    fun `a notice that cannot be shown commits its state at most once over 100 ticks`() {
+        shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        assertEquals(1, commits({ tickAt(it, phoneOff(true)) }, 100))
+    }
+
+    @Test
+    fun `an unknown reading commits its state at most once over 100 ticks`() {
+        val unknown = holding().copy(batteryLimited = null)
+        assertTrue(commits({ tickAt(it, unknown) }, 100) <= 1)
+    }
+
+    @Test
+    fun `a tick with no reading given reads the permission itself, so a judged loss that is now granted is due at once`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        // No reading given: the real read answers (granted in Robolectric), unlike a given unreadable one that is never "changed".
+        val real = tickAt(1, null)
+        assertTrue("a real read differs from the judged loss, so the check runs now: $real", !real.startsWith("not due"))
+    }
+
+    @Test
+    fun `the backup trigger with no reading given reads the permission itself, like the tick`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        val real = tickAt(1, null, RecordingRiskNotice.Trigger.BACKUP)
+        assertTrue("a real read differs from the judged loss, so the check runs now: $real", !real.startsWith("not due"))
+    }
+
+    @Test
+    fun `the same judged loss with an unreadable reading given is not due, while no reading given is`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, phoneOff(true))
+        assertTrue(tickAt(1, phoneOff(null)).startsWith("not due"))
+        assertTrue(!tickAt(2, null).startsWith("not due"))
     }
 }
