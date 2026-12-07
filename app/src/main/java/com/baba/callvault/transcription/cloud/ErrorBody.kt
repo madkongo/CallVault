@@ -49,10 +49,16 @@ internal object ErrorBody {
         var watched: InputStream? = null
         val watchdog = object : TimerTask() {
             override fun run() {
-                fired.set(true)
-                AppLogger.w(TAG, SafeLine.of(UiLines.CLOUD_ERROR_BODY_DEADLINE).render())
-                try { watched?.close() } catch (e: IOException) { /* the read below ends with its own IOException */ }
-                try { onDeadline() } catch (e: RuntimeException) { /* the connection is already going away */ }
+                // Nothing may escape: an exception thrown here kills the shared Timer thread, and every later
+                // schedule() would then throw (review rv-i7-b3 round 2).
+                try {
+                    fired.set(true)
+                    AppLogger.w(TAG, SafeLine.of(UiLines.CLOUD_ERROR_BODY_DEADLINE).render())
+                    try { watched?.close() } catch (e: IOException) { /* the read below ends with its own IOException */ }
+                    onDeadline()
+                } catch (e: Exception) {
+                    /* the connection is already going away; the read below ends on its own deadline check */
+                }
             }
         }
         return try {

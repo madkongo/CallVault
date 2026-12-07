@@ -156,7 +156,7 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   the screen is shown (row 125). Empty answers from Android within a minute of each other no longer wipe the remembered app language (row 55). A summary finds
   the caller's name from that one recording, not by listing the whole library (BabApps #382, R45). A Summarise tap skipped because an
   older name is still waiting no longer resets the failure count (row 118). A cloud error reply that stalls is cut off at its 5 s limit by closing the connection
-  (row 104) Repeated phone-number data refreshes queue once (row 39). The unused `WirelessDebuggingPolicy.mayRelease` is gone
+  (row 104). Repeated phone-number data refreshes queue once (row 39). The unused `WirelessDebuggingPolicy.mayRelease` is gone
   (C181, BabApps #328).
   <!-- 🧪 VERIFYING (158, 54, 125, 55, R45/#382, 118, 104, 39, C181/#328): unit tests only; no phone or emulator run. Needs a look at the
   unstar dialog across midnight and the model screen's Wi-Fi note on a phone. -->
