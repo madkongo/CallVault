@@ -314,7 +314,7 @@ object HandoffReceiver {
      */
     fun requestSegmentEnd(session: Long, compositeSource: String): Boolean = synchronized(stateLock) {
         val flag = stopFlag ?: return false
-        if (session != sessionId || isStoppingFor(session) || flag.getInt(0) != 0 || takeoverHooks == null || takeoverTriedSession == session) return false
+        if (!TakeoverSwitch.isOn() || session != sessionId || isStoppingFor(session) || flag.getInt(0) != 0 || takeoverHooks == null || takeoverTriedSession == session) return false
         compositeSourceFor = session to compositeSource
         flag.putInt(SEGMENT_END_OFFSET, 1)
         true
@@ -1286,12 +1286,12 @@ object HandoffReceiver {
      */
     private fun endCaptureAndRelease(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long, cause: EndCause) {
         val hooks = takeoverHooks
-        if (hooks != null && TakeoverClass.of(cause) == EndClass.SOURCE && session == sessionId && takeoverTriedSession != session) {
+        if (hooks != null && !TakeoverSwitch.isOn() && TakeoverClass.of(cause) == EndClass.SOURCE) runCatching { hooks.line(TakeoverLog.result(TakeoverResult.Skipped(SkipCode.SWITCHED_OFF))) } // off for 2.5.2: see TakeoverSwitch
+        else if (hooks != null && TakeoverClass.of(cause) == EndClass.SOURCE && session == sessionId && takeoverTriedSession != session) {
             endWithTakeover(exit, outcome, rearms, session, cause, hooks)
             return
         }
-        val left = takeLeftoverTrack(session)
-        endingTrack = left?.track
+        val left = takeLeftoverTrack(session); endingTrack = left?.track
         try {
             endForGoodUnlessCallOver(exit, outcome, rearms, session)
         } finally {
@@ -1425,7 +1425,7 @@ object HandoffReceiver {
     internal fun endCaptureAndReleaseForTest(exit: AudioHandoffNative.DrainExit, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long, cause: EndCause) =
         endCaptureAndRelease(exit, outcome, rearms, session, cause)
     internal fun setSinkReadEndForTest(end: ParcelFileDescriptor?) { sinkReadEnd = end }
-    internal fun resetTakeoverForTest() { takeoverTriedSession = -1L; takeoverHooks = null; takeoverSignal = null; sinkReadEnd = null; firstStopAccepted = null }
+    internal fun resetTakeoverForTest() { TakeoverSwitch.forceForTest(null); takeoverTriedSession = -1L; takeoverHooks = null; takeoverSignal = null; sinkReadEnd = null; firstStopAccepted = null }
 
     private fun reportInvalidationRoute(segmentMs: Long) {
         val route = routeDescriber?.let { runCatching(it).getOrElse { SafeLine.of(L.HO_ROUTE_UNREADABLE) } } ?: SafeLine.of(L.HO_ROUTE_NOT_AVAILABLE)

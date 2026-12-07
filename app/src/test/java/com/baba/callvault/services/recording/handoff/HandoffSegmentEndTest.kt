@@ -38,4 +38,9 @@ class HandoffSegmentEndTest {
         // No session, no flag buffer, no hooks: nothing changes and the answer is false (the receiver is untouched).
         assertFalse(HandoffReceiver.requestSegmentEnd(Long.MAX_VALUE, "COMPOSITE;near=0;uids=1000;ims=0"))
     }
+
+    @Test fun `with the takeover switched off a segment end is refused even for a live session with hooks`() {
+        assertFalse(TakeoverSwitch.isOn())
+        assertFalse(HandoffReceiver.requestSegmentEnd(HandoffReceiver.currentSession, "COMPOSITE;near=0;uids=1000;ims=0"))
+    }
 }
