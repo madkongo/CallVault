@@ -33,7 +33,16 @@ object DriveSweepHarness {
     val files: MutableMap<String, Long> = ConcurrentHashMap()
     val deleted: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
-    fun reset() { files.clear(); deleted.clear() }
+    /** Row R44 (BabApps #381) knobs: provider calls by kind, names listed with no size, names listed as a directory, a folder that cannot be listed. */
+    val childrenQueries = java.util.concurrent.atomic.AtomicInteger()
+    val documentQueries = java.util.concurrent.atomic.AtomicInteger()
+    val nullSizeNames: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    val dirNames: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    @Volatile var failChildren = false
+
+    fun reset() {
+        files.clear(); deleted.clear(); childrenQueries.set(0); documentQueries.set(0); nullSizeNames.clear(); dirNames.clear(); failChildren = false
+    }
 
     fun deviceUri(name: String): Uri = DocumentsContract.buildDocumentUriUsingTree(sourceTree, name)
     fun driveUri(name: String): Uri = "content://$DRIVE_AUTHORITY/document/drive-$name".toUri()
@@ -44,19 +53,22 @@ object DriveSweepHarness {
             val cols = projection ?: arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val c = MatrixCursor(cols)
             if (uri.path!!.endsWith("/children")) {
-                files.keys.sorted().forEach { name -> c.addRow(cols.map { col -> value(col, name) }.toTypedArray()) }
+                childrenQueries.incrementAndGet()
+                if (failChildren) throw IllegalStateException("the provider cannot list the folder")
+                files.keys.sorted().forEach { name -> c.addRow(cols.map { col -> value(col, name, inListing = true) }.toTypedArray()) }
             } else {
                 val id = DocumentsContract.getDocumentId(uri)
+                if (id != "root") documentQueries.incrementAndGet()
                 if (id == "root") c.addRow(cols.map { col -> rootValue(col) }.toTypedArray())
                 else if (id in files) c.addRow(cols.map { col -> value(col, id) }.toTypedArray())
             }
             return c
         }
-        private fun value(col: String, name: String): Any? = when (col) {
+        private fun value(col: String, name: String, inListing: Boolean = false): Any? = when (col) {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID -> name
             DocumentsContract.Document.COLUMN_DISPLAY_NAME -> name
-            DocumentsContract.Document.COLUMN_SIZE -> files[name]
-            DocumentsContract.Document.COLUMN_MIME_TYPE -> "audio/ogg"
+            DocumentsContract.Document.COLUMN_SIZE -> if (inListing && name in nullSizeNames) null else files[name]
+            DocumentsContract.Document.COLUMN_MIME_TYPE -> if (name in dirNames) DocumentsContract.Document.MIME_TYPE_DIR else "audio/ogg"
             DocumentsContract.Document.COLUMN_LAST_MODIFIED -> 1_000L
             DocumentsContract.Document.COLUMN_FLAGS -> DocumentsContract.Document.FLAG_SUPPORTS_DELETE
             else -> null
