@@ -18,6 +18,7 @@ import android.telephony.TelephonyManager
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.system.updates.CallInProgressGate
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import androidx.work.CoroutineWorker
 import com.baba.callvault.transcription.HeavyWorkNotification
@@ -302,9 +303,20 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val moveCandidates = ArrayList<MoveProof.Candidate>()
         val seenSet = ArrayList<String>()
         val seenClear = ArrayList<String>()
-        for (file in sourceDir.listFiles()) {
-            val name = file.name ?: continue
-            if (!file.isFile) continue
+        // R44 (BabApps #381): the device folder is read ONCE, name, size, time and type from one cursor, not listFiles() plus about four
+        // provider calls per file. A listing that could not be read is UNKNOWN, never an empty folder: nothing is copied or deleted on it.
+        val (sourceListing, sourceWhy) = SafHelper.listFolderWithReason(applicationContext, sourceDir.uri)
+        if (sourceListing == null) {
+            val again = CloudCopyPolicy.shouldRetryListFailure(runAttemptCount)
+            journal(SafeLine.of(DriveLines.SWEEP_NOT_STARTED_SOURCE_LISTING, Arg.line(DriveLogArgs.listingWhyLine(sourceWhy)), Arg.line(SafeLine.of(if (again) DriveLines.W_WILL_RETRY else DriveLines.W_GIVING_UP_UNTIL_NEXT))))
+            return if (again) Result.retry() else Result.success()
+        }
+        var perFileReads = 0
+        for (listed in sourceListing.entries) {
+            val name = listed.name
+            // A directory is not a recording. A listing with no type at all falls back to the old per-file question (one call).
+            if (listed.mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
+            if (listed.mime.isNullOrEmpty() && documentOf(listed.uri)?.isFile != true) continue
             // A dot-file is never a recording. The one CallVault itself puts here is Hide Recordings'
             // .nomedia, which the media index fills with the folder path — so it is not empty, and in
             // Drive-only mode this sweep would upload it and delete it from the phone, un-hiding the
@@ -317,7 +329,10 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             if (AfterCallPolicy.isHeldFile(name, heldNames)) continue
             if (name in supersededNames) continue
 
-            val sourceSize = runCatching { file.length() }.getOrDefault(-1L)
+            // A size or time the provider did not give is read for this file alone, as before.
+            if (listed.size == null || listed.mtime == null) perFileReads++
+            val sourceSize = listed.size ?: runCatching { documentOf(listed.uri)?.length() ?: -1L }.getOrDefault(-1L)
+            val sourceModified = listed.mtime ?: runCatching { documentOf(listed.uri)?.lastModified() ?: 0L }.getOrDefault(0L)
             if (sourceSize <= 0L) {
                 skipped++
                 continue // an empty file means capture never ran; copying it would fake a backup
@@ -358,10 +373,10 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 )
                 // T4 candidates: Drive-only, own (never foreign or UNKNOWN), not a stub, not skipped (M2), not the same file.
                 if (moveSkips != null && ownership.classOf(name) == Ownership.OWN && !moveSkips.skips(name) &&
-                    CloudCopyPolicy.noAudioStubReason(name, sourceSize) == null && !FolderOverlap.isSameFile(applicationContext, file.uri, alreadyThere.uri)
+                    CloudCopyPolicy.noAudioStubReason(name, sourceSize) == null && !FolderOverlap.isSameFile(applicationContext, listed.uri, alreadyThere.uri)
                 ) {
                     moveCandidates += MoveProof.Candidate(
-                        name, file.uri, sourceSize, com.baba.callvault.utils.runCatchingSuspend { file.lastModified() }.getOrDefault(0L),
+                        name, listed.uri, sourceSize, sourceModified,
                         alreadyThere.uri, alreadyThere.sizeBytes, row?.driveSeenEqualAt,
                     )
                 }
@@ -385,10 +400,11 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 if (!otherAudioOn) continue
             }
             pending += DriveSweepOrder.Pending(
-                name, runCatching { file.lastModified() }.getOrDefault(0L), SweepFile(file, sourceSize, owner),
+                name, sourceModified, SweepFile(listed.uri, listed.mime, sourceSize, owner),
             )
         }
 
+        if (perFileReads > 0) journal(SafeLine.of(DriveLines.SWEEP_LISTING_FALLBACK, Arg.count(perFileReads)))
         AppLogger.i(TAG, "Sweep: ${pending.size} recording(s) to copy to Drive, newest first")
         val total = pending.size
         var done = 0
@@ -409,13 +425,13 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             if (DriveCopyStop.isRequested()) { stoppedByUser = true; break }
             if (isStopped) break
             val name = entry.name
-            val file = entry.item.file
+            val fileUri = entry.item.uri
             val sourceSize = entry.item.sizeBytes
-            val mime = gap.timed { file.type } ?: DEFAULT_MIME
+            val mime = entry.item.mime?.takeIf { it.isNotEmpty() } ?: gap.timed { documentOf(fileUri)?.type } ?: DEFAULT_MIME
             val known = existingInDrive[name]
             val staging = existingInDrive[CloudCopyPolicy.stagingNameFor(name)]
             val request = DriveCopyProtocol.Request(
-                src = file.uri, folder = driveFolderUri, name = name, mime = mime, sourceSize = sourceSize,
+                src = fileUri, folder = driveFolderUri, name = name, mime = mime, sourceSize = sourceSize,
                 existing = known?.uri, existingSize = known?.sizeBytes ?: -1L, staging = staging?.uri,
             )
             val fileStart = SystemClock.elapsedRealtime()
@@ -493,13 +509,13 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     // T5 step 5 (G16 §4.2): only an own file leaves the phone; a foreign one only with the confirmed switch; UNKNOWN never.
                     kept++
                     journal(SafeLine.of(DriveLines.SWEEP_KEPT_COPIED_ONLY, safe, DriveLogArgs.word(if (entry.item.owner == Ownership.UNKNOWN) DriveLines.SWEEP_WHY_ORIGIN_UNKNOWN else DriveLines.SWEEP_WHY_NOT_RECORDED)))
-                } else if (FolderOverlap.isSameFile(applicationContext, file.uri, driveUri)) {
+                } else if (FolderOverlap.isSameFile(applicationContext, fileUri, driveUri)) {
                     kept++
                     journal(SafeLine.of(DriveLines.SWEEP_KEPT_SAME_FILE, safe))
                 } else if (!CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize)) {
                     kept++
                     journal(SafeLine.of(DriveLines.SWEEP_KEPT_NOT_VERIFIED, safe, Arg.bytes(driveSize), Arg.bytes(sourceSize)))
-                } else if (!CopyProof.verify(applicationContext, copier, name, file.uri, sourceSize, driveUri, ::journal).also { proofThisFile = it }.verified) {
+                } else if (!CopyProof.verify(applicationContext, copier, name, fileUri, sourceSize, driveUri, ::journal).also { proofThisFile = it }.verified) {
                     // Q36 (round 3): the phone copy goes only after a proof made in this run, never on the copier's size alone.
                     kept++
                     val proofWhy: Arg = proofThisFile?.let { Arg.line(it.why) } ?: DriveLogArgs.word(DriveLines.W_NOT_RUN)
@@ -509,7 +525,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     // catalog pointer to it. Only clear that pointer on confirmed deletion.
                     // Stamp the Drive copy before the device copy goes (review C50); the final stamp below clears the local link.
                     RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
-                    deletedLocally = gap.timed { SafHelper.deleteDocument(file, "the device copy of '$name'") }
+                    // No document to delete is "not deleted" (SafHelper.deleteDocument(null) says true): the device copy stays.
+                    deletedLocally = gap.timed { documentOf(fileUri)?.let { SafHelper.deleteDocument(it, "the device copy of '$name'") } ?: false }
                     if (deletedLocally) deleted++ else kept++
                     journal(if (deletedLocally) SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize)) else SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe))
                 }
@@ -593,7 +610,10 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     }
 
     /** A recording still to upload: the device document and its byte length. */
-    private data class SweepFile(val file: DocumentFile, val sizeBytes: Long, val owner: Ownership)
+    private data class SweepFile(val uri: android.net.Uri, val mime: String?, val sizeBytes: Long, val owner: Ownership)
+
+    /** The document for a listed file, for the calls that need one (a delete, or a per-file read the listing could not answer). */
+    private fun documentOf(uri: android.net.Uri): DocumentFile? = DocumentFile.fromSingleUri(applicationContext, uri)
 
     /** A file already present in the Drive folder: where it is, and how much of it arrived. */
     private data class DriveCopy(val uri: android.net.Uri, val sizeBytes: Long)

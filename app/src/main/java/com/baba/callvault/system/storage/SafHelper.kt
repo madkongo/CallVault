@@ -602,15 +602,15 @@ object SafHelper {
      * A name for which [RecordingNames.isNeverARecording] is true (a dot-name, a publish's `.cvpart` staging name) is dropped HERE,
      * so no walk built on this can take one for a recording (r3 N3).
      */
-    fun listFolder(
-        context: Context,
-        folder: Uri,
-        loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS,
-    ): FolderListing? {
+    fun listFolder(context: Context, folder: Uri, loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS): FolderListing? =
+        listFolderWithReason(context, folder, loadingWaitMs).first
+
+    /** [listFolder] with the reason when the folder could not be read (a caller that logs it always-on). */
+    fun listFolderWithReason(context: Context, folder: Uri, loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS): Pair<FolderListing?, String?> {
         val (listing, why) = listChildrenWithReason(context, folder, loadingWaitMs)
         if (listing == null) {
             AppLogger.w(TAG, "A folder could not be listed: ${why ?: "no reason given"}")
-            return null
+            return null to why
         }
         val entries = listing.names.indices.mapNotNull { i ->
             val name = listing.names[i]
@@ -623,7 +623,7 @@ object SafHelper {
                 mime = listing.mimes.getOrNull(i),
             )
         }
-        return FolderListing(entries)
+        return FolderListing(entries) to null
     }
 
     /** What [listFolder] read: one [Entry] per child, in the provider's order. */

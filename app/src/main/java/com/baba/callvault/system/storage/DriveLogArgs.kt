@@ -77,6 +77,14 @@ internal object DriveLogArgs {
 
     private val STILL_LOADING = Regex("""the provider was still loading the folder after (\d{1,9})ms \((\d{1,9}) reads, (\d{1,9}) entries so far\); a partial listing is not used""")
 
+    /** [listingWhy] as a line, to pass as a nested typed line (the same words, each with typed arguments). */
+    fun listingWhyLine(why: String?): SafeLine {
+        if (why == null) return SafeLine.of(DriveLines.LIST_WHY_NONE_GIVEN)
+        val m = STILL_LOADING.matchEntire(why) ?: return SafeLine.of(DriveLines.ARG_ONLY, reasonText(why))
+        val (ms, reads, entries) = m.destructured
+        return SafeLine.of(DriveLines.LIST_WHY_STILL_LOADING, Arg.ms(ms.toLong()), Arg.count(reads.toInt()), Arg.count(entries.toInt()))
+    }
+
     /**
      * The reason a folder could not be listed ([SafHelper.listChildrenWithReason]): none given, the "still loading" sentence
      * with its three counts (our own text, so the digits are read back as counts), or other text shaped as text.
