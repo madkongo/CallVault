@@ -53,17 +53,17 @@ class SavedCallStepsTableTest {
     private fun run(s: SavedCallSteps.Saved, steps: RecordingSteps) = runBlocking { SavedCallSteps.afterSaved(s, steps) }
 
     @Test
-    fun `FINISHED not held - details file, transcription, waveform, route last`() {
+    fun `FINISHED not held - details file, transcription, waveform, length (BabApps #530), route last`() {
         val steps = RecordingSteps()
         run(saved(SavedCallSteps.Kind.FINISHED), steps)
-        assertEquals(listOf("sidecar", "transcribe", "waveform", "route"), steps.calls)
+        assertEquals(listOf("sidecar", "transcribe", "waveform", "length", "route"), steps.calls)
     }
 
     @Test
     fun `FINISHED held - waveform only, the question asked last`() {
         val steps = RecordingSteps()
         run(saved(SavedCallSteps.Kind.FINISHED, held = true), steps)
-        assertEquals(listOf("waveform", "ask"), steps.calls)
+        assertEquals(listOf("waveform", "length", "ask"), steps.calls)
     }
 
     @Test
