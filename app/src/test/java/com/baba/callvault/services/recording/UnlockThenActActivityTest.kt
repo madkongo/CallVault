@@ -97,6 +97,26 @@ class UnlockThenActActivityTest {
     }
 
     @Test
+    fun `a success that arrives after the limit by the event path, before the timer ran, sends nothing and finishes`() {
+        val controller = open(stop)
+        // The clock moves but no queued task runs, so only the late answer itself can end the request.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(UnlockFlow.MAX_WAIT_MS + 1_000))
+        assertFalse("the timer has not fired yet", controller.get().isFinishing)
+        km.setKeyguardLocked(false)
+        assertNull("too late: nothing is sent", shadowOf(app).nextStartedService)
+        assertTrue(controller.get().isFinishing)
+    }
+
+    @Test
+    fun `a success just inside the limit by the event path still sends the stop`() {
+        val controller = open(stop)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(UnlockFlow.MAX_WAIT_MS - 1_000))
+        km.setKeyguardLocked(false)
+        assertEquals(stop, shadowOf(app).nextStartedService?.action)
+        assertTrue(controller.get().isFinishing)
+    }
+
+    @Test
     fun `an action outside the six finishes at once and sends nothing`() {
         val controller = open("com.baba.callvault.MANUAL_START")
         assertTrue(controller.get().isFinishing)
