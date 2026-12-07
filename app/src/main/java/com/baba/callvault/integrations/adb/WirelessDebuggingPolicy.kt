@@ -98,14 +98,11 @@ object WirelessDebuggingPolicy {
      * So ownership decides, and the transport rule still overrides it: dropping `adbd`'s last transport
      * kills the daemon whoever turned the switch on.
      */
-    fun mayRelease(plan: WirelessDebuggingPlan, weEnabledIt: Boolean): Boolean =
-        weEnabledIt && !mustKeepWirelessDebugging(plan)
-
     /**
      * The one decision [AdbShell.releaseWirelessDebugging] acts on.
      *
      * [neverTurnOff] is the user's "Never turn Wireless debugging off" setting (#30 follow-up): with it on,
-     * nothing is switched off, whoever turned it on. With it off, this is [mayRelease] as before.
+     * nothing is switched off, whoever turned it on. With it off, we switch it off only when it is ours and the transport rule allows it.
      *
      * [cannotRestore] (BabApps #407): this build refuses the app's own write and no second way back is armed, so a switch
      * we would turn off could not be turned on again once the recorder is gone. It is the last reason to keep it on, after
