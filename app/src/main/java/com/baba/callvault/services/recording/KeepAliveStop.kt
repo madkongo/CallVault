@@ -33,6 +33,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * So a stop goes to a running or starting keep-alive as [ACTION_STOP], through startService. Android delivers start commands in
  * order, so every earlier start has had its startForeground (first thing in onStartCommand, #505) before the stop is handled,
  * and the stop ends only its own start id: a start queued after it keeps the service.
+ *
+ * A start handled while a stop is queued behind it goes foreground and does nothing else (review r2 HIGH 1): its full start
+ * would put back the relaunch hook that [stop] cleared, and a late target's binder death during the restore would then relaunch
+ * the wrong host (the OP9 wrong-host bug). Starts sent after the stop are queued behind it and run normally.
  */
 internal object KeepAliveStop {
 
@@ -47,29 +51,55 @@ internal object KeepAliveStop {
      */
     private val owedForegroundStarts = AtomicInteger(0)
 
-    fun owe() {
+    /** Stop actions sent and not yet handled. While above zero, a start handled before them stands down (review r2 HIGH 1). */
+    private val stopsQueued = AtomicInteger(0)
+
+    /**
+     * The live instance has stopped itself (stopSelfResult true) and onDestroy has not run yet, so `isRunning` still reads true.
+     * A stop then needs no action: it would create an instance just to stop it (review r2 LOW 4). Cleared by the next start.
+     */
+    @Volatile private var stoppedAwaitingDestroy = false
+
+    /**
+     * A counted start and a stop's send never interleave (review r2 LOW 2): a stop whose action is refused falls back to
+     * stopService, which must not meet a start sent by another thread a moment later. Held only around one binder call each.
+     */
+    private val sendLock = Any()
+
+    /** [DaemonKeepAliveService.startOnce]'s startForegroundService: counted as owed BEFORE the call, given back when refused. */
+    fun trackedStart(start: () -> Unit): ForegroundStartGuard.Outcome = synchronized(sendLock) {
         owedForegroundStarts.incrementAndGet()
+        ForegroundStartGuard.attempt(start).also { if (it is ForegroundStartGuard.Outcome.Refused) decrement(owedForegroundStarts) }
     }
 
-    fun settle() {
-        owedForegroundStarts.updateAndGet { if (it > 0) it - 1 else 0 }
+    private fun decrement(counter: AtomicInteger) {
+        counter.updateAndGet { if (it > 0) it - 1 else 0 }
     }
 
     fun foregroundStartOwed(): Boolean = owedForegroundStarts.get() > 0
 
-    fun resetForTest() = owedForegroundStarts.set(0)
+    fun resetForTest() {
+        owedForegroundStarts.set(0)
+        stopsQueued.set(0)
+        stoppedAwaitingDestroy = false
+    }
 
     /**
-     * Called by onStartCommand right after its startForeground. True when this was the stop action: the service has asked to stop
-     * for its own start id only, and the caller returns at once. Otherwise the start it delivered is no longer owed.
+     * Called by onStartCommand right after its startForeground. True when the caller must return at once: the stop action (the
+     * service asks to stop for its own start id only), or a start with a stop queued behind it (it stands down, arming nothing).
      */
     fun onStartCommand(service: Service, intent: Intent?, startId: Int): Boolean {
-        if (intent?.action != ACTION_STOP) {
-            settle()
-            return false
+        if (intent?.action == ACTION_STOP) {
+            decrement(stopsQueued)
+            val stopped = service.stopSelfResult(startId)
+            if (stopped) stoppedAwaitingDestroy = true
+            SwitchLog.line(service.applicationContext, SafeLine.of(KeepAliveLines.ST_STOP_HANDLED, Arg.seq(startId), Arg.flag(stopped)))
+            return true
         }
-        val stopped = service.stopSelfResult(startId)
-        SwitchLog.line(service.applicationContext, SafeLine.of(KeepAliveLines.ST_STOP_HANDLED, Arg.seq(startId), Arg.flag(stopped)))
+        decrement(owedForegroundStarts)
+        stoppedAwaitingDestroy = false
+        if (stopsQueued.get() == 0) return false
+        SwitchLog.line(service.applicationContext, SafeLine.of(KeepAliveLines.ST_START_STOOD_DOWN, Arg.seq(startId)))
         return true
     }
 
@@ -100,19 +130,27 @@ internal object KeepAliveStop {
      * Running or owed: the stop action. Neither: no start can owe startForeground, so stopService is safe and nothing is created
      * just to be stopped.
      */
-    private fun send(context: Context, running: Boolean) {
+    private fun send(context: Context, isRunning: Boolean) {
+        synchronized(sendLock) { sendLocked(context, isRunning) }
+    }
+
+    private fun sendLocked(context: Context, isRunning: Boolean) {
+        val running = isRunning && !stoppedAwaitingDestroy
         val owed = foregroundStartOwed()
         if (!running && !owed) {
             AppLogger.i(TAG, SafeLine.of(KeepAliveLines.ST_STOP_PLAIN).render())
             runCatching { context.stopService(Intent(context, DaemonKeepAliveService::class.java)) }
             return
         }
+        // Counted BEFORE the send: a start handled before the stop must already see it queued (review r2 HIGH 1).
+        stopsQueued.incrementAndGet()
         val sent = ForegroundStartGuard.attempt {
             context.startService(Intent(context, DaemonKeepAliveService::class.java).setAction(ACTION_STOP))
         }
         if (sent is ForegroundStartGuard.Outcome.Refused) {
-            // Refused only when Android holds no start for the service (a background start of a stopped service), so none can owe
-            // startForeground: stopService is safe here.
+            decrement(stopsQueued)
+            // Refused only when Android holds no start for the service (a background start of a stopped service). No counted start
+            // can be in flight: they are sent under the same lock. So none can owe startForeground, and stopService is safe.
             SwitchLog.line(context, SafeLine.of(KeepAliveLines.ST_STOP_ACTION_REFUSED, Arg.cls(sent.cause)))
             runCatching { context.stopService(Intent(context, DaemonKeepAliveService::class.java)) }
             return

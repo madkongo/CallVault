@@ -50,6 +50,8 @@ class KeepAliveStopAfterStartTest {
     @Before
     fun setUp() {
         ModeSwitchRunner.resetForTest()
+        com.baba.callvault.server.RecorderConnection.onDeath = null
+        com.baba.callvault.server.RecorderConnection.onConnected = null
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
         shadowOf(app).clearStartedServices()
         KeepAliveStop.resetForTest()
@@ -119,6 +121,54 @@ class KeepAliveStopAfterStartTest {
 
             assertNull(shadowOf(app).nextStoppedService)
             assertEquals("com.baba.callvault.KEEP_ALIVE_STOP", shadowOf(app).nextStartedService?.action)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `a start handled before the queued stop goes foreground but arms nothing (review r2 HIGH 1)`() {
+        // The restore's order: completeSwitch's start (id 1), then stop() clears the relaunch hook and queues the stop (id 2).
+        // Start 1 must not put the hook back: a late target's binder death in between would relaunch the wrong host.
+        val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(app, DaemonKeepAliveService::class.java)).create()
+        try {
+            assertTrue(DaemonKeepAliveService.startOnce(app, retryAttempt = 0, fromSwitch = true))
+            DaemonKeepAliveService.stop(app)
+            assertNull(com.baba.callvault.server.RecorderConnection.onDeath)
+
+            controller.startCommand(0, 1)
+
+            assertNotNull("start 1 still owed startForeground and had it", shadowOf(controller.get()).lastForegroundNotification)
+            assertNull("start 1 re-armed the relaunch hook that stop() cleared", com.baba.callvault.server.RecorderConnection.onDeath)
+            assertNull("start 1 re-armed the on-connected hook", com.baba.callvault.server.RecorderConnection.onConnected)
+            assertFalse("start 1 is no longer owed", KeepAliveStop.foregroundStartOwed())
+
+            controller.withIntent(Intent(app, DaemonKeepAliveService::class.java).setAction(KeepAliveStop.ACTION_STOP)).startCommand(0, 2)
+            assertEquals(2, shadowOf(controller.get()).stopSelfResultId)
+
+            // A start sent after the stop was handled runs normally again.
+            controller.withIntent(Intent(app, DaemonKeepAliveService::class.java)).startCommand(0, 3)
+            assertNotNull("a start after the stop arms the hook as before", com.baba.callvault.server.RecorderConnection.onDeath)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `a second stop after the service has stopped itself creates nothing (review r2 LOW 4)`() {
+        val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(app, DaemonKeepAliveService::class.java)).create()
+        try {
+            controller.startCommand(0, 1)
+            DaemonKeepAliveService.stop(app)
+            controller.withIntent(Intent(app, DaemonKeepAliveService::class.java).setAction(KeepAliveStop.ACTION_STOP)).startCommand(0, 2)
+            assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+            shadowOf(app).clearStartedServices()
+
+            // onDestroy has not run yet (isRunning still true): RecorderBackend.kt:850 stops a second time here.
+            DaemonKeepAliveService.stop(app)
+
+            assertNull("no instance may be created just to be stopped", shadowOf(app).nextStartedService)
+            assertEquals(DaemonKeepAliveService::class.java.name, shadowOf(app).nextStoppedService?.component?.className)
         } finally {
             controller.destroy()
         }

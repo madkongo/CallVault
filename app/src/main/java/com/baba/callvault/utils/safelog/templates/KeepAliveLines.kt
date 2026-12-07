@@ -30,6 +30,7 @@ enum class KeepAliveLines(override val text: String) : LogTemplate {
     CW_STOPPED_ON_PURPOSE("the keep-alive was stopped on purpose"),
     ST_STOP_ACTION("keep-alive stop: sent as a stop action (running={} startOwed={}), never a bare stopService while a start may owe startForeground"),
     ST_STOP_ACTION_REFUSED("keep-alive stop: the stop action was refused ({}); stopService instead, nothing was started"),
+    ST_START_STOOD_DOWN("keep-alive start id {}: foreground, then stood down: a stop is queued behind it (nothing armed)"),
     ST_STOP_PLAIN("keep-alive stop: not running and no start owed; stopService"),
     ST_STOP_HANDLED("keep-alive stop action: start id {} handled after startForeground; stopped={} (false: a later start is queued and keeps it)"),
     CW_RUNNING("the keep-alive is running"),

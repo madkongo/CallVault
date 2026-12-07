@@ -2443,8 +2443,7 @@ class DaemonKeepAliveService : Service() {
             // Runs in every mode (P1a): in Shizuku mode it is the process anchor + status notice (and the app-call
             // detector when those are on), never our ADB daemon — see [KeepAlivePolicy].
             logDecisionIfChanged(context)
-            KeepAliveStop.owe() // before the call (#531): onStartCommand may run before this thread returns
-            val outcome = ForegroundStartGuard.attempt {
+            val outcome = KeepAliveStop.trackedStart { // counted as owed, atomically with a stop's send (#531)
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, DaemonKeepAliveService::class.java).apply {
@@ -2454,7 +2453,6 @@ class DaemonKeepAliveService : Service() {
                 )
             }
             if (outcome is ForegroundStartGuard.Outcome.Refused) {
-                KeepAliveStop.settle()
                 ForegroundStartGuard.keepAliveStartRefused = true
                 AppLogger.w(TAG, "Failed to start keep-alive service: ${outcome.cause.message}")
                 KeepAliveStartLog.refused(context, outcome.cause, KeepAliveAppStartGate.exemptNow(context))
