@@ -78,7 +78,20 @@ internal object IdleDeathReturn {
     }
 
     /** How the recorder's own notice about a spent cap went. */
-    enum class CapTold { POSTED, FAILED, NO_ROUTE }
+    enum class CapTold {
+        POSTED,
+
+        /** The command did not run to a clean end (non-zero exit, or it timed out). */
+        NOT_POSTED_EXIT,
+
+        /** It exited 0, but its verbose answer did not confirm the notification was kept: the system dropped it (a blocked Shell channel). */
+        NOT_POSTED_UNCONFIRMED,
+
+        /** The command could not be started. */
+        NOT_POSTED_NOT_RUN,
+
+        NO_ROUTE,
+    }
 
     private const val TAG = "CV:RecorderServer"
 
@@ -90,7 +103,7 @@ internal object IdleDeathReturn {
 
         override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
 
-        override fun processAgeMs(): Long = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        override fun processAgeMs(): Long = RecorderUptime.ageMs(android.os.SystemClock.elapsedRealtime())
     }
 
     private val toldProcUnreadable = AtomicBoolean(false)
@@ -155,6 +168,8 @@ internal object IdleDeathReturn {
         while (made < AppDeathRedelivery.IDLE_MAX_PER_DEATH) {
             val first = verdict(env, made, death)
             if (first != IdleVerdict.DELIVER && first != IdleVerdict.DELIVER_OEM) return end(env, first, made, death)
+            // The reads above can take seconds (the exit read, the settle wait): a newer death may have taken over meanwhile.
+            if (!env.isCurrent()) return end(env, IdleVerdict.SUPERSEDED, made, death)
             deliverOnce(env, made + 1, death, first == IdleVerdict.DELIVER_OEM)
             made++
             if (!env.sleep(AppDeathRedelivery.IDLE_VERIFY_MS)) return IdleVerdict.SUPERSEDED
@@ -235,7 +250,8 @@ internal object IdleDeathReturn {
         val first = readOnce(env)
         if (first.match != ExitInfoRead.Match.TIME || first.cause?.let(OemKillText::isPhoneCause) != true) return first
         env.say(SafeLine.of(RecorderLines.OEM_EXIT_SETTLE))
-        if (!env.sleep(SETTLE_MS)) return first
+        // A newer death took over during the wait: this death's read is unreadable, never a phone kill to act on (BabApps #533 R2-3).
+        if (!env.sleep(SETTLE_MS)) return ExitInfoRead.Result.UNREADABLE
         val second = readOnce(env)
         return if (second.readable) second else first
     }
@@ -263,7 +279,7 @@ internal object IdleDeathReturn {
         val now = env.nowMs()
         val last = synchronized(deliveryStamps) { lastCapToldAt }
         if (last != null && now - last < CAP_TELL_SPACING_MS) return
-        val told = runCatching { env.tellCapSpent(returns) }.getOrDefault(CapTold.FAILED)
+        val told = runCatching { env.tellCapSpent(returns) }.getOrDefault(CapTold.NOT_POSTED_NOT_RUN)
         env.say(SafeLine.of(RecorderLines.OEM_CAP_TOLD, Arg.code(told)))
         if (told == CapTold.POSTED) synchronized(deliveryStamps) { lastCapToldAt = now }
     }

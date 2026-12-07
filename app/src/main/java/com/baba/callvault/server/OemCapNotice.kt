@@ -42,19 +42,29 @@ internal object OemCapNotice {
     }
 
     /** The command that posts the notice. The words go as separate arguments (no shell, so no quoting). */
-    fun command(title: String, text: String): Array<String> = arrayOf(CMD, "notification", "post", "-t", title, TAG_NAME, text)
+    fun command(title: String, text: String): Array<String> = arrayOf(CMD, "notification", "post", "-v", "-t", title, TAG_NAME, text)
+
+    /**
+     * `cmd notification post` exits 0 even when the system then drops the notification (the Shell app's notifications blocked). With `-v` it
+     * looks the record up and prints `posted:`; a missing record prints `warning: couldn't find`. Only a clean exit WITH that line is posted.
+     */
+    fun verdictOf(exitCode: Int?, timedOut: Boolean, output: String?): IdleDeathReturn.CapTold = when {
+        timedOut || exitCode != 0 -> IdleDeathReturn.CapTold.NOT_POSTED_EXIT
+        output == null || !output.contains("posted:") || output.contains("couldn't find") -> IdleDeathReturn.CapTold.NOT_POSTED_UNCONFIRMED
+        else -> IdleDeathReturn.CapTold.POSTED
+    }
 
     /** Posts the notice; POSTED only when the command exited 0 inside its bound. */
     fun post(): IdleDeathReturn.CapTold {
         val (title, text) = registered ?: (DEFAULT_TITLE to DEFAULT_TEXT)
         return try {
-            val outcome = BoundedProcess.run(command(title, text), TIMEOUT_MS) { it.readBytes().size }
-            if (!outcome.timedOut && outcome.exitCode == 0) IdleDeathReturn.CapTold.POSTED else IdleDeathReturn.CapTold.FAILED
+            val outcome = BoundedProcess.run(command(title, text), TIMEOUT_MS) { it.bufferedReader().readText() }
+            verdictOf(outcome.exitCode, outcome.timedOut, outcome.value)
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
-            IdleDeathReturn.CapTold.FAILED
+            IdleDeathReturn.CapTold.NOT_POSTED_NOT_RUN
         } catch (e: java.io.IOException) {
-            IdleDeathReturn.CapTold.FAILED
+            IdleDeathReturn.CapTold.NOT_POSTED_NOT_RUN
         }
     }
 

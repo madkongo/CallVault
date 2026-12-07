@@ -67,6 +67,8 @@ object RecorderServer {
             println("cv\u002dselfcheck ok api=${android.os.Build.VERSION.SDK_INT}")
             return
         }
+        // This bare process never gets Process.setStartTimes, so its own start is stamped here (BabApps #533 R2-2).
+        RecorderUptime.mark(android.os.SystemClock.elapsedRealtime())
         val pid = Process.myPid()
         val uid = Process.myUid()
         // W3-G06 §5.3 (#277): first of all, so a recorder that dies while it starts leaves a line the next one can report.

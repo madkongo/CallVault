@@ -117,6 +117,9 @@ object OemKillNotice {
         else -> Variant.CLOSED_UNCONFIRMED
     }
 
+    /** The number the capped text prints: the recorder's returns plus the kill it would not return from; the app's own count only when there is no fact. */
+    fun cappedCount(fact: OemReturnFact.Fact?, appCount: Int): Int = fact?.let { it.returns24 + 1 } ?: appCount
+
     /** True only when the recorder reports a return that came after [kill] and within [RETURN_MATCH_MS] of it. */
     fun returnedAfter(kill: Kill, fact: OemReturnFact.Fact?, nowMs: Long): Boolean {
         val age = fact?.lastReturnAgeS ?: return false

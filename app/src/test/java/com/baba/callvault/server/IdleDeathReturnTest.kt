@@ -484,7 +484,7 @@ class IdleDeathReturnTest {
     fun `the spent cap is told by the recorder itself, once in six hours, and only a posted notice counts as told (GP-M3)`() {
         repeat(6) { IdleDeathReturn.run(phoneKilled(startMs = START_MS + it * 20 * 60_000L)) }
         var told = 0
-        var answer = IdleDeathReturn.CapTold.FAILED
+        var answer = IdleDeathReturn.CapTold.NOT_POSTED_UNCONFIRMED
         fun capDeath(at: Long): World {
             val w = phoneKilled(startMs = at)
             val env = object : IdleDeathReturn.Env by w {
@@ -495,7 +495,7 @@ class IdleDeathReturnTest {
         }
         val failedTry = capDeath(START_MS + 2 * HOUR)
         assertEquals(1, told)
-        assertTrue(failedTry.said.any { it.contains("recorder's own notice to the user: FAILED") })
+        assertTrue(failedTry.said.any { it.contains("recorder's own notice to the user: NOT_POSTED_UNCONFIRMED") })
         answer = IdleDeathReturn.CapTold.POSTED
         val posted = capDeath(START_MS + 2 * HOUR + 10 * 60_000L)
         assertEquals("a failed post is tried again at the next death", 2, told)
@@ -529,6 +529,27 @@ class IdleDeathReturnTest {
     fun `the Shizuku host still leaves an ordinary idle death alone`() {
         val world = World(running = listOf(false), stopped = false, oemOnly = true)
         assertEquals(IdleVerdict.LEAVE_ALONE, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `a newer death during the settle wait makes the read unreadable, so nothing is delivered (R2-3)`() {
+        val byTime = read(smartClean).copy(match = ExitInfoRead.Match.TIME)
+        val world = World(running = listOf(false), stopped = true, stoppedAtDeath = true, exit = byTime)
+        world.cutAfterSleeps = 2 // the 2 s read and the first wait pass; the settle wait is cut
+        assertEquals(IdleVerdict.STOPPED_CAUSE_UNKNOWN, IdleDeathReturn.run(world))
+        assertEquals(0, world.deliveries)
+    }
+
+    @Test
+    fun `a death superseded while the exit was being read is not delivered to (R2-3)`() {
+        val world = phoneKilled()
+        var superseded = false
+        val env = object : IdleDeathReturn.Env by world {
+            override fun isCurrent() = !superseded
+            override fun readExit(): ExitInfoRead.Result { superseded = true; return world.exit }
+        }
+        assertEquals(IdleVerdict.SUPERSEDED, IdleDeathReturn.run(env))
         assertEquals(0, world.deliveries)
     }
 }

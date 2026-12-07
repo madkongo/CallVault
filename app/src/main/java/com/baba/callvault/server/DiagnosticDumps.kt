@@ -251,7 +251,7 @@ object DiagnosticDumps {
         // BabApps #533: the recorder's own phone-kill return numbers, and the localized text for its spent-cap notice (no process is run).
         if (key == OemReturnFact.DUMP_KEY || key == OemReturnFact.CAP_TEXT_KEY) {
             val now = android.os.SystemClock.elapsedRealtime()
-            return OemCapNotice.answer(key, arg, now, now - android.os.Process.getStartElapsedRealtime())
+            return OemCapNotice.answer(key, arg, now, RecorderUptime.ageMs(now))
         }
         if (key == LOGCAT_OURS) return runLogcatOurs(arg)
         if (key == LOGCAT_LIFECYCLE) return runLifecycle()

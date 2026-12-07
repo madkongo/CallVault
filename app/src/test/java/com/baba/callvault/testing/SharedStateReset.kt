@@ -95,6 +95,7 @@ object SharedStateReset {
         // death watch it belongs to), and the exit report's once-per-process line.
         com.baba.callvault.server.IdleDeathReturn.forgetForTest()
         com.baba.callvault.server.OemCapNotice.forgetForTest()
+        com.baba.callvault.server.RecorderUptime.forgetForTest()
         com.baba.callvault.server.AppStartBinderSender.resetForTest()
         com.baba.callvault.system.health.ExitReports.forgetForTest()
         // G04-E (#124): the ring window, the delayed-work hook, the one worker's flag and the said-line of "only during calls" are process-wide.

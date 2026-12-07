@@ -202,4 +202,11 @@ class OemKillNoticeTest {
         val state = State(lastNotifiedAt = now - 30 * 60_000L)
         assertFalse(decide(kills(hour), state).notify)
     }
+
+    @Test
+    fun `the capped text prints the recorder's count plus the kill it would not return from, and the app's only without a fact (R2-4)`() {
+        val fact = OemReturnFact.Fact(returns24 = 6, capped = true, lastReturnAgeS = 60, processAgeS = 999)
+        assertEquals(7, OemKillNotice.cappedCount(fact, appCount = 3))
+        assertEquals(3, OemKillNotice.cappedCount(null, appCount = 3))
+    }
 }

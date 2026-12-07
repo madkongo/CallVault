@@ -40,7 +40,7 @@ object OemKillNoticeRunner {
     private const val REPORT_NEWEST = 5
 
     /** What the Home card shows now. */
-    data class CardModel(val variant: OemKillNotice.Variant, val kill: Kill, val killsLastDay: Int, val rom: Rom)
+    data class CardModel(val variant: OemKillNotice.Variant, val kill: Kill, val killsLastDay: Int, val rom: Rom, val cappedCount: Int)
 
     private data class Reading(val kills: List<Kill>, val decision: Decision, val state: OemKillNotice.State)
 
@@ -84,7 +84,7 @@ object OemKillNoticeRunner {
         registerCapText(app)
         if (decision.notify && decision.card != null && decision.kill != null) {
             // The mark is written only after the system took the notification, so a refusal shows it again at the next start.
-            val shown = OemKillNotifier.post(app, decision.card, decision.kill, killsLastDay(reading.kills, now))
+            val shown = OemKillNotifier.post(app, decision.card, decision.kill, OemKillNotice.cappedCount(asked, killsLastDay(reading.kills, now)))
             if (shown) saved(app, OemKillStore.Mark.NOTIFIED, OemKillStore.markNotified(app, now))
         }
     }
@@ -147,10 +147,11 @@ object OemKillNoticeRunner {
     fun card(context: Context): CardModel? = try {
         val now = System.currentTimeMillis()
         registerCapText(context)
-        val reading = read(context, now, recorderFact(0L))
+        val fact = recorderFact(0L)
+        val reading = read(context, now, fact)
         val variant = reading.decision.card
         val kill = reading.decision.kill
-        if (variant == null || kill == null) null else CardModel(variant, kill, killsLastDay(reading.kills, now), rom())
+        if (variant == null || kill == null) null else CardModel(variant, kill, killsLastDay(reading.kills, now), rom(), OemKillNotice.cappedCount(fact, killsLastDay(reading.kills, now)))
     } catch (e: RuntimeException) {
         cardUnread(context, e)
     } catch (e: LinkageError) {
