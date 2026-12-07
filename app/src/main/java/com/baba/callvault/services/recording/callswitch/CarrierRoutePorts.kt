@@ -82,6 +82,7 @@ internal class CarrierRoutePorts(
     private var startTold = false
     private var lastNearLogged: NearKnowledge? = null
     private var nearTestTold = false
+    private var k1OffTold = false
     private var firstReadAtMs: Long? = null
     @Volatile private var lastInputs: RouteInputs? = null
 
@@ -171,6 +172,10 @@ internal class CarrierRoutePorts(
         if (reply != null && nearCh != null) nearTold = true
         // The takeover is off in 2.5.2 (TakeoverSwitch): K1 cannot end the segment, so the route cannot act on a handoff call. Saying so (UNAVAILABLE) hands the call to 2.5.1's own switch inside its window.
         val k1Off = isHandoffCall() && !com.baba.callvault.services.recording.handoff.TakeoverSwitch.isOn()
+        if (k1Off && !k1OffTold) {
+            k1OffTold = true // once per call: why the new route stood down for this handoff call (review rv-takeover-off r2)
+            line(com.baba.callvault.services.recording.handoff.TakeoverLog.result(com.baba.callvault.services.recording.handoff.TakeoverResult.Skipped(com.baba.callvault.services.recording.handoff.SkipCode.SWITCHED_OFF)))
+        }
         val mix = if (!bothSidesOn()) MixAnswer.USER_OFF else if (k1Off) MixAnswer.UNAVAILABLE else if (mode != ModeKind.IN_COMMUNICATION) MixAnswer.UNKNOWN else when (reply?.code) {
             SwitchCode.READY -> MixAnswer.READY
             SwitchCode.MIX_NOT_ARMED -> MixAnswer.NOT_ARMED
