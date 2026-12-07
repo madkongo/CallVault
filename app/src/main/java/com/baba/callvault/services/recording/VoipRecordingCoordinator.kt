@@ -1950,9 +1950,9 @@ object VoipRecordingCoordinator {
                         // Same order as the carrier path: catalog first, then queue. Not while a keep-or-delete
                         // answer is pending: AfterCallDecision.keep queues it then.
                         if (!isHeld) TranscriptionScheduler.transcribeAfterCallIfEnabled(context, name)
-                        // Draw it now rather than when the user opens it: this phone has just come
+                        // Draw it now rather than when the user opens it, and read the audio's own length once (BabApps #530); this phone has just come
                         // off a call, and they have not asked to wait for anything yet.
-                        WaveformDrawWorker.enqueue(context, name, safUri)
+                        com.baba.callvault.system.storage.FinishedCallLength.waveformAndLength(context, name, safUri)
                         // SafHelper.fileSize() returns -1 specifically for "unknown" (a provider that can't
                         // report a length right now), never for "empty" — that's 0. The verdict cannot
                         // tell the two apart and would judge a negative size as EMPTY_FILE, so an unknowable

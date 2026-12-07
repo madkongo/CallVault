@@ -2292,9 +2292,9 @@ class RecordingForegroundService : Service() {
                     // audio through the catalog, so queueing first would race it to "no longer in the catalog".
                     TranscriptionScheduler.transcribeAfterCallIfEnabled(applicationContext, name)
                 }
-                // Draw it now rather than when the user opens it: this phone has just come
+                // Draw it now rather than when the user opens it, and read the audio's own length once (BabApps #530); this phone has just come
                 // off a call, and they have not asked to wait for anything yet.
-                WaveformDrawWorker.enqueue(applicationContext, name, uri)
+                com.baba.callvault.system.storage.FinishedCallLength.waveformAndLength(applicationContext, name, uri)
             } finally {
                 // Last, once the catalog row exists: Keep runs the transcription, which resolves the audio
                 // through the catalog and would otherwise race it. In a finally, so a step above that throws

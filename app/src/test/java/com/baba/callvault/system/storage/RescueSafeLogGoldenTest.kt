@@ -138,7 +138,7 @@ class RescueSafeLogGoldenTest {
         assertEquals("EXEMPTED", CutOffRescueWorker.standbyBucketName(5).render())
         assertEquals("unknown(99)", CutOffRescueWorker.standbyBucketName(99).render())
         assertEquals("cut-off rescue job started (standby bucket RARE)", text(RescueLines.CUTOFF_JOB_STARTED, Arg.line(CutOffRescueWorker.standbyBucketName(40))))
-        assertEquals("cut-off rescue: length of $recText read as 0 ms; not stored, the list will read it later", text(RescueLines.CUTOFF_LENGTH_NOT_STORED, Arg.recording(rec), Arg.ms(0)))
+        assertEquals("saved call: length of $recText read as 0 ms; not stored, the list shows the call log's length until the file is read", text(RescueLines.CUTOFF_LENGTH_NOT_STORED, Arg.recording(rec), Arg.ms(0)))
         assertTrue(text(RescueLines.CUTOFF_CALL_END_NOT_QUEUED, Arg.failure(IOException("x"))).startsWith("cut-off rescue: could not queue the call-end check IOException"))
     }
 
