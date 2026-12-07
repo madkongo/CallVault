@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">A telefon bezárta a CallVaultot</string>
+    <string name="oem_kill_honor">A Honor energiakezelője (%1$s) bezárta a CallVaultot%2$s. A CallVault magától újraindult, de amíg zárva van, hívások maradhatnak ki. Ennek megakadályozásához nyissa meg az „Alkalmazásindítás” részt, keresse meg a CallVaultot, kapcsolja ki az „Automatikus kezelés” opciót, az automatikus indítást, a másodlagos indítást és a háttérben futtatást pedig hagyja bekapcsolva. Ezután zárolja a CallVaultot a legutóbbi alkalmazások között.</string>
+    <string name="oem_kill_memory">A telefonnak elfogyott a memóriája, és bezárta a CallVaultot%1$s. A CallVault magától újraindult. Ez nem olyan beállítás, amelyet ki lehet kapcsolni; segíthet, ha zárolja a CallVaultot a legutóbbi alkalmazások között.</string>
+    <string name="oem_kill_lock_clean">A Xiaomi tisztítása a képernyő zárolásakor bezárta a CallVaultot%1$s. A CallVault magától újraindult. Ennek megakadályozásához zárolja a CallVaultot a legutóbbi alkalmazások között (nyissa meg őket, tartsa nyomva a CallVault kártyáját, koppintson a lakatra), és engedélyezze az automatikus indítást.</string>
+    <string name="oem_kill_recents_clean">A legutóbbi alkalmazások törlése bezárta a CallVaultot%1$s. Zárolja a CallVaultot a legutóbbi alkalmazások között, hogy a „Összes törlése” kihagyja (nyissa meg őket, tartsa nyomva a CallVault kártyáját, koppintson a lakatra).</string>
+    <string name="oem_kill_vivo">A vivo háttértisztítója bezárta a CallVaultot%1$s. A CallVault magától újraindult. Engedélyezze a CallVaultot a „Háttérbeli energiafogyasztás” alatt, és zárolja a legutóbbi alkalmazások között.</string>
+    <string name="oem_kill_generic">A telefon energiakezelője bezárta a CallVaultot%1$s. A CallVault magától újraindult, de amíg zárva van, hívások maradhatnak ki. Engedélyezze, hogy a CallVault a háttérben fusson a telefon akkumulátorbeállításaiban, és zárolja a legutóbbi alkalmazások között.</string>
+    <string name="oem_kill_where">Hol keresse: %1$s</string>
+    <string name="oem_kill_where_magicos">Beállítások › Alkalmazások › Alkalmazásindítás</string>
+    <string name="oem_kill_where_emui">Beállítások › Akkumulátor › Alkalmazásindítás</string>
+    <string name="oem_kill_where_emui_old">Telefonkezelő › Védett alkalmazások</string>
+    <string name="oem_kill_where_unknown">Keressen rá a beállításokban: „indítás”</string>
+    <string name="oem_kill_again">A CallVault ismét bezárult, miután módosította a beállítást. Lehet, hogy a beállítás nem mentődött el, vagy a telefon más okból zárja be.</string>
+    <string name="oem_kill_capped">A telefon ma %1$d alkalommal zárta be a CallVaultot. A CallVault ma már nem indul újra magától, ezért hívások maradhatnak ki, amíg meg nem nyitja. Nyissa meg most a CallVaultot, majd módosítsa a telefonja által kínált beállítást.</string>
+    <string name="oem_kill_notif_text">A telefon bezárta a CallVaultot, és az magától újraindult. Nyissa meg a CallVaultot, hogy lássa, hogyan előzheti meg.</string>
+    <string name="oem_kill_unconfirmed">A telefon bezárta a CallVaultot%1$s, és amíg le van zárva, hívások maradhatnak le. Engedélyezze a CallVault háttérben futását a telefon akkumulátorbeállításaiban, és rögzítse a legutóbbi alkalmazások között.</string>
+    <string name="oem_kill_notif_unconfirmed">A telefon bezárta a CallVaultot. Nyissa meg a CallVaultot, hogy megtudja, hogyan előzhető ez meg.</string>
+    <string name="home_health_call_not_recorded_oem">A telefon bezárta a CallVaultot, ezért nem hallhatta a hívást.</string>
+</resources>

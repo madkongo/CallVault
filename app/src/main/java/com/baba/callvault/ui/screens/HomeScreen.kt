@@ -1399,7 +1399,7 @@ fun HomeScreen(
                     // G07-D (§5.4, §5.5): repeated force-stops and background kills. Item 115's single-stop card below gives way to the
                     // force-stop card inside UserStopNotice.cardStopAt, so the two are never shown for the same stops.
                     ForceStopCard()
-                    KillCard()
+                    OemKillCard(); KillCard()
                     if (uiState.stoppedByUserAtMillis != null) {
                         StoppedByUserCard(onDismiss = { viewModel.dismissStoppedByUserCard() })
                     }
@@ -3290,8 +3290,7 @@ private fun healthMessage(health: SetupHealth): String {
             } ?: stringResource(R.string.home_health_call_not_recorded_unnamed, relativeTime(health.atMillis))
             // #71: when Android says the app had been force-stopped, that is the cause, and the user can fix it.
             val context = LocalContext.current
-            val forceStopped = remember(health.atMillis) { AppStopHistory.wasForceStoppedDuring(context, health.atMillis) }
-            if (forceStopped) missed + " " + stringResource(R.string.home_health_call_not_recorded_force_stopped) else missed
+            callMissLine(missed, health.atMillis, context)
         }
         is SetupHealth.CallMissedNotReady -> {
             // Named per prerequisite so the card states the actual, user-owned cause instead of

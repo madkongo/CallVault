@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">Telefonunuz CallVault’u kapattı</string>
+    <string name="oem_kill_honor">Honor’un güç yöneticisi (%1$s) CallVault’u kapattı%2$s. CallVault kendiliğinden yeniden açıldı ama kapalıyken aramalar kaçabilir. Bunu önlemek için “Uygulama başlatma”yı açın, CallVault’u bulun, “Otomatik yönet”i kapatın; otomatik başlatma, ikincil başlatma ve arka planda çalışma açık kalsın. Ardından CallVault’u son uygulamalarda kilitleyin.</string>
+    <string name="oem_kill_memory">Telefonun belleği azaldı ve CallVault’u kapattı%1$s. CallVault kendiliğinden yeniden açıldı. Bu, kapatabileceğiniz bir ayar değil; CallVault’u son uygulamalarda kilitlemek yardımcı olabilir.</string>
+    <string name="oem_kill_lock_clean">Xiaomi’nin temizliği ekran kilitlenince CallVault’u kapattı%1$s. CallVault kendiliğinden yeniden açıldı. Bunu önlemek için CallVault’u son uygulamalarda kilitleyin (son uygulamaları açın, CallVault kartına basılı tutun, kilide dokunun) ve otomatik başlatmaya izin verin.</string>
+    <string name="oem_kill_recents_clean">Son uygulamaları temizlemek CallVault’u kapattı%1$s. “Tümünü temizle” atlasın diye CallVault’u son uygulamalarda kilitleyin (son uygulamaları açın, CallVault kartına basılı tutun, kilide dokunun).</string>
+    <string name="oem_kill_vivo">vivo’nun arka plan temizleyicisi CallVault’u kapattı%1$s. CallVault kendiliğinden yeniden açıldı. CallVault’a “Arka plan güç tüketimi” bölümünde izin verin ve son uygulamalarda kilitleyin.</string>
+    <string name="oem_kill_generic">Telefonun güç yöneticisi CallVault’u kapattı%1$s. CallVault kendiliğinden yeniden açıldı ama kapalıyken aramalar kaçabilir. Telefonun pil ayarlarında CallVault’un arka planda çalışmasına izin verin ve son uygulamalarda kilitleyin.</string>
+    <string name="oem_kill_where">Nereye bakmalı: %1$s</string>
+    <string name="oem_kill_where_magicos">Ayarlar › Uygulamalar › Uygulama başlatma</string>
+    <string name="oem_kill_where_emui">Ayarlar › Pil › Uygulama başlatma</string>
+    <string name="oem_kill_where_emui_old">Telefon Yöneticisi › Korumalı uygulamalar</string>
+    <string name="oem_kill_where_unknown">Ayarlarda “başlatma” arayın</string>
+    <string name="oem_kill_again">Ayarı değiştirdikten sonra CallVault yine kapatıldı. Ayar kaydedilmemiş olabilir ya da telefon onu başka bir nedenle kapatıyor.</string>
+    <string name="oem_kill_capped">Telefon bugün CallVault’u %1$d kez kapattı. CallVault bugün kendiliğinden yeniden açılmayacak; siz açana kadar aramalar kaçabilir. CallVault’u şimdi açın, sonra telefonunuzun sunduğu ayarı değiştirin.</string>
+    <string name="oem_kill_notif_text">Telefon CallVault’u kapattı ve kendiliğinden yeniden açıldı. Nasıl önleyeceğinizi görmek için CallVault’u açın.</string>
+    <string name="oem_kill_unconfirmed">Telefon CallVault’u kapattı%1$s ve kapalıyken aramalar kaçırılabilir. Telefonun pil ayarlarında CallVault’un arka planda çalışmasına izin verin ve Son uygulamalar ekranında kilitleyin.</string>
+    <string name="oem_kill_notif_unconfirmed">Telefon CallVault’u kapattı. Bunu nasıl engelleyeceğinizi görmek için CallVault’u açın.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault telefon tarafından kapatılmıştı, bu yüzden aramayı duyamadı.</string>
+</resources>

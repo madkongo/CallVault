@@ -104,7 +104,7 @@ class UserStopNoticeTwoUpdatesTest {
     @Test
     fun `an unrecognised stop is announced with one skeleton line, written before it is marked announced`() {
         val at = now - hour
-        exit(at, "stop ${context.packageName} due to oem cleaner 4711")
+        exit(at, "stop ${context.packageName} due to vendor tool 4711")
         val lineBeforeMark = mutableListOf<Boolean>()
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "stop_notice_notified_at") lineBeforeMark += skeletonLines().isNotEmpty()
@@ -119,9 +119,9 @@ class UserStopNoticeTwoUpdatesTest {
         }
 
         assertEquals(1, notifications.size)
-        // BabApps #484 D2 r2: an unknown stop text is never printed. Its shape ("oem cleaner <n>") is a salted key and its length (16) is a count, so the
+        // BabApps #484 D2 r2: an unknown stop text is never printed. Its shape ("vendor tool <n>") is a salted key and its length (16) is a count, so the
         // same text groups across lines; the line is exactly this, nothing more.
-        assertEquals(listOf("stop notice: unrecognised stop reason key=${Arg.key("oem cleaner <n>").render()} length=16"), skeletonLines())
+        assertEquals(listOf("stop notice: unrecognised stop reason key=${Arg.key("vendor tool <n>").render()} length=16"), skeletonLines())
         assertTrue(skeletonLines().single(), Regex("stop notice: unrecognised stop reason key=k:[0-9a-f]{16} length=16").matches(skeletonLines().single()))
         assertEquals("the line was there when the stop was marked announced", listOf(true), lineBeforeMark)
         assertEquals(at, AppPreferences(context).getStopNoticeNotifiedAt())
@@ -141,7 +141,7 @@ class UserStopNoticeTwoUpdatesTest {
     fun `with recording switched off nothing is announced or logged, and the stop is used up as before`() {
         AppPreferences(context).setRecordingState(RecordingState.STOPPED)
         val at = now - hour
-        exit(at, "stop ${context.packageName} due to oem cleaner 4711")
+        exit(at, "stop ${context.packageName} due to vendor tool 4711")
 
         UserStopNotice.onAppStart(context)
 

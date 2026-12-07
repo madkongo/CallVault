@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">گوشی شما CallVault را بست</string>
+    <string name="oem_kill_honor">مدیر انرژی آنر (%1$s) CallVault را بست%2$s. CallVault خودش دوباره باز شد، اما تا زمانی که بسته است ممکن است تماس‌ها از دست بروند. برای جلوگیری، «راه‌اندازی برنامه‌ها» را باز کنید، CallVault را پیدا کنید، «مدیریت خودکار» را خاموش کنید و راه‌اندازی خودکار، راه‌اندازی ثانویه و اجرا در پس‌زمینه را روشن بگذارید. سپس CallVault را در برنامه‌های اخیر قفل کنید.</string>
+    <string name="oem_kill_memory">حافظه گوشی کم آمد و CallVault را بست%1$s. CallVault خودش دوباره باز شد. این تنظیمی نیست که بتوانید خاموش کنید؛ قفل کردن CallVault در برنامه‌های اخیر ممکن است کمک کند.</string>
+    <string name="oem_kill_lock_clean">پاک‌سازی شیائومی هنگام قفل شدن صفحه CallVault را بست%1$s. CallVault خودش دوباره باز شد. برای جلوگیری، CallVault را در برنامه‌های اخیر قفل کنید (برنامه‌های اخیر را باز کنید، کارت CallVault را نگه دارید، روی قفل بزنید) و راه‌اندازی خودکار را مجاز کنید.</string>
+    <string name="oem_kill_recents_clean">پاک کردن برنامه‌های اخیر CallVault را بست%1$s. CallVault را در برنامه‌های اخیر قفل کنید تا «پاک کردن همه» آن را رد کند (برنامه‌های اخیر را باز کنید، کارت CallVault را نگه دارید، روی قفل بزنید).</string>
+    <string name="oem_kill_vivo">پاک‌ساز پس‌زمینه‌ی vivo CallVault را بست%1$s. CallVault خودش دوباره باز شد. CallVault را در «مصرف انرژی در پس‌زمینه» مجاز کنید و در برنامه‌های اخیر قفل کنید.</string>
+    <string name="oem_kill_generic">مدیر انرژی گوشی CallVault را بست%1$s. CallVault خودش دوباره باز شد، اما تا زمانی که بسته است ممکن است تماس‌ها از دست بروند. در تنظیمات باتری گوشی اجازه دهید CallVault در پس‌زمینه اجرا شود و آن را در برنامه‌های اخیر قفل کنید.</string>
+    <string name="oem_kill_where">کجا را ببینید: %1$s</string>
+    <string name="oem_kill_where_magicos">تنظیمات › برنامه‌ها › راه‌اندازی برنامه‌ها</string>
+    <string name="oem_kill_where_emui">تنظیمات › باتری › راه‌اندازی برنامه‌ها</string>
+    <string name="oem_kill_where_emui_old">مدیر گوشی › برنامه‌های محافظت‌شده</string>
+    <string name="oem_kill_where_unknown">در تنظیمات «راه‌اندازی» را جستجو کنید</string>
+    <string name="oem_kill_again">پس از تغییر تنظیم، CallVault دوباره بسته شد. شاید تنظیم ذخیره نشده باشد یا گوشی به دلیل دیگری آن را می‌بندد.</string>
+    <string name="oem_kill_capped">گوشی امروز %1$d بار CallVault را بست. CallVault امروز دیگر خودش باز نمی‌شود، پس تا وقتی آن را باز نکنید ممکن است تماس‌ها از دست بروند. همین حالا CallVault را باز کنید و سپس تنظیمی را که گوشی‌تان پیشنهاد می‌کند تغییر دهید.</string>
+    <string name="oem_kill_notif_text">گوشی CallVault را بست و خودش دوباره باز شد. CallVault را باز کنید تا ببینید چگونه جلوی این را بگیرید.</string>
+    <string name="oem_kill_unconfirmed">گوشی CallVault را بست%1$s و تا زمانی که بسته است ممکن است تماس‌ها از دست بروند. در تنظیمات باتری گوشی اجازه دهید CallVault در پس‌زمینه اجرا شود و آن را در برنامه‌های اخیر قفل کنید.</string>
+    <string name="oem_kill_notif_unconfirmed">گوشی CallVault را بست. CallVault را باز کنید تا ببینید چگونه جلوی این کار را بگیرید.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault توسط گوشی بسته شده بود و به همین دلیل نتوانست تماس را بشنود.</string>
+</resources>

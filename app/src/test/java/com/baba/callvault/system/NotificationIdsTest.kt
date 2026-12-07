@@ -45,7 +45,8 @@ class NotificationIdsTest {
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +
-            UpdateNotifications.ALL_IDS.map { "UpdateNotifications" to it }
+            UpdateNotifications.ALL_IDS.map { "UpdateNotifications" to it } +
+            com.baba.callvault.system.health.OemKillNotifier.ALL_IDS.map { "OemKillNotifier" to it }
         val duplicates = all.groupBy({ it.second }, { it.first }).filterValues { it.size > 1 }
         assertEquals("ids used twice: $duplicates", emptyMap<Int, List<String>>(), duplicates)
     }

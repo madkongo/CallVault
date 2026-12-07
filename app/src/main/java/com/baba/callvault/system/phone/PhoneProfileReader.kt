@@ -107,7 +107,7 @@ object PhoneProfileReader {
             .map { it.id }.sorted()
     }.getOrDefault(emptyList())
 
-    private fun systemProperty(key: String): String = runCatching {
+    internal fun systemProperty(key: String): String = runCatching {
         Class.forName("android.os.SystemProperties")
             .getMethod("get", String::class.java).invoke(null, key) as? String ?: ""
     }.getOrDefault("")

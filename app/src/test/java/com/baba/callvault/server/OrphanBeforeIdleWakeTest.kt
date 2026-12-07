@@ -115,11 +115,22 @@ class OrphanBeforeIdleWakeTest {
     }
 
     @Test
-    fun `the Shizuku host's idle death is left to its own watch`() {
+    fun `the Shizuku host's idle death runs the return only for a phone kill (BabApps 533)`() {
         AppStartBinderSender.registerShizukuHost(mockk(relaxed = true), "auth", "/a.apk", { false }, {})
         val provider = provider()
         BinderDelivery.onProviderBinder!!.invoke(provider)
         recipients.last().binderDied()
-        assertTrue("no idle return in the Shizuku host (G05 owns it)", idleEnvs.isEmpty())
+        val env = idleEnvs.single()
+        assertTrue("the Shizuku host brings the app back only after a phone kill", env.oemOnly())
+        val read = env.readExit()
+        assertFalse("the exit read is unreadable on a JVM, never a throw", read.readable)
+        assertEquals("and it says why: no package to read", listOf(ExitInfoRead.Outcome.PACKAGE_UNRESOLVED), read.attempts.map { it.outcome })
+    }
+
+    @Test
+    fun `the standalone host's idle return is not phone-kill-only`() {
+        registerStandalone()
+        recipients.last().binderDied()
+        assertFalse(idleEnvs.single().oemOnly())
     }
 }

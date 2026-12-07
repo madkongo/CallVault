@@ -241,16 +241,17 @@ class SharedStateResetTest {
             override fun mainProcessRunning(): Boolean? = false
             override fun isStopped(): Boolean? = false
             override fun deliver() = true
+            override fun nowMs() = System.nanoTime() / 1_000_000L
             override fun sleep(ms: Long) = true
             override fun say(line: com.baba.callvault.utils.safelog.SafeLine) = Unit
         }
         com.baba.callvault.server.IdleDeathReturn.run(env)
         com.baba.callvault.server.AppStartBinderSender.idleReturnForTest = { }
-        org.junit.Assert.assertEquals(3, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
+        org.junit.Assert.assertEquals(3, com.baba.callvault.server.IdleDeathReturn.deliveriesLast24h(System.nanoTime() / 1_000_000L))
 
         SharedStateReset.resetAll()
 
-        org.junit.Assert.assertEquals("the lifetime count starts again", 0, com.baba.callvault.server.IdleDeathReturn.lifetimeDeliveries())
+        org.junit.Assert.assertEquals("the 24-hour count starts again", 0, com.baba.callvault.server.IdleDeathReturn.deliveriesLast24h(System.nanoTime() / 1_000_000L))
         org.junit.Assert.assertNull("the idle seam is gone", com.baba.callvault.server.AppStartBinderSender.idleReturnForTest)
     }
 

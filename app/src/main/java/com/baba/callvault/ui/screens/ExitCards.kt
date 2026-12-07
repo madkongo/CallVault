@@ -139,7 +139,7 @@ internal fun KillCard() {
 }
 
 @Composable
-private fun ExitCardFrame(text: String, onDismiss: () -> Unit, actions: @Composable () -> Unit) {
+internal fun ExitCardFrame(text: String, onDismiss: () -> Unit, actions: @Composable () -> Unit) {
     val accent = LocalCvBrand.current.warning
     val tinted = accent.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface)
     CvCard(color = tinted, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {

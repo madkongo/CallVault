@@ -82,8 +82,11 @@ object PhoneRules {
         PhoneRule("Q70", DetectionKind.SETTING, Severity.CALL_LOSS, applies = {
             it.notificationsEnabled == Tri.NO || it.blockedChannels.isNotEmpty()
         }),
-        none("Q71", "A RAM ceiling or phantom-process kill is visible only as the recorder dying, which is a symptom not a cause."),
+        none("Q71", "A RAM ceiling or phantom-process kill is named in the app's own exit record (its reason and text); the recorder dying is only the symptom. See Q78."),
         probe("Q72"), probe("Q73"), setting("Q74"), probe("Q75"),
+        // CALL_LOSS (BabApps #533): the phone's power manager closes the app while its keep-alive runs (Honor SmartClean, PowerGenie, vivo cleaner ...).
+        // The facts are in the report section "Phone closed the app (OEM kills)"; there is no profile predicate yet.
+        PhoneRule("Q78", DetectionKind.PROBE, Severity.CALL_LOSS),
         none("Q76", "Other apps' debugging checks cannot be seen from CallVault; answered in the FAQ only."),
         // Unclear items.
         none("U1", "Whether Honor kills the :drive copier on its own is not shown; waits for a report."),

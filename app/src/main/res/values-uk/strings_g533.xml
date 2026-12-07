@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">Телефон закрив CallVault</string>
+    <string name="oem_kill_honor">Менеджер живлення Honor (%1$s) закрив CallVault%2$s. CallVault запустився сам, але поки він закритий, дзвінки можуть бути пропущені. Щоб цього уникнути, відкрийте «Запуск програм», знайдіть CallVault, вимкніть «Керувати автоматично» й залиште ввімкненими автозапуск, додатковий запуск і роботу у фоні. Потім закріпіть CallVault у списку нещодавніх.</string>
+    <string name="oem_kill_memory">Телефону забракло пам’яті, і він закрив CallVault%1$s. CallVault запустився сам. Це не налаштування, яке можна вимкнути; допомогти може закріплення CallVault у списку нещодавніх.</string>
+    <string name="oem_kill_lock_clean">Очищення Xiaomi закрило CallVault під час блокування екрана%1$s. CallVault запустився сам. Щоб цього уникнути, закріпіть CallVault у списку нещодавніх (відкрийте нещодавні, утримуйте картку CallVault, торкніться замка) і дозвольте автозапуск.</string>
+    <string name="oem_kill_recents_clean">Очищення списку нещодавніх закрило CallVault%1$s. Закріпіть CallVault у списку нещодавніх, щоб «Очистити все» його оминало (відкрийте нещодавні, утримуйте картку CallVault, торкніться замка).</string>
+    <string name="oem_kill_vivo">Фонове очищення vivo закрило CallVault%1$s. CallVault запустився сам. Дозвольте CallVault у розділі «Споживання енергії у фоні» та закріпіть його у списку нещодавніх.</string>
+    <string name="oem_kill_generic">Менеджер живлення телефона закрив CallVault%1$s. CallVault запустився сам, але поки він закритий, дзвінки можуть бути пропущені. Дозвольте CallVault працювати у фоні в налаштуваннях батареї телефона та закріпіть його у списку нещодавніх.</string>
+    <string name="oem_kill_where">Де шукати: %1$s</string>
+    <string name="oem_kill_where_magicos">Налаштування › Програми › Запуск програм</string>
+    <string name="oem_kill_where_emui">Налаштування › Батарея › Запуск програм</string>
+    <string name="oem_kill_where_emui_old">Диспетчер телефона › Захищені програми</string>
+    <string name="oem_kill_where_unknown">Знайдіть у налаштуваннях «запуск»</string>
+    <string name="oem_kill_again">CallVault знову закрито після того, як ви змінили налаштування. Можливо, налаштування не збереглося, або телефон закриває його з іншої причини.</string>
+    <string name="oem_kill_capped">Телефон закрив CallVault сьогодні %1$d раз. Сьогодні CallVault більше не запуститься сам, тож дзвінки можуть бути пропущені, доки ви його не відкриєте. Відкрийте CallVault зараз, а потім змініть налаштування, яке пропонує телефон.</string>
+    <string name="oem_kill_notif_text">Телефон закрив CallVault, і він запустився сам. Відкрийте CallVault, щоб дізнатися, як цього уникнути.</string>
+    <string name="oem_kill_unconfirmed">Телефон закрив CallVault%1$s, і поки він закритий, дзвінки можуть бути пропущені. Дозвольте CallVault працювати у фоні в налаштуваннях батареї телефону та закріпіть його в списку нещодавніх програм.</string>
+    <string name="oem_kill_notif_unconfirmed">Телефон закрив CallVault. Відкрийте CallVault, щоб дізнатися, як цьому запобігти.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault було закрито телефоном, тому він не почув дзвінок.</string>
+</resources>

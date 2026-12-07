@@ -398,3 +398,29 @@ then a pre-release for the Honor reporter.
 - **D3 — `am start-foreground-service` fallback with an exported service:** left out; revisit only if the Honor shows the
   provider hand-over is refused (log that refusal distinctly so we can tell).
 - **CPU:** PowerGenie's "abnormal cpu load" gets its own item (measure our idle CPU); not in this build.
+
+## Implementation status (2026-12-07, branch rf/fix-533)
+
+🧪 VERIFYING. Built and unit-tested on the JVM. Nothing here ran on a phone. What the owner or the Honor reporter must do to settle it is in
+`~/Archive/callvault/code-review-2026-11-18/reports/fix-533.md` (device steps) and section 7 above.
+
+Built as designed (two commits): recorder return (`OemKillText`, `StoppedReturnPolicy`, `ExitInfoRead`, `IdleDeathReturn`, the rolling 24 h cap replacing the
+12-per-lifetime cap, the Shizuku host's phone-kill-only return, the PowerGenie fix through `AppStopHistory.classify`), then tell/UI (`OemKillNotice`,
+card, notification 4754, report section, Q78, call-not-recorded cause line, `strings_g533.xml` in 18 locales).
+
+Differences from the design text above (the code wins):
+- No `EXTRA_RETURN_CAUSE` / `EXTRA_RETURN_VERDICT` on the hand-over. The app reads its own exit records at every start, which covers the same ground; the
+  recorder's verdict line goes through the host-lines merge. A change to `BinderDelivery` on the call path was not worth the extra surface.
+- `OwnerWatchTouch` is unchanged: the Shizuku host's phone-kill return runs through `IdleDeathReturn` (`Env.oemOnly()`), and the touch is the same
+  `BinderDelivery.touchProvider` it already used.
+- A plain memory kill with no phone tag (`Memory(null)`) stays with the 3-in-24 h kill card; only a named phone feature gets the first-kill card.
+- The "sweep at return" notification (design part 3, item 1) and `OEM_EXEMPTION_LOST` / `OEM_GAP_SWEEP` are NOT built; the call-not-recorded card does
+  say "closed by the phone" when the start history proves it (item 2), and says nothing new when the history is missing.
+- Q78 is catalogued (`PROBE`, `CALL_LOSS`) with no profile predicate; the report section carries the facts.
+
+### Round 2 changes (2026-12-07, after the two reviews)
+- The 24 h windows and the bounce gap run on `SystemClock.elapsedRealtime` (counts deep sleep); `Env.nowMs` has no default. The counts stay in recorder memory: they are NOT persisted (a restart starts them at zero, and the log says so once per process: OEM_COUNTS_FRESH), because the stamps would need two clocks (elapsed does not survive a reboot) for a gain that only shows when the killer also restarts the recorder.
+- The dumpsys parser reads the real AOSP layout, tested on an unedited capture from an Android 14 emulator (test resource exit-info/android14-emulator-settings.txt).
+- Only SmartClean, PowerGenie and LowMem tags count as the phone's; any other iAware tag is unknown and the app is left alone. The app classifies a system force stop with a LowMem tag as the phone's, like the recorder.
+- The recorder reports its own numbers (dump key oem_return: returns in 24 h, capped, last return age). The card says "brought itself back" only when that fact shows a return after this kill; "capped" only when the recorder says so; without an answer the text claims nothing (variant CLOSED_UNCONFIRMED).
+- A spent cap is told by the recorder itself with `cmd notification post` (shell/root uid), using the text the app registered (dump key oem_cap_text), once per 6 hours, marked told only after the command exited 0. Not run on a device: unverified.
