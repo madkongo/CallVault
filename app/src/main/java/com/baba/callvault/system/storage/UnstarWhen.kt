@@ -41,6 +41,16 @@ object UnstarWhen {
         return When(fresh, day)
     }
 
+    /** The dialog re-reads the clock this long after midnight, so it never lands a moment before the date has changed. */
+    const val REFRESH_SLACK_MS = 1_000L
+
+    /** Row 54 (BabApps #528): how long until the local date next changes (the zone read now), plus [REFRESH_SLACK_MS]. */
+    fun millisUntilDateChange(now: Long): Long {
+        val zone = ZoneId.systemDefault()
+        val nextMidnight = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return (nextMidnight - now).coerceAtLeast(0L) + REFRESH_SLACK_MS
+    }
+
     private fun localDaysBetween(from: Long, to: Long, zone: ZoneId): Long = ChronoUnit.DAYS.between(
         Instant.ofEpochMilli(from).atZone(zone).toLocalDate(),
         Instant.ofEpochMilli(to).atZone(zone).toLocalDate(),

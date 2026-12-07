@@ -264,4 +264,40 @@ class RecordingRiskNoticePolicyTest {
         assertEquals(phone, RecordingRiskNoticePolicy.parseSet(RecordingRiskNoticePolicy.formatSet(phone)))
         assertEquals(emptySet<RiskReason>(), State().lastJudgedUrgent)
     }
+
+    // Row 158 (BabApps #528): a reason the card dropped leaves the notice at once, under the under-a-day rule too.
+    @Test
+    fun `a now-false reason leaves the notice at once while another reason is unreadable`() {
+        val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
+        val d = RecordingRiskNoticePolicy.decide(state, now, emptyList(), unknown = setOf(APP_HIBERNATION), recordingOff = false, noticeShowing = { true })
+        assertEquals(Decision.Post(listOf(APP_HIBERNATION), updating = true), d)
+    }
+
+    @Test
+    fun `a now-false reason is dropped at once when the others still hold`() {
+        val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
+        val d = RecordingRiskNoticePolicy.decide(state, now, listOf(APP_HIBERNATION), unknown = emptySet(), recordingOff = false, noticeShowing = { true })
+        assertEquals(Decision.Post(listOf(APP_HIBERNATION), updating = true), d)
+    }
+
+    @Test
+    fun `a dropped reason with no notice on screen posts nothing`() {
+        val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
+        val d = RecordingRiskNoticePolicy.decide(state, now, listOf(APP_HIBERNATION), unknown = emptySet(), recordingOff = false, noticeShowing = { false })
+        assertTrue(d is Decision.Skip)
+    }
+
+    @Test
+    fun `an unreadable showing state never posts a smaller set`() {
+        val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS, APP_HIBERNATION))
+        val d = RecordingRiskNoticePolicy.decide(state, now, listOf(APP_HIBERNATION), unknown = emptySet(), recordingOff = false, noticeShowing = { null })
+        assertTrue(d is Decision.Skip)
+    }
+
+    @Test
+    fun `a dropped reason does not let a new reason past the once-a-day gate`() {
+        val state = State(lastPostedAt = now - 1000, lastPostedSet = setOf(BATTERY_LIMITS))
+        val d = RecordingRiskNoticePolicy.decide(state, now, listOf(BACKGROUND_RESTRICTED), unknown = emptySet(), recordingOff = false, noticeShowing = { true })
+        assertTrue(d is Decision.Skip)
+    }
 }

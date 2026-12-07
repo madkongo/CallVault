@@ -14,7 +14,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.runtime.Composable
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -36,7 +49,10 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
     val context = LocalContext.current
     // The day ("today" / "tomorrow") and the locale's own time both come from the scheduler's next-run instant (O1,
     // BabApps #441). The time is isolated so a Latin "AM/PM" or digits keep their order inside an Arabic or Persian sentence.
-    val next = UnstarWhen.of(ask.nextSweepAtMillis, ask.hour, ask.minute, System.currentTimeMillis())
+    // Row 54 (#528): the clock is a state, read again when the local date changes (midnight, or a date / zone change) while the dialog is open.
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    DateChangeTick(nowMillis) { nowMillis = System.currentTimeMillis() }
+    val next = UnstarWhen.of(ask.nextSweepAtMillis, ask.hour, ask.minute, nowMillis)
     val clock = BidiText.isolate(android.text.format.DateFormat.getTimeFormat(context).format(Date(next.atMillis)))
     val time = stringResource(
         when (next.day) {
@@ -92,4 +108,27 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
         confirmButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.unstar_keep)) } },
         dismissButton = { TextButton(onClick = onUnstar) { Text(stringResource(R.string.unstar_confirm)) } },
     )
+}
+
+/** Calls [onTick] just after the next local midnight, and at once when the system date, time or zone changes. */
+@Composable
+private fun DateChangeTick(nowMillis: Long, onTick: () -> Unit) {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onTick)
+    LaunchedEffect(nowMillis) {
+        delay(UnstarWhen.millisUntilDateChange(nowMillis))
+        latest()
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) = latest()
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
 }
