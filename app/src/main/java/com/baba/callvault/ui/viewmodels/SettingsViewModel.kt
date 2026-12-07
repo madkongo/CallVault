@@ -381,9 +381,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
      */
     override fun setStorageTarget(target: StorageTarget) {
         preferences.setStorageTarget(target)
-        // The schedule depends on the target too: switching to Drive with a daily/weekly schedule set no
-        // sweep until the next app start or call, and switching to the phone only left one queued (OP9, 2026-11-03).
+        // The schedule depends on the target too: Drive with a daily/weekly schedule set no sweep until the next start, the phone left one queued (OP9, 2026-11-03); row 93 (#528): a queued catalog seed stops waiting for a network.
         SyncScheduler.apply(appContext)
+        viewModelScope.launch { com.baba.callvault.data.recordings.CatalogSeedWorker.releaseNetworkWaitIfLocal(appContext) }
         refresh()
     }
 

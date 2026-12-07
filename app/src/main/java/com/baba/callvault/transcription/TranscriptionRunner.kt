@@ -559,14 +559,12 @@ class TranscriptionRunner(
                 if (verified == RunStore.Outcome.KEPT) withContext(NonCancellable) {
                     TranscribeOnlyAudio.deleteAfterTranscript(context, displayName)
                 }
-                // Whether the audio is gone is asked of the CATALOG, not of that call's return value.
-                // It answers "a file was found and removed", which is false on a phone where the file
-                // had already been deleted by hand — and the user's library has still lost the
-                // recording, because `forgetName` ran either way. Observing the outcome also cannot
-                // drift from TranscribeOnlyAudio's own verdict, where re-deriving "it was an import
-                // and it produced words" here would be a second copy of a rule that decides whether
-                // somebody's only copy of a file is destroyed.
-                val audioGone = ImportedRecording.isTranscribeOnly(displayName) &&
+                // Whether the audio is gone is asked of the CATALOG, not of that call's return value: that answers "a file was
+                // found and removed", false on a phone where the file was already deleted by hand, though the library lost the
+                // recording (`forgetName` ran either way). It cannot drift from TranscribeOnlyAudio's own verdict, and a second
+                // copy of the rule that decides whether somebody's only copy is destroyed is what it avoids.
+                // Row 62 (BabApps #528): only a CONFIRMED recording (KEPT) can have lost its audio here; a pending verify kept it.
+                val audioGone = verified == RunStore.Outcome.KEPT && ImportedRecording.isTranscribeOnly(displayName) &&
                     withContext(NonCancellable) { localUriFor(displayName) } == null
                 // What it really cost on this phone, so the next estimate is measured rather than
                 // inherited from whatever hardware the published figure came from.

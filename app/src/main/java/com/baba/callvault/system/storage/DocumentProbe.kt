@@ -10,7 +10,12 @@ package com.baba.callvault.system.storage
 
 import android.content.Context
 import android.net.Uri
+import android.os.CancellationSignal
 import android.provider.DocumentsContract
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /** What asking the provider about one document said. UNKNOWN is never "gone". */
 enum class DocState { PRESENT, MISSING, UNKNOWN }
@@ -29,28 +34,102 @@ object DocumentProbe {
         cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
+    /** How long one provider query may run before the answer is UNKNOWN (BabApps #528, row 50). A provider is free to take longer; we just stop waiting. */
+    const val QUERY_TIMEOUT_MS = 5_000L
+
+    /** Most provider queries in flight at once. A hung provider holds its thread, so the rest are answered UNKNOWN at once instead of piling up. */
+    const val MAX_PROBES = 4
+
+    /** The timeout in force; a seam for tests, [QUERY_TIMEOUT_MS] in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var queryTimeoutMs: Long = QUERY_TIMEOUT_MS
+
+    private val inFlight = java.util.concurrent.atomic.AtomicInteger(0)
+
+    private val executor = java.util.concurrent.ThreadPoolExecutor(
+        0, MAX_PROBES, 10L, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue(),
+    ) { r -> Thread(r, "cv-doc-probe").apply { isDaemon = true } }
+
+    /** What the provider said, before the network rule turns an empty answer into MISSING or UNKNOWN. */
+    private enum class Raw { PRESENT, EMPTY, UNKNOWN }
+
     private fun isLocalProvider(uri: Uri) = uri.authority == "com.android.externalstorage.documents"
 
     fun stateOf(context: Context, uri: Uri): DocState {
         // "Not found" from a cloud (non-local) provider is believed only with a validated network: offline, a cloud provider
         // answers "not found" for files that are there. The same rule as the folder probe.
         val missing = { if (!isLocalProvider(uri) && !runCatching { networkValidated(context) }.getOrDefault(false)) DocState.UNKNOWN else DocState.MISSING }
-        return try {
-            val cursor = context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
-            if (cursor == null) DocState.UNKNOWN else cursor.use {
-                val extras = it.extras
-                when {
-                    // The provider says it is still loading or had an error: an empty answer then means nothing.
-                    extras != null && extras.containsKey(DocumentsContract.EXTRA_ERROR) -> DocState.UNKNOWN
-                    it.count > 0 -> DocState.PRESENT
-                    extras != null && extras.containsKey(DocumentsContract.EXTRA_LOADING) -> DocState.UNKNOWN
-                    else -> missing()
+        return when (askProvider(context, uri)) {
+            Raw.PRESENT -> DocState.PRESENT
+            Raw.EMPTY -> missing()
+            Raw.UNKNOWN -> DocState.UNKNOWN
+        }
+    }
+
+    /**
+     * One bounded query. It runs on its own thread with a [CancellationSignal]; after [queryTimeoutMs] the signal is cancelled and the
+     * answer is UNKNOWN (never MISSING), so a provider that hangs can never lead to a delete. A timed-out future does not stop the
+     * work, so the signal is what asks the provider to stop; the thread is a daemon and is counted until it really returns.
+     */
+    private fun askProvider(context: Context, uri: Uri): Raw {
+        if (inFlight.incrementAndGet() > MAX_PROBES) {
+            inFlight.decrementAndGet()
+            log(context, SafeLine.of(DriveLines.DOC_PROBE_BUSY, Arg.count(MAX_PROBES)))
+            return Raw.UNKNOWN
+        }
+        val signal = CancellationSignal()
+        val future = try {
+            executor.submit<Raw> {
+                try {
+                    queryOnce(context, uri, signal)
+                } finally {
+                    inFlight.decrementAndGet()
                 }
             }
-        } catch (e: java.io.FileNotFoundException) {
-            missing()
-        } catch (e: Exception) {
-            DocState.UNKNOWN
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            inFlight.decrementAndGet()
+            log(context, SafeLine.of(DriveLines.DOC_PROBE_BUSY, Arg.count(MAX_PROBES)))
+            return Raw.UNKNOWN
         }
+        return try {
+            future.get(queryTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            signal.cancel()
+            future.cancel(true)
+            log(context, SafeLine.of(DriveLines.DOC_PROBE_TIMED_OUT, Arg.ms(queryTimeoutMs)))
+            Raw.UNKNOWN
+        } catch (e: InterruptedException) {
+            signal.cancel()
+            future.cancel(true)
+            Thread.currentThread().interrupt()
+            log(context, SafeLine.of(DriveLines.DOC_PROBE_FAILED, Arg.cls(e)))
+            Raw.UNKNOWN
+        } catch (e: java.util.concurrent.ExecutionException) {
+            log(context, SafeLine.of(DriveLines.DOC_PROBE_FAILED, Arg.cls(e.cause ?: e)))
+            Raw.UNKNOWN
+        }
+    }
+
+    private fun log(context: Context, line: SafeLine) {
+        runCatching { UsbDebuggingEvents.record(context, line) }
+    }
+
+    private fun queryOnce(context: Context, uri: Uri, signal: CancellationSignal): Raw = try {
+        val cursor = context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null, signal)
+        if (cursor == null) Raw.UNKNOWN else cursor.use {
+            val extras = it.extras
+            when {
+                // The provider says it is still loading or had an error: an empty answer then means nothing.
+                extras != null && extras.containsKey(DocumentsContract.EXTRA_ERROR) -> Raw.UNKNOWN
+                it.count > 0 -> Raw.PRESENT
+                extras != null && extras.containsKey(DocumentsContract.EXTRA_LOADING) -> Raw.UNKNOWN
+                else -> Raw.EMPTY
+            }
+        }
+    } catch (e: java.io.FileNotFoundException) {
+        Raw.EMPTY
+    } catch (e: Exception) {
+        Raw.UNKNOWN
     }
 }

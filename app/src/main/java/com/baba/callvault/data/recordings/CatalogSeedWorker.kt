@@ -82,6 +82,9 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val MAX_TRIES = 5
         const val RETRY_MINUTES = 15L
 
+        /** How long [releaseNetworkWaitIfLocal] waits for WorkManager's queue; on a timeout the seed is simply left as it is (logged). */
+        private const val WORK_QUERY_TIMEOUT_MS = 10_000L
+
         /** Tests only: the folder walk. Null (the real walk) in the app. */
         @androidx.annotation.VisibleForTesting
         @Volatile internal var planOverride: (suspend (Context) -> SeedPlan)? = null
@@ -103,14 +106,41 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         /** KEEP for a list load; [replace] (REPLACE) for the user's own pull-to-refresh. */
         fun enqueue(context: Context, replace: Boolean = false) {
-            runCatching {
-                val request = OneTimeWorkRequestBuilder<CatalogSeedWorker>()
-                    .setConstraints(constraintsFor(context))
-                    .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
-                    .build()
-                val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-                WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
-            }.onFailure { AppLogger.w(TAG, "Could not queue the catalog seed: ${it.javaClass.simpleName}") }
+            tryEnqueue(context, replace)?.let { AppLogger.w(TAG, "Could not queue the catalog seed: ${it.javaClass.simpleName}") }
+        }
+
+        /** Queues the seed; the failure, or null when it was queued. */
+        private fun tryEnqueue(context: Context, replace: Boolean): Throwable? = runCatching {
+            val request = OneTimeWorkRequestBuilder<CatalogSeedWorker>()
+                .setConstraints(constraintsFor(context))
+                .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
+                .build()
+            val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
+        }.exceptionOrNull()
+
+        /**
+         * Row 93 (BabApps #528, R3-L1): after a switch to device-only, a seed still QUEUED under the network constraint of the old
+         * setting is replaced by one with no constraint ([constraintsFor] now gives NONE), so it does not wait for a network it no
+         * longer needs. A seed that is running is left alone (it needs no replacement), and so is every other target. Off the main
+         * thread (it reads WorkManager's queue). A failure is logged always-on; the queued seed then simply runs when the network is back.
+         */
+        suspend fun releaseNetworkWaitIfLocal(context: Context) {
+            if (AppPreferences(context).getStorageTarget() != StorageTarget.LOCAL) return
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                var released = false
+                val failure = com.baba.callvault.utils.runCatchingSuspend {
+                    val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK_NAME).get(WORK_QUERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                        .any { it.state == androidx.work.WorkInfo.State.ENQUEUED }
+                    if (queued) tryEnqueue(context, replace = true).also { released = it == null } else null
+                }.let { it.exceptionOrNull() ?: it.getOrNull() }
+                if (failure != null) {
+                    AppLogger.w(TAG, "Could not release the queued catalog seed: ${failure.javaClass.simpleName}")
+                    UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_NETWORK_RELEASE_FAILED, Arg.cls(failure)))
+                } else if (released) {
+                    UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_NETWORK_RELEASED))
+                }
+            }
         }
     }
 }
