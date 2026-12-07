@@ -63,7 +63,8 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   LINE calls are recorded on phones where LINE never enters call mode; an app call shows one notification; muting and
   unmuting yourself during an app call keeps both sides of the call and of the recording. On Android 14 and newer, when the other side of a
   Wi-Fi call does not come through, CallVault now tries to record it from the call's sound on any phone, not only
-  Samsung; where that cannot act and 2.5.1's Samsung route applies, 2.5.1's route runs as before. It can be turned off
+  Samsung. With "Keep recording if the helper stops" on, or wherever that cannot act, 2.5.1's Samsung route runs as
+  before. It can be turned off
   in Settings ▸ Recording ▸ "Record Wi-Fi calls with both sides"; turned off, such a call is saved with your side only
   and says so.
   <!-- 🧪 VERIFYING (G03-C, N2-067, #428, BabApps 108, BabApps 123, rf/mute, rf/quietretake, N30, #390, G03-B, N2-009, #192;
