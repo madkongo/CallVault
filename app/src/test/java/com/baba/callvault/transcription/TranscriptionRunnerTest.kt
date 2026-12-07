@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.db.CallSummaryEntry
 import com.baba.callvault.data.transcripts.db.SpeakerTurnsEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -853,6 +854,27 @@ class TranscriptionRunnerTest {
         runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf(name))
 
         assertEquals(listOf(name to TranscriptNotice.Outcome.StoredAndAudioDeleted), reported)
+    }
+
+    @Test
+    fun says_nothing_about_deleted_audio_while_the_verify_is_still_pending() = runBlocking {
+        // Row 62 (BabApps #528): the catalog does not hold the import yet, so the verify is PENDING and the audio is KEPT (the
+        // app-start settle deletes it later, or not). "Not in the catalog" must not read as "audio deleted".
+        val name = transcribeOnlyName("pending verify")
+        val reported = mutableListOf<Pair<String, TranscriptNotice.Outcome>>()
+        val runner = TranscriptionRunner(
+            context,
+            onFinished = { n, outcome -> reported += n to outcome },
+            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1000, "שלום")) },
+        )
+        // The run sees a row, but the catalog does not hold it when the verify asks (and when the notice asks): PENDING, audio kept.
+        runner.catalogRow = {
+            Result.success(RecordingEntry(name, localUri = "content://local/$name", localSizeBytes = 100L, lastModified = 10L, origin = RecordingOrigin.IMPORTED))
+        }
+
+        runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf(name))
+
+        assertEquals(listOf(name to TranscriptNotice.Outcome.Stored), reported)
     }
 
     @Test

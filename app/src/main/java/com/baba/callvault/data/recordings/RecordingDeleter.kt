@@ -23,7 +23,11 @@ import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.LibraryLines
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -111,6 +115,8 @@ object RecordingDeleter {
         }
         val told = ArrayList<String>() // names whose copies were all dealt with and the user got the answer
         val unknownNames = HashSet<String>() // a copy the provider could not answer for: its record stays for the drain
+        // Row 49: copies whose handling is finished (refused, or gone AND catalog clean-up done). Outside the guarded block so a failure part-way keeps them.
+        val settled = HashSet<String>()
         val outcome = runCatchingSuspend {
             val survivors = mutableListOf<CopyPlace>()
             val orphaned = ArrayList<String>()
@@ -123,9 +129,11 @@ object RecordingDeleter {
                     if (result == DeleteLog.Outcome.DELETED && owner != null) marks.deleted(owner, keyOf(uri))
                     // The data goes only if this was the recording's last copy (removeCopyByUri says so).
                     RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)?.let { orphaned += it }
+                    settled += uri.toString() // only now: a failed catalog clean-up leaves the line for the drain to finish
                 } else {
                     AppLogger.w(TAG, "A copy survives: the provider refused or could not answer; its row and data are kept")
                     survivors += CopyPlace(kindOf(context, uri), uri, unknown = result == DeleteLog.Outcome.UNKNOWN)
+                    if (result != DeleteLog.Outcome.UNKNOWN) settled += uri.toString() // refused: the dialog calls it kept
                     if (result == DeleteLog.Outcome.UNKNOWN) owner?.let { unknownNames += it } else owner?.let { marks.survived += it }
                 }
             }
@@ -140,6 +148,8 @@ object RecordingDeleter {
         // The record goes once the user has had the answer (done, or the dialog with the survivors); a failure leaves it for the drain.
         runCatchingSuspend { db.pendingUserDeleteDao().clear(told) }
             .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
+        // Row 49: a name that stays pending (a copy was unreachable, or the run failed) keeps only the copies not yet answered.
+        (byName.keys - told.toSet()).forEach { narrowPending(context, db, it, settled) }
         return outcome
     }
 
@@ -187,6 +197,21 @@ object RecordingDeleter {
             else -> (existing?.copyUris?.split('\n').orEmpty().filter { it.isNotEmpty() } + copies).distinct().joinToString("\n")
         }
         dao.insertAll(listOf(PendingUserDeleteEntry(name, System.currentTimeMillis(), scope)))
+    }
+
+    /**
+     * Row 49 (BabApps #528, FIX2-L2): drops from [name]'s narrow pending record every copy in [settled] (the provider answered: gone or
+     * refused), so the next start retries only the copy that was unreachable and never one the dialog called "kept". A whole-recording
+     * record is never narrowed; a line that cannot be read stays. If nothing is left the record is cleared. A failure leaves the record
+     * as it was (the old behaviour) and is logged always-on.
+     */
+    private suspend fun narrowPending(context: Context, db: RecordingDatabase, name: String, settled: Set<String>) {
+        if (settled.isEmpty()) return
+        runCatchingSuspend { db.pendingUserDeleteDao().dropSettled(name, settled) // one transaction: a concurrent tap's write is never overwritten
+        }.onFailure {
+            AppLogger.w(TAG, "Could not narrow the pending delete: ${it.javaClass.simpleName}")
+            UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.DELETE_PENDING_NOT_NARROWED, Arg.cls(it)))
+        }
     }
 
     private fun DeleteLog.Outcome.isGone() = this == DeleteLog.Outcome.DELETED || this == DeleteLog.Outcome.ABSENT

@@ -24,6 +24,7 @@ import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.mockkConstructor
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import kotlinx.coroutines.runBlocking
@@ -75,6 +76,10 @@ class SyncSweepDriveSizeTest {
         val dir = mockk<DocumentFile>(relaxed = true)
         every { dir.exists() } returns true
         every { dir.listFiles() } returns arrayOf(file)
+        // R44: the sweep reads the device folder through one SafHelper listing.
+        mockkObject(SafHelper)
+        every { SafHelper.listFolderWithReason(any(), any(), any()) } returns
+            (SafHelper.FolderListing(listOf(SafHelper.FolderListing.Entry(name, src, size, 1_000L, "audio/ogg"))) to null)
         mockkStatic(DocumentFile::class)
         every { DocumentFile.fromTreeUri(any(), deviceFolder) } returns dir
 

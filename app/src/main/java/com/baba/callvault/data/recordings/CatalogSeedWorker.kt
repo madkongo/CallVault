@@ -40,6 +40,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /**
  * What a seed walks into the catalog: [rows] from the folder parts that could be read, and [unknownParts] (`device`, `drive`) for the
@@ -82,6 +83,9 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val MAX_TRIES = 5
         const val RETRY_MINUTES = 15L
 
+        /** How long [releaseNetworkWaitIfNone] waits for WorkManager's queue; on a timeout the seed is simply left as it is (logged). */
+        private const val WORK_QUERY_TIMEOUT_MS = 10_000L
+
         /** Tests only: the folder walk. Null (the real walk) in the app. */
         @androidx.annotation.VisibleForTesting
         @Volatile internal var planOverride: (suspend (Context) -> SeedPlan)? = null
@@ -103,14 +107,45 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         /** KEEP for a list load; [replace] (REPLACE) for the user's own pull-to-refresh. */
         fun enqueue(context: Context, replace: Boolean = false) {
-            runCatching {
-                val request = OneTimeWorkRequestBuilder<CatalogSeedWorker>()
-                    .setConstraints(constraintsFor(context))
-                    .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
-                    .build()
-                val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-                WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
-            }.onFailure { AppLogger.w(TAG, "Could not queue the catalog seed: ${it.javaClass.simpleName}") }
+            tryEnqueue(context, replace)?.let { AppLogger.w(TAG, "Could not queue the catalog seed: ${it.javaClass.simpleName}") }
+        }
+
+        /** Queues the seed; the failure, or null when it was queued. */
+        private fun tryEnqueue(context: Context, replace: Boolean): Throwable? = runCatching {
+            val request = OneTimeWorkRequestBuilder<CatalogSeedWorker>()
+                .setConstraints(constraintsFor(context))
+                .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
+                .build()
+            val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
+        }.exceptionOrNull()
+
+        /**
+         * Row 93 (BabApps #528, R3-L1): when the seed's constraints are now NONE (device-only, or the Drive folder removed while the
+         * target stayed Both/Drive), a seed still QUEUED under a network constraint (the old setting's) is replaced by one with no
+         * constraint, so it does not wait for a network it no longer needs. A running seed is left alone. The queue is read with a
+         * suspending flow bounded by [WORK_QUERY_TIMEOUT_MS], so no thread is blocked, and the call survives its caller's scope ending.
+         * The check and the REPLACE are not one step: a seed that starts in between is cancelled and started again. That is safe: the
+         * seed only inserts what is missing (insert-ignore) and its try count lives in the catalog meta table, not in WorkManager.
+         * A failure is logged always-on; the queued seed then simply runs when the network is back.
+         */
+        suspend fun releaseNetworkWaitIfNone(context: Context) {
+            if (constraintsFor(context) != Constraints.NONE) return
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                var released = false
+                val failure = com.baba.callvault.utils.runCatchingSuspend {
+                    val infos = kotlinx.coroutines.withTimeoutOrNull(WORK_QUERY_TIMEOUT_MS) {
+                        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME).first()
+                    } ?: throw java.util.concurrent.TimeoutException("work queue not answered")
+                    if (infos.any { it.state == androidx.work.WorkInfo.State.ENQUEUED && it.constraints.requiredNetworkType != NetworkType.NOT_REQUIRED }) tryEnqueue(context, replace = true).also { released = it == null } else null
+                }.let { it.exceptionOrNull() ?: it.getOrNull() }
+                if (failure != null) {
+                    AppLogger.w(TAG, "Could not release the queued catalog seed: ${failure.javaClass.simpleName}")
+                    UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_NETWORK_RELEASE_FAILED, Arg.cls(failure)))
+                } else if (released) {
+                    UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.CATALOG_SEED_NETWORK_RELEASED))
+                }
+            }
         }
     }
 }

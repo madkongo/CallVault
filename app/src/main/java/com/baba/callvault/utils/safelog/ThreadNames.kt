@@ -43,6 +43,7 @@ internal object ThreadNames {
         "cv-cand-telecom",
         "cv-diag-sync",
         "cv-disarm-tcpip",
+        "cv-doc-probe",
         "cv-down-diagnosis",
         "cv-drive-copy",
         "cv-dump-reader",

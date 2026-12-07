@@ -203,6 +203,8 @@ enum class RescueLines(override val text: String) : LogTemplate {
     SAF_EMPTY_REMOVED("copy of {}: the empty document was removed; publishing the whole copy ({} bytes)"),
     SAF_PUBLISH_FAILED("copy of {}: publishing failed ({}); the whole staged copy is kept for the next attempt"),
     STORAGE_USAGE_UNREADABLE("storage usage: catalog unreadable"),
+    RETENTION_KEPT_OTHER_FOLDER_MARK("retention: kept {} cop(ies) this run because the other storage folder's marks protect them (a star or an unreadable sidecar there)"),
+    RETENTION_KEPT_OTHER_FOLDER_UNKNOWN("retention: kept {} cop(ies) this run because the other storage folder's marks could not be read; nothing is deleted on an unknown"),
     RETENTION_SWEEP_RAN_CAP_UNKNOWN("retention: sweep ran (deletedLocal={} deletedDrive={} deletedByCap=null, kept for Drive={})"),
     PUB_KEEP_AN_EARLIER_SAVE_CANNOT_BE_READ("an earlier save cannot be read back to compare it"),
     PUB_KEEP_THE_STAGING_REGISTER_CANNOT_BE_READ("the staging register cannot be read"),
