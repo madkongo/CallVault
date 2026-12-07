@@ -157,6 +157,10 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   that it is still allowed, and takes your side back after a silence. If a phone ignores that, CallVault stops the
   recording so you stay audible, keeps what was saved, and says so. (BabApps #522) ✅ VERIFIED 2026-12-07 by the owner
   on a OnePlus 12 (WhatsApp mute calls and a Telegram call, both phones' recordings checked); other phones unconfirmed.
+- **The recording buzz now tells Android what it is for, so it is not dropped.** The start, pause, resume and end buzz
+  and the error buzz now carry an explicit vibration type, so Android no longer treats them as unknown and drops them,
+  and they still respect Do Not Disturb, a muted notification channel and CallVault's own vibration switch. Thanks to
+  @Anomaloid, whose pull request (#95) found the cause. (BabApps #394)
 - **After a restart away from Wi-Fi, the recorder now tries to come back by itself once Wi-Fi joins.** On a Pixel 8
   (Android 17) the recorder stayed down for hours after a restart even though Wi-Fi came back and a call was lost.
   When Wi-Fi joins and the recorder is still down, CallVault now switches Wireless debugging off and on once (never if
