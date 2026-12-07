@@ -552,4 +552,23 @@ class IdleDeathReturnTest {
         assertEquals(IdleVerdict.SUPERSEDED, IdleDeathReturn.run(env))
         assertEquals(0, world.deliveries)
     }
+
+    // ---- round 4: every branch logs why it ended ----
+
+    @Test
+    fun `a death replaced by a newer one says so, whichever wait it was cut in`() {
+        for (cut in 0..2) {
+            val world = phoneKilled().apply { cutAfterSleeps = cut }
+            assertEquals("cut after $cut sleeps", IdleVerdict.SUPERSEDED, IdleDeathReturn.run(world))
+            assertEquals("cut after $cut sleeps: one end line, naming why", 1, world.said.count { it.contains("a newer death took over; this wait ends") })
+            IdleDeathReturn.forgetForTest()
+        }
+    }
+
+    @Test
+    fun `a death that ends by another route still logs exactly one end line`() {
+        val world = World(running = listOf(true))
+        IdleDeathReturn.run(world)
+        assertEquals(1, world.said.count { it.contains("the app's process is running again") || it.contains("is running") })
+    }
 }

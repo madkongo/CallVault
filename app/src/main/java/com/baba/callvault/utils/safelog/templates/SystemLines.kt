@@ -132,7 +132,7 @@ enum class SystemLines(override val text: String) : LogTemplate {
     EXIT_KILLS_UNKNOWN("background kills: unknown"),
     OEM_KILL_SEEN("oem kill seen: cause {} feature {} importance {} left stopped {}"),
     OEM_NOTICE("oem notice: why {} card shown {} notification due {}"),
-    OEM_NOTICE_CARD("oem notice: card variant {}"),
+    OEM_NOTICE_CARD("oem notice: card variant {} (recorder fact answered {})"),
     OEM_NOTICE_UNREAD("oem notice: the app's own exit history could not be read ({}); no card and no notification"),
     OEM_HELD("oem notice: no phone kill for 7 days after the setting screen was opened; the setting seems to have held"),
     OEM_SCREEN_OPENED("oem notice: the card's button opened the phone's screen {}"),

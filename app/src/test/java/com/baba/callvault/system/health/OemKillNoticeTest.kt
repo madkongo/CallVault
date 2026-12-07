@@ -209,4 +209,23 @@ class OemKillNoticeTest {
         assertEquals(7, OemKillNotice.cappedCount(fact, appCount = 3))
         assertEquals(3, OemKillNotice.cappedCount(null, appCount = 3))
     }
+
+    @Test
+    fun `the recorder is asked for its fact whenever a card or a notification is due, so the log names the card that is shown`() {
+        val withCard = decide(kills(hour), fact = null)
+        assertTrue(OemKillNoticeRunner.factWanted(withCard))
+        val none = decide(emptyList())
+        assertFalse(OemKillNoticeRunner.factWanted(none))
+        val dismissed = decide(kills(hour), State(cardDismissedAt = now, lastNotifiedAt = now - 5 * day))
+        assertFalse("nothing is shown, so nothing needs the fact", OemKillNoticeRunner.factWanted(dismissed))
+    }
+
+    @Test
+    fun `the same kills, state and fact give the same variant wherever it is decided`() {
+        val k = kills(hour)
+        val fact = returned(k)
+        assertEquals(decide(k, fact = fact).card, OemKillNotice.decide(k, State(), now, true, fact).card)
+        assertEquals("with the fact the shown card is the confirmed one", Variant.PHONE_CLOSED, decide(k, fact = fact).card)
+        assertEquals("with no fact the card claims nothing", Variant.CLOSED_UNCONFIRMED, decide(k, fact = null).card)
+    }
 }

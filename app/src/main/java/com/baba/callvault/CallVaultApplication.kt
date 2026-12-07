@@ -350,11 +350,12 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             // G07-D (§5.3): what the system's exit records say, counted as events; the uncounted line and the force-stop and kill lines.
             // Never throws: its own failure is one typed line in the always-on log.
             com.baba.callvault.system.health.ExitReports.onAppStart(applicationContext)
-            // BabApps #533: the first time the phone's own cleaner closed us is told here (card + one notification), never silent.
-            runCatching { com.baba.callvault.system.health.OemKillNoticeRunner.onAppStart(applicationContext) }
-                .onFailure { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_OEMNOTICE_FAILED, Arg.cls(it))) }
             runCatching { com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true) }
                 .onFailure { setupFailure('w', SetupLines.APP_HANDOFF_CHECK_FAILED, it) }
+            // BabApps #533: the first time the phone's own cleaner closed us is told here (card + one notification), never silent. LAST on this
+            // thread: it may wait up to 3 s for the recorder's binder (the recorder's fact decides the card), and the checks above must not wait.
+            runCatching { com.baba.callvault.system.health.OemKillNoticeRunner.onAppStart(applicationContext) }
+                .onFailure { SetupLog.w(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.APP_OEMNOTICE_FAILED, Arg.cls(it))) }
         }.apply { isDaemon = true }.start()
 
         // If ADB was already paired, proactively bring up the persistent recorder daemon in the

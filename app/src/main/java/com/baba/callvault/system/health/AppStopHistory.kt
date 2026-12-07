@@ -323,7 +323,13 @@ object AppStopHistory {
         val updatedAt = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }
             .onFailure { com.baba.callvault.utils.AppLogger.w("CV:AppStopHistory", "Could not read the install time: ${it.javaClass.simpleName}") }
             .getOrDefault(0L)
-        return withoutInstallKills(all, updatedAt)
+        // Debug builds only (DebugFaults.NONE in release): the proof seam rewrites the newest exit as the phone's kill HERE, so every card that reads
+        // the exit records sees the same record, as on a real phone (round 4: the seam had been applied to the phone-kill notice alone).
+        val seen = com.baba.callvault.server.ExitInfoRead.withFake(
+            withoutInstallKills(all, updatedAt), context.packageName,
+            com.baba.callvault.server.DebugFaults.current().text(com.baba.callvault.server.DebugFaults.Fault.OEM_EXIT_TEXT),
+        )
+        return seen
     }
 
     /** A start as Android stamps it: time since the boot it happened in — which boot, it does not say. */

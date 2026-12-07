@@ -12,8 +12,6 @@ import android.content.Context
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
-import com.baba.callvault.server.DebugFaults
-import com.baba.callvault.server.ExitInfoRead
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -44,10 +42,13 @@ object OemKillNoticeRunner {
 
     private data class Reading(val kills: List<Kill>, val decision: Decision, val state: OemKillNotice.State)
 
+    /** A card or a notification is due: only then does the recorder's fact change anything that is shown or logged. */
+    fun factWanted(decision: Decision): Boolean = decision.card != null || decision.notify
+
     private fun read(context: Context, now: Long, fact: OemReturnFact.Fact? = null): Reading {
         val app = context.applicationContext
-        // Debug builds only (DebugFaults.NONE in release): the proof seam reads the newest exit as the phone's kill, so the card can be seen on an emulator.
-        val records = ExitInfoRead.withFake(AppStopHistory.exits(app, 0), app.packageName, DebugFaults.current().text(DebugFaults.Fault.OEM_EXIT_TEXT))
+        // The debug proof seam is applied inside AppStopHistory.exits, so this and every other card read the same record.
+        val records = AppStopHistory.exits(app, 0)
         val kills = OemKillNotice.consider(records, app.packageName)
         val state = OemKillStore.load(app)
         val on = AppPreferences(app).getRecordingState() != RecordingState.STOPPED
@@ -68,14 +69,14 @@ object OemKillNoticeRunner {
             CallEndLog.record(app, SafeLine.of(SystemLines.OEM_NOTICE_UNREAD, Arg.cls(e)))
             return
         }
-        // Capped and "brought itself back" are the recorder's word, not the app's count (GP-M2): ask it only when a notification is due,
-        // waiting a moment for the binder the recorder hands over as it starts the app.
-        val asked = if (reading.decision.notify) recorderFact(FACT_WAIT_MS) else null
+        // Capped and "brought itself back" are the recorder's word, not the app's count (GP-M2): ask it whenever a card or a notification is due
+        // (the log must name the card that is shown), waiting a moment for the binder the recorder hands over as it starts the app.
+        val asked = if (factWanted(reading.decision)) recorderFact(FACT_WAIT_MS) else null
         val decision = if (asked != null) read(app, now, asked).decision else reading.decision
         decision.kill?.let { logSeen(app, it) }
         CallEndLog.record(app, SafeLine.of(SystemLines.OEM_NOTICE, Arg.code(decision.why), Arg.flag(decision.card != null), Arg.flag(decision.notify)))
         asked?.let { CallEndLog.record(app, SafeLine.of(SystemLines.OEM_FACT, Arg.count(it.returns24), Arg.flag(it.capped), Arg.flag(it.lastReturnAgeS != null))) }
-        decision.card?.let { CallEndLog.record(app, SafeLine.of(SystemLines.OEM_NOTICE_CARD, Arg.code(it))) }
+        decision.card?.let { CallEndLog.record(app, SafeLine.of(SystemLines.OEM_NOTICE_CARD, Arg.code(it), Arg.flag(asked != null))) }
         if (decision.heldNow) {
             val held = OemKillStore.markHeld(app, now)
             saved(app, OemKillStore.Mark.HELD, held)
@@ -186,7 +187,7 @@ object OemKillNoticeRunner {
     /** The report section's lines (design 3.4): counts per cause, the newest five, the card state. Time is the phone's own, no personal data. */
     fun reportLines(context: Context): List<String> = try {
         val now = System.currentTimeMillis()
-        val reading = read(context, now)
+        val reading = read(context, now, recorderFact(0L))
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         val counts = reading.kills.groupingBy { "${it.cause.kind}/${OemKillText.featureOf(it.cause)}" }.eachCount().entries
             .joinToString(", ") { "${it.key}=${it.value}" }.ifEmpty { "none" }
