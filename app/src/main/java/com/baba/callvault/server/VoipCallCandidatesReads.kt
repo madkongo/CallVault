@@ -56,12 +56,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
      * configurations, bounded by [capMs]. TIMEOUT MEANING: unread, which never allows a re-take. A debug build may be told to
      * answer for the call app instead ([fault], the `voip_callapp_capture` hook).
      */
-    fun otherCaptures(capMs: Long, fault: String? = null): OtherCaptures.Reading {
+    fun otherCaptures(capMs: Long, fault: String? = null, callUid: Int? = null): OtherCaptures.Reading {
         OtherCaptures.fromFault(fault)?.let { return it }
         val captures = (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) {
             audioService()?.let(::captures)
         } as? BoundedResult.Done)?.value
-        return OtherCaptures.read(captures, android.os.Process.myUid())
+        return OtherCaptures.read(captures, android.os.Process.myUid(), callUid)
     }
 
     private fun reflectNow(): VoipCallCandidates.Reflected {
@@ -89,8 +89,26 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             val uid = c.javaClass.getMethod("getClientUid").invoke(c) as? Int ?: -1
             val source = c.javaClass.getMethod("getClientAudioSource").invoke(c) as? Int ?: -1
             val silenced = runCatching { c.javaClass.getMethod("isClientSilenced").invoke(c) as? Boolean }.getOrNull()
-            VoipCallCandidates.RawCap(uid, source, silenced)
+            val active = runCatching { c.javaClass.getMethod("isClientActive").invoke(c) as? Boolean }.getOrNull()
+            noteActiveFlag(c, active)
+            VoipCallCandidates.RawCap(uid, source, silenced, active)
         }
+    }
+
+    /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
+    fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =
+        (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
+
+    private val activeFlagNoted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Said once per daemon: whether this platform tells a paused capture apart. AOSP's `AudioRecordingConfiguration` (main, checked 2026-12-06) has no
+     * `isClientActive`: `getActiveRecordingConfigurations` lists started clients only, so the paused-capture filter is inert there and the call-app uid
+     * is what narrows a reading. An OEM build that has the method makes the filter work.
+     */
+    private fun noteActiveFlag(config: Any, active: Boolean?) {
+        if (!activeFlagNoted.compareAndSet(false, true)) return
+        AppLogger.i(TAG, "recording configuration isClientActive: ${if (active != null) "present" else "absent (paused captures are not told apart)"}")
     }
 
     private fun players(service: Any): List<Int>? {

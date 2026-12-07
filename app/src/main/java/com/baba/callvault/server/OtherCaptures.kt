@@ -36,6 +36,12 @@ internal object OtherCaptures {
         object Unread : Reading()
     }
 
+    /**
+     * The uid the other-captures read narrows to: only on the A11Y path with a known call app (the list keeps both sides, so another app's capture is
+     * not ours to wait for). On the no-list path, and with an unknown uid, ANY active capture by another app blocks, as in 2.5.2 (null).
+     */
+    fun targetUid(path: MicPath, callUid: Int): Int? = callUid.takeIf { path.path == A11yWord.A11Y && it != VoipAppIdentity.UID_UNKNOWN }
+
     /** The two sources that never count: a hotword detector and the echo reference are not a call app's capture (N1). */
     private fun isIgnoredSource(source: Int): Boolean =
         source == VoipCallCandidates.SOURCE_HOTWORD || source == VoipCallCandidates.SOURCE_ECHO_REFERENCE
@@ -45,10 +51,14 @@ internal object OtherCaptures {
      * [ownUid] is the recorder's uid; platform uids (below 10000) are neither "our" captures nor an app's, so they do not count (§0).
      * One anonymised uid (-1) makes the whole read UNREAD: the list may hide the very capture that matters.
      */
-    fun read(captures: List<VoipCallCandidates.RawCap>?, ownUid: Int): Reading {
+    fun read(captures: List<VoipCallCandidates.RawCap>?, ownUid: Int, callUid: Int? = null): Reading {
         if (captures == null) return Reading.Unread
         if (captures.any { it.uid < 0 }) return Reading.Unread
-        val other = captures.firstOrNull { it.uid != ownUid && it.uid >= APP_UID_START && !isIgnoredSource(it.source) }
+        // A paused capture is not a capture, and, once the call app is known, only ITS captures are "the call app captures": another app's
+        // background capture (WhatsApp's paused mic during a Telegram call, silenced by Android's app-op) is neither (BabApps #522, Motorola edge 70 fusion).
+        val other = captures.firstOrNull {
+            it.uid != ownUid && it.uid >= APP_UID_START && !isIgnoredSource(it.source) && it.active != false && (callUid == null || it.uid == callUid)
+        }
             ?: return Reading.None
         return Reading.Live(other.uid, other.source)
     }

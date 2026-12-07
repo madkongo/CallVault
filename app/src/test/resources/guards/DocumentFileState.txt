@@ -4,6 +4,7 @@ data/transcripts/db/TranscriptDatabase.kt 1 # java.io.File in app-private or loc
 data/transcripts/export/TranscriptExportFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 integrations/adb/AdbConnectionManager.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 integrations/scrcpy/ServerExtractor.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+server/A11yUidAccessReal.kt 1 # java.io.File marker in the shell's own /data/local/tmp (the recorder daemon, no provider involved): exists() is accurate there
 server/LogcatGrowMarker.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/RecorderServerLauncher.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/RecorderServiceImpl.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved

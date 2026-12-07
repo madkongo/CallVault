@@ -59,8 +59,8 @@ internal object VoipCallCandidates {
     /** Captures that never belong to a call app's call: dropped from the list, counted in `filtered=`. */
     private val NOT_A_CALL_SOURCE = setOf(SOURCE_HOTWORD, SOURCE_ECHO_REFERENCE, SOURCE_REMOTE_SUBMIX, SOURCE_VOICE_RECOGNITION)
 
-    /** One live recording configuration as the audio service reports it. */
-    data class RawCap(val uid: Int, val source: Int, val silenced: Boolean?)
+    /** One live recording configuration as the audio service reports it. [active] false is a paused capture (never counted as capturing); null = not told. */
+    data class RawCap(val uid: Int, val source: Int, val silenced: Boolean?, val active: Boolean? = null)
 
     /** Step 1's reflection pass. A null list means that getter was missing or threw; a null [modeOwner] means no such method. */
     data class Reflected(val captures: List<RawCap>?, val players: List<Int>?, val modeOwner: Int?)

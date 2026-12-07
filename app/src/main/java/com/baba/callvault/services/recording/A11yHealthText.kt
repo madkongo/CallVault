@@ -1,0 +1,68 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording
+
+import com.baba.callvault.server.A11yUidKeeper
+import com.baba.callvault.server.A11yWord
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.VoipLines as V
+
+/**
+ * The recorder's accessibility-uid lines (BabApps #522), read back from the capture health into typed lines for the always-on log. The recorder writes
+ * each from a fixed [V] template with words of [A11yWord]; each has an anchored regex here, bounded, with no nested quantifier. A line no regex knows is
+ * left to the caller's skeleton, never dropped and never read as typed.
+ */
+internal object A11yHealthText {
+    private const val LIST_PREFIX = "VoIP a11y "
+    private const val PATH_PREFIX = "app-call mic path: "
+    private const val ROOT_TEXT = "root host, list not used"
+    private const val ABANDONED_TEXT = "guard act abandoned: suspended"
+
+    private const val WORD = """([A-Z][A-Z0-9_]{1,40})"""
+    private const val UIDS = """((?:u\d{1,10},){0,29}u\d{1,10})?"""
+
+    private val LIST = Regex("""VoIP a11y $WORD \($WORD\): before=\[$UIDS] wrote=(true|false) after=\[$UIDS] result=$WORD""")
+    private val PATH = Regex("""app-call mic path: $WORD \($WORD\)""")
+    private val CALL_APP = Regex("""VoIP a11y call app capture $WORD: uid (\d{1,10}) source (-?\d{1,5}) silenced=$WORD""")
+    private val NEAR = Regex("""VoIP a11y near capture silenced=$WORD""")
+    private val OWN = Regex("""VoIP a11y $WORD \(recorder uid (\d{1,10})\)""")
+    private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10})\)""")
+
+    fun linesIn(health: String?): List<String> =
+        health?.lineSequence()?.map { it.trim() }?.filter { it.startsWith(LIST_PREFIX) || it.startsWith(PATH_PREFIX) || it == ROOT_TEXT || it == ABANDONED_TEXT }?.toList().orEmpty()
+
+    private fun word(name: String): A11yWord? = A11yWord.byName(name)
+
+    private fun uids(text: String): Arg = A11yUidKeeper.uids(if (text.isEmpty()) emptyList() else text.split(',').map { it.removePrefix("u").toInt() })
+
+    fun parse(text: String): Arg? {
+        val t = RecorderHealthText.cap(text)
+        if (t == ROOT_TEXT) return RecorderHealthText.line(V.RT_A11Y_ROOT)
+        if (t == ABANDONED_TEXT) return RecorderHealthText.line(V.RT_A11Y_ABANDONED)
+        OWN.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_OWN, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
+        LIST.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            return RecorderHealthText.line(
+                V.RT_A11Y_LIST, Arg.code(word(g[1]) ?: return null), Arg.code(word(g[2]) ?: return null), uids(g[3]), Arg.flag(g[4].toBoolean()), uids(g[5]),
+                Arg.code(word(g[6]) ?: return null),
+            )
+        }
+        PATH.matchEntire(t)?.let { m ->
+            return RecorderHealthText.line(V.RT_A11Y_PATH, Arg.code(word(m.groupValues[1]) ?: return null), Arg.code(word(m.groupValues[2]) ?: return null))
+        }
+        CALL_APP.matchEntire(t)?.let { m ->
+            val g = m.groupValues
+            return RecorderHealthText.line(V.RT_A11Y_CALLAPP, Arg.code(word(g[1]) ?: return null), Arg.uid(g[2].toInt()), Arg.status(g[3].toInt()), Arg.code(word(g[4]) ?: return null))
+        }
+        NEAR.matchEntire(t)?.let { return RecorderHealthText.line(V.RT_A11Y_NEAR, Arg.code(word(it.groupValues[1]) ?: return null)) }
+        GUARD.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
+        return null
+    }
+}
