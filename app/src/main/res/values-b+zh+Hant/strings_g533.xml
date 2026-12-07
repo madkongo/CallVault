@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">手機關閉了 CallVault</string>
+    <string name="oem_kill_honor">榮耀的電源管理（%1$s）關閉了 CallVault%2$s。CallVault 已自動重新啟動，但在它關閉期間可能會漏接來電。要避免這種情況，請開啟「應用程式啟動管理」，找到 CallVault，關閉「自動管理」，並保持「自動啟動」、「關聯啟動」和「背景執行」開啟。然後在最近使用的應用程式中鎖定 CallVault。</string>
+    <string name="oem_kill_memory">手機記憶體不足，關閉了 CallVault%1$s。CallVault 已自動重新啟動。這不是可以關閉的設定；在最近使用的應用程式中鎖定 CallVault 可能有幫助。</string>
+    <string name="oem_kill_lock_clean">小米的清理功能在螢幕鎖定時關閉了 CallVault%1$s。CallVault 已自動重新啟動。要避免這種情況，請在最近使用的應用程式中鎖定 CallVault（開啟最近使用的應用程式，按住 CallVault 卡片，點一下鎖頭圖示），並允許自動啟動。</string>
+    <string name="oem_kill_recents_clean">清除最近使用的應用程式關閉了 CallVault%1$s。請在最近使用的應用程式中鎖定 CallVault，這樣「全部清除」就會略過它（開啟最近使用的應用程式，按住 CallVault 卡片，點一下鎖頭圖示）。</string>
+    <string name="oem_kill_vivo">vivo 的背景清理關閉了 CallVault%1$s。CallVault 已自動重新啟動。請在「背景耗電管理」中允許 CallVault，並在最近使用的應用程式中鎖定它。</string>
+    <string name="oem_kill_generic">手機的電源管理關閉了 CallVault%1$s。CallVault 已自動重新啟動，但在它關閉期間可能會漏接來電。請在手機的電池設定中允許 CallVault 在背景執行，並在最近使用的應用程式中鎖定它。</string>
+    <string name="oem_kill_where">查看位置：%1$s</string>
+    <string name="oem_kill_where_magicos">設定 › 應用程式 › 應用程式啟動管理</string>
+    <string name="oem_kill_where_emui">設定 › 電池 › 應用程式啟動管理</string>
+    <string name="oem_kill_where_emui_old">手機管家 › 受保護的應用程式</string>
+    <string name="oem_kill_where_unknown">在設定中搜尋「啟動」</string>
+    <string name="oem_kill_again">您變更設定後，CallVault 又被關閉了。設定可能沒有儲存，或是手機因其他原因關閉了它。</string>
+    <string name="oem_kill_capped">手機今天已關閉 CallVault %1$d 次。今天 CallVault 不會再自動重新啟動，因此在您開啟它之前可能會漏接來電。請現在開啟 CallVault，然後變更手機提供的設定。</string>
+    <string name="oem_kill_notif_text">手機關閉了 CallVault，它已自動重新啟動。開啟 CallVault 查看如何避免這種情況。</string>
+    <string name="home_health_call_not_recorded_oem">CallVault 當時已被手機關閉，因此沒能聽到這通來電。</string>
+</resources>

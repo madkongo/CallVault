@@ -266,6 +266,11 @@ object AppStopHistory {
 
     private const val DUE_TO = " due to "
 
+    /** The phone kill that left the app down when a call at [callAtMillis] came, or null (BabApps #533); unknown start history is null. */
+    fun oemKillCovering(context: Context, callAtMillis: Long): OemKillNotice.Kill? = runCatching {
+        OemKillCovering.coveringKill(exits(context), starts(context), callAtMillis, context.packageName)
+    }.getOrNull()
+
     /** The newest user stop, or null. */
     fun latestUserStop(exits: List<ExitRecord>): ExitRecord? = exits.filter(::isUserStop).maxByOrNull { it.atMillis }
 
@@ -400,7 +405,7 @@ object AppStopHistory {
         } else {
             listOf("starts: needs Android 15")
         }
-        (exits.ifEmpty { listOf("no exits recorded") }) + starts
+        (exits.ifEmpty { listOf("no exits recorded") }) + starts + OemKillNoticeRunner.reportLines(context)
     }.getOrElse { listOf("unavailable: ${it.javaClass.simpleName}") }
 
     /** One exit as the report prints it. [status] is shown only where it means something: the signal or exit code. */

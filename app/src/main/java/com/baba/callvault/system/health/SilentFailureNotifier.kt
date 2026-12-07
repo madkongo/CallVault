@@ -768,7 +768,7 @@ object SilentFailureNotifier {
     // Returns whether the notification was actually handed to the system: false without POST_NOTIFICATIONS or
     // when notify() threw (logged). Callers that remember "the user was told" must check it.
     @SuppressLint("MissingPermission")
-    private fun post(
+    internal fun post(
         context: Context,
         id: Int,
         title: String,

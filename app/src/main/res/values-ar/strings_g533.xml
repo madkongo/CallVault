@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">أغلق هاتفك CallVault</string>
+    <string name="oem_kill_honor">أغلق مدير الطاقة في Honor (%1$s) تطبيق CallVault%2$s. أعاد CallVault تشغيل نفسه، لكن قد تفوتك مكالمات أثناء إغلاقه. لمنع ذلك، افتح «تشغيل التطبيقات» وابحث عن CallVault وأوقف «الإدارة التلقائية» وأبقِ التشغيل التلقائي والتشغيل الثانوي والتشغيل في الخلفية مفعّلة. ثم ثبّت CallVault في التطبيقات الأخيرة.</string>
+    <string name="oem_kill_memory">نفدت ذاكرة الهاتف فأغلق CallVault%1$s. أعاد CallVault تشغيل نفسه. هذا ليس إعدادًا يمكنك إيقافه؛ وقد يساعد تثبيت CallVault في التطبيقات الأخيرة.</string>
+    <string name="oem_kill_lock_clean">أغلق تنظيف Xiaomi تطبيق CallVault عند قفل الشاشة%1$s. أعاد CallVault تشغيل نفسه. لمنع ذلك، ثبّت CallVault في التطبيقات الأخيرة (افتح التطبيقات الأخيرة واضغط مطولًا على بطاقة CallVault ثم اضغط على القفل) واسمح بالتشغيل التلقائي.</string>
+    <string name="oem_kill_recents_clean">أدى مسح التطبيقات الأخيرة إلى إغلاق CallVault%1$s. ثبّت CallVault في التطبيقات الأخيرة حتى يتجاوزه «مسح الكل» (افتح التطبيقات الأخيرة واضغط مطولًا على بطاقة CallVault ثم اضغط على القفل).</string>
+    <string name="oem_kill_vivo">أغلق منظّف الخلفية في vivo تطبيق CallVault%1$s. أعاد CallVault تشغيل نفسه. اسمح لـ CallVault في «استهلاك الطاقة في الخلفية» وثبّته في التطبيقات الأخيرة.</string>
+    <string name="oem_kill_generic">أغلق مدير الطاقة في الهاتف تطبيق CallVault%1$s. أعاد CallVault تشغيل نفسه، لكن قد تفوتك مكالمات أثناء إغلاقه. اسمح لـ CallVault بالعمل في الخلفية من إعدادات بطارية الهاتف وثبّته في التطبيقات الأخيرة.</string>
+    <string name="oem_kill_where">أين تبحث: %1$s</string>
+    <string name="oem_kill_where_magicos">الإعدادات › التطبيقات › تشغيل التطبيقات</string>
+    <string name="oem_kill_where_emui">الإعدادات › البطارية › تشغيل التطبيقات</string>
+    <string name="oem_kill_where_emui_old">مدير الهاتف › التطبيقات المحمية</string>
+    <string name="oem_kill_where_unknown">ابحث في الإعدادات عن «تشغيل»</string>
+    <string name="oem_kill_again">أُغلق CallVault مرة أخرى بعد أن غيّرت الإعداد. ربما لم يُحفظ الإعداد، أو أن الهاتف يغلقه لسبب آخر.</string>
+    <string name="oem_kill_capped">أغلق الهاتف CallVault %1$d مرات اليوم. لن يعيد CallVault تشغيل نفسه مرة أخرى اليوم، لذا قد تفوتك مكالمات حتى تفتحه. افتح CallVault الآن ثم غيّر الإعداد الذي يقدمه هاتفك.</string>
+    <string name="oem_kill_notif_text">أغلق الهاتف CallVault وأعاد تشغيل نفسه. افتح CallVault لترى كيف تمنع ذلك.</string>
+    <string name="home_health_call_not_recorded_oem">كان الهاتف قد أغلق CallVault فلم يستطع سماع المكالمة.</string>
+</resources>

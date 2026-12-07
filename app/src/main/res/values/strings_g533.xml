@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 (rf/fix-533) strings, in a group-owned file: the phone closed CallVault and brought it back; what the user reads and where to look. -->
+<resources>
+    <string name="oem_kill_title">Your phone closed CallVault</string>
+    <string name="oem_kill_honor">Honor’s power manager (%1$s) closed CallVault%2$s. CallVault brought itself back, but calls can be missed while it is closed. To stop this, open App launch, find CallVault, turn off “Manage automatically” and leave Auto-launch, Secondary launch and Run in background switched on. Then lock CallVault in Recents.</string>
+    <string name="oem_kill_memory">The phone ran low on memory and closed CallVault%1$s. CallVault brought itself back. This is not a setting you can switch off; locking CallVault in Recents can help.</string>
+    <string name="oem_kill_lock_clean">Xiaomi’s clean-up closed CallVault when the screen locked%1$s. CallVault brought itself back. To stop this, lock CallVault in Recents (open Recents, hold CallVault’s card, tap the lock) and allow Autostart.</string>
+    <string name="oem_kill_recents_clean">Clearing Recents closed CallVault%1$s. Lock CallVault in Recents so “Clear all” skips it (open Recents, hold CallVault’s card, tap the lock).</string>
+    <string name="oem_kill_vivo">vivo’s background cleaner closed CallVault%1$s. CallVault brought itself back. Allow CallVault in “Background power consumption” and lock it in Recents.</string>
+    <string name="oem_kill_generic">The phone’s power manager closed CallVault%1$s. CallVault brought itself back, but calls can be missed while it is closed. Allow CallVault to run in the background in the phone’s battery settings and lock it in Recents.</string>
+    <string name="oem_kill_where">Where to look: %1$s</string>
+    <string name="oem_kill_where_magicos">Settings › Apps › App launch</string>
+    <string name="oem_kill_where_emui">Settings › Battery › App launch</string>
+    <string name="oem_kill_where_emui_old">Phone Manager › Protected apps</string>
+    <string name="oem_kill_where_unknown">Search Settings for “launch”</string>
+    <string name="oem_kill_again">CallVault was closed again after you changed the setting. The setting may not have stuck, or the phone closes it for another reason.</string>
+    <string name="oem_kill_capped">The phone closed CallVault %1$d times today. CallVault will not bring itself back again today, so calls can be missed until you open it. Open CallVault now, then change the setting your phone offers.</string>
+    <string name="oem_kill_notif_text">The phone closed CallVault and it brought itself back. Open CallVault to see how to stop this.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault had been closed by the phone, so it could not hear the call.</string>
+</resources>

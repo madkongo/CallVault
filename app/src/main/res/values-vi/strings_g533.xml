@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">Điện thoại đã đóng CallVault</string>
+    <string name="oem_kill_honor">Trình quản lý năng lượng của Honor (%1$s) đã đóng CallVault%2$s. CallVault đã tự mở lại, nhưng cuộc gọi có thể bị lỡ khi nó đang đóng. Để ngăn điều này, hãy mở “Khởi chạy ứng dụng”, tìm CallVault, tắt “Quản lý tự động” và để bật Tự khởi chạy, Khởi chạy phụ và Chạy trong nền. Sau đó khóa CallVault trong danh sách gần đây.</string>
+    <string name="oem_kill_memory">Điện thoại hết bộ nhớ và đã đóng CallVault%1$s. CallVault đã tự mở lại. Đây không phải là cài đặt có thể tắt; khóa CallVault trong danh sách gần đây có thể giúp ích.</string>
+    <string name="oem_kill_lock_clean">Trình dọn dẹp của Xiaomi đã đóng CallVault khi màn hình khóa%1$s. CallVault đã tự mở lại. Để ngăn điều này, hãy khóa CallVault trong danh sách gần đây (mở danh sách gần đây, giữ thẻ CallVault, chạm vào ổ khóa) và cho phép tự khởi động.</string>
+    <string name="oem_kill_recents_clean">Xóa danh sách gần đây đã đóng CallVault%1$s. Hãy khóa CallVault trong danh sách gần đây để “Xóa tất cả” bỏ qua nó (mở danh sách gần đây, giữ thẻ CallVault, chạm vào ổ khóa).</string>
+    <string name="oem_kill_vivo">Trình dọn nền của vivo đã đóng CallVault%1$s. CallVault đã tự mở lại. Hãy cho phép CallVault trong “Mức tiêu thụ điện nền” và khóa nó trong danh sách gần đây.</string>
+    <string name="oem_kill_generic">Trình quản lý năng lượng của điện thoại đã đóng CallVault%1$s. CallVault đã tự mở lại, nhưng cuộc gọi có thể bị lỡ khi nó đang đóng. Hãy cho phép CallVault chạy trong nền ở cài đặt pin của điện thoại và khóa nó trong danh sách gần đây.</string>
+    <string name="oem_kill_where">Nơi cần tìm: %1$s</string>
+    <string name="oem_kill_where_magicos">Cài đặt › Ứng dụng › Khởi chạy ứng dụng</string>
+    <string name="oem_kill_where_emui">Cài đặt › Pin › Khởi chạy ứng dụng</string>
+    <string name="oem_kill_where_emui_old">Quản lý điện thoại › Ứng dụng được bảo vệ</string>
+    <string name="oem_kill_where_unknown">Tìm “khởi chạy” trong Cài đặt</string>
+    <string name="oem_kill_again">CallVault lại bị đóng sau khi bạn đổi cài đặt. Có thể cài đặt chưa được lưu, hoặc điện thoại đóng nó vì lý do khác.</string>
+    <string name="oem_kill_capped">Điện thoại đã đóng CallVault %1$d lần hôm nay. Hôm nay CallVault sẽ không tự mở lại nữa nên cuộc gọi có thể bị lỡ cho đến khi bạn mở nó. Hãy mở CallVault ngay, rồi đổi cài đặt mà điện thoại của bạn cung cấp.</string>
+    <string name="oem_kill_notif_text">Điện thoại đã đóng CallVault và nó đã tự mở lại. Hãy mở CallVault để xem cách ngăn điều này.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault đã bị điện thoại đóng nên không nghe được cuộc gọi.</string>
+</resources>

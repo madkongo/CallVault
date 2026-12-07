@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">Votre téléphone a fermé CallVault</string>
+    <string name="oem_kill_honor">Le gestionnaire d’énergie d’Honor (%1$s) a fermé CallVault%2$s. CallVault s’est relancé tout seul, mais des appels peuvent être manqués tant qu’il est fermé. Pour l’éviter, ouvrez « Lancement des applications », trouvez CallVault, désactivez « Gérer automatiquement » et laissez activés le lancement automatique, le lancement secondaire et l’exécution en arrière-plan. Verrouillez ensuite CallVault dans les applications récentes.</string>
+    <string name="oem_kill_memory">Le téléphone manquait de mémoire et a fermé CallVault%1$s. CallVault s’est relancé tout seul. Ce n’est pas un réglage que l’on peut désactiver ; verrouiller CallVault dans les applications récentes peut aider.</string>
+    <string name="oem_kill_lock_clean">Le nettoyage de Xiaomi a fermé CallVault au verrouillage de l’écran%1$s. CallVault s’est relancé tout seul. Pour l’éviter, verrouillez CallVault dans les applications récentes (ouvrez-les, maintenez la carte de CallVault, touchez le cadenas) et autorisez le démarrage automatique.</string>
+    <string name="oem_kill_recents_clean">Vider les applications récentes a fermé CallVault%1$s. Verrouillez CallVault dans les applications récentes pour que « Tout effacer » l’ignore (ouvrez-les, maintenez la carte de CallVault, touchez le cadenas).</string>
+    <string name="oem_kill_vivo">Le nettoyeur d’arrière-plan de vivo a fermé CallVault%1$s. CallVault s’est relancé tout seul. Autorisez CallVault dans « Consommation d’énergie en arrière-plan » et verrouillez-le dans les applications récentes.</string>
+    <string name="oem_kill_generic">Le gestionnaire d’énergie du téléphone a fermé CallVault%1$s. CallVault s’est relancé tout seul, mais des appels peuvent être manqués tant qu’il est fermé. Autorisez CallVault à s’exécuter en arrière-plan dans les réglages de batterie du téléphone et verrouillez-le dans les applications récentes.</string>
+    <string name="oem_kill_where">Où chercher : %1$s</string>
+    <string name="oem_kill_where_magicos">Paramètres › Applications › Lancement des applications</string>
+    <string name="oem_kill_where_emui">Paramètres › Batterie › Lancement des applications</string>
+    <string name="oem_kill_where_emui_old">Gestionnaire du téléphone › Applications protégées</string>
+    <string name="oem_kill_where_unknown">Recherchez « lancement » dans les paramètres</string>
+    <string name="oem_kill_again">CallVault a de nouveau été fermé après votre changement de réglage. Le réglage n’a peut-être pas été pris en compte, ou le téléphone le ferme pour une autre raison.</string>
+    <string name="oem_kill_capped">Le téléphone a fermé CallVault %1$d fois aujourd’hui. CallVault ne se relancera plus tout seul aujourd’hui, donc des appels peuvent être manqués jusqu’à ce que vous l’ouvriez. Ouvrez CallVault maintenant, puis modifiez le réglage proposé par votre téléphone.</string>
+    <string name="oem_kill_notif_text">Le téléphone a fermé CallVault et il s’est relancé tout seul. Ouvrez CallVault pour voir comment l’éviter.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault avait été fermé par le téléphone et n’a donc pas pu entendre l’appel.</string>
+</resources>

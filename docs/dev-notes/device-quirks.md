@@ -702,7 +702,7 @@ HyperOS 3 / Android 12+ background limits (research only, `hyperos-shizuku-recor
 ### Note (B3 gate review, 2026-11-19): stale "call began" after two consecutive kills
 If CallVault is killed during call A, stays dead until call B goes off-hook, and is then restarted mid-B, the persisted "call began" is still A's. A's orphan is then adopted, B isn't recorded and goes into A's file. PHONE_STATE receivers usually restart the app at a ring or IDLE, so this is rare. Watch for it on phones that block those restarts (Q23 Honor, Q52 OnePlus freeze). Tracked under C2.
 
-## E. Added 2026-11-20 from the real-use review, the tracker and the support KB (Q53-Q77)
+## E. Added 2026-11-20 from the real-use review, the tracker and the support KB (Q53-Q78)
 
 📐 Read from code at `7caf1ccb`; nothing here was run on a phone. Detect codes: D = a setting/API tells us before a call is lost; B = behaviour seen on this phone; I = identity only (wording or an unprobeable case); Rule = always applied; R = report only. Priority P0 = calls lost and the user can fix it, P1 = calls lost and the app handles it, P2 = partial/wrong recordings, P3 = wording/diagnostics. Wording marked 📐 comes from third-party notes and is not checked on that phone.
 
@@ -967,7 +967,7 @@ If CallVault is killed during call A, stays dead until call B goes off-hook, and
 |---|---|
 | Who | HyperOS (📐 research) |
 | Symptom | Phantom-process monitor and ~3.5 GB per-app RAM ceiling kill the recorder or app |
-| Detect | **R** before; **B** only as "recorder died" counts |
+| Detect | the app's own exit record names it (reason and text); see Q78; **B** "recorder died" counts |
 | Current handling | none |
 | Path | no |
 | Message (plain words) | none (feeds the "recorder keeps dying" message of R7) |
@@ -1057,6 +1057,20 @@ If CallVault is killed during call A, stays dead until call B goes off-hook, and
 | Message (plain words) | "CallVault's Phone permission is off, so it cannot see phone calls. Turn it on again in CallVault's app settings." |
 | Action (intent) | `Settings.ACTION_APPLICATION_DETAILS_SETTINGS` (App info) |
 | Test | E (`SetupItemsOffTest`, `ReadinessPhoneOffTest`, `PhoneProfilePermLineTest`) |
+| Priority | P0 |
+
+### Q78 — The phone's power manager closes the app while its keep-alive runs (Honor SmartClean / PowerGenie / LowMem, Xiaomi, vivo, ColorOS cleaners)
+| | |
+|---|---|
+| Other apps | none |
+| Who | Honor MagicOS 11 / A17 (BVL-N49, Eugene 2026-11-06 to 12-07); Xiaomi 2201117SG; vivo V2445A / V2546A; OnePlus CPH2653 (see `docs/dev-notes/2026-12-07-design-533-oem-kill-return.md` section 1 for every text) |
+| Symptom | the app process is killed at importance 125 (foreground service); Honor's iAware also leaves the package STOPPED, so the recorder used to read it as the user's Force stop and left it dead for hours |
+| Detect | **B**: the app's exit record (`ApplicationExitInfo`), read by `OemKillText.classify`; the recorder reads it too (`server/ExitInfoRead.kt`) |
+| Current handling | recorder brings the app back 30 s after a phone kill (`StoppedReturnPolicy`), at most 6 times in 24 h; the app tells on the first kill (`OemKillNotice`: Home card + one notification, id 4754); the user's own Force stop is respected |
+| Path | partial: the return is unmeasured on an Honor; see the design's section 7 |
+| Message (plain words) | "Your phone closed CallVault" + the feature named from the exit text (strings_g533.xml) |
+| Action (intent) | the probed vendor screen (`MakerBackgroundScreens`), else App info |
+| Test | `OemKillTextTest`, `StoppedReturnPolicyTest`, `IdleDeathReturnTest`, `OemKillNoticeTest`; device proof per the design |
 | Priority | P0 |
 
 ## F. Other apps that conflict with CallVault (A1-A19)

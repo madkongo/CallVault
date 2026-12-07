@@ -398,3 +398,22 @@ then a pre-release for the Honor reporter.
 - **D3 — `am start-foreground-service` fallback with an exported service:** left out; revisit only if the Honor shows the
   provider hand-over is refused (log that refusal distinctly so we can tell).
 - **CPU:** PowerGenie's "abnormal cpu load" gets its own item (measure our idle CPU); not in this build.
+
+## Implementation status (2026-12-07, branch rf/fix-533)
+
+🧪 VERIFYING. Built and unit-tested on the JVM. Nothing here ran on a phone. What the owner or the Honor reporter must do to settle it is in
+`~/Archive/callvault/code-review-2026-11-18/reports/fix-533.md` (device steps) and section 7 above.
+
+Built as designed (two commits): recorder return (`OemKillText`, `StoppedReturnPolicy`, `ExitInfoRead`, `IdleDeathReturn`, the rolling 24 h cap replacing the
+12-per-lifetime cap, the Shizuku host's phone-kill-only return, the PowerGenie fix through `AppStopHistory.classify`), then tell/UI (`OemKillNotice`,
+card, notification 4754, report section, Q78, call-not-recorded cause line, `strings_g533.xml` in 18 locales).
+
+Differences from the design text above (the code wins):
+- No `EXTRA_RETURN_CAUSE` / `EXTRA_RETURN_VERDICT` on the hand-over. The app reads its own exit records at every start, which covers the same ground; the
+  recorder's verdict line goes through the host-lines merge. A change to `BinderDelivery` on the call path was not worth the extra surface.
+- `OwnerWatchTouch` is unchanged: the Shizuku host's phone-kill return runs through `IdleDeathReturn` (`Env.oemOnly()`), and the touch is the same
+  `BinderDelivery.touchProvider` it already used.
+- A plain memory kill with no phone tag (`Memory(null)`) stays with the 3-in-24 h kill card; only a named phone feature gets the first-kill card.
+- The "sweep at return" notification (design part 3, item 1) and `OEM_EXEMPTION_LOST` / `OEM_GAP_SWEEP` are NOT built; the call-not-recorded card does
+  say "closed by the phone" when the start history proves it (item 2), and says nothing new when the history is missing.
+- Q78 is catalogued (`PROBE`, `CALL_LOSS`) with no profile predicate; the report section carries the facts.

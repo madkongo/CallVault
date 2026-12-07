@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BabApps #533 -->
+<resources>
+    <string name="oem_kill_title">Telefon zamknął CallVault</string>
+    <string name="oem_kill_honor">Menedżer zasilania Honor (%1$s) zamknął CallVault%2$s. CallVault uruchomił się sam, ale gdy jest zamknięty, rozmowy mogą zostać pominięte. Aby temu zapobiec, otwórz „Uruchamianie aplikacji”, znajdź CallVault, wyłącz „Zarządzaj automatycznie” i zostaw włączone: automatyczne uruchamianie, uruchamianie dodatkowe i działanie w tle. Następnie zablokuj CallVault na liście ostatnich aplikacji.</string>
+    <string name="oem_kill_memory">Telefonowi zabrakło pamięci i zamknął CallVault%1$s. CallVault uruchomił się sam. To nie jest ustawienie, które można wyłączyć; pomóc może zablokowanie CallVault na liście ostatnich aplikacji.</string>
+    <string name="oem_kill_lock_clean">Czyszczenie Xiaomi zamknęło CallVault po zablokowaniu ekranu%1$s. CallVault uruchomił się sam. Aby temu zapobiec, zablokuj CallVault na liście ostatnich aplikacji (otwórz ją, przytrzymaj kartę CallVault, dotknij kłódki) i zezwól na autostart.</string>
+    <string name="oem_kill_recents_clean">Wyczyszczenie listy ostatnich aplikacji zamknęło CallVault%1$s. Zablokuj CallVault na tej liście, aby „Wyczyść wszystko” go pomijało (otwórz ją, przytrzymaj kartę CallVault, dotknij kłódki).</string>
+    <string name="oem_kill_vivo">Czyszczenie w tle w telefonie vivo zamknęło CallVault%1$s. CallVault uruchomił się sam. Zezwól CallVault w „Zużycie energii w tle” i zablokuj go na liście ostatnich aplikacji.</string>
+    <string name="oem_kill_generic">Menedżer zasilania telefonu zamknął CallVault%1$s. CallVault uruchomił się sam, ale gdy jest zamknięty, rozmowy mogą zostać pominięte. Zezwól CallVault na działanie w tle w ustawieniach baterii telefonu i zablokuj go na liście ostatnich aplikacji.</string>
+    <string name="oem_kill_where">Gdzie szukać: %1$s</string>
+    <string name="oem_kill_where_magicos">Ustawienia › Aplikacje › Uruchamianie aplikacji</string>
+    <string name="oem_kill_where_emui">Ustawienia › Bateria › Uruchamianie aplikacji</string>
+    <string name="oem_kill_where_emui_old">Menedżer telefonu › Chronione aplikacje</string>
+    <string name="oem_kill_where_unknown">Wyszukaj w ustawieniach „uruchamianie”</string>
+    <string name="oem_kill_again">CallVault został ponownie zamknięty po zmianie ustawienia. Ustawienie mogło się nie zapisać albo telefon zamyka aplikację z innego powodu.</string>
+    <string name="oem_kill_capped">Telefon zamknął CallVault dziś %1$d razy. Dziś CallVault nie uruchomi się już sam, więc rozmowy mogą zostać pominięte, dopóki go nie otworzysz. Otwórz CallVault teraz, a potem zmień ustawienie, które oferuje telefon.</string>
+    <string name="oem_kill_notif_text">Telefon zamknął CallVault, a on uruchomił się sam. Otwórz CallVault, aby zobaczyć, jak temu zapobiec.</string>
+    <string name="home_health_call_not_recorded_oem">CallVault został zamknięty przez telefon, więc nie usłyszał rozmowy.</string>
+</resources>
