@@ -10,6 +10,7 @@ package com.baba.callvault.ui.viewmodels
 
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.CancellationSignal
@@ -57,6 +58,8 @@ class RecordingPlaybackController(
     /** Whether [Uri] is a copy in the Drive folder; only asked when an open timed out, for the one log line. */
     private val isDriveUri: (Uri) -> Boolean = { false },
     private val note: (Context, SafeLine) -> Unit = { context, line -> CallEndLog.record(context, line) },
+    private val focusFor: (Context) -> PlaybackFocus = { AndroidPlaybackFocus(it) },
+    private val noisyFor: (Context) -> NoisyWatcher = { AndroidNoisyWatcher(it) },
 ) {
 
     /** Opens a recording's bytes; may block for as long as its provider does. A seam for tests. */
@@ -113,6 +116,9 @@ class RecordingPlaybackController(
     private var generation = 0L
     private var openSignal: CancellationSignal? = null
     private var watchdog: Job? = null
+
+    private var focus: PlaybackFocus? = null
+    private var noisyWatcher: NoisyWatcher? = null
 
     /** A seek asked for while [Phase.LOADING]: applied in the prepared callback, never on an unprepared player. */
     private var pendingSeekMs: Int? = null
@@ -180,6 +186,7 @@ class RecordingPlaybackController(
     private fun startPlayer(uri: Uri, startAtMs: Int, afd: AssetFileDescriptor) {
         runCatching {
             MediaPlayer().apply {
+                setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
                 binder.bind(this, afd)
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.coerceAtLeast(0)
@@ -189,6 +196,11 @@ class RecordingPlaybackController(
                     val start = (pendingSeekMs ?: startAtMs).coerceIn(0, duration)
                     pendingSeekMs = null
                     if (start > 0) mp.seekTo(start)
+                    if (!acquireFocus()) {
+                        // A call or another app holds the audio: stay prepared and paused, the user can resume (GitHub #96).
+                        _state.update { it.copy(phase = Phase.PAUSED, positionMs = start, durationMs = duration) }
+                        return@setOnPreparedListener
+                    }
                     _state.update {
                         it.copy(phase = Phase.PLAYING, positionMs = start, durationMs = duration)
                     }
@@ -196,6 +208,7 @@ class RecordingPlaybackController(
                     applySpeed(_state.value.speed)
                 }
                 setOnCompletionListener {
+                    giveUpAudio()
                     _state.update { it.copy(phase = Phase.PAUSED, positionMs = it.durationMs) }
                 }
                 setOnErrorListener { _, what, extra ->
@@ -240,6 +253,47 @@ class RecordingPlaybackController(
                 _state.update { s -> s.copy(phase = Phase.PAUSED, positionMs = it.currentPosition) }
             }
         }
+        giveUpAudio()
+    }
+
+    /** Asks for focus and starts watching for a noisy route. False when refused (one log line); then nothing is held or watched. */
+    private fun acquireFocus(): Boolean {
+        val ctx = appContext ?: return false
+        val granted = runCatching {
+            val f = focus ?: focusFor(ctx).also { focus = it }
+            f.request(::onFocusChange)
+        }.getOrDefault(false)
+        if (!granted) {
+            note(ctx, SafeLine.of(UiLines.PLAYBACK_FOCUS_REFUSED))
+            return false
+        }
+        runCatching {
+            val w = noisyWatcher ?: noisyFor(ctx).also { noisyWatcher = it }
+            w.start(::onNoisy)
+        }
+        return true
+    }
+
+    /** Gives focus back and stops the noisy watch. Safe to call when neither is held. */
+    private fun giveUpAudio() {
+        runCatching { focus?.abandon() }
+        runCatching { noisyWatcher?.stop() }
+    }
+
+    private fun onFocusChange(change: Int) {
+        val lost = change == AudioManager.AUDIOFOCUS_LOSS ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
+            change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
+        // Speech: a duck is a pause too. A gain is ignored: the user resumes (GitHub #96).
+        if (!lost || _state.value.phase != Phase.PLAYING) return
+        pause()
+        appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_PAUSED_FOCUS_LOST, Arg.count(change))) }
+    }
+
+    private fun onNoisy() {
+        if (_state.value.phase != Phase.PLAYING) return
+        pause()
+        appContext?.let { note(it, SafeLine.of(UiLines.PLAYBACK_PAUSED_NOISY)) }
     }
 
     /**
@@ -252,6 +306,8 @@ class RecordingPlaybackController(
         when (s.phase) {
             Phase.PLAYING, Phase.PAUSED -> runCatching {
                 player?.let {
+                    // Already playing: nothing to ask. Otherwise a refusal leaves it paused.
+                    if (s.phase == Phase.PAUSED && !acquireFocus()) return@let
                     it.start()
                     _state.update { cur -> cur.copy(phase = Phase.PLAYING) }
                     applySpeed(_state.value.speed)
@@ -344,6 +400,7 @@ class RecordingPlaybackController(
     }
 
     private fun releasePlayer() {
+        giveUpAudio()
         runCatching { player?.release() }
         player = null
     }
