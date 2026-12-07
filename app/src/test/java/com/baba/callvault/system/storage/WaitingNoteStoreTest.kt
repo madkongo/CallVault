@@ -64,7 +64,7 @@ class WaitingNoteStoreTest {
 
     private fun waitingWithNote(extra: String = others): File {
         val dir = File(context.filesDir, WaitingRecordings.DIR_NAME).apply { mkdirs() }
-        val f = File(dir, "rec_wait_${System.nanoTime()}.tmp").apply { writeBytes(ByteArray(100)) }
+        val f = File(dir, "rec_wait_${System.nanoTime()}.tmp").apply { writeBytes(ByteArray(1_000)) }
         StagingNote.fileFor(f).writeText("v=1\nfolder=none\nname=a.ogg\nmime=audio/ogg\nstarted=5\nfinished=9\nvoip=true\nmix=false\ndir=in$extra")
         return f
     }

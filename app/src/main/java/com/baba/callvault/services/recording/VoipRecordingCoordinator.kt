@@ -2055,7 +2055,7 @@ object VoipRecordingCoordinator {
         CutOffRescueWorker.schedule(context)
     }
 
-    private fun appCallEvidence(
+    internal fun appCallEvidence(
         context: Context, levels: CaptureLevels?, health: String?, wallMs: Long, neverConnected: Boolean, micRead: EndMicRead, endedAtElapsed: Long,
         finish: FinishState,
     ): AppCallEvidence {
@@ -2071,7 +2071,7 @@ object VoipRecordingCoordinator {
             endedAtElapsedMs = endedAtElapsed,
             micRead = micRead,
             // Each side's failed-read stretch (§2d); rule 8 judges the longer one.
-            readFaultMs = com.baba.callvault.server.VoipReadFaults.longestMsIn(health),
+            readFaultMs = com.baba.callvault.server.VoipReadFaults.longestMsIn(health), captureThreadDied = com.baba.callvault.server.CaptureFaultLines.threadDiedIn(health),
         )
     }
 

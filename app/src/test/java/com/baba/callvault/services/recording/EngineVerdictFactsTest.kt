@@ -188,6 +188,47 @@ class EngineVerdictFactsTest {
         assertEquals(FinishState.UNKNOWN, e.finishState)
     }
 
+    private val threadLine = com.baba.callvault.server.CaptureFaultLines.threadFailed("direct encode", "boom")
+
+    @Test
+    fun `a capture thread that died is read from the recorder's own health at release`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, measured() + "\n" + threadLine + "\n" + finishLine(FINALISED, true, true)))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        e.release()
+        assertTrue(e.lastCaptureThreadDied)
+    }
+
+    @Test
+    fun `another call's fault in the recovery summary does not flag this call, and the next call starts clean`() {
+        val b = binder()
+        val text = measured() + "\n" + finishLine(FINALISED, true, true) + com.baba.callvault.server.CaptureRecoveryLog.MARKER + threadLine
+        RecorderConnection.onBinderReceived(recorderSaying(b, text))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        e.release()
+        assertFalse(e.lastCaptureThreadDied)
+        assertFalse(engine().lastCaptureThreadDied) // call 2 gets its own engine: nothing is carried over
+    }
+
+    @Test
+    fun `a release with no recorder says no fault and no read fault`() {
+        val e = engine().also { it.rememberStartBinderForTest(binder()) }
+        e.release()
+        assertFalse(e.lastCaptureThreadDied)
+        assertEquals(0L, e.lastReadFaultMs)
+    }
+
+    @Test
+    fun `a thread that died while the recorder finished the file late is found on the late read`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(UNFINALISED, null, null), measured() + "\n" + threadLine + "\n" + finishLine(FINALISED, true, true)))
+        val e = engine().also { it.rememberStartBinderForTest(b); it.latePollMsForTest = 1L }
+        e.release()
+        assertFalse(e.lastCaptureThreadDied)
+        e.completeLateFinish(waitMs = 5_000L)
+        assertTrue(e.lastCaptureThreadDied)
+    }
+
     @Test
     fun `a dropped handoff tail reaches the facts`() {
         val e = engine()

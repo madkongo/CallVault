@@ -80,4 +80,13 @@ class MixResultVerdictTest {
         assertEquals(NoSoundCause.BLUETOOTH, all.copy(micBlocked = false, otherRecorders = null).noSoundCause)
         assertEquals(CaptureSilence.Verdict.NOTHING_HEARD, all.silence)
     }
+
+    @Test
+    fun `a died capture thread reaches the facts, also when set after the release`() {
+        val m = mix(lostTail)
+        assertFalse(m.facts(100_000L).captureThreadDied)
+        assertTrue(m.copy(captureThreadDied = true).facts(100_000L).captureThreadDied)
+        assertTrue(m.resolvedAfterRelease(finish = com.baba.callvault.services.recording.verdict.FinishState.FINALISED, connection = null, captureThreadDied = true).facts(100_000L).captureThreadDied)
+        assertTrue(m.copy(captureThreadDied = true).resolvedAfterRelease(finish = com.baba.callvault.services.recording.verdict.FinishState.FINALISED, connection = null).facts(100_000L).captureThreadDied)
+    }
 }

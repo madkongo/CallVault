@@ -152,7 +152,7 @@ class WaitingRecordingsTest {
 
     @Test
     fun `publishing - a finished recording goes now, a cut-off one only once quiet with no call`() {
-        fun d(finished: Boolean, age: Long, call: Boolean, live: Boolean = false, size: Long = 10L, note: Boolean = true) =
+        fun d(finished: Boolean, age: Long, call: Boolean, live: Boolean = false, size: Long = 4_096L, note: Boolean = true) =
             WaitingPolicy.publishDecision(hasNote = note, sizeBytes = size, finished = finished, ageMs = age, callActive = call, live = live)
         assertEquals(WaitingPolicy.Publish.NOW, d(finished = true, age = 0L, call = true))
         assertEquals(WaitingPolicy.Publish.WAIT, d(finished = true, age = 0L, call = false, live = true))
@@ -171,7 +171,7 @@ class WaitingRecordingsTest {
         val result = WaitingRecordings.create(context, null, "start.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!
         result.descriptor.close()
         val file = result.stagingFile!!
-        file.writeBytes(ByteArray(100))
+        file.writeBytes(ByteArray(1_000))
         assertTrue(WaitingRecordings.end(context, file, "start.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertTrue("still owned: the publisher must not take it before its final name", LiveStagingFiles.isLive(file))
         assertNull(WaitingNote.read(file)!!.finishedAt)
@@ -221,10 +221,30 @@ class WaitingRecordingsTest {
     }
 
     @Test
+    fun `the end of a call that holds only a header keeps it, so the verdict sees the real size and the publisher discards it later (BabApps #334)`() {
+        val file = WaitingRecordings.create(context, null, "stub.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
+        file.writeBytes(ByteArray(191))
+        assertTrue("kept: waitingEmpty must stay false, or an empty-capture notice and a Failed(EMPTY_FILE) follow", WaitingRecordings.end(context, file, "stub.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
+        assertTrue(file.exists())
+    }
+
+    @Test
+    fun `a never-connected 191-byte stub is NotConnected and discardable, never a failure`() {
+        val facts = com.baba.callvault.services.recording.verdict.CallFacts(
+            path = com.baba.callvault.services.recording.verdict.CapturePath.DIRECT,
+            finish = com.baba.callvault.services.recording.verdict.FinishState.FINALISED, sizeBytes = 191L,
+            connection = com.baba.callvault.services.recording.verdict.Connection.No,
+        )
+        val outcome = com.baba.callvault.services.recording.verdict.CallVerdict.judge(facts)
+        assertEquals(com.baba.callvault.data.health.CallOutcome.NotConnected, outcome)
+        assertTrue(com.baba.callvault.services.recording.verdict.CallVerdict.isDiscardableStub(facts, outcome))
+    }
+
+    @Test
     fun `two waiting calls never share a name, so neither can be taken for the other when saved`() {
         val a = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
         val b = WaitingRecordings.create(context, null, "call.ogg", "audio/ogg", TestWhy.NOT_USABLE, WaitingRecordings.Kind.PHONE_CALL)!!.also { it.descriptor.close() }.stagingFile!!
-        a.writeBytes(ByteArray(10)); b.writeBytes(ByteArray(10))
+        a.writeBytes(ByteArray(1_000)); b.writeBytes(ByteArray(1_000))
         assertTrue(WaitingRecordings.end(context, a, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         assertTrue(WaitingRecordings.end(context, b, "call.ogg", "audio/ogg", WaitingRecordings.Kind.PHONE_CALL))
         val names = setOf(WaitingNote.read(a)!!.note.fileName, WaitingNote.read(b)!!.note.fileName)

@@ -92,6 +92,14 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   <!-- 🧪 VERIFYING (BabApps #505, #506): reproduced and fixed on an emulator; not seen on the reporters' phones. -->
   <!-- Removed from the notes 2026-12-07 (owner): the #400 recorder takeover was refused on the OnePlus 12 (PROOF
   STILL_LISTED, test B2 with handoff_end_for_good) — it fails safely, as 2.5.1 did, but it is not claimed. -->
+- **A call that never connected leaves no empty file behind.** A kept call that holds only a few bytes of header and no
+  audio (an outgoing call to a number that never rang through) is removed when it is saved, the same way a cut-off one
+  already was, and the log says how small it was.
+  <!-- 🧪 VERIFYING (BabApps #334): unit-tested; on a phone, call an invalid number while the folder is unavailable and check
+  that no empty recording appears. -->
+- **A recording whose capture broke is no longer marked as checked and fine.** If the part of CallVault that reads or
+  saves the audio stopped with an error, the call is never counted as "Verified"; it stays unchecked.
+  <!-- 🧪 VERIFYING (BabApps #185): unit-tested; needs the debug capture fault on an emulator or phone to see it end to end. -->
 - **Phone storage.** An early "Phone storage is almost full" warning, "Phone storage is full" explained, and "Recordings use
   about N on this phone" in Settings.
   <!-- 🧪 VERIFYING (R2, #361, G16-D). -->

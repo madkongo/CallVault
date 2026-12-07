@@ -528,6 +528,7 @@ class AudioRecordingEngine {
         if (confirmed) {
             // The levels the recorder measured, re-read with the finished line: the release's read may have come before them.
             lateLevels = CaptureLevels.parse(last)
+            lastCaptureThreadDied = lastCaptureThreadDied || com.baba.callvault.server.CaptureFaultLines.threadDiedIn(last) // a thread that died while the tail drained (M2)
             AppLogger.i(TAG, "The recorder finished the file after the call ended; publishing it now")
         } else {
             AppLogger.e(TAG, "The recorder did not confirm its file finished (lost=$lost); checking whether it opens")
@@ -662,9 +663,9 @@ class AudioRecordingEngine {
     @Volatile var finishState: FinishState = FinishState.UNKNOWN
         private set
 
-    /** The longest run of failed capture reads the recorder reported at release, in ms (BabApps #185); 0 when none or not reported. */
-    @Volatile var lastReadFaultMs: Long = 0L
-        private set
+    /** The longest run of failed capture reads the recorder reported at release, in ms (BabApps #185); 0 when none or not reported. And whether its health said a capture thread died (C38). */
+    @Volatile var lastReadFaultMs: Long = 0L; private set
+    @Volatile var lastCaptureThreadDied: Boolean = false; private set
 
     /** The recorder at release is not the one the call started on (BabApps #210). */
     @Volatile var recorderLostAtRelease: Boolean = false
@@ -1614,6 +1615,7 @@ class AudioRecordingEngine {
     fun release(discard: Boolean = false): Boolean {
         if (released) return true
         released = true
+        lastReadFaultMs = 0L; lastCaptureThreadDied = false // this call's own, never a left-over (review i7-b1 HIGH)
         AppLogger.i(TAG, "Releasing session resources and recording pipeline...")
         livenessHandler.removeCallbacks(livenessWatch)
         livenessHandler.removeCallbacks(captureStartWatch)
@@ -1757,10 +1759,8 @@ class AudioRecordingEngine {
                     ?.let { CaptureLevels.strip(it) }
                     ?.takeIf { it.isNotBlank() }
                     ?.let { AppLogger.w(TAG, "Capture health for the recording just ended: $it") }
-                lastReadFaultMs = maxOf(
-                    com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics),
-                    com.baba.callvault.server.VoipReadFaults.longestMsIn(diagnostics), // an app-call mix reports each side (§2d)
-                )
+                lastReadFaultMs = maxOf(com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics), com.baba.callvault.server.VoipReadFaults.longestMsIn(diagnostics)) // an app-call mix reports each side (§2d)
+                lastCaptureThreadDied = com.baba.callvault.server.CaptureFaultLines.threadDiedIn(diagnostics)
                 // Asked after stopRecording, as the app-call path does: the session measured it.
                 if (isAppCallMix) {
                     farPartyHeard = runCatching { daemon.voipFarPartyHeard() }.getOrNull()

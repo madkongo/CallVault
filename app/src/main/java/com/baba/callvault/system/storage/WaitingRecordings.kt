@@ -201,7 +201,7 @@ object WaitingRecordings {
      */
     fun end(context: Context, file: File, name: String, mimeType: String, kind: Kind): Boolean = runCatching {
         val bytes = if (file.exists()) file.length() else 0L
-        if (bytes <= 0L) {
+        if (bytes <= 0L) { // only empty here: a header-only stub is kept for the call-end verdict (NotConnected) and the publisher discards it
             LiveStagingFiles.release(file)
             StagingNote.deleteWithNote(file)
             RescueLog.record(context, SafeLine.of(RescueLines.WAITING_NO_AUDIO, kind.arg()))

@@ -164,7 +164,7 @@ object WaitingPublisher {
                 StagingNote.deleteWithNote(file)
                 env.record(
                     SafeLine.of(
-                        RescueLines.WP_NO_AUDIO, Arg.recording(file.name),
+                        RescueLines.WP_NO_AUDIO, Arg.recording(file.name), Arg.bytes(bytes ?: 0L),
                         Arg.line(SafeLine.of(if (noNote) RescueLines.WP_NO_NOTE_NOTE else RescueLines.CUTOFF_NOTHING)),
                     ),
                 )

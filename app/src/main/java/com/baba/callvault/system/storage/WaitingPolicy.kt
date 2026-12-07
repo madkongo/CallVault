@@ -25,6 +25,12 @@ object WaitingPolicy {
     /** A new waiting call is refused when the phone's own storage has less free than this: the system needs it. */
     const val MIN_FREE_BYTES = 200L * 1024 * 1024
 
+    /**
+     * Below this a waiting file is a container header and holds no audio (BabApps #334, N1): the same bound the cut-off rescue
+     * already uses, so one constant decides the question on both paths.
+     */
+    const val NO_AUDIO_BELOW_BYTES = CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES
+
     /** The publisher's first retry: long enough for a cut-off waiting call to go quiet. */
     const val FIRST_RETRY_MS = CutOffRescuePolicy.QUIET_MS + 30_000L
 
@@ -120,7 +126,8 @@ object WaitingPolicy {
         live -> Publish.WAIT
         !finished && (callActive || ageMs < CutOffRescuePolicy.QUIET_MS) -> Publish.WAIT
         sizeBytes == null -> Publish.WAIT
-        sizeBytes <= 0L -> Publish.DISCARD_EMPTY
+        // A file with a note is judged by the shared bound; one without keeps the old rule (empty only), as the rescue path never deletes a noteless file.
+        sizeBytes <= 0L || (hasNote && sizeBytes < NO_AUDIO_BELOW_BYTES) -> Publish.DISCARD_EMPTY
         hasNote -> Publish.NOW
         tmpNote -> Publish.RECOVER_FROM_TMP
         stagingNote -> Publish.RECOVER_FROM_STAGING_NOTE

@@ -144,7 +144,7 @@ enum class RescueLines(override val text: String) : LogTemplate {
     FOLDER_NOTICE_NOT_SHOWN(" (notice NOT shown)"),
     WP_CALL_BUSY("the call state has looked busy through several retries; saving finished waiting calls anyway"),
     WP_SIZE_UNREADABLE("waiting recording {}: its size could not be read ({}); looked at again later"),
-    WP_NO_AUDIO("waiting recording {} holds no audio; removed{}"),
+    WP_NO_AUDIO("waiting recording {} holds no audio ({} bytes); removed{}"),
     WP_NO_NOTE_NOTE(" (it had no readable note)"),
     WP_RECOVER_FAILED("waiting recording {} has no note and could not write a recovered note; left in place, not deleted, tried again next run"),
     WP_RECOVERED("waiting: recovered a recording with no note: {} fmt={} from={}"),

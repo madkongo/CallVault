@@ -1774,7 +1774,7 @@ class RecordingForegroundService : Service() {
             capturedMs = capturedAtStop,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
-            readFaultMs = activeSession.lastReadFaultMs,
+            readFaultMs = activeSession.lastReadFaultMs, captureThreadDied = activeSession.lastCaptureThreadDied,
             nearChannel = if (appCallMix) 0 else evidence.nearChannel,
             nearSource = if (appCallMix) com.baba.callvault.services.recording.verdict.CallFacts.NEAR_CERTAIN else evidence.nearSource,
             droppedTailMs = activeSession.droppedTailMs,
@@ -1802,7 +1802,7 @@ class RecordingForegroundService : Service() {
                 // the ones taken at release were absent or not final (BabApps #432, #388 hole 3).
                 // Also the scrcpy file's post-call decode (§2e), which runs with no late finish (lateOutcome NONE).
                 levels = activeSession.lateLevels,
-                droppedTailMs = activeSession.droppedTailMs,
+                droppedTailMs = activeSession.droppedTailMs, captureThreadDied = activeSession.lastCaptureThreadDied,
                 connection = if (connectionNeedsCallLog) {
                     runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
                         .onFailure { CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_CALL_LOG_LOOKUP_FAILED, Arg.failure(it))) }
@@ -2756,7 +2756,7 @@ internal data class MixResult(
     /** Whether the call connected, from the call itself. */
     val connection: com.baba.callvault.services.recording.verdict.Connection = com.baba.callvault.services.recording.verdict.Connection.Unknown,
     /** The longest run of failed capture reads, in ms. */
-    val readFaultMs: Long = 0L,
+    val readFaultMs: Long = 0L, val captureThreadDied: Boolean = false, // the second: a capture thread died (BabApps #185, C38)
     /** Audio the handoff drain dropped at the end of the call (BabApps #432 round 2, B1-3), in ms. */
     val droppedTailMs: Long = 0L,
     /** Where the connection came from: start, answer-wait, call-log or none (for the verdict line). */
@@ -2809,7 +2809,7 @@ internal data class MixResult(
             zeroRunSupported = startKnown && !guard.zeroRunUnsupported,
             micBlockedAtMs = guard.micBlockedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
             micAllowedAtMs = guard.micAllowedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
-            readFaultMs = readFaultMs,
+            readFaultMs = readFaultMs, captureThreadDied = captureThreadDied,
             droppedTailMs = droppedTailMs,
             voip = if (appCallMix) com.baba.callvault.services.recording.verdict.VoipFacts(farHeard ?: false) else null,
             noSoundReason = noSoundCause.reason,
@@ -2875,9 +2875,9 @@ internal data class MixResult(
     }
 
     /** The same call with what could only be known after release: the finished file's state, and the connection from the call log. */
-    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null, droppedTailMs: Long = this.droppedTailMs): MixResult =
+    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null, droppedTailMs: Long = this.droppedTailMs, captureThreadDied: Boolean = this.captureThreadDied): MixResult =
         copy(
-            droppedTailMs = droppedTailMs,
+            droppedTailMs = droppedTailMs, captureThreadDied = captureThreadDied,
             finish = finish, connection = connection ?: this.connection, callConnected = (connection ?: this.connection) is Connection.Yes,
             levels = levels ?: this.levels,
             offsetSource = if (connection != null) "call-log" else offsetSource,
