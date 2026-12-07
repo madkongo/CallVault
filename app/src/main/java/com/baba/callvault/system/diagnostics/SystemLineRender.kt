@@ -14,7 +14,8 @@ package com.baba.callvault.system.diagnostics
  * - every other line keeps its time, pid, tid and level, and its message becomes a typed template
  *   ([SystemLineTemplates]) or, failing that, a skeleton ([LineSkeleton]); its uid is not printed;
  * - a tag outside SystemLogFilter's fixed lists is printed as `[tag]` and counted as `other`;
- * - skeleton lines with the same tag and skeleton are printed once, at the first, with `×n, first-last`;
+ * - CONSECUTIVE skeleton lines with the same tag and skeleton are printed once, at the first, with `×n, first-last`
+ *   (a different line in between starts a new run, so the order of events is kept);
  * - a skeleton error withholds the message (fail closed) and is counted.
  *
  * Pids SELECT the system lines about our processes (SystemLogFilter.select), but a selected line is never trusted: it
@@ -31,11 +32,13 @@ class SystemLineRender(
     /** The printed lines and the header lines (the `ours by:` line is the collector's). */
     data class Out(val lines: List<String>, val header: String)
 
-    private class Family(val index: Int, val firstTime: String, var lastTime: String, var count: Int)
+    private class Run(val key: Pair<String, String>, val index: Int, val firstTime: String, var lastTime: String, var count: Int)
 
     fun render(raw: List<String>): Out {
         val out = ArrayList<String>(raw.size)
-        val families = LinkedHashMap<Pair<String, String>, Family>()
+        val runs = ArrayList<Run>()
+        val families = HashSet<Pair<String, String>>()
+        var current: Run? = null
         val perTag = LinkedHashMap<String, Int>()
         var skeletonLines = 0
         var other = 0
@@ -45,6 +48,7 @@ class SystemLineRender(
             val line = if (stripUid) SystemLogFilter.stripUidColumn(original) else original
             val parts = SystemLogFilter.partsOf(line)
             if (parts == null) {
+                current = null
                 // Not a log line's shape (a continuation, a marker): nothing of it is known, so nothing of it is printed.
                 other++
                 out += "[line withheld: not a log line]"
@@ -52,6 +56,7 @@ class SystemLineRender(
             }
             val (ours, _) = LogUid.isOurs(parts.tag, parts.pid, parts.uid, appUid, ourPids)
             if (ours) {
+                current = null
                 out += clean(line)
                 continue
             }
@@ -67,12 +72,14 @@ class SystemLineRender(
                 runCatching { SystemLineTemplates.rebuild(parts.tag, parts.message, { tail -> shaper.of(parts.tag, clean(tail)) }, clean) }.getOrNull()
             }
             if (templ != null) {
+                current = null
                 templated++
                 out += head + templ
                 continue
             }
             val shape = message?.let { m -> runCatching { shaper.of(parts.tag, m) }.getOrNull() }
             if (shape == null) {
+                current = null
                 withheld++
                 out += head + LineSkeleton.WITHHELD
                 continue
@@ -81,17 +88,20 @@ class SystemLineRender(
             if (listed) perTag.merge(parts.tag, 1, Int::plus) else other++
             val key = shownTag to shape
             val time = parts.stamp.substringAfter(' ').substringBefore('.')
-            val known = families[key]
-            if (known != null) {
-                known.count++
-                known.lastTime = time
+            families += key
+            val open = current
+            if (open != null && open.key == key) {
+                open.count++
+                open.lastTime = time
             } else {
-                families[key] = Family(out.size, time, time, 1)
+                val run = Run(key, out.size, time, time, 1)
+                runs += run
+                current = run
                 out += head + shape
             }
         }
-        for (f in families.values) {
-            if (f.count > 1) out[f.index] = out[f.index] + " ×${f.count}, ${f.firstTime}-${f.lastTime}"
+        for (r in runs) {
+            if (r.count > 1) out[r.index] = out[r.index] + " ×${r.count}, ${r.firstTime}-${r.lastTime}"
         }
         val tags = (perTag.map { (t, n) -> "$t: $n" } + "other: $other").joinToString(", ")
         val header = "skeletons: $skeletonLines lines in ${families.size} families; per tag: $tags\n" +

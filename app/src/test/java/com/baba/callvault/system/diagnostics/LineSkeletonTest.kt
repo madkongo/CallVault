@@ -101,6 +101,32 @@ class LineSkeletonTest {
         assertTrue(out.header, out.header.startsWith("skeletons: 4 lines in 2 families; per tag: AudioFlinger: 3, other: 1"))
     }
 
+    private fun af(time: String, msg: String) = "11-28 $time.000  1000  1200  1201 I AudioFlinger: $msg"
+    private fun render(vararg l: String) = SystemLineRender(skeleton, clean, appUid = 10234, ourPids = emptySet()).render(l.toList()).lines
+
+    @Test
+    fun onlyConsecutiveRepeatsAreGroupedSoTheOrderOfEventsSurvives() {
+        val a = "x connected, profile A2DP"
+        val b = "x status"
+        val out = render(af("14:00:01", a), af("14:00:02", b), af("14:00:03", a), af("14:00:04", b))
+        assertEquals(4, out.size)
+        assertTrue(out[0], out[0].endsWith("connected, profile A2DP"))
+        assertTrue(out[1], out[1].endsWith("status"))
+        assertTrue(out[2], out[2].endsWith("connected, profile A2DP"))
+        assertTrue(out[3], out[3].endsWith("status"))
+        assertTrue(out[2], out[2].contains("14:00:03"))
+    }
+
+    @Test
+    fun aRunOfRepeatsThenAnotherLineKeepsCountAndTimeRange() {
+        val out = render(
+            af("14:00:01", "x connected, profile A2DP"), af("14:00:05", "y connected, profile A2DP"), af("14:00:09", "x status"),
+        )
+        assertEquals(2, out.size)
+        assertTrue(out[0], out[0].endsWith("connected, profile A2DP ×2, 14:00:01-14:00:05"))
+        assertTrue(out[1], out[1].endsWith("status"))
+    }
+
     @Test
     fun aTokeniserErrorWithholdsTheLineAndCountsIt() {
         val broken = object : LineShaper { override fun of(tag: String, message: String): String = error("boom") }
