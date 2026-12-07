@@ -18,9 +18,14 @@ import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.data.recordings.db.PendingUserDeleteEntry
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,5 +130,49 @@ class DeleteRefusedNarrowsPendingTest {
         }
 
         assertEquals("the refused copy is not retried; the one the loop never reached stays", listOf(uri("drive", a).toString()), pendingUris())
+    }
+
+    @Test
+    fun `a gone copy whose catalog clean-up failed stays pending, and the drain finishes the cascade`() = runBlocking {
+        TwoFoldersProvider.failQuery += "drive/$a"
+        mockkObject(RecordingCatalog)
+        coEvery { RecordingCatalog.removeCopyByUri(any(), uri("dev", a), any()) } throws IllegalStateException("db busy")
+        try {
+            RecordingDeleter.deleteCopies(context, listOf(uri("dev", a), uri("drive", a)))
+        } finally {
+            unmockkAll()
+        }
+
+        assertTrue("the device file is gone", "dev/$a" !in TwoFoldersProvider.files)
+        assertTrue("the device line stays: its catalog step never ran", uri("dev", a).toString() in pendingUris())
+        assertTrue("the unreachable copy stays too", uri("drive", a).toString() in pendingUris())
+
+        TwoFoldersProvider.failQuery.clear()
+        RecordingDeleter.drain(context)
+
+        assertEquals("the drain finished the cascade: no row, no record", null, dao.findByName(a))
+        assertEquals(emptyList<String>(), pendingUris())
+    }
+
+    @Test
+    fun `narrowing is one transaction so parallel narrowings of one record lose no update`() = runBlocking {
+        val lines = (1..24).map { "content://x/$it\t10:5" }
+        pendingDao.insertAll(listOf(PendingUserDeleteEntry(a, 1L, lines.joinToString("\n"))))
+
+        (1..24).map { n -> async(Dispatchers.IO) { pendingDao.dropSettled(a, setOf("content://x/$n")) } }.awaitAll()
+
+        assertEquals("every narrowing landed", null, pendingDao.find(a))
+    }
+
+    @Test
+    fun `a line that cannot be read stays, and a whole-recording record is never narrowed`() = runBlocking {
+        pendingDao.insertAll(listOf(PendingUserDeleteEntry(a, 1L, "content://x/1\t10:5\nnot-a-line\ncontent://x/2\t10:5")))
+
+        assertTrue(pendingDao.dropSettled(a, setOf("content://x/1", "content://x/2")))
+        assertEquals("only the unreadable line is left", "not-a-line", pendingDao.find(a)!!.copyUris)
+
+        pendingDao.insertAll(listOf(PendingUserDeleteEntry(a, 1L, "")))
+        assertEquals("a whole-recording record is not touched", false, pendingDao.dropSettled(a, setOf("content://x/1")))
+        assertEquals("", pendingDao.find(a)!!.copyUris)
     }
 }

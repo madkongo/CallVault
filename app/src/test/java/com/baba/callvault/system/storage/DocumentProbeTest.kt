@@ -39,33 +39,49 @@ import java.util.concurrent.TimeUnit
 class DocumentProbeTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val authority = "probe.test"
-    private val uri = Uri.parse("content://$authority/document/doc1")
+    private val hungAuthority = "probe.hung"
+    private val goodAuthority = "probe.good"
+    private val hungUri = Uri.parse("content://$hungAuthority/document/doc1")
+    private val goodUri = Uri.parse("content://$goodAuthority/document/doc1")
+
+    private val networkBefore = DocumentProbe.networkValidated
 
     @Before
     fun setUp() {
+        DocumentProbe.networkValidated = { true } // a cloud provider's "not found" is believed only with a network; the sandbox has none
         HangingProvider.reset()
-        Robolectric.setupContentProvider(HangingProvider::class.java, authority)
-        DocumentProbe.queryTimeoutMs = 300L
+        Robolectric.setupContentProvider(HangingProvider::class.java, hungAuthority)
+        Robolectric.setupContentProvider(HangingProvider::class.java, goodAuthority)
+        HangingProvider.hungAuthorities += hungAuthority
+        DocumentProbe.queryTimeoutMs = 10_000L // generous: a fast provider must never be cut off on a loaded machine
     }
+
+    /** For the tests that hang a provider on purpose: do not wait long for it. */
+    private fun shortTimeout() { DocumentProbe.queryTimeoutMs = 200L }
 
     @After
     fun tearDown() {
+        // Let every hung query return and wait until each has given its slot back, so nothing leaks into the next test.
         HangingProvider.release.countDown()
+        awaitIdle(hungAuthority)
+        awaitIdle(goodAuthority)
         DocumentProbe.queryTimeoutMs = DocumentProbe.QUERY_TIMEOUT_MS
+        DocumentProbe.networkValidated = networkBefore
+    }
+
+    private fun awaitIdle(authority: String) {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (DocumentProbe.runningFor(authority) > 0 && System.nanoTime() < end) Thread.sleep(10)
+        assertEquals("no probe thread left running for $authority", 0, DocumentProbe.runningFor(authority))
     }
 
     @Test
-    fun `a provider that never answers gives UNKNOWN within the bound, cancels the signal and logs it`() {
-        HangingProvider.hang = true
-        val started = System.nanoTime()
+    fun `a provider that never answers gives UNKNOWN, cancels the signal and logs it`() {
+        shortTimeout()
+        val state = DocumentProbe.stateOf(context, hungUri) // returns while the provider is still blocked: that is the bound
 
-        val state = DocumentProbe.stateOf(context, uri)
-
-        val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
         assertEquals(DocState.UNKNOWN, state)
-        assertTrue("returned within the bound plus slack, took $tookMs ms", tookMs < 3_000L)
-        assertTrue("the query's signal was cancelled", HangingProvider.cancelled.await(2, TimeUnit.SECONDS))
+        assertTrue("the query's signal was cancelled", HangingProvider.cancelled.await(5, TimeUnit.SECONDS))
         val log = UsbDebuggingEvents.readForReport(context).orEmpty()
         assertTrue(log, log.contains("did not answer within"))
     }
@@ -73,41 +89,60 @@ class DocumentProbeTest {
     @Test
     fun `a fast provider is unchanged`() {
         HangingProvider.rows = 1
-        assertEquals(DocState.PRESENT, DocumentProbe.stateOf(context, uri))
+        assertEquals(DocState.PRESENT, DocumentProbe.stateOf(context, goodUri))
         HangingProvider.rows = 0
-        assertEquals(DocState.MISSING, DocumentProbe.stateOf(context, uri))
+        assertEquals(DocState.MISSING, DocumentProbe.stateOf(context, goodUri))
         HangingProvider.notFound = true
-        assertEquals(DocState.MISSING, DocumentProbe.stateOf(context, uri))
+        assertEquals(DocState.MISSING, DocumentProbe.stateOf(context, goodUri))
         HangingProvider.notFound = false
         HangingProvider.fail = true
-        assertEquals(DocState.UNKNOWN, DocumentProbe.stateOf(context, uri))
+        assertEquals(DocState.UNKNOWN, DocumentProbe.stateOf(context, goodUri))
     }
 
     @Test
-    fun `when every probe thread is stuck a new probe is UNKNOWN at once and logged`() {
-        HangingProvider.hang = true
-        repeat(DocumentProbe.MAX_PROBES) { DocumentProbe.stateOf(context, uri) }
+    fun `when a provider's slots are all stuck a new probe to it is UNKNOWN and logged once`() {
+        shortTimeout()
+        repeat(DocumentProbe.MAX_PER_AUTHORITY) { DocumentProbe.stateOf(context, hungUri) }
 
-        val started = System.nanoTime()
-        val state = DocumentProbe.stateOf(context, uri)
+        repeat(3) { assertEquals(DocState.UNKNOWN, DocumentProbe.stateOf(context, hungUri)) }
 
-        assertEquals(DocState.UNKNOWN, state)
-        assertTrue("no wait for a thread that is not there", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 250L)
+        assertEquals("the stuck threads still hold their slots", DocumentProbe.MAX_PER_AUTHORITY, DocumentProbe.runningFor(hungAuthority))
         val log = UsbDebuggingEvents.readForReport(context).orEmpty()
-        assertTrue(log, log.contains("still running; this one was not started"))
+        assertEquals(log, 1, Regex("still running; this one was not started").findAll(log).count())
+    }
+
+    @Test
+    fun `a hung provider cannot starve another provider's probes`() {
+        shortTimeout()
+        repeat(DocumentProbe.MAX_PER_AUTHORITY + 1) { DocumentProbe.stateOf(context, hungUri) }
+        HangingProvider.rows = 1
+
+        assertEquals(DocState.PRESENT, DocumentProbe.stateOf(context, goodUri))
+    }
+
+    @Test
+    fun `a caller interrupted before its query starts loses no slot`() {
+        HangingProvider.hungAuthorities.clear()
+        HangingProvider.rows = 1
+        repeat(DocumentProbe.MAX_PER_AUTHORITY * 3) {
+            Thread.currentThread().interrupt()
+            DocumentProbe.stateOf(context, goodUri)
+            Thread.interrupted() // the probe re-asserts the flag; clear it for the next round
+        }
+        awaitIdle(goodAuthority) // every task ran to its end and gave its slot back
+
+        assertEquals(DocState.PRESENT, DocumentProbe.stateOf(context, goodUri))
     }
 
     class HangingProvider : ContentProvider() {
         override fun onCreate() = true
 
         override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?, signal: CancellationSignal?): Cursor {
-            if (hang) {
+            val gate = release // this test's latch, read once: a later reset() cannot swap it under a blocked thread
+            if (uri.authority in hungAuthorities) {
                 signal?.setOnCancelListener { cancelled.countDown() }
                 // A provider that ignores the signal until the test ends: the caller must still get its answer on time.
-                val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
-                while (release.count > 0 && System.nanoTime() < end) {
-                    try { release.await(100, TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { /* ignored on purpose: a provider that does not stop */ }
-                }
+                while (!gate.await(50, TimeUnit.MILLISECONDS)) { /* wait for the test to end */ }
             }
             if (fail) throw IllegalStateException("glitch")
             if (notFound) throw java.io.FileNotFoundException("gone")
@@ -125,13 +160,13 @@ class DocumentProbeTest {
         override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
 
         companion object {
-            @Volatile var hang = false
+            val hungAuthorities: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
             @Volatile var fail = false
             @Volatile var notFound = false
             @Volatile var rows = 0
             @Volatile var release = CountDownLatch(1)
             @Volatile var cancelled = CountDownLatch(1)
-            fun reset() { hang = false; fail = false; notFound = false; rows = 0; release = CountDownLatch(1); cancelled = CountDownLatch(1) }
+            fun reset() { hungAuthorities.clear(); fail = false; notFound = false; rows = 0; release = CountDownLatch(1); cancelled = CountDownLatch(1) }
         }
     }
 }

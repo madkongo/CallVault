@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
+import androidx.work.NetworkType
 import androidx.work.WorkManager
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
@@ -67,37 +68,66 @@ class CatalogSeedLocalOnlyTest {
         CatalogSeed.resetForTest()
     }
 
-    private fun states() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(CatalogSeedWorker.WORK_NAME).get().map { it.state }
+    private fun infos() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(CatalogSeedWorker.WORK_NAME).get()
 
     @Test
-    fun `a seed queued under a network constraint runs without a network once the target is device-only`() = runBlocking {
+    fun `a seed queued under a network constraint is REPLACED by one with no constraint once the target is device-only`() = runBlocking {
         CatalogSeedWorker.enqueue(context) // BOTH: waits for a network the test never provides
-        assertEquals(listOf(WorkInfo.State.ENQUEUED), states())
+        val queued = infos().single()
+        assertEquals(WorkInfo.State.ENQUEUED, queued.state)
+        assertEquals(NetworkType.CONNECTED, queued.constraints.requiredNetworkType)
 
         prefs.setStorageTarget(StorageTarget.LOCAL)
-        CatalogSeedWorker.releaseNetworkWaitIfLocal(context)
+        CatalogSeedWorker.releaseNetworkWaitIfNone(context)
 
-        // The replacement has no constraint, so WorkManager started it at once (still RUNNING or already done, never waiting).
-        val after = states()
-        assertEquals(1, after.size)
-        assertTrue("it no longer waits for a network: $after", after.single() != WorkInfo.State.ENQUEUED)
+        // A new request (new id) took its place; it has no constraint, so WorkManager started it at once.
+        val after = infos().single { it.id != queued.id }
+        assertEquals(NetworkType.NOT_REQUIRED, after.constraints.requiredNetworkType)
+        assertTrue("it no longer waits for a network: ${after.state}", after.state != WorkInfo.State.ENQUEUED)
+        assertTrue("the old request is gone from the queue", infos().none { it.id == queued.id && it.state == WorkInfo.State.ENQUEUED })
+        val log = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
+        assertTrue(log, log.contains("no longer waits for a network"))
+    }
+
+    @Test
+    fun `removing the Drive folder while the target stays Both releases the queued seed too`() = runBlocking {
+        CatalogSeedWorker.enqueue(context)
+        val queued = infos().single()
+
+        prefs.setDriveFolderUri(null) // the folder-paused card's removal: target still BOTH, but no network is needed any more
+        CatalogSeedWorker.releaseNetworkWaitIfNone(context)
+
+        val after = infos().single { it.id != queued.id }
+        assertEquals(NetworkType.NOT_REQUIRED, after.constraints.requiredNetworkType)
     }
 
     @Test
     fun `with Drive still in use the queued seed keeps waiting for its network`() = runBlocking {
         CatalogSeedWorker.enqueue(context)
+        val queued = infos().single()
 
-        CatalogSeedWorker.releaseNetworkWaitIfLocal(context)
+        CatalogSeedWorker.releaseNetworkWaitIfNone(context)
 
-        assertEquals(listOf(WorkInfo.State.ENQUEUED), states())
+        assertEquals("untouched: same request, still queued", listOf(queued.id to WorkInfo.State.ENQUEUED), infos().map { it.id to it.state })
     }
 
     @Test
     fun `device-only with no queued seed enqueues nothing`() = runBlocking {
         prefs.setStorageTarget(StorageTarget.LOCAL)
 
-        CatalogSeedWorker.releaseNetworkWaitIfLocal(context)
+        CatalogSeedWorker.releaseNetworkWaitIfNone(context)
 
-        assertTrue(states().isEmpty())
+        assertTrue(infos().isEmpty())
+    }
+
+    @Test
+    fun `a seed already queued with no constraint is not replaced on every call`() = runBlocking {
+        prefs.setStorageTarget(StorageTarget.LOCAL)
+        CatalogSeedWorker.enqueue(context) // no constraint: the synchronous driver runs it at once
+        val before = infos().map { it.id }
+
+        CatalogSeedWorker.releaseNetworkWaitIfNone(context)
+
+        assertEquals(before, infos().map { it.id })
     }
 }

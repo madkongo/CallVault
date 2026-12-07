@@ -140,4 +140,26 @@ class SyncSweepListingTest {
         assertEquals(setOf(a, b, c, onDrive), DriveSweepHarness.deleted.toSet())
         assertTrue("the directory and the empty file stay", folder in DriveSweepHarness.files && empty in DriveSweepHarness.files)
     }
+
+    @Test
+    fun `a file that grew after the listing is kept on the phone and the others still move`() {
+        prefs.setStorageTarget(StorageTarget.DRIVE)
+        CopyProof.networkForTest = { com.baba.callvault.data.recordings.DrivePresencePass.Network(true, true) }
+        CopyProof.deviceForTest = object : MoveProof.DeviceSide {
+            override fun key(uri: android.net.Uri, size: Long, mode: DriveCopyProtocol.ProofMode) = "key"
+            override fun reRead(uri: android.net.Uri) = 0L to 0L
+            override fun delete(uri: android.net.Uri, name: String) = false
+        }
+        try {
+            // The proof of `a` is answered while the file is being written to: its length is no longer the one the listing gave.
+            sweep(DriveSweepHarness.Copier(verify = { name -> if (name == a) DriveSweepHarness.files[a] = 60_000L; DriveCopyProtocol.Verify.VERIFIED }))
+        } finally {
+            CopyProof.networkForTest = null
+            CopyProof.deviceForTest = null
+        }
+
+        assertEquals(setOf(b, c, onDrive), DriveSweepHarness.deleted.toSet())
+        assertTrue("the grown file is still on the phone", a in DriveSweepHarness.files)
+        assertTrue(journal(), journal().contains("it is not the file the sweep listed"))
+    }
 }

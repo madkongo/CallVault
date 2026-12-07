@@ -127,7 +127,7 @@ class WorkerGapLogTest {
         assertEquals(2, Regex("""gap\.timed \{ keyOfItem\(it\) \}""").findAll(text).count())
         assertTrue(text.contains("gap.timed { RecordingSidecars.deleteOrphanedFor("))
         val copy = G16dSource.body("system/storage/SyncSweepWorker.kt", "for (entry in DriveSweepOrder.newestFirst(pending))")
-        assertTrue(copy.contains("SafHelper.deleteDocument(") && copy.contains("gap.timed { documentOf(fileUri)?.let"))
+        assertTrue(copy.contains("SafHelper.deleteDocument(") && copy.contains("gap.timed { SafHelper.deleteDocument(live") && copy.contains("gap.timed { live.length() }"))
         assertTrue(copy.contains("gap.timed { documentOf(fileUri)?.type }"))
     }
 
