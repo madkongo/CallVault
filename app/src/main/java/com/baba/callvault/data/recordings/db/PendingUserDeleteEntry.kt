@@ -14,6 +14,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 
 /**
  * A recording the user deleted whose clean-up has not finished (BabApps #258). Written BEFORE any file is deleted and
@@ -49,4 +50,22 @@ interface PendingUserDeleteDao {
 
     @Query("DELETE FROM pending_user_deletes WHERE displayName IN (:names)")
     suspend fun clear(names: List<String>)
+
+    /**
+     * Row 49: drops the lines for [settled] URIs from [name]'s narrow record, in ONE transaction so a concurrent delete tap or drain that
+     * writes the same name cannot be overwritten between the read and the write. A whole-recording record (no lines) is never narrowed,
+     * and a line that cannot be read stays. Nothing left clears the record. Returns whether the record changed.
+     */
+    @Transaction
+    suspend fun dropSettled(name: String, settled: Set<String>): Boolean {
+        val row = find(name) ?: return false
+        if (row.copyUris.isEmpty()) return false
+        val lines = row.copyUris.split('\n').filter { it.isNotEmpty() }
+        val left = lines.filter { line -> line.split('\t').takeIf { it.size == 2 }?.get(0)?.let { it !in settled } ?: true }
+        return when {
+            left.size == lines.size -> false
+            left.isEmpty() -> { clear(listOf(name)); true }
+            else -> { insertAll(listOf(row.copy(copyUris = left.joinToString("\n")))); true }
+        }
+    }
 }

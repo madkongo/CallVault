@@ -386,7 +386,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     DR_VERDICT_OK("Ok"),
     DR_VERDICT_NEWER("Newer"),
     DR_VERDICT_HELD("Held"),
-    CATALOG_SEED_NETWORK_RELEASED("catalog seed: a queued seed no longer waits for a network (the storage is device-only)"),
+    CATALOG_SEED_NETWORK_RELEASED("catalog seed: a queued seed no longer waits for a network (device-only, or no Drive folder is set)"),
     CATALOG_SEED_NETWORK_RELEASE_FAILED("catalog seed: a queued seed could not be released from its network wait ({}); it runs when the network is back"),
     DELETE_PENDING_NOT_NARROWED("delete: the pending record could not be narrowed to the unreachable copy ({}); a copy the dialog called kept may be retried at the next start"),
     ;

@@ -526,9 +526,17 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     // Stamp the Drive copy before the device copy goes (review C50); the final stamp below clears the local link.
                     RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
                     // No document to delete is "not deleted" (SafHelper.deleteDocument(null) says true): the device copy stays.
-                    deletedLocally = gap.timed { documentOf(fileUri)?.let { SafHelper.deleteDocument(it, "the device copy of '$name'") } ?: false }
+                    // R44 (Kotlin review): the listing is one snapshot taken before the uploads, so the length is read again right here;
+                    // a file that grew or was replaced since is not the one that was proved and copied, and stays.
+                    val live = documentOf(fileUri)
+                    val changed = live == null || gap.timed { live.length() } != sourceSize
+                    deletedLocally = !changed && gap.timed { SafHelper.deleteDocument(live, "the device copy of '$name'") }
                     if (deletedLocally) deleted++ else kept++
-                    journal(if (deletedLocally) SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize)) else SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe))
+                    journal(when {
+                        deletedLocally -> SafeLine.of(DriveLines.SWEEP_DELETED, safe, Arg.bytes(driveSize))
+                        changed -> SafeLine.of(DriveLines.SWEEP_KEPT_CHANGED_SINCE_LISTING, safe, Arg.bytes(sourceSize))
+                        else -> SafeLine.of(DriveLines.DEVICE_COPY_KEPT_REFUSED, safe)
+                    })
                 }
             }
             // Drive's reported length, or none when it reported none (the UNVERIFIED line above says so): the device

@@ -53,6 +53,13 @@ import com.baba.callvault.utils.runCatchingSuspend
  *
  * Fail-safe: [load] returns **null** when the folder's `.json` listing fails or is still loading, or the database cannot be
  * read. The caller then deletes NOTHING in that folder this run. A file whose content key cannot be read is protected.
+ *
+ * **Both folders vote on every copy (row 27, BabApps #528).** The retention sweep also asks the OTHER folder's rule about a copy
+ * (a device copy against Drive's marks, and the reverse), and an unreadable other folder (null rule) keeps the copy. This is
+ * intended: it overrides round 4 M1 (an unreachable folder no longer holds back the reachable one's clean-up) for the retention
+ * sweep, because a delete that the other folder's star or unreadable sidecar would have kept is the costly mistake. The price is
+ * that a Drive folder whose sidecar listing fails (KEEP_LISTING_UNREADABLE) also stops the device age pass and size cap in Both
+ * mode for that run; the kept counts are logged always-on (RETENTION_KEPT_OTHER_FOLDER_*).
  */
 class DurableKeep internal constructor(
     private val dbStarred: Set<String>,

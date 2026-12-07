@@ -115,7 +115,7 @@ object RecordingDeleter {
         }
         val told = ArrayList<String>() // names whose copies were all dealt with and the user got the answer
         val unknownNames = HashSet<String>() // a copy the provider could not answer for: its record stays for the drain
-        // Row 49: copies that got a clear answer this tap (gone, or refused). Outside the guarded block so a failure part-way keeps them.
+        // Row 49: copies whose handling is finished (refused, or gone AND catalog clean-up done). Outside the guarded block so a failure part-way keeps them.
         val settled = HashSet<String>()
         val outcome = runCatchingSuspend {
             val survivors = mutableListOf<CopyPlace>()
@@ -124,15 +124,16 @@ object RecordingDeleter {
             for (uri in uris) {
                 val result = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
                 val owner = found.firstOrNull { it.second == uri }?.first?.displayName
-                if (result != DeleteLog.Outcome.UNKNOWN) settled += uri.toString()
                 if (result.isGone()) {
                     deleted = deleted || result == DeleteLog.Outcome.DELETED
                     if (result == DeleteLog.Outcome.DELETED && owner != null) marks.deleted(owner, keyOf(uri))
                     // The data goes only if this was the recording's last copy (removeCopyByUri says so).
                     RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)?.let { orphaned += it }
+                    settled += uri.toString() // only now: a failed catalog clean-up leaves the line for the drain to finish
                 } else {
                     AppLogger.w(TAG, "A copy survives: the provider refused or could not answer; its row and data are kept")
                     survivors += CopyPlace(kindOf(context, uri), uri, unknown = result == DeleteLog.Outcome.UNKNOWN)
+                    if (result != DeleteLog.Outcome.UNKNOWN) settled += uri.toString() // refused: the dialog calls it kept
                     if (result == DeleteLog.Outcome.UNKNOWN) owner?.let { unknownNames += it } else owner?.let { marks.survived += it }
                 }
             }
@@ -206,17 +207,7 @@ object RecordingDeleter {
      */
     private suspend fun narrowPending(context: Context, db: RecordingDatabase, name: String, settled: Set<String>) {
         if (settled.isEmpty()) return
-        runCatchingSuspend {
-            val dao = db.pendingUserDeleteDao()
-            val row = dao.find(name) ?: return@runCatchingSuspend
-            if (row.copyUris.isEmpty()) return@runCatchingSuspend
-            val lines = row.copyUris.split('\n').filter { it.isNotEmpty() }
-            val left = lines.filter { line -> PendingCopy.parse(line)?.uri?.let { it !in settled } ?: true }
-            when {
-                left.size == lines.size -> Unit
-                left.isEmpty() -> dao.clear(listOf(name))
-                else -> dao.insertAll(listOf(row.copy(copyUris = left.joinToString("\n"))))
-            }
+        runCatchingSuspend { db.pendingUserDeleteDao().dropSettled(name, settled) // one transaction: a concurrent tap's write is never overwritten
         }.onFailure {
             AppLogger.w(TAG, "Could not narrow the pending delete: ${it.javaClass.simpleName}")
             UsbDebuggingEvents.record(context, SafeLine.of(LibraryLines.DELETE_PENDING_NOT_NARROWED, Arg.cls(it)))

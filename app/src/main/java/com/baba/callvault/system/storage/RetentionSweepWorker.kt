@@ -254,9 +254,12 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             emptyList()
         }
         val deletedDriveNames = deleteExpired(
+            // Row 27: the other folder is asked only about an item old enough to go (a not-yet-expired item is passed on and filtered by age).
             if (keepDrive == null) emptyList() else untracked.drive.filter {
-                !keepDrive.protects(it.displayName, it.sizeBytes) { gap.timed { keyOfItem(it) } } &&
-                    !otherFolderKeepsItem(keepDevice, target, it)
+                !RetentionPolicy.isExpired(it.lastModified, driveCutoff) || (
+                    !keepDrive.protects(it.displayName, it.sizeBytes) { gap.timed { keyOfItem(it) } } &&
+                        !otherFolderKeepsItem(keepDevice, target, it)
+                    )
             },
             driveCutoff, "Drive",
         )
@@ -367,7 +370,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val uriByName = entries.mapNotNull { e -> e.localUri?.let { e.displayName to it } }.toMap()
         val candidates = entries.mapNotNull { entry ->
             val protectedByMark = gap.timed { keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes) } ||
-                // Row 27: only a copy the cap could actually take is asked about the other folder (a count of kept copies, not of every entry).
+                // Row 27: every copy with a device URI is asked about the Drive folder, because the cap's candidates are only known after this; the logged count is of copies kept by that folder, not of evictions.
                 (entry.localUri != null && gap.timed { otherFolderKeeps(keepDrive, target, entry, entry.localUri, entry.localSizeBytes) })
             StorageCapPolicy.candidateFor(entry, protectedByMark, target, template, mergedNames)
         }

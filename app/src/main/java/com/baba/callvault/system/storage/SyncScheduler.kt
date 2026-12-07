@@ -62,6 +62,11 @@ object SyncScheduler {
         com.baba.callvault.ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             com.baba.callvault.utils.runCatchingSuspend { DriveWifiWait.check(context.applicationContext) }
         }
+        // Row 93 (#528): a catalog seed still queued under the old network constraint stops waiting once the setting needs none
+        // (device-only, or the Drive folder removed). Every change of target or Drive folder, and the folder-paused card, ends here.
+        com.baba.callvault.ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.data.recordings.CatalogSeedWorker.releaseNetworkWaitIfNone(context.applicationContext)
+        }
         val prefs = AppPreferences(context)
         val target = prefs.getStorageTarget()
         val mode = prefs.getSyncScheduleMode()

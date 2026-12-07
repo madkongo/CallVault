@@ -40,6 +40,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /**
  * What a seed walks into the catalog: [rows] from the folder parts that could be read, and [unknownParts] (`device`, `drive`) for the
@@ -82,7 +83,7 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val MAX_TRIES = 5
         const val RETRY_MINUTES = 15L
 
-        /** How long [releaseNetworkWaitIfLocal] waits for WorkManager's queue; on a timeout the seed is simply left as it is (logged). */
+        /** How long [releaseNetworkWaitIfNone] waits for WorkManager's queue; on a timeout the seed is simply left as it is (logged). */
         private const val WORK_QUERY_TIMEOUT_MS = 10_000L
 
         /** Tests only: the folder walk. Null (the real walk) in the app. */
@@ -120,19 +121,23 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
         }.exceptionOrNull()
 
         /**
-         * Row 93 (BabApps #528, R3-L1): after a switch to device-only, a seed still QUEUED under the network constraint of the old
-         * setting is replaced by one with no constraint ([constraintsFor] now gives NONE), so it does not wait for a network it no
-         * longer needs. A seed that is running is left alone (it needs no replacement), and so is every other target. Off the main
-         * thread (it reads WorkManager's queue). A failure is logged always-on; the queued seed then simply runs when the network is back.
+         * Row 93 (BabApps #528, R3-L1): when the seed's constraints are now NONE (device-only, or the Drive folder removed while the
+         * target stayed Both/Drive), a seed still QUEUED under a network constraint (the old setting's) is replaced by one with no
+         * constraint, so it does not wait for a network it no longer needs. A running seed is left alone. The queue is read with a
+         * suspending flow bounded by [WORK_QUERY_TIMEOUT_MS], so no thread is blocked, and the call survives its caller's scope ending.
+         * The check and the REPLACE are not one step: a seed that starts in between is cancelled and started again. That is safe: the
+         * seed only inserts what is missing (insert-ignore) and its try count lives in the catalog meta table, not in WorkManager.
+         * A failure is logged always-on; the queued seed then simply runs when the network is back.
          */
-        suspend fun releaseNetworkWaitIfLocal(context: Context) {
-            if (AppPreferences(context).getStorageTarget() != StorageTarget.LOCAL) return
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        suspend fun releaseNetworkWaitIfNone(context: Context) {
+            if (constraintsFor(context) != Constraints.NONE) return
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                 var released = false
                 val failure = com.baba.callvault.utils.runCatchingSuspend {
-                    val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK_NAME).get(WORK_QUERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                        .any { it.state == androidx.work.WorkInfo.State.ENQUEUED }
-                    if (queued) tryEnqueue(context, replace = true).also { released = it == null } else null
+                    val infos = kotlinx.coroutines.withTimeoutOrNull(WORK_QUERY_TIMEOUT_MS) {
+                        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK_NAME).first()
+                    } ?: throw java.util.concurrent.TimeoutException("work queue not answered")
+                    if (infos.any { it.state == androidx.work.WorkInfo.State.ENQUEUED && it.constraints.requiredNetworkType != NetworkType.NOT_REQUIRED }) tryEnqueue(context, replace = true).also { released = it == null } else null
                 }.let { it.exceptionOrNull() ?: it.getOrNull() }
                 if (failure != null) {
                     AppLogger.w(TAG, "Could not release the queued catalog seed: ${failure.javaClass.simpleName}")
