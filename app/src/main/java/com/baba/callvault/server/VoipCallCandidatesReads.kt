@@ -83,7 +83,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             .getMethod("asInterface", Class.forName("android.os.IBinder")).invoke(null, binder)
     }
 
-    private fun captures(service: Any): List<VoipCallCandidates.RawCap>? {
+    /**
+     * The live recording configurations. [deviceForUid] >= 0 also reads the capture's routed device, for THAT uid only: `getAudioDevice()` goes to
+     * audioserver (listAudioPatches + the static port cache lock), so the shared read (re-take gate 100 ms, guard read, call-app identification,
+     * stale-hold check) never asks for it (BabApps #523 round 3, N1).
+     */
+    internal fun captures(service: Any, deviceForUid: Int = -1): List<VoipCallCandidates.RawCap>? {
         val list = service.javaClass.getMethod("getActiveRecordingConfigurations").invoke(service) as? List<*> ?: return null
         return list.filterNotNull().map { c ->
             val uid = c.javaClass.getMethod("getClientUid").invoke(c) as? Int ?: -1
@@ -91,13 +96,22 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
             val silenced = runCatching { c.javaClass.getMethod("isClientSilenced").invoke(c) as? Boolean }.getOrNull()
             val active = runCatching { c.javaClass.getMethod("isClientActive").invoke(c) as? Boolean }.getOrNull()
             noteActiveFlag(c, active)
-            // BabApps #523: the capture's own device from the same record (null when the platform does not tell).
+            if (deviceForUid < 0 || uid != deviceForUid) return@map VoipCallCandidates.RawCap(uid, source, silenced, active)
+            // BabApps #523: the call app's capture device (null when the platform does not tell).
             val device = runCatching { c.javaClass.getMethod("getAudioDevice").invoke(c) }.getOrNull()
             val deviceType = runCatching { device?.javaClass?.getMethod("getType")?.invoke(device) as? Int }.getOrNull()
             val deviceAddress = if (deviceType == 15) runCatching { device?.javaClass?.getMethod("getAddress")?.invoke(device) as? String }.getOrNull() else null
             VoipCallCandidates.RawCap(uid, source, silenced, active, deviceType, deviceAddress)
         }
     }
+
+    /**
+     * The call app's own captures WITH their routed device, for the guard's route line only: one bounded read on the guard worker, under its own name
+     * so a slow one can never make the re-take gate's read [BoundedResult.Busy]. Null = unread (said nowhere, never guessed).
+     */
+    fun callAppDevice(uid: Int, capMs: Long): List<VoipCallCandidates.RawCap>? =
+        if (uid < 0) null
+        else (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let { captures(it, uid) } } as? BoundedResult.Done)?.value
 
     /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
     fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =

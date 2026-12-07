@@ -33,11 +33,13 @@ internal class NearGuardKit(
     private val hasNear: () -> Boolean = { true },
     /** BabApps #523: one bounded look at AudioFlinger's tracks at a moment ([A11yWord.FIRST_MUTE]); must not block the worker. */
     private val tracksSnapshot: (A11yWord) -> Unit = {},
+    /** BabApps #523: the call app's captures with their routed device, for one uid (bounded); only the guard asks. */
+    callAppDevice: (Int) -> List<VoipCallCandidates.RawCap>? = { null },
 ) : NearGuard.Actions {
     override fun trackSnapshot(moment: A11yWord) = tracksSnapshot(moment)
 
     val guard = CallAppGuard()
-    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, log = hold::record)
+    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, callAppDevice = callAppDevice, log = hold::record)
     private val retakeWantedAtMs = AtomicLong(NO_REQUEST)
 
     init {

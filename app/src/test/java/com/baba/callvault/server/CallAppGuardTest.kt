@@ -173,7 +173,6 @@ class CallAppGuardTest {
             listOf(
                 "VoIP a11y near capture silenced=FALSE at 0ms",
                 "VoIP a11y call app capture APPEARED: uid $telegram source 1 silenced=FALSE at 0ms",
-                "VoIP a11y call app capture route: uid $telegram device type -1 mic MIC_NONE at 0ms",
                 "VoIP a11y near capture silenced=TRUE at 2000ms",
                 "VoIP a11y call app capture ENDED: uid $telegram source 1 silenced=NULL at 2000ms",
             ),
@@ -203,18 +202,35 @@ class CallAppGuardTest {
 
     @Test fun `the call app's own device is said when it first shows and on a change, -1 when the platform does not tell`() {
         val f = Fake(listOf(RawCap(telegram, 7, false, active = true)))
-        val r = runner(f)
+        var device: List<RawCap>? = listOf(RawCap(telegram, 7, false, active = true))
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, callAppDevice = { device }) { lines += it }
         r.tick(0) { false }
-        f.caps = listOf(RawCap(telegram, 7, false, active = true, deviceType = 15, deviceAddress = "back"))
-        r.tick(1_000) { false }
-        r.tick(2_000) { false }
+        device = listOf(RawCap(telegram, 7, false, active = true, deviceType = 15, deviceAddress = "back"))
+        r.tick(5_000) { false }
+        r.tick(10_000) { false }
         assertEquals(
             listOf(
                 "VoIP a11y call app capture route: uid $telegram device type -1 mic MIC_NONE at 0ms",
-                "VoIP a11y call app capture route: uid $telegram device type 15 mic MIC_BACK at 1000ms",
+                "VoIP a11y call app capture route: uid $telegram device type 15 mic MIC_BACK at 5000ms",
             ),
             only("capture route"),
         )
+    }
+
+    @Test fun `the call app's device is read for its uid only, at most every few seconds, and never for an unknown app or one with no capture`() {
+        val f = Fake(listOf(RawCap(telegram, 7, false, active = true)))
+        val asked = ArrayList<Int>()
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, callAppDevice = { asked += it; null }) { lines += it }
+        for (t in 0..9) r.tick(t * 1_000L) { false }
+        assertEquals("one read per ROUTE_PERIOD_MS, for the call app's uid", listOf(telegram, telegram), asked)
+        assertTrue("an unreadable device says nothing", only("capture route").isEmpty())
+
+        val asked2 = ArrayList<Int>()
+        val unknown = NearGuard(CallAppGuard(), { f.caps }, { -1 }, { false }, f, callAppDevice = { asked2 += it; null }) { lines += it }
+        unknown.tick(0) { false }
+        val noCapture = NearGuard(CallAppGuard(), { emptyList() }, { telegram }, { false }, f, callAppDevice = { asked2 += it; null }) { lines += it }
+        noCapture.tick(0) { false }
+        assertTrue("no read without a uid or without a capture of that app: $asked2", asked2.isEmpty())
     }
 
     @Test fun `the route of our near capture is read at most every few seconds, said on the first reading and on each change, never twice`() {

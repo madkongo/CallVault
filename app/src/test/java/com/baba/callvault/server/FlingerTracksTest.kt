@@ -45,6 +45,36 @@ class FlingerTracksTest {
         val many = (1..20).joinToString("\n") { "yes $it 1/ ${10_000 + it} 5 5 A 0x1 1 1 48000 7 00004B00 3840 0 n" }
         val l = FlingerTracks.lines(many, A11yWord.CALL_END, 1).map { it.render() }
         assertEquals(FlingerTracks.MAX_ROWS + 1, l.size)
-        assertTrue(l.last().contains("CAP_DIAG"))
+        assertTrue(l.last().contains("TRACKS_CAPPED"))
+        assertTrue(l.none { it.contains("CAP_DIAG") })
+    }
+
+    @Test fun `closing out a look that is still reading returns at once and says TRACKS_LATE`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val out = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val look = FlingerTracks.snapshot(A11yWord.CALL_END, { System.nanoTime() }, { out += it.render() }, read = { release.await(10, java.util.concurrent.TimeUnit.SECONDS); dump })!!
+        val t0 = System.nanoTime()
+        look.closeOut({ System.nanoTime() }, { out += it.render() })
+        val tookMs = (System.nanoTime() - t0) / 1_000_000L
+        assertTrue("closeOut waited ${tookMs}ms on a slow dump", tookMs < 200)
+        assertEquals(1, out.count { it.contains("TRACKS_LATE") })
+        assertTrue(out.single().startsWith("VoIP a11y flinger tracks CALL_END: TRACKS_LATE at "))
+        release.countDown()
+    }
+
+    @Test fun `a look that finished before the close-out adds no late line`() {
+        val out = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val look = FlingerTracks.snapshot(A11yWord.CALL_END, { System.nanoTime() }, { out += it.render() }, read = { dump })!!
+        look.thread.join(5_000)
+        look.closeOut({ System.nanoTime() }, { out += it.render() })
+        assertEquals(3, out.size)
+        assertTrue(out.none { it.contains("TRACKS_LATE") })
+    }
+
+    @Test fun `the stop path never joins the end look`() {
+        val src = java.io.File("src/main/java/com/baba/callvault/server/VoipCaptureSession.kt").readText()
+        val stop = src.substringAfter("override fun stop()").substringBefore("private fun cleanupPartial")
+        assertTrue("stop() must not wait on the track dump", !stop.contains("FlingerTracks.JOIN_MS") && !Regex("endTracks|endLook\\??\\.thread|\\.join\\(FlingerTracks").containsMatchIn(stop))
+        assertTrue("stop() must close the look out", stop.contains("closeOut"))
     }
 }

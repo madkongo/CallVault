@@ -90,6 +90,8 @@ internal class NearGuard(
     private val diag: ((SafeLine) -> Unit)? = null,
     /** Says that a cap was reached (once per cap). Null = a line through [diag]. */
     private val capped: ((A11yWord) -> Unit)? = null,
+    /** BabApps #523: the call app's captures WITH their routed device, for ONE uid; bounded, null = unread. Asked only here, never by the gate or the identification. */
+    private val callAppDevice: (Int) -> List<VoipCallCandidates.RawCap>? = { null },
     private val log: (SafeLine) -> Unit,
 ) {
     interface Actions {
@@ -159,7 +161,7 @@ internal class NearGuard(
         if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
         val mine = CallAppCaptures.of(caps, uid)
         noteCallApp(mine, nowMs)
-        noteCallAppRoute(mine, nowMs)
+        noteCallAppRoute(uid, mine, nowMs)
         if (uid < 0) noteOthers(caps, nowMs) else seenOthers = emptyMap() // a stale list must not be diffed against once the call app is lost again
         return when (guard.onReading(CallAppCaptures.silenced(caps, uid), muted, near).also { noteThirdParty(it, uid) }) {
             CallAppGuard.Step.NOTHING, CallAppGuard.Step.THIRD_PARTY -> false
@@ -242,8 +244,13 @@ internal class NearGuard(
     private val seenRoutes = HashMap<Int, String>()
 
     /** The call app's own routed device, from the same configuration list: said when it first shows and on each change (-1 = none or the platform does not tell). */
-    private fun noteCallAppRoute(mine: List<VoipCallCandidates.RawCap>, nowMs: Long) {
-        for (c in mine) {
+    private fun noteCallAppRoute(uid: Int, mine: List<VoipCallCandidates.RawCap>, nowMs: Long) {
+        if (uid < 0 || mine.isEmpty()) return
+        // The device read goes to audioserver: for the call app's uid only, at most every ROUTE_PERIOD_MS, and a failed read says nothing.
+        if (callAppRouteReadAtMs != Long.MIN_VALUE && nowMs - callAppRouteReadAtMs < ROUTE_PERIOD_MS) return
+        callAppRouteReadAtMs = nowMs
+        val withDevice = runCatching { callAppDevice(uid) }.getOrNull() ?: return
+        for (c in withDevice.filter { it.uid == uid }) {
             val key = "${c.deviceType}/${c.deviceAddress}"
             if (seenRoutes.put(c.uid, key) == key) continue
             if (!roomForRoute()) continue
@@ -252,6 +259,7 @@ internal class NearGuard(
     }
 
     private var routeReadAtMs = Long.MIN_VALUE
+    private var callAppRouteReadAtMs = Long.MIN_VALUE
     private var muteSnapshotTaken = false
 
     private var seenOthers: Map<Pair<Int, Int>, A11yWord> = emptyMap()
