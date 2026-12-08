@@ -94,6 +94,9 @@ class PlaybackSessionTest {
             events += "end:$reason"
             PlaybackSession.detachHost(this)
         }
+        override fun demote() {
+            events += "demote"
+        }
     }
 
     private var startedService = 0
@@ -366,13 +369,23 @@ class PlaybackSessionTest {
     }
 
     @Test
-    fun a_refused_play_from_outside_ends_the_service_so_no_foreground_notice_is_left() {
+    fun a_refused_play_from_outside_leaves_the_foreground_but_keeps_the_paused_notice() {
+        // Device test 12.1.13: ending the service here removed the notice and the session; design says they stay, paused.
         val host = pausedWithHost()
         gate.otherCall = true
         PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.NOTIFICATION)
         assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
         assertTrue(PlaybackSession.controller.state.value.blockedByCall)
-        assertEquals(listOf("promote", "end:PLAY_REFUSED"), host.events)
+        assertEquals(listOf("promote", "demote"), host.events)
+    }
+
+    @Test
+    fun a_refused_in_app_resume_leaves_the_foreground_but_keeps_the_paused_notice() {
+        val host = pausedWithHost()
+        gate.otherCall = true
+        PlaybackSession.resume(context)
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertEquals(listOf("promote", "demote"), host.events)
     }
 
     @Test

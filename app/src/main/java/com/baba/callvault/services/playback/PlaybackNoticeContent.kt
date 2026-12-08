@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.services.playback
 
+import android.media.session.PlaybackState
 import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.Phase
 
 /**
@@ -27,6 +28,18 @@ object PlaybackNoticeContent {
      * keyguard has not engaged yet (a delayed lock), and anything unreadable counts as locked (review R2-M1).
      */
     fun hiddenFromLockScreen(interactive: Boolean?, keyguardLocked: Boolean?): Boolean = interactive != true || keyguardLocked != false
+
+    /**
+     * The media session's actions. Android 13+ SystemUI draws Play from ACTION_PLAY **or** ACTION_PLAY_PAUSE
+     * (SystemUI MediaActions.includesAction), so a paused session that must not offer Play advertises neither; while playing,
+     * PLAY_PAUSE stays for the Pause button and the headset. No SKIP_TO_PREVIOUS/NEXT: slot 2 then takes the custom Stop.
+     */
+    fun sessionActions(active: Boolean, offersPlay: Boolean): Long {
+        var actions = PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO
+        if (active || offersPlay) actions = actions or PlaybackState.ACTION_PLAY_PAUSE
+        if (offersPlay) actions = actions or PlaybackState.ACTION_PLAY
+        return actions
+    }
 
     /**
      * @param appUsable CallVault is on screen and, with the app lock on, unlocked (not merely visible behind the lock prompt).

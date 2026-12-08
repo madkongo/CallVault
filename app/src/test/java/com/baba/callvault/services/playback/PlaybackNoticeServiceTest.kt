@@ -83,6 +83,21 @@ class PlaybackNoticeServiceTest {
         override fun abandon() = Unit
     }
 
+    /** The phone's audio mode, as the A12+ listener reports it (device test 12.1.13). */
+    private class FakeGate : CallAudioGate {
+        var current = android.media.AudioManager.MODE_NORMAL
+        var onChange: ((Int) -> Unit)? = null
+        override fun mode() = current
+        override val canListen: Boolean get() = true
+        override fun listen(onChange: (Int) -> Unit): AutoCloseable {
+            this.onChange = onChange
+            return AutoCloseable { this.onChange = null }
+        }
+        fun change(mode: Int) { current = mode; onChange?.invoke(mode); ShadowLooper.idleMainLooper() }
+    }
+
+    private val gate = FakeGate()
+
     @Before
     fun setUp() {
         PlaybackSession.resetForTest()
@@ -105,6 +120,7 @@ class PlaybackNoticeServiceTest {
                 note = { _, line: SafeLine -> lines += line.render() },
                 focusFor = { focus },
                 noisyFor = { object : NoisyWatcher { override fun start(onNoisy: () -> Unit) = Unit; override fun stop() = Unit } },
+                callGateFor = { gate },
             ),
         )
         PlaybackSession.init(context)
@@ -341,5 +357,140 @@ class PlaybackNoticeServiceTest {
         assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
         assertNull(notice())
         assertTrue(lines.toString(), lines.contains("playback notice: ended (SERVICE_DESTROYED)"))
+    }
+
+    // ---- device test 2026-12-08 (fix-96-device) ----
+
+    private fun advertises(service: PlaybackNoticeService, action: Long): Boolean = (service.lastPlaybackState!!.actions and action) != 0L
+
+    @Test
+    fun f2_with_the_app_lock_on_a_paused_session_advertises_neither_play_nor_play_pause_until_the_app_is_usable() {
+        lockOn = true
+        play()
+        val service = started().get()
+        assertTrue("playing: Pause is drawn from PLAY_PAUSE", advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+        PlaybackSession.pause()
+        // A16 SystemUI draws Play from PLAY or PLAY_PAUSE (MediaActions.includesAction): both must be gone.
+        assertFalse("no PLAY", advertises(service, PlaybackState.ACTION_PLAY))
+        assertFalse("no PLAY_PAUSE", advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+        assertTrue("Stop stays", advertises(service, PlaybackState.ACTION_STOP))
+        PlaybackSession.setAppState(visible = true, unlocked = true)
+        assertTrue("usable again: Play is back", advertises(service, PlaybackState.ACTION_PLAY))
+        assertTrue(advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+    }
+
+    @Test
+    fun f2_a_locked_phone_advertises_no_play_pause_while_paused_and_it_comes_back_after_the_unlock() {
+        play()
+        val service = started().get()
+        PlaybackSession.pause()
+        val keyguard = shadowOf(context.getSystemService(android.app.KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        PlaybackSession.republish()
+        ShadowLooper.idleMainLooper()
+        assertFalse(advertises(service, PlaybackState.ACTION_PLAY))
+        assertFalse(advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+        keyguard.setKeyguardLocked(false)
+        PlaybackSession.republish()
+        ShadowLooper.idleMainLooper()
+        assertTrue(advertises(service, PlaybackState.ACTION_PLAY))
+        assertTrue(advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+    }
+
+    @Test
+    fun f3_a_play_refused_during_a_call_keeps_the_paused_notice_with_the_waits_line_and_play_returns_after_the_call() {
+        play()
+        val service = started().get()
+        gate.change(android.media.AudioManager.MODE_RINGTONE)
+        assertEquals("the ring paused it", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        gate.change(android.media.AudioManager.MODE_IN_CALL)
+        service.sessionCallback.onPlay()
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertFalse("the service and its session stay", shadowOf(service).isStoppedBySelf)
+        val n = notice()
+        assertNotNull("the notice stays (design 12.1.13)", n)
+        assertEquals("paused, so it can be swiped", 0, n!!.flags and Notification.FLAG_ONGOING_EVENT)
+        assertFalse("left the foreground again", shadowOf(service).isLastForegroundNotificationAttached)
+        assertEquals("Playback waits until the call is over", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(PlaybackState.STATE_PAUSED, service.lastPlaybackState!!.state)
+        gate.change(android.media.AudioManager.MODE_NORMAL)
+        assertTrue("after the call Play is offered again", advertises(service, PlaybackState.ACTION_PLAY))
+        service.sessionCallback.onPlay()
+        assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun f1_a_paused_session_with_the_app_off_screen_ends_itself_after_ten_minutes() {
+        play()
+        val service = started().get()
+        PlaybackSession.setAppState(visible = false, unlocked = false)
+        PlaybackSession.pause()
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS - 1_000, TimeUnit.MILLISECONDS)
+        assertNotNull("still there just before the limit", notice())
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
+        assertNull(notice())
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertTrue(lines.toString(), lines.contains("playback: stopped, paused with CallVault off screen for 10 minutes"))
+        assertTrue(lines.toString(), lines.contains("playback notice: ended (PAUSED_UNSEEN)"))
+    }
+
+    @Test
+    fun f1_the_paused_timer_does_not_run_while_the_app_is_on_screen_and_restarts_when_it_leaves() {
+        play()
+        started()
+        PlaybackSession.setAppState(visible = true, unlocked = true)
+        PlaybackSession.pause()
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS + 60_000, TimeUnit.MILLISECONDS)
+        assertEquals("on screen: the app is the UI", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        PlaybackSession.setAppState(visible = false, unlocked = false)
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS - 1_000, TimeUnit.MILLISECONDS)
+        assertEquals("counted from leaving the screen", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun f1_playing_again_cancels_the_paused_timer() {
+        // An hour-long track, so the end of the track (which pauses) does not fall inside the wait.
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(context, uri), ShadowMediaPlayer.MediaInfo(3_600_000, 0))
+        play()
+        val service = started().get()
+        PlaybackSession.pause()
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS - 60_000, TimeUnit.MILLISECONDS)
+        PlaybackSession.setAppState(visible = true, unlocked = true)
+        service.sessionCallback.onPlay()
+        PlaybackSession.setAppState(visible = false, unlocked = false)
+        assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS + 60_000, TimeUnit.MILLISECONDS)
+        assertEquals("playing is never ended by the timer", Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun f1_waiting_for_a_call_holds_the_paused_timer_until_the_call_ends() {
+        play()
+        started()
+        gate.change(android.media.AudioManager.MODE_IN_CALL)
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS * 3, TimeUnit.MILLISECONDS)
+        assertEquals("a long call does not take Play away", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        gate.change(android.media.AudioManager.MODE_NORMAL)
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS + 1_000, TimeUnit.MILLISECONDS)
+        assertEquals("counted from the end of the call", Phase.IDLE, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun f4_every_notice_state_keeps_its_own_stop_action_for_oems_that_ignore_custom_actions() {
+        lockOn = true
+        play()
+        val service = started().get()
+        assertTrue("playing", shadowOf(service).lastForegroundNotification.actions.any { it.title.toString() == "Stop" })
+        PlaybackSession.pause()
+        assertTrue("paused, app lock on", notice()!!.actions.any { it.title.toString() == "Stop" })
+        lockOn = false
+        gate.change(android.media.AudioManager.MODE_IN_CALL)
+        assertTrue("waits for the call", notice()!!.actions.any { it.title.toString() == "Stop" })
+        assertEquals("no skip actions an OEM could draw in Stop's place", 0L,
+            service.lastPlaybackState!!.actions and (PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS))
     }
 }

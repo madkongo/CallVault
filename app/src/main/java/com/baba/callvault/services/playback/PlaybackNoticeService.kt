@@ -57,6 +57,17 @@ import kotlinx.coroutines.launch
  */
 class PlaybackNoticeService : Service(), PlaybackSession.Host {
 
+    companion object {
+        /**
+         * A paused session with CallVault off screen ends after this long (device test 12.1.3). Android 13-16 SystemUI gives
+         * the app no callback when the paused media card is swiped away (MediaDataFilterImpl.onSwipeToDismiss only marks it
+         * timed out), and OxygenOS 14 draws no Stop at all. 10 minutes is SystemUI's own PAUSED_MEDIA_TIMEOUT: after it the
+         * system hides a paused card by itself, so a session older than that is one nobody can see or stop, while a shorter
+         * limit would end a pause the user can still see and resume.
+         */
+        const val PAUSED_UNSEEN_END_MS = 10 * 60_000L
+    }
+
     private data class NoticeKey(
         val phase: Phase,
         val uri: android.net.Uri?,
@@ -69,6 +80,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observing: Job? = null
+    private var pausedUnseen: Job? = null
     private var mediaSession: MediaSession? = null
     private var screenReceiver: BroadcastReceiver? = null
 
@@ -136,6 +148,26 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
                 }
                 Phase.PAUSED -> { leaveForeground(); updateSession() }
             }
+            armPausedUnseen()
+        }
+    }
+
+    /**
+     * Runs the paused timer while the session is paused, CallVault is off screen and no call is being waited for; cancels it
+     * otherwise. A re-render with the same facts keeps the running timer (it counts from the moment they became true).
+     */
+    private fun armPausedUnseen() {
+        val state = PlaybackSession.controller.state.value
+        val unseen = !ended && state.phase == Phase.PAUSED && !state.blockedByCall && !PlaybackSession.ui.value.visible
+        if (!unseen) {
+            pausedUnseen?.cancel()
+            pausedUnseen = null
+            return
+        }
+        if (pausedUnseen?.isActive == true) return
+        pausedUnseen = scope.launch {
+            kotlinx.coroutines.delay(PAUSED_UNSEEN_END_MS)
+            PlaybackLog.ran(this@PlaybackNoticeService, PlaybackOp.SESSION) { PlaybackSession.pausedUnseenTooLong() }
         }
     }
 
@@ -264,8 +296,8 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
                 Phase.PLAYING -> PlaybackState.STATE_PLAYING
                 else -> PlaybackState.STATE_PAUSED
             }
-            var actions = PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO
-            if (snap.content.offersPlay) actions = actions or PlaybackState.ACTION_PLAY
+            // Device test 12.1.10: PLAY_PAUSE alone drew a Play button that was then refused.
+            val actions = PlaybackNoticeContent.sessionActions(active = playing || snap.state.phase == Phase.LOADING, offersPlay = snap.content.offersPlay)
             val position = (PlaybackSession.controller.livePositionMs() ?: snap.state.positionMs).toLong()
             val state = PlaybackState.Builder()
                 .setActions(actions)
@@ -310,6 +342,15 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
 
     override fun promote(): Boolean = enterForeground()
 
+    override fun demote() {
+        if (!foregroundCalled || ended) return
+        PlaybackLog.ran(this, PlaybackOp.SESSION) {
+            leaveForeground()
+            updateSession()
+            armPausedUnseen()
+        }
+    }
+
     override fun end(reason: StopReason) {
         // H2: before the first startForeground nothing ends. stopSelf now would crash the process; the first start reads the state.
         if (!foregroundCalled) return
@@ -321,6 +362,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         if (ended) return
         ended = true
         observing?.cancel()
+        pausedUnseen?.cancel()
         PlaybackLog.ran(this, PlaybackOp.STOP_FOREGROUND) { stopForeground(STOP_FOREGROUND_REMOVE) }
         inForeground = false
         // A paused notice is detached, so stopForeground no longer removes it: always cancel (M2).

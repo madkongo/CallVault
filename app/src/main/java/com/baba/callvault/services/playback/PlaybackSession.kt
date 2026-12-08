@@ -51,7 +51,7 @@ object PlaybackSession {
     /** Who asked, for the log and for what a source is allowed to do. */
     enum class Source { APP, NOTIFICATION, MEDIA_SESSION }
 
-    enum class StopReason { USER, SWIPE, TASK_REMOVED, RECORDING_GONE, SERVICE_DESTROYED, CONSUMED_BY_MERGE, ERROR, BEFORE_START, PLAY_REFUSED }
+    enum class StopReason { USER, SWIPE, TASK_REMOVED, RECORDING_GONE, SERVICE_DESTROYED, CONSUMED_BY_MERGE, ERROR, BEFORE_START, PLAY_REFUSED, PAUSED_UNSEEN }
 
     /** What the notice needs that is not in the controller: where the app is, and the contact label. */
     data class SessionUi(val visible: Boolean = false, val unlocked: Boolean = false, val label: String? = null, val tick: Int = 0)
@@ -66,6 +66,12 @@ object PlaybackSession {
          * session's CURRENT state, so startForeground still comes first and a stop followed by a new play is not undone.
          */
         fun end(reason: StopReason)
+
+        /**
+         * A Play was refused (a call, no focus) after [promote]: leaves the foreground and shows the paused notice again,
+         * not ongoing, so it can be swiped. The service and the media session stay (design §12.1.13).
+         */
+        fun demote()
     }
 
     /** How long a playing file may be absent from the catalog before playback stops: one rescan's worth of churn. */
@@ -157,6 +163,16 @@ object PlaybackSession {
         // A retry from ERROR loads again, and the notice ended with the failure: it comes back with the new load.
         if (phase == Phase.ERROR) noticeUnavailable = !startNotice(ctx)
         controller.resume()
+        if (phase == Phase.PAUSED) demoteIfRefused()
+    }
+
+    /**
+     * After a Play that was promoted first: if it did not start (a call, no focus), the service goes back to the paused notice.
+     * Ending the service here took the notice and the session away during a call (device test 12.1.13).
+     */
+    private fun demoteIfRefused() {
+        val after = controller.state.value.phase
+        if (after != Phase.PLAYING && after != Phase.LOADING) host?.demote()
     }
 
     fun pause() = controller.pause()
@@ -217,9 +233,9 @@ object PlaybackSession {
             return
         }
         controller.resume()
-        // Still not playing (a call, no focus): a service left in the foreground would be a notice that cannot be swiped away.
-        val after = controller.state.value.phase
-        if (after != Phase.PLAYING && after != Phase.LOADING) host?.end(StopReason.PLAY_REFUSED)
+        // Still not playing (a call, no focus): a service left in the foreground would be a notice that cannot be swiped away,
+        // so it goes back to the paused notice. The "waits for the call" line stays and Play returns when the call ends.
+        demoteIfRefused()
     }
 
     private fun isKeyguardLocked(ctx: Context): Boolean =
@@ -277,6 +293,19 @@ object PlaybackSession {
         noticeUnavailable = true
         val h = host
         if (h != null) h.end(StopReason.PLAY_REFUSED) else if (ctx != null) cancelNotice(ctx)
+    }
+
+    /**
+     * The service's paused timer ran out: paused for [PlaybackNoticeService.PAUSED_UNSEEN_END_MS] with CallVault off screen and
+     * no call to wait for. Android 13+ gives the app no callback when the paused media card is swiped away (SystemUI only marks
+     * it timed out), so this is what ends a session nobody can see. Re-checked here, so a late timer never ends a live one.
+     */
+    fun pausedUnseenTooLong() {
+        val ctx = appContext ?: return
+        val s = controllerField?.state?.value ?: return
+        if (s.phase != Phase.PAUSED || s.blockedByCall || _ui.value.visible) return
+        PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_STOPPED_PAUSED_UNSEEN, Arg.count((PlaybackNoticeService.PAUSED_UNSEEN_END_MS / 60_000L).toInt())))
+        stop(StopReason.PAUSED_UNSEEN)
     }
 
     /** Removes a notice a dead process left (design F8). Logged only when one was really there. */
