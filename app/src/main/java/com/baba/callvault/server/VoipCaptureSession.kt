@@ -142,9 +142,9 @@ internal class VoipCaptureSession(
     /** Audit #3: whether the call app's own capture is live, read off the capture thread when a stale mute is suspected. */
     private val callAppLiveProbe = CallAppLiveProbe(run = { r -> Thread(r, "cv-callapp-live").apply { isDaemon = true }.start() }, read = {
         val uid = callUidNow()
-        val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
-        // Unknown without a uid or a dump; "not capturing" (false) when the dump shows no live capture of the call app.
-        dump?.let { d -> MicYield.callAppState(d, uid)?.let { !it.silenced } ?: false }
+        // BabApps #545 S1-M4: the binder's recording configurations first, the full dump only when they cannot say.
+        // Unknown without a uid or a reading; "not capturing" (false) when the call app has no live capture.
+        CallAppSilence.liveNotSilenced(uid, { VoipCallCandidatesReads.callAppCaptures(CALLAPP_CAPS_CAP_MS) }, { VoipAppIdentity.readAudioDump() })
     })
     @Volatile private var callAppUid = VoipAppIdentity.UID_UNKNOWN
 
@@ -719,12 +719,19 @@ internal class VoipCaptureSession(
                 val begun = System.nanoTime()
                 Thread.sleep(CONTENTION_SETTLE_MS)
                 val uid = callUidNow()
-                val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
                 val ourSession = nearSlot.current?.audioSessionId ?: MicYield.NO_SESSION
-                val state = dump?.let { MicYield.callAppState(it, uid, ourSession) }
+                // BabApps #545 S1-M4: the binder says "not silenced" or "not capturing" with no dump; only a silenced call app (the evidence needs the dump's event order and package) or an unreadable binder takes it.
+                val look = CallAppSilence.look(uid, ourSession, { VoipCallCandidatesReads.callAppCaptures(CALLAPP_CAPS_CAP_MS) }, { VoipAppIdentity.readAudioDump() })
                 val checkMs = (System.nanoTime() - begun) / 1_000_000L
+                if (look is CallAppSilence.Look.Settled) {
+                    val key = "binder uid=true ${look.verdict}"
+                    if (contentionBudget.stateChanged(key)) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: call app state $key, ${checkMs}ms")
+                    return@Thread
+                }
+                val fromDump = look as CallAppSilence.Look.FromDump
+                val state = fromDump.state
                 if (state == null) {
-                    val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${dump != null}"
+                    val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${fromDump.dumpRead}"
                     if (contentionBudget.stateChanged(key)) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: call app state unknown ($key), ${checkMs}ms")
                     return@Thread
                 }
@@ -899,6 +906,9 @@ internal class VoipCaptureSession(
 
         /** Time for Android to update the call app's silenced flag after our re-take, before it is read (N30). */
         private const val CONTENTION_SETTLE_MS = 400L
+
+        /** The bound of the binder read of the call app's capture flags (BabApps #545 S1-M4); a timeout is unread, and the dump answers as before. */
+        private const val CALLAPP_CAPS_CAP_MS = 300L
 
         /** The second dump that must still show the same capture silenced (1-2 s later). */
         private const val CONTENTION_CONFIRM_MS = 1_500L

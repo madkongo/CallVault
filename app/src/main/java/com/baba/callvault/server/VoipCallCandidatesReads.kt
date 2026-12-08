@@ -116,6 +116,13 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
         if (uid < 0) null
         else (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let { captures(it, uid) } } as? BoundedResult.Done)?.value
 
+    /**
+     * The recording configurations for the call app's silenced flag after a re-take and for the stale-mute probe (BabApps #545 S1-M4): bounded, in-process,
+     * under its own name so a slow read can never make the guard's read busy. Null = unread: the caller then takes the dump, as before.
+     */
+    fun callAppCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =
+        (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
+
     /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
     fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? {
         val r = BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) }
