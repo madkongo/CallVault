@@ -18,6 +18,7 @@ import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.merge.PlaybackStopHook
 import com.baba.callvault.data.recordings.db.RecordingCopies
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.ui.viewmodels.NoisyWatcher
 import com.baba.callvault.ui.viewmodels.PlaybackFocus
 import com.baba.callvault.ui.viewmodels.RecordingPlaybackController
@@ -40,6 +41,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -56,8 +58,8 @@ import org.robolectric.shadows.util.DataSource
 class PlaybackSessionTest {
 
     // PlaybackSession can open the catalog; these tests replace that watch, but the isolation guard wants the rule on any test that touches it.
-    @get:org.junit.Rule
-    val isolatedDb = com.baba.callvault.testing.IsolatedDbRule()
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val scheduler = TestCoroutineScheduler()
