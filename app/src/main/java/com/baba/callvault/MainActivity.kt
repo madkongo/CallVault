@@ -9,6 +9,10 @@
 
 package com.baba.callvault
 
+import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.data.isAfterCallAskOnOpen
 import android.Manifest
 import android.content.Intent
@@ -263,7 +267,7 @@ class MainActivity : AppCompatActivity() {
         val hasDestination = notificationDestination != NotificationDestination.None || openRecording != null || openTranscript != null
         lifecycleScope.launch {
             val waiting = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
+                runCatchingSuspend {
                     AfterCallDecisions.all(app).filterNot { it.deleteRequested }
                         .count { com.baba.callvault.data.recordings.RecordingCatalog.contains(app, it.displayName) != false }
                 }.getOrNull()
@@ -280,11 +284,11 @@ class MainActivity : AppCompatActivity() {
                 AfterCallPolicy.OnOpen.SHOW -> {
                     waitingListOpen = true
                     AfterCallWaitingState.isOpen = true
-                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_ONOPEN_SHOWN, com.baba.callvault.utils.safelog.Arg.count(waiting ?: 0)))
+                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SHOWN, Arg.count(waiting ?: 0)))
                 }
-                null -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_ONOPEN_SKIPPED, com.baba.callvault.utils.safelog.Arg.code(AfterCallPolicy.OnOpen.NONE)))
+                null -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(AfterCallPolicy.OnOpen.NONE)))
                 else -> if (reason != AfterCallPolicy.OnOpen.OFF && reason != AfterCallPolicy.OnOpen.NONE) {
-                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_ONOPEN_SKIPPED, com.baba.callvault.utils.safelog.Arg.code(reason)))
+                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_ONOPEN_SKIPPED, Arg.code(reason)))
                 }
             }
         }

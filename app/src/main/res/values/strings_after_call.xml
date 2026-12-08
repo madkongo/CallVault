@@ -29,6 +29,5 @@
         <item quantity="other">Delete %1$d recordings?</item>
     </plurals>
     <string name="after_call_waiting_delete_all_message">They are deleted from this phone and from Drive.</string>
-    <string name="waiting_answer_label">Waiting for your answer</string>
     <string name="after_call_waiting_deleted_row">Recording deleted</string>
 </resources>

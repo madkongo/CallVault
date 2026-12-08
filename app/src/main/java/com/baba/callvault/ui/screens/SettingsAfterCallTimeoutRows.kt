@@ -47,7 +47,7 @@ internal fun delayLabelRes(hours: Int): Int = when (AfterCallPolicy.delayHoursOf
 /** Applies the choice and the period together, off the main thread (it touches WorkManager and the store). */
 internal fun applyUnanswered(context: Context, choice: AfterCallUnanswered, hours: Int) {
     val app = context.applicationContext
-    Thread { AfterCallSettings.setUnanswered(app, choice, hours) }.apply { isDaemon = true; name = "cv-after-call-unanswered" }.start()
+    Thread { AfterCallSettings.setUnanswered(app, choice, hours) }.apply { isDaemon = true; name = "cv-after-call" }.start()
 }
 
 /** "Decide after": 1 h / 6 h / 24 h / 3 days / 7 days. Hidden while the choice is Keep asking (it never decides). */
@@ -108,7 +108,7 @@ internal fun AfterCallBackupRow() {
     val apply: (Boolean) -> Unit = { enabled ->
         on = enabled
         val app = context.applicationContext
-        Thread { AfterCallSettings.setBackupWhileWaiting(app, enabled) }.apply { isDaemon = true; name = "cv-after-call-backup" }.start()
+        Thread { AfterCallSettings.setBackupWhileWaiting(app, enabled) }.apply { isDaemon = true; name = "cv-after-call" }.start()
     }
     SettingsToggleRow(
         label = stringResource(R.string.settings_after_call_backup_label),
@@ -132,7 +132,7 @@ internal fun AfterCallBackupRow() {
                     Thread {
                         AfterCallSettings.setUnanswered(app, AfterCallUnanswered.KEEP, AfterCallPolicy.MAX_UNANSWERED_HOURS)
                         AfterCallSettings.setBackupWhileWaiting(app, false)
-                    }.apply { isDaemon = true; name = "cv-after-call-backup" }.start()
+                    }.apply { isDaemon = true; name = "cv-after-call" }.start()
                 }) { Text(stringResource(R.string.g09_change_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(stringResource(R.string.general_cancel)) } },

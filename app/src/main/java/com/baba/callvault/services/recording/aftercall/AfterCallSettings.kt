@@ -8,6 +8,9 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.data.AfterCallPrefs
 import com.baba.callvault.data.setAfterCallBackupWhileWaiting
 import com.baba.callvault.data.isAfterCallBackupWhileWaiting
@@ -81,6 +84,8 @@ object AfterCallSettings {
         var routed = 0
         AfterCallDecisions.all(app).filterNot { it.deleteRequested }.forEach { held ->
             if (!enabled) {
+                // The details file's copy too: a held call with backup off must not leave anything on Drive.
+                com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(app, com.baba.callvault.system.interop.MetadataSidecar.sidecarNameFor(held.displayName))
                 if (com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(app, held.displayName)) {
                     AfterCallDecisions.setDriveRouted(app, held.displayName, routed = false)
                     cancelled++
@@ -93,9 +98,9 @@ object AfterCallSettings {
         }
         com.baba.callvault.system.diagnostics.CallEndLog.record(
             app,
-            com.baba.callvault.utils.safelog.SafeLine.of(
-                com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_BACKUP_SWITCH,
-                com.baba.callvault.utils.safelog.Arg.flag(enabled), com.baba.callvault.utils.safelog.Arg.count(cancelled), com.baba.callvault.utils.safelog.Arg.count(routed),
+            SafeLine.of(
+                CallLines.AFTERCALL_BACKUP_SWITCH,
+                Arg.flag(enabled), Arg.count(cancelled), Arg.count(routed),
             ),
         )
         rescheduleAndRepost(app)

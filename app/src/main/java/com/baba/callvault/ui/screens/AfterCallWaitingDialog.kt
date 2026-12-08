@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,7 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     var rows by remember { mutableStateOf<List<Row>>(emptyList()) }
     var deleted by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var confirmDeleteAll by remember { mutableStateOf<List<String>?>(null) }
+    var confirmDeleteAll by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     var undoAll by remember { mutableStateOf<List<String>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
 
@@ -126,7 +127,7 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
                         runIo { names.forEach { AfterCallDecision.keep(context, it) } }
                     }) { Text(stringResource(R.string.after_call_waiting_keep_all)) }
                     TextButton(onClick = {
-                        if (!isLocked(context)) confirmDeleteAll = rows.filter { it.name !in deleted }.map { it.name }
+                        if (!isLocked(context)) confirmDeleteAll = ArrayList(rows.filter { it.name !in deleted }.map { it.name })
                     }) { Text(stringResource(R.string.after_call_waiting_delete_all), color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -197,7 +198,7 @@ private fun withLater(context: Context) {
 }
 
 private fun runIo(block: () -> Unit) {
-    Thread { runCatching(block) }.apply { isDaemon = true; name = "cv-after-call-list" }.start()
+    Thread { runCatching(block) }.apply { isDaemon = true; name = "cv-after-call" }.start()
 }
 
 /** Process-wide: true only while the list is composed AND MainActivity is resumed (see MainActivity). Read by [AfterCallDecision.ask]. */

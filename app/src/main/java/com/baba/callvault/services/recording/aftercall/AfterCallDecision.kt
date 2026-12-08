@@ -254,7 +254,7 @@ object AfterCallDecision {
             startedAtMillis = null,
             number = null,
         )
-        return runCatching { recordingDeleter(context, item) }
+        return runCatchingSuspend { recordingDeleter(context, item) }
             .onFailure { AppLogger.e(TAG, "Deleting a held recording failed", it) }
             .getOrDefault(false)
     }
@@ -265,15 +265,20 @@ object AfterCallDecision {
      * fails or is unknown writes no pending record (nobody asked for it; it is never retried later) and the copy stays visible.
      */
     private suspend fun timeoutDelete(context: Context, held: AfterCallDecisions.Held): Boolean {
-        val verdict = runCatching { timeoutVerdict(context, held) }
+        val verdict = runCatchingSuspend { timeoutVerdict(context, held) }
             .getOrElse { AfterCallTimeoutDrive.Verdict.Keep(AfterCallTimeoutDrive.KeepReason.UNREADABLE) }
-        val phone = runCatching { copyDeleter(context, listOf(held.uri), true) }
+        // The Drive listing can take a while: if the user answered meanwhile (Keep, or a Delete of their own), nothing is deleted here.
+        if (AfterCallDecisions.peek(context, held.displayName)?.deleteRequested != false) {
+            AppLogger.i(TAG, "A held recording was answered while its timeout delete was being checked; nothing deleted")
+            return false
+        }
+        val phone = runCatchingSuspend { copyDeleter(context, listOf(held.uri), true) }
             .onFailure { AppLogger.e(TAG, "Deleting a held recording's phone copy failed", it) }
             .getOrNull()
         var deleted = phone?.deleted == true
         // The Drive copy is touched only once the phone copy is gone (a refusal there means nothing else is removed), and only by URI.
         if (verdict is AfterCallTimeoutDrive.Verdict.Delete && phone?.isComplete == true) {
-            val drive = runCatching { copyDeleter(context, verdict.uris, false) }
+            val drive = runCatchingSuspend { copyDeleter(context, verdict.uris, false) }
                 .onFailure { AppLogger.e(TAG, "Deleting a held recording's own Drive copy failed", it) }
                 .getOrNull()
             deleted = deleted || drive?.deleted == true
@@ -290,7 +295,13 @@ object AfterCallDecision {
     /** Deletes single copies by URI (never by name). A seam for tests; [RecordingDeleter.deleteCopies] in the app. */
     @androidx.annotation.VisibleForTesting
     internal var copyDeleter: suspend (Context, List<Uri>, Boolean) -> RecordingDeleter.DeleteOutcome =
-        { context, uris, recordPending -> RecordingDeleter.deleteCopies(context, uris, recordPending) }
+        ::defaultCopyDeleter
+
+    /** The timeout delete is automatic, so it does nothing while a distribution freeze holds; the outcome then reads as not complete. */
+    private suspend fun defaultCopyDeleter(context: Context, uris: List<Uri>, recordPending: Boolean): RecordingDeleter.DeleteOutcome {
+        if (com.baba.callvault.data.settings.DistributionFreeze.active(context)) return RecordingDeleter.DeleteOutcome(false, emptyList(), failed = true)
+        return RecordingDeleter.deleteCopies(context, uris, recordPending)
+    }
 
     /** The real delete. A seam so tests can stand in for a provider that refuses or a process that dies. */
     @androidx.annotation.VisibleForTesting

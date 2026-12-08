@@ -157,4 +157,18 @@ class AfterCallTimeoutDeleteTest {
         assertEquals("the user's own answer", 1, byNameCalls)
         assertTrue(copyCalls.isEmpty())
     }
+
+    @Test
+    fun `a call the user answered while the Drive folder was being read is not deleted`() = runBlocking {
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, held ->
+            AfterCallDecisions.release(context, held.displayName) // the user taps Keep while the listing runs
+            AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri))
+        }
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertTrue("nothing was deleted, phone or Drive", copyCalls.isEmpty())
+        assertEquals(0, byNameCalls)
+    }
 }

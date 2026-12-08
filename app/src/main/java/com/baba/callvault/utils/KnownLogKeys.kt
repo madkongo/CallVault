@@ -503,6 +503,7 @@ internal object KnownLogKeys {
         "rom",
         "route",
         "routeChanges",
+        "routed",
         "row",
         "rows",
         "rows_seen",

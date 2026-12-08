@@ -364,7 +364,10 @@ object RecordingDeleter {
             if (!UploadTombstones.write(context, name, source)) {
                 com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(CallLines.UPLOAD_TOMBSTONE_FAILED, Arg.recording(name)))
             }
-            runCatching { com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(context, name) }
+            runCatching {
+                com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(context, name)
+                com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(context, com.baba.callvault.system.interop.MetadataSidecar.sidecarNameFor(name))
+            }
         }
     }
 

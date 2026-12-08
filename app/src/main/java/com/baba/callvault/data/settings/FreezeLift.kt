@@ -79,7 +79,7 @@ object FreezeLift {
             if (entry.displayName in held) {
                 // A waiting call gets the Drive route only (its transcription waits for the answer), and only with backup on and no Delete tapped.
                 val deleting = AfterCallDecisions.peek(context, entry.displayName)?.deleteRequested != false
-                if (backupOn && !deleting) runCatching { routeHeld(context, entry.displayName, Uri.parse(local), mime) }
+                if (backupOn && !deleting) runCatchingSuspend { routeHeld(context, entry.displayName, Uri.parse(local), mime) }
                 continue
             }
             // One call that throws never costs the others their hand-off; it is named by class only and left for the next start.
