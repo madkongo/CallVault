@@ -264,7 +264,22 @@ android {
     // (cert c875ffd0…), preserved here so `assembleRelease` produces a NON-debuggable APK that
     // existing installs can still update over in place. Guard/back this file up — losing it means
     // no more in-place updates for existing users, ever.
-    val localReleaseKeystore = rootProject.file("signing/callvault-signing.keystore")
+    // The file is found in this checkout, else at the path in the Gradle property callvaultSigningKeystore (set in
+    // ~/.gradle/gradle.properties, so worktrees find the one key). Its password is never in the repo: the env
+    // CALLVAULT_SIGNING_PASSWORD, else the macOS Keychain item "callvault-signing" (account "callvault").
+    // Security review 2026-12-08 (BabApps #546): the key had the default "android" password and was also the Mac's
+    // shared debug key; it is now separate and every CallVault build (debug and release) signs with it.
+    val localReleaseKeystore = rootProject.file("signing/callvault-signing.keystore").takeIf { it.exists() }
+        ?: (project.findProperty("callvaultSigningKeystore") as String?)?.let { file(it) }?.takeIf { it.exists() }
+        ?: rootProject.file("signing/callvault-signing.keystore")
+    val localSigningPassword: String? = System.getenv("CALLVAULT_SIGNING_PASSWORD")?.takeIf { it.isNotEmpty() }
+        ?: runCatching {
+            providers.exec {
+                commandLine("security", "find-generic-password", "-s", "callvault-signing", "-a", "callvault", "-w")
+                isIgnoreExitValue = true
+            }.standardOutput.asText.get().trim().takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    val localSigningReady = localReleaseKeystore.exists() && localSigningPassword != null
 
     signingConfigs {
         // Signing config for CI environments. Only demand the keystore env when a release build is
@@ -289,11 +304,11 @@ android {
         // Local release signing (maintainer machine). Same key/creds as the app's historical debug
         // keystore (default alias/password), so the cert matches every prior release.
         create("local-release") {
-            if (localReleaseKeystore.exists()) {
+            if (localSigningReady) {
                 storeFile = localReleaseKeystore
-                storePassword = "android"
+                storePassword = localSigningPassword
                 keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                keyPassword = localSigningPassword
                 // v1 (JAR) + v2, so the APK installs on file managers/installers that look for the
                 // old-style certificate and survives re-processing in transit. See the CI config above.
                 enableV1Signing = true
@@ -325,10 +340,10 @@ android {
                     println("Configuring release build for CI environment. Official release signing keys will be used.")
                     signingConfig = signingConfigs.getByName("ci-release")
                 }
-                localReleaseKeystore.exists() -> {
+                localSigningReady -> {
                     signingConfig = signingConfigs.getByName("local-release")
                 }
-                else -> println("No release keystore found (signing/callvault-signing.keystore); release APK will be unsigned.")
+                else -> println("No release keystore or its password (Keychain item callvault-signing); release APK will be unsigned.")
             }
         }
 
@@ -350,6 +365,11 @@ android {
             // #393 enable gate: ON, as in release (owner decision 2026-12-04, ships ON in the 2.5.2 Telegram build);
             // -PwifiCallSwitch=false builds it OFF.
             buildConfigField("boolean", "WIFI_CALL_SWITCH", (project.findProperty("wifiCallSwitch") != "false").toString())
+            // Debug builds keep the app's own certificate (installs over every existing CallVault stay possible). Without the
+            // key or its password they fall back to the Mac's debug key, a DIFFERENT certificate: such an APK can never be
+            // installed over CallVault (install-over fails, and uninstalling is never allowed), so say so loudly.
+            if (localSigningReady) signingConfig = signingConfigs.getByName("local-release")
+            else println("WARNING: CallVault signing key or its password not found; this debug APK will NOT install over an existing CallVault.")
             if (isolateTestApp) {
                 applicationIdSuffix = ".instrtest"
                 // Two installs cannot share a ContentProvider authority. Only the isolated build
