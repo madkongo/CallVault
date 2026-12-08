@@ -54,7 +54,7 @@ object WdEvidenceProbe {
      */
     fun collect(
         atEpochMs: Long, ownPackage: String, nowMs: Long = System.currentTimeMillis(),
-        runner: Runner = realRunner, clock: () -> Long = System::nanoTime,
+        runner: Runner = realRunner, clock: () -> Long = System::nanoTime, sdkInt: Int = android.os.Build.VERSION.SDK_INT,
     ): String {
         val deadline = clock() + TOTAL_CAP_MS * 1_000_000L
         /** [mustExitCleanly]: a command read to its end must also have exited 0, or its output is not trusted. */
@@ -76,7 +76,13 @@ object WdEvidenceProbe {
             return r.value
         }
         // Measured 80-116 ms on the OP9: a short cap here leaves the rest of the budget to the log, and a slow phone's focus read is "na" (asked about), never a guess.
-        val window = read(arrayOf("/system/bin/dumpsys", "window"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
+        // `dumpsys window displays` (about a third of the full dump, BabApps #545 M5) holds all three lines on the OP9 (fixture). A ROM whose
+        // `displays` answer lacks one of them gets ONE read of the full dump; a read that failed or timed out is unknown, not a reason to retry.
+        var window = read(arrayOf("/system/bin/dumpsys", "window", "displays"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
+        if (window != null && !hasFocusFields(window, sdkInt)) {
+            WdEvidenceLog.displaysIncomplete()
+            window = read(arrayOf("/system/bin/dumpsys", "window"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
+        }
         // adbd logs to the MAIN buffer only; AdbDebuggingManager to the system buffer. Filtered by tag, then by time here.
         val log = read(arrayOf("/system/bin/logcat", "-b", "main", "-b", "system", "-d", "-T", epochArg(atEpochMs - WINDOW_MS), "-s", "AdbDebuggingManager:*", "adbd:*"), mustExitCleanly = true) { readLines(it) }
             ?.let { inWindow(it, atEpochMs, nowMs) }
@@ -119,17 +125,32 @@ object WdEvidenceProbe {
     }
 
     /**
+     * The fields [focusOf] needs are all in [lines]. Android 10-11 print no `isKeyguardShowing=` at all (AOSP DisplayPolicy before 12), so on SDK < 31 it is not
+     * required: asking the full dump for a line the ROM never prints would cost a second dump for the same "na".
+     */
+    internal fun hasFocusFields(lines: String, sdkInt: Int = android.os.Build.VERSION.SDK_INT): Boolean =
+        lines.contains("mCurrentFocus=") && lines.contains("mAwake=") && (sdkInt < KEYGUARD_LINE_SDK || lines.contains("isKeyguardShowing="))
+
+    private const val KEYGUARD_LINE_SDK = 31
+    private val DISPLAY_BLOCK = Regex("""^\s*Display: mDisplayId=(\d+)""")
+
+    /**
      * `dumpsys window` is long; only three lines matter, and the read ends as soon as all three are seen. A dump that ends or hits the limit without
-     * all three still answers with the lines it found: [focusOf] says "na" when a line it needs is missing.
+     * all three still answers with the lines it found: [focusOf] says "na" when a line it needs is missing. Lines inside a `Display: mDisplayId=N` block
+     * count only for the default display 0 (a virtual display, cast or recorder, always says awake); lines outside any display block count as before.
      */
     private fun readFocusLines(stream: InputStream): Read<String> {
         val keep = ArrayList<String>()
         var chars = 0
         var sawFocus = false; var sawAwake = false; var sawKeyguard = false
         val r = stream.bufferedReader()
+        var display: Int? = null
         while (chars < MAX_CHARS * 4 && !(sawFocus && sawAwake && sawKeyguard)) {
             val line = r.readLine() ?: break
             chars += line.length + 1
+            if (line.startsWith("WINDOW MANAGER ")) display = null
+            DISPLAY_BLOCK.find(line)?.let { display = it.groupValues[1].toIntOrNull() }
+            if (display != null && display != 0) continue
             if (!sawFocus && line.contains("mCurrentFocus=")) { sawFocus = true; keep += line }
             if (!sawAwake && line.contains("mAwake=")) { sawAwake = true; keep += line }
             if (!sawKeyguard && line.contains("isKeyguardShowing=")) { sawKeyguard = true; keep += line }

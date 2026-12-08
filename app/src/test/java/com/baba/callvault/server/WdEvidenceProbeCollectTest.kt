@@ -21,9 +21,11 @@ class WdEvidenceProbeCollectTest {
     private class Fake(val answer: (String) -> Answer) : WdEvidenceProbe.Runner {
         var nowNanos = 0L
         val calls = mutableListOf<Pair<String, Long>>()
+        val commands = mutableListOf<List<String>>()
         override fun <T> run(command: Array<String>, capMs: Long, read: (InputStream) -> T): BoundedProcess.Outcome<T> {
             val name = command[0].substringAfterLast('/')
             calls += name to capMs
+            commands += command.drop(1)
             return when (val a = answer(name)) {
                 is Answer.Text -> { nowNanos += 5_000_000L; BoundedProcess.Outcome(read(ByteArrayInputStream(a.text.toByteArray())), false, a.exit, capMs) }
                 // A killed process: the cap passes, then BoundedProcess's two graces (the worst case it can take).
@@ -38,7 +40,7 @@ class WdEvidenceProbeCollectTest {
     private val psText = "USER PID STIME ARGS\nshell 5 16:19:53 sleep 300\n"
     private val logText = "11-26 16:19:50.000  1  1 I adbd    : adb wifi stopped\n"
 
-    private fun collect(f: Fake) = WdEvidenceProbe.collect(at, "com.baba.callvault", at, f, { f.nowNanos })
+    private fun collect(f: Fake, sdk: Int = 34) = WdEvidenceProbe.collect(at, "com.baba.callvault", at, f, { f.nowNanos }, sdkInt = sdk)
 
     private fun field(wire: String, key: String) = wire.split(';').first { it.startsWith("$key=") }.removePrefix("$key=")
 
@@ -109,5 +111,85 @@ class WdEvidenceProbeCollectTest {
         assertEquals("the focus is capped at 600 ms", 600L, f.calls.first().second)
         assertEquals("na", field(w, "focus")); assertEquals("na", field(w, "adbmgr")); assertEquals("na", field(w, "proc"))
         assertTrue("the last read did not fit and was never started", f.calls.size < 3)
+    }
+
+    // ---- #545 M5: `dumpsys window displays`, the full dump only when a field is missing ----
+
+    private val displaysFixture: String by lazy {
+        requireNotNull(javaClass.classLoader!!.getResourceAsStream("op9-dumpsys-window-displays.txt")) { "fixture missing" }
+            .bufferedReader().readText()
+    }
+
+    @Test
+    fun `the real OP9 displays dump answers the focus in one small read, and the full dump is never run`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text(displaysFixture) else good(it) }
+        val w = collect(f)
+        assertEquals("pkg:com.baba.callvault", field(w, "focus"))
+        assertEquals(listOf(listOf("window", "displays")), f.commands.filter { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `a displays dump without a needed field falls back to the full dump once and the same decision is made`() {
+        var n = 0
+        val f = Fake { if (it == "dumpsys") { n++; Answer.Text(if (n == 1) "mCurrentFocus=Window{1 u0 com.android.settings/x}\n" else focusText) } else good(it) }
+        val w = collect(f)
+        assertEquals("pkg:com.android.settings", field(w, "focus"))
+        assertEquals(listOf(listOf("window", "displays"), listOf("window")), f.commands.filter { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `when the full dump also lacks the fields the focus is na and no third read is made`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text("nothing useful\n") else good(it) }
+        val w = collect(f)
+        assertEquals("na", field(w, "focus"))
+        assertEquals(2, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `a displays read that timed out is unknown and is not retried with the full dump`() {
+        val f = Fake { if (it == "dumpsys") Answer.Hang("") else good(it) }
+        collect(f)
+        assertEquals(1, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `the parser finds all three fields in the real fixture`() {
+        val lines = displaysFixture.lines().filter { "mCurrentFocus=" in it || "mAwake=" in it || "isKeyguardShowing=" in it }.joinToString("\n")
+        assertTrue(WdEvidenceProbe.hasFocusFields(lines))
+        assertEquals("pkg:com.baba.callvault", WdEvidenceProbe.focusOf(lines))
+    }
+
+    private val noKeyguardLine = "mCurrentFocus=Window{1 u0 com.android.settings/x}\nmAwake=true\n"
+
+    @Test
+    fun `on Android 11 a missing keyguard line is not asked for again with the full dump`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text(noKeyguardLine) else good(it) }
+        val w = collect(f, sdk = 30)
+        assertEquals("na", field(w, "focus"))
+        assertEquals(1, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `from Android 12 a missing keyguard line does fall back to the full dump once`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text(noKeyguardLine) else good(it) }
+        collect(f, sdk = 31)
+        assertEquals(2, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `the default display decides, not a virtual display printed before it`() {
+        val text = """
+            WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
+              Display: mDisplayId=7 (organized)
+              mCurrentFocus=Window{9 u0 com.cast.app/x}
+                mAwake=true
+                isKeyguardShowing=false
+              Display: mDisplayId=0 (organized)
+              mCurrentFocus=Window{1 u0 com.android.settings/x}
+                mAwake=false
+                isKeyguardShowing=false
+        """.trimIndent() + "\n"
+        val w = collect(Fake { if (it == "dumpsys") Answer.Text(text) else good(it) })
+        assertEquals("asleep", field(w, "focus"))
     }
 }

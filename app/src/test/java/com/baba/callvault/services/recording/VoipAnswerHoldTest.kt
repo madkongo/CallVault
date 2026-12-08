@@ -191,4 +191,11 @@ class VoipAnswerHoldTest {
     fun `a package whose far capture was never proven on this phone is never discarded as unanswered`() {
         assertEquals(false, neverAnswered(farProven = false))
     }
+
+    @Test
+    fun `an unreadable notice releases the hold, also after the ringing was seen`() {
+        val unknown = com.baba.callvault.server.RecorderServiceImpl.VOIP_UNKNOWN
+        assertEquals(VoipAnswerHold.Decision.RELEASE, VoipAnswerHold.decide(unknown, 3_000L, seenRinging = true))
+        assertEquals(VoipAnswerHold.Decision.RELEASE, VoipAnswerHold.decide(unknown, 0L, seenRinging = false))
+    }
 }

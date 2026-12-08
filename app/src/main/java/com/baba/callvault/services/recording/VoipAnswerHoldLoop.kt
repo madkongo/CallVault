@@ -138,6 +138,7 @@ class VoipAnswerHoldLoop(
         ringAnswered -> SafeLine.of(VoipLines.HOLD_WHY_RING_ANSWERED)
         elapsed >= VoipAnswerHold.MAX_HOLD_MS -> SafeLine.of(VoipLines.HOLD_WHY_HELD_LONG, Arg.seconds(elapsed / 1000))
         answered == null -> SafeLine.of(VoipLines.HOLD_WHY_NO_ANSWER_GIVEN)
+        answered == RecorderServiceImpl.VOIP_UNKNOWN -> SafeLine.of(VoipLines.HOLD_WHY_HOST_UNKNOWN)
         answered == RecorderServiceImpl.VOIP_NO_TIMER -> SafeLine.of(VoipLines.HOLD_WHY_NO_TIMER)
         else -> SafeLine.of(VoipLines.HOLD_WHY_NO_NOTIFICATION, Arg.seconds(elapsed / 1000))
     }
@@ -147,6 +148,7 @@ class VoipAnswerHoldLoop(
         RecorderServiceImpl.VOIP_RINGING -> SafeLine.of(VoipLines.HOLD_HOST_RINGING)
         RecorderServiceImpl.VOIP_NO_TIMER -> SafeLine.of(VoipLines.HOLD_HOST_NO_TIMER)
         RecorderServiceImpl.VOIP_NO_NOTIFICATION -> SafeLine.of(VoipLines.HOLD_HOST_NO_NOTIFICATION)
+        RecorderServiceImpl.VOIP_UNKNOWN -> SafeLine.of(VoipLines.HOLD_HOST_UNKNOWN)
         null -> SafeLine.of(VoipLines.HOLD_HOST_NOTHING)
         else -> SafeLine.of(VoipLines.HOLD_HOST_CODE, Arg.status(answered))
     }

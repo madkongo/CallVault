@@ -143,6 +143,8 @@ object VoipAnswerHold {
         // The ring listener saw this app's ringing call picked up (VoipRingMemory ANSWERED_RING): an answer read
         // independently of the notification the host reads, which can be the wrong one of the app (review C49).
         ringAnswered -> Decision.RELEASE
+        // The host could not read the notice at all: unknown is never "still ringing", so a blind hold is released (nothing is lost by recording from now).
+        answered == RecorderServiceImpl.VOIP_UNKNOWN -> Decision.RELEASE
         seenRinging -> Decision.HOLD
         answered == RecorderServiceImpl.VOIP_RINGING -> Decision.HOLD
         answered == RecorderServiceImpl.VOIP_NO_NOTIFICATION && elapsedMs < NOTIFICATION_GRACE_MS -> Decision.HOLD
