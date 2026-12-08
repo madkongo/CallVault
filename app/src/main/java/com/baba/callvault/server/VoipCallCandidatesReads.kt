@@ -123,6 +123,18 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     fun callAppCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =
         (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
 
+    /**
+     * The audio session ids of every recording the audio service lists, for the release proof's "is it still listed" look between dump passes (BabApps #545
+     * S1-M6). Bounded, in-process; null = unread (the proof then takes its dumps at its normal pace). Used after a call, never beside a guard read.
+     */
+    fun recordingSessionIds(capMs: Long): Set<Int>? =
+        (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            val service = audioService() ?: return@run null
+            val list = service.javaClass.getMethod("getActiveRecordingConfigurations").invoke(service) as? List<*> ?: return@run null
+            val ids = list.filterNotNull().map { c -> c.javaClass.getMethod("getClientAudioSessionId").invoke(c) as? Int ?: return@run null }
+            ids.toSet()
+        } as? BoundedResult.Done)?.value
+
     /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
     fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? {
         val r = BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) }

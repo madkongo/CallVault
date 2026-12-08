@@ -11,7 +11,7 @@ package com.baba.callvault.server
 import com.baba.callvault.utils.AppLogger
 
 /**
- * Runs [ReleaseProof] with the real reads: `dumpsys media.audio_policy` and `dumpsys media.audio_flinger`, each bounded by
+ * Runs [ReleaseProof] with the real reads (one pair of dumps, then the recording monitor over the binder, BabApps #545 S1-M6): `dumpsys media.audio_policy` and `dumpsys media.audio_flinger`, each bounded by
  * [ReleaseProof.READ_MS] through [BoundedProcess] (a timed-out dump is killed and its text is not used). A read that cannot start
  * is a read that gave nothing, so UNPROVEN (READ_TIMEOUT), never "gone".
  */
@@ -30,6 +30,7 @@ internal object ReleaseProofRunner {
         shouldStop = shouldStop,
         readPolicy = { read("media.audio_policy") },
         readFlinger = { read("media.audio_flinger") },
+        readListed = { VoipCallCandidatesReads.recordingSessionIds(ReleaseProof.BINDER_READ_MS)?.let { listed -> sessions.any { it in listed } } },
         now = android.os.SystemClock::elapsedRealtime,
         sleep = { Thread.sleep(it) },
     )

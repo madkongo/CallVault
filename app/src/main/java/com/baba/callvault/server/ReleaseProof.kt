@@ -73,8 +73,13 @@ internal object ReleaseProof {
     }
 
     /**
-     * Runs the proof for [sessions], re-reading both dumps every [PASS_GAP_MS] until both are positive and clean or [TOTAL_MS] is spent.
-     * Stops at once when [shouldStop]. [now] and [sleep] are injected, so a test uses a fake clock.
+     * Runs the proof for [sessions] until both dumps are positive and clean or [TOTAL_MS] is spent. Stops at once when [shouldStop]. [now] and [sleep] are
+     * injected, so a test uses a fake clock.
+     *
+     * Without [readListed] both dumps are re-read every [PASS_GAP_MS] (the first form: about 20 dumps in 1.5 s). With it (BabApps #545 S1-M6) the first
+     * pass takes the dumps; later passes only ask the binder whether the audio service still lists one of [sessions] as a live recording
+     * (true = yes, null = could not say), and take the dumps again only when it does not, at most every [dumpGapMs], plus once on the last pass of the
+     * budget. A binder answer never proves anything: Proven still needs a clean pair of dumps.
      */
     fun prove(
         sessions: Set<Int>,
@@ -85,15 +90,23 @@ internal object ReleaseProof {
         sleep: (Long) -> Unit,
         totalMs: Long = TOTAL_MS,
         passGapMs: Long = PASS_GAP_MS,
+        readListed: (() -> Boolean?)? = null,
+        dumpGapMs: Long = DUMP_GAP_MS,
     ): ProofResult {
         // With no id to look for there is nothing a pass could prove: unknown, never "gone".
         if (sessions.isEmpty()) return ProofResult.Unproven(ProofCode.UNPARSEABLE)
         val deadline = now() + totalMs
         var last = ProofCode.READ_TIMEOUT
+        var lastDumpAt = Long.MIN_VALUE
         while (true) {
             if (shouldStop()) return ProofResult.Unproven(last)
-            last = onePass(sessions, readPolicy, readFlinger)
-                ?: return ProofResult.Proven
+            val t = now()
+            val finalPass = t + passGapMs >= deadline
+            val dumpNow = readListed == null || lastDumpAt == Long.MIN_VALUE || finalPass || (t - lastDumpAt >= dumpGapMs && readListed() != true)
+            if (dumpNow) {
+                lastDumpAt = t
+                last = onePass(sessions, readPolicy, readFlinger) ?: return ProofResult.Proven
+            }
             if (now() + passGapMs >= deadline) return ProofResult.Unproven(last)
             sleep(passGapMs)
         }
@@ -110,5 +123,11 @@ internal object ReleaseProof {
 
     const val TOTAL_MS = 1_500L
     const val PASS_GAP_MS = 100L
+
+    /** The fewest ms between two dump passes once the binder read is used (the sweep's 300-500 ms). */
+    const val DUMP_GAP_MS = 500L
     const val READ_MS = 600L
+
+    /** The bound of the binder read of the recording monitor between dump passes. */
+    const val BINDER_READ_MS = 200L
 }
