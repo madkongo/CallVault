@@ -61,4 +61,21 @@ class OtherRecordersReadTest {
         assertTrue(OtherRecorders.describe(OtherRecorders.Outcome.Busy).toString().contains("earlier read"))
         assertTrue(OtherRecorders.describe(OtherRecorders.Outcome.TimedOut).toString().contains("in time"))
     }
+
+    @Test
+    fun `an answer from the recorder's live list is marked live and the dump's is not`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        RecorderConnection.onBinderReceived(recorder)
+        every { recorder.diagnosticDump("audio_recording_clients", any()) } returns "# live recording list"
+        assertEquals(OtherRecorders.Outcome.Read(emptyList(), live = true), OtherRecorders.read(context, 1L, 2L))
+        every { recorder.diagnosticDump("audio_recording_clients", any()) } returns "11-24 13:00:02:100 rec start riid:1 uid:10188 session:1 src:VOICE_CALL not silenced pack:x.y"
+        val old = OtherRecorders.read(context, 1L, 2L) as OtherRecorders.Outcome.Read
+        assertEquals(false, old.live)
+        assertEquals(null, old.why)
+        every { recorder.diagnosticDump("audio_recording_clients", any()) } returns "# live list fallback: anonymised\nrec"
+        val fb = OtherRecorders.read(context, 1L, 2L) as OtherRecorders.Outcome.Read
+        assertEquals(false, fb.live)
+        assertEquals(com.baba.callvault.server.OtherRecordersWhy.ANONYMISED, fb.why)
+    }
 }

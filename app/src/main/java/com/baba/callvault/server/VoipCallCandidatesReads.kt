@@ -113,6 +113,19 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
         if (uid < 0) null
         else (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let { captures(it, uid) } } as? BoundedResult.Done)?.value
 
+    /**
+     * The live recording configurations for the carrier call's "who else is recording" read (BabApps #545 S2-H6), 6 s in, with the packages of each
+     * other app's uid looked up INSIDE the same bound. Its OWN bounded name, so a slow read can never make the re-take gate's [liveCaptures] read Busy.
+     * The result says why it gave nothing (Busy, TimedOut, Threw, NoValue), so the always-on log can.
+     */
+    fun otherAppCaptures(capMs: Long, packagesForUid: (Int) -> Array<String>?): BoundedResult<List<OtherRecordersLive.Seen>?> =
+        BoundedCall.run(BoundedName.OTHER_RECORDERS_LIVE, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            audioService()?.let(::captures)?.map { c ->
+                val needsName = c.uid >= 10_000 && c.source != VoipCallCandidates.SOURCE_HOTWORD
+                OtherRecordersLive.Seen(c, if (needsName) runCatching { packagesForUid(c.uid) }.getOrNull() else null)
+            }
+        }
+
     /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
     fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? {
         val r = BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) }

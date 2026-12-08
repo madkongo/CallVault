@@ -16,6 +16,8 @@ import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.server.OtherRecordersLive
+import com.baba.callvault.server.OtherRecordersWhy
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
 import java.time.ZoneId
@@ -29,7 +31,7 @@ import com.baba.callvault.integrations.adb.BoundedName
 object OtherRecorders {
 
     private const val TAG = "CV:OtherRecorders"
-    private const val DUMP_KEY = "audio_recording_clients"
+    private val DUMP_KEY = OtherRecordersLive.DUMP_KEY
     private const val READ_CAP_MS = 6_000L
     private const val READ_QUEUE_MS = 2_000L
 
@@ -38,7 +40,8 @@ object OtherRecorders {
 
     /** What the read came to, told apart so the always-on log can say which kind of "no answer" it was. */
     sealed interface Outcome {
-        data class Read(val packages: List<String>) : Outcome
+        /** [live]: answered from the recorder's live recording list, no `dumpsys audio` (BabApps #545 S2-H6). Else the dump answered: [why] says why (null = an older recorder with no live path). */
+        data class Read(val packages: List<String>, val live: Boolean = false, val why: OtherRecordersWhy? = null) : Outcome
         data object NoRecorder : Outcome
         data object Busy : Outcome
         data object TimedOut : Outcome
@@ -67,11 +70,29 @@ object OtherRecorders {
         }) {
             is BoundedResult.Done -> Outcome.Read(
                 RecordingClients.concurrentPackages(outcome.value, context.packageName, callStartMs - WINDOW_SLACK_MS, nowMs + WINDOW_SLACK_MS, zone),
+                live = outcome.value?.startsWith(OtherRecordersLive.LIVE_MARKER) == true,
+                why = fallbackWhy(outcome.value),
             )
             BoundedResult.NoValue -> Outcome.Empty
             BoundedResult.Busy -> Outcome.Busy
             BoundedResult.TimedOut -> Outcome.TimedOut
             is BoundedResult.Threw -> Outcome.Failed(outcome.error.let { it::class })
         }
+    }
+
+    /** The reason the recorder gave for a fallback answer; null when there is none (a live answer, or an older recorder). */
+    internal fun fallbackWhy(text: String?): OtherRecordersWhy? {
+        if (text == null || !text.startsWith(OtherRecordersLive.FALLBACK_PREFIX)) return null
+        return OtherRecordersWhy.fromCode(text.removePrefix(OtherRecordersLive.FALLBACK_PREFIX).substringBefore('\n').trim())
+    }
+
+    /** The always-on line for one read: why it gave no packages, or which way (live list or dump) it was read (BabApps #545 S2-H6). */
+    fun record(context: Context, outcome: Outcome) {
+        val line = when {
+            outcome !is Outcome.Read -> SafeLine.of(CallLines.FGS_OTHER_RECORDERS, Arg.line(describe(outcome)))
+            outcome.live -> SafeLine.of(CallLines.OTHER_REC_MODE_LIVE)
+            else -> SafeLine.of(outcome.why?.line ?: CallLines.OTHER_REC_MODE_DUMP_OLD)
+        }
+        com.baba.callvault.system.diagnostics.CallEndLog.record(context, line)
     }
 }
