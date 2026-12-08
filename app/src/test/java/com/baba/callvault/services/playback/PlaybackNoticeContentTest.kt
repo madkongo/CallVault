@@ -43,10 +43,14 @@ class PlaybackNoticeContentTest {
     }
 
     @Test
-    fun lock_off_phone_locked_hides_the_name_but_keeps_play() {
+    fun lock_off_phone_locked_hides_the_name_and_offers_no_play() {
+        // Security review 2.5.2, N1: the lock-screen media controls draw Play from the session, so a locked phone must not
+        // offer it, or anyone holding the phone can play a paused call aloud. Pause and Stop stay (they are not in offersPlay).
         val c = content(keyguard = true, phase = Phase.PLAYING)
         assertEquals(PlaybackNoticeContent.Title.PRIVATE, c.title)
-        assertTrue(content(keyguard = true).offersPlay)
+        assertFalse(content(keyguard = true).offersPlay)
+        assertFalse(content(keyguard = true, usable = true).offersPlay)
+        assertTrue("unlocked again: Play comes back", content(keyguard = false).offersPlay)
     }
 
     @Test

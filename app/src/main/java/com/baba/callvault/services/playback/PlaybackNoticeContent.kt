@@ -50,10 +50,12 @@ object PlaybackNoticeContent {
         }
         val callBlocksPlay = blockedByCall && modeListenerAvailable
         val lockAllows = !appLockOn || appUsable
+        // Security review 2.5.2, N1: the lock-screen media controls draw Play from the session, so a locked phone offers none
+        // (app lock on or off). Pause and Stop are not part of this and stay.
         return Content(
             title = if (showsName) Title.LABEL else Title.PRIVATE,
             stateLine = line,
-            offersPlay = phase == Phase.PAUSED && !callBlocksPlay && lockAllows,
+            offersPlay = phase == Phase.PAUSED && !callBlocksPlay && lockAllows && !keyguardLocked,
         )
     }
 }

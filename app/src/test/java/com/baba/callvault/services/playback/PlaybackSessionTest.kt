@@ -202,6 +202,47 @@ class PlaybackSessionTest {
         assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
     }
 
+    private fun setKeyguardLocked(locked: Boolean) {
+        shadowOf(context.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(locked)
+    }
+
+    @Test
+    fun with_the_app_lock_off_a_locked_phone_cannot_resume_from_the_media_controls_the_notice_or_a_headset() {
+        // Security review 2.5.2, N1: the lock-screen carousel and a headset reach onPlay without unlocking.
+        lockOn = false
+        val host = pausedWithHost()
+        setKeyguardLocked(true)
+        try {
+            PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.MEDIA_SESSION)
+            PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.NOTIFICATION)
+            assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+            assertTrue("no promote", host.events.isEmpty())
+            assertEquals(2, lines.count { it.contains("refused from outside the app, the phone is locked") })
+        } finally {
+            setKeyguardLocked(false)
+        }
+        PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.MEDIA_SESSION)
+        assertEquals("unlocked: Play works again", Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun pause_and_stop_still_work_while_the_phone_is_locked() {
+        lockOn = false
+        playing()
+        val host = FakeHost()
+        PlaybackSession.attachHost(host)
+        setKeyguardLocked(true)
+        try {
+            PlaybackSession.command(PlaybackSession.Command.PAUSE, PlaybackSession.Source.MEDIA_SESSION)
+            settle()
+            assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+            PlaybackSession.command(PlaybackSession.Command.STOP, PlaybackSession.Source.MEDIA_SESSION)
+            assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
+        } finally {
+            setKeyguardLocked(false)
+        }
+    }
+
     @Test
     fun stop_is_idempotent_and_ends_the_service_once() {
         val host = pausedWithHost()
