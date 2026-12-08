@@ -34,36 +34,22 @@ class VoipTelecomReadingTest {
         assertEquals(TelecomReading.Unread, reading("v1;cap=empty;play=empty;mode=not-read;tel=not-read;filtered=0;ms=3"))
     }
 
-    /** #325: the detector's key and rule, run over a pair whose player KINDS flip with every media sound beside it. */
-    @Test fun `a live pair costs no descriptive lookup however its player kinds change, and a call in progress costs one per count change`() {
-        var lastKey: String? = null
-        var lookups = 0
-        fun see(players: Int, recorders: Int, callActive: Boolean) {
-            val key = VoipNormalModePolicy.voiceKey(players, recorders)
-            if (key != lastKey) {
-                lastKey = key
-                if (VoipNormalModePolicy.lookUpOnKeyChange(callActive, bothLive = players > 0 && recorders > 0)) lookups++
-            }
-        }
-        see(0, 1, callActive = false)            // a recording alone: one lookup (the pair is not live)
-        repeat(6) { see(1, 1, callActive = false) } // the pair is live; the kinds flipping are not part of the key
-        assertEquals(1, lookups)
-        repeat(6) { see(1, 1, callActive = true) }  // same counts, a call now in progress: still no new lookup
-        assertEquals(1, lookups)
-        see(2, 1, callActive = true)             // a count changed during the call: one lookup, logged to the debug log only
-        assertEquals(2, lookups)
-    }
-
     private fun source(name: String): String {
         val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
         return File(root, "com/baba/callvault/services/recording/$name").readText()
     }
 
-    @Test fun `the detector keys the lookup on the counts and logs a change during a call to the debug log only`() {
+    /** BabApps #325: the only caller of the owners lookup is the judge's confirm; a sample that must trip the scan is checked too. */
+    private fun lookupCallers(src: String): List<String> = src.lines().map { it.trim() }
+        .filter { it.contains("lookUpOwners(") && !it.startsWith("private fun") && !it.startsWith("*") && !it.startsWith("//") }
+
+    @Test fun `the owners lookup has exactly one caller, the confirm runnable, and no descriptive lookup on a key change`() {
+        assertEquals(1, lookupCallers("if (x) lookUpOwners(snap, judge = false)").size)   // the scan trips on a second caller
         val detector = source("VoipCallDetector.kt")
-        assertTrue(detector.contains("VoipNormalModePolicy.voiceKey(snap.voiceCallPlayers, snap.voiceCommRecorders)"))
-        assertFalse("the player kinds are not in the key", detector.contains("snap.voiceCommRecorders}/\${snap.playerKinds}"))
-        assertTrue(detector.contains("duringCall = callActive"))
+        assertEquals(detector, listOf("lookUpOwners(snap)"), lookupCallers(detector))
+        val confirm = detector.substringAfter("private val normalConfirmRunnable").substringBefore("private fun lookUpOwners")
+        assertTrue(confirm.contains("lookUpOwners(snap)"))
+        assertFalse(detector.contains("lastNormalVoiceKey"))
         assertTrue(detector.contains("VoipNormalModeEvidence.read("))
     }
 }

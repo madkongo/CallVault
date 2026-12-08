@@ -165,14 +165,6 @@ class VoipNormalModePolicyTest {
     }
 
     @Test
-    fun `the voice key holds the counts only and a descriptive lookup runs only off a live pair`() {
-        assertEquals(VoipNormalModePolicy.voiceKey(1, 1), VoipNormalModePolicy.voiceKey(1, 1))
-        assertTrue(VoipNormalModePolicy.lookUpOnKeyChange(callActive = true, bothLive = true))
-        assertTrue(VoipNormalModePolicy.lookUpOnKeyChange(callActive = false, bothLive = false))
-        assertFalse(VoipNormalModePolicy.lookUpOnKeyChange(callActive = false, bothLive = true))
-    }
-
-    @Test
     fun `the call ends only when both are gone and the mode is normal`() {
         assertTrue(VoipNormalModePolicy.shouldEnd(normal, vcPlayers = 0, vcRecorders = 0))
         assertFalse(VoipNormalModePolicy.shouldEnd(normal, vcPlayers = 1, vcRecorders = 0))
