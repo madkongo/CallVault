@@ -43,6 +43,7 @@ object SystemLogCollector {
 
     /** Filtered at the source (BabApps #543): never the full `dumpsys appops`, which freezes some phones for seconds. */
     private const val MIC_OPS_COMMAND = "dumpsys appops --op RECORD_AUDIO"
+    private const val CALL_MIC_OPS_COMMAND = "dumpsys appops --op PHONE_CALL_MICROPHONE"
 
     private const val TAG = "CV:SystemLog"
 
@@ -164,7 +165,10 @@ object SystemLogCollector {
         // so it is never asked for, not even as a fallback. An answer that is not an appops dump counts as nothing read.
         val opsDump = dump(context, "appops_mic", MIC_OPS_COMMAND)?.takeIf { MicOpReport.looksLikeAppOpsDump(it) }
         if (opsDump == null) gaps += "microphone app-op (the filtered appops read gave nothing)"
-        val micOps = MicOpReport.render(opsDump, recorderUid)
+        // A separate, equally filtered read of the op Telecom holds during a carrier call; the heal itself reads RECORD_AUDIO only.
+        val callMicDump = dump(context, "appops_call_mic", CALL_MIC_OPS_COMMAND)?.takeIf { MicOpReport.looksLikeAppOpsDump(it) }
+        if (callMicDump == null) gaps += "call microphone app-op (the filtered appops read gave nothing)"
+        val micOps = MicOpReport.render(listOfNotNull(opsDump, callMicDump).joinToString("\n").ifEmpty { null }, recorderUid, readsCallMic = callMicDump != null)
 
         // How many privileged recorders are alive. Paired with the section above on purpose: an open
         // capture plus more than one recorder process names an orphan that outlived its replacement,

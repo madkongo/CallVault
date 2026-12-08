@@ -99,4 +99,11 @@ class MicOpAutoHealOpsReadTest {
         MicOpAutoHeal.checkIdle(context)
         assertTrue(log(), log().contains("idle check: 1 recorder microphone op(s) running"))
     }
+
+    @Test
+    fun a_valid_real_dump_with_no_uid_block_is_nothing_held_and_logs_no_failure() {
+        opsAnswer = checkNotNull(javaClass.classLoader?.getResourceAsStream("dumpsys_appops_op_no_entries_op9_real.txt")).bufferedReader().readText()
+        MicOpAutoHeal.checkIdle(context)
+        assertEquals(log(), 0, readFailedLines().size)
+    }
 }

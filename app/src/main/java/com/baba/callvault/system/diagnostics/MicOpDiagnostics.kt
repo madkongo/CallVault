@@ -58,8 +58,8 @@ object MicOpDiagnostics {
 
     /** The shell user's mic ops, from `dumpsys appops`: each op (a closed name) with how long it has been running. */
     fun shellOpsLine(appopsDump: String?): SafeLine {
-        if (!MicOpReport.looksLikeAppOpsDump(appopsDump)) return SafeLine.of(MicHealLines.MICDIAG_OPS_UNREADABLE)
-        val shell = MicOpReport.heldMicOps(appopsDump!!).filter { it.isShell }
+        val held = MicOpReport.heldMicOpsOrNull(appopsDump) ?: return SafeLine.of(MicHealLines.MICDIAG_OPS_UNREADABLE)
+        val shell = held.filter { it.isShell }
         if (shell.isEmpty()) return SafeLine.of(MicHealLines.MICDIAG_OPS_NONE)
         return SafeLine.of(MicHealLines.MICDIAG_LIST, Arg.list(shell.map { Arg.line(opLine(it)) }, ListSep.COMMA))
     }

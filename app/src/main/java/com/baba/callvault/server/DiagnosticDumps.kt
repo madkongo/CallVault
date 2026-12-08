@@ -98,6 +98,8 @@ object DiagnosticDumps {
         // 3.6-4.2 s on a phone with a large dump (76k lines, Samsung S10+) and freezes touch and TalkBack. `--op RECORD_AUDIO`
         // is ~330 lines on an OP9. No shell is needed. There is deliberately NO unfiltered key.
         "appops_mic" -> arrayOf(DUMPSYS, "appops", "--op", "RECORD_AUDIO")
+        // The debug report's second read (a separate call: a second --op in one call replaces the first). Telecom holds this op.
+        "appops_call_mic" -> arrayOf(DUMPSYS, "appops", "--op", "PHONE_CALL_MICROPHONE")
         "processes" -> arrayOf(PS, "-A", "-o", "USER,PID,ARGS")
         // The same list with the parent and the start time, for BabApps #95: who launched a process, and when, next to
         // the microphone app-op's own "running since". A separate key so the three-column parser of "processes" stays as is.

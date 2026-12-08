@@ -122,6 +122,9 @@ class VoipCallDetector(private val context: Context) {
     /** The candidate's check already logged a failed audio read (merge gate: logged once, re-armed every time). */
     private var confirmReadFailureLogged = false
 
+    /** The last "voice audio in normal mode" counts that were written to the DEBUG log, so a line is written once per change (BabApps #325). */
+    private var lastNormalVoiceKey: String? = null
+
     /** "Recorder host not connected" was said for this candidate already (BabApps #325: once per episode, not once per judge try). */
     private var hostNotConnectedLogged = false
 
@@ -777,6 +780,7 @@ class VoipCallDetector(private val context: Context) {
         }
         val voiceAudio = snap.voiceCallPlayers > 0 || snap.voiceCommRecorders > 0
         if (snap.mode != AudioManager.MODE_NORMAL || !voiceAudio) {
+            lastNormalVoiceKey = null
             clearNormalCandidate(
                 dropWhy = when (snap.mode) {
                     AudioManager.MODE_NORMAL -> TapDrop.CALL_ENDED
@@ -792,7 +796,13 @@ class VoipCallDetector(private val context: Context) {
         // No owners lookup here (BabApps #325, C178): `dumpsys audio` in the recorder host runs only when a judge is due, that is
         // a candidate with BOTH a call-voice player and a call-voice recording that reached its confirm ([normalConfirmRunnable]).
         // One side live, a change of the player kinds or counts, or a change during a recorded call cost nothing; the judge writes
-        // the owners line itself, with the verdict.
+        // the owners line itself, with the verdict. What the app sees (the counts) goes to the DEBUG log once per change, with no
+        // host call, so a one-sided or media-flipping stretch still leaves a trace.
+        val key = "${snap.voiceCallPlayers}/${snap.voiceCommRecorders}"
+        if (key != lastNormalVoiceKey) {
+            lastNormalVoiceKey = key
+            AppLogger.d(TAG, "normal-mode voice audio: ${VoipEndProbe.line(snap).render()} callActive=$callActive (no owners lookup; a judge looks when both sides reach the confirm)")
+        }
         if (callActive || !both) {
             clearNormalCandidate()
             return

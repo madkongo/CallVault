@@ -54,4 +54,51 @@ class MicOpReportOpFilterTest {
             "Can't find service: appops", "usage: dumpsys [-t TIMEOUT] [--help | -l | --skip SERVICES | SERVICE [ARGS]]",
         ).forEach { assertNull("$it", MicOpReport.heldMicOpsOrNull(it)) }
     }
+
+    // ---- round 2 (M2, L1): real OP9 captures, redacted package names ----
+
+    @Test
+    fun a_real_op9_record_audio_dump_is_valid_and_holds_nothing_when_idle() {
+        val dump = fixture("dumpsys_appops_op_record_audio_op9_real.txt")
+        assertTrue(MicOpReport.looksLikeAppOpsDump(dump))
+        assertEquals(emptyList<MicOpReport.HeldOp>(), MicOpReport.heldMicOpsOrNull(dump))
+        assertTrue(dump.contains("Uid 2000:"))
+    }
+
+    @Test
+    fun a_real_op9_dump_with_no_uid_block_is_nothing_held_not_unknown() {
+        val dump = fixture("dumpsys_appops_op_no_entries_op9_real.txt")
+        assertTrue(dump.lines().none { it.trimStart().startsWith("Uid ") })
+        assertEquals(emptyList<MicOpReport.HeldOp>(), MicOpReport.heldMicOpsOrNull(dump))
+    }
+
+    @Test
+    fun a_real_op9_phone_call_microphone_dump_is_read_and_a_running_one_is_found_when_added() {
+        val dump = fixture("dumpsys_appops_op_phone_call_mic_op9_real.txt")
+        assertEquals(emptyList<MicOpReport.HeldOp>(), MicOpReport.heldMicOpsOrNull(dump))
+        val running = dump.replace(Regex("(?m)^(\\s*)(PHONE_CALL_MICROPHONE \\(.*)$"), "$1$2\n$1  Running start at: +5s")
+        assertTrue(MicOpReport.heldMicOpsOrNull(running).orEmpty().any { it.op == "PHONE_CALL_MICROPHONE" && it.uid == "1000" })
+    }
+
+    @Test
+    fun isolated_and_sandbox_uids_do_not_leak_into_the_uid_above() {
+        val dump = "Current AppOps Service state:\n  Uid 2000:\n    Package com.android.shell:\n      RECORD_AUDIO (allow): \n" +
+            "  Uid u0i12:\n    Package com.example.iso:\n      RECORD_AUDIO (allow): \n        null=[\n          Running start at: +1s\n        ]\n" +
+            "  Uid u0ai3:\n    Package com.example.sdk:\n      RECORD_AUDIO (allow): \n        null=[\n          Running start at: +2s\n        ]\n"
+        assertEquals(listOf("u0i12", "u0ai3"), MicOpReport.heldMicOpsOrNull(dump)!!.map { it.uid })
+    }
+
+    @Test
+    fun a_header_only_valid_dump_is_valid_and_an_error_line_is_not() {
+        assertEquals(emptyList<MicOpReport.HeldOp>(), MicOpReport.heldMicOpsOrNull("Current AppOps Service state:\n  Settings:\n"))
+        assertNull(MicOpReport.heldMicOpsOrNull("Error: Unknown operation string: BOGUS_OP"))
+    }
+
+    @Test
+    fun the_report_names_both_ops_it_reads_and_says_when_one_could_not_be_read() {
+        val idle = fixture("dumpsys_appops_op_no_entries_op9_real.txt")
+        assertTrue(MicOpReport.render(idle).contains("RECORD_AUDIO and PHONE_CALL_MICROPHONE"))
+        val partial = MicOpReport.render(idle, readsCallMic = false)
+        assertTrue(partial, partial.contains("RECORD_AUDIO only; PHONE_CALL_MICROPHONE could not be read"))
+    }
 }

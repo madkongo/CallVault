@@ -49,7 +49,7 @@ class VoipTelecomReadingTest {
         assertEquals(detector, listOf("lookUpOwners(snap)"), lookupCallers(detector))
         val confirm = detector.substringAfter("private val normalConfirmRunnable").substringBefore("private fun lookUpOwners")
         assertTrue(confirm.contains("lookUpOwners(snap)"))
-        assertFalse(detector.contains("lastNormalVoiceKey"))
+        assertTrue("one debug line per change of the counts, no host call", detector.contains("AppLogger.d(TAG, \"normal-mode voice audio: "))
         assertTrue(detector.contains("VoipNormalModeEvidence.read("))
     }
 }
