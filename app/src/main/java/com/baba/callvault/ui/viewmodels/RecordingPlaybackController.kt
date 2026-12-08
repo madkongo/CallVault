@@ -447,8 +447,9 @@ class RecordingPlaybackController(
     private fun gateOpen(gate: CallAudioGate, mode: Int): Boolean = CallAudioGate.allows(mode) && !gate.otherCallLive()
 
     private fun onModeChanged(ctx: Context, mode: Int) {
-        val gate = callGate
-        if (gate != null && gateOpen(gate, mode)) {
+        // The one NORMAL event arrives while the recorder or telephony may still report the call, so the mode alone clears
+        // the wait and Play is offered again; the Play tap re-runs the full gate (mode, carrier, tracked VoIP call).
+        if (CallAudioGate.allows(mode)) {
             if (_state.value.blockedByCall) _state.update { it.copy(blockedByCall = false) }
             return
         }

@@ -213,14 +213,18 @@ class RecordingPlaybackControllerCallGateTest {
     }
 
     @Test
-    fun a_mode_back_to_normal_does_not_clear_the_wait_while_a_call_is_still_tracked() {
+    fun a_mode_back_to_normal_offers_play_again_and_the_tap_still_re_runs_the_full_gate() {
         gate.otherCall = true
         val c = played()
+        assertTrue(c.state.value.blockedByCall)
         gate.listener!!(AudioManager.MODE_NORMAL)
+        assertFalse("the one NORMAL event clears the wait even while the call is still tracked", c.state.value.blockedByCall)
+        c.resume()
+        assertEquals("a tap while still tracked is refused", Phase.PAUSED, c.state.value.phase)
         assertTrue(c.state.value.blockedByCall)
         gate.otherCall = false
-        c.recheckCallGate()
-        assertFalse(c.state.value.blockedByCall)
+        c.resume()
+        assertEquals(Phase.PLAYING, c.state.value.phase)
     }
 
     @Test
