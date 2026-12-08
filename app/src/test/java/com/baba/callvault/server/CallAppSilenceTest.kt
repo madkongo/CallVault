@@ -60,22 +60,21 @@ class CallAppSilenceTest {
         for (caps in listOf(listOf(RawCap(uid, 7, false, true)), emptyList(), listOf(RawCap(10999, 7, true, true)))) {
             val c = Counter()
             val look = CallAppSilence.look(uid, 3, { c.binders++; caps }, { c.dumps++; dumpOf(false) })
-            assertTrue("$look", look is CallAppSilence.Look.Settled); assertEquals(0, c.dumps)
+            assertTrue("$look", look.settledBy != null); assertEquals(0, c.dumps)
         }
     }
 
     @Test fun `a silenced call app takes the dump, whose state carries the order the evidence needs`() {
         val c = Counter()
         val look = CallAppSilence.look(uid, 3, { c.binders++; listOf(RawCap(uid, 7, true, true)) }, { c.dumps++; dumpOf(true) })
-        look as CallAppSilence.Look.FromDump
         assertEquals(1, c.dumps); assertEquals(true, look.state?.silenced); assertEquals("org.example.app", look.state?.pack)
     }
 
     @Test fun `no uid or no binder behaves as before, the dump decides`() {
         val c = Counter()
         val noUid = CallAppSilence.look(VoipAppIdentity.UID_UNKNOWN, 3, { c.binders++; null }, { c.dumps++; dumpOf(true) })
-        assertEquals(0, c.dumps); assertEquals(0, c.binders); assertNull((noUid as CallAppSilence.Look.FromDump).state); assertEquals(false, noUid.dumpRead)
-        val unread = CallAppSilence.look(uid, 3, { null }, { c.dumps++; dumpOf(true) }) as CallAppSilence.Look.FromDump
+        assertEquals(0, c.dumps); assertEquals(0, c.binders); assertNull(noUid.state); assertEquals(false, noUid.dumpRead)
+        val unread = CallAppSilence.look(uid, 3, { null }, { c.dumps++; dumpOf(true) })
         assertEquals(1, c.dumps); assertEquals(true, unread.dumpRead); assertEquals(true, unread.state?.silenced)
     }
 }

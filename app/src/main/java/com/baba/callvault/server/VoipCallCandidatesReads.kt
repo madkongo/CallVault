@@ -29,6 +29,9 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     private const val SHELL = "/system/bin/sh"
     private const val USAGE_VOICE_COMMUNICATION = 2
 
+    /** The bound of [callAppCaptures]; a timeout is unread, and the caller's dump answers as before. */
+    private const val CALLAPP_CAPS_CAP_MS = 300L
+
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
             VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)
@@ -120,7 +123,7 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
      * The recording configurations for the call app's silenced flag after a re-take and for the stale-mute probe (BabApps #545 S1-M4): bounded, in-process,
      * under its own name so a slow read can never make the guard's read busy. Null = unread: the caller then takes the dump, as before.
      */
-    fun callAppCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =
+    fun callAppCaptures(capMs: Long = CALLAPP_CAPS_CAP_MS): List<VoipCallCandidates.RawCap>? =
         (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
 
     /**

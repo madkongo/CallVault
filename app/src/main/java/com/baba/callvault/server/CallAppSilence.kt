@@ -46,20 +46,18 @@ internal object CallAppSilence {
         return dump()?.let { d -> MicYield.callAppState(d, uid)?.let { !it.silenced } ?: false }
     }
 
-    /** What the contention check after a re-take learned. */
-    sealed class Look {
-        /** The binder settled it with no dump: [verdict] is NO_CAPTURE or NOT_SILENCED, so there is no evidence to write. */
-        data class Settled(val verdict: Verdict) : Look()
-
-        /** The dump was the source (the binder could not say, or the call app is silenced and the evidence needs the dump's order and package). */
-        data class FromDump(val dumpRead: Boolean, val state: MicYield.ClientState?) : Look()
-    }
+    /**
+     * What the contention check after a re-take learned. [settledBy] is NO_CAPTURE or NOT_SILENCED when the binder settled it with no dump (so there is no
+     * evidence to write); otherwise the dump was the source ([dumpRead] says whether it was read, [state] what it showed): the binder could not say, or the
+     * call app IS silenced and the evidence needs the dump's event order and package.
+     */
+    data class Look(val settledBy: Verdict?, val dumpRead: Boolean, val state: MicYield.ClientState?)
 
     fun look(uid: Int, ourSession: Int, liveCaps: () -> List<RawCap>?, dump: () -> String?): Look {
-        if (uid == VoipAppIdentity.UID_UNKNOWN) return Look.FromDump(false, null)
+        if (uid == VoipAppIdentity.UID_UNKNOWN) return Look(null, false, null)
         val verdict = verdictOf(runCatching(liveCaps).getOrNull(), uid)
-        if (verdict == Verdict.NOT_SILENCED || verdict == Verdict.NO_CAPTURE) return Look.Settled(verdict)
+        if (verdict == Verdict.NOT_SILENCED || verdict == Verdict.NO_CAPTURE) return Look(verdict, false, null)
         val text = dump()
-        return Look.FromDump(text != null, text?.let { MicYield.callAppState(it, uid, ourSession) })
+        return Look(null, text != null, text?.let { MicYield.callAppState(it, uid, ourSession) })
     }
 }
