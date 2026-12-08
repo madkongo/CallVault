@@ -273,10 +273,10 @@ object PlaybackSession {
      * Ends the service and the notice and leaves the controller as it is. An open failure ends here: the controller stays in
      * ERROR, so the Repair card, the row's error line, the missing-file prune and a retry from ERROR still work (review R2-H1).
      */
-    fun endNotice(reason: StopReason) {
+    fun endNotice(reason: StopReason, keepName: Boolean = false) {
         val ctx = appContext
         val h = host
-        playingName = null
+        if (!keepName) playingName = null
         if (h != null) h.end(reason) else if (ctx != null) cancelNotice(ctx)
         if (ctx != null) PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_NOTICE_ENDED, Arg.code(reason)))
     }
@@ -305,7 +305,9 @@ object PlaybackSession {
         val s = controllerField?.state?.value ?: return
         if (s.phase != Phase.PAUSED || s.blockedByCall || _ui.value.visible) return
         PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_STOPPED_PAUSED_UNSEEN, Arg.count((PlaybackNoticeService.PAUSED_UNSEEN_END_MS / 60_000L).toInt())))
-        stop(StopReason.PAUSED_UNSEEN)
+        // Only the notice and the media session end: the player stays paused at its place, so the app's own player still
+        // resumes from there, and Play in the app brings the notice back (review rv-fix-96-device M1).
+        endNotice(StopReason.PAUSED_UNSEEN, keepName = true)
     }
 
     /** Removes a notice a dead process left (design F8). Logged only when one was really there. */

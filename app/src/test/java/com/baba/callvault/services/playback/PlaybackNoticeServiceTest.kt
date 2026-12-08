@@ -428,11 +428,14 @@ class PlaybackNoticeServiceTest {
         ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS - 1_000, TimeUnit.MILLISECONDS)
         assertNotNull("still there just before the limit", notice())
         assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        val positionBefore = PlaybackSession.controller.state.value.positionMs
         ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
-        assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
+        // Review rv-fix-96-device M1: only the notice and media session end; the player keeps its place for the app.
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertEquals(positionBefore, PlaybackSession.controller.state.value.positionMs)
         assertNull(notice())
         assertTrue(shadowOf(service).isStoppedBySelf)
-        assertTrue(lines.toString(), lines.contains("playback: stopped, paused with CallVault off screen for 10 minutes"))
+        assertTrue(lines.toString(), lines.contains("playback: notice ended, paused with CallVault off screen for 10 minutes"))
         assertTrue(lines.toString(), lines.contains("playback notice: ended (PAUSED_UNSEEN)"))
     }
 
@@ -448,7 +451,8 @@ class PlaybackNoticeServiceTest {
         ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS - 1_000, TimeUnit.MILLISECONDS)
         assertEquals("counted from leaving the screen", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
         ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
-        assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
+        assertNull("ended once off screen for the full time", notice())
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
     }
 
     @Test
@@ -476,7 +480,31 @@ class PlaybackNoticeServiceTest {
         assertEquals("a long call does not take Play away", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
         gate.change(android.media.AudioManager.MODE_NORMAL)
         ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS + 1_000, TimeUnit.MILLISECONDS)
-        assertEquals("counted from the end of the call", Phase.IDLE, PlaybackSession.controller.state.value.phase)
+        assertNull("counted from the end of the call", notice())
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun f1_after_the_paused_timeout_play_in_the_app_resumes_from_the_same_place_and_brings_the_notice_back() {
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(context, uri), ShadowMediaPlayer.MediaInfo(3_600_000, 0))
+        play()
+        started()
+        ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS)
+        PlaybackSession.setAppState(visible = false, unlocked = false)
+        PlaybackSession.pause()
+        val at = PlaybackSession.controller.state.value.positionMs
+        ShadowLooper.idleMainLooper(PlaybackNoticeService.PAUSED_UNSEEN_END_MS + 1_000, TimeUnit.MILLISECONDS)
+        assertNull(notice())
+        assertNotNull("the name is kept for the list and the notice", PlaybackSession.playingRecordingName())
+        var asked = 0
+        PlaybackSession.startService = { asked++ }
+        PlaybackSession.setAppState(visible = true, unlocked = true)
+        PlaybackSession.resume(context)
+        assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+        assertTrue("resumed from where it paused", PlaybackSession.controller.state.value.positionMs >= at)
+        assertEquals("the notice service is asked for again", 1, asked)
+        started()
+        assertNotNull("the notice is back", notice())
     }
 
     @Test
