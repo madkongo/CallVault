@@ -1022,7 +1022,6 @@ fun HomeScreen(
     // closed — except when the list was left for the playing recording's own page, which takes it on.
     val recordingsListShowing = section == HomeSection.Recordings && playbackFor == null && readingFor == null && clipFor == null
     LaunchedEffect(recordingsListShowing) {
-        // A pending open of the PLAYING recording (the notice's tap) is going to its page; one of another recording is not (BabApps #536).
         if (ListPlayback.stopsOnLeavingList(recordingsListShowing, ListPlayback.openTarget(playbackFor, openWhenListed, com.baba.callvault.services.playback.PlaybackSession.playingRecordingName())) &&
             playback.phase != RecordingPlaybackController.Phase.IDLE
         ) viewModel.stopPlayback()
