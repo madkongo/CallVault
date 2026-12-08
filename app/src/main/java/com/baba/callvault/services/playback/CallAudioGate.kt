@@ -11,6 +11,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.baba.callvault.services.recording.ModeChangeSubscription
 
 /**
  * Design §6 layer 2: a recording never plays while the phone's audio mode says a call is on. It reads
@@ -50,10 +51,9 @@ class AndroidCallAudioGate(context: Context) : CallAudioGate {
     override val canListen: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     override fun listen(onChange: (Int) -> Unit): AutoCloseable {
-        if (!canListen) return AutoCloseable { }
-        val manager = audio
-        val listener = AudioManager.OnModeChangedListener { mode -> onChange(mode) }
-        manager.addOnModeChangedListener(ContextCompat.getMainExecutor(appContext), listener)
-        return AutoCloseable { runCatching { manager.removeOnModeChangedListener(listener) } }
+        // The listener type exists from Android 12; it is only ever built inside ModeChangeSubscription (NewerApiListenersStayInGatedClassesTest).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return AutoCloseable { }
+        val subscription = ModeChangeSubscription(audio, ContextCompat.getMainExecutor(appContext), onChange)
+        return AutoCloseable { runCatching { subscription.cancel() } }
     }
 }

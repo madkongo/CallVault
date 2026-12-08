@@ -14,3 +14,5 @@ ui/common/SetupReportLink.kt 1 # 1 CoroutineScope(...) not tied to a named owner
 ui/screens/AfterCallOverlay.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 ui/viewmodels/SettingsReconcile.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 utils/AppLogger.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/playback/PlaybackSession.kt 1 # the one player of the process (process scope on Main immediate), named in threading-policy.md; BabApps #536
+services/playback/PlaybackNoticeService.kt 1 # service scope on Main immediate, cancelled in onDestroy, named in threading-policy.md; BabApps #536

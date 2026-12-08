@@ -22,6 +22,9 @@ import com.baba.callvault.ui.navigation.OpenRecordingRequest
 /**
  * The playback notice of GitHub #96 (BabApps #536): ids, the channel, the intents and the builder. It uses the platform
  * [Notification.MediaStyle] with a [MediaSession] token (androidx.media is not a dependency).
+ *
+ * Every string comes from the context it is given, and the service always gives it [com.baba.callvault.system.LocalizedContext]'s,
+ * so the notice follows the app's language (review L4).
  */
 object PlaybackNotice {
 

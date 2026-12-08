@@ -86,6 +86,7 @@ Hand-made scopes (candidate owner in brackets):
 - `CallVaultApplication`, `AppLogger`, `CloudKeySaver`, `BatteryUseCollector`, `SetupReportLink` (process scope)
 - `AdbConnectionService`, `AdbPairingService`, `AudioRecordingEngine`, `CallSessionManager`, `VoipToggleEffects` (service scope)
 - `SettingsReconcile` (ViewModel scope), `AfterCallOverlay` (Main immediate, overlay lifetime)
+- `PlaybackSession` (process scope on Main immediate: it owns the one player and the catalog watch, for the life of the process, BabApps #536) and `PlaybackNoticeService` (service scope on Main immediate, cancelled in `onDestroy`)
 
 `runBlocking`: `CallVaultApplication` (stale-work release at start, on a thread), `AudioRecordingEngine`,
 `AfterCallDecision`, `VoipRecordingCoordinator`.
