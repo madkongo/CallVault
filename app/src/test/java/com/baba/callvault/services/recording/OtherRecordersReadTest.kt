@@ -70,6 +70,12 @@ class OtherRecordersReadTest {
         every { recorder.diagnosticDump("audio_recording_clients", any()) } returns "# live recording list"
         assertEquals(OtherRecorders.Outcome.Read(emptyList(), live = true), OtherRecorders.read(context, 1L, 2L))
         every { recorder.diagnosticDump("audio_recording_clients", any()) } returns "11-24 13:00:02:100 rec start riid:1 uid:10188 session:1 src:VOICE_CALL not silenced pack:x.y"
-        assertEquals(false, (OtherRecorders.read(context, 1L, 2L) as OtherRecorders.Outcome.Read).live)
+        val old = OtherRecorders.read(context, 1L, 2L) as OtherRecorders.Outcome.Read
+        assertEquals(false, old.live)
+        assertEquals(null, old.why)
+        every { recorder.diagnosticDump("audio_recording_clients", any()) } returns "# live list fallback: anonymised\nrec"
+        val fb = OtherRecorders.read(context, 1L, 2L) as OtherRecorders.Outcome.Read
+        assertEquals(false, fb.live)
+        assertEquals(com.baba.callvault.server.OtherRecordersWhy.ANONYMISED, fb.why)
     }
 }

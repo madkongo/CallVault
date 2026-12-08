@@ -1,5 +1,6 @@
 package com.baba.callvault.server
 
+import com.baba.callvault.services.recording.OtherRecorders
 import com.baba.callvault.services.recording.RecordingClients
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,14 +20,19 @@ class OtherRecordersLiveTest {
 
     private class Run(val text: String?, val dumps: Int)
 
+    private fun seen(caps: List<VoipCallCandidates.RawCap>?) = caps?.map { OtherRecordersLive.Seen(it, pkgs[it.uid]) }
+
     private fun run(
         caps: List<VoipCallCandidates.RawCap>?,
         dump: String? = "11-24 13:00:02:100 rec start riid:9 uid:10600 session:1 src:MIC not silenced pack:com.other.mic",
+        unread: OtherRecordersWhy = OtherRecordersWhy.UNREAD,
     ): Run {
         var dumps = 0
-        val text = OtherRecordersLive.answer(caps, own, { pkgs[it] }) { dumps++; dump }
+        val text = OtherRecordersLive.answer(seen(caps), unread, own) { dumps++; dump }
         return Run(text, dumps)
     }
+
+    private fun why(r: Run) = OtherRecorders.fallbackWhy(r.text)
 
     private fun named(text: String?): List<String> = RecordingClients.concurrentPackages(text, own, 0L, 1L, ZoneOffset.UTC)
 
@@ -84,8 +90,47 @@ class OtherRecordersLiveTest {
 
     @Test fun `ten reads with nobody recording run no dump at all`() {
         var dumps = 0
-        repeat(10) { OtherRecordersLive.answer(listOf(cap(2000, 4)), own, { null }) { dumps++; null } }
+        repeat(10) { OtherRecordersLive.answer(seen(listOf(cap(2000, 4))), OtherRecordersWhy.UNREAD, own) { dumps++; null } }
         assertEquals(0, dumps)
     }
 
+
+    @Test fun `every fallback carries its reason and the dump text after it`() {
+        val a = run(listOf(cap(-1, 4)))
+        assertEquals(OtherRecordersWhy.ANONYMISED, why(a))
+        assertTrue(a.text!!.contains("pack:com.other.mic"))
+        assertEquals(OtherRecordersWhy.UNREAD, why(run(null)))
+        assertEquals(OtherRecordersWhy.TIMED_OUT, why(run(null, unread = OtherRecordersWhy.TIMED_OUT)))
+        assertEquals(OtherRecordersWhy.THREW, why(run(null, unread = OtherRecordersWhy.THREW)))
+        assertEquals(OtherRecordersWhy.BUSY, why(run(null, unread = OtherRecordersWhy.BUSY)))
+        assertEquals(OtherRecordersWhy.NON_CALL_SOURCE, why(run(listOf(cap(10600, 1)))))
+        assertEquals(OtherRecordersWhy.UNNAMED_UID, why(run(listOf(cap(10500, 4)))))
+        assertEquals(OtherRecordersWhy.INACTIVE, why(run(listOf(VoipCallCandidates.RawCap(10188, 4, false, active = false)))))
+    }
+
+    @Test fun `a live answer and an old recorder's answer have no reason`() {
+        assertNull(why(run(listOf(cap(2000, 4)))))
+        assertNull(OtherRecorders.fallbackWhy("11-24 13:00:02:100 rec start riid:1 uid:1 session:1 src:MIC not silenced pack:x"))
+        assertNull(OtherRecorders.fallbackWhy("${OtherRecordersLive.FALLBACK_PREFIX}made_up\nrest"))
+    }
+
+    @Test fun `every reason has a code the app can read back and its own sentence`() {
+        OtherRecordersWhy.entries.forEach {
+            assertEquals(it, OtherRecorders.fallbackWhy(OtherRecordersLive.FALLBACK_PREFIX + it.code + "\n"))
+        }
+        assertEquals(OtherRecordersWhy.entries.size, OtherRecordersWhy.entries.map { it.line }.toSet().size)
+    }
+
+    @Test fun `a silenced call source keeps its silenced word and is named as the dump names it`() {
+        val r = run(listOf(VoipCallCandidates.RawCap(10188, 4, true, active = true)))
+        assertEquals(0, r.dumps)
+        assertTrue(r.text!!, r.text!!.contains(" silenced pack:") && !r.text!!.contains("not silenced"))
+        val viaDump = "11-24 13:00:02:100 rec start riid:101 uid:10188 session:1 src:VOICE_CALL silenced pack:com.google.android.dialer"
+        assertEquals(named(viaDump), named(r.text))
+    }
+
+    @Test fun `the app and the recorder ask for and read the same key and marker`() {
+        assertEquals("audio_recording_clients", OtherRecordersLive.DUMP_KEY)
+        assertTrue(run(listOf(cap(2000, 4))).text!!.startsWith(OtherRecordersLive.LIVE_MARKER))
+    }
 }
