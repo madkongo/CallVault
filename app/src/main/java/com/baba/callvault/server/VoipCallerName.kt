@@ -77,6 +77,16 @@ internal object VoipCallerName {
 
         /** The notice could not be read at all (the list command is unavailable AND the whole dump failed): never "no notification". */
         UNKNOWN,
+        ;
+
+        /** The binder int for this state ([RecorderServiceImpl.VOIP_ANSWERED] and the rest). */
+        fun binderCode(): Int = when (this) {
+            ANSWERED -> RecorderServiceImpl.VOIP_ANSWERED
+            RINGING -> RecorderServiceImpl.VOIP_RINGING
+            NO_TIMER -> RecorderServiceImpl.VOIP_NO_TIMER
+            NO_NOTIFICATION -> RecorderServiceImpl.VOIP_NO_NOTIFICATION
+            UNKNOWN -> RecorderServiceImpl.VOIP_UNKNOWN
+        }
     }
 
     /**

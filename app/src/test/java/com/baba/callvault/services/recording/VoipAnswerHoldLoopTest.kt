@@ -172,7 +172,7 @@ class VoipAnswerHoldLoopTest {
         override fun isLive(): Boolean = live && polls < 400
         override fun poll(): VoipAnswerPoll.Result {
             polls++
-            return VoipAnswerPoll.Result.Done(RecorderServiceImpl.answerCode(VoipCallerName.answerState("com.whatsapp")), 0)
+            return VoipAnswerPoll.Result.Done(VoipCallerName.answerState("com.whatsapp").binderCode(), 0)
         }
         override fun ringAnswered(): Boolean = false
         override suspend fun awaitRingAnswer(ms: Long): Boolean { delay(ms); return false }

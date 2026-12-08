@@ -488,7 +488,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     }
 
     override fun voipCallAnswered(packageName: String?): Int =
-        answerCode(packageName?.let { VoipCallerName.answerState(it) } ?: VoipCallerName.AnswerState.NO_NOTIFICATION)
+        (packageName?.let { VoipCallerName.answerState(it) } ?: VoipCallerName.AnswerState.NO_NOTIFICATION).binderCode()
 
     override fun voipCallFacts(packageName: String?): String =
         packageName?.let { VoipCallerName.callFacts(it) }?.encode().orEmpty()
@@ -524,7 +524,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         startVoipRecordingWith(codec, bitRate, outFd, null)
 
     private fun startVoipRecordingWith(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean {
-        VoipCallerName.resetFallbackBudget() // a new call never reads the last call's cached notification dump
+        VoipCallerName.resetFallbackBudget()
         val journal = journalSink(journalFd)
         val stereo = consumeEncodeStereo() // first, for the same reason as startRecording
         // A new attempt: an earlier refusal's reason is gone before anything can refuse this one (Kotlin M1, A2-2).
@@ -1086,17 +1086,6 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         const val VOIP_RINGING = 0
         const val VOIP_NO_TIMER = -1
         const val VOIP_NO_NOTIFICATION = -2
-
-        /** The binder int for [state]. */
-        internal fun answerCode(state: VoipCallerName.AnswerState): Int = when (state) {
-            VoipCallerName.AnswerState.ANSWERED -> VOIP_ANSWERED
-            VoipCallerName.AnswerState.RINGING -> VOIP_RINGING
-            VoipCallerName.AnswerState.NO_TIMER -> VOIP_NO_TIMER
-            VoipCallerName.AnswerState.NO_NOTIFICATION -> VOIP_NO_NOTIFICATION
-            VoipCallerName.AnswerState.UNKNOWN -> VOIP_UNKNOWN
-        }
-
-        /** The notice could not be read (no list command and the whole dump failed). The hold releases on it, as on an unknown poll. */
-        const val VOIP_UNKNOWN = -3
+        const val VOIP_UNKNOWN = -3 // notice unreadable (no list command, dump failed): the hold releases on it
     }
 }
