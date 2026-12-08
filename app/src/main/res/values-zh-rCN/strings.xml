@@ -298,6 +298,7 @@
     <string name="permissions_title">欢迎，请完成初始化</string>
     <string name="placeholder_contact_name_desc">联系人名称（如是联系人）</string>
     <string name="placeholder_cross_country_desc">是否为国际电话（是/否）</string>
+    <string name="settings_file_name_date_help">日期中小数点后的 3 位数字是毫秒，用于确保两段录音不会重名；结尾的 +/- 部分是手机的时区。</string>
     <string name="placeholder_date_desc">当前日期和时间</string>
     <string name="placeholder_day_desc">日期，例如 20261112</string>
     <string name="placeholder_day_dashed_desc">带连字符的日期，例如 2026-11-12</string>

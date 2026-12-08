@@ -64,7 +64,8 @@ class ImportedFileNameParsingTest {
         val parsed = parse("20260916_101010.123+0300_in_Important.ogg")
         assertFalse(parsed.isImported)
         assertEquals(RecordingDirection.INCOMING, parsed.direction)
-        assertEquals("Important", parsed.number)
+        assertEquals("Important", parsed.contactName)
+        assertNull(parsed.number)
     }
 
     @Test

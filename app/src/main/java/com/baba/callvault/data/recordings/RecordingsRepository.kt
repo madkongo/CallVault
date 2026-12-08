@@ -797,20 +797,7 @@ object RecordingsRepository {
             )
         }
 
-        val dirIndex = parts.indexOfFirst { it == "in" || it == "out" }
-        if (dirIndex <= 0) return parseByDate(base)
-
-        val direction = when (parts[dirIndex]) {
-            "in" -> RecordingDirection.INCOMING
-            "out" -> RecordingDirection.OUTGOING
-            else -> null
-        }
-        // Text typed before the date in a custom template ("{contact_name}_{day}_{time}_{direction}") must not
-        // be read as part of the date: take the stamp out of what precedes the marker.
-        val beforeMarker = parts.subList(0, dirIndex).joinToString("_")
-        val rawDate = DATE_TOKEN.find(beforeMarker)?.value ?: beforeMarker
-        val number = parts.subList(dirIndex + 1, parts.size).joinToString("_").ifBlank { null }
-        return ParsedName(direction, formatDate(rawDate), parseStartedAt(rawDate), number)
+        return CallFileNameParser.parse(base, parts)
     }
 
     /**
@@ -854,39 +841,13 @@ object RecordingsRepository {
         return parts.none { it == "in" || it == "out" }
     }
 
-    /**
-     * The presets with no in/out marker — "Contact · Number · Date" and the four others added in 2.4.5.
-     *
-     * Anchored on the DATE instead, wherever it sits: it is the one token whose shape is fixed. What is
-     * left is the number (whatever passes [looksLikePhoneNumber]) and the contact name (everything else,
-     * underscores and all). Before this, these names read as nothing at all, and the user lost the
-     * direction arrow, merging, search and live name fill-in (field report 2026-10-19). The direction
-     * itself is not in these names; the list recovers it from the call log.
-     */
-    private fun parseByDate(base: String): ParsedName {
-        val match = DATE_TOKEN.find(base) ?: return ParsedName(null, null, null, null)
-        val rawDate = match.value
-        val rest = (base.substring(0, match.range.first) + "_" + base.substring(match.range.last + 1))
-            .split('_').filter { it.isNotBlank() }
-        val numberIndex = rest.indexOfFirst { looksLikePhoneNumber(it) }
-        val number = rest.getOrNull(numberIndex)
-        val name = rest.filterIndexed { i, _ -> i != numberIndex }.joinToString("_").ifBlank { null }
-        return ParsedName(
-            direction = null,
-            displayDate = formatDate(rawDate),
-            startedAtMillis = parseStartedAt(rawDate),
-            number = number,
-            contactName = name,
-        )
-    }
-
     /** "{name}@{number}_{yyyyMMddHHmmss}" — greedy name, so a name holding an '@' splits on the last one. */
     private val COMPACT_DATE = Regex("""\d{14}""")
 
     private val HONOR_NAME = Regex("""(.*)@(\+?\d*)_(\d{14})""")
 
     /** "yyyyMMdd_HHmmss[.SSS][±hhmm]", as RecordingFileNameFormatter writes it — never starting or ending inside a longer run of digits, so a phone number beside it cannot donate its tail. */
-    private val DATE_TOKEN = Regex(
+    internal val DATE_TOKEN = Regex(
         """(?<!\d)(?:\d{8}_\d{6}(?:\.\d{3})?(?:[+-]\d{4})?|${FileNameStamp.PAIR_PATTERN})(?!\d)"""
     )
 
@@ -902,7 +863,7 @@ object RecordingsRepository {
      * carries the offset it was made at, and reading it as local time would shift the call by hours
      * and match it to the wrong call-log entry — or to none.
      */
-    private fun parseStartedAt(rawDate: String): Long? {
+    internal fun parseStartedAt(rawDate: String): Long? {
         val token = rawDate.trim().ifBlank { return null }.let { FileNameStamp.normalize(it) ?: it }
         for (pattern in arrayOf("yyyyMMdd_HHmmss.SSSZ", "yyyyMMdd_HHmmss.SSS", "yyyyMMdd_HHmmss", "yyyyMMddHHmmss")) {
             val parsed = runCatching {
@@ -913,7 +874,7 @@ object RecordingsRepository {
         return null
     }
 
-    private fun formatDate(raw: String): String? {
+    internal fun formatDate(raw: String): String? {
         // A {day}/{time} stamp ("2026-11-12_14-35-20") reads as the same two segments once its dashes are gone.
         val rawDate = FileNameStamp.normalize(raw) ?: raw
         // Expected shape: yyyyMMdd_HHmmss(.SSSZ)?  take the yyyyMMdd and HHmmss segments.

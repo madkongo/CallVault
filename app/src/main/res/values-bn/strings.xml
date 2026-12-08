@@ -222,6 +222,7 @@
     <string name="settings_file_name_template_placeholders">প্লেসহোল্ডার:</string>
     <string name="settings_file_name_template_placeholders_preview">প্রিভিউ: %1$s</string>
     <string name="settings_file_name_template_example">উদাহরণ: %1$s</string>
+    <string name="settings_file_name_date_help">তারিখে বিন্দুর পরের ৩টি অঙ্ক হলো মিলিসেকেন্ড, যাতে দুটি রেকর্ডিংয়ের নাম কখনও এক না হয়; আর শেষের +/- অংশটি ফোনের টাইম জোন।</string>
     <string name="placeholder_date_desc">বর্তমান তারিখ ও সময়</string>
     <string name="placeholder_day_desc">দিন, যেমন 20261112</string>
     <string name="placeholder_day_dashed_desc">হাইফেনসহ দিন, যেমন 2026-11-12</string>

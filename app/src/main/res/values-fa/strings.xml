@@ -392,6 +392,7 @@
     <string name="permissions_title">راه‌اندازی مجوزها</string>
     <string name="placeholder_contact_name_desc">نام مخاطب، در صورت وجود</string>
     <string name="placeholder_cross_country_desc">نشان می‌دهد تماس بین‌کشوری است یا نه (درست/نادرست)</string>
+    <string name="settings_file_name_date_help">در تاریخ، ۳ رقم بعد از نقطه میلی‌ثانیه است تا دو ضبط هرگز نام یکسان نداشته باشند، و بخش +/- در انتها منطقهٔ زمانی گوشی است.</string>
     <string name="placeholder_date_desc">تاریخ و زمان کنونی</string>
     <string name="placeholder_day_desc">روز، مانند 20261112</string>
     <string name="placeholder_day_dashed_desc">روز با خط تیره، مانند 2026-11-12</string>

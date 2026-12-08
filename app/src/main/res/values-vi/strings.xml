@@ -299,6 +299,7 @@
     <string name="permissions_title">Thiết lập quyền</string>
     <string name="placeholder_contact_name_desc">Tên người liên hệ (nếu có)</string>
     <string name="placeholder_cross_country_desc">Cho biết cuộc gọi có phải là cuộc gọi xuyên quốc gia hay không (đúng/sai)</string>
+    <string name="settings_file_name_date_help">Trong ngày giờ, 3 chữ số sau dấu chấm là mili giây, giúp hai bản ghi không bao giờ trùng tên, còn phần +/- ở cuối là múi giờ của điện thoại.</string>
     <string name="placeholder_date_desc">Ngày và giờ hiện tại</string>
     <string name="placeholder_day_desc">Ngày, ví dụ 20261112</string>
     <string name="placeholder_day_dashed_desc">Ngày có gạch nối, ví dụ 2026-11-12</string>

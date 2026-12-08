@@ -302,6 +302,7 @@
     <string name="permissions_title">Configuração de permissões</string>
     <string name="placeholder_contact_name_desc">O nome do contato, se disponível</string>
     <string name="placeholder_cross_country_desc">Indica se a chamada é internacional (true/false)</string>
+    <string name="settings_file_name_date_help">Na data, os 3 dígitos após o ponto são milissegundos, para que duas gravações nunca tenham o mesmo nome, e a parte +/- no final é o fuso horário do telefone.</string>
     <string name="placeholder_date_desc">A data e a hora atuais</string>
     <string name="placeholder_day_desc">O dia, como 20261112</string>
     <string name="placeholder_day_dashed_desc">O dia com hifens, como 2026-11-12</string>

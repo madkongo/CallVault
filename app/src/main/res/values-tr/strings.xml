@@ -248,6 +248,7 @@
     <string name="settings_file_name_template_placeholders">Yer tutucular:</string>
     <string name="settings_file_name_template_placeholders_preview">Önizleme: %1$s</string>
     <string name="settings_file_name_template_example">Örnek: %1$s</string>
+    <string name="settings_file_name_date_help">Tarihte noktadan sonraki 3 rakam milisaniyedir; iki kaydın asla aynı adı almaması için tutulur. Sondaki +/- kısmı ise telefonun saat dilimidir.</string>
     <string name="placeholder_date_desc">Geçerli tarih ve saat</string>
     <string name="placeholder_day_desc">Gün, 20261112 gibi</string>
     <string name="placeholder_day_dashed_desc">Tireli gün, 2026-11-12 gibi</string>

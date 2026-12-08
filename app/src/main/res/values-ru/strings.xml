@@ -319,6 +319,7 @@
     <string name="permissions_title">Настройка разрешений</string>
     <string name="placeholder_contact_name_desc">Имя контакта, если доступно</string>
     <string name="placeholder_cross_country_desc">Указывает, является ли звонок международным (true/false)</string>
+    <string name="settings_file_name_date_help">В дате 3 цифры после точки — это миллисекунды, чтобы у двух записей никогда не было одинакового имени, а часть +/- в конце — часовой пояс телефона.</string>
     <string name="placeholder_date_desc">Текущая дата и время</string>
     <string name="placeholder_day_desc">День, например 20261112</string>
     <string name="placeholder_day_dashed_desc">День с дефисами, например 2026-11-12</string>

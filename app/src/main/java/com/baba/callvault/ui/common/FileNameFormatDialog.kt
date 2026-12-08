@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -79,13 +80,16 @@ fun FileNameFormatDialog(
 
     // Each option shows the friendly preset label as primary text and a resolved example as the
     // secondary/preview line — never the raw "{token}" template.
+    // The preview is rebuilt only when its template (or the phone's zone) changes, not on every recomposition.
+    val zoneId = java.util.TimeZone.getDefault().id
+    val presetExamples = remember(zoneId) { FILE_NAME_TEMPLATE_PRESETS.associate { it.template to fileNameTemplateExample(it.template) } }
     val options = FILE_NAME_TEMPLATE_PRESETS.map {
         OptionItem(
             key = it.template,
             label = stringResource(it.labelRes),
             description = stringResource(
                 R.string.settings_file_name_template_example,
-                fileNameTemplateExample(it.template)
+                presetExamples.getValue(it.template)
             )
         )
     } + OptionItem(
@@ -93,6 +97,8 @@ fun FileNameFormatDialog(
         label = stringResource(R.string.settings_file_name_preset_custom),
         description = stringResource(R.string.settings_file_name_custom_desc),
     )
+
+    val example = remember(template, zoneId) { fileNameTemplateExample(template) }
 
     AlertDialog(
         title = { Text(stringResource(R.string.settings_file_name_template)) },
@@ -117,11 +123,19 @@ fun FileNameFormatDialog(
                     Text(
                         text = stringResource(
                             R.string.settings_file_name_template_example,
-                            fileNameTemplateExample(template)
+                            example
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    // What the .850 and the +0000 in the preview mean (BabApps #464).
+                    if (template.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag)) {
+                        Text(
+                            text = stringResource(R.string.settings_file_name_date_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (template == HONOR_DIALER_TEMPLATE) HonorDialerHint()

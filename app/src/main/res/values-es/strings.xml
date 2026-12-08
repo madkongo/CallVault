@@ -299,6 +299,7 @@
     <string name="permissions_title">Configuración de permisos</string>
     <string name="placeholder_contact_name_desc">El nombre del contacto, si está disponible</string>
     <string name="placeholder_cross_country_desc">Indica si la llamada es nacional de larga distancia (verdadero/falso)</string>
+    <string name="settings_file_name_date_help">En la fecha, los 3 dígitos después del punto son milisegundos, para que dos grabaciones nunca tengan el mismo nombre, y la parte +/- del final es la zona horaria del teléfono.</string>
     <string name="placeholder_date_desc">La fecha y hora actuales</string>
     <string name="placeholder_day_desc">El día, como 20261112</string>
     <string name="placeholder_day_dashed_desc">El día con guiones, como 2026-11-12</string>

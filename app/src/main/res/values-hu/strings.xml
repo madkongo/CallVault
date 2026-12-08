@@ -299,6 +299,7 @@
     <string name="permissions_title">Jogosultságok beállítása</string>
     <string name="placeholder_contact_name_desc">Névjegy (amennyiben elérhető)</string>
     <string name="placeholder_cross_country_desc">Országon kívüli vagy belüli hívás (igen/nem)</string>
+    <string name="settings_file_name_date_help">A dátumban a pont utáni 3 számjegy az ezredmásodperc, hogy két felvételnek soha ne legyen azonos a neve, a végén lévő +/- rész pedig a telefon időzónája.</string>
     <string name="placeholder_date_desc">A jelenlegi dátum és idő</string>
     <string name="placeholder_day_desc">A nap, pl. 20261112</string>
     <string name="placeholder_day_dashed_desc">A nap kötőjelekkel, pl. 2026-11-12</string>
