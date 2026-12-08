@@ -22,6 +22,8 @@ enum class CallLines(override val text: String) : LogTemplate {
     OTHER_REC_TIMED_OUT("not read: the recorder did not answer in time"),
     OTHER_REC_EMPTY("not read: the recorder returned nothing"),
     OTHER_REC_FAILED("not read: the read failed ({})"),
+    OTHER_REC_MODE_LIVE("other recorders read from the recorder's live recording list (no audio dump)"),
+    OTHER_REC_MODE_DUMP("other recorders read from the audio dump (the live list could not settle it)"),
     FGS_REFUSED("service start refused for {}: {} batteryExempt={}"),
     VERDICT_EVIDENCE("verdict={} path={} finish={} connected={} offset_source={} near_ch={} near_src={} measured_ms={}{} sides={} dead_ch={} zero_from_first_window={} tail_ms={} tail_covered_ms={} mute_spans={} hold_spans={} hold_unreadable_spans={} mic_access={} mic_reads={} read_fault_ms={} dropped_tail_ms={} thread_died={}{}"),
     VERDICT_VERIFIED("VERIFIED"),

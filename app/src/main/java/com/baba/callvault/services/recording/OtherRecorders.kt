@@ -30,6 +30,8 @@ object OtherRecorders {
 
     private const val TAG = "CV:OtherRecorders"
     private const val DUMP_KEY = "audio_recording_clients"
+    /** First line of an answer from the recorder's live list; same text as the recorder side ([com.baba.callvault.server.OtherRecordersLive]). */
+    private const val LIVE_MARKER = "# live recording list"
     private const val READ_CAP_MS = 6_000L
     private const val READ_QUEUE_MS = 2_000L
 
@@ -38,7 +40,8 @@ object OtherRecorders {
 
     /** What the read came to, told apart so the always-on log can say which kind of "no answer" it was. */
     sealed interface Outcome {
-        data class Read(val packages: List<String>) : Outcome
+        /** [live]: answered from the recorder's live recording list, no `dumpsys audio` (BabApps #545 S2-H6); false = the dump answered. */
+        data class Read(val packages: List<String>, val live: Boolean = false) : Outcome
         data object NoRecorder : Outcome
         data object Busy : Outcome
         data object TimedOut : Outcome
@@ -67,11 +70,22 @@ object OtherRecorders {
         }) {
             is BoundedResult.Done -> Outcome.Read(
                 RecordingClients.concurrentPackages(outcome.value, context.packageName, callStartMs - WINDOW_SLACK_MS, nowMs + WINDOW_SLACK_MS, zone),
+                live = outcome.value?.startsWith(LIVE_MARKER) == true,
             )
             BoundedResult.NoValue -> Outcome.Empty
             BoundedResult.Busy -> Outcome.Busy
             BoundedResult.TimedOut -> Outcome.TimedOut
             is BoundedResult.Threw -> Outcome.Failed(outcome.error.let { it::class })
         }
+    }
+
+    /** The always-on line for one read: why it gave no packages, or which way (live list or dump) it was read (BabApps #545 S2-H6). */
+    fun record(context: Context, outcome: Outcome) {
+        val line = when {
+            outcome !is Outcome.Read -> SafeLine.of(CallLines.FGS_OTHER_RECORDERS, Arg.line(describe(outcome)))
+            outcome.live -> SafeLine.of(CallLines.OTHER_REC_MODE_LIVE)
+            else -> SafeLine.of(CallLines.OTHER_REC_MODE_DUMP)
+        }
+        com.baba.callvault.system.diagnostics.CallEndLog.record(context, line)
     }
 }

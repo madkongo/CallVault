@@ -107,6 +107,7 @@ internal object ThreadNames {
         "cv-recorder-setting-write",
         "cv-recorder-start",
         "cv-recording-clients-read",
+        "cv-other-recorders-live",
         "cv-release-ping",
         "cv-repair-reference",
         "cv-retake-captures",

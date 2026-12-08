@@ -1303,9 +1303,7 @@ class RecordingForegroundService : Service() {
                 readMic("call, 6 s in")
                 val outcome = runCatching { OtherRecorders.read(applicationContext, startedWallMs, System.currentTimeMillis()) }
                     .getOrElse { OtherRecorders.Outcome.Failed(it::class) }
-                if (outcome !is OtherRecorders.Outcome.Read) {
-                    CallEndLog.record(applicationContext, SafeLine.of(CallLines.FGS_OTHER_RECORDERS, Arg.line(OtherRecorders.describe(outcome))))
-                }
+                OtherRecorders.record(applicationContext, outcome)
                 publish { it.copy(otherRecorders = (outcome as? OtherRecorders.Outcome.Read)?.packages) }
             }
             delay(1_000L)

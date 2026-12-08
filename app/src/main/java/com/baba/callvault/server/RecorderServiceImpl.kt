@@ -764,7 +764,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
         // G07-E (#368): the two debugging-switch reads are answered in process (bounded, spawn fallback capped), not by a `settings` spawn.
         if (RecorderSettingRead.owns(key)) return settingRead.answer(key)
-        return DiagnosticDumps.run(key, arg)
+        return if (key == OtherRecordersLive.DUMP_KEY) OtherRecordersLive.read(::systemPackagesForUid) { DiagnosticDumps.run(key, arg) } else DiagnosticDumps.run(key, arg)
     }
 
     private val settingRead by lazy { RecorderSettingRead.create() }
