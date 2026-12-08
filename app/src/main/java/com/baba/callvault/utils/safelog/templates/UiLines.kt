@@ -52,7 +52,7 @@ enum class UiLines(override val text: String) : LogTemplate {
     PLAYBACK_REFUSED_IN_CALL("playback: not played, the audio mode is {} (a call is on)"),
     PLAYBACK_PAUSED_MODE("playback: paused, the audio mode changed to {}"),
     PLAYBACK_REFUSED_LOCKED("playback: {} refused from outside the app, the app lock is on"),
-    PLAYBACK_NOTICE_POSTED("playback notice: posted (notifications allowed={}, channel off={})"),
+    PLAYBACK_NOTICE_POSTED("playback notice: posted (notifications allowed: {}, channel off: {})"),
     PLAYBACK_NOTICE_STALE_CLEARED("playback notice: a notice left by a dead process was removed"),
     PLAYBACK_STOPPED_FOR_MERGE("playback: stopped, the recording is being replaced by a merge"),
     PLAYBACK_STOPPED_RECORDING_GONE("playback: stopped, the recording left the library"),

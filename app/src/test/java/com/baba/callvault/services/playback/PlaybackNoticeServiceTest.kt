@@ -62,6 +62,10 @@ import org.robolectric.shadows.util.DataSource
 @Config(sdk = [35])
 class PlaybackNoticeServiceTest {
 
+    // PlaybackSession can open the catalog; these tests replace that watch, but the isolation guard wants the rule on any test that touches it.
+    @get:org.junit.Rule
+    val isolatedDb = com.baba.callvault.testing.IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val manager get() = context.getSystemService(NotificationManager::class.java)
     private val scheduler = TestCoroutineScheduler()
@@ -197,39 +201,46 @@ class PlaybackNoticeServiceTest {
         assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
     }
 
+    private fun assertStoppedBy(stopIt: (PlaybackNoticeService) -> Unit) {
+        play()
+        val service = started().get()
+        stopIt(service)
+        assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertNull(notice())
+    }
+
     @Test
-    fun the_stop_custom_action_and_onStop_and_task_removal_all_stop() {
-        listOf<(PlaybackNoticeService) -> Unit>(
-            { it.sessionCallback.onCustomAction(PlaybackNotice.CUSTOM_STOP, null) },
-            { it.sessionCallback.onStop() },
-            { it.onTaskRemoved(null) },
-        ).forEach { stopIt ->
-            PlaybackSession.resetForTest()
-            setUp()
-            play()
-            val service = started().get()
-            stopIt(service)
-            assertEquals(Phase.IDLE, PlaybackSession.controller.state.value.phase)
-            assertTrue(shadowOf(service).isStoppedBySelf)
-            assertNull(notice())
-        }
+    fun the_stop_custom_action_stops() {
+        assertStoppedBy { it.sessionCallback.onCustomAction(PlaybackNotice.CUSTOM_STOP, null) }
+    }
+
+    @Test
+    fun onStop_from_a_dismissed_media_card_stops() {
+        assertStoppedBy { it.sessionCallback.onStop() }
+    }
+
+    @Test
+    fun swiping_the_app_from_recents_stops() {
+        assertStoppedBy { it.onTaskRemoved(null) }
+    }
+
+    private fun assertOnlyTheStopCustomAction(service: PlaybackNoticeService, label: String) {
+        val state = service.lastPlaybackState!!
+        assertEquals(label, listOf(PlaybackNotice.CUSTOM_STOP), state.customActions.map { it.action })
+        assertEquals(label, 0L, state.actions and (PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS))
     }
 
     @Test
     fun the_playback_state_carries_the_stop_custom_action_in_every_phase_and_no_skip_actions() {
         play()
         val service = started().get()
-        fun check(label: String) {
-            val state = service.lastPlaybackState!!
-            assertEquals(label, listOf(PlaybackNotice.CUSTOM_STOP), state.customActions.map { it.action })
-            assertEquals(label, 0L, state.actions and (PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS))
-        }
-        check("playing")
+        assertOnlyTheStopCustomAction(service, "playing")
         PlaybackSession.pause()
-        check("paused")
+        assertOnlyTheStopCustomAction(service, "paused")
         lockOn = true
         PlaybackSession.republish()
-        check("paused, app lock on")
+        assertOnlyTheStopCustomAction(service, "paused, app lock on")
     }
 
     @Test

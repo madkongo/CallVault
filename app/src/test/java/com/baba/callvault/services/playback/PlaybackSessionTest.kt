@@ -55,6 +55,10 @@ import org.robolectric.shadows.util.DataSource
 @Config(sdk = [35])
 class PlaybackSessionTest {
 
+    // PlaybackSession can open the catalog; these tests replace that watch, but the isolation guard wants the rule on any test that touches it.
+    @get:org.junit.Rule
+    val isolatedDb = com.baba.callvault.testing.IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val scheduler = TestCoroutineScheduler()
     private val dispatcher = StandardTestDispatcher(scheduler)
