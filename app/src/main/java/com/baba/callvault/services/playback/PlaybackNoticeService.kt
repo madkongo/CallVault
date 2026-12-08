@@ -83,6 +83,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     private var pausedUnseen: Job? = null
     private var mediaSession: MediaSession? = null
     private var screenReceiver: BroadcastReceiver? = null
+    private var unlockReceiver: BroadcastReceiver? = null
 
     /** True once the first onStartCommand ran startForeground. Before it, a stop does nothing (stopSelf first would crash the process). */
     private var foregroundCalled = false
@@ -331,10 +332,20 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
-                addAction(Intent.ACTION_USER_PRESENT)
             }
             ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             screenReceiver = receiver
+        }
+        PlaybackLog.ran(this, PlaybackOp.RECEIVER_REGISTER) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) { PlaybackSession.republish() }
+            }
+            // The unlock brings Play back. Android 14+ sends USER_PRESENT from SystemUI's own uid, so a RECEIVER_NOT_EXPORTED
+            // receiver never gets it (cv-a16 broadcast history, 2026-12-09). It is a protected broadcast (only the system and
+            // SystemUI can send it) and the receiver only re-reads the live state, so no export flag is needed: the same form
+            // as LockedActionSettle.
+            registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT))
+            unlockReceiver = receiver
         }
     }
 
@@ -383,9 +394,11 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     }
 
     private fun unregisterScreenReceiver() {
-        val receiver = screenReceiver ?: return
+        listOfNotNull(screenReceiver, unlockReceiver).forEach { receiver ->
+            PlaybackLog.ran(this, PlaybackOp.RECEIVER_UNREGISTER) { unregisterReceiver(receiver) }
+        }
         screenReceiver = null
-        PlaybackLog.ran(this, PlaybackOp.RECEIVER_UNREGISTER) { unregisterReceiver(receiver) }
+        unlockReceiver = null
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

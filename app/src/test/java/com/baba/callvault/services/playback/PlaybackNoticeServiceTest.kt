@@ -493,4 +493,16 @@ class PlaybackNoticeServiceTest {
         assertEquals("no skip actions an OEM could draw in Stop's place", 0L,
             service.lastPlaybackState!!.actions and (PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS))
     }
+
+    @Test
+    fun f2_the_unlock_reaches_the_service_user_present_is_not_registered_as_not_exported() {
+        // Android 14+ sends USER_PRESENT from SystemUI's own uid, so a RECEIVER_NOT_EXPORTED receiver never gets it (cv-a16,
+        // 2026-12-09: broadcast history lists no CallVault receiver for it) and Play never came back after an unlock.
+        play()
+        started()
+        val app = context as android.app.Application
+        val forUnlock = shadowOf(app).registeredReceivers.filter { it.intentFilter.hasAction(Intent.ACTION_USER_PRESENT) }
+        assertEquals("one receiver for the unlock", 1, forUnlock.size)
+        assertEquals("not registered as not-exported", 0, forUnlock.single().flags and Context.RECEIVER_NOT_EXPORTED)
+    }
 }
