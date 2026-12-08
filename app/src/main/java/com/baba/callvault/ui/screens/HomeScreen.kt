@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.services.playback.PlaybackSession
 import com.baba.callvault.system.permissions.GrantObservations
 import com.baba.callvault.system.updates.UpdateDownloadNetwork
 import com.baba.callvault.system.updates.UpdateWait
@@ -1022,7 +1023,9 @@ fun HomeScreen(
     // closed — except when the list was left for the playing recording's own page, which takes it on.
     val recordingsListShowing = section == HomeSection.Recordings && playbackFor == null && readingFor == null && clipFor == null
     LaunchedEffect(recordingsListShowing) {
-        if (ListPlayback.stopsOnLeavingList(recordingsListShowing, playbackFor) &&
+        // A pending open of the PLAYING recording (the notice's tap) is going to its page; a pending open of another one is not (BabApps #536).
+        val goingTo = ListPlayback.openTarget(playbackFor, openWhenListed, PlaybackSession.playingRecordingName())
+        if (ListPlayback.stopsOnLeavingList(recordingsListShowing, goingTo) &&
             playback.phase != RecordingPlaybackController.Phase.IDLE
         ) viewModel.stopPlayback()
     }
@@ -4342,7 +4345,9 @@ private fun RecordingRow(
         }
     )
     val errorText = if (isRowActive && playback.phase == RecordingPlaybackController.Phase.ERROR)
-        stringResource(R.string.home_player_error) else null
+        stringResource(R.string.home_player_error)
+    else if (isRowActive && playback.blockedByCall) stringResource(R.string.playback_waits_for_call) // a call is on: Play says why (BabApps #536)
+    else null
     val whenText = buildCardMeta(item, mergedPartCount)
     val discAction = ListPlayback.discAction(isRowActive, playback.phase)
     val durationText = item.durationSeconds?.let { formatDuration(it) }

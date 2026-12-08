@@ -692,6 +692,15 @@ private fun PlayerCard(
                 SpeedChip(speed = playback.speed, onClick = onCycleSpeed)
             }
 
+            // A call is on: Play was not silent, it says why (BabApps #536). Clears by itself when the call is over.
+            if (isActive && playback.blockedByCall) {
+                Text(
+                    text = stringResource(R.string.playback_waits_for_call),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
             // Kept below, and kept large. Skipping back over a sentence you missed is the thing that
             // makes a long call reviewable, and it is pressed while listening rather than looked at
             // — so it stays a comfortable target instead of being folded into the row above.
