@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Drive-এ রেকর্ডিং রাখুন (দিন)</string>
     <string name="g09_import_name_space_limit">জায়গার সীমা</string>
     <string name="g09_import_name_min_length">এর চেয়ে ছোট কল বাদ দিন (সেকেন্ড)</string>
-    <string name="g09_import_pair_line">কলের পরে: রাখুন → জিজ্ঞাসা করুন, আর ২৪ ঘণ্টার মধ্যে উত্তর না দিলে মুছুন</string>
+    <string name="g09_import_pair_line">কলের পরে: রাখুন → জিজ্ঞাসা করুন, আর আমার বেছে নেওয়া সময়ের মধ্যে উত্তর না দিলে মুছুন</string>
     <string name="g09_import_apply_all">সব ইমপোর্ট করুন</string>
     <string name="g09_import_apply_without">এগুলো ছাড়া ইমপোর্ট করুন</string>
     <string name="g09_import_skipped">ফাইলের %1$d টি সেটিং বাদ দেওয়া হয়েছে; এই সংস্করণ সেগুলোর মান ব্যবহার করতে পারে না।</string>

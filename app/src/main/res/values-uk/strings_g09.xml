@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Зберігати записи на Диску (днів)</string>
     <string name="g09_import_name_space_limit">Ліміт місця</string>
     <string name="g09_import_name_min_length">Пропускати дзвінки коротші за (секунд)</string>
-    <string name="g09_import_pair_line">Після дзвінка: зберігати → питати, і видаляти, якщо я не відповім протягом 24 годин</string>
+    <string name="g09_import_pair_line">Після дзвінка: зберігати → питати, і видаляти, якщо я не відповім протягом вибраного часу</string>
     <string name="g09_import_apply_all">Імпортувати все</string>
     <string name="g09_import_apply_without">Імпортувати без них</string>
     <string name="g09_import_skipped">Пропущено налаштувань з файлу: %1$d; ця версія не може використати їхні значення.</string>

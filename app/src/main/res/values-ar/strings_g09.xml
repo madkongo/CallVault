@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">الاحتفاظ بالتسجيلات في Drive (أيام)</string>
     <string name="g09_import_name_space_limit">حد المساحة</string>
     <string name="g09_import_name_min_length">تخطي المكالمات الأقصر من (ثوانٍ)</string>
-    <string name="g09_import_pair_line">بعد المكالمة: احتفاظ → سؤال، وحذف إذا لم أجب خلال 24 ساعة</string>
+    <string name="g09_import_pair_line">بعد المكالمة: احتفاظ → سؤال، وحذف إذا لم أجب خلال المدة التي اخترتها</string>
     <string name="g09_import_apply_all">استيراد الكل</string>
     <string name="g09_import_apply_without">استيراد بدون هذه</string>
     <string name="g09_import_skipped">تم تخطي %1$d من الإعدادات في الملف؛ لا يمكن لهذا الإصدار استخدام قيمها.</string>

@@ -8,7 +8,7 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_unanswered_delete_title">¿Eliminar las llamadas sin responder?</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
-    <string name="g09_unanswered_delete_message">Con \"Preguntarme\" activado y \"Eliminarla tras 24 horas\" elegido, una llamada que no respondas en 24 horas se elimina de este teléfono. No se puede deshacer.</string>
+    <string name="g09_unanswered_delete_message">Con \"Preguntarme\" activado y \"Eliminarla\" elegido, una llamada que no respondas en el tiempo que elegiste se elimina de este teléfono, y de Drive cuando esa copia sigue siendo exactamente lo que subió este teléfono. Las llamadas que ya están en espera reciben el tiempo completo a partir de ahora. No se puede deshacer.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_change_confirm">Sí, cambiar</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
@@ -16,4 +16,6 @@
         <item quantity="one">%d día</item>
         <item quantity="other">%d días</item>
     </plurals>
+    <string name="g09_shorter_delay_title">¿Eliminar antes las llamadas sin responder?</string>
+    <string name="g09_shorter_delay_message">Las llamadas que ya están en espera reciben este tiempo más corto, contado desde ahora. Una llamada sin responder se elimina cuando se agota ese tiempo. No se puede deshacer.</string>
 </resources>

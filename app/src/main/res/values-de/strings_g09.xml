@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Aufnahmen in Drive behalten (Tage)</string>
     <string name="g09_import_name_space_limit">Speicherlimit</string>
     <string name="g09_import_name_min_length">Anrufe überspringen, die kürzer sind als (Sekunden)</string>
-    <string name="g09_import_pair_line">Nach dem Anruf: behalten → fragen, und löschen, wenn ich nicht innerhalb von 24 Stunden antworte</string>
+    <string name="g09_import_pair_line">Nach dem Anruf: behalten → fragen, und löschen, wenn ich nicht innerhalb der gewählten Zeit antworte</string>
     <string name="g09_import_apply_all">Alles importieren</string>
     <string name="g09_import_apply_without">Ohne diese importieren</string>
     <string name="g09_import_skipped">%1$d Einstellung(en) in der Datei wurden übersprungen; diese Version kann ihre Werte nicht verwenden.</string>

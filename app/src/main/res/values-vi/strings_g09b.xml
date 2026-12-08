@@ -8,7 +8,7 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_unanswered_delete_title">Xóa các cuộc gọi không trả lời?</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
-    <string name="g09_unanswered_delete_message">Khi bật \"Hỏi tôi\" và chọn \"Xóa sau 24 giờ\", cuộc gọi bạn không trả lời trong 24 giờ sẽ bị xóa khỏi điện thoại này. Không thể hoàn tác.</string>
+    <string name="g09_unanswered_delete_message">Khi bật \"Hỏi tôi\" và chọn \"Xoá\", cuộc gọi bạn không trả lời trong thời gian đã chọn sẽ bị xóa khỏi điện thoại này, và khỏi Drive khi bản sao đó vẫn đúng là tệp mà điện thoại này đã tải lên. Các cuộc gọi đã đang chờ sẽ có đủ thời gian tính từ bây giờ. Không thể hoàn tác.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_change_confirm">Có, thay đổi</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
@@ -16,4 +16,6 @@
         <item quantity="one">%d ngày</item>
         <item quantity="other">%d ngày</item>
     </plurals>
+    <string name="g09_shorter_delay_title">Xoá sớm hơn các cuộc gọi không trả lời?</string>
+    <string name="g09_shorter_delay_message">Các cuộc gọi đã đang chờ sẽ có thời gian ngắn hơn này, tính từ bây giờ. Cuộc gọi không trả lời bị xoá khi hết thời gian đó. Không thể hoàn tác.</string>
 </resources>

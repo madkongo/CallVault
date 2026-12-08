@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Giữ bản ghi trong Drive (ngày)</string>
     <string name="g09_import_name_space_limit">Giới hạn dung lượng</string>
     <string name="g09_import_name_min_length">Bỏ qua cuộc gọi ngắn hơn (giây)</string>
-    <string name="g09_import_pair_line">Sau cuộc gọi: giữ → hỏi, và xóa nếu tôi không trả lời trong 24 giờ</string>
+    <string name="g09_import_pair_line">Sau cuộc gọi: giữ → hỏi, và xóa nếu tôi không trả lời trong thời gian tôi đã chọn</string>
     <string name="g09_import_apply_all">Nhập tất cả</string>
     <string name="g09_import_apply_without">Nhập không gồm các mục này</string>
     <string name="g09_import_skipped">Đã bỏ qua %1$d cài đặt trong tệp; phiên bản này không dùng được giá trị của chúng.</string>

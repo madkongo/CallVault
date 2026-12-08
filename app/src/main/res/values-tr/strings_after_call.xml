@@ -13,4 +13,25 @@
     <string name="after_call_undo">Geri al</string>
     <string name="after_call_popup_title">Bu kayıt saklansın mı?</string>
     <string name="after_call_popup_call">Arama</string>
+    <string name="after_call_auto_keep_after">Yanıtlamazsanız, bu soru ilk gösterildikten %1$s sonra saklanır.</string>
+    <string name="after_call_auto_delete_after">Yanıtlamazsanız, bu soru ilk gösterildikten %1$s sonra silinir.</string>
+    <string name="after_call_not_backed_up">Siz karar verene kadar yedeklenmez.</string>
+    <string name="after_call_waiting_keep_all">Tümünü sakla</string>
+    <string name="after_call_waiting_delete_all">Tümünü sil</string>
+    <string name="after_call_waiting_later">Sonra</string>
+    <string name="after_call_waiting_undo_all">Tümünü geri al</string>
+    <string name="after_call_waiting_delete_all_message">Bu telefondan ve Drive’dan silinirler.</string>
+    <string name="after_call_waiting_deleted_row">Kayıt silindi</string>
+    <string name="after_call_already_deleted_by_timeout">Bu arama, süresi dolduğunda zaten silinmişti.</string>
+    <string name="after_call_undo_too_late">Geri almak için çok geç: bu arama siliniyor.</string>
+    <string name="waiting_answer_label">Yanıtınız bekleniyor</string>
+    <string name="waiting_answer_label_not_backed_up">Yanıtınız bekleniyor · siz karar verene kadar yedeklenmez</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d arama yanıtınızı bekliyor</item>
+        <item quantity="other">%1$d arama yanıtınızı bekliyor</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">%1$d kayıt silinsin mi?</item>
+        <item quantity="other">%1$d kayıt silinsin mi?</item>
+    </plurals>
 </resources>

@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Conserver les enregistrements dans Drive (jours)</string>
     <string name="g09_import_name_space_limit">Limite d\'espace</string>
     <string name="g09_import_name_min_length">Ignorer les appels plus courts que (secondes)</string>
-    <string name="g09_import_pair_line">Après l\'appel : conserver → demander, et supprimer si je ne réponds pas dans les 24 heures</string>
+    <string name="g09_import_pair_line">Après l’appel : conserver → demander, et supprimer si je ne réponds pas dans le délai que j’ai choisi</string>
     <string name="g09_import_apply_all">Tout importer</string>
     <string name="g09_import_apply_without">Importer sans ceux-ci</string>
     <string name="g09_import_skipped">%1$d réglage(s) du fichier ont été ignorés ; cette version ne peut pas utiliser leurs valeurs.</string>

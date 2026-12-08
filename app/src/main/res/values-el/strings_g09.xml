@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Διατήρηση εγγραφών στο Drive (ημέρες)</string>
     <string name="g09_import_name_space_limit">Όριο χώρου</string>
     <string name="g09_import_name_min_length">Παράλειψη κλήσεων μικρότερων από (δευτερόλεπτα)</string>
-    <string name="g09_import_pair_line">Μετά την κλήση: διατήρηση → ερώτηση, και διαγραφή αν δεν απαντήσω εντός 24 ωρών</string>
+    <string name="g09_import_pair_line">Μετά την κλήση: διατήρηση → ερώτηση, και διαγραφή αν δεν απαντήσω εντός του χρόνου που επέλεξα</string>
     <string name="g09_import_apply_all">Εισαγωγή όλων</string>
     <string name="g09_import_apply_without">Εισαγωγή χωρίς αυτές</string>
     <string name="g09_import_skipped">Παραλείφθηκαν %1$d ρυθμίσεις του αρχείου· αυτή η έκδοση δεν μπορεί να χρησιμοποιήσει τις τιμές τους.</string>

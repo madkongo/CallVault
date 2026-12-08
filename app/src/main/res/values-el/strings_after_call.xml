@@ -13,4 +13,25 @@
     <string name="after_call_undo">Αναίρεση</string>
     <string name="after_call_popup_title">Να διατηρηθεί αυτή η ηχογράφηση;</string>
     <string name="after_call_popup_call">Κλήση</string>
+    <string name="after_call_auto_keep_after">Αν δεν απαντήσετε, διατηρείται %1$s μετά την πρώτη εμφάνιση αυτής της ερώτησης.</string>
+    <string name="after_call_auto_delete_after">Αν δεν απαντήσετε, διαγράφεται %1$s μετά την πρώτη εμφάνιση αυτής της ερώτησης.</string>
+    <string name="after_call_not_backed_up">Δεν δημιουργείται αντίγραφο ασφαλείας μέχρι να αποφασίσετε.</string>
+    <string name="after_call_waiting_keep_all">Διατήρηση όλων</string>
+    <string name="after_call_waiting_delete_all">Διαγραφή όλων</string>
+    <string name="after_call_waiting_later">Αργότερα</string>
+    <string name="after_call_waiting_undo_all">Αναίρεση όλων</string>
+    <string name="after_call_waiting_delete_all_message">Διαγράφονται από αυτό το τηλέφωνο και από το Drive.</string>
+    <string name="after_call_waiting_deleted_row">Η ηχογράφηση διαγράφηκε</string>
+    <string name="after_call_already_deleted_by_timeout">Αυτή η κλήση είχε ήδη διαγραφεί όταν έληξε ο χρόνος της.</string>
+    <string name="after_call_undo_too_late">Πολύ αργά για αναίρεση: αυτή η κλήση διαγράφεται.</string>
+    <string name="waiting_answer_label">Αναμονή για την απάντησή σας</string>
+    <string name="waiting_answer_label_not_backed_up">Αναμονή για την απάντησή σας · χωρίς αντίγραφο ασφαλείας μέχρι να αποφασίσετε</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d κλήση περιμένει την απάντησή σας</item>
+        <item quantity="other">%1$d κλήσεις περιμένουν την απάντησή σας</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Διαγραφή %1$d ηχογράφησης;</item>
+        <item quantity="other">Διαγραφή %1$d ηχογραφήσεων;</item>
+    </plurals>
 </resources>

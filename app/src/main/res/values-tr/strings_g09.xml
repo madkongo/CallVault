@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Kayıtları Drive\'da tut (gün)</string>
     <string name="g09_import_name_space_limit">Alan sınırı</string>
     <string name="g09_import_name_min_length">Şundan kısa aramaları atla (saniye)</string>
-    <string name="g09_import_pair_line">Aramadan sonra: tut → sor, ve 24 saat içinde yanıtlamazsam sil</string>
+    <string name="g09_import_pair_line">Aramadan sonra: tut → sor, ve seçtiğim süre içinde yanıtlamazsam sil</string>
     <string name="g09_import_apply_all">Hepsini içe aktar</string>
     <string name="g09_import_apply_without">Bunlar olmadan içe aktar</string>
     <string name="g09_import_skipped">Dosyadaki %1$d ayar atlandı; bu sürüm değerlerini kullanamaz.</string>

@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Felvételek megtartása a Drive-on (nap)</string>
     <string name="g09_import_name_space_limit">Tárhelykorlát</string>
     <string name="g09_import_name_min_length">Ennél rövidebb hívások kihagyása (másodperc)</string>
-    <string name="g09_import_pair_line">Hívás után: megtartás → rákérdezés, és törlés, ha 24 órán belül nem válaszolok</string>
+    <string name="g09_import_pair_line">Hívás után: megtartás → rákérdezés, és törlés, ha a választott időn belül nem válaszolok</string>
     <string name="g09_import_apply_all">Mindet importálom</string>
     <string name="g09_import_apply_without">Importálás ezek nélkül</string>
     <string name="g09_import_skipped">A fájl %1$d beállítása kimaradt; ez a verzió nem tudja használni az értéküket.</string>

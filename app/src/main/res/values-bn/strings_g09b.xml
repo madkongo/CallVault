@@ -8,7 +8,7 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_unanswered_delete_title">উত্তর না দেওয়া কল মুছে ফেলবেন?</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
-    <string name="g09_unanswered_delete_message">\"আমাকে জিজ্ঞাসা করুন\" চালু এবং \"২৪ ঘণ্টা পরে মুছুন\" বেছে নেওয়া থাকলে, ২৪ ঘণ্টার মধ্যে যে কলের উত্তর দেবেন না তা এই ফোন থেকে মুছে যাবে। এটি পূর্বাবস্থায় ফেরানো যায় না।</string>
+    <string name="g09_unanswered_delete_message">\"আমাকে জিজ্ঞাসা করুন\" চালু এবং \"মুছে দিন\" বেছে নেওয়া থাকলে, আপনার বেছে নেওয়া সময়ের মধ্যে যে কলের উত্তর দেবেন না তা এই ফোন থেকে মুছে যাবে, এবং Drive কপি এখনও ঠিক সেই ফাইল থাকলে যা এই ফোন আপলোড করেছিল, Drive থেকেও মুছে যাবে। ইতিমধ্যে অপেক্ষমাণ কলগুলো এখন থেকে পূর্ণ সময় পাবে। এটি পূর্বাবস্থায় ফেরানো যায় না।</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_change_confirm">হ্যাঁ, বদলান</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
@@ -16,4 +16,6 @@
         <item quantity="one">%d দিন</item>
         <item quantity="other">%d দিন</item>
     </plurals>
+    <string name="g09_shorter_delay_title">উত্তর না দেওয়া কল আগে মুছে ফেলবেন?</string>
+    <string name="g09_shorter_delay_message">ইতিমধ্যে অপেক্ষমাণ কলগুলো এই কম সময় পাবে, এখন থেকে গণনা করে। উত্তর না দেওয়া কল সেই সময় শেষ হলে মুছে ফেলা হয়। এটি পূর্বাবস্থায় ফেরানো যায় না।</string>
 </resources>

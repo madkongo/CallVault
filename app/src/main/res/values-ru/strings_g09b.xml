@@ -8,7 +8,7 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_unanswered_delete_title">Удалять звонки без ответа?</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
-    <string name="g09_unanswered_delete_message">Если включено «Спрашивать» и выбрано «Удалить через 24 часа», звонок, на который вы не ответили в течение 24 часов, удаляется с этого телефона. Это нельзя отменить.</string>
+    <string name="g09_unanswered_delete_message">Если включено «Спрашивать» и выбрано «Удалить», звонок, на который вы не ответили за выбранное время, удаляется с этого телефона, а из Drive — когда эта копия по-прежнему в точности то, что загрузил этот телефон. Звонки, которые уже ждут, получают полное время, считая от сейчас. Это нельзя отменить.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_change_confirm">Да, изменить</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
@@ -18,4 +18,6 @@
         <item quantity="many">%d дней</item>
         <item quantity="other">%d дня</item>
     </plurals>
+    <string name="g09_shorter_delay_title">Удалять звонки без ответа раньше?</string>
+    <string name="g09_shorter_delay_message">Звонки, которые уже ждут, получают это более короткое время, считая от сейчас. Звонок без ответа удаляется, когда это время истекает. Это нельзя отменить.</string>
 </resources>
