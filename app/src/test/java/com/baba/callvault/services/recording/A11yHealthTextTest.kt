@@ -62,13 +62,13 @@ class A11yHealthTextTest {
     }
 
     @Test fun `the guard line that says why the list was unreadable reads back`() {
-        val line = SafeLine.of(V.RT_A11Y_GUARD_READ, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(10394), Arg.code(A11yWord.CAPS_BUSY))
-        assertEquals("VoIP a11y guard: CAPS_UNREADABLE (call app uid 10394, read CAPS_BUSY)", line.render())
+        val line = SafeLine.of(V.RT_A11Y_GUARD_READ, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(10394), Arg.code(A11yWord.CAPS_BUSY), Arg.count(3), Arg.count(12))
+        assertEquals("VoIP a11y guard: CAPS_UNREADABLE (call app uid 10394, read CAPS_BUSY, 3 unread since the last line, 12 in all)", line.render())
         assertEquals(line.render(), typed(line.render()))
     }
 
     @Test fun `the debug copy of the health leaves out the lines the always-on log already carries`() {
-        val health = "VoIP sync summary x\nVoIP a11y near capture silenced=FALSE at 0ms\nVoIP a11y guard: CAPS_UNREADABLE (call app uid 1, read CAPS_BUSY)\nfinish: id=1"
+        val health = "VoIP sync summary x\nVoIP a11y near capture silenced=FALSE at 0ms\nVoIP a11y guard: CAPS_UNREADABLE (call app uid 1, read CAPS_BUSY, 0 unread since the last line, 1 in all)\nfinish: id=1"
         assertEquals("VoIP sync summary x\nfinish: id=1\n(2 lines are in the call-end log)", A11yHealthText.withoutRecorded(health))
         assertEquals("nothing of ours", A11yHealthText.withoutRecorded("nothing of ours"))
     }

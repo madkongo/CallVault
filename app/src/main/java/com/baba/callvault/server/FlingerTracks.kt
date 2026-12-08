@@ -15,9 +15,11 @@ import com.baba.callvault.utils.safelog.templates.VoipLines as V
 
 /**
  * AudioFlinger's record tracks, reduced to typed lines (BabApps #523, matrix 5.2 item 3). On Samsung A17 `isClientSilenced` answers null, and the `Sil`
- * column of this table was the only readable flag. The row layout is read from field logs, not from AOSP source:
+ * column of this table was the only readable flag. The row layout is read from field logs and checked against AOSP `RecordTrack::appendDump`:
  * `yes 1136 20054/ 10534 ... 48000 7 00004B00 3840 0 s` = active, id, pid/ uid, ..., rate, source, server, frames, ready, Sil (s silenced, n not). The OnePlus 12
- * (Android 16) adds two columns after Sil: `... 48000 7 00043440 2880 0 n 0.06 t` = latency, then one letter. A dump whose rows do not read either way gives
+ * (Android 16) adds two columns after Sil: `... 48000 7 00043440 2880 0 n 0.06 t` = latency, then one letter. That is AOSP, not the OnePlus: the columns are
+ * printed whenever the server latency is supported, so older field logs of other phones may say TRACKS_NO_ROWS for the same reason; an unreadable latency
+ * prints one word (`unavail`, `new`) instead, a fast track starts with `F`, and the source is hex. A dump whose rows do not read any of these ways gives
  * ONE line saying so, never a guess. Rows of the dump's "Local log" history (led by a dash) are old and never read.
  */
 internal object FlingerTracks {
@@ -38,7 +40,7 @@ internal object FlingerTracks {
 
         /**
          * Called by stop() after the records are released, NEVER waits: when the look is still reading, writes ONE [A11yWord.TRACKS_LATE] line (its rows then
-         * go to the debug log only, so one look is one always-on line). Said at most once, and not at all when the look already said its result.
+         * go to the debug log only, so one look writes ONE always-on result: a single TRACKS_* line, or its track rows (at most MAX_ROWS and a capped line), never both a late line and rows). Said at most once, and not at all when the look already said its result.
          */
         fun closeOut(startedNanos: () -> Long, sink: (SafeLine) -> Unit) {
             if (!claim()) return
@@ -57,35 +59,50 @@ internal object FlingerTracks {
     ): Look? = runCatching {
         val look = Look()
         look.thread = Thread {
-            val out = lines(runCatching(read).getOrNull(), moment, (System.nanoTime() - startedNanos()) / 1_000_000L)
-            out.forEach(if (look.claim()) sink else late) // the call end already said TRACKS_LATE: these rows are for the debug log only
+            val atMs = (System.nanoTime() - startedNanos()) / 1_000_000L
+            val out = runCatching { lines(runCatching(read).getOrNull(), moment, atMs) }.getOrElse { listOf(none(moment, A11yWord.TRACKS_UNREADABLE, atMs)) } // a parse that threw is said, never silence
+            out.forEach(if (look.claim()) sink else late) // the call end already said TRACKS_LATE: these lines are for the debug log only
         }.apply { isDaemon = true; name = "voip-tracks"; start() }
         look
     }.getOrNull()
 
     private val HEX8 = Regex("[0-9A-Fa-f]{8}")
     private const val MAX_TOKENS = 40
+    private const val MAX_SOURCE = 9_999
+    private val LATENCY_WORDS = setOf("unavail", "new")
 
-    /** Where the Sil column is in [t]: the last token (older phones), or three from the end when the latency and a one-letter column follow (OnePlus 12); -1 when neither. */
-    private fun silIndex(t: List<String>): Int {
-        fun isSil(i: Int) = i >= 0 && (t[i] == "s" || t[i] == "n")
-        val last = t.size - 1
-        return when {
-            isSil(last) -> last
-            t.size >= 3 && t[last].length == 1 && t[last][0].isLetter() && t[last - 1].toDoubleOrNull() != null && isSil(last - 2) -> last - 2
-            else -> -1
+    /**
+     * Whether token [i] is the Sil column of a row whose tail agrees with it. AOSP `RecordTrack::appendDump` (frameworks/av, Tracks.cpp) prints after Sil
+     * either nothing (older phones), or a latency and one letter (`0.06 t`), or one word in place of the latency (`unavail`, `new`). The letter could itself
+     * be `s` or `n`, so the choice is made by the tail, never by the letter alone; the caller then checks the columns before Sil.
+     */
+    private fun isSilAt(t: List<String>, i: Int): Boolean {
+        if (i < 0 || (t[i] != "s" && t[i] != "n")) return false
+        return when (t.size - 1 - i) {
+            0 -> true
+            1 -> t[i + 1] in LATENCY_WORDS
+            2 -> t[i + 1].toDoubleOrNull() != null && t[i + 2].length == 1 && t[i + 2][0].isLetter()
+            else -> false
         }
     }
 
-    /** One row as (uid, source, silenced), or null when the row does not read that way. Token by token: no regex runs over the whole line. A leading "|" is the debug log's row joiner. */
+    /** The tokens of a row after the active word: the columns before Sil must read Source (hex), Server (8 hex), FrmCnt, FrmRdy. */
+    private fun columnsRead(t: List<String>, sil: Int): Boolean =
+        sil >= 5 && HEX8.matches(t[sil - 3]) && t[sil - 2].toIntOrNull() != null && t[sil - 1].toIntOrNull() != null && source(t[sil - 4]) != null
+
+    /** AOSP prints the source with `%6X`: hex. 0-9 read the same; 10 is `A`, 1997 (echo reference) is `7CD`. */
+    private fun source(token: String): Int? = token.toIntOrNull(16)?.takeIf { it in 0..MAX_SOURCE }
+
+    /**
+     * One row as (uid, source, silenced), or null when the row does not read that way. Token by token: no regex runs over the whole line. A leading "|" is the
+     * debug log's row joiner; a leading "F" is a fast track (`%c%5s`).
+     */
     private fun row(line: String): Triple<Int, Int, Boolean>? {
-        val t = line.trim().removePrefix("|").trim().split(' ').filter { it.isNotEmpty() }
+        val t = line.trim().removePrefix("|").trim().split(' ').filter { it.isNotEmpty() }.let { if (it.firstOrNull() == "F") it.drop(1) else it }
         if (t.size < 9 || t.size > MAX_TOKENS || (t[0] != "yes" && t[0] != "no") || !t[2].contains('/')) return null
         val uid = (if (t[2].endsWith("/")) t[3] else t[2].substringAfter('/')).toIntOrNull() ?: return null
-        val sil = silIndex(t).takeIf { it >= 5 } ?: return null
-        if (!HEX8.matches(t[sil - 3]) || t[sil - 2].toIntOrNull() == null || t[sil - 1].toIntOrNull() == null) return null
-        val source = t[sil - 4].toIntOrNull()?.takeIf { it in 0..999 } ?: return null
-        return Triple(uid, source, t[sil] == "s")
+        val sil = listOf(t.size - 1, t.size - 2, t.size - 3).firstOrNull { isSilAt(t, it) && columnsRead(t, it) } ?: return null
+        return Triple(uid, source(t[sil - 4]) ?: return null, t[sil] == "s")
     }
 
     private const val LOG_ROW_JOINER = " | "

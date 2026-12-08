@@ -45,7 +45,7 @@ internal object A11yHealthText {
     private val PERMS = Regex("""VoIP a11y shell permissions: capture-output=$WORD concurrent-bypass=$WORD""")
     private val OWN = Regex("""VoIP a11y $WORD \(recorder uid (\d{1,10})\)""")
     private val GUARD = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10})\)""")
-    private val GUARD_READ = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10}), read $WORD\)""")
+    private val GUARD_READ = Regex("""VoIP a11y guard: $WORD \(call app uid (-?\d{1,10}), read $WORD, (\d{1,7}) unread since the last line, (\d{1,7}) in all\)""")
 
     fun linesIn(health: String?): List<String> =
         health?.lineSequence()?.map { it.trim() }?.filter { it.startsWith(LIST_PREFIX) || it.startsWith(PATH_PREFIX) || it == ROOT_TEXT || it == ABANDONED_TEXT }?.toList().orEmpty()
@@ -122,7 +122,7 @@ internal object A11yHealthText {
             val g = m.groupValues
             return RecorderHealthText.line(V.RT_A11Y_TRACKS, Arg.code(moment(g[1]) ?: return null), Arg.code(word(g[2]) ?: return null), Arg.ms(g[3].toLong()))
         }
-        GUARD_READ.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD_READ, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt()), Arg.code(word(m.groupValues[3]) ?: return null)) }
+        GUARD_READ.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD_READ, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt()), Arg.code(word(m.groupValues[3]) ?: return null), Arg.count(m.groupValues[4].toInt()), Arg.count(m.groupValues[5].toInt())) }
         GUARD.matchEntire(t)?.let { m -> return RecorderHealthText.line(V.RT_A11Y_GUARD, Arg.code(word(m.groupValues[1]) ?: return null), Arg.uid(m.groupValues[2].toInt())) }
         return null
     }

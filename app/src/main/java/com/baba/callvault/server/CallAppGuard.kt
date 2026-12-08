@@ -94,6 +94,8 @@ internal class NearGuard(
     private val callAppDevice: (Int) -> List<VoipCallCandidates.RawCap>? = { null },
     /** Why the last [readCaps] gave nothing (the bounded read's outcome), asked only after a null read and only to say it. Null = not told. */
     private val capsWhy: () -> A11yWord? = { null },
+    /** Called just before each [readCaps], so a read that never produced its own reason cannot be told with an older one. */
+    private val capsReadStart: () -> Unit = {},
     private val log: (SafeLine) -> Unit,
 ) {
     interface Actions {
@@ -156,9 +158,10 @@ internal class NearGuard(
         if (muted == true && !muteSnapshotTaken) { muteSnapshotTaken = true; runCatching { actions.trackSnapshot(A11yWord.FIRST_MUTE) } }
         if (near != lastNear || !nearSaid) { lastNear = near; nearSaid = true; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.tri(near)), Arg.ms(nowMs))) }
         if (routeReadAtMs == Long.MIN_VALUE || nowMs - routeReadAtMs >= ROUTE_PERIOD_MS) { routeReadAtMs = nowMs; noteRoute(runCatching(nearRoute).getOrNull(), nowMs) }
+        runCatching(capsReadStart)
         val caps = readCaps()
         lastCaps = caps; lastCapsAtMs = nowMs
-        if (caps == null) { noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
+        if (caps == null) { totalUnread++; noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
         val uid = callUid().also { lastUid = it }
         if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
         val mine = CallAppCaptures.of(caps, uid)
@@ -198,13 +201,17 @@ internal class NearGuard(
     private var uidSaid = false
     private var thirdPartySaid = false
     private var unreadableAtMs = Long.MIN_VALUE
-    private var lastUid = -1 // the call app's uid at the last reading that had one; only said, never acted on
+    private var lastUid = -1 // the call app's uid at the last reading that had one; only said, never acted on. Like every field here it is touched by tick() only, and tick() runs on the call's one worker thread
+    private var hiddenUnread = 0 // unreadable readings since the last line said it; [totalUnread] is the call's count
+    private var totalUnread = 0
 
-    /** The call app's captures could not be read: said with the uid last looked for and why, at most once per [UNREADABLE_GAP_MS]. */
+        /** The call app's captures could not be read: said with the uid last looked for, why, how many readings the gap hid since the last line and how many in all; at most once per [UNREADABLE_GAP_MS]. */
     private fun noteUnreadable(nowMs: Long) {
-        if (unreadableAtMs != Long.MIN_VALUE && nowMs - unreadableAtMs < UNREADABLE_GAP_MS) return
+        if (unreadableAtMs != Long.MIN_VALUE && nowMs - unreadableAtMs < UNREADABLE_GAP_MS) { hiddenUnread++; return }
+        val hidden = hiddenUnread
+        hiddenUnread = 0
         unreadableAtMs = nowMs
-        note(SafeLine.of(V.RT_A11Y_GUARD_READ, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(lastUid), Arg.code(runCatching(capsWhy).getOrNull() ?: A11yWord.CAPS_NO_VALUE)))
+        note(SafeLine.of(V.RT_A11Y_GUARD_READ, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(lastUid), Arg.code(runCatching(capsWhy).getOrNull() ?: A11yWord.CAPS_NO_VALUE), Arg.count(hidden), Arg.count(totalUnread)))
     }
 
     /** Both silenced: said once per episode. */

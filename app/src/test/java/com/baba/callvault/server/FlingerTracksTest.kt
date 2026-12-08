@@ -101,7 +101,8 @@ class FlingerTracksTest {
     }
 
     @Test fun `the same dump as the debug log shows it, rows joined by a bar, reads the same`() {
-        val joined = fixture("op12-voip-tracks-12s-call.txt").lines().filter { it.isNotBlank() }.joinToString(" | ") { "| $it".removePrefix("| ") }
+        val joined = "| " + fixture("op12-voip-tracks-12s-call.txt").lines().filter { it.isNotBlank() }.joinToString(" | ") { it.trim() }
+        assertTrue(joined.startsWith("| #") && joined.contains(" | yes "))
         val a = FlingerTracks.lines(joined, A11yWord.FIRST_MUTE, 1).map { it.render() }
         assertEquals(FlingerTracks.lines(fixture("op12-voip-tracks-12s-call.txt"), A11yWord.FIRST_MUTE, 1).map { it.render() }, a)
         assertEquals(3, a.size)
@@ -129,5 +130,36 @@ class FlingerTracksTest {
         assertEquals("one look, one always-on line: $out", 1, out.size)
         assertTrue(out.single().contains("TRACKS_LATE"))
         assertEquals(listOf("VoIP a11y flinger tracks CALL_END: TRACKS_NO_ROWS at"), late.map { it.substringBeforeLast(' ') })
+    }
+
+    // ---- the forms AOSP's RecordTrack::appendDump can print, made by changing ONE column of the real OnePlus 12 row ----
+
+    private val realRow = "yes   2279     681/  10394   18209    2911  A  0x000 00000001 00000010  48000      7 00043440   2880      0   n    0.06 t"
+
+    private fun one(row: String) = FlingerTracks.lines(row, A11yWord.FIRST_MUTE, 1).single().render()
+    private val read7 = "VoIP a11y flinger track FIRST_MUTE: uid 10394 source 7 silenced=FALSE at 1ms"
+
+    @Test fun `the real row itself reads`() = assertEquals(read7, one(realRow))
+
+    @Test fun `a latency that is a word, unavail or new, reads`() {
+        assertEquals(read7, one(realRow.replace("   0.06 t", "  unavail")))
+        assertEquals(read7, one(realRow.replace("   0.06 t", "       new")))
+    }
+
+    @Test fun `a trailing letter that is s or n is not taken for Sil`() {
+        assertEquals(read7, one(realRow.replace("0.06 t", "0.06 n")))
+        assertEquals(read7.replace("FALSE", "TRUE"), one(realRow.replace("0   n    0.06 t", "0   s    0.06 s")))
+    }
+
+    @Test fun `a fast track led by F reads`() = assertEquals(read7, one("F  $realRow"))
+
+    @Test fun `a source printed in hex reads, 10 as A and 1997 as 7CD`() {
+        assertEquals(read7.replace("source 7", "source 10"), one(realRow.replace("48000      7", "48000      A")))
+        assertEquals(read7.replace("source 7", "source 1997"), one(realRow.replace("48000      7", "48000    7CD")))
+    }
+
+    @Test fun `a row whose tail is none of those is dropped, not guessed`() {
+        assertEquals("VoIP a11y flinger tracks FIRST_MUTE: TRACKS_NO_ROWS at 1ms", one(realRow.replace("0.06 t", "0.06 t extra")))
+        assertEquals("VoIP a11y flinger tracks FIRST_MUTE: TRACKS_NO_ROWS at 1ms", one(realRow.replace("   0.06 t", "  bogus")))
     }
 }
