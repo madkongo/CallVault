@@ -181,6 +181,25 @@ internal object AfterCallOverlay {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) view.findOnBackInvokedDispatcher() else null
     }
 
+    /** Whether the app lock is on; a seam for tests. Read off the main thread (prefs and BiometricManager). */
+    @androidx.annotation.VisibleForTesting
+    internal var isAppLockOn: (Context) -> Boolean = { AppLock.isEnabled(it) }
+
+    /**
+     * The card's text under "Keep this recording?". With the app lock on, the card is drawn outside the app before any unlock, so it
+     * names neither the person, the number nor the calling app: "Call · 4:07" (security review 2.5.2, E9). The outcome and backup
+     * lines carry no name and stay.
+     */
+    internal fun subtitleFor(context: Context, held: AfterCallDecisions.Held, appLockOn: Boolean): String =
+        listOfNotNull(
+            AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held), hideWho = appLockOn),
+            AfterCallText.detailLines(context, held),
+        ).joinToString("\n")
+
+    /** What the shown card says, or null with no card; for tests. Main thread. */
+    @androidx.annotation.VisibleForTesting
+    internal fun shownSubtitleForTest(): String? = window?.subtitleForTest()
+
     private class Question(val displayName: String, val subtitle: String)
 
     /** One shown window: its view, its Compose owners, and the state the card draws. */
@@ -199,6 +218,8 @@ internal object AfterCallOverlay {
 
         /** Held strongly: SharedPreferences keeps listeners only weakly. Called on the main thread. */
         private val storeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
+
+        fun subtitleForTest(): String? = question?.subtitle
 
         private val root = object : FrameLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -321,7 +342,7 @@ internal object AfterCallOverlay {
                 val next = withContext(Dispatchers.IO) {
                     runCatching {
                         AfterCallDecisions.nextToAsk(context)?.let { held ->
-                            Question(held.displayName, listOfNotNull(AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)), AfterCallText.detailLines(context, held)).joinToString("\n"))
+                            Question(held.displayName, subtitleFor(context, held, isAppLockOn(context)))
                         }
                     }.getOrNull()
                 }

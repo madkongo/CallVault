@@ -32,6 +32,10 @@ import com.baba.callvault.utils.AppLogger
  */
 internal object AfterCallNotifier {
 
+    /** Whether the app lock is on; a seam for tests. */
+    @androidx.annotation.VisibleForTesting
+    internal var isAppLockOn: (Context) -> Boolean = { com.baba.callvault.system.AppLock.isEnabled(it) }
+
     private const val TAG = "CV:AfterCall"
     const val CHANNEL_ID = "after_call_question"
 
@@ -66,7 +70,8 @@ internal object AfterCallNotifier {
     fun prepareQuestion(base: Context, held: AfterCallDecisions.Held): () -> Unit {
         val context = LocalizedContext.of(base)
         val name = held.displayName
-        val title = AfterCallText.notificationTitle(context, name, AfterCallText.durationOf(context, held))
+        // With the app lock on, the shade (outside the app, before any unlock) names nobody (security review 2.5.2, E9).
+        val title = AfterCallText.notificationTitle(context, name, AfterCallText.durationOf(context, held), hideWho = isAppLockOn(context))
         val builder = base(context, held)
             .setContentTitle(title)
             .setContentText(AfterCallText.questionText(context))
