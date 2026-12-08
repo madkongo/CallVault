@@ -643,19 +643,9 @@ object VoipRecordingCoordinator {
         runCatching {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             AppLogger.i(TAG, "App-call route at ${ROUTE_REPORT_DELAY_MS / 1000}s: ${describeRoute(am)}")
-            val latency = RecorderConnection.service?.diagnosticDump("audio_latency", null)
-                ?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.joinToString(" | ")
-            AppLogger.i(TAG, "App-call output threads: ${latency ?: "(unavailable)"}")
-            // Where the call's audio is going, for a far party that comes out silent — see DiagnosticDumps.
-            // Several lines per dump, each capped, so a report carries them whole.
-            listOf("voip_policy", "voip_players", "voip_tracks").forEach { key ->
-                val dump = RecorderConnection.service?.diagnosticDump(key, null)
-                    ?.lineSequence()?.map { it.trim() }?.filter { it.isNotEmpty() }?.toList().orEmpty()
-                if (dump.isEmpty()) AppLogger.i(TAG, "App-call $key: (unavailable)")
-                dump.chunked(ROUTING_LINES_PER_LOG_LINE).forEachIndexed { i, part ->
-                    AppLogger.i(TAG, "App-call $key [${i + 1}]: ${part.joinToString(" | ")}")
-                }
-            }
+            // BabApps #545 S1-H5: these four recorder dumps feed only the debug log, so they are taken only while it is on (the always-on summary lines do not use them).
+            val debugLoggingOn = AppPreferences(context).isLoggingEnabled()
+            RouteDiagnosticDumps.take(debugLoggingOn, { key -> RecorderConnection.service?.diagnosticDump(key, null) }, { AppLogger.i(TAG, it) }, ROUTING_LINES_PER_LOG_LINE)
         }.onFailure { AppLogger.d(TAG, "route report failed: ${it.message}") }
     }
 
