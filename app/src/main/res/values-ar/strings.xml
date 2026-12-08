@@ -337,7 +337,7 @@
     <string name="permissions_title">إعداد الأذونات</string>
     <string name="placeholder_contact_name_desc">اسم جهة الاتصال، إذا كان متاحًا</string>
     <string name="placeholder_cross_country_desc">يشير إلى ما إذا كانت المكالمة عابرة للبلدان (صحيح/خطأ)</string>
-    <string name="settings_file_name_date_help">في التاريخ، ‎.850‎ هي أجزاء من الثانية، تُحفظ كي لا يتشارك تسجيلان الاسم نفسه، و‎+0000‎ هي المنطقة الزمنية للهاتف.</string>
+    <string name="settings_file_name_date_help">في التاريخ، الأرقام الثلاثة بعد النقطة هي أجزاء من الثانية، تُحفظ كي لا يتشارك تسجيلان الاسم نفسه، والجزء الأخير الذي يبدأ بـ +/- هو المنطقة الزمنية للهاتف.</string>
     <string name="placeholder_date_desc">التاريخ والوقت الحاليين</string>
     <string name="placeholder_day_desc">اليوم، مثل 20261112</string>
     <string name="placeholder_day_dashed_desc">اليوم مع الشرطات، مثل 2026-11-12</string>
