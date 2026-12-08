@@ -85,10 +85,29 @@ object MicOpReport {
 
     private const val MAX_SHELL_PROCS = 40
 
-    private val UID = Regex("""^\s*Uid (\d+):""")
+    private val UID = Regex("""^\s*Uid ([^\s:]+):""")
     private val PACKAGE = Regex("""^\s*Package (\S+):""")
     private val OP = Regex("""^\s*([A-Z_]+) \(""")
     private val RUNNING = Regex("""^\s*Running start at:\s*(\S+)""")
+
+    private val ANY_UID_LINE = Regex("""^\s*Uid [^\s:]+:""", RegexOption.MULTILINE)
+
+    private val DUMP_HEADER = Regex("""^\s*Current AppOps Service state:""", RegexOption.MULTILINE)
+
+    /**
+     * True when [text] is an appops dump: it has the `Current AppOps Service state:` header, or at least one `Uid <n>:` block.
+     * A valid `--op` dump of an op nobody has used prints the header and NO Uid block (measured on an OP9): that is a real
+     * "nothing held". Error text ("Error: Unknown operation string", "Unknown option"), usage and blank are not dumps.
+     */
+    fun looksLikeAppOpsDump(text: String?): Boolean =
+        !text.isNullOrBlank() && (DUMP_HEADER.containsMatchIn(text) || ANY_UID_LINE.containsMatchIn(text))
+
+    /**
+     * [heldMicOps], or null (UNKNOWN) when [dumpsysAppops] is not an appops dump at all (null, blank, "Unknown option", an error).
+     * An empty list means a real dump with no running mic op; never confuse the two.
+     */
+    fun heldMicOpsOrNull(dumpsysAppops: String?): List<HeldOp>? =
+        if (looksLikeAppOpsDump(dumpsysAppops)) heldMicOps(dumpsysAppops!!) else null
 
     /**
      * Every microphone op currently running, in dump order.
@@ -120,18 +139,19 @@ object MicOpReport {
      * The section as it appears in the report: a verdict first, then the evidence. [recorder] is who CallVault's recorder
      * runs as (§3.6); "another app" is said only for an op of a uid that is neither root nor the shell user.
      */
-    fun render(dumpsysAppops: String?, recorder: RecorderUid = RecorderUid.SHELL): String {
-        if (dumpsysAppops.isNullOrBlank()) {
+    fun render(dumpsysAppops: String?, recorder: RecorderUid = RecorderUid.SHELL, readsCallMic: Boolean = true): String {
+        if (!looksLikeAppOpsDump(dumpsysAppops)) {
             return "--- Microphone app-op (what the green dot actually follows) ---\n" +
                 "Could not read `dumpsys appops` — section unavailable."
         }
-        val held = heldMicOps(dumpsysAppops)
+        val held = heldMicOpsOrNull(dumpsysAppops).orEmpty()
         return buildString {
             appendLine("--- Microphone app-op (what the green dot actually follows) ---")
             if (held.isEmpty()) {
                 appendLine(
-                    "No microphone app-op is running. Nothing on this phone is holding the " +
-                        "microphone right now, so the green dot should be off."
+                    "No microphone app-op is running among those read here (" +
+                        (if (readsCallMic) "RECORD_AUDIO and PHONE_CALL_MICROPHONE" else "RECORD_AUDIO only; PHONE_CALL_MICROPHONE could not be read") +
+                        "), so the green dot should be off unless another microphone op (hotword or sound-trigger) holds it."
                 )
             } else {
                 val anyPrivileged = held.any { MicAttribution.isPrivileged(it.uid) }

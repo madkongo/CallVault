@@ -33,15 +33,6 @@ import com.baba.callvault.utils.safelog.templates.VoipLines
  */
 object VoipNormalModePolicy {
 
-    /** The lookup key of a voice-audio change: the two counts, never the player kinds (G03-C, #325). */
-    fun voiceKey(voiceCallPlayers: Int, voiceCommRecorders: Int): String = "$voiceCallPlayers/$voiceCommRecorders"
-
-    /**
-     * Whether a change of the voice-audio key runs a descriptive owners lookup (a recorder `dumpsys audio`). Not for a live pair
-     * with no call yet: that pair's own judge looks, once per try, and logs its owners (G03-C, #325).
-     */
-    fun lookUpOnKeyChange(callActive: Boolean, bothLive: Boolean): Boolean = callActive || !bothLive
-
     /** How long both must be live, without a gap, before this starts a recording. */
     const val HOLD_MS = 2_000L
 

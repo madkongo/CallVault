@@ -128,7 +128,7 @@ object MicOpAutoHeal {
     internal fun checkIdle(context: Context) {
         if (callOrRecordingActive(context) || scheduled.get()) return
         if (!IdleStrayCheck.claimRead(SystemClock.elapsedRealtime())) return
-        val held = recorderMicOps()
+        val held = recorderMicOps(context)
         val captures = readHeldCaptures()
         val proxyHeld = HandoffReceiver.holdsCapture()
         // Asked again after the reads: a call that began meanwhile makes this look stale, so it says nothing.
@@ -180,7 +180,7 @@ object MicOpAutoHeal {
     internal fun checkAndHeal(context: Context, what: CheckAfter) {
         val prefs = AppPreferences(context)
         val shizuku = prefs.getPrivilegedMode().needsShizuku
-        val held = recorderMicOps()
+        val held = recorderMicOps(context)
         if (held == null) {
             record(context, SafeLine.of(M.CK_UNREADABLE, what.arg()))
             return
@@ -268,7 +268,7 @@ object MicOpAutoHeal {
     private class RealPorts(private val context: Context, private val shizuku: Boolean) : MicOpHealPorts {
         override fun callActive(): Boolean = callOrRecordingActive(context)
 
-        override fun heldOps(): List<String>? = recorderMicOps()?.map { it.startedAt }
+        override fun heldOps(): List<String>? = recorderMicOps(context)?.map { it.startedAt }
 
         override fun strayHeld(): Int = (readHeldCaptures()?.strayCount ?: 0) + if (HandoffReceiver.holdsCapture()) 1 else 0
 
@@ -409,14 +409,26 @@ object MicOpAutoHeal {
     /**
      * The running microphone ops of the uid the recorder runs as, read through it, or null when they could not be
      * read. Usually the shell (2000); root (0) when Shizuku runs as root, as on a Samsung S24 Ultra report.
+     *
+     * Read ONLY with the source-filtered "appops_mic" (`dumpsys appops --op RECORD_AUDIO`): the unfiltered dump holds
+     * AppOpsService's global lock for seconds on some phones (BabApps #543, GitHub #97), so there is no fallback to it. A failed
+     * read, or an answer that is not an appops dump, is UNKNOWN (null), never an empty list ("nothing held"), and says why in one
+     * always-on line. No recorder at all is not a failed read and says nothing here (the caller's own line covers it).
      */
-    private fun recorderMicOps(): List<MicOpReport.HeldOp>? {
+    private fun recorderMicOps(context: Context): List<MicOpReport.HeldOp>? {
         val service = RecorderConnection.service ?: return null
         val uid = runCatching { service.hostUid().toString() }.getOrDefault(MicOpReport.SHELL_UID)
-        val dump = runCatching { service.diagnosticDump("appops_mic", null) }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: runCatching { service.diagnosticDump("appops_all", null) }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: return null
-        return MicOpReport.heldMicOps(dump).filter { it.uid == uid }
+        val answer = runCatching { service.diagnosticDump("appops_mic", null) }
+        if (answer.isFailure) {
+            record(context, SafeLine.of(M.CK_OPS_READ_THREW))
+            return null
+        }
+        val held = MicOpReport.heldMicOpsOrNull(answer.getOrNull())
+        if (held == null) {
+            record(context, SafeLine.of(if (answer.getOrNull().isNullOrBlank()) M.CK_OPS_READ_NO_ANSWER else M.CK_OPS_READ_NOT_A_DUMP))
+            return null
+        }
+        return held.filter { it.uid == uid }
     }
 
     /** What the recorder's own books say it still holds, or null when it cannot say (no recorder, or an older build): unknown, not zero. */

@@ -1,0 +1,15 @@
+Current AppOps Service state:
+  Uid 0:
+    state=cch
+    Package root:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [cch-s] 2026-12-08 14:39:43.486 (-53ms) duration=+78ms
+          Running start at: +9s
+        ]
+  Uid 2000:
+    Package com.android.shell:
+      RECORD_AUDIO (allow): 
+        null=[
+          Access: [cch-s] 2026-12-08 12:00:00.000 (-2h) duration=+3s
+        ]

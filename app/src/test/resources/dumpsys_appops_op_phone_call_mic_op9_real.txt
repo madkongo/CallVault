@@ -1,0 +1,40 @@
+Current AppOps Service state:
+  Settings:
+    top_state_settle_time=+5s0ms
+    fg_service_state_settle_time=+5s0ms
+    bg_state_settle_time=+1s0ms
+
+  All op active watchers:
+    c24a8b2 ->
+        [COARSE_LOCATION, FINE_LOCATION, SYSTEM_ALERT_WINDOW, CAMERA, RECORD_AUDIO, MONITOR_HIGH_POWER_LOCATION, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_SOUNDTRIGGER_AUDIO, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        ActiveCallback{bc90953 watchinguid=-1 from uid=u0a209 pid=3818}
+  All op started watchers:
+    c414cf9 ->
+        [CAMERA, RECORD_AUDIO, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        StartedCallback{c50e7af watchinguid=-1 from uid=1000 pid=2204}
+  All op noted watchers:
+    2ae4003 ->
+        [COARSE_LOCATION, FINE_LOCATION, SYSTEM_ALERT_WINDOW, CAMERA, RECORD_AUDIO, MONITOR_HIGH_POWER_LOCATION, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_SOUNDTRIGGER_AUDIO, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        NotedCallback{b6f35bb watchinguid=-1 from uid=u0a209 pid=3818}
+    664c543 ->
+        [CAMERA, RECORD_AUDIO, PHONE_CALL_MICROPHONE, PHONE_CALL_CAMERA, RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO]
+        NotedCallback{7286345 watchinguid=-1 from uid=1000 pid=2204}
+
+  Uid 1000:
+    state=pers
+    capability=LCMNFU
+    appWidgetVisible=false
+    Package com.android.server.telecom:
+      PHONE_CALL_MICROPHONE (allow): 
+        null=[
+          Access: [pers-s] 2026-12-08 10:40:25.312 (-8h51m6s502ms) duration=+9s179ms
+        ]
+
+
+  AppOps policy location tags:
+    #0: 10116=com.google.android.gms[awareness_provider, activity_recognition_provider, network_location_provider, gnss_location_provider, network_location_calibration, current_semantic_location, fused_location_provider, wearable_flp_shim, geofencer_provider]
+    #1: 1000=android[LocationService, GnssService]
+
+  AppOps policy activity recognition tags:
+    #0: 10116=com.google.android.gms[awareness_provider, activity_recognition_provider, current_semantic_location, fused_location_provider, geofencer_provider]
+
