@@ -345,6 +345,22 @@ class VoipCallerNameTest {
     }
 
     @Test
+    fun `a dump that takes longer than the window is not run again at once`() {
+        lateinit var sh: Shell
+        sh = Shell(list = null, dump = { sh.t += 2_500; ringingRecord }).also { it.install() }
+        assertEquals(VoipCallerName.AnswerState.RINGING, VoipCallerName.answerState("com.whatsapp"))
+        sh.t += 100
+        assertEquals(VoipCallerName.AnswerState.RINGING, VoipCallerName.answerState("com.whatsapp"))
+        assertEquals("the window counts from when the slow dump returned", 1, sh.dumps)
+    }
+
+    @Test
+    fun `a read that throws is unknown, never no notification`() {
+        Shell(list = null, dump = { throw IllegalStateException("binder died") }).install()
+        assertEquals(VoipCallerName.AnswerState.UNKNOWN, VoipCallerName.answerState("com.whatsapp"))
+    }
+
+    @Test
     fun `a failed dump is unknown, never no notification, and is retried after the window`() {
         var fail = true
         val sh = Shell(list = null, dump = { if (fail) null else whatsappRecord }).also { it.install() }

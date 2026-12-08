@@ -103,7 +103,7 @@ internal object VoipCallerName {
             DumpRead.Unknown -> AnswerState.UNKNOWN
             is DumpRead.Text -> extractAnswerState(read.text, packageName)
         }
-    }.onFailure { AppLogger.d(TAG, "Answer lookup failed: ${it.message}") }.getOrDefault(AnswerState.NO_NOTIFICATION)
+    }.onFailure { AppLogger.d(TAG, "Answer lookup failed: ${it.message}") }.getOrDefault(AnswerState.UNKNOWN)
 
     /**
      * [AnswerState] from [packageName]'s ongoing record that is marked as a call (category=call, a CallStyle type
@@ -333,7 +333,7 @@ internal object VoipCallerName {
         val cached = cachedDump
         if (cached != null && now - cached.atMs in 0 until DUMP_THROTTLE_MS) return cached.text
         val text = readNotificationDump()
-        cachedDump = CachedDump(now, text)
+        cachedDump = CachedDump(clockMs(), text) // stamped after the dump returns, so a slow dump is not re-run at once
         text
     }
 
