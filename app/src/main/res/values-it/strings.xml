@@ -299,6 +299,7 @@
     <string name="permissions_title">Impostazioni Permessi</string>
     <string name="placeholder_contact_name_desc">Il nome del contatto, se disponibile</string>
     <string name="placeholder_cross_country_desc">Indica se la chiamata è internazionale (true/false)</string>
+    <string name="settings_file_name_date_help">Nella data, .850 sono i millisecondi, così due registrazioni non hanno mai lo stesso nome, e +0000 è il fuso orario del telefono.</string>
     <string name="placeholder_date_desc">La data e l\'ora correnti</string>
     <string name="placeholder_day_desc">Il giorno, come 20261112</string>
     <string name="placeholder_day_dashed_desc">Il giorno con trattini, come 2026-11-12</string>

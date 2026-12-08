@@ -282,6 +282,7 @@
     <string name="permissions_title">歡迎，請完成初始化</string>
     <string name="placeholder_contact_name_desc">聯絡人名稱（如是聯絡人）</string>
     <string name="placeholder_cross_country_desc">是否為國際電話（是/否）</string>
+    <string name="settings_file_name_date_help">日期中的 .850 是毫秒，用來確保兩段錄音不會同名；+0000 是手機的時區。</string>
     <string name="placeholder_date_desc">目前日期和時間</string>
     <string name="placeholder_direction_desc">撥出／來電</string>
     <string name="placeholder_phone_number_desc">對方號碼</string>

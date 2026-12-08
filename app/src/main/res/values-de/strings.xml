@@ -299,6 +299,7 @@
     <string name="permissions_title">Berechtigungseinrichtung</string>
     <string name="placeholder_contact_name_desc">Der Kontaktname, falls verfügbar</string>
     <string name="placeholder_cross_country_desc">Gibt an, ob der Anruf grenzüberschreitend ist (true/false)</string>
+    <string name="settings_file_name_date_help">Im Datum sind .850 die Millisekunden, damit nie zwei Aufnahmen denselben Namen haben, und +0000 ist die Zeitzone des Telefons.</string>
     <string name="placeholder_date_desc">Das aktuelle Datum und die Uhrzeit</string>
     <string name="placeholder_day_desc">Der Tag, z. B. 20261112</string>
     <string name="placeholder_day_dashed_desc">Der Tag mit Bindestrichen, z. B. 2026-11-12</string>

@@ -453,6 +453,7 @@
     <string name="permissions_title">Ρύθμιση δικαιωμάτων</string>
     <string name="placeholder_contact_name_desc">Το όνομα της επαφής, αν είναι διαθέσιμο</string>
     <string name="placeholder_cross_country_desc">Υποδεικνύει αν η κλήση είναι διεθνής (true/false)</string>
+    <string name="settings_file_name_date_help">Στην ημερομηνία, το .850 είναι χιλιοστά του δευτερολέπτου, ώστε δύο ηχογραφήσεις να μην έχουν ποτέ το ίδιο όνομα, και το +0000 είναι η ζώνη ώρας του τηλεφώνου.</string>
     <string name="placeholder_date_desc">Η τρέχουσα ημερομηνία και ώρα</string>
     <string name="placeholder_day_desc">Η ημέρα, π.χ. 20261112</string>
     <string name="placeholder_day_dashed_desc">Η ημέρα με παύλες, π.χ. 2026-11-12</string>
