@@ -13,4 +13,29 @@
     <string name="after_call_undo">Скасувати</string>
     <string name="after_call_popup_title">Зберегти цей запис?</string>
     <string name="after_call_popup_call">Дзвінок</string>
+    <string name="after_call_auto_keep_after">Якщо ви не відповісте, запис буде збережено. Час від першого показу цього запитання: %1$s.</string>
+    <string name="after_call_auto_delete_after">Якщо ви не відповісте, запис буде видалено. Час від першого показу цього запитання: %1$s.</string>
+    <string name="after_call_not_backed_up">Резервної копії не буде, доки ви не вирішите.</string>
+    <string name="after_call_waiting_keep_all">Зберегти все</string>
+    <string name="after_call_waiting_delete_all">Видалити все</string>
+    <string name="after_call_waiting_later">Пізніше</string>
+    <string name="after_call_waiting_undo_all">Скасувати все</string>
+    <string name="after_call_waiting_delete_all_message">Їх буде видалено з цього телефона та з Drive.</string>
+    <string name="after_call_waiting_deleted_row">Запис видалено</string>
+    <string name="after_call_already_deleted_by_timeout">Цей дзвінок уже було видалено, коли минув його час.</string>
+    <string name="after_call_undo_too_late">Надто пізно скасовувати: цей дзвінок видаляється.</string>
+    <string name="waiting_answer_label">Чекає на вашу відповідь</string>
+    <string name="waiting_answer_label_not_backed_up">Чекає на вашу відповідь · резервної копії не буде, доки ви не вирішите</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d дзвінок чекає на вашу відповідь</item>
+        <item quantity="few">%1$d дзвінки чекають на вашу відповідь</item>
+        <item quantity="many">%1$d дзвінків чекають на вашу відповідь</item>
+        <item quantity="other">%1$d дзвінка чекають на вашу відповідь</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Видалити %1$d запис?</item>
+        <item quantity="few">Видалити %1$d записи?</item>
+        <item quantity="many">Видалити %1$d записів?</item>
+        <item quantity="other">Видалити %1$d запису?</item>
+    </plurals>
 </resources>

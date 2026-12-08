@@ -8,7 +8,7 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_unanswered_delete_title">Töröljük a meg nem válaszolt hívásokat?</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
-    <string name="g09_unanswered_delete_message">Ha a \"Kérdezzen meg\" be van kapcsolva és a \"Törlés 24 óra után\" van kiválasztva, a 24 órán belül nem megválaszolt hívás törlődik erről a telefonról. Ez nem vonható vissza.</string>
+    <string name="g09_unanswered_delete_message">Ha a \"Kérdezzen meg\" be van kapcsolva és a \"Törlés\" van kiválasztva, a választott időn belül nem megválaszolt hívás törlődik erről a telefonról, és a Drive-ról is, ha az a másolat még pontosan az, amit ez a telefon feltöltött. A már várakozó hívások a teljes időt megkapják mostantól. Ez nem vonható vissza.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_change_confirm">Igen, módosítom</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
@@ -16,4 +16,6 @@
         <item quantity="one">%d nap</item>
         <item quantity="other">%d nap</item>
     </plurals>
+    <string name="g09_shorter_delay_title">Korábban töröljük a meg nem válaszolt hívásokat?</string>
+    <string name="g09_shorter_delay_message">A már várakozó hívások ezt a rövidebb időt kapják, mostantól számolva. A meg nem válaszolt hívás törlődik, amikor ez az idő lejár. Ez nem vonható vissza.</string>
 </resources>

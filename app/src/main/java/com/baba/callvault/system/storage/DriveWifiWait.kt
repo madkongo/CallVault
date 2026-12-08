@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
@@ -82,7 +83,7 @@ object DriveWifiWait {
         val n = waitingCount(
             true, prefs.getStorageTarget(), mode,
             lastScheduledAt(mode, prefs.getSyncTimeHour(), prefs.getSyncTimeMinute(), prefs.getSyncDayOfWeek(), now),
-            prefs.getUnmeteredSeenAt(), rows, ownership, AfterCallDecisions.pendingNames(context), now,
+            prefs.getUnmeteredSeenAt(), rows, ownership, AfterCallDecisions.noUploadNamesOrNull(context, prefs.isAfterCallBackupWhileWaiting()) ?: return, now,
         )
         if (n > 0) SilentFailureNotifier.warnDriveWaitingForWifi(context, n) else SilentFailureNotifier.clearDriveWaitingForWifi(context)
     }

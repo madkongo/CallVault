@@ -27,6 +27,7 @@ import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
@@ -80,36 +81,51 @@ object RecordingDeleter {
     /** Whether a delete holds the lock now. For the test that proves the after-call withdraw runs after it is released. */
     internal val isBusy: Boolean get() = deleteLock.isLocked
 
-    /** Deletes every copy of [items] in every configured folder, the way a whole-recording delete always did, per copy. */
-    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>): DeleteOutcome =
+    /**
+     * Deletes every copy of [items] in every configured folder, the way a whole-recording delete always did, per copy.
+     * [stillWanted], when given, is asked INSIDE the delete lock, right before anything is touched: false (or a throw) deletes nothing
+     * and the outcome reads as failed. The after-call question uses it so an answer that lands while the delete waits for the lock wins.
+     */
+    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>, stillWanted: (() -> Boolean)? = null): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (items.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             // The pairs come from the items themselves: a screen's URI belongs to its own name, whatever the catalog holds.
-            deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.displayName to it.uri })
+            deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.displayName to it.uri }, stillWanted)
         }
+
+    /** The outcome of a delete whose [deleteRecordings]/[deleteCopies] precondition said no: nothing was touched. */
+    private val NOT_WANTED = DeleteOutcome(deleted = false, survivors = emptyList(), failed = true)
+
+    /** Asks [stillWanted] under the lock; a throw is UNKNOWN, which deletes nothing. */
+    private fun isStillWanted(stillWanted: (() -> Boolean)?): Boolean =
+        stillWanted == null || runCatching(stillWanted).onFailure { AppLogger.w(TAG, "A delete precondition failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
 
     /**
      * Deletes only the files at [uris] (one copy each: the Device or the Drive copy of a recording, or a retry). The tap's record
      * names THESE copies and nothing wider, so an interrupted or refused single-copy delete is never finished as a whole-call
      * delete; the user's data goes only with the LAST copy. Guarded and serialised exactly like the name path.
      */
-    suspend fun deleteCopies(context: Context, uris: List<Uri>): DeleteOutcome =
+    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true, stillWanted: (() -> Boolean)? = null): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             val marks = RunMarks()
-            val outcome = deleteLock.withLock { deleteCopiesLocked(context, uris.distinct(), marks) }
+            val outcome = deleteLock.withLock {
+                if (!isStillWanted(stillWanted)) NOT_WANTED else deleteCopiesLocked(context, uris.distinct(), marks, recordPending)
+            }
             // After the lock is released (Q8): the withdraw does no provider I/O, but it must never hold up the next delete.
             withdrawAfter(context, marks)
             outcome
         }
 
-    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>, marks: RunMarks): DeleteOutcome {
+    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>, marks: RunMarks, recordPending: Boolean = true): DeleteOutcome {
         val db = RecordingDatabase.get(context)
         // Which recording each copy belongs to, read BEFORE anything is deleted.
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
-        found.groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString()), row.lastModified) }).forEach { (name, lines) ->
+        tombstoneHeld(context, byName.keys, found.map { it.first.displayName to it.second }, marks)
+        // A delete nobody asked for (the unanswered timeout's Drive copy) writes no record: it is never retried later (BabApps #548).
+        found.takeIf { recordPending }.orEmpty().groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString()), row.lastModified) }).forEach { (name, lines) ->
             runCatchingSuspend { recordPending(db, name, lines) }
                 .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
         }
@@ -219,9 +235,13 @@ object RecordingDeleter {
     private fun kindOf(context: Context, uri: Uri) =
         if (RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE) CopyKind.DRIVE else CopyKind.DEVICE
 
-    private suspend fun deleteByNames(context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>): DeleteOutcome {
+    private suspend fun deleteByNames(
+        context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, stillWanted: (() -> Boolean)? = null,
+    ): DeleteOutcome {
         val marks = RunMarks()
-        val outcome = deleteLock.withLock { deleteByNamesLocked(context, names, knownCopies, marks) }
+        val outcome = deleteLock.withLock {
+            if (!isStillWanted(stillWanted)) NOT_WANTED else deleteByNamesLocked(context, names, knownCopies, marks)
+        }
         // After the lock is released (Q8); see deleteCopies.
         withdrawAfter(context, marks)
         return outcome
@@ -231,6 +251,7 @@ object RecordingDeleter {
         run {
             val db = RecordingDatabase.get(context)
             markHeldDeleteStarted(context, names) // N2-083: the user's intent, on record before any copy is touched
+            tombstoneHeld(context, names, knownCopies, marks)
             // On record first (#258). If the record cannot be written the delete still runs: the user asked for it.
             names.forEach { n ->
                 runCatchingSuspend { recordPending(db, n, emptyList()) }
@@ -313,6 +334,8 @@ object RecordingDeleter {
         val deletedKeys = HashMap<String, MutableSet<String>>()
         val completed = LinkedHashSet<String>()
         val survived = LinkedHashSet<String>()
+        /** Held names whose not-yet-started upload is cancelled once the delete lock is released (the cancel can block on WorkManager). */
+        val cancelCopies = LinkedHashSet<String>()
         fun deleted(name: String, key: String) { deletedKeys.getOrPut(name) { HashSet() } += key }
     }
 
@@ -328,6 +351,7 @@ object RecordingDeleter {
 
     /** Records the run, then hands the after-call hold the names it may withdraw. Called with the deleter's lock released. */
     private fun withdrawAfter(context: Context, marks: RunMarks) {
+        cancelHeldCopies(context, marks)
         marks.completed.forEach { n -> completedThisProcess.merge(n, marks.deletedKeys[n].orEmpty()) { a, b -> a + b } }
         runCatching { withdrawer(context, marks.completed.associateWith { marks.deletedKeys[it].orEmpty() }, marks.survived - marks.completed) }
             .onFailure { AppLogger.w(TAG, "Could not settle the after-call questions of deleted calls: ${it.javaClass.simpleName}") }
@@ -344,6 +368,43 @@ object RecordingDeleter {
         val held = AfterCallDecisions.pendingNames(context)
         names.filter { it in held }.forEach { AfterCallDecisions.setUserDeleteStarted(context, it, started = true) }
     }
+
+    /**
+     * A held call that is deleted may have its upload running or queued (it is backed up at call end): write its tombstone BEFORE any
+     * copy is touched, and cancel a copy that has not started. The upload's own finish deletes what lands after this (BabApps #548, M5).
+     * A failed write is logged, the delete goes on (it is the user's answer), and the worker then keeps and stamps the copy so it
+     * is visible, never an invisible orphan.
+     */
+    private fun tombstoneHeld(context: Context, names: Collection<String>, copies: List<Pair<String, Uri>>, marks: RunMarks) {
+        val held = AfterCallDecisions.pendingNamesOrNull(context) ?: names.toSet() // unreadable: write for every name (fail closed)
+        names.filter { it in held }.forEach { name ->
+            val device = copies.firstOrNull { it.first == name && !isDriveUri(context, it.second) }?.second
+            val size = device?.let { runCatching { SafHelper.fileSize(context, it) }.getOrDefault(0L) } ?: 0L
+            val source = if (device != null && size > 0L) UploadTombstones.Source(keyOf(device), size) else null
+            if (!UploadTombstones.write(context, name, source)) {
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(CallLines.UPLOAD_TOMBSTONE_FAILED, Arg.recording(name)))
+            }
+            marks.cancelCopies += name
+        }
+    }
+
+    /** Cancels the not-yet-started uploads of the held calls just deleted. After the lock is released: each cancel waits on WorkManager. */
+    private fun cancelHeldCopies(context: Context, marks: RunMarks) {
+        marks.cancelCopies.forEach { name ->
+            runCatching {
+                copyCanceller(context, name)
+                copyCanceller(context, com.baba.callvault.system.interop.MetadataSidecar.sidecarNameFor(name))
+            }
+        }
+    }
+
+    /** Cancels one copy that has not started. A seam so a test can see that it runs with the delete lock released. */
+    @androidx.annotation.VisibleForTesting
+    internal var copyCanceller: (Context, String) -> Unit = { context, name ->
+        com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(context, name)
+    }
+
+    private fun isDriveUri(context: Context, uri: Uri) = RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE
 
     /** A copy's identity: the document, not the URI text (a row's URI and a folder listing's name the same file differently). */
     fun keyOf(uri: Uri): String =

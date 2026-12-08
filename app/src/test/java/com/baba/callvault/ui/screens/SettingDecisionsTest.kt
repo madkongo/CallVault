@@ -51,6 +51,9 @@ class SettingDecisionsTest {
         "after_call_mode" to Decision(Wizard(WizardStep.AUTO_RECORD)),
         "after_call_ask_style" to Decision(Wizard(WizardStep.AUTO_RECORD)), // shown once Ask is on (maintainer, 2026-11-07)
         "after_call_unanswered" to Decision(SettingsOnly("only matters once Ask is on; sensible default")),
+        "after_call_unanswered_hours" to Decision(SettingsOnly("a timing detail with a safe default (24 hours)")),
+        "after_call_backup_while_waiting" to Decision(SettingsOnly("on is the safe default; off is a privacy choice made once Ask is in use")),
+        "after_call_ask_on_open" to Decision(Wizard(WizardStep.AUTO_RECORD)), // under the Ask switch beside "How to ask"
         // Who to record / ignore
         "ignore_anonymous_incoming" to Decision(SettingsOnly("per-person rules need the user to know their callers first")),
         "ignore_cross_country_incoming" to Decision(SettingsOnly("per-person rules")),
@@ -242,6 +245,7 @@ class SettingDecisionsTest {
             "storage_cap_bytes" to PendingDeletingChange.Kind.CAP,
             "after_call_mode" to PendingDeletingChange.Kind.ASK_PAIR,
             "after_call_unanswered" to PendingDeletingChange.Kind.ASK_PAIR,
+            "after_call_unanswered_hours" to PendingDeletingChange.Kind.ASK_DELAY,
         )
         deleting.keys.forEach { assertTrue("$it has no decision row", it in decisions) }
         val covered = deleting.values.toSet() + PendingDeletingChange.Kind.LINKED_PERIOD // the linked view's one period sets local and drive

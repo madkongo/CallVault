@@ -79,7 +79,7 @@ class AppPreferences(context: Context) {
         internal val EXPORTABLE_KEYS: Set<String> = setOf(
             // Recording automation
             "carrier_recording_enabled", "auto_record_incoming", "auto_record_outgoing", "record_from_answer",
-            "after_call_mode", "after_call_ask_style", "after_call_unanswered",
+            "after_call_mode", "after_call_ask_style", "after_call_unanswered", "after_call_unanswered_hours", "after_call_backup_while_waiting", "after_call_ask_on_open",
             // Who to record / ignore
             "ignore_anonymous_incoming", "ignore_cross_country_incoming", "ignore_cross_country_outgoing",
             "ignore_contacts_mode_incoming", "ignore_contacts_mode_outgoing",
@@ -508,7 +508,7 @@ class AppPreferences(context: Context) {
         RECORD_FROM_ANSWER("record_from_answer"),
         AFTER_CALL_MODE("after_call_mode"),
         AFTER_CALL_ASK_STYLE("after_call_ask_style"),
-        AFTER_CALL_UNANSWERED("after_call_unanswered"),
+        AFTER_CALL_UNANSWERED("after_call_unanswered"), AFTER_CALL_UNANSWERED_HOURS("after_call_unanswered_hours"), AFTER_CALL_BACKUP_WHILE_WAITING("after_call_backup_while_waiting"), AFTER_CALL_ASK_ON_OPEN("after_call_ask_on_open"),
         
         // --- Filters & Contacts ---
         IGNORE_ANONYMOUS_INCOMING("ignore_anonymous_incoming"),
@@ -689,7 +689,7 @@ class AppPreferences(context: Context) {
     /** What happens to a recording whose after-call question was never answered. */
     enum class AfterCallUnanswered(val key: String) {
         KEEP("keep"),
-        DELETE_AFTER_24H("delete_after_24h");
+        DELETE_AFTER_24H("delete_after_24h"), WAIT("wait"); // WAIT = "Keep asking": only valid while backup of waiting calls is on (AfterCallPolicy.effectiveChoice)
 
         companion object {
             fun fromKey(key: String?): AfterCallUnanswered = entries.firstOrNull { it.key == key } ?: KEEP

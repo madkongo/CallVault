@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Manter gravações no Drive (dias)</string>
     <string name="g09_import_name_space_limit">Limite de espaço</string>
     <string name="g09_import_name_min_length">Ignorar chamadas mais curtas que (segundos)</string>
-    <string name="g09_import_pair_line">Após a chamada: manter → perguntar, e apagar se eu não responder em 24 horas</string>
+    <string name="g09_import_pair_line">Após a ligação: manter → perguntar, e excluir se eu não responder no tempo que escolhi</string>
     <string name="g09_import_apply_all">Importar tudo</string>
     <string name="g09_import_apply_without">Importar sem estas</string>
     <string name="g09_import_skipped">%1$d configuração(ões) do arquivo foram ignoradas; esta versão não pode usar seus valores.</string>

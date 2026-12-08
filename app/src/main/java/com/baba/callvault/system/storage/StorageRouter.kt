@@ -82,6 +82,18 @@ object StorageRouter {
     internal fun copyWorkName(displayName: String): String =
         "copy:" + java.security.MessageDigest.getInstance("SHA-1").digest(displayName.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
+    /**
+     * Cancels [displayName]'s queued Drive copy when it has NOT started (ENQUEUED or BLOCKED); a running copy is left to finish and
+     * is dealt with by its own finish (the upload tombstone). A state that cannot be read cancels nothing. Returns whether it cancelled.
+     */
+    internal fun cancelCopyIfNotStarted(context: Context, displayName: String): Boolean = runCatching {
+        val wm = WorkManager.getInstance(context)
+        val states = wm.getWorkInfosForUniqueWork(copyWorkName(displayName)).get(2, TimeUnit.SECONDS).map { it.state }
+        val notStarted = states.isNotEmpty() && states.all { it == androidx.work.WorkInfo.State.ENQUEUED || it == androidx.work.WorkInfo.State.BLOCKED }
+        if (notStarted) wm.cancelUniqueWork(copyWorkName(displayName))
+        notStarted
+    }.getOrDefault(false)
+
     /** A sidecar copy's extra tag: the Wi-Fi requeue leaves these queued (round 2, M1), because the catch-up rebuilds audio only. */
     const val SIDECAR_TAG = "cv_drive_copy_sidecar"
 

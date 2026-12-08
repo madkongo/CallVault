@@ -128,7 +128,7 @@ object SettingsGroups {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
             "CarrierRecordingRow", "VoipRecordingSwitch", "VoipAppPicker",
             "AutoRecordIncomingRow", "AutoRecordOutgoingRow", "WifiBothSidesRow", "RecordFromAnswerRow", "VoipAutoStartRow",
-            "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallUnansweredRow",
+            "VibrationRow", "AfterCallModeRow", "AfterCallAskStyleRow", "AfterCallBackupRow", "AfterCallUnansweredRow", "AfterCallDelayRow", "AfterCallOnOpenRow",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(
             "IgnoreContactsIncomingRow", "IgnoreContactsOutgoingRow", "IgnoreAnonymousIncomingRow",
@@ -160,7 +160,8 @@ object SettingsGroups {
         SettingsGroup.CALLS_TO_RECORD -> listOf(
             "carrier_recording_enabled", "voip_recording_enabled", "voip_recording", "voip_excluded_packages", "voip_user_call_apps", "wifi_both_sides",
             "auto_record_incoming", "auto_record_outgoing", "record_from_answer", "voip_auto_start",
-            "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_unanswered",
+            "vibration_enabled", "after_call_mode", "after_call_ask_style", "after_call_backup_while_waiting", "after_call_unanswered",
+            "after_call_unanswered_hours", "after_call_ask_on_open",
         )
         SettingsGroup.CALLS_TO_SKIP -> listOf(
             "ignore_contacts_mode_incoming", "ignore_contacts_mode_outgoing",

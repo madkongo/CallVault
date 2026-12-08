@@ -19,11 +19,15 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.recordings.UploadTombstones
+import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
@@ -149,6 +153,8 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             }
 
             is SafHelper.CopyResult.Copied -> {
+                // The call was deleted while this upload ran (BabApps #548): what just landed on Drive is not stamped, it is removed.
+                if (removedBecauseDeleted(name, src, srcSize, result.uri, isSidecar)) return Result.success()
                 AppLogger.i(TAG, "Recording copied to Drive (${CallEndLog.safeName(name)}, ${result.bytes} bytes, deleteLocal=$deleteLocal)")
                 finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = false, driveMtime = driveMtime)
             }
@@ -192,10 +198,14 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val proven = isSidecar || proof?.verified == true
         // G10-F r4 (R3-M2): a transcription that still needs this recording's audio keeps the phone copy, asked for this one name right
         // before the delete, the same question T4's MoveProof asks. Pending, unknown or a throw keeps it; the regular move takes it later.
+        // A call still waiting for its answer keeps its phone copy (Drive-only mode) for at most min(the chosen period, 7 days); an
+        // unreadable store keeps it too (BabApps #548, H1 and M1).
+        val heldKeeps = !isSidecar && deleteLocal && AfterCallDecisions.keepsDeviceCopyOrNull(applicationContext, name) != false
         val stillNeeded = !isSidecar && deleteLocal && verified && !isSameFile && mayLeave && proven &&
-            com.baba.callvault.utils.runCatchingSuspend {
+            (heldKeeps || com.baba.callvault.utils.runCatchingSuspend {
                 AfterCallPendingSeam.binding.pendingNow(applicationContext, name, System.currentTimeMillis())
-            }.getOrDefault(true)
+            }.getOrDefault(true))
+        if (heldKeeps && deleteLocal) DriveCopyJournal.record(applicationContext, SafeLine.of(CallLines.RCW_DEVICE_KEPT_HELD, recording))
         val localDocument = if (deleteLocal && verified && !isSameFile && mayLeave && proven && !stillNeeded) {
             DocumentFile.fromSingleUri(applicationContext, src)
         } else null
@@ -222,6 +232,8 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN) },
             delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}") },
         )
+        // A held call's own upload: remember exactly what we put on Drive, so a timeout delete can prove the file is unchanged (R2-H1).
+        if (!foundByName && verified) recordUploadIdentity(name, driveUri, driveSize, driveMtime)
         // Strong evidence for this Drive copy (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported.
         if (!isSidecar) {
             val srcSize = SafHelper.fileSize(applicationContext, src)
@@ -244,6 +256,37 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             DriveCopyJournal.record(applicationContext, line)
         }
         return Result.success()
+    }
+
+    /** Stores a held call's upload identity (audio or its .json). Nothing happens for a call that is not held; a failed write is logged. */
+    private fun recordUploadIdentity(name: String, driveUri: Uri, driveSize: Long, driveMtime: Long) {
+        val stored = AfterCallDecisions.recordUpload(applicationContext, name, driveUri.toString(), driveSize, driveMtime) ?: return
+        if (!stored) DriveCopyJournal.record(applicationContext, SafeLine.of(CallLines.AFTERCALL_UPLOAD_ID_FAILED, Arg.recording(name)))
+    }
+
+    /**
+     * True when the call was deleted while this upload ran and the Drive document it just made was therefore deleted (journalled).
+     * The tombstone must match the uploaded SOURCE (document and size), so a newer file of the same name is never touched. An
+     * unreadable tombstone returns false: the copy is kept and stamped, visible in the library, never an invisible orphan.
+     */
+    private suspend fun removedBecauseDeleted(name: String, src: Uri, srcSize: Long, driveUri: Uri, isSidecar: Boolean): Boolean {
+        // An automatic delete: it waits while a distribution freeze holds (the upload then stays on Drive, the safe side).
+        if (com.baba.callvault.data.settings.FreezeGate.holds(applicationContext, com.baba.callvault.data.settings.FrozenConsumer.UPLOAD_TOMBSTONE)) return false
+        val matched = if (isSidecar) {
+            val live = UploadTombstones.liveNamesOrNull(applicationContext)
+            live?.any { com.baba.callvault.system.interop.MetadataSidecar.sidecarNameFor(it) == name }
+        } else {
+            UploadTombstones.matchesOrNull(applicationContext, name, UploadTombstones.Source(RecordingDeleter.keyOf(src), srcSize))
+        }
+        if (matched == null) {
+            DriveCopyJournal.record(applicationContext, SafeLine.of(CallLines.RCW_TOMBSTONE_UNREADABLE, Arg.recording(name)))
+            return false
+        }
+        if (!matched) return false
+        val removed = DocumentFile.fromSingleUri(applicationContext, driveUri)?.let { SafHelper.deleteDocument(it, "the Drive copy of ${CallEndLog.safeName(name)}") } == true
+        DriveCopyJournal.record(applicationContext, SafeLine.of(CallLines.RCW_TOMBSTONED, Arg.recording(name)))
+        // A delete that was refused leaves the document: stamp it so it is visible, never an invisible orphan.
+        return removed
     }
 
     /**

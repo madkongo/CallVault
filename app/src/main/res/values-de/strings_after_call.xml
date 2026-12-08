@@ -13,4 +13,25 @@
     <string name="after_call_undo">Rückgängig</string>
     <string name="after_call_popup_title">Diese Aufnahme behalten?</string>
     <string name="after_call_popup_call">Anruf</string>
+    <string name="after_call_auto_keep_after">Wenn du nicht antwortest, wird sie %1$s nach dem ersten Anzeigen dieser Frage behalten.</string>
+    <string name="after_call_auto_delete_after">Wenn du nicht antwortest, wird sie %1$s nach dem ersten Anzeigen dieser Frage gelöscht.</string>
+    <string name="after_call_not_backed_up">Wird erst gesichert, wenn du entscheidest.</string>
+    <string name="after_call_waiting_keep_all">Alle behalten</string>
+    <string name="after_call_waiting_delete_all">Alle löschen</string>
+    <string name="after_call_waiting_later">Später</string>
+    <string name="after_call_waiting_undo_all">Alle rückgängig</string>
+    <string name="after_call_waiting_delete_all_message">Sie werden von diesem Telefon und aus Drive gelöscht.</string>
+    <string name="after_call_waiting_deleted_row">Aufnahme gelöscht</string>
+    <string name="after_call_already_deleted_by_timeout">Dieser Anruf wurde bereits gelöscht, als die Zeit ablief.</string>
+    <string name="after_call_undo_too_late">Zu spät zum Rückgängigmachen: Dieser Anruf wird gerade gelöscht.</string>
+    <string name="waiting_answer_label">Wartet auf deine Antwort</string>
+    <string name="waiting_answer_label_not_backed_up">Wartet auf deine Antwort · wird erst gesichert, wenn du entscheidest</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d Anruf wartet auf deine Antwort</item>
+        <item quantity="other">%1$d Anrufe warten auf deine Antwort</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">%1$d Aufnahme löschen?</item>
+        <item quantity="other">%1$d Aufnahmen löschen?</item>
+    </plurals>
 </resources>

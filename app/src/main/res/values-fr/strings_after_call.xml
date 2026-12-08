@@ -13,4 +13,25 @@
     <string name="after_call_undo">Annuler</string>
     <string name="after_call_popup_title">Garder cet enregistrement ?</string>
     <string name="after_call_popup_call">Appel</string>
+    <string name="after_call_auto_keep_after">Si vous ne répondez pas, il est gardé %1$s après la première apparition de cette question.</string>
+    <string name="after_call_auto_delete_after">Si vous ne répondez pas, il est supprimé %1$s après la première apparition de cette question.</string>
+    <string name="after_call_not_backed_up">Pas de sauvegarde tant que vous n’avez pas décidé.</string>
+    <string name="after_call_waiting_keep_all">Tout garder</string>
+    <string name="after_call_waiting_delete_all">Tout supprimer</string>
+    <string name="after_call_waiting_later">Plus tard</string>
+    <string name="after_call_waiting_undo_all">Tout annuler</string>
+    <string name="after_call_waiting_delete_all_message">Ils sont supprimés de ce téléphone et de Drive.</string>
+    <string name="after_call_waiting_deleted_row">Enregistrement supprimé</string>
+    <string name="after_call_already_deleted_by_timeout">Cet appel avait déjà été supprimé quand son délai s’est écoulé.</string>
+    <string name="after_call_undo_too_late">Trop tard pour annuler : cet appel est en cours de suppression.</string>
+    <string name="waiting_answer_label">En attente de votre réponse</string>
+    <string name="waiting_answer_label_not_backed_up">En attente de votre réponse · pas de sauvegarde tant que vous n’avez pas décidé</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d appel attend votre réponse</item>
+        <item quantity="other">%1$d appels attendent votre réponse</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Supprimer %1$d enregistrement ?</item>
+        <item quantity="other">Supprimer %1$d enregistrements ?</item>
+    </plurals>
 </resources>

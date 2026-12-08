@@ -312,6 +312,7 @@ enum class DriveLines(override val text: String) : LogTemplate {
     SWEEP_NOT_STARTED_SOURCE_LISTING("sweep not started: the device recording folder could not be listed ({}); nothing is copied or deleted on an unknown listing, {}"),
     SWEEP_KEPT_CHANGED_SINCE_LISTING("device copy of {} KEPT: it is not the file the sweep listed (listed at {} bytes; it changed, or could not be read again)"),
     SWEEP_LISTING_FALLBACK("sweep: {} file(s) came with no size or time in the folder listing and were read one by one"),
+    SWEEP_NOT_STARTED_HELD_UNREADABLE("sweep not started: the waiting-calls store could not be read; tried at the next run"),
     SWEEP_NOT_STARTED_SUPERSEDED("sweep not started: the superseded originals could not be read; tried at the next run"),
     SWEEP_CATALOG_UNREADABLE("sweep: catalog unreadable; nothing copied, retried"),
     SWEEP_NOT_COPIED_STUB("not copied to Drive: {} holds no audio ({} bytes, under {})"),

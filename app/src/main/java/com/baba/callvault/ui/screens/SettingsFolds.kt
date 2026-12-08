@@ -35,7 +35,7 @@ internal object SettingsFolds {
 
     private val PHONE_ONLY = setOf("AutoRecordIncomingRow", "AutoRecordOutgoingRow", "WifiBothSidesRow")
     private val APP_ONLY = setOf("VoipAppPicker", "VoipAutoStartRow")
-    private val ASK_ONLY = setOf("AfterCallAskStyleRow", "AfterCallUnansweredRow")
+    private val ASK_ONLY = setOf("AfterCallAskStyleRow", "AfterCallBackupRow", "AfterCallUnansweredRow", "AfterCallDelayRow", "AfterCallOnOpenRow")
 
     /**
      * The rows [switch] folds away right now: its own rows while it is off, and "Record from answer" (shown

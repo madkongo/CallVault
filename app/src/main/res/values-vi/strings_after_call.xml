@@ -13,4 +13,25 @@
     <string name="after_call_undo">Hoàn tác</string>
     <string name="after_call_popup_title">Giữ bản ghi này?</string>
     <string name="after_call_popup_call">Cuộc gọi</string>
+    <string name="after_call_auto_keep_after">Nếu bạn không trả lời, bản ghi sẽ được giữ %1$s sau khi câu hỏi này được hiển thị lần đầu.</string>
+    <string name="after_call_auto_delete_after">Nếu bạn không trả lời, bản ghi sẽ bị xoá %1$s sau khi câu hỏi này được hiển thị lần đầu.</string>
+    <string name="after_call_not_backed_up">Chưa sao lưu cho đến khi bạn quyết định.</string>
+    <string name="after_call_waiting_keep_all">Giữ tất cả</string>
+    <string name="after_call_waiting_delete_all">Xoá tất cả</string>
+    <string name="after_call_waiting_later">Để sau</string>
+    <string name="after_call_waiting_undo_all">Hoàn tác tất cả</string>
+    <string name="after_call_waiting_delete_all_message">Chúng bị xoá khỏi điện thoại này và khỏi Drive.</string>
+    <string name="after_call_waiting_deleted_row">Đã xoá bản ghi</string>
+    <string name="after_call_already_deleted_by_timeout">Cuộc gọi này đã bị xoá khi hết thời gian.</string>
+    <string name="after_call_undo_too_late">Quá muộn để hoàn tác: cuộc gọi này đang bị xoá.</string>
+    <string name="waiting_answer_label">Đang chờ bạn trả lời</string>
+    <string name="waiting_answer_label_not_backed_up">Đang chờ bạn trả lời · chưa sao lưu cho đến khi bạn quyết định</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d cuộc gọi đang chờ bạn trả lời</item>
+        <item quantity="other">%1$d cuộc gọi đang chờ bạn trả lời</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Xoá %1$d bản ghi?</item>
+        <item quantity="other">Xoá %1$d bản ghi?</item>
+    </plurals>
 </resources>

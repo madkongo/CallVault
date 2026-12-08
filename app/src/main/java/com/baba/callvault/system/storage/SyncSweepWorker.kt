@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
 import com.baba.callvault.data.settings.FreezeGate
 import com.baba.callvault.data.settings.FrozenConsumer
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
@@ -279,7 +280,15 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         // Recordings still waiting for a keep-or-delete answer, read once per run. Neither they nor their
         // sidecars go to Drive until the user says keep: copying one they then delete would leave the call
         // in the cloud, and under DRIVE-only the copy would take it off the phone before they had answered.
-        val heldNames = AfterCallDecisions.pendingNames(applicationContext)
+        // Backup ON: only a call with Delete tapped (or just deleted) is skipped. Drive-only: a held call's phone copy must stay, so it is
+        // skipped too (no upload, no delete). Backup OFF: every held call (today's rule). Unreadable: no sweep this run (BabApps #548, M1).
+        val noUpload = AfterCallDecisions.noUploadNamesOrNull(applicationContext, AppPreferences(applicationContext).isAfterCallBackupWhileWaiting())
+        val deviceKept = if (deleteLocal) AfterCallDecisions.deviceKeptNamesOrNull(applicationContext) else emptySet()
+        if (noUpload == null || deviceKept == null) {
+            journal(SafeLine.of(DriveLines.SWEEP_NOT_STARTED_HELD_UNREADABLE))
+            return Result.success()
+        }
+        val heldNames = noUpload + deviceKept
         // A superseded 2.5.1 original (G02-E2) is not uploaded (and so never taken off the phone in Drive-only mode): it does not play,
         // and its copies go only on the user's "Delete the unplayable original". Unknown means no sweep this run.
         val supersededNames = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(applicationContext) ?: run {

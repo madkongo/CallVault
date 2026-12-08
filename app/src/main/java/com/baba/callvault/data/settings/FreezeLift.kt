@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.data.settings
 
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
 import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
@@ -64,14 +65,23 @@ object FreezeLift {
         since: Long,
         handOff: (Context, String, Uri, String) -> Unit = AfterCallDecision::runHeldHandOffs,
         afterHandOffs: suspend (Context) -> Unit = ::rescheduleAfterHandOffs,
+        routeHeld: (Context, String, Uri, String) -> Unit = { c, n, u, m -> AfterCallDecision.routeAtCallEnd(c, u, n, m, isHeld = true) },
     ): Int? {
-        val held = AfterCallDecisions.pendingNames(context)
+        // Unreadable store: UNKNOWN. Nothing is handed on against a guess (BabApps #548, M1).
+        val held = AfterCallDecisions.pendingNamesOrNull(context) ?: return null
+        val backupOn = prefs.isAfterCallBackupWhileWaiting()
         var handedOn = 0
         var failed = 0
         for (entry in entries) {
             val local = entry.localUri ?: continue
-            if (entry.lastModified < since || entry.displayName in held) continue
+            if (entry.lastModified < since) continue
             val mime = if (entry.displayName.endsWith(".m4a", ignoreCase = true)) "audio/mp4" else "audio/ogg"
+            if (entry.displayName in held) {
+                // A waiting call gets the Drive route only (its transcription waits for the answer), and only with backup on and no Delete tapped.
+                val deleting = AfterCallDecisions.peek(context, entry.displayName)?.deleteRequested != false
+                if (backupOn && !deleting) runCatchingSuspend { routeHeld(context, entry.displayName, Uri.parse(local), mime) }
+                continue
+            }
             // One call that throws never costs the others their hand-off; it is named by class only and left for the next start.
             try {
                 handOff(context, entry.displayName, Uri.parse(local), mime)

@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">Przechowuj nagrania na Dysku (dni)</string>
     <string name="g09_import_name_space_limit">Limit miejsca</string>
     <string name="g09_import_name_min_length">Pomijaj rozmowy krótsze niż (sekundy)</string>
-    <string name="g09_import_pair_line">Po rozmowie: zachowaj → pytaj, i usuń, jeśli nie odpowiem w ciągu 24 godzin</string>
+    <string name="g09_import_pair_line">Po rozmowie: zachowaj → pytaj, i usuń, jeśli nie odpowiem w wybranym czasie</string>
     <string name="g09_import_apply_all">Importuj wszystko</string>
     <string name="g09_import_apply_without">Importuj bez tych</string>
     <string name="g09_import_skipped">Pominięto ustawienia z pliku: %1$d; ta wersja nie może użyć ich wartości.</string>

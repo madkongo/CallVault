@@ -13,4 +13,25 @@
     <string name="after_call_undo">পূর্বাবস্থায় ফেরান</string>
     <string name="after_call_popup_title">এই রেকর্ডিং রাখবেন?</string>
     <string name="after_call_popup_call">কল</string>
+    <string name="after_call_auto_keep_after">আপনি উত্তর না দিলে, প্রশ্নটি প্রথম দেখানোর %1$s পরে এটি রাখা হবে।</string>
+    <string name="after_call_auto_delete_after">আপনি উত্তর না দিলে, প্রশ্নটি প্রথম দেখানোর %1$s পরে এটি মুছে ফেলা হবে।</string>
+    <string name="after_call_not_backed_up">আপনি সিদ্ধান্ত না নেওয়া পর্যন্ত ব্যাকআপ হবে না।</string>
+    <string name="after_call_waiting_keep_all">সব রাখুন</string>
+    <string name="after_call_waiting_delete_all">সব মুছুন</string>
+    <string name="after_call_waiting_later">পরে</string>
+    <string name="after_call_waiting_undo_all">সব পূর্বাবস্থায় ফেরান</string>
+    <string name="after_call_waiting_delete_all_message">এগুলো এই ফোন থেকে এবং Drive থেকে মুছে ফেলা হবে।</string>
+    <string name="after_call_waiting_deleted_row">রেকর্ডিং মুছে ফেলা হয়েছে</string>
+    <string name="after_call_already_deleted_by_timeout">সময় শেষ হওয়ায় এই কলটি আগেই মুছে ফেলা হয়েছে।</string>
+    <string name="after_call_undo_too_late">পূর্বাবস্থায় ফেরানোর সময় পার হয়ে গেছে: এই কলটি মুছে ফেলা হচ্ছে।</string>
+    <string name="waiting_answer_label">আপনার উত্তরের অপেক্ষায়</string>
+    <string name="waiting_answer_label_not_backed_up">আপনার উত্তরের অপেক্ষায় · আপনি সিদ্ধান্ত না নেওয়া পর্যন্ত ব্যাকআপ হবে না</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$dটি কল আপনার উত্তরের অপেক্ষায়</item>
+        <item quantity="other">%1$dটি কল আপনার উত্তরের অপেক্ষায়</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">%1$dটি রেকর্ডিং মুছে ফেলবেন?</item>
+        <item quantity="other">%1$dটি রেকর্ডিং মুছে ফেলবেন?</item>
+    </plurals>
 </resources>

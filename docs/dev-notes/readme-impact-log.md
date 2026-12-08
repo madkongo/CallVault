@@ -759,3 +759,9 @@ README.md was not edited.
 - Drive-only: a device copy already in Drive is removed only after two equal sightings a day apart and a whole-file proof.
 
 - G10-F2 (rf/g10-f2, #216) 🧪 VERIFYING: a Transcribe tap on a call that is only in Drive asks first ("This call is only in Drive. Transcribing downloads it (X MB) for this run and removes the download afterwards.", plus "It is then sent to <service>." with a cloud engine), downloads it to a temporary copy, transcribes the copy and removes it. After-call and nightly runs never download. The tap waits for the Drive network rule (unmetered with "Back up to Drive only on unmetered Wi-Fi", else any connection). README transcription section: say a Drive-only call can be transcribed on request.
+
+## 2026-12-08 — Ask keep or delete: chosen timeout, list on open, backup at call end (BabApps #468 / #548, GitHub #94) 🧪 VERIFYING
+- Claim that changes: the README's Ask mode text, if it says a call waiting for an answer is not copied to Drive or is deleted after 24 hours. Now: a waiting call is backed up to Drive at call end unless "Back up waiting calls right away" is off (default on); "If I don't answer" is Keep it / Delete it / Keep asking, after 1 h, 6 h, 24 h, 3 days or 7 days (default Keep it, 24 hours, as before).
+- A timeout Delete removes the Drive copy too, but only when it is still exactly the file this phone uploaded during the wait (same document, size and modified time, same for its .json). Anything else keeps the Drive copy. A Delete the user taps removes both copies, as a library delete does.
+- "Also ask when I open CallVault" (default off) lists the waiting calls once per session.
+- Not yet true for a reader: nothing here is confirmed on a phone (owner steps T1-T5 in the design note).

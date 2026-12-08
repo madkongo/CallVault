@@ -70,6 +70,9 @@ internal object SettingLabels {
         "after_call_mode" -> R.string.settings_after_call_mode_label
         "after_call_ask_style" -> R.string.settings_after_call_style_label
         "after_call_unanswered" -> R.string.settings_after_call_unanswered_label
+        "after_call_unanswered_hours" -> R.string.settings_after_call_delay_label
+        "after_call_backup_while_waiting" -> R.string.settings_after_call_backup_label
+        "after_call_ask_on_open" -> R.string.settings_after_call_on_open_label
         "theme_mode" -> R.string.settings_theme_mode
         "start_page" -> R.string.settings_start_page
         "file_name_template" -> R.string.settings_file_name_template

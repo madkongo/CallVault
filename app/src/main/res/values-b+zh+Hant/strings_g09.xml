@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">在雲端硬碟中保留錄音（天）</string>
     <string name="g09_import_name_space_limit">空間上限</string>
     <string name="g09_import_name_min_length">略過短於以下時間的通話（秒）</string>
-    <string name="g09_import_pair_line">通話後：保留 → 詢問，如果我 24 小時內未回答則刪除</string>
+    <string name="g09_import_pair_line">通話後：保留 → 詢問，如果我在所選時間內未回答則刪除</string>
     <string name="g09_import_apply_all">全部匯入</string>
     <string name="g09_import_apply_without">不含這些匯入</string>
     <string name="g09_import_skipped">檔案中有 %1$d 項設定被略過；此版本無法使用它們的值。</string>

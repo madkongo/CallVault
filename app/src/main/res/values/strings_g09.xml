@@ -7,7 +7,7 @@
     <string name="g09_import_name_keep_drive">Keep recordings in Drive (days)</string>
     <string name="g09_import_name_space_limit">Space limit</string>
     <string name="g09_import_name_min_length">Skip calls shorter than (seconds)</string>
-    <string name="g09_import_pair_line">After the call: keep → ask, and delete if I don\'t answer within 24 hours</string>
+    <string name="g09_import_pair_line">After the call: keep → ask, and delete if I don\'t answer within the time I chose</string>
     <string name="g09_import_apply_all">Import all</string>
     <string name="g09_import_apply_without">Import without these</string>
     <string name="g09_import_skipped">%1$d setting(s) in the file were skipped; this version cannot use their values.</string>

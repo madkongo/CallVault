@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.work.Constraints
@@ -193,8 +194,15 @@ object DriveCatchUp {
         val ownership = FileOwnership.load(context) ?: return null
         val superseded = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context) ?: return null
         val backoff = com.baba.callvault.utils.runCatchingSuspend { dao.all().associateBy { it.displayName } }.getOrNull() ?: return null
-        val held = AfterCallDecisions.pendingNames(context)
-        val pick = select(rows, ownership, held, superseded, backoff, now, minAgeMs, ignoreBackoff)
+        // Unreadable store: UNKNOWN, never "nothing held" (BabApps #548, M1). The run stops; the next one tries again.
+        val backupOn = prefs.isAfterCallBackupWhileWaiting()
+        val noUpload = AfterCallDecisions.noUploadNamesOrNull(context, backupOn)
+        val deviceKept = AfterCallDecisions.deviceKeptNamesOrNull(context)
+        if (noUpload == null || deviceKept == null) {
+            UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.SWEEP_NOT_STARTED_HELD_UNREADABLE))
+            return null
+        }
+        val pick = select(rows, ownership, noUpload, superseded, backoff, now, minAgeMs, ignoreBackoff)
         val sidecars = sidecarUris(context, prefs)
         var requeued = 0
         for (r in pick.queue) {
@@ -212,7 +220,7 @@ object DriveCatchUp {
         val report = Report(requeued, pick.backoff, pick.goneByUser)
         val reportLine: SafeLine = report.line()
         if (report.any) UsbDebuggingEvents.record(context, reportLine)
-        if (prefs.getStorageTarget() == StorageTarget.DRIVE) moveStep(context, now, rows, ownership, held, isStopped, onFirstProof)
+        if (prefs.getStorageTarget() == StorageTarget.DRIVE) moveStep(context, now, rows, ownership, noUpload + deviceKept, isStopped, onFirstProof)
         return report
     }
 

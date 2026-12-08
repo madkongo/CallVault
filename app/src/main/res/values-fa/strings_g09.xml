@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">نگه‌داشتن ضبط‌ها در Drive (روز)</string>
     <string name="g09_import_name_space_limit">محدودیت فضا</string>
     <string name="g09_import_name_min_length">رد کردن تماس‌های کوتاه‌تر از (ثانیه)</string>
-    <string name="g09_import_pair_line">بعد از تماس: نگه‌داشتن → پرسیدن، و حذف اگر ظرف ۲۴ ساعت پاسخ ندهم</string>
+    <string name="g09_import_pair_line">بعد از تماس: نگه‌داشتن → پرسیدن، و حذف اگر ظرف زمانی که انتخاب کرده‌ام پاسخ ندهم</string>
     <string name="g09_import_apply_all">وارد کردن همه</string>
     <string name="g09_import_apply_without">وارد کردن بدون این‌ها</string>
     <string name="g09_import_skipped">%1$d تنظیم در فایل رد شد؛ این نسخه نمی‌تواند از مقدار آن‌ها استفاده کند.</string>

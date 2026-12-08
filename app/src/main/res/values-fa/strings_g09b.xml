@@ -8,7 +8,7 @@
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_unanswered_delete_title">تماس‌های بی‌پاسخ حذف شوند؟</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
-    <string name="g09_unanswered_delete_message">وقتی «از من بپرس» روشن و «پس از ۲۴ ساعت حذف شود» انتخاب شده باشد، تماسی که ظرف ۲۴ ساعت به آن پاسخ ندهید از این گوشی حذف می‌شود. این کار قابل بازگشت نیست.</string>
+    <string name="g09_unanswered_delete_message">وقتی «از من بپرس» روشن و «حذفش کن» انتخاب شده باشد، تماسی که ظرف زمان انتخاب‌شده به آن پاسخ ندهید از این گوشی حذف می‌شود، و از Drive هم وقتی آن نسخه هنوز دقیقاً همان چیزی باشد که این گوشی بارگذاری کرده است. تماس‌هایی که از قبل منتظرند، از همین حالا زمان کامل را می‌گیرند. این کار قابل بازگشت نیست.</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
     <string name="g09_change_confirm">بله، تغییر بده</string>
     <!-- 🧪 machine translation 2026-11-30 (rf/g09-b), needs a native-speaker check -->
@@ -16,4 +16,6 @@
         <item quantity="one">%d روز</item>
         <item quantity="other">%d روز</item>
     </plurals>
+    <string name="g09_shorter_delay_title">تماس‌های بی‌پاسخ زودتر حذف شوند؟</string>
+    <string name="g09_shorter_delay_message">تماس‌هایی که از قبل منتظرند این زمان کوتاه‌تر را می‌گیرند که از همین حالا شمرده می‌شود. تماس بی‌پاسخ با تمام شدن این زمان حذف می‌شود. این کار قابل بازگشت نیست.</string>
 </resources>

@@ -321,7 +321,7 @@ internal object AfterCallOverlay {
                 val next = withContext(Dispatchers.IO) {
                     runCatching {
                         AfterCallDecisions.nextToAsk(context)?.let { held ->
-                            Question(held.displayName, AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)))
+                            Question(held.displayName, listOfNotNull(AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)), AfterCallText.detailLines(context, held)).joinToString("\n"))
                         }
                     }.getOrNull()
                 }
@@ -343,7 +343,7 @@ internal object AfterCallOverlay {
                 try {
                     withContext(Dispatchers.IO) {
                         runCatching {
-                            if (keep) AfterCallDecision.keep(context, displayName) else AfterCallDecision.delete(context, displayName)
+                            if (keep) AfterCallDecision.keepAndTell(context, displayName) else AfterCallDecision.delete(context, displayName)
                         }.onFailure { AppLogger.e(TAG, "The pop-up answer could not be applied", it) }
                     }
                 } finally {

@@ -54,6 +54,31 @@ internal object AfterCallText {
     fun questionText(context: Context): String =
         context.getString(if (DistributionFreeze.active(context)) R.string.g09_frozen_question_text else R.string.after_call_question_text)
 
+    /**
+     * What happens if nobody answers, and whether the call is backed up, as extra lines under the question (BabApps #468/#548).
+     * Built from the SAME effective choice the check uses, so the words are never different from the action. "Kept 6 hours after this
+     * question was first shown", not a countdown, so it stays true when the question is posted again hours later (L2). Nothing while
+     * the distribution is frozen (rule F2) or while Keep asking is chosen. The backup line comes from this call's own state: only a
+     * call with no queued or finished Drive copy says "not backed up".
+     */
+    fun detailLines(context: Context, held: AfterCallDecisions.Held): String? {
+        val lines = ArrayList<String>(2)
+        if (!DistributionFreeze.active(context)) {
+            val eff = AfterCallDecision.effectiveChoice(context)
+            val period = context.getString(com.baba.callvault.ui.screens.delayLabelRes(eff.hours))
+            when (eff.choice) {
+                com.baba.callvault.data.AppPreferences.AfterCallUnanswered.KEEP -> lines += context.getString(R.string.after_call_auto_keep_after, period)
+                com.baba.callvault.data.AppPreferences.AfterCallUnanswered.DELETE_AFTER_24H -> lines += context.getString(R.string.after_call_auto_delete_after, period)
+                com.baba.callvault.data.AppPreferences.AfterCallUnanswered.WAIT -> Unit
+            }
+        }
+        if (isNotBackedUp(held)) lines += context.getString(R.string.after_call_not_backed_up)
+        return lines.takeIf { it.isNotEmpty() }?.joinToString("\n")
+    }
+
+    /** True when this call has no Drive copy and none is queued: it is on this phone only until the user decides. */
+    internal fun isNotBackedUp(held: AfterCallDecisions.Held): Boolean = !held.driveRouted && held.uploadedAudio == null
+
     /** The recording's length from its container; 0 (unknown, omitted) when it cannot be read. Blocking. */
     fun durationOf(context: Context, held: AfterCallDecisions.Held): Long =
         runCatching { AudioDecoder.durationMs(context, held.uri) }.getOrDefault(0L)

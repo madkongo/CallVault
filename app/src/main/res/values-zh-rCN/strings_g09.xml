@@ -8,7 +8,7 @@
     <string name="g09_import_name_keep_drive">在云端硬盘中保留录音（天）</string>
     <string name="g09_import_name_space_limit">空间上限</string>
     <string name="g09_import_name_min_length">跳过短于以下时长的通话（秒）</string>
-    <string name="g09_import_pair_line">通话后：保留 → 询问，如果我 24 小时内未回答则删除</string>
+    <string name="g09_import_pair_line">通话后：保留 → 询问，如果我在所选时间内未回答则删除</string>
     <string name="g09_import_apply_all">全部导入</string>
     <string name="g09_import_apply_without">不含这些导入</string>
     <string name="g09_import_skipped">文件中有 %1$d 项设置被跳过；此版本无法使用它们的值。</string>

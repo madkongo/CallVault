@@ -4466,6 +4466,7 @@ private fun RecordingRow(
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                WaitingAnswerLabel(item.displayName)
                 if (searchReason != null) {
                     Spacer(Modifier.height(4.dp))
                     SearchReasonLine(searchReason)

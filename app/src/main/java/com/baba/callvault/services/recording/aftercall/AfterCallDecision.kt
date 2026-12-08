@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
+import com.baba.callvault.data.getAfterCallUnansweredHours
 import android.app.KeyguardManager
 import android.content.Context
 import android.net.Uri
@@ -55,9 +57,41 @@ object AfterCallDecision {
             return false
         }
         val held = AfterCallDecisions.hold(context, displayName, uri, mimeType, isVoip) ?: return false
-        AfterCallWork.scheduleUnansweredCheck(context, displayName, AfterCallPolicy.UNANSWERED_DELAY_MS, replace = true)
+        val effective = effectiveChoice(context)
+        // Keep asking has no check: the call is backed up (backup ON is its precondition) and waits for the user.
+        if (effective.choice != AppPreferences.AfterCallUnanswered.WAIT) {
+            AfterCallWork.scheduleUnansweredCheck(context, displayName, effective.delayMs, replace = true)
+        }
         AppLogger.i(TAG, "Held a ${if (held.isVoip) "VoIP" else "carrier"} recording for keep-or-delete")
         return true
+    }
+
+    /** The setting as every reader must see it (see [AfterCallPolicy.effectiveChoice]). */
+    fun effectiveChoice(context: Context): AfterCallPolicy.Effective {
+        val prefs = AppPreferences(context)
+        return AfterCallPolicy.effectiveChoice(prefs.getAfterCallUnanswered(), prefs.getAfterCallUnansweredHours(), prefs.isAfterCallBackupWhileWaiting())
+    }
+
+    /** Whether a held call is backed up at call end: Ask is on and "Back up waiting calls right away" is on (BabApps #548). */
+    fun backsUpWhileHeld(context: Context): Boolean = AppPreferences(context).isAfterCallBackupWhileWaiting()
+
+    /**
+     * The Drive route at call end for a recording the finalize path just catalogued. A held call is routed only when backup is on, and
+     * the entry then records that a copy is queued; transcription is never part of it. A call that is not held routes as always.
+     * Returns whether a copy was queued.
+     */
+    fun routeAtCallEnd(context: Context, uri: Uri, displayName: String, mimeType: String, isHeld: Boolean): Boolean {
+        if (!isHeld) {
+            StorageRouter.route(context, uri, displayName, mimeType)
+            return false
+        }
+        if (!backsUpWhileHeld(context)) return false
+        val queued = runCatching { StorageRouter.routeCopy(context, uri, displayName, mimeType, fromCatchUp = false) }
+            .onFailure { AppLogger.w(TAG, "Could not route a held recording at call end: ${it.javaClass.simpleName}") }
+            .getOrDefault(false)
+        if (queued) AfterCallDecisions.setDriveRouted(context, displayName, routed = true)
+        CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_ROUTED_AT_END, Arg.recording(displayName), Arg.flag(queued)))
+        return queued
     }
 
     /**
@@ -75,7 +109,8 @@ object AfterCallDecision {
         val held = runCatching { AfterCallDecisions.peek(context, displayName) }
             .onFailure { AppLogger.w(TAG, "Could not read the held recording to ask about: ${it.message}") }
             .getOrNull() ?: return
-        if (shouldPopUp(context)) {
+        // While the waiting-calls list is up in front of the user, the call-end overlay stays away; the question goes to the notification below.
+        if (!com.baba.callvault.ui.screens.AfterCallWaitingState.isOpen && shouldPopUp(context)) {
             val opened = runCatching { popUpOpener(context) }
                 .onFailure { AppLogger.w(TAG, "Could not open the keep-or-delete pop-up; asking by notification: ${it.message}") }
                 .isSuccess
@@ -119,11 +154,41 @@ object AfterCallDecision {
         keyguardLocked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true,
     )
 
+    /** What a Keep tap came to: it ran, nothing was waiting, or the unanswered timeout got there first (the screen says so). */
+    enum class KeepResult { KEPT, NOTHING_WAITING, ALREADY_DELETED_BY_TIMEOUT }
+
     /** Keep: end the wait and run the held Drive copy, details-file copy and transcription. */
-    fun keep(context: Context, displayName: String): Boolean = keep(context, displayName, fromUnansweredCheck = false)
+    fun keep(context: Context, displayName: String): Boolean = keepResult(context, displayName) == KeepResult.KEPT
+
+    /** [keep] for a tap: a Keep that lost to the timeout says so on screen, so the user is never left guessing why the call is gone. */
+    fun keepAndTell(context: Context, displayName: String): Boolean {
+        val result = keepResult(context, displayName)
+        if (result == KeepResult.ALREADY_DELETED_BY_TIMEOUT) toast(context, com.baba.callvault.R.string.after_call_already_deleted_by_timeout)
+        return result == KeepResult.KEPT
+    }
+
+    private fun toast(context: Context, text: Int) {
+        val app = context.applicationContext
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * [keep], telling a late answer what happened. Either the Keep wins the per-call claim (nothing is deleted), or it arrives while
+     * the timeout owns the call or after it finished (the call is gone: say so). Never a half state.
+     */
+    fun keepResult(context: Context, displayName: String): KeepResult {
+        if (keep(context, displayName, fromUnansweredCheck = false)) return KeepResult.KEPT
+        val held = AfterCallDecisions.peek(context, displayName)
+        val timedOut = (held != null && held.timeoutClaimedAt != 0L && held.isBusy()) || AfterCallDecisions.wasDeletedByTimeout(context, displayName)
+        return if (timedOut) KeepResult.ALREADY_DELETED_BY_TIMEOUT else KeepResult.NOTHING_WAITING
+    }
 
     internal fun keep(context: Context, displayName: String, fromUnansweredCheck: Boolean): Boolean {
         val held = AfterCallDecisions.release(context, displayName)
+        // The timeout owns the call, or files are being deleted: leave its worker alone (cancelling it would stop the delete half way).
+        if (held == null && AfterCallDecisions.peek(context, displayName)?.isBusy() == true) return false
         AfterCallWork.cancelDelete(context, displayName)
         // Never from inside the check itself: cancelling the running worker would stop it mid-hand-off.
         if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
@@ -133,7 +198,7 @@ object AfterCallDecision {
         // large folder can outlast a broadcast's time budget. Inline only when already in a worker, or when
         // the work cannot be enqueued — never dropped.
         if (fromUnansweredCheck || !AfterCallWork.scheduleKeep(context, held)) runHeldHandOffs(context, held)
-        AppLogger.i(TAG, "Kept a held recording${if (fromUnansweredCheck) " (no answer in 24 h)" else ""}")
+        AppLogger.i(TAG, "Kept a held recording${if (fromUnansweredCheck) " (no answer in time)" else ""}")
         return true
     }
 
@@ -151,9 +216,9 @@ object AfterCallDecision {
      * 24-hour check deletes rather than keeps it if the delete work is ever lost. If the delete cannot be
      * scheduled at all it happens now, with no Undo — never left held.
      */
-    fun delete(context: Context, displayName: String) {
+    fun delete(context: Context, displayName: String, notify: Boolean = true) {
         val held = AfterCallDecisions.setDeleteRequested(context, displayName, requested = true) ?: return
-        AfterCallNotifier.postDeleted(context, held)
+        if (notify) AfterCallNotifier.postDeleted(context, held) else AfterCallNotifier.cancel(context, held.notificationId)
         if (!AfterCallWork.scheduleDelete(context, displayName, AfterCallPolicy.DELETE_UNDO_WINDOW_MS, replace = true)) {
             AppLogger.w(TAG, "Could not schedule the delete; deleting now")
             runBlocking { deleteNow(context, displayName, fromUnansweredCheck = false) }
@@ -162,15 +227,26 @@ object AfterCallDecision {
         AppLogger.i(TAG, "Delete requested; the recording goes after the Undo window")
     }
 
-    /** Undo: cancel the pending delete and ask again. */
-    fun undo(context: Context, displayName: String) {
+    /** Undo: cancel the pending delete and ask again. Returns whether the delete was undone. */
+    fun undo(context: Context, displayName: String, repost: Boolean = true): Boolean {
+        // Null: the delete already ran (it cleared the notification on its way) or is running now. Only a successful
+        // undo cancels the work: a too-late Undo must leave the running delete to finish and clear its own entry (R3-1).
+        // The worker checks "Delete tapped" inside its lock, so clearing it first is what stops a delete that starts meanwhile.
+        val held = AfterCallDecisions.setDeleteRequested(context, displayName, requested = false) ?: return false
         AfterCallWork.cancelDelete(context, displayName)
-        // Null: the delete already ran, and it cleared the notification on its way.
-        val held = AfterCallDecisions.setDeleteRequested(context, displayName, requested = false) ?: return
         // Not repostIfStillWaiting: Undo is the user's own act just now, and must ask again even for a question
         // that was swiped away before Delete.
-        AfterCallNotifier.postQuestion(context, held)
-        AppLogger.i(TAG, "Delete undone; asking again")
+        if (repost) AfterCallNotifier.postQuestion(context, held)
+        AppLogger.i(TAG, "Delete undone${if (repost) "; asking again" else ""}")
+        return true
+    }
+
+    /** [undo] for a tap: an Undo that came too late (the files are being deleted right now) says so on screen. */
+    fun undoAndTell(context: Context, displayName: String) {
+        if (undo(context, displayName)) return
+        if (AfterCallDecisions.peek(context, displayName)?.deleting != true) return
+        AppLogger.i(TAG, "Undo refused: the recording is being deleted")
+        toast(context, com.baba.callvault.R.string.after_call_undo_too_late)
     }
 
     /** The question was swiped away: still held, the 24-hour check still decides, but startup will not re-ask. */
@@ -193,6 +269,59 @@ object AfterCallDecision {
             if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
             return false
         }
+        // A delete nobody tapped (the timeout) must not take a Drive copy by name (R3-H1): see [timeoutDelete].
+        val isTimeout = fromUnansweredCheck && !held.deleteRequested
+        // The timeout claims the call first, in one compare-and-set: a Keep tapped from here on loses cleanly, one tapped before wins (M1).
+        val claim = if (isTimeout) AfterCallDecisions.claimTimeout(context, displayName) else null
+        if (isTimeout && claim == null) {
+            AppLogger.i(TAG, "A held recording was answered before its timeout delete could start; nothing deleted")
+            return false
+        }
+        // Each delete re-checks, inside the deleter's lock, that the answer it acts on still stands (round 3: N1, gap a).
+        val run = DeleteRun(claim?.timeoutClaimedAt ?: 0L)
+        var finished = false
+        try {
+            val deleted = if (isTimeout) timeoutDelete(context, held, run) else explicitDelete(context, held, run)
+            run.lost?.let { lost ->
+                // Always on: a delete that stood down because the answer changed while it waited for the lock.
+                CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_DELETE_STOOD_DOWN, Arg.recording(displayName), Arg.code(lost)))
+                return false
+            }
+            if (!deleted && fileStillExists(context, held.uri)) {
+                AppLogger.w(TAG, "A held recording could not be deleted and is still there; it stays held and the delete will be retried")
+                return false
+            }
+            finished = true
+            if (isTimeout) AfterCallDecisions.markTimeoutDeleted(context, displayName)
+            AfterCallDecisions.releaseClaimed(context, displayName)
+            if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
+            AfterCallNotifier.cancel(context, held.notificationId)
+            AppLogger.i(TAG, "Deleted a held recording: removed=$deleted${if (fromUnansweredCheck) " (no answer in time)" else ""}")
+            return deleted
+        } finally {
+            // Anything that stopped the delete short (a refusal, a throw, a cancelled worker) gives the call back: an answer works again.
+            // Not after a lost check: the call is then answered, or another check owns it, and there is nothing of ours to give back.
+            if (!finished && run.lost == null) {
+                if (isTimeout) AfterCallDecisions.unclaimTimeout(context, displayName, run.stamp) else AfterCallDecisions.endExplicitDelete(context, displayName)
+            }
+        }
+    }
+
+    /** One delete run's claim, as its in-lock checks leave it. Written on the deleter's IO thread, read after it returns. */
+    private class DeleteRun(@Volatile var stamp: Long) {
+        @Volatile var lost: AfterCallDecisions.ClaimLost? = null
+    }
+
+    /** The timeout's in-lock check (see [AfterCallDecisions.confirmTimeoutClaim]). */
+    private fun confirmTimeout(context: Context, name: String, run: DeleteRun): Boolean {
+        val check = AfterCallDecisions.confirmTimeoutClaim(context, name, run.stamp)
+        if (check.lost != null) { run.lost = check.lost; return false }
+        run.stamp = check.stamp
+        return true
+    }
+
+    /** The user's own Delete: every copy by name, in both folders, as a library delete does. */
+    private suspend fun explicitDelete(context: Context, held: AfterCallDecisions.Held, run: DeleteRun): Boolean {
         val item = RecordingsRepository.RecordingItem(
             uri = held.uri,
             displayName = held.displayName,
@@ -203,24 +332,69 @@ object AfterCallDecision {
             startedAtMillis = null,
             number = null,
         )
-        val deleted = runCatching { recordingDeleter(context, item) }
+        // Inside the lock: an Undo that landed while this worker waited wins, and nothing is deleted.
+        val stillWanted = {
+            AfterCallDecisions.startExplicitDelete(context, held.displayName).also { if (!it) run.lost = AfterCallDecisions.ClaimLost.ANSWERED }
+        }
+        return runCatchingSuspend { recordingDeleter(context, item, stillWanted) }
             .onFailure { AppLogger.e(TAG, "Deleting a held recording failed", it) }
             .getOrDefault(false)
-        if (!deleted && fileStillExists(context, held.uri)) {
-            AppLogger.w(TAG, "A held recording could not be deleted and is still there; it stays held and the delete will be retried")
-            return false
+    }
+
+    /**
+     * The delete nobody asked for. NEVER by name: the phone copy goes by its own URI, and the Drive documents only when
+     * [AfterCallTimeoutDrive] proves they are exactly what this phone uploaded during the wait, by those URIs. A Drive delete that
+     * fails or is unknown writes no pending record (nobody asked for it; it is never retried later) and the copy stays visible.
+     */
+    private suspend fun timeoutDelete(context: Context, held: AfterCallDecisions.Held, run: DeleteRun): Boolean {
+        val verdict = runCatchingSuspend { timeoutVerdict(context, held) }
+            .getOrElse { AfterCallTimeoutDrive.Verdict.Keep(AfterCallTimeoutDrive.KeepReason.UNREADABLE) }
+        // The call is claimed (see deleteNow), and each delete re-checks the claim inside the deleter's lock (round 3, N1): a claim
+        // that ran out while this worker waited, was answered, or was taken over deletes nothing.
+        val stillMine = { confirmTimeout(context, held.displayName, run) }
+        val phone = runCatchingSuspend { copyDeleter(context, listOf(held.uri), true, stillMine) }
+            .onFailure { AppLogger.e(TAG, "Deleting a held recording's phone copy failed", it) }
+            .getOrNull()
+        if (run.lost != null) return false
+        var deleted = phone?.deleted == true
+        // The Drive copy is touched only once the phone copy is gone (a refusal there means nothing else is removed), and only by URI.
+        if (verdict is AfterCallTimeoutDrive.Verdict.Delete && phone?.isComplete == true) {
+            val drive = runCatchingSuspend { copyDeleter(context, verdict.uris, false, stillMine) }
+                .onFailure { AppLogger.e(TAG, "Deleting a held recording's own Drive copy failed", it) }
+                .getOrNull()
+            if (run.lost != null) return deleted
+            deleted = deleted || drive?.deleted == true
+            CallEndLog.record(context, SafeLine.of(CallLines.AFTERCALL_TIMEOUT_DRIVE_DELETED, Arg.recording(held.displayName), Arg.count(verdict.uris.size)))
         }
-        AfterCallDecisions.release(context, displayName)
-        if (!fromUnansweredCheck) AfterCallWork.cancelUnansweredCheck(context, displayName)
-        AfterCallNotifier.cancel(context, held.notificationId)
-        AppLogger.i(TAG, "Deleted a held recording: removed=$deleted${if (fromUnansweredCheck) " (no answer in 24 h)" else ""}")
         return deleted
     }
 
-    /** The real delete. A seam so tests can stand in for a provider that refuses or a process that dies. */
+    /** What the timeout may do with the Drive copy. A seam so a test can drive the provider. */
     @androidx.annotation.VisibleForTesting
-    internal var recordingDeleter: suspend (Context, RecordingsRepository.RecordingItem) -> Boolean =
-        { context, item -> RecordingsRepository.deleteRecording(context, item) }
+    internal var timeoutVerdict: suspend (Context, AfterCallDecisions.Held) -> AfterCallTimeoutDrive.Verdict =
+        { context, held -> AfterCallTimeoutDrive.verdict(context, held) }
+
+    /**
+     * Deletes single copies by URI (never by name). The last argument is asked inside the deleter's lock right before anything is
+     * touched (false: nothing is deleted). A seam for tests; [RecordingDeleter.deleteCopies] in the app.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var copyDeleter: suspend (Context, List<Uri>, Boolean, () -> Boolean) -> RecordingDeleter.DeleteOutcome =
+        ::defaultCopyDeleter
+
+    /** The timeout delete is automatic, so it does nothing while a distribution freeze holds; the outcome then reads as not complete. */
+    private suspend fun defaultCopyDeleter(context: Context, uris: List<Uri>, recordPending: Boolean, stillWanted: () -> Boolean): RecordingDeleter.DeleteOutcome {
+        if (com.baba.callvault.data.settings.FreezeGate.holds(context, com.baba.callvault.data.settings.FrozenConsumer.AFTERCALL_TIMEOUT_DELETE)) return RecordingDeleter.DeleteOutcome(false, emptyList(), failed = true)
+        return RecordingDeleter.deleteCopies(context, uris, recordPending, stillWanted)
+    }
+
+    /**
+     * The real delete, every copy by name. The last argument is asked inside the deleter's lock right before anything is touched
+     * (false: nothing is deleted). A seam so tests can stand in for a provider that refuses or a process that dies.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal var recordingDeleter: suspend (Context, RecordingsRepository.RecordingItem, () -> Boolean) -> Boolean =
+        { context, item, stillWanted -> RecordingsRepository.deleteRecording(context, item, stillWanted) }
 
     /** Whether the file at [uri] is still there. A seam for tests; unreadable counts as gone (the old behaviour). */
     @androidx.annotation.VisibleForTesting
@@ -330,9 +504,16 @@ object AfterCallDecision {
     private fun restore(context: Context, entry: AfterCallDecisions.Held, now: Long) {
         runCatching {
             val name = entry.displayName
-            AfterCallWork.scheduleUnansweredCheck(
-                context, name, AfterCallPolicy.remainingUnansweredDelayMs(entry.askedAt, now), replace = false,
-            )
+            val effective = effectiveChoice(context)
+            if (effective.choice != AppPreferences.AfterCallUnanswered.WAIT) {
+                AfterCallWork.scheduleUnansweredCheck(
+                    context, name, AfterCallPolicy.remainingUnansweredDelayMs(entry.askedAt, now, effective.delayMs), replace = false,
+                )
+            }
+            // 2.5.1 -> 2.5.2, or a route that was refused: a held call that never reached Drive is routed now (BabApps #548).
+            if (!entry.driveRouted && !entry.deleteRequested && backsUpWhileHeld(context) && fileStillExists(context, entry.uri)) {
+                routeAtCallEnd(context, entry.uri, name, entry.mimeType, isHeld = true)
+            }
             if (entry.deleteRequested) {
                 AfterCallWork.scheduleDelete(context, name, AfterCallPolicy.DELETE_UNDO_WINDOW_MS, replace = false)
             }
@@ -346,16 +527,27 @@ object AfterCallDecision {
      * The three hand-offs the finalize paths skip while a recording is held, in the order the VoIP path runs
      * them. Each on its own so one failing (Drive folder gone, say) does not cost the others.
      */
-    internal fun runHeldHandOffs(context: Context, displayName: String, uri: Uri, mimeType: String) {
+    internal fun runHeldHandOffs(context: Context, displayName: String, uri: Uri, mimeType: String, alreadyRouted: Boolean = false) {
         runCatching { TranscriptionScheduler.transcribeAfterCallIfEnabled(context, displayName) }
             .onFailure { AppLogger.w(TAG, "Could not queue transcription for a kept recording: ${it.message}") }
-        runCatching { StorageRouter.route(context, uri, displayName, mimeType) }
-            .onFailure { AppLogger.w(TAG, "Could not route a kept recording: ${it.message}") }
-        runCatching {
-            StorageRouter.routeSidecar(context, displayName, MetadataSidecar.sidecarNameFor(displayName), "application/json")
-        }.onFailure { AppLogger.w(TAG, "Could not route a kept recording's details file: ${it.message}") }
+        // Backed up at call end and not Drive-only: nothing more to route (no second worker, no second proof). Drive-only routes again so
+        // the proof runs and the phone copy leaves. A phone copy that is already gone (taken after the cap) has nothing to route; the
+        // catalog row points at the Drive copy (R2-L1). An unreadable "exists" answer routes: the worker says "gone" itself if it is.
+        val target = AppPreferences(context).getStorageTarget()
+        val skipRoute = (alreadyRouted && target != com.baba.callvault.data.StorageTarget.DRIVE) || !phoneCopyMayExist(context, uri)
+        if (!skipRoute) {
+            runCatching { StorageRouter.route(context, uri, displayName, mimeType) }
+                .onFailure { AppLogger.w(TAG, "Could not route a kept recording: ${it.message}") }
+            runCatching {
+                StorageRouter.routeSidecar(context, displayName, MetadataSidecar.sidecarNameFor(displayName), "application/json")
+            }.onFailure { AppLogger.w(TAG, "Could not route a kept recording's details file: ${it.message}") }
+        }
     }
 
+    /** False only when the provider positively says the document is gone; an error is "may exist" (platform trap: exists() is false on errors). */
+    private fun phoneCopyMayExist(context: Context, uri: Uri): Boolean =
+        com.baba.callvault.system.storage.DocumentProbe.stateOf(context, uri) != com.baba.callvault.system.storage.DocState.MISSING
+
     private fun runHeldHandOffs(context: Context, held: AfterCallDecisions.Held) =
-        runHeldHandOffs(context, held.displayName, held.uri, held.mimeType)
+        runHeldHandOffs(context, held.displayName, held.uri, held.mimeType, held.driveRouted)
 }

@@ -187,6 +187,7 @@ class AfterCallDecisionTest {
     fun `the real delete removes the catalog row and ends the wait`() = runBlocking {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
 
         AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
 
@@ -198,9 +199,10 @@ class AfterCallDecisionTest {
     fun `a refused delete leaves the recording held for a retry`() = runBlocking {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
         AfterCallDecision.fileStillExists = { _, _ -> true }
         try {
             val deleted = AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
@@ -216,9 +218,10 @@ class AfterCallDecisionTest {
     @Test
     fun `a delete that dies before finishing does not end the wait`() = runBlocking {
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _ -> error("process died") }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> error("process died") }
         AfterCallDecision.fileStillExists = { _, _ -> true }
         try {
             AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
@@ -233,9 +236,10 @@ class AfterCallDecisionTest {
     @Test
     fun `a file already gone by hand still ends the wait`() = runBlocking {
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true) // as delete() does before its worker runs
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists
-        AfterCallDecision.recordingDeleter = { _, _ -> false }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> false }
         AfterCallDecision.fileStillExists = { _, _ -> false }
         try {
             AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)

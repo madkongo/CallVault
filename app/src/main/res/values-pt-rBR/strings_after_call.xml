@@ -13,4 +13,25 @@
     <string name="after_call_undo">Desfazer</string>
     <string name="after_call_popup_title">Manter esta gravação?</string>
     <string name="after_call_popup_call">Ligação</string>
+    <string name="after_call_auto_keep_after">Se você não responder, ela é mantida %1$s depois de esta pergunta ser mostrada pela primeira vez.</string>
+    <string name="after_call_auto_delete_after">Se você não responder, ela é excluída %1$s depois de esta pergunta ser mostrada pela primeira vez.</string>
+    <string name="after_call_not_backed_up">Sem backup até você decidir.</string>
+    <string name="after_call_waiting_keep_all">Manter tudo</string>
+    <string name="after_call_waiting_delete_all">Excluir tudo</string>
+    <string name="after_call_waiting_later">Depois</string>
+    <string name="after_call_waiting_undo_all">Desfazer tudo</string>
+    <string name="after_call_waiting_delete_all_message">Elas são excluídas deste telefone e do Drive.</string>
+    <string name="after_call_waiting_deleted_row">Gravação excluída</string>
+    <string name="after_call_already_deleted_by_timeout">Esta ligação já havia sido excluída quando o tempo acabou.</string>
+    <string name="after_call_undo_too_late">Tarde demais para desfazer: esta ligação está sendo excluída.</string>
+    <string name="waiting_answer_label">Aguardando sua resposta</string>
+    <string name="waiting_answer_label_not_backed_up">Aguardando sua resposta · sem backup até você decidir</string>
+    <plurals name="after_call_waiting_title">
+        <item quantity="one">%1$d ligação aguarda sua resposta</item>
+        <item quantity="other">%1$d ligações aguardam sua resposta</item>
+    </plurals>
+    <plurals name="after_call_waiting_delete_all_title">
+        <item quantity="one">Excluir %1$d gravação?</item>
+        <item quantity="other">Excluir %1$d gravações?</item>
+    </plurals>
 </resources>

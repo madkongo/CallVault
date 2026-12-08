@@ -116,7 +116,10 @@ private fun CallsToRecordBody(preferences: AppPreferences, updateTrigger: Int, a
     ShownWhen(isAskingAfterCall) {
         Column {
             SearchFiltered("AfterCallAskStyleRow") { AfterCallAskStyleRow() }
+            SearchFiltered("AfterCallBackupRow") { AfterCallBackupRow() }
             SearchFiltered("AfterCallUnansweredRow") { AfterCallUnansweredRow() }
+            SearchFiltered("AfterCallDelayRow") { AfterCallDelayRow() }
+            SearchFiltered("AfterCallOnOpenRow") { AfterCallOnOpenRow() }
         }
     }
 }

@@ -70,7 +70,7 @@ internal object DeletingChangeDecisions {
                 listOf(RetentionWrite.Linked(true), RetentionWrite.LocalDays(to.toInt()), RetentionWrite.DriveDays(to.toInt()))
             PendingDeletingChange.Kind.LINK -> listOf(RetentionWrite.Linked(true), RetentionWrite.DriveDays(to.toInt()))
             PendingDeletingChange.Kind.CAP -> listOf(RetentionWrite.CapBytes(to))
-            PendingDeletingChange.Kind.ASK_PAIR -> emptyList() // not a storage row
+            PendingDeletingChange.Kind.ASK_PAIR, PendingDeletingChange.Kind.ASK_DELAY -> emptyList() // not a storage row
         }
     }
 
