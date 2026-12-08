@@ -90,7 +90,7 @@ object MicOpReport {
     private val OP = Regex("""^\s*([A-Z_]+) \(""")
     private val RUNNING = Regex("""^\s*Running start at:\s*(\S+)""")
 
-    private val ANY_UID_LINE = Regex("""^\s*Uid \S+:""", RegexOption.MULTILINE)
+    private val ANY_UID_LINE = Regex("""^\s*Uid [^\s:]+:""", RegexOption.MULTILINE)
 
     /** True when [text] has the shape of an appops dump: at least one `Uid <n>:` header. Error text, usage and blank are not. */
     fun looksLikeAppOpsDump(text: String?): Boolean = !text.isNullOrBlank() && ANY_UID_LINE.containsMatchIn(text)

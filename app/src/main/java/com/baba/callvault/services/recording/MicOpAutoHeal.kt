@@ -419,14 +419,13 @@ object MicOpAutoHeal {
         val service = RecorderConnection.service ?: return null
         val uid = runCatching { service.hostUid().toString() }.getOrDefault(MicOpReport.SHELL_UID)
         val answer = runCatching { service.diagnosticDump("appops_mic", null) }
-        val failure = answer.exceptionOrNull()
-        if (failure != null) {
-            record(context, SafeLine.of(M.CK_OPS_READ_FAILED, Arg.failure(failure)))
+        if (answer.isFailure) {
+            record(context, SafeLine.of(M.CK_OPS_READ_THREW))
             return null
         }
         val held = MicOpReport.heldMicOpsOrNull(answer.getOrNull())
         if (held == null) {
-            record(context, SafeLine.of(M.CK_OPS_READ_FAILED, word(if (answer.getOrNull().isNullOrBlank()) M.CK_OPS_NO_ANSWER else M.CK_OPS_NOT_A_DUMP)))
+            record(context, SafeLine.of(if (answer.getOrNull().isNullOrBlank()) M.CK_OPS_READ_NO_ANSWER else M.CK_OPS_READ_NOT_A_DUMP))
             return null
         }
         return held.filter { it.uid == uid }
