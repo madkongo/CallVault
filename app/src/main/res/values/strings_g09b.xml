@@ -11,5 +11,5 @@
         <item quantity="other">%d days</item>
     </plurals>
     <string name="g09_shorter_delay_title">Delete unanswered calls sooner?</string>
-    <string name="g09_shorter_delay_message">Calls that are already waiting get this shorter time, counted from now. An unanswered call is deleted when it ends. This can\'t be undone.</string>
+    <string name="g09_shorter_delay_message">Calls that are already waiting get this shorter time, counted from now. An unanswered call is deleted when that time runs out. This can\'t be undone.</string>
 </resources>

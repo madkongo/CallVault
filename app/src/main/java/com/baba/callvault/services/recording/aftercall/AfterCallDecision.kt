@@ -229,9 +229,11 @@ object AfterCallDecision {
 
     /** Undo: cancel the pending delete and ask again. Returns whether the delete was undone. */
     fun undo(context: Context, displayName: String, repost: Boolean = true): Boolean {
-        AfterCallWork.cancelDelete(context, displayName)
-        // Null: the delete already ran, and it cleared the notification on its way.
+        // Null: the delete already ran (it cleared the notification on its way) or is running now. Only a successful
+        // undo cancels the work: a too-late Undo must leave the running delete to finish and clear its own entry (R3-1).
+        // The worker checks "Delete tapped" inside its lock, so clearing it first is what stops a delete that starts meanwhile.
         val held = AfterCallDecisions.setDeleteRequested(context, displayName, requested = false) ?: return false
+        AfterCallWork.cancelDelete(context, displayName)
         // Not repostIfStillWaiting: Undo is the user's own act just now, and must ask again even for a question
         // that was swiped away before Delete.
         if (repost) AfterCallNotifier.postQuestion(context, held)

@@ -125,6 +125,20 @@ class AfterCallUndoRaceTest {
     }
 
     @Test
+    fun `a too-late Undo leaves the scheduled delete work in place, so it still finishes and clears the entry`() {
+        assertTrue(AfterCallWork.scheduleDelete(context, name, delayMs = 60_000L, replace = true))
+        assertTrue("the worker is inside its lock: files are being deleted", AfterCallDecisions.startExplicitDelete(context, name))
+
+        assertFalse("too late: refused", AfterCallDecision.undo(context, name))
+
+        val infos = androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("after_call_delete_$name").get()
+        assertTrue(
+            "the refused Undo must not cancel the delete (R3-1): a cancelled worker leaves the held entry, and a second Undo would 'restore' a deleted call",
+            infos.any { it.state == androidx.work.WorkInfo.State.ENQUEUED },
+        )
+    }
+
+    @Test
     fun `a delete that could not finish lets Undo work again`() = runBlocking {
         AfterCallDecision.recordingDeleter = { _, _, stillWanted -> stillWanted(); false } // entered the lock, the provider refused
 
