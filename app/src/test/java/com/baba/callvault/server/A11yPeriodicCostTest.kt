@@ -48,6 +48,15 @@ class A11yPeriodicCostTest {
         assertTrue("dumps=${f.dumps.get() - before}", f.dumps.get() - before <= 4)
     }
 
+    @Test fun `four guard polls in one second make one watch read`() {
+        val f = Fake(mutableListOf(10320)); val q = Queue(); val w = Watch(); val h = started(f, q, w)
+        val before = w.reads
+        repeat(8) { now += 250; h.watchTick() } // 2 s of 250 ms polls
+        assertEquals("one read per second, 2 s", 2, w.reads - before)
+        now += 250 * 3; h.watchTick(); now += 250; val mid = w.reads; h.watchTick()
+        assertEquals("the next poll inside the second reads nothing", mid, w.reads)
+    }
+
     @Test fun `a service set change with no configuration change repairs a dropped uid in the same tick`() {
         val f = Fake(mutableListOf(10320)); val q = Queue(); val w = Watch(); val h = started(f, q, w)
         repeat(5) { tick(h, q) }

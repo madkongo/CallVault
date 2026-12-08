@@ -239,6 +239,7 @@ internal class A11yHold(
     @Volatile private var lastBinder: Set<Int>? = null
     @Volatile private var lastBinderChangeMs = NEVER_MS
     @Volatile private var watchLink: AutoCloseable? = null
+    @Volatile private var lastWatchMs = NEVER_MS
 
     /**
      * Self-validation of the cheap watch, on the list worker right after the start's list answer (BabApps #545 S1-H3). Takes a dump AND the binder's set of
@@ -287,10 +288,15 @@ internal class A11yHold(
     /**
      * One reading of the enabled accessibility uids, on the guard's tick (about 1 Hz, in process, no fork). A change is the pre-harm signal (a service
      * disabled, crashed and re-bound, updated: no Settings change, so the app's observer never fires): the list is put back at once through the settle chain.
-     * An unreadable set drops to the 3 s dump. Does nothing unless the watch was validated.
+     * An unreadable set drops to the 3 s dump. Does nothing unless the watch was validated. The guard polls every 250 ms; the read runs at most once per
+     * [WATCH_MIN_GAP_MS] (elapsedRealtime), so a validated call makes one binder read (one bounded thread) a second, never four.
      */
     fun watchTick() {
         if (!slow || !held || closed) return
+        val now = nowMs()
+        val lastRead = lastWatchMs
+        if (lastRead != NEVER_MS && now - lastRead < WATCH_MIN_GAP_MS) return
+        lastWatchMs = now
         val set = guarded<Set<Int>?>(null) { a11ySet?.invoke() }
         if (set == null) { fallBack(A11yWord.WATCH_FAST_UNAVAILABLE); return }
         val before = lastBinder
@@ -480,6 +486,8 @@ internal class A11yHold(
 
         /** How long after the audio server died the list is put back (it needs to be up again to be written). */
         const val SERVER_BACK_MS = 1_000L
+        /** The binder watch reads at most this often, however fast the guard polls (BabApps #545 S1-H3 r3). */
+        const val WATCH_MIN_GAP_MS = 1_000L
         const val MAX_PERIODIC_REPAIRS = 10
         private const val NEVER_MS = Long.MIN_VALUE
 
