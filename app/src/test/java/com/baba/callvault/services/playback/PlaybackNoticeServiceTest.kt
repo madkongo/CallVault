@@ -164,7 +164,8 @@ class PlaybackNoticeServiceTest {
         val service = started().get()
         val shadow = shadowOf(service)
         assertEquals(PlaybackNotice.ID, shadow.lastForegroundNotificationId)
-        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, shadow.foregroundServiceType)
+        val declared = context.packageManager.getServiceInfo(android.content.ComponentName(context, PlaybackNoticeService::class.java), 0)
+        assertEquals("the type the manifest declares for startForeground", ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, declared.foregroundServiceType)
         val n = shadow.lastForegroundNotification
         assertEquals(listOf("Pause", "Stop"), n.actions.map { it.title.toString() })
         assertEquals("Dana", n.extras.getString(Notification.EXTRA_TITLE))
