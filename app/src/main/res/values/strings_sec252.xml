@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Security review 2.5.2 (rf/fix-sec-252) strings, in a group-owned file. -->
+<resources>
+    <string name="after_call_tap_obscured">Another app is drawing over CallVault, so this tap was ignored. Close that app\'s window, or answer from the notification.</string>
+</resources>

@@ -9,6 +9,7 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class UiLines(override val text: String) : LogTemplate {
+    AFTERCALL_TAP_OBSCURED("after-call: {} tap ignored, another app's window covered the screen"),
     OVERLAY_NO_DISPATCHER("after-call overlay: no back dispatcher"),
     OVERLAY_BACK_REFUSED("after-call overlay: back callback refused ({}); key path only"),
     OVERLAY_BACK_UNREGISTER_FAILED("after-call overlay: back callback unregister failed ({})"),
@@ -51,8 +52,8 @@ enum class UiLines(override val text: String) : LogTemplate {
     PLAYBACK_NOTICE_BG_START_REFUSED("playback notice: {} could not bring the service to the foreground; staying paused"),
     PLAYBACK_REFUSED_IN_CALL("playback: not played, the audio mode is {} (a call is on)"),
     PLAYBACK_PAUSED_MODE("playback: paused, the audio mode changed to {}"),
-    PLAYBACK_REFUSED_LOCKED("playback: {} refused from outside the app, the app lock is on"),
     PLAYBACK_REFUSED_KEYGUARD("playback: {} refused from outside the app, the phone is locked"),
+    PLAYBACK_REFUSED_LOCKED("playback: {} refused from outside the app, the app lock is on"),
     PLAYBACK_NOTICE_POSTED("playback notice: posted (notifications allowed: {}, channel off: {})"),
     PLAYBACK_NOTICE_STALE_CLEARED("playback notice: a notice left by a dead process was removed"),
     PLAYBACK_STOPPED_FOR_MERGE("playback: stopped, the recording is being replaced by a merge"),

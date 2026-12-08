@@ -162,6 +162,26 @@ class AfterCallOverlayTest {
         assertTrue(named, named.filter { it.isDigit() }.contains("1234567"))
     }
 
+    private fun touch(action: Int, flags: Int): android.view.MotionEvent {
+        val props = arrayOf(android.view.MotionEvent.PointerProperties().apply { id = 0 })
+        val coords = arrayOf(android.view.MotionEvent.PointerCoords().apply { x = 10f; y = 10f })
+        return android.view.MotionEvent.obtain(0L, 0L, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, 0, flags)
+    }
+
+    @Test
+    fun `a touch under another app's window is noted by the pop-up, so its Delete is refused`() {
+        // Security review 2.5.2, L4: tapjacking over the overlay's Delete.
+        AfterCallDecisions.hold(context, name, "content://test/$name".toUri(), "audio/ogg", isVoip = false)
+        AfterCallOverlay.show(context)
+        waitUntil { AfterCallOverlay.rootForTest() != null }
+        val root = AfterCallOverlay.rootForTest()!!
+
+        root.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
+        assertTrue(AfterCallOverlay.lastGestureObscuredForTest())
+        root.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 0))
+        assertFalse("a clean touch is accepted again", AfterCallOverlay.lastGestureObscuredForTest())
+    }
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     /** The refresh reads on Dispatchers.IO and lands on the main looper; give it a bounded moment. */

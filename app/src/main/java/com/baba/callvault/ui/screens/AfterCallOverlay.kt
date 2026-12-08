@@ -200,6 +200,14 @@ internal object AfterCallOverlay {
     @androidx.annotation.VisibleForTesting
     internal fun shownSubtitleForTest(): String? = window?.subtitleForTest()
 
+    /** The window's root view while it is on screen, for tests. Main thread. */
+    @androidx.annotation.VisibleForTesting
+    internal fun rootForTest(): View? = window?.rootForTest()
+
+    /** Whether the last gesture on the window was obscured by another app's window, for tests. Main thread. */
+    @androidx.annotation.VisibleForTesting
+    internal fun lastGestureObscuredForTest(): Boolean = window?.obscuredForTest() == true
+
     private class Question(val displayName: String, val subtitle: String)
 
     /** One shown window: its view, its Compose owners, and the state the card draws. */
@@ -219,9 +227,19 @@ internal object AfterCallOverlay {
         /** Held strongly: SharedPreferences keeps listeners only weakly. Called on the main thread. */
         private val storeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
 
+        /** The last gesture on the card: a Delete under another app's window is refused (security review 2.5.2, L4). */
+        private val obscured = ObscuredTouch.Tracker()
+
         fun subtitleForTest(): String? = question?.subtitle
+        fun rootForTest(): View = root
+        fun obscuredForTest(): Boolean = obscured.lastGestureObscured
 
         private val root = object : FrameLayout(context) {
+            override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+                obscured.onMotion(event.actionMasked, event.flags)
+                return super.dispatchTouchEvent(event)
+            }
+
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
                     AfterCallOverlay.closeUnanswered(context)
@@ -357,6 +375,10 @@ internal object AfterCallOverlay {
         }
 
         private fun answer(displayName: String, keep: Boolean) {
+            if (!keep && obscured.lastGestureObscured) {
+                ObscuredTouch.refuse(context, ObscuredTouch.Answer.OVERLAY_DELETE)
+                return
+            }
             if (isAnswering) return
             if (!AfterCallPolicy.acceptsTap(shownAtMs, SystemClock.elapsedRealtime())) return
             isAnswering = true
