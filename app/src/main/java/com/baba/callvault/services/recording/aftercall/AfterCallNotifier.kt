@@ -70,6 +70,7 @@ internal object AfterCallNotifier {
         val builder = base(context, held)
             .setContentTitle(title)
             .setContentText(AfterCallText.questionText(context))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(AfterCallText.questionText(context), AfterCallText.detailLines(context, held)).joinToString("\n")))
             .addAction(0, context.getString(R.string.after_call_keep), receiverIntent(context, AfterCallDecisionReceiver.ACTION_KEEP, held))
             // Delete asks for the unlock first on Android 12+ (C77); the receiver refuses it on a locked phone anyway.
             .addAction(

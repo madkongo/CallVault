@@ -1,0 +1,160 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.services.recording.aftercall
+
+import android.Manifest
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.testing.SynchronousExecutor
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.AppPreferences.AfterCallMode
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
+import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * R3-H1: a timeout delete (nobody tapped anything) must never delete by name. The phone copy goes by its own URI; a Drive document goes
+ * only by the URI the identity rule proved. An explicit Delete keeps today's by-name path.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AfterCallTimeoutDeleteTest {
+
+    @get:Rule val isolatedDb = IsolatedDbRule()
+    @get:Rule val workManagerRule = IsolatedWorkManagerRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val name = "20261106_101500_in_0501234567.ogg"
+    private val uri = "content://test/tree/doc/document/$name".toUri()
+    private val driveUri = "content://drive/doc/a1".toUri()
+    private val prefs = AppPreferences(context)
+
+    private val copyCalls = mutableListOf<Pair<List<Uri>, Boolean>>()
+    private var byNameCalls = 0
+    private var phoneOutcome = RecordingDeleter.DeleteOutcome(deleted = true, survivors = emptyList())
+    private var realCopyDeleter = AfterCallDecision.copyDeleter
+    private var realByName = AfterCallDecision.recordingDeleter
+    private var realVerdict = AfterCallDecision.timeoutVerdict
+    private var realExists = AfterCallDecision.fileStillExists
+
+    @Before
+    fun setUp() = runBlocking {
+        workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        prefs.setAfterCallMode(AfterCallMode.ASK)
+        AfterCallDecisions.pendingNames(context).forEach { AfterCallDecisions.release(context, it) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
+        copyCalls.clear(); byNameCalls = 0
+        AfterCallDecision.copyDeleter = { _, uris, record -> copyCalls += uris to record; phoneOutcome }
+        AfterCallDecision.recordingDeleter = { _, _ -> byNameCalls++; true }
+        AfterCallDecision.fileStillExists = { _, _ -> false }
+    }
+
+    @After
+    fun tearDown() {
+        AfterCallDecision.copyDeleter = realCopyDeleter
+        AfterCallDecision.recordingDeleter = realByName
+        AfterCallDecision.timeoutVerdict = realVerdict
+        AfterCallDecision.fileStillExists = realExists
+        prefs.setAfterCallMode(AfterCallMode.KEEP)
+    }
+
+    private fun hold() = AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)!!
+
+    @Test
+    fun `a timeout with a Drive copy that is not provably ours deletes only the phone copy, by its URI`() = runBlocking {
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Keep(AfterCallTimeoutDrive.KeepReason.CHANGED) }
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals("the deleter seam saw the phone copy and nothing else", listOf(listOf(uri) to true), copyCalls)
+        assertEquals("never by name", 0, byNameCalls)
+        assertNull("the wait is over", AfterCallDecisions.peek(context, name))
+    }
+
+    @Test
+    fun `a timeout whose Drive identity cannot be read keeps the Drive copy`() = runBlocking {
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> error("provider exploded") }
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals(listOf(listOf(uri) to true), copyCalls)
+        assertEquals(0, byNameCalls)
+    }
+
+    @Test
+    fun `a timeout with a proven own upload deletes the phone copy and then exactly the proven Drive URIs, with no pending record`() = runBlocking {
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals(listOf(listOf(uri) to true, listOf(driveUri) to false), copyCalls)
+        assertEquals(0, byNameCalls)
+    }
+
+    @Test
+    fun `a phone copy that cannot be deleted keeps the call held and touches no Drive copy`() = runBlocking {
+        hold()
+        phoneOutcome = RecordingDeleter.DeleteOutcome(deleted = false, survivors = listOf(RecordingDeleter.CopyPlace(RecordingDeleter.CopyKind.DEVICE, uri)))
+        AfterCallDecision.fileStillExists = { _, _ -> true }
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+
+        val deleted = AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertFalse(deleted)
+        assertEquals("only the phone attempt", listOf(listOf(uri) to true), copyCalls)
+        assertTrue("still waiting", AfterCallDecisions.peek(context, name) != null)
+    }
+
+    @Test
+    fun `an explicit Delete still removes every copy by name, as a library delete does`() = runBlocking {
+        hold()
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true)
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
+        assertEquals(1, byNameCalls)
+        assertTrue(copyCalls.isEmpty())
+    }
+
+    @Test
+    fun `a tapped Delete that the check finds undone work for is explicit, not a timeout`() = runBlocking {
+        hold()
+        AfterCallDecisions.setDeleteRequested(context, name, requested = true)
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals("the user's own answer", 1, byNameCalls)
+        assertTrue(copyCalls.isEmpty())
+    }
+}

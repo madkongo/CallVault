@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
+import com.baba.callvault.data.getAfterCallUnansweredHours
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -46,6 +48,15 @@ object AfterCallDecisions {
     private const val FIELD_DISMISSED = "dismissed"
     private const val FIELD_SHOWN_AT = "shownAt"
     private const val FIELD_USER_DELETE_STARTED = "userDeleteStarted"
+    private const val FIELD_DRIVE_ROUTED = "driveRouted"
+    private const val FIELD_SHOWN_ELAPSED = "shownElapsed"
+    private const val FIELD_SHOWN_BOOT = "shownBoot"
+    private const val FIELD_SHOWN_HWM = "shownHwm"
+    private const val FIELD_UPLOADED_AUDIO = "uploadedAudio"
+    private const val FIELD_UPLOADED_SIDECAR = "uploadedSidecar"
+    private const val KEY_LAST_WALL_SEEN = "last_wall_seen"
+    private const val MAX_ID_TRIES = 1000
+    private const val MS_PER_HOUR = 3_600_000L
 
     /** Serialises read-modify-write between the receiver thread, workers and the finalize coroutine. */
     private val lock = Any()
@@ -74,7 +85,20 @@ object AfterCallDecisions {
          * row as "deleted by the user"; without it a missing row is the "died between hold and catalogue" window.
          */
         val userDeleteStarted: Boolean = false,
+        /** A Drive copy was queued for this held call at call end (or by the backup switch). Cleared when a not-yet-started copy is cancelled. */
+        val driveRouted: Boolean = false,
+        /** `elapsedRealtime` and boot count at the first showing; the boot is -1 when unknown (an entry from 2.5.1). */
+        val shownElapsed: Long = 0L,
+        val shownBoot: Int = -1,
+        /** The wall-clock high-water mark when [shownAt] was stamped (see [AfterCallPolicy.validShownAt]). */
+        val shownHwm: Long = 0L,
+        /** What THIS phone's own upload of the audio / the .json made on Drive during this wait. Null: not uploaded by us, so a timeout never deletes it. */
+        val uploadedAudio: UploadId? = null,
+        val uploadedSidecar: UploadId? = null,
     )
+
+    /** A Drive document as this phone's upload left it: where, how big, and its provider modified time. */
+    data class UploadId(val uri: String, val size: Long, val mtime: Long)
 
     /**
      * Marks [displayName] as waiting for an answer, with a freshly allocated notification id.
@@ -89,6 +113,7 @@ object AfterCallDecisions {
         askedAt: Long = System.currentTimeMillis(),
     ): Held? = runCatching {
         synchronized(lock) {
+            observeWall(context, askedAt)
             val held = Held(displayName, uri, mimeType, askedAt, isVoip, allocateNotificationId(context))
             if (write(context, held)) held else null
         }
@@ -133,8 +158,60 @@ object AfterCallDecisions {
      * Records that the question for [displayName] reached the user. Only the FIRST showing counts: a re-post does not
      * move the clock. Returns the entry, or null when it is not waiting.
      */
-    fun markShown(context: Context, displayName: String, now: Long = System.currentTimeMillis()): Held? =
-        update(context, displayName) { if (it.shownAt > 0L) it else it.copy(shownAt = now) }
+    fun markShown(
+        context: Context,
+        displayName: String,
+        now: Long = System.currentTimeMillis(),
+        elapsed: Long = android.os.SystemClock.elapsedRealtime(),
+        boot: Int = bootCount(context),
+    ): Held? {
+        val hwm = lastWallSeen(context)
+        val stamped = update(context, displayName) {
+            // Only a VALID first showing is kept: one stamped by a wrong clock (a phone that booted with a past date) is re-stamped (M4).
+            if (AfterCallPolicy.validShownAt(it.shownAt, it.askedAt, it.shownHwm, now)) it
+            else it.copy(shownAt = now, shownElapsed = elapsed, shownBoot = boot, shownHwm = hwm)
+        }
+        observeWall(context, now)
+        return stamped
+    }
+
+    /** The boot counter, or -1 when it cannot be read (then the wall clock decides, which is the safe direction). */
+    fun bootCount(context: Context): Int = runCatching {
+        android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1)
+    }.getOrDefault(-1)
+
+    /** The largest wall time any after-call write or check has seen. 0 when none (or unreadable). */
+    fun lastWallSeen(context: Context): Long = runCatching {
+        ids(context).getLong(KEY_LAST_WALL_SEEN, 0L)
+    }.getOrDefault(0L)
+
+    /** Raises the high-water mark to [now]; never lowers it. */
+    fun observeWall(context: Context, now: Long) {
+        runCatching {
+            val ids = ids(context)
+            if (now > ids.getLong(KEY_LAST_WALL_SEEN, 0L)) commit(ids) { putLong(KEY_LAST_WALL_SEEN, now) }
+        }.onFailure { AppLogger.w(TAG, "Could not record the clock mark: ${it.javaClass.simpleName}") }
+    }
+
+    /** Marks the Drive route as queued (or cancelled). Returns the entry, or null when it is not waiting. */
+    fun setDriveRouted(context: Context, displayName: String, routed: Boolean): Held? =
+        update(context, displayName) { if (it.driveRouted == routed) it else it.copy(driveRouted = routed) }
+
+    /**
+     * Records the Drive document this phone's own upload made for [fileName] (a held call's audio or its `.json`), so a timeout
+     * Delete can prove the Drive file is still exactly what we put there. Null: [fileName] belongs to no held call (nothing to do).
+     * False: it is held but nothing was stored (bad values, or the write failed): the field stays empty, and an empty field means the
+     * timeout keeps the Drive copy.
+     */
+    fun recordUpload(context: Context, fileName: String, driveUri: String, size: Long, mtime: Long): Boolean? {
+        val owner = all(context).firstOrNull { it.displayName == fileName || sidecarNameOf(it.displayName) == fileName } ?: return null
+        if (size <= 0L || mtime <= 0L || driveUri.isBlank()) return false
+        val id = UploadId(driveUri, size, mtime)
+        val isAudio = owner.displayName == fileName
+        return update(context, owner.displayName) { if (isAudio) it.copy(uploadedAudio = id) else it.copy(uploadedSidecar = id) } != null
+    }
+
+    private fun sidecarNameOf(audioName: String) = com.baba.callvault.system.interop.MetadataSidecar.sidecarNameFor(audioName)
 
     /** Records that the question was swiped away. Returns the updated entry, or null when it is not waiting. */
     fun setDismissed(context: Context, displayName: String): Held? =
@@ -180,6 +257,42 @@ object AfterCallDecisions {
         prefs(context).all.keys.toSet()
     }.getOrElse { emptySet() }
 
+    /** Every waiting name, or null when the store cannot be read: UNKNOWN, never "nothing held" (M1). */
+    fun pendingNamesOrNull(context: Context): Set<String>? = runCatching { prefs(context).all.keys.toSet() }.getOrNull()
+
+    /**
+     * Names no upload may touch. With backup OFF every held call (today's rule); with backup ON only a call whose Delete was tapped
+     * (it is on its way out). Null when the store cannot be read: the caller stops.
+     */
+    fun noUploadNamesOrNull(context: Context, backupOn: Boolean): Set<String>? {
+        val all = runCatching { prefs(context).all }.getOrNull() ?: return null
+        val tombstoned = com.baba.callvault.data.recordings.UploadTombstones.liveNamesOrNull(context) ?: return null
+        if (!backupOn) return all.keys.toSet() + tombstoned
+        // An entry that cannot be read counts as on its way out: nothing is uploaded on a guess.
+        val leaving = all.filter { (name, value) -> (value as? String)?.let { parse(name, it) }?.deleteRequested != false }.keys
+        return leaving + tombstoned
+    }
+
+    /**
+     * Whether a held call's phone copy must stay now: the name is held and its question is younger than min(the chosen period, 7 days)
+     * (H1). Null when the store is unreadable; the caller keeps the copy.
+     */
+    fun keepsDeviceCopyOrNull(context: Context, displayName: String, now: Long = System.currentTimeMillis()): Boolean? {
+        val raw = runCatching { prefs(context).getString(displayName, null) }.getOrElse { return null } ?: return false
+        val held = parse(displayName, raw) ?: return true // a held name we cannot read: keep
+        return now - minOf(held.askedAt, now) < deviceKeepMs(context)
+    }
+
+    /** Held names whose phone copy stays (see [keepsDeviceCopyOrNull]); null when unreadable. */
+    fun deviceKeptNamesOrNull(context: Context, now: Long = System.currentTimeMillis()): Set<String>? =
+        pendingNamesOrNull(context)?.filterTo(HashSet()) { keepsDeviceCopyOrNull(context, it, now) != false }
+
+    private fun deviceKeepMs(context: Context): Long {
+        val prefs = com.baba.callvault.data.AppPreferences(context)
+        val eff = AfterCallPolicy.effectiveChoice(prefs.getAfterCallUnanswered(), prefs.getAfterCallUnansweredHours(), prefs.isAfterCallBackupWhileWaiting())
+        return minOf(eff.hours.toLong(), AfterCallPolicy.MAX_UNANSWERED_HOURS.toLong()) * MS_PER_HOUR
+    }
+
     private fun update(context: Context, displayName: String, change: (Held) -> Held): Held? = runCatching {
         synchronized(lock) {
             val held = peek(context, displayName) ?: return@synchronized null
@@ -195,7 +308,11 @@ object AfterCallDecisions {
     private fun allocateNotificationId(context: Context): Int {
         val ids = context.getSharedPreferences(IDS_PREFS_NAME, Context.MODE_PRIVATE)
         val last = if (ids.contains(KEY_LAST_ID)) ids.getInt(KEY_LAST_ID, 0) else null
-        val next = AfterCallPolicy.nextNotificationId(last)
+        val inUse = runCatching { prefs(context).all.keys.mapNotNull { peek(context, it)?.notificationId }.toSet() }.getOrDefault(emptySet())
+        var next = AfterCallPolicy.nextNotificationId(last)
+        var tries = 0
+        while (next in inUse && tries++ < MAX_ID_TRIES) next = AfterCallPolicy.nextNotificationId(next)
+        if (next in inUse) AppLogger.w(TAG, "Every question id is taken; reusing one")
         commit(ids) { putInt(KEY_LAST_ID, next) }
         return next
     }
@@ -211,6 +328,14 @@ object AfterCallDecisions {
             .put(FIELD_DISMISSED, held.dismissed)
             .put(FIELD_SHOWN_AT, held.shownAt)
             .put(FIELD_USER_DELETE_STARTED, held.userDeleteStarted)
+            .put(FIELD_DRIVE_ROUTED, held.driveRouted)
+            .put(FIELD_SHOWN_ELAPSED, held.shownElapsed)
+            .put(FIELD_SHOWN_BOOT, held.shownBoot)
+            .put(FIELD_SHOWN_HWM, held.shownHwm)
+            .apply {
+                held.uploadedAudio?.let { put(FIELD_UPLOADED_AUDIO, idJson(it)) }
+                held.uploadedSidecar?.let { put(FIELD_UPLOADED_SIDECAR, idJson(it)) }
+            }
             .toString()
         return commit(prefs(context)) { putString(held.displayName, value) }
     }
@@ -228,10 +353,28 @@ object AfterCallDecisions {
             dismissed = json.optBoolean(FIELD_DISMISSED, false),
             shownAt = json.optLong(FIELD_SHOWN_AT, 0L),
             userDeleteStarted = json.optBoolean(FIELD_USER_DELETE_STARTED, false),
+            driveRouted = json.optBoolean(FIELD_DRIVE_ROUTED, false),
+            shownElapsed = json.optLong(FIELD_SHOWN_ELAPSED, 0L),
+            shownBoot = json.optInt(FIELD_SHOWN_BOOT, -1),
+            shownHwm = json.optLong(FIELD_SHOWN_HWM, 0L),
+            uploadedAudio = json.optJSONObject(FIELD_UPLOADED_AUDIO)?.let(::idOf),
+            uploadedSidecar = json.optJSONObject(FIELD_UPLOADED_SIDECAR)?.let(::idOf),
         )
     }.getOrNull()
 
+    private fun idJson(id: UploadId) = JSONObject().put("uri", id.uri).put("size", id.size).put("mtime", id.mtime)
+
+    /** An upload identity that cannot be read in full is no identity: null keeps the Drive copy. */
+    private fun idOf(json: JSONObject): UploadId? {
+        val uri = json.optString("uri", "")
+        val size = json.optLong("size", -1L)
+        val mtime = json.optLong("mtime", -1L)
+        return if (uri.isBlank() || size <= 0L || mtime <= 0L) null else UploadId(uri, size, mtime)
+    }
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun ids(context: Context) = context.getSharedPreferences(IDS_PREFS_NAME, Context.MODE_PRIVATE)
 
     @SuppressLint("ApplySharedPref") // Deliberate: see the class KDoc — these must survive process death.
     private inline fun commit(prefs: SharedPreferences, block: SharedPreferences.Editor.() -> Unit): Boolean =

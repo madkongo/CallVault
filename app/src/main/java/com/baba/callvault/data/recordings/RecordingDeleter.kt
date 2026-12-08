@@ -27,6 +27,7 @@ import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
@@ -93,23 +94,25 @@ object RecordingDeleter {
      * names THESE copies and nothing wider, so an interrupted or refused single-copy delete is never finished as a whole-call
      * delete; the user's data goes only with the LAST copy. Guarded and serialised exactly like the name path.
      */
-    suspend fun deleteCopies(context: Context, uris: List<Uri>): DeleteOutcome =
+    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             val marks = RunMarks()
-            val outcome = deleteLock.withLock { deleteCopiesLocked(context, uris.distinct(), marks) }
+            val outcome = deleteLock.withLock { deleteCopiesLocked(context, uris.distinct(), marks, recordPending) }
             // After the lock is released (Q8): the withdraw does no provider I/O, but it must never hold up the next delete.
             withdrawAfter(context, marks)
             outcome
         }
 
-    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>, marks: RunMarks): DeleteOutcome {
+    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>, marks: RunMarks, recordPending: Boolean = true): DeleteOutcome {
         val db = RecordingDatabase.get(context)
         // Which recording each copy belongs to, read BEFORE anything is deleted.
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
         markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
-        found.groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString()), row.lastModified) }).forEach { (name, lines) ->
+        tombstoneHeld(context, byName.keys, found.map { it.first.displayName to it.second })
+        // A delete nobody asked for (the unanswered timeout's Drive copy) writes no record: it is never retried later (BabApps #548).
+        found.takeIf { recordPending }.orEmpty().groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString()), row.lastModified) }).forEach { (name, lines) ->
             runCatchingSuspend { recordPending(db, name, lines) }
                 .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
         }
@@ -231,6 +234,7 @@ object RecordingDeleter {
         run {
             val db = RecordingDatabase.get(context)
             markHeldDeleteStarted(context, names) // N2-083: the user's intent, on record before any copy is touched
+            tombstoneHeld(context, names, knownCopies)
             // On record first (#258). If the record cannot be written the delete still runs: the user asked for it.
             names.forEach { n ->
                 runCatchingSuspend { recordPending(db, n, emptyList()) }
@@ -344,6 +348,27 @@ object RecordingDeleter {
         val held = AfterCallDecisions.pendingNames(context)
         names.filter { it in held }.forEach { AfterCallDecisions.setUserDeleteStarted(context, it, started = true) }
     }
+
+    /**
+     * A held call that is deleted may have its upload running or queued (it is backed up at call end): write its tombstone BEFORE any
+     * copy is touched, and cancel a copy that has not started. The upload's own finish deletes what lands after this (BabApps #548, M5).
+     * A failed write is logged, the delete goes on (it is the user's answer), and the worker then keeps and stamps the copy so it
+     * is visible, never an invisible orphan.
+     */
+    private fun tombstoneHeld(context: Context, names: Collection<String>, copies: List<Pair<String, Uri>>) {
+        val held = AfterCallDecisions.pendingNamesOrNull(context) ?: names.toSet() // unreadable: write for every name (fail closed)
+        names.filter { it in held }.forEach { name ->
+            val device = copies.firstOrNull { it.first == name && !isDriveUri(context, it.second) }?.second
+            val size = device?.let { runCatching { SafHelper.fileSize(context, it) }.getOrDefault(0L) } ?: 0L
+            val source = if (device != null && size > 0L) UploadTombstones.Source(keyOf(device), size) else null
+            if (!UploadTombstones.write(context, name, source)) {
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(CallLines.UPLOAD_TOMBSTONE_FAILED, Arg.recording(name)))
+            }
+            runCatching { com.baba.callvault.system.storage.StorageRouter.cancelCopyIfNotStarted(context, name) }
+        }
+    }
+
+    private fun isDriveUri(context: Context, uri: Uri) = RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE
 
     /** A copy's identity: the document, not the URI text (a row's URI and a folder listing's name the same file differently). */
     fun keyOf(uri: Uri): String =
