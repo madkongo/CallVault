@@ -10,6 +10,9 @@ package com.baba.callvault.utils.safelog.templates
 
 enum class UiLines(override val text: String) : LogTemplate {
     AFTERCALL_TAP_OBSCURED("after-call: {} tap ignored, another app's window covered the screen"),
+    AFTERCALL_LOCK_READ_FAILED("after-call: the app lock could not be read ({}); the question names nobody"),
+    HIDE_DEFAULT_SETTLED("hide recordings default: {} ({})"),
+    HIDE_CARD_ANSWER("hide recordings card: {}"),
     OVERLAY_NO_DISPATCHER("after-call overlay: no back dispatcher"),
     OVERLAY_BACK_REFUSED("after-call overlay: back callback refused ({}); key path only"),
     OVERLAY_BACK_UNREGISTER_FAILED("after-call overlay: back callback unregister failed ({})"),

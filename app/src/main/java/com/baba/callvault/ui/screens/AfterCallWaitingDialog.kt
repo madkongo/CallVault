@@ -139,8 +139,11 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
                         row = row,
                         isDeleted = row.name in model.pending,
                         canUndo = row.name !in committing.value,
-                        onKeep = { if (guardOpen()) runIo { AfterCallDecision.keepAndTell(context, row.name) } },
+                        onKeep = {
+                            if (guardOpen() && !refusedObscured(ObscuredTouch.Answer.LIST_KEEP)) runIo { AfterCallDecision.keepAndTell(context, row.name) }
+                        },
                         deleteModifier = Modifier.trackObscured(obscured),
+                        keepModifier = Modifier.trackObscured(obscured),
                         onDelete = {
                             if (!guardOpen() || isLocked(context) || refusedObscured(ObscuredTouch.Answer.LIST_DELETE)) return@WaitingRow
                             model = model.delete(row.name, SystemClock.elapsedRealtime())
@@ -201,6 +204,7 @@ private fun WaitingRow(
     onDelete: () -> Unit,
     onUndo: () -> Unit,
     deleteModifier: Modifier = Modifier,
+    keepModifier: Modifier = Modifier,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(row.title, style = MaterialTheme.typography.bodyLarge)
@@ -213,7 +217,7 @@ private fun WaitingRow(
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onDelete, modifier = deleteModifier) { Text(stringResource(R.string.after_call_delete), color = MaterialTheme.colorScheme.error) }
-                Button(onClick = onKeep) { Text(stringResource(R.string.after_call_keep)) }
+                Button(onClick = onKeep, modifier = keepModifier) { Text(stringResource(R.string.after_call_keep)) }
             }
         }
     }

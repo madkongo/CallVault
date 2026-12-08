@@ -177,6 +177,8 @@ class AfterCallOverlayTest {
         val root = AfterCallOverlay.rootForTest()!!
 
         root.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
+        assertFalse("a window elsewhere does not block (round 2, M1)", AfterCallOverlay.lastGestureObscuredForTest())
+        root.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED))
         assertTrue(AfterCallOverlay.lastGestureObscuredForTest())
         root.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 0))
         assertFalse("a clean touch is accepted again", AfterCallOverlay.lastGestureObscuredForTest())

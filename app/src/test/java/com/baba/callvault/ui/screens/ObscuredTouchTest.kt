@@ -16,16 +16,25 @@ import org.junit.Test
 class ObscuredTouchTest {
 
     @Test
-    fun `both obscured flags count, a clean touch does not`() {
+    fun `only a window over the touched point counts, a clean touch does not`() {
         assertTrue(ObscuredTouch.isObscured(MotionEvent.FLAG_WINDOW_IS_OBSCURED))
-        assertTrue(ObscuredTouch.isObscured(MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
         assertFalse(ObscuredTouch.isObscured(0))
+    }
+
+    @Test
+    fun `a window elsewhere on screen (picture-in-picture, chat head) does not block a tap`() {
+        // Security review 2.5.2 round 2, M1: the partial flag is set for any floating window, wherever it sits.
+        assertFalse(ObscuredTouch.isObscured(MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED))
+        val tracker = ObscuredTouch.Tracker()
+        tracker.onMotion(MotionEvent.ACTION_DOWN, MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED)
+        tracker.onMotion(MotionEvent.ACTION_UP, MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED)
+        assertFalse(tracker.lastGestureObscured)
     }
 
     @Test
     fun `an obscured down or up marks the gesture, and the next clean down clears it`() {
         val tracker = ObscuredTouch.Tracker()
-        tracker.onMotion(MotionEvent.ACTION_DOWN, MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED)
+        tracker.onMotion(MotionEvent.ACTION_DOWN, MotionEvent.FLAG_WINDOW_IS_OBSCURED)
         tracker.onMotion(MotionEvent.ACTION_UP, 0)
         assertTrue(tracker.lastGestureObscured)
 
@@ -33,5 +42,11 @@ class ObscuredTouchTest {
         assertFalse(tracker.lastGestureObscured)
         tracker.onMotion(MotionEvent.ACTION_UP, MotionEvent.FLAG_WINDOW_IS_OBSCURED)
         assertTrue("an obscured up counts too", tracker.lastGestureObscured)
+    }
+
+    @Test
+    fun `the row Keep has its own refused-answer name for the always-on line`() {
+        // Round 2, LOW: the row's Keep gets the same guard as Keep all.
+        assertTrue(ObscuredTouch.Answer.entries.map { it.name }.contains("LIST_KEEP"))
     }
 }

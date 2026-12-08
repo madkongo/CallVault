@@ -10,6 +10,10 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import androidx.core.content.edit
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 
 /**
  * Security review 2.5.2, E1 (owner decision 2026-12-08): "Hide recordings" is ON for new installs, and nothing changes for anyone else.
@@ -29,6 +33,12 @@ object HideRecordingsDefault {
 
     enum class Outcome { ALREADY_SETTLED, ON_FOR_NEW_INSTALL, UNCHANGED }
 
+    /** Why [settle] decided as it did, for the always-on line (round 2, M2). */
+    enum class Why { NEW_INSTALL, VALUE_STORED, EXISTING_INSTALL }
+
+    /** The two answers of the card, for the always-on line. */
+    enum class CardAnswer { TURN_ON, NOT_NOW }
+
     private const val PREFS = "hide_recordings_default"
     private const val KEY_SETTLED = "settled"
     private const val KEY_SUGGEST = "suggest_pending"
@@ -45,7 +55,9 @@ object HideRecordingsDefault {
         val prefs = AppPreferences(context)
         // Whether a value is stored (an answer, an import): the exported settings hold only stored keys. One read, once per install.
         val stored = prefs.currentSettings().containsKey(SETTING_KEY)
-        val outcome = if (!stored && install() == Install.FRESH) {
+        val fresh = !stored && install() == Install.FRESH
+        val why = if (stored) Why.VALUE_STORED else if (fresh) Why.NEW_INSTALL else Why.EXISTING_INSTALL
+        val outcome = if (fresh) {
             prefs.setHideRecordingsEnabled(true)
             Outcome.ON_FOR_NEW_INSTALL
         } else {
@@ -57,6 +69,7 @@ object HideRecordingsDefault {
             putBoolean(KEY_SUGGEST, outcome == Outcome.UNCHANGED && !prefs.isHideRecordingsEnabled())
             putBoolean(KEY_SETTLED, true)
         }
+        note(context, SafeLine.of(UiLines.HIDE_DEFAULT_SETTLED, Arg.code(outcome), Arg.code(why)))
         return outcome
     }
 
@@ -70,11 +83,21 @@ object HideRecordingsDefault {
         val app = context.applicationContext
         AppPreferences(app).setHideRecordingsEnabled(true)
         HideRecordings.applyAsync(app)
+        note(app, SafeLine.of(UiLines.HIDE_CARD_ANSWER, Arg.code(CardAnswer.TURN_ON)))
         end(app)
     }
 
     /** "Not now": the card is gone for good; the setting is unchanged. */
-    fun decline(context: Context) = end(context.applicationContext)
+    fun decline(context: Context) {
+        val app = context.applicationContext
+        note(app, SafeLine.of(UiLines.HIDE_CARD_ANSWER, Arg.code(CardAnswer.NOT_NOW)))
+        end(app)
+    }
+
+    /** One always-on line (it runs before AppLogger.init, so the ordinary log alone could drop it). Never throws. */
+    private fun note(context: Context, line: SafeLine) {
+        runCatching { CallEndLog.record(context, line) }
+    }
 
     private fun end(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_SUGGEST, false) }

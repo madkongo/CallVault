@@ -88,4 +88,35 @@ class HideRecordingsDefaultTest {
         assertEquals("setup already finished", Install.EXISTING, HideRecordingsDefault.installOf(1_000L, 1_000L, setupDone = true))
         assertEquals("unreadable", Install.EXISTING, HideRecordingsDefault.installOf(null, null, setupDone = false))
     }
+
+    private fun alwaysOn(): String = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(app).orEmpty()
+
+    @Test
+    fun `settle writes one always-on line per outcome, with no personal data`() {
+        HideRecordingsDefault.settle(app) { Install.FRESH }
+        val log = alwaysOn()
+        assertTrue(log, log.contains("hide recordings default: ON_FOR_NEW_INSTALL (NEW_INSTALL)"))
+    }
+
+    @Test
+    fun `an existing install and a stored value are told apart in the line`() {
+        HideRecordingsDefault.settle(app) { Install.EXISTING }
+        assertTrue(alwaysOn(), alwaysOn().contains("hide recordings default: UNCHANGED (EXISTING_INSTALL)"))
+    }
+
+    @Test
+    fun `a stored value is named as the reason`() {
+        prefs.setHideRecordingsEnabled(false)
+        HideRecordingsDefault.settle(app) { Install.FRESH }
+        assertTrue(alwaysOn(), alwaysOn().contains("hide recordings default: UNCHANGED (VALUE_STORED)"))
+    }
+
+    @Test
+    fun `the card answers are each one always-on line`() {
+        HideRecordingsDefault.settle(app) { Install.EXISTING }
+        HideRecordingsDefault.accept(app)
+        assertTrue(alwaysOn(), alwaysOn().contains("hide recordings card: TURN_ON"))
+        HideRecordingsDefault.decline(app)
+        assertTrue(alwaysOn(), alwaysOn().contains("hide recordings card: NOT_NOW"))
+    }
 }

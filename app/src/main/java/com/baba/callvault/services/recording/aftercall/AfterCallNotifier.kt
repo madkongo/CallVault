@@ -21,6 +21,9 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.UiLines
 
 /**
  * The after-call question in the shade: "Call with Dana recorded · 4:07 — Keep it, or delete it now?", and
@@ -35,6 +38,12 @@ internal object AfterCallNotifier {
     /** Whether the app lock is on; a seam for tests. */
     @androidx.annotation.VisibleForTesting
     internal var isAppLockOn: (Context) -> Boolean = { com.baba.callvault.system.AppLock.isEnabled(it) }
+
+    /** Whether the question must name nobody: the app lock is on, or could not be read (treated as on), with one always-on line. */
+    internal fun hideWho(context: Context): Boolean = runCatching { isAppLockOn(context) }.getOrElse {
+        runCatching { com.baba.callvault.system.diagnostics.CallEndLog.record(context, SafeLine.of(UiLines.AFTERCALL_LOCK_READ_FAILED, Arg.cls(it))) }
+        true
+    }
 
     private const val TAG = "CV:AfterCall"
     const val CHANNEL_ID = "after_call_question"
@@ -71,7 +80,7 @@ internal object AfterCallNotifier {
         val context = LocalizedContext.of(base)
         val name = held.displayName
         // With the app lock on, the shade (outside the app, before any unlock) names nobody (security review 2.5.2, E9).
-        val title = AfterCallText.notificationTitle(context, name, AfterCallText.durationOf(context, held), hideWho = isAppLockOn(context))
+        val title = AfterCallText.notificationTitle(context, name, AfterCallText.durationOf(context, held), hideWho = hideWho(context))
         val builder = base(context, held)
             .setContentTitle(title)
             .setContentText(AfterCallText.questionText(context))

@@ -25,18 +25,16 @@ import com.baba.callvault.utils.safelog.templates.UiLines
  * short message says why, and an always-on line records it. Keep and "not now" stay usable, so a user with a screen filter can
  * still answer, or answer from the notification.
  *
- * Both flags count. FLAG_WINDOW_IS_PARTIALLY_OBSCURED is set when an untrusted window covers any part of ours; Android's own
- * `filterTouchesWhenObscured` checks only FLAG_WINDOW_IS_OBSCURED, which a decoy placed beside the touch point would avoid.
- * System UI (status bar, navigation bar) is a trusted overlay and sets neither flag.
+ * Only FLAG_WINDOW_IS_OBSCURED counts (an untrusted window over the touched point), the same as Android's own
+ * `filterTouchesWhenObscured`. FLAG_WINDOW_IS_PARTIALLY_OBSCURED is NOT used: it is set for any floating window anywhere on screen
+ * (picture-in-picture, chat heads, a caller-ID card) and would block Delete for as long as one is up (round 2, M1). System UI (status bar, navigation bar) is a trusted overlay and sets neither flag.
  */
 internal object ObscuredTouch {
 
     /** Which answer was refused, for the always-on line. */
-    enum class Answer { OVERLAY_DELETE, LIST_DELETE, LIST_DELETE_ALL, LIST_KEEP_ALL }
+    enum class Answer { OVERLAY_DELETE, LIST_DELETE, LIST_DELETE_ALL, LIST_KEEP_ALL, LIST_KEEP }
 
-    private const val OBSCURED_FLAGS = MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
-
-    fun isObscured(flags: Int): Boolean = flags and OBSCURED_FLAGS != 0
+    fun isObscured(flags: Int): Boolean = flags and MotionEvent.FLAG_WINDOW_IS_OBSCURED != 0
 
     /**
      * The last gesture, from its DOWN to its UP: obscured when any of its events was. Main thread only (touch dispatch and the
