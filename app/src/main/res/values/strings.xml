@@ -1312,4 +1312,9 @@
     <string name="unrepaired_save_raw_body">Most players cannot open it; desktop tools such as untrunc may. CallVault keeps its own copy.</string>
     <string name="unrepaired_sounds_right_body">This deletes the private raw file. The repaired recording stays.</string>
     <string name="unrepaired_kept_storage">Unfinished recordings kept here now take %1$s. Review them below.</string>
+    <string name="playback_notice_channel">Playing recordings</string>
+    <string name="playback_notice_title_private">Call recording</string>
+    <string name="playback_notice_state_playing">Playing</string>
+    <string name="playback_notice_state_paused">Paused</string>
+    <string name="playback_waits_for_call">Playback waits until the call is over</string>
 </resources>
