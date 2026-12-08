@@ -196,6 +196,8 @@ class RecordingPlaybackController(
     private fun startPlayer(uri: Uri, startAtMs: Int, afd: AssetFileDescriptor) {
         runCatching {
             MediaPlayer().apply {
+                // Held from the start, so a failure below releases it (the failure handler releases [player]).
+                player = this
                 setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
                 binder.bind(this, afd)
                 setOnPreparedListener { mp ->
@@ -233,7 +235,6 @@ class RecordingPlaybackController(
                     true // handled — prevents the default crash/reset path.
                 }
                 prepareAsync()
-                player = this
                 watchMode()
             }
         }.onFailure { e ->
@@ -416,7 +417,7 @@ class RecordingPlaybackController(
         val ctx = appContext ?: return false
         val gate = callGate ?: callGateFor(ctx).also { callGate = it }
         val mode = gate.mode()
-        if (CallAudioGate.allows(mode)) return true
+        if (gateOpen(gate, mode)) return true
         note(ctx, SafeLine.of(UiLines.PLAYBACK_REFUSED_IN_CALL, Arg.status(mode)))
         return false
     }
@@ -429,7 +430,7 @@ class RecordingPlaybackController(
         val ctx = appContext ?: return
         if (!_state.value.blockedByCall) return
         val gate = callGate ?: callGateFor(ctx).also { callGate = it }
-        if (CallAudioGate.allows(gate.mode())) _state.update { it.copy(blockedByCall = false) }
+        if (gateOpen(gate, gate.mode())) _state.update { it.copy(blockedByCall = false) }
     }
 
     /** Pauses a playing track when the audio mode leaves normal, and clears the "waits" state when it returns (API 31+). */
@@ -442,8 +443,12 @@ class RecordingPlaybackController(
         }.getOrNull()
     }
 
+    /** The mode allows playing and no other call (a normal-mode VoIP call, a carrier call) is live (review R2-M2). */
+    private fun gateOpen(gate: CallAudioGate, mode: Int): Boolean = CallAudioGate.allows(mode) && !gate.otherCallLive()
+
     private fun onModeChanged(ctx: Context, mode: Int) {
-        if (CallAudioGate.allows(mode)) {
+        val gate = callGate
+        if (gate != null && gateOpen(gate, mode)) {
             if (_state.value.blockedByCall) _state.update { it.copy(blockedByCall = false) }
             return
         }

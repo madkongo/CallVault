@@ -150,6 +150,59 @@ class PlaybackNoticeServiceTest {
         assertEquals(PlaybackNotice.ID, shadowOf(controller.get()).lastForegroundNotificationId)
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
         assertTrue(lines.toString(), lines.contains("playback notice: ended (ERROR)"))
+        assertEquals("the controller stays in ERROR: Repair card, row text, prune and retry need it", Phase.ERROR, PlaybackSession.controller.state.value.phase)
+        assertNull(notice())
+    }
+
+    @Test
+    fun an_open_failure_while_the_service_runs_ends_only_the_notice_and_a_retry_plays() {
+        openFails = true
+        PlaybackSession.play(context, name, uri)
+        val service = started().get()
+        assertEquals("loading: the service is up and watching", Phase.LOADING, PlaybackSession.controller.state.value.phase)
+        settle()
+        assertEquals("the controller stays in ERROR", Phase.ERROR, PlaybackSession.controller.state.value.phase)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertNull(notice())
+        openFails = false
+        PlaybackSession.resume(context)
+        settle()
+        assertEquals("resume from ERROR reloads", Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+    }
+
+    @Test
+    fun stop_then_play_before_the_first_start_still_shows_the_notice() {
+        play()
+        val controller = Robolectric.buildService(PlaybackNoticeService::class.java, Intent(context, PlaybackNoticeService::class.java)).create()
+        val shadow = shadowOf(controller.get())
+        PlaybackSession.stop(PlaybackSession.StopReason.USER)
+        play()
+        controller.startCommand(0, 1)
+        assertFalse("the new playback keeps its service", shadow.isStoppedBySelf)
+        assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+        assertEquals(PlaybackNotice.ID, shadow.lastForegroundNotificationId)
+        assertNotNull(notice())
+    }
+
+    @Test
+    fun a_refused_startForeground_while_playing_pauses_and_removes_the_notice() {
+        play()
+        val controller = Robolectric.buildService(PlaybackNoticeService::class.java, Intent(context, PlaybackNoticeService::class.java)).create()
+        val service = controller.get()
+        service.foregroundCall = { _, _, _ -> throw IllegalStateException("not allowed from the background") }
+        controller.startCommand(0, 1)
+        assertEquals("audio never goes on without the foreground state", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertNull(notice())
+        assertTrue(lines.toString(), lines.any { it.contains("could not bring the service to the foreground") })
+    }
+
+    @Test
+    fun a_screen_that_is_off_hides_the_name_even_before_the_keyguard_locks() {
+        play()
+        shadowOf(context.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(false)
+        val service = started().get()
+        assertEquals("Call recording", shadowOf(service).lastForegroundNotification.extras.getString(Notification.EXTRA_TITLE))
     }
 
     @Test

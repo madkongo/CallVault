@@ -74,6 +74,14 @@ class PlaybackSessionTest {
         override fun abandon() = Unit
     }
 
+    private class FakeGate : CallAudioGate {
+        var otherCall = false
+        override fun mode() = android.media.AudioManager.MODE_NORMAL
+        override fun otherCallLive() = otherCall
+    }
+
+    private val gate = FakeGate()
+
     private class FakeHost(var accept: Boolean = true) : PlaybackSession.Host {
         val events = mutableListOf<String>()
         var phaseAtPromote: Phase? = null
@@ -112,6 +120,7 @@ class PlaybackSessionTest {
                 note = { _, line: SafeLine -> lines += line.render() },
                 focusFor = { focus },
                 noisyFor = { object : NoisyWatcher { override fun start(onNoisy: () -> Unit) = Unit; override fun stop() = Unit } },
+                callGateFor = { gate },
             ),
         )
         PlaybackSession.init(context)
@@ -313,5 +322,42 @@ class PlaybackSessionTest {
             Thread.sleep(20)
         }
         assertEquals("Dana", PlaybackSession.ui.value.label)
+    }
+
+    @Test
+    fun a_refused_play_from_outside_ends_the_service_so_no_foreground_notice_is_left() {
+        val host = pausedWithHost()
+        gate.otherCall = true
+        PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.NOTIFICATION)
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertTrue(PlaybackSession.controller.state.value.blockedByCall)
+        assertEquals(listOf("promote", "end:PLAY_REFUSED"), host.events)
+    }
+
+    @Test
+    fun a_play_from_outside_that_works_leaves_the_service_up() {
+        val host = pausedWithHost()
+        PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.NOTIFICATION)
+        assertEquals(listOf("promote"), host.events)
+    }
+
+    @Test
+    fun a_refused_foreground_while_playing_pauses_logs_and_ends_the_service() {
+        playing()
+        val host = FakeHost()
+        PlaybackSession.attachHost(host)
+        PlaybackSession.foregroundRefused(PlaybackSession.Source.MEDIA_SESSION)
+        assertEquals(Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertEquals(listOf("end:PLAY_REFUSED"), host.events)
+        assertTrue(lines.toString(), lines.contains("playback notice: MEDIA_SESSION could not bring the service to the foreground; staying paused"))
+    }
+
+    @Test
+    fun endNotice_ends_the_service_and_leaves_the_controller_alone() {
+        val host = pausedWithHost()
+        PlaybackSession.endNotice(PlaybackSession.StopReason.ERROR)
+        assertEquals(listOf("end:ERROR"), host.events)
+        assertEquals("the controller is not reset", Phase.PAUSED, PlaybackSession.controller.state.value.phase)
+        assertTrue(lines.toString(), lines.contains("playback notice: ended (ERROR)"))
     }
 }

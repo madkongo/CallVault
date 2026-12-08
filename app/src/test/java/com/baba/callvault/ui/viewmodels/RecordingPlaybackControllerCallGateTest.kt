@@ -50,7 +50,9 @@ class RecordingPlaybackControllerCallGateTest {
     private class FakeGate(var mode: Int = AudioManager.MODE_NORMAL, override val canListen: Boolean = true) : CallAudioGate {
         var listener: ((Int) -> Unit)? = null
         var closed = 0
+        var otherCall = false
         override fun mode() = mode
+        override fun otherCallLive() = otherCall
         override fun listen(onChange: (Int) -> Unit): AutoCloseable {
             listener = onChange
             return AutoCloseable { closed++; listener = null }
@@ -185,5 +187,61 @@ class RecordingPlaybackControllerCallGateTest {
         assertEquals(before, c.state.value.seekEpoch)
         c.seekTo(10_000)
         assertEquals(before + 1, c.state.value.seekEpoch)
+    }
+
+    @Test
+    fun a_normal_mode_voip_call_or_a_carrier_call_refuses_play_with_the_same_wording() {
+        gate.otherCall = true
+        val c = played()
+        assertEquals(Phase.PAUSED, c.state.value.phase)
+        assertTrue(c.state.value.blockedByCall)
+        assertEquals("no focus was asked for", 0, focus.requests)
+        assertEquals(listOf("playback: not played, the audio mode is ${AudioManager.MODE_NORMAL} (a call is on)"), lines)
+    }
+
+    @Test
+    fun resume_is_refused_while_another_call_is_live_and_works_when_it_ends() {
+        val c = played()
+        c.pause()
+        gate.otherCall = true
+        c.resume()
+        assertEquals(Phase.PAUSED, c.state.value.phase)
+        assertTrue(c.state.value.blockedByCall)
+        gate.otherCall = false
+        c.resume()
+        assertEquals(Phase.PLAYING, c.state.value.phase)
+    }
+
+    @Test
+    fun a_mode_back_to_normal_does_not_clear_the_wait_while_a_call_is_still_tracked() {
+        gate.otherCall = true
+        val c = played()
+        gate.listener!!(AudioManager.MODE_NORMAL)
+        assertTrue(c.state.value.blockedByCall)
+        gate.otherCall = false
+        c.recheckCallGate()
+        assertFalse(c.state.value.blockedByCall)
+    }
+
+    @Test
+    fun a_failed_bind_releases_the_player_it_built() {
+        val built = mutableListOf<android.media.MediaPlayer>()
+        val c = RecordingPlaybackController(
+            scope = CoroutineScope(dispatcher + SupervisorJob()),
+            opener = RecordingPlaybackController.DescriptorOpener { _, _, _ ->
+                AssetFileDescriptor(ParcelFileDescriptor.open(File.createTempFile("gate-bf", ".ogg").apply { deleteOnExit() }, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+            },
+            binder = RecordingPlaybackController.SourceBinder { player, _ -> built += player; throw java.io.IOException("bad file") },
+            ioDispatcher = dispatcher,
+            note = { _, _ -> },
+            focusFor = { focus },
+            callGateFor = { gate },
+        )
+        c.play(context, uri)
+        scheduler.runCurrent()
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertEquals(Phase.ERROR, c.state.value.phase)
+        assertEquals(1, built.size)
+        assertEquals("the half-built player is released", ShadowMediaPlayer.State.END, org.robolectric.Shadows.shadowOf(built[0]).state)
     }
 }

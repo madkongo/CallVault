@@ -22,3 +22,6 @@ docs/superpowers/
 # Native (CMake/NDK) build cache
 .cxx/
 app/.cxx/
+
+# Kotlin compiler session files
+.kotlin/

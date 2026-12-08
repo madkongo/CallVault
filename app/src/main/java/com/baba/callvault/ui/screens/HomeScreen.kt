@@ -2235,7 +2235,7 @@ fun HomeScreen(
                     ?: transcript?.segments?.maxOfOrNull { it.endMs }
                     ?: 0L,
             isPlaying = isThisTrack && playback.phase == RecordingPlaybackController.Phase.PLAYING,
-            isLoading = isThisTrack && playback.phase == RecordingPlaybackController.Phase.LOADING,
+            isLoading = isThisTrack && playback.phase == RecordingPlaybackController.Phase.LOADING, blockedByCall = isThisTrack && playback.blockedByCall,
             // The catalog row IS the answer, and it is already looked up above for the Uri. A
             // transcript outliving its recording is ordinary — every finished "Transcribe only"
             // import is one — and until this the page drew it the full transport anyway: play, skip,

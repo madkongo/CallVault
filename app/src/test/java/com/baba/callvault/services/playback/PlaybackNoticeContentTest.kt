@@ -91,4 +91,18 @@ class PlaybackNoticeContentTest {
         assertEquals(PlaybackNoticeContent.StateLine.PLAYING, content(phase = Phase.PLAYING).stateLine)
         assertEquals(PlaybackNoticeContent.StateLine.PAUSED, content(phase = Phase.PAUSED).stateLine)
     }
+
+    @Test
+    fun a_screen_that_is_off_counts_as_locked_even_before_the_keyguard_engages() {
+        assertTrue("screen off, lock delayed", PlaybackNoticeContent.hiddenFromLockScreen(interactive = false, keyguardLocked = false))
+        assertTrue("screen on, keyguard up", PlaybackNoticeContent.hiddenFromLockScreen(interactive = true, keyguardLocked = true))
+        assertFalse("screen on, unlocked", PlaybackNoticeContent.hiddenFromLockScreen(interactive = true, keyguardLocked = false))
+    }
+
+    @Test
+    fun an_unreadable_screen_or_keyguard_counts_as_locked() {
+        assertTrue(PlaybackNoticeContent.hiddenFromLockScreen(interactive = null, keyguardLocked = false))
+        assertTrue(PlaybackNoticeContent.hiddenFromLockScreen(interactive = true, keyguardLocked = null))
+        assertTrue(PlaybackNoticeContent.hiddenFromLockScreen(interactive = null, keyguardLocked = null))
+    }
 }

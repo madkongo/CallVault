@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.baba.callvault.services.recording.ModeChangeSubscription
+import com.baba.callvault.system.updates.CallInProgressGate
 
 /**
  * Design §6 layer 2: a recording never plays while the phone's audio mode says a call is on. It reads
@@ -22,7 +23,13 @@ interface CallAudioGate {
     /** The current mode, or [UNREADABLE]. */
     fun mode(): Int
 
-    fun isAllowed(): Boolean = allows(mode())
+    fun isAllowed(): Boolean = allows(mode()) && !otherCallLive()
+
+    /**
+     * True while a call the audio mode does not show is on: a normal-mode VoIP call the app is tracking, or a carrier call
+     * that is not idle (review R2-M2). Every read fails towards "no call", as the update installer's does.
+     */
+    fun otherCallLive(): Boolean = false
 
     /** Whether a mode change is announced (API 31+). Without it the line "waits for the call" is cleared by a re-check. */
     val canListen: Boolean get() = false
@@ -47,6 +54,8 @@ class AndroidCallAudioGate(context: Context) : CallAudioGate {
     private val audio get() = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     override fun mode(): Int = try { audio.mode } catch (e: Exception) { CallAudioGate.UNREADABLE }
+
+    override fun otherCallLive(): Boolean = runCatching { CallInProgressGate.isCallInProgress(appContext) }.getOrDefault(false)
 
     override val canListen: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 

@@ -51,7 +51,7 @@ object PlaybackSession {
     /** Who asked, for the log and for what a source is allowed to do. */
     enum class Source { APP, NOTIFICATION, MEDIA_SESSION }
 
-    enum class StopReason { USER, SWIPE, TASK_REMOVED, RECORDING_GONE, SERVICE_DESTROYED, CONSUMED_BY_MERGE, ERROR, BEFORE_START }
+    enum class StopReason { USER, SWIPE, TASK_REMOVED, RECORDING_GONE, SERVICE_DESTROYED, CONSUMED_BY_MERGE, ERROR, BEFORE_START, PLAY_REFUSED }
 
     /** What the notice needs that is not in the controller: where the app is, and the contact label. */
     data class SessionUi(val visible: Boolean = false, val unlocked: Boolean = false, val label: String? = null, val tick: Int = 0)
@@ -61,7 +61,10 @@ object PlaybackSession {
         /** Puts the service in the foreground (startForeground). False when Android refused. */
         fun promote(): Boolean
 
-        /** The stop sequence. Idempotent. Before the service's first onStartCommand it only records the wish, so startForeground still comes first. */
+        /**
+         * The stop sequence. Idempotent. Before the service's first onStartCommand it does nothing: the first start reads the
+         * session's CURRENT state, so startForeground still comes first and a stop followed by a new play is not undone.
+         */
         fun end(reason: StopReason)
     }
 
@@ -149,7 +152,10 @@ object PlaybackSession {
     fun resume(context: Context) {
         init(context)
         val ctx = appContext ?: context.applicationContext
-        if (controller.state.value.phase == Phase.PAUSED) ensureForeground(ctx)
+        val phase = controller.state.value.phase
+        if (phase == Phase.PAUSED) ensureForeground(ctx)
+        // A retry from ERROR loads again, and the notice ended with the failure: it comes back with the new load.
+        if (phase == Phase.ERROR) noticeUnavailable = !startNotice(ctx)
         controller.resume()
     }
 
@@ -205,6 +211,9 @@ object PlaybackSession {
             return
         }
         controller.resume()
+        // Still not playing (a call, no focus): a service left in the foreground would be a notice that cannot be swiped away.
+        val after = controller.state.value.phase
+        if (after != Phase.PLAYING && after != Phase.LOADING) host?.end(StopReason.PLAY_REFUSED)
     }
 
     private fun ensureForeground(ctx: Context): Boolean = host?.promote() ?: startNotice(ctx)
@@ -233,6 +242,32 @@ object PlaybackSession {
         if (h != null) h.end(reason) else if (wasActive && ctx != null) cancelNotice(ctx)
         controllerField?.stop()
         if (wasActive && ctx != null) PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_NOTICE_ENDED, Arg.code(reason)))
+    }
+
+    /**
+     * Ends the service and the notice and leaves the controller as it is. An open failure ends here: the controller stays in
+     * ERROR, so the Repair card, the row's error line, the missing-file prune and a retry from ERROR still work (review R2-H1).
+     */
+    fun endNotice(reason: StopReason) {
+        val ctx = appContext
+        val h = host
+        playingName = null
+        if (h != null) h.end(reason) else if (ctx != null) cancelNotice(ctx)
+        if (ctx != null) PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_NOTICE_ENDED, Arg.code(reason)))
+    }
+
+    /**
+     * Android refused startForeground to a service that is playing (Android 12+, from the background). Audio must never go
+     * on without the foreground state: pause it, say so in the always-on log, and take the notice away.
+     */
+    fun foregroundRefused(source: Source) {
+        val ctx = appContext
+        if (ctx != null) PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_NOTICE_BG_START_REFUSED, Arg.code(source)))
+        // Loading has nothing to pause yet, and would start by itself when prepared: it ends instead.
+        if (controller.state.value.phase == Phase.LOADING) controller.stop() else controller.pause()
+        noticeUnavailable = true
+        val h = host
+        if (h != null) h.end(StopReason.PLAY_REFUSED) else if (ctx != null) cancelNotice(ctx)
     }
 
     /** Removes a notice a dead process left (design F8). Logged only when one was really there. */

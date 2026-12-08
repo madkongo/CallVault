@@ -153,7 +153,7 @@ fun TranscriptView(
     positionMs: Long = -1L,
     durationMs: Long = 0L,
     isPlaying: Boolean = false,
-    isLoading: Boolean = false,
+    isLoading: Boolean = false, blockedByCall: Boolean = false, // a call blocks playback: the transport says why (BabApps #536)
     /**
      * Whether this transcript's recording is still on the phone.
      *
@@ -244,7 +244,7 @@ fun TranscriptView(
             positionMs = positionMs,
             durationMs = durationMs,
             isPlaying = isPlaying,
-            isLoading = isLoading,
+            isLoading = isLoading, blockedByCall = blockedByCall,
             hasAudio = hasAudio,
             onSeekTo = onSeekTo,
             onPlay = onPlay,
@@ -353,7 +353,7 @@ private fun ColumnScope.TranscriptBody(
     positionMs: Long,
     durationMs: Long,
     isPlaying: Boolean,
-    isLoading: Boolean,
+    isLoading: Boolean, blockedByCall: Boolean,
     hasAudio: Boolean,
     onSeekTo: (Long) -> Unit,
     onPlay: () -> Unit,
@@ -521,7 +521,7 @@ private fun ColumnScope.TranscriptBody(
             positionMs = positionMs,
             durationMs = durationMs,
             isPlaying = isPlaying,
-            isLoading = isLoading,
+            isLoading = isLoading, blockedByCall = blockedByCall,
             onPlay = onPlay,
             onPause = onPause,
             onResume = onResume,

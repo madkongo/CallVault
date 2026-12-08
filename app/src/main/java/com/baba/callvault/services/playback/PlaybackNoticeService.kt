@@ -23,6 +23,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.baba.callvault.R
 import com.baba.callvault.services.playback.PlaybackSession.StopReason
@@ -48,7 +49,8 @@ import kotlinx.coroutines.launch
  * startForeground (design H2):
  *
  *  - [onStartCommand] runs startForeground FIRST, in every case, from memory only; only then does it read the playback and,
- *    if there is nothing to play, run the stop sequence. A stop that arrives before the first start is only noted.
+ *    if there is nothing to play, run the stop sequence. A stop that arrives before the first start does nothing: the start acts
+ *    on the session's state as it is THEN, so a stop followed by a new play is not undone.
  *  - every platform call is wrapped, and a failure is one always-on line (PLAYBACK_NOTICE_CALL_FAILED).
  *
  * It never touches the microphone, a call's audio or notification 4720.
@@ -70,12 +72,11 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     private var mediaSession: MediaSession? = null
     private var screenReceiver: BroadcastReceiver? = null
 
-    /** True once the first onStartCommand ran startForeground. Before it, a stop is only noted ([pendingEnd]). */
+    /** True once the first onStartCommand ran startForeground. Before it, a stop does nothing (stopSelf first would crash the process). */
     private var foregroundCalled = false
     private var inForeground = false
     private var ended = false
     private var taskRemoved = false
-    private var pendingEnd: StopReason? = null
     private var postedLogged = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -100,15 +101,14 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     }
 
     private fun afterForeground() {
-        val phase = PlaybackSession.controller.state.value.phase
-        val pending = pendingEnd
-        when {
-            pending != null -> { pendingEnd = null; finish() }
-            phase == Phase.IDLE -> PlaybackSession.stop(StopReason.BEFORE_START)
-            phase == Phase.ERROR -> PlaybackSession.stop(StopReason.ERROR)
+        when (PlaybackSession.controller.state.value.phase) {
+            Phase.IDLE -> PlaybackSession.stop(StopReason.BEFORE_START)
+            // An open failure ends the notice only: the controller stays in ERROR for the Repair card, the row text and a retry.
+            Phase.ERROR -> PlaybackSession.endNotice(StopReason.ERROR)
             else -> {
                 ended = false
                 startObserving()
+                refuseWhenNotForeground()
             }
         }
     }
@@ -124,14 +124,31 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
 
     /** Draws the current state. Never throws. */
     private fun render() {
+        // A state change that was already on its way when the service ended must not draw the notice back.
+        if (ended) return
         PlaybackLog.ran(this, PlaybackOp.SESSION) {
             when (PlaybackSession.controller.state.value.phase) {
                 Phase.IDLE -> PlaybackSession.stop(StopReason.USER)
-                Phase.ERROR -> PlaybackSession.stop(StopReason.ERROR)
-                Phase.LOADING, Phase.PLAYING -> { enterForeground(); updateSession() }
+                Phase.ERROR -> PlaybackSession.endNotice(StopReason.ERROR)
+                Phase.LOADING, Phase.PLAYING -> {
+                    enterForeground()
+                    if (!refuseWhenNotForeground()) updateSession()
+                }
                 Phase.PAUSED -> { leaveForeground(); updateSession() }
             }
         }
+    }
+
+    /**
+     * Android refused startForeground while audio is on (Android 12+, from the background): audio never goes on without the
+     * foreground state. True when it was refused and playback was paused and the notice removed.
+     */
+    private fun refuseWhenNotForeground(): Boolean {
+        if (inForeground || ended) return false
+        val phase = PlaybackSession.controller.state.value.phase
+        if (phase != Phase.PLAYING && phase != Phase.LOADING) return false
+        PlaybackSession.foregroundRefused(PlaybackSession.Source.MEDIA_SESSION)
+        return true
     }
 
     // ---- the notice ----
@@ -142,8 +159,10 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         val state = PlaybackSession.controller.state.value
         val ui = PlaybackSession.ui.value
         val lockOn = PlaybackSession.isLockOn(this)
-        // An unreadable keyguard is treated as locked: the name stays out.
-        val keyguard = PlaybackLog.guard(this, PlaybackOp.SESSION) { getSystemService(KeyguardManager::class.java).isKeyguardLocked } ?: true
+        // A screen that is off counts as locked (a delayed lock has not engaged yet), and so does anything unreadable: the name stays out.
+        val interactive = PlaybackLog.guard(this, PlaybackOp.SESSION) { getSystemService(PowerManager::class.java).isInteractive }
+        val locked = PlaybackLog.guard(this, PlaybackOp.SESSION) { getSystemService(KeyguardManager::class.java).isKeyguardLocked }
+        val keyguard = PlaybackNoticeContent.hiddenFromLockScreen(interactive, locked)
         val content = PlaybackNoticeContent.of(
             appLockOn = lockOn,
             keyguardLocked = keyguard,
@@ -170,10 +189,14 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         }
     }
 
+    /** The platform call, a seam so a test can make Android refuse it. */
+    @androidx.annotation.VisibleForTesting
+    internal var foregroundCall: (Int, Notification, Int) -> Unit = { id, notice, type -> startForeground(id, notice, type) }
+
     /** startForeground for the playing state. True when Android took it. */
     private fun enterForeground(): Boolean {
         val ok = PlaybackLog.ran(this, PlaybackOp.START_FOREGROUND) {
-            startForeground(PlaybackNotice.ID, buildNotice(ongoing = true), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            foregroundCall(PlaybackNotice.ID, buildNotice(ongoing = true), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         }
         inForeground = inForeground || ok
         if (ok) noteFirstPost()
@@ -288,11 +311,8 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     override fun promote(): Boolean = enterForeground()
 
     override fun end(reason: StopReason) {
-        // H2: before the first startForeground a stop only waits for it. stopSelf now would crash the process.
-        if (!foregroundCalled) {
-            pendingEnd = reason
-            return
-        }
+        // H2: before the first startForeground nothing ends. stopSelf now would crash the process; the first start reads the state.
+        if (!foregroundCalled) return
         finish()
     }
 

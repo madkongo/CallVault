@@ -23,6 +23,12 @@ object PlaybackNoticeContent {
     data class Content(val title: Title, val stateLine: StateLine, val offersPlay: Boolean)
 
     /**
+     * Whether the phone counts as locked for the name. A screen that is off or not interactive counts as locked even when the
+     * keyguard has not engaged yet (a delayed lock), and anything unreadable counts as locked (review R2-M1).
+     */
+    fun hiddenFromLockScreen(interactive: Boolean?, keyguardLocked: Boolean?): Boolean = interactive != true || keyguardLocked != false
+
+    /**
      * @param appUsable CallVault is on screen and, with the app lock on, unlocked (not merely visible behind the lock prompt).
      * @param modeListenerAvailable whether a mode change is announced; without it a "waits for the call" notice must still offer Play, or it never clears.
      */
