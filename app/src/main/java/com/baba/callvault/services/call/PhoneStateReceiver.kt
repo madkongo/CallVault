@@ -70,7 +70,12 @@ class PhoneStateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
         // EXTRA_STATE is one of "IDLE", "RINGING", or "OFFHOOK".
-        val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: throw IllegalArgumentException("Missing EXTRA_STATE in phone state change intent. How is this possible??")
+        // Security review 2.5.2, L3: a ROM that sends the broadcast without its state used to throw here, which ends the whole process
+        // and a recording in progress with it. Unknown state changes nothing: the recording goes on, and the always-on log says so.
+        val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: run {
+            CallEndLog.record(context, SafeLine.of(SessionLines.STATE_EXTRA_MISSING))
+            return
+        }
 
         // EXTRA_INCOMING_NUMBER is set for both incoming and outgoing calls (I know the naming is confusing), but there is a nuance.
         // See this class KDoc comment "Double Broadcast" for more information on this. The first broadcast is always null.

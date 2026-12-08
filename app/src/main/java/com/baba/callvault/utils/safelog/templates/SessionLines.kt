@@ -51,6 +51,7 @@ enum class SessionLines(override val text: String) : LogTemplate {
     WORD_NULL("null"),
     BROADCAST_PROVEN("number: broadcast proven for this call ({})"),
     BROADCAST_NOT_PROVEN("number: broadcast not proven for this call ({})"),
+    STATE_EXTRA_MISSING("phone state broadcast without its state extra: read as unknown and ignored; the call and its recording go on"),
     STATE_IDLE("IDLE"),
     STATE_RINGING("RINGING"),
     STATE_OFFHOOK("OFFHOOK"),
