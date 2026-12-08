@@ -185,6 +185,7 @@ internal class A11yHold(
 
     private fun postReassert(why: A11yWord): Boolean {
         if (!reassertPending.compareAndSet(false, true)) return false
+        readPosted()
         post(0L, Runnable {
             try {
                 if (closed) return@Runnable
@@ -211,6 +212,7 @@ internal class A11yHold(
         if (!held || closed || path.path == A11yWord.NO_LIST) return
         keeper.clearConfirmation()
         if (!postReassert(why)) {
+            readPosted() // the check waits for the running job and reads right after it: that read answers the change event
             waitingCheck.set(why)
             if (!reassertPending.get()) waitingCheck.getAndSet(null)?.let { postReassert(it) } // the running job ended in between
         }
@@ -220,18 +222,36 @@ internal class A11yHold(
     private val periodicRepairs = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var periodicUnreadableSaid = false
 
+    /** Set by the guard when its own binder reading of the captures changed (BabApps #545 S1-H3); read by [periodicCheck], cleared when a read is posted. */
+    @Volatile private var configChanged = false
+
     /**
-     * Driven by the call being live (the guard's tick), every [PERIODIC_MS]: the worker reads the list once. Nothing is written or logged when ours is
-     * there. When it is gone (Android rewrote the list with no Settings change, so the app's observer never fired) the confirmation is cleared and the
-     * normal settle/merge path puts it back, reason [A11yWord.PERIODIC_CHECK]. Only the list path is checked; one list job at a time; no I/O on the caller's thread.
+     * The recording configuration changed (a capture appeared, ended, was silenced or un-silenced), seen by the guard's binder reading at no cost: the list
+     * is read at the next [periodicCheck] turn, at most every [CHANGE_MIN_GAP_MS] (the old fixed rate). Android rewrites the list exactly when it
+     * recalculates who is silenced, so this is where a dropped uid shows up first.
+     */
+    fun noteConfigChange() { configChanged = true }
+
+    /**
+     * Driven by the call being live (the guard's tick). The worker reads the list once, every [PERIODIC_MS] and, when the guard saw the capture
+     * configuration change, as soon as [CHANGE_MIN_GAP_MS] have passed since the last read (BabApps #545 S1-H3: it was a full `dumpsys media.audio_policy`
+     * every 3 s of every call). A read that another path just posted (a check, an observer change) counts as this turn's read: never two in one tick.
+     * Nothing is written or logged when ours is there. When it is gone (Android rewrote the list with no Settings change, so the app's observer never
+     * fired) the confirmation is cleared and the normal settle/merge path puts it back, reason [A11yWord.PERIODIC_CHECK]. Only the list path is checked;
+     * one list job at a time; no I/O on the caller's thread.
      */
     fun periodicCheck() {
         if (!held || closed || (path.path != A11yWord.A11Y && path.path != A11yWord.QUIRK)) return
         val now = nowMs()
         val last = lastPeriodicMs
-        if (last != NEVER_MS && now - last < PERIODIC_MS) return
+        if (last != NEVER_MS) {
+            val sinceLast = now - last
+            val due = sinceLast >= PERIODIC_MS || (configChanged && sinceLast >= CHANGE_MIN_GAP_MS)
+            if (!due) return
+        }
         if (!reassertPending.compareAndSet(false, true)) return
         lastPeriodicMs = now
+        configChanged = false
         post(0L, Runnable {
             try {
                 if (closed) return@Runnable
@@ -250,6 +270,9 @@ internal class A11yHold(
             } finally { jobDone() }
         })
     }
+
+    /** A list read was just posted by another path: it is this turn's read, so the periodic clock restarts and a pending change event is answered by it. */
+    private fun readPosted() { lastPeriodicMs = nowMs(); configChanged = false }
 
     private val reassertPending = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -316,6 +339,7 @@ internal class A11yHold(
 
     private fun startSettle(app: Set<Int>?, removed: Set<Int>, why: A11yWord) {
         val mine = generation.incrementAndGet()
+        readPosted()
         post(0L, Runnable { settle(mine, app, removed, null, 0L, why) })
     }
 
@@ -359,7 +383,15 @@ internal class A11yHold(
         const val ZERO_RUN_CAP_MS = 2_000L
 
         /** How often the live call's list is read to see that our uid is still on it, and how many of its repairs one call logs (repairs themselves are never capped). */
-        const val PERIODIC_MS = 3_000L
+        const val PERIODIC_MS = 15_000L
+
+        /**
+         * The old fixed period, now the fastest a capture-configuration CHANGE may bring a list read (so the worst case is the old cost and the old detection
+         * time). Why 15 s for the quiet turn: the read is a full `dumpsys media.audio_policy` under AudioPolicyService's lock (about 20 ms on the OP9, seconds
+         * on a big phone: GitHub #97); the list only changes when Android recalculates silencing, which the guard's binder reading sees as a configuration
+         * change, and a drop with no visible change is still found within one turn, well inside a call.
+         */
+        const val CHANGE_MIN_GAP_MS = 3_000L
         const val MAX_PERIODIC_REPAIRS = 10
         private const val NEVER_MS = Long.MIN_VALUE
 
