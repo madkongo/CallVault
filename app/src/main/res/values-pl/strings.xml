@@ -1172,4 +1172,9 @@
     <string name="unrepaired_save_raw_body">Większość odtwarzaczy go nie otworzy; narzędzia takie jak untrunc mogą. CallVault zachowuje własną kopię.</string>
     <string name="unrepaired_sounds_right_body">To usuwa prywatny surowy plik. Naprawione nagranie zostaje.</string>
     <string name="unrepaired_kept_storage">Przechowywane tu niedokończone nagrania zajmują %1$s. Sprawdź je poniżej.</string>
+    <string name="playback_notice_channel">Odtwarzanie nagrań</string>
+    <string name="playback_notice_title_private">Nagranie rozmowy</string>
+    <string name="playback_notice_state_playing">Odtwarzanie</string>
+    <string name="playback_notice_state_paused">Wstrzymano</string>
+    <string name="playback_waits_for_call">Odtwarzanie czeka na koniec rozmowy</string>
 </resources>

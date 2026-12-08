@@ -1233,4 +1233,9 @@
     <string name="unrepaired_save_raw_body">بیشتر پخش‌کننده‌ها آن را باز نمی‌کنند؛ ابزارهایی مانند untrunc شاید بتوانند. CallVault نسخهٔ خودش را نگه می‌دارد.</string>
     <string name="unrepaired_sounds_right_body">با این کار فایل خام خصوصی حذف می‌شود. ضبط تعمیرشده باقی می‌ماند.</string>
     <string name="unrepaired_kept_storage">ضبط‌های ناتمام نگه‌داشته‌شده در اینجا %1$s فضا می‌گیرند. آن‌ها را در پایین بررسی کنید.</string>
+    <string name="playback_notice_channel">پخش ضبط‌ها</string>
+    <string name="playback_notice_title_private">ضبط تماس</string>
+    <string name="playback_notice_state_playing">در حال پخش</string>
+    <string name="playback_notice_state_paused">مکث شده</string>
+    <string name="playback_waits_for_call">پخش تا پایان تماس صبر می‌کند</string>
 </resources>

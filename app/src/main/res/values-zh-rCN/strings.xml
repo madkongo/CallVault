@@ -1135,4 +1135,9 @@
     <string name="unrepaired_save_raw_body">大多数播放器无法打开；untrunc 等桌面工具也许可以。CallVault 会保留自己的副本。</string>
     <string name="unrepaired_sounds_right_body">这会删除私有的原始文件。修复后的录音会保留。</string>
     <string name="unrepaired_kept_storage">这里保留的未完成录音现在占用 %1$s。请在下方查看。</string>
+    <string name="playback_notice_channel">播放录音</string>
+    <string name="playback_notice_title_private">通话录音</string>
+    <string name="playback_notice_state_playing">正在播放</string>
+    <string name="playback_notice_state_paused">已暂停</string>
+    <string name="playback_waits_for_call">通话结束后才会播放</string>
 </resources>
