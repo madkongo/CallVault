@@ -24,6 +24,12 @@ object RepeatedBootBroadcast {
     /** True only when both counts are known and equal: this boot already got its window. */
     fun isRepeat(storedCount: Int, currentCount: Int): Boolean = storedCount != NONE && currentCount != NONE && storedCount == currentCount
 
+    /** Whether BOOT_COMPLETED of THIS boot has been noted already (read only; both counts known and equal). */
+    fun seenThisBoot(context: Context): Boolean {
+        val current = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, NONE) }.getOrDefault(NONE)
+        return isRepeat(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_BOOT_COUNT, NONE), current)
+    }
+
     /**
      * Reads the current boot count, remembers it, and says whether this BOOT_COMPLETED repeats one already handled. A tiny prefs file
      * and one settings read, the same cost class as the receiver's other first reads; the write is applied in the background.

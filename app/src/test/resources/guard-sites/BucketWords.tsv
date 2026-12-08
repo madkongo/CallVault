@@ -29,7 +29,7 @@ enum	integrations/adb/ShellGrantGate.kt	OemGate.OTHER	pre-existing: unbatched (a
 enum	integrations/scrcpy/ServerFolder.kt	ServerFolder.OTHER	pre-existing: unbatched (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	server/BringUpCaller.kt	BringUpCaller.OTHER	pre-existing: owner A2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	server/DevSettingsQuery.kt	FocusWord.OTHER	pre-existing: owner A2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
-enum	services/boot/BootAlertPolicy.kt	BootDownReason.OTHER	pre-existing: owner A2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
+enum	services/boot/BootDownReason.kt	BootDownReason.OTHER	pre-existing: owner A2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	services/call/CarrierDecision.kt	Rule.OTHER	pre-existing: owner D2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	services/call/ForegroundStartGuard.kt	StartAction.OTHER	pre-existing: owner D2 (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)
 enum	services/recording/verdict/CallFacts.kt	OffsetSource.OTHER	pre-existing: unbatched (an enum that reaches Arg.code names a catch-all case; the owner batch names the cases)

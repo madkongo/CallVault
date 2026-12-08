@@ -34,6 +34,9 @@ object WdAsking {
         if (ledger.askedForCurrent) return false
         // The upgrade burst (a question migrated from the old flag, then a real unknown off a minute later) asks the user once, not twice.
         if (ledger.askedWithin(RATE_LIMIT_MS)) { ledger.markAsked(posted = false); return false }
+        // BabApps #538: Android's unlock revert right after a boot is what this question is built for, and the start-up window holds it. Not marked as asked:
+        // the question is put later (the watch's next start), and 4720 carries the "asking" words if the recorder is still down at the end.
+        if (com.baba.callvault.services.boot.StartupWindow.gate(context, com.baba.callvault.services.boot.StartupWindowPolicy.Held.WD_ASK, null, "WD_ASK").held) return false
         val posted = runCatching { poster(context, nobodyKnows) }
             .onFailure { AppLogger.w(TAG, "Could not post the Wireless debugging question: ${it.javaClass.simpleName}") }
             .getOrDefault(false)

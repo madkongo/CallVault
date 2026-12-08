@@ -430,6 +430,11 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // start raced an unbound recorder.
         if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {
             Thread {
+                // BabApps #538: the start-up window of this boot opens here when nothing opened it yet; a process restarted inside it finds it and judges it (a window that
+                // ran out while no process was up still tells). Before the bring-up below, so its failed runs are counted.
+                runCatching {
+                    if (!com.baba.callvault.services.boot.StartupWindow.openAtAppStart(applicationContext)) com.baba.callvault.services.boot.StartupNotices.requestJudge(applicationContext)
+                }.onFailure { setupFailure('w', SetupLines.APP_WARMUP_FAILED, it) }
                 // The boot count, once per process, for the cut-off repair's elapsed reading (G02-E §3c.3), off the call path.
                 com.baba.callvault.system.storage.repair.CaptureClock.prime(applicationContext)
                 // Raws an earlier process kept unfinished, or left pending, are queued again (G02-E §4a: the queue is on disk).
@@ -447,7 +452,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 // is looking then — but the app being open IS someone looking, and the Home status
                 // card already explains it in place. What must not happen is a warning from a
                 // previous boot outliving the problem and teaching the user to ignore the next one.
-                if (started) SilentFailureNotifier.clearRecorderUnavailable(applicationContext)
+                if (started) {
+                    SilentFailureNotifier.clearRecorderUnavailable(applicationContext)
+                    runCatching { com.baba.callvault.services.boot.StartupNotices.onRecorderReady(applicationContext, com.baba.callvault.services.boot.StartupNotices.ReadySource.APP_START) }
+                }
                 // A recorder still recording for a process that is gone (the phone killed CallVault mid-call):
                 // stopped when no call is up so its file is rescued, kept when it may be the live call's (C2, Q25).
                 if (started) {

@@ -87,6 +87,7 @@ object ShizukuLifecycleWatcher {
                 ?.let { ShizukuStatusCache.record(it, takenAt) }
             if (up) {
                 SilentFailureNotifier.clearRecorderUnavailable(context)
+                com.baba.callvault.services.boot.StartupNotices.onRecorderReady(context, com.baba.callvault.services.boot.StartupNotices.ReadySource.SHIZUKU_BOUND)
             } else {
                 AppLogger.w(TAG, "Shizuku is running but no recorder bound; the warning stays")
                 SilentFailureNotifier.warnRecorderDownNow(context, DownSource.SHIZUKU_NO_BIND)

@@ -16,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.util.Locale
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,6 +33,11 @@ import org.robolectric.annotation.Config
 class LockedBootNoticeTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val manager get() = app.getSystemService(NotificationManager::class.java)
+
+    // The phone is locked unless a test says otherwise: the notice is posted only while it really is (BabApps #538).
+    @Before fun lockThePhone() { setUnlocked(false) }
+
+    private fun setUnlocked(unlocked: Boolean) = shadowOf(app.getSystemService(android.os.UserManager::class.java)).setUserUnlocked(unlocked)
 
     @After fun tearDown() {
         LockedBootMirror.write(app, false)
@@ -179,5 +185,28 @@ class LockedBootNoticeTest {
         assertTrue(block.contains("android:process=\":lockedboot\""))
         assertTrue(block.contains("android.intent.action.LOCKED_BOOT_COMPLETED"))
         assertEquals("only the locked boot action", 1, Regex("<action ").findAll(block).count())
+    }
+
+    // ---- BabApps #538: it is posted only while the phone really is locked ----
+
+    @Test fun `nothing is posted when the user is already unlocked when the broadcast arrives late`() {
+        LockedBootMirror.write(app, true)
+        setUnlocked(true)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertTrue("no 4742 for an unlocked phone", shadowOf(manager).allNotifications.isEmpty())
+        assertEquals(LockedBootMirror.Outcome.SKIPPED_ALREADY_UNLOCKED, LockedBootMirror.takeOutcome(app))
+    }
+
+    @Test fun `the late delivery is dated by the uptime at receive, for the always-on line`() {
+        LockedBootMirror.write(app, true)
+        setUnlocked(true)
+        LockedBootNotice().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertTrue(LockedBootMirror.receivedAtUptimeMs(app) >= 0L)
+    }
+
+    @Test fun `the receiver reads the unlock state before and after it posts`() {
+        val src = File("src/main/java/com/baba/callvault/services/boot/LockedBootNotice.kt").readText()
+        assertTrue(src.contains("isUserUnlocked"))
+        assertTrue(src.contains("LockedBootDecision.run("))
     }
 }

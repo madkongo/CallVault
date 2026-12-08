@@ -10,7 +10,6 @@ package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.integrations.adb.WifiState
 import com.baba.callvault.services.boot.BootDownReason
-import com.baba.callvault.services.boot.DeferredBootAlert
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,17 +42,6 @@ class RefusalCaptureTest {
         assertEquals(BootDownReason.NO_WIFI, BootDownReason.of(WifiState.NOT_CONNECTED, shizukuMode = false))
     }
 
-    @Test fun `a held-back boot alert is due exactly once even with two ticks at once`() {
-        repeat(200) {
-            val d = DeferredBootAlert().apply { defer(0L) }
-            val due = AtomicInteger()
-            val start = CountDownLatch(1)
-            val ts = (1..2).map { Thread { start.await(); if (d.dueOnTick(false, 10_000_000L)) due.incrementAndGet() }.apply { start() } }
-            start.countDown(); ts.forEach { it.join() }
-            assertEquals(1, due.get())
-        }
-    }
-
     private fun src(rel: String) = listOf("src/main/java/com/baba/callvault/$rel", "app/src/main/java/com/baba/callvault/$rel")
         .map(::File).first { it.exists() }.readText()
 
@@ -71,7 +59,5 @@ class RefusalCaptureTest {
         assertTrue(!svc.contains("wirelessDebuggingRefusedSince"))
         assertTrue(svc.contains("RefusalCapture.around("))
         assertTrue(src("integrations/adb/AdbShell.kt").contains("RefusalCapture.note()"))
-        assertTrue(src("services/boot/BootAlertPolicy.kt").contains("AtomicLong"))
-        assertTrue(src("services/boot/AdbConnectionService.kt").contains("shizukuMode ="))
     }
 }

@@ -52,6 +52,11 @@ object AdbWriteBlockNotice {
 
     /** The request to the user, with a tap that opens the Wireless-debugging row. Re-posting the same one is quiet. */
     fun askToSwitchOn(context: Context, kind: WdAsk) {
+        // BabApps #538: "check it" (the state could not be read) is not proof of anything at boot; inside the start-up window it is held and
+        // re-judged at the end, when the state is read again. "Turn it on" (the shell read says OFF) and "cycle it" are proven and never held.
+        if (kind == WdAsk.CHECK &&
+            com.baba.callvault.services.boot.StartupWindow.gate(context, com.baba.callvault.services.boot.StartupWindowPolicy.Held.WD_CHECK, null, "WD_CHECK").held
+        ) return
         SilentFailureNotifier.askToSwitchWirelessDebuggingOn(context.applicationContext, kind)
     }
 }

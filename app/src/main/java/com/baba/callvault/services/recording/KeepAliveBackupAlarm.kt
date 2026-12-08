@@ -386,6 +386,8 @@ internal object BackupChecks {
 
     val checks: List<BackupCheck> = listOf(
         BackupCheck { com.baba.callvault.system.health.RecordingRiskNotice.evaluate(it, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.BACKUP) },
+        // BabApps #538: a start-up window that ran out while the keep-alive was not running (the process died mid-start) still tells, once, for its cause.
+        BackupCheck { com.baba.callvault.services.boot.StartupNotices.judge(it) },
     )
 
     fun runAll(context: Context, checks: List<BackupCheck>, log: (SafeLine) -> Unit) {

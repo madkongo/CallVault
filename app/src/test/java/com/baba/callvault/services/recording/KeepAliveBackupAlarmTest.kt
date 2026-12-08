@@ -360,8 +360,9 @@ class KeepAliveBackupAlarmTest {
     // ---- the G08 hook ----
 
     @Test
-    fun `the backup check list holds the one risk-notice check`() {
-        assertEquals(1, BackupChecks.checks.size)
+    fun `the backup check list holds the risk-notice check and the start-up window judgement`() {
+        // BabApps #538 added the second: a start-up window that ran out while no process was up still tells (StartupNoticesTest).
+        assertEquals(2, BackupChecks.checks.size)
     }
 
     @Test

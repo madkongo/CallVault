@@ -65,7 +65,7 @@ object SilentFailureNotifier {
     private const val ALERTS_PREFS = "cv_health_alerts"
 
     /** Distinct IDs: the two conditions are independent and either may be true alone. */
-    private const val ID_RECORDER_UNAVAILABLE = 4716
+    internal const val ID_RECORDER_UNAVAILABLE = 4716
     private const val ID_SYNC_STALLED = 4717
     private const val ID_SHIZUKU_STOPPED = 4718
     private const val ID_PAIRING_LOST = 4719
@@ -159,11 +159,9 @@ object SilentFailureNotifier {
     fun clearKeepAliveDown(context: Context) = clear(context, ID_KEEPALIVE_DOWN)
 
     /**
-     * A recorder-down alert from the boot path, the held-back boot alert or Shizuku's lifecycle (design W3-G07 §3.1, N2-072): the
-     * cause is the one diagnosis ([ReadinessNoticeText.current], with [hint], an event newer than any cached read), the words are
-     * the R1 alert's own ([ReadinessNoticeText.downTextNow]), so no surface picks its sentence by mode and none promises recording
-     * off Wi-Fi. Recording switched off is the user's choice: nothing is posted (C61). Every call writes one always-on line, the
-     * R1 runner's shape. Call it off the main thread (the cause read, a file append). Returns whether the alert was shown.
+     * A recorder-down alert from the boot path, the start-up window's end or Shizuku's lifecycle (design W3-G07 §3.1, N2-072): the cause is the one diagnosis
+     * ([ReadinessNoticeText.current], with [hint], newer than any cached read), the words the R1 alert's own ([ReadinessNoticeText.downTextNow]); the start-up window
+     * holds start-up causes (BabApps #538); recording switched off posts nothing (C61). One always-on line per call. Off the main thread. True when shown.
      */
     fun warnRecorderDownNow(
         context: Context,
@@ -181,6 +179,8 @@ object SilentFailureNotifier {
             downLine(context, SafeLine.of(SystemLines.ALERT_NOT_NEEDED_DURING_CALLS))
             return false
         }
+        val gate = com.baba.callvault.services.boot.StartupNotices.downGate(context, source, notice) // BabApps #538: the start-up window may hold this post
+        com.baba.callvault.services.boot.StartupNotices.beforeDownPost(context, gate, notice)?.let { return it }
         val loc = LocalizedContext.of(context)
         val shown = post(
             context,
@@ -189,8 +189,8 @@ object SilentFailureNotifier {
             text = loc.getString(ReadinessNoticeText.downTextNow(context, notice)),
         )
         downLine(context, SafeLine.of(SystemLines.ALERT_SHOWN, Arg.code(source), cause, Arg.flag(shown)))
-        // Home never reads Ready under this alert (G07-B §3.3).
-        com.baba.callvault.services.recording.RecorderDownState.alerted = true
+        com.baba.callvault.services.boot.StartupNotices.closeAfterPost(context, gate, shown)
+        com.baba.callvault.services.recording.RecorderDownState.alerted = true // Home never reads Ready under this alert (G07-B §3.3)
         // A late binder may have connected (and cleared) while the cause was read off main: then this alert is false (G07-B r2 L1).
         if (com.baba.callvault.server.RecorderConnection.isConnected) {
             clearRecorderUnavailable(context)

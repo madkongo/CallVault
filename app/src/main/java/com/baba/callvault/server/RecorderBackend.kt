@@ -311,7 +311,7 @@ object RecorderBackend {
                 lastCompletedRun = null
                 ensureShizukuRunning(context, shizukuBindWaitMs, isCall = BringUpDeadline.isSet(), caller = callerOf()) == ShizukuBind.ReadyBound
             }
-        }
+        }.also { up -> runCatching { com.baba.callvault.services.boot.StartupNotices.onRunEnded(context, up, BringUpDeadline.isSet()) } } // BabApps #538: one counted run
     }
 
     /** Test seam: the caller the stack would name. Null in production. */
@@ -695,7 +695,7 @@ object RecorderBackend {
         // nothing else would clear it. Seen on the OP9: Shizuku died in Shizuku mode (warning correct), the
         // switch to standalone succeeded, and the Shizuku warning stayed up over a working recorder.
         if (up.connected && !voip.timedOut) {
-            runCatching { com.baba.callvault.system.health.SilentFailureNotifier.clearRecorderUnavailable(context) }
+            runCatching { com.baba.callvault.services.boot.StartupNotices.onRecorderReady(context, com.baba.callvault.services.boot.StartupNotices.ReadySource.MODE_SWITCH) }
         }
         val cause = when {
             voip.timedOut -> SwitchCause(VOIP_NO_ANSWER, com.baba.callvault.R.string.mode_switch_cause_voip_no_answer)

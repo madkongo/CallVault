@@ -24,6 +24,7 @@ import com.baba.callvault.utils.SetupTag
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.SetupLines
+import com.baba.callvault.utils.safelog.templates.SystemLines
 
 /**
  * On boot, if the user has set up ADB, start a foreground service that re-enables Wireless
@@ -58,6 +59,13 @@ class BootReceiver : BroadcastReceiver() {
         // stopped Shizuku too.
         if (!AppPreferences(context).isPrivilegedTransportSetUp()) return
         SetupLog.i(SetupTag.BOOT_RECEIVER, SafeLine.of(SetupLines.BOOT_RECV_COMPLETED))
+        // BabApps #538: the per-boot start-up window opens now (a genuine boot only: a repeat of BOOT_COMPLETED in the same boot finds the window and opens
+        // nothing). Off the main thread: the window is saved to disk.
+        if (!repeatedBoot) com.baba.callvault.ProcessScope.scope.launch {
+            try { StartupWindow.openWindow(context.applicationContext, StartupWindow.OpenedBy.BOOT_RECEIVER) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { StartupWindow.say(context, SafeLine.of(SystemLines.SW_OPEN_FAILED, Arg.failure(e))) }
+        }
         // Each start on its own: the system may refuse one (a background-start limit), and one refusal must neither
         // crash the receiver nor cost the other two (C57). Refusals go to the always-on log.
         startOrLog(context, "boot connection service", SetupLines.BOOT_RECV_START_FAILED_SERVICE) { AdbConnectionService.start(context) }

@@ -142,7 +142,6 @@ enum class SetupLines(override val text: String) : LogTemplate {
     EXTRACT_VERIFY_ERROR("Hash verification error: {}"),
     BOOT_SVC_FOREGROUND_FAILED("startForeground failed"),
     BOOT_SVC_CONNECTED("Boot: recorder daemon connected={}"),
-    BOOT_SVC_ALERT_HELD("boot alert held back: recorder not up, reason={}, {}s after boot (grace {}s); posted later if still down"),
     BOOT_RECV_IGNORED("ignored boot broadcast android.intent.action.QUICKBOOT_POWERON, uptime={}s"),
     BOOT_RECV_COMPLETED("Boot completed; starting ADB connection service + post-boot call monitor"),
     BOOT_RECV_NO_REBOOT("BOOT_COMPLETED without a reboot (the boot count is unchanged): no post-boot call monitor window"),
