@@ -92,6 +92,8 @@ internal class NearGuard(
     private val capped: ((A11yWord) -> Unit)? = null,
     /** BabApps #523: the call app's captures WITH their routed device, for ONE uid; bounded, null = unread. Asked only here, never by the gate or the identification. */
     private val callAppDevice: (Int) -> List<VoipCallCandidates.RawCap>? = { null },
+    /** Why the last [readCaps] gave nothing (the bounded read's outcome), asked only after a null read and only to say it. Null = not told. */
+    private val capsWhy: () -> A11yWord? = { null },
     private val log: (SafeLine) -> Unit,
 ) {
     interface Actions {
@@ -157,7 +159,7 @@ internal class NearGuard(
         val caps = readCaps()
         lastCaps = caps; lastCapsAtMs = nowMs
         if (caps == null) { noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
-        val uid = callUid()
+        val uid = callUid().also { lastUid = it }
         if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
         val mine = CallAppCaptures.of(caps, uid)
         noteCallApp(mine, nowMs)
@@ -196,12 +198,13 @@ internal class NearGuard(
     private var uidSaid = false
     private var thirdPartySaid = false
     private var unreadableAtMs = Long.MIN_VALUE
+    private var lastUid = -1 // the call app's uid at the last reading that had one; only said, never acted on
 
-    /** The call app's captures could not be read: said, at most once per [UNREADABLE_GAP_MS]. */
+    /** The call app's captures could not be read: said with the uid last looked for and why, at most once per [UNREADABLE_GAP_MS]. */
     private fun noteUnreadable(nowMs: Long) {
         if (unreadableAtMs != Long.MIN_VALUE && nowMs - unreadableAtMs < UNREADABLE_GAP_MS) return
         unreadableAtMs = nowMs
-        note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(-1)))
+        note(SafeLine.of(V.RT_A11Y_GUARD_READ, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(lastUid), Arg.code(runCatching(capsWhy).getOrNull() ?: A11yWord.CAPS_NO_VALUE)))
     }
 
     /** Both silenced: said once per episode. */

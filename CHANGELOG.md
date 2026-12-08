@@ -79,6 +79,8 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
 
 ### Also in 2.5.2 (CHANGELOG only, not on the card)
 
+- **App-call mic diagnostics read the real phone (BabApps #523b).** The debug report's AudioFlinger track lines now read the OnePlus 12's row layout (they said "no rows"), a call's track look writes one line, the guard's "capture list unreadable" line names the call app's uid and why the read failed, and a call's diagnostics are no longer written twice in the debug log. Log text only; recording is unchanged.
+  <!-- 🧪 VERIFYING (#523b): fixture tests from the OnePlus 12 dump; check a real app call with the debug log on. -->
 - **Wireless debugging only during calls (Wi-Fi only).** A new choice for the built-in mode: Wireless debugging stays off
   between calls, and CallVault turns it on when a call starts and off after. Calls are recorded only on Wi-Fi networks
   you allowed, the first seconds of a phone call may be missed, and app calls (WhatsApp, Telegram and others) may not be

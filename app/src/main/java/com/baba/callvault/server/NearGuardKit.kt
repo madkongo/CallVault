@@ -39,7 +39,7 @@ internal class NearGuardKit(
     override fun trackSnapshot(moment: A11yWord) = tracksSnapshot(moment)
 
     val guard = CallAppGuard()
-    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, callAppDevice = callAppDevice, log = hold::record)
+    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, callAppDevice = callAppDevice, log = hold::record, capsWhy = VoipCallCandidatesReads::lastLiveFailure)
     private val retakeWantedAtMs = AtomicLong(NO_REQUEST)
 
     init {

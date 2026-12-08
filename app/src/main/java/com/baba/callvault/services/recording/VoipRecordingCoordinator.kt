@@ -1601,7 +1601,7 @@ object VoipRecordingCoordinator {
         captureHealth
             ?.takeIf { it.isNotBlank() }
             ?.let {
-                AppLogger.i(TAG, "App-call capture health: $it")
+                AppLogger.i(TAG, "App-call capture health: ${A11yHealthText.withoutRecorded(it)}") // the lines the call-end log carries are not written twice
                 // A normal-mode call is new and unproven: its capture health, with the first-second peaks of
                 // both sides, also goes to the always-on file.
                 if (c.wasNormalMode) CallEndLog.record(context, SafeLine.of(VoipLines.CO_NORMAL_CAPTURE_HEALTH, RecorderHealthText.health(it)))

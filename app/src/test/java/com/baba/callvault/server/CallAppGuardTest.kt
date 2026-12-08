@@ -432,6 +432,29 @@ class CallAppGuardTest {
         assertEquals(2, lines.count { it.render().contains("CAPS_UNREADABLE") })
     }
 
+    @Test fun `an unreadable list says the uid it was looking for and why, after a reading that knew the uid`() {
+        val f = Fake(silencedCall.map { it.copy(silenced = false) })
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { A11yWord.CAPS_BUSY }) { lines += it }
+        r.tick(0) { false }
+        f.caps = null
+        r.tick(11_000) { false }
+        assertEquals("VoIP a11y guard: CAPS_UNREADABLE (call app uid $telegram, read CAPS_BUSY)", lines.single { it.render().contains("CAPS_UNREADABLE") }.render())
+        assertTrue("an unreadable list changes nothing", f.calls.isEmpty())
+    }
+
+    @Test fun `an unreadable list with no reason given says CAPS_NO_VALUE, and no uid yet says -1`() {
+        val f = Fake(caps = null)
+        NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f) { lines += it }.tick(0) { false }
+        assertEquals("VoIP a11y guard: CAPS_UNREADABLE (call app uid -1, read CAPS_NO_VALUE)", lines.single { it.render().contains("CAPS_UNREADABLE") }.render())
+    }
+
+    @Test fun `each way the bounded read can fail has its own word`() {
+        assertEquals(A11yWord.CAPS_BUSY, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.Busy))
+        assertEquals(A11yWord.CAPS_TIMED_OUT, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.TimedOut))
+        assertEquals(A11yWord.CAPS_THREW, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.Threw(IllegalStateException("x"))))
+        assertEquals(A11yWord.CAPS_NO_VALUE, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.NoValue))
+    }
+
     @Test fun `an unknown call uid is said once and the guard cannot act`() {
         val f = Fake(silencedCall)
         val r = NearGuard(CallAppGuard(), { f.caps }, { -1 }, { false }, f) { lines += it }

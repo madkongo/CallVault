@@ -41,6 +41,9 @@ internal enum class A11yWord {
     // which cap of the #523 lines was reached, and the moments a track snapshot is taken
     CAP_HOLD, CAP_GUARD, CAP_ROUTE, CAP_OTHER, CAP_DIAG, FIRST_MUTE, TRACKS_UNREADABLE, TRACKS_NO_ROWS, TRACKS_CAPPED, TRACKS_LATE,
 
+    // why the guard's read of the call app's captures gave nothing (the bounded read's own outcome)
+    CAPS_BUSY, CAPS_TIMED_OUT, CAPS_THREW, CAPS_NO_VALUE,
+
     // which built-in microphone our near capture is routed to (the address Android gives it; any other address is never printed)
     MIC_BOTTOM, MIC_BACK, MIC_TOP, MIC_FRONT, MIC_OTHER, MIC_NONE,
 

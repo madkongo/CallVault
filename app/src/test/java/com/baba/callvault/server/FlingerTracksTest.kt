@@ -77,4 +77,57 @@ class FlingerTracksTest {
         assertTrue("stop() must not wait on the track dump", !stop.contains("FlingerTracks.JOIN_MS") && !Regex("endTracks|endLook\\??\\.thread|\\.join\\(FlingerTracks").containsMatchIn(stop))
         assertTrue("stop() must close the look out", stop.contains("closeOut"))
     }
+
+    // ---- the real format of the OnePlus 12 (CPH2581, Android 16), from the 2026-12-08 WhatsApp mute call ----
+
+    private fun fixture(name: String): String =
+        requireNotNull(javaClass.classLoader!!.getResourceAsStream("flinger/$name")) { "fixture missing: $name" }.bufferedReader().readText()
+
+    @Test fun `the OnePlus 12 idle dump gives its one input row, read with the latency columns after Sil`() {
+        val l = FlingerTracks.lines(fixture("op12-voip-tracks-idle.txt"), A11yWord.FIRST_MUTE, 18_715).map { it.render() }
+        assertEquals(listOf("VoIP a11y flinger track FIRST_MUTE: uid 10394 source 1 silenced=FALSE at 18715ms"), l)
+    }
+
+    @Test fun `the OnePlus 12 dump taken at 12 s of the call gives the call app, the recorder far and the recorder near rows and no output track`() {
+        val l = FlingerTracks.lines(fixture("op12-voip-tracks-12s-call.txt"), A11yWord.CALL_END, 40_503).map { it.render() }
+        assertEquals(
+            listOf(
+                "VoIP a11y flinger track CALL_END: uid 10394 source 7 silenced=FALSE at 40503ms",
+                "VoIP a11y flinger track CALL_END: uid 2000 source 8 silenced=FALSE at 40503ms",
+                "VoIP a11y flinger track CALL_END: uid 2000 source 1 silenced=FALSE at 40503ms",
+            ),
+            l,
+        )
+    }
+
+    @Test fun `the same dump as the debug log shows it, rows joined by a bar, reads the same`() {
+        val joined = fixture("op12-voip-tracks-12s-call.txt").lines().filter { it.isNotBlank() }.joinToString(" | ") { "| $it".removePrefix("| ") }
+        val a = FlingerTracks.lines(joined, A11yWord.FIRST_MUTE, 1).map { it.render() }
+        assertEquals(FlingerTracks.lines(fixture("op12-voip-tracks-12s-call.txt"), A11yWord.FIRST_MUTE, 1).map { it.render() }, a)
+        assertEquals(3, a.size)
+    }
+
+    @Test fun `a row led by a bar reads, and a historical thread-log row led by a dash does not`() {
+        val row = "yes 2279 681/ 10394 18209 2911 A 0x000 00000001 00000010 48000 7 00043440 2880 0 n 0.06 t"
+        assertEquals(1, FlingerTracks.lines("| $row", A11yWord.FIRST_MUTE, 1).count { it.render().contains("uid 10394 source 7") })
+        assertEquals("VoIP a11y flinger tracks FIRST_MUTE: TRACKS_NO_ROWS at 1ms", FlingerTracks.lines("- $row", A11yWord.FIRST_MUTE, 1).single().render())
+    }
+
+    @Test fun `an output-track row of the same dump is never read as an input row`() {
+        val out = "2245     no   28881/  10510   17929    2863 I  0x000 00000001 00000003  44100  3   1  0  -inf   -60   -60     0          -14      false 00000000  28288   28288 I         0        0      false        false       new    0    0   0      0    0"
+        assertEquals("VoIP a11y flinger tracks FIRST_MUTE: TRACKS_NO_ROWS at 1ms", FlingerTracks.lines(out, A11yWord.FIRST_MUTE, 1).single().render())
+    }
+
+    @Test fun `a look closed out as late says ONE line in all, its rows go to the late sink`() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val out = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val late = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val look = FlingerTracks.snapshot(A11yWord.CALL_END, { System.nanoTime() }, { out += it.render() }, read = { release.await(10, java.util.concurrent.TimeUnit.SECONDS); "nothing useful" }, late = { late += it.render() })!!
+        look.closeOut({ System.nanoTime() }, { out += it.render() })
+        release.countDown()
+        look.thread.join(5_000)
+        assertEquals("one look, one always-on line: $out", 1, out.size)
+        assertTrue(out.single().contains("TRACKS_LATE"))
+        assertEquals(listOf("VoIP a11y flinger tracks CALL_END: TRACKS_NO_ROWS at"), late.map { it.substringBeforeLast(' ') })
+    }
 }

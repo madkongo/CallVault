@@ -1,0 +1,52 @@
+Output thread 0xb4000077d220de00, name AudioOut_D, tid 3763, type 0 (MIXER):
+  Output devices: 0x1 (AUDIO_DEVICE_OUT_EARPIECE)
+  9 Tracks of which 0 are active
+    Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+ Spat Meta Sce Silent Top
+       S     99     no    4998/  10208     665      81 S  0x600 00000001 00000001  44100  1   d  4    -6     0     0     0         -8.3      false 00260DF3  69567       0 f         0        0      false        false   55.71 k    0    1   0      1    0
+       S   2278     no    4998/  10208   18201    2909 S  0x600 00000001 00000001  44100  1   d  4   -12    -6    -6     0         -8.3      false 000015F4   5620       0 f         0        0      false        false   59.53 k    0    1   0      0    0
+       S   2253     no     681/  10394   17993    2873 S  0x600 00000001 00000003  44100  5   5  4  -inf     0     0     0          -16      false 00002AF8  11000       0 f         0        0      false        false   55.02 k    0    1  10      0    1
+    F3 S    733     no   23033/  10152    5985     758 S  0x600 00000001 00000003  48000  1   d  4   -22     0     0     0         -8.3      false 00002580   9600       0 f         0        0      false        false   21.00 t    0    0   0      0    0
+       S     59     no    4998/  10208     313      37 S  0x600 00000001 00000003  44100  1   d  4   -22     0     0     0         -8.3      false 00006084  12354       0 f         0        0      false        false   58.82 k    0    1   0      0    0
+    F2 S    732     no   23033/  10152    5977     757 S  0x600 00000001 00000001  48000  1   d  4   -22     0     0     0         -8.3      false 00000030     48       0 f         0        0      false        false   unavail    0    0   0      1    0
+    F4      827     no    5103/   1001    6857     873 I  0x000 00000001 00000001  48000  8   3  0  -inf   -10   -10     0            0      false 00000000    768       0 I         0        0      false        false       new    0    0   0      0    0
+    F1 S    731     no   23033/  10152    5969     756 S  0x600 00000001 00000001  48000  1   d  4   -22     0     0     0         -8.3      false 00000030     48       0 f         0        0      false        false   unavail    0    0   0      1    0
+       S   1003     no    9379/   1027    8009    1098 S  0x600 00000001 00000001  16000  1   d  4   -22     0     0     0         -8.3      false 00008B2C  11876       0 f         0        0      false        false   55.38 k    0    0   0      0    0
+Output thread 0xb4000077d22af780, name AudioOut_15, tid 3770, type 0 (MIXER):
+  Output devices: 0x2 (AUDIO_DEVICE_OUT_SPEAKER)
+  0 Tracks
+Output thread 0xb4000077d2351680, name AudioOut_1D, tid 3775, type 0 (MIXER):
+  Output devices:  (Empty device types)
+  4 Tracks of which 0 are active
+    Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+ Spat Meta Sce Silent Top
+           2232     no   13428/  10329   17817    2835 I  0x600 00000001 00000003  44100  3   1  0  -3.5     0     0     0          -13      false 012CCE01  33075       0 f       928   375657      false        false  365.48 k    0    1   4      0    0
+           2234     no   13428/  10329   17833    2837 F  0x400 00000001 00000003  44100  3   1  0  -inf     0     0     0          -13      false 011521E0  33075       0 f         0   295911      false        false  347.28 k    0    1   4      0    0
+           2238     no   13428/  10329   17865    2841 I  0x600 00000001 00000003  48000  3   1  0  -3.5     0     0     0          -13      false 00090600  36000       0 f         0   108000      false        false  367.72 k    0    1   4      0    0
+           2245     no   28881/  10510   17929    2863 I  0x000 00000001 00000003  44100  3   1  0  -inf   -60   -60     0          -13      false 00000000  28288   28288 I         0        0      false        false       new    0    0   0      0    0
+Output thread 0xb4000077cba57b80, name AudioOut_3D, tid 3798, type 0 (MIXER):
+  Output devices: 0x10000 (AUDIO_DEVICE_OUT_TELEPHONY_TX)
+  0 Tracks
+Output thread 0xb4000077cbab1b40, name AudioOut_45, tid 3799, type 0 (MIXER):
+  Output devices: 0x1 (AUDIO_DEVICE_OUT_EARPIECE)
+  1 Tracks of which 0 are active
+    Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+ Spat Meta Sce Silent Top
+           2280     no     681/  10394   18217    2913 S  0x400 00000001 00000001  48000  0   2  1     0     0     0     0            0      false 001C2000  16320       0 f         0        0      false        false   59.55 k    0    1   0      0    1
+Output thread 0xb4000077cbb1bc40, name AudioOut_4D, tid 3812, type 0 (MIXER):
+  Output devices: 0x10000 (AUDIO_DEVICE_OUT_TELEPHONY_TX)
+  0 Tracks
+  Output devices: 0x1 (AUDIO_DEVICE_OUT_EARPIECE)
+  1 Tracks of which 0 are active
+    Active     Id Client(pid/uid) Session Port Id  S  Flags   Format Chn mask  SRate Source   Server FrmCnt FrmRdy Sil   Latency
+        no   2250     681/  10394   17969    2869  P  0x000 00000001 00000010  48000      1 000E3580   2880    960   n   20.09 t
+-   Output devices:  (Empty device types)
+-   Output devices:  (Empty device types)
+-   Output devices:  (Empty device types)
+-   2 Tracks of which 0 are active
+-     Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+-  Spat Meta Sce Silent Top
+-        P   2287     no    2130/   1041       0       0 S  0x400 00000001 00000001  44100  0   2  1     0     0     0     0            0      false 000060A3   6406       0 f         0        0      false        false   52.83 k    0    0   0      1    0
+-        P   2284     no    2130/   1041       0       0 S  0x400 00000001 00000001  48000  0   2  1     0     0     0     0            0      false 001BBAC0   6976       0 f         0        0      false        false   63.51 k    0    0   0      0    0
+-   Output devices:  (Empty device types)
+-   Output devices:  (Empty device types)
