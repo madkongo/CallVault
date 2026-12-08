@@ -356,6 +356,7 @@ internal fun ShareClipScreen(
                     modifier = Modifier.weight(1f),
                 ) { Text(stringResource(R.string.share_clip_end_here), maxLines = 1) }
             }
+            WaitsForCallLine(isThis && playback.blockedByCall) // a call is on: the preview says why it does not play (BabApps #536)
             Text(
                 stringResource(R.string.share_clip_hint),
                 style = MaterialTheme.typography.bodySmall,

@@ -1236,4 +1236,9 @@
     <string name="unrepaired_save_raw_body">Çoğu oynatıcı bunu açamaz; untrunc gibi masaüstü araçları açabilir. CallVault kendi kopyasını saklar.</string>
     <string name="unrepaired_sounds_right_body">Bu, özel ham dosyayı siler. Onarılan kayıt kalır.</string>
     <string name="unrepaired_kept_storage">Burada saklanan tamamlanmamış kayıtlar %1$s yer kaplıyor. Aşağıdan inceleyin.</string>
+    <string name="playback_notice_channel">Kayıtları oynatma</string>
+    <string name="playback_notice_title_private">Arama kaydı</string>
+    <string name="playback_notice_state_playing">Oynatılıyor</string>
+    <string name="playback_notice_state_paused">Duraklatıldı</string>
+    <string name="playback_waits_for_call">Oynatma, arama bitene kadar bekler</string>
 </resources>

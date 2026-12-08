@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
+import com.baba.callvault.ui.screens.WaitsForCallLine
 import com.baba.callvault.ui.viewmodels.PlaybackControls
 
 /**
@@ -58,6 +59,8 @@ fun TranscriptPlayerBar(
     durationMs: Long,
     isPlaying: Boolean,
     isLoading: Boolean,
+    /** A call blocks playback: the line says why (BabApps #536). */
+    blockedByCall: Boolean = false,
     onPlay: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -147,6 +150,7 @@ fun TranscriptPlayerBar(
                 modifier = Modifier.align(Alignment.CenterEnd)
             )
         }
+        WaitsForCallLine(blockedByCall)
     }
 }
 

@@ -9,6 +9,7 @@
 
 package com.baba.callvault
 
+import com.baba.callvault.services.playback.PlaybackSession
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -54,6 +55,9 @@ class MainActivity : AppCompatActivity() {
      * would re-lock the app the instant the prompt appeared and ask again for ever.
      */
     private var isUnlocked by mutableStateOf(false)
+
+    /** Between onStart and onStop: told to [PlaybackSession], which decides what the playback notice may offer. */
+    private var isOnScreen = false
 
     /** Guards against a second prompt while one is already on screen, for the same reason. */
     private var isPrompting = false
@@ -198,6 +202,10 @@ class MainActivity : AppCompatActivity() {
         lockEnabled = AppLock.isEnabled(this)
         applySecureFlag()
         if (AppLock.isEnabled(this) && !isUnlocked) promptForUnlock()
+        // The playback notice needs to know the app is on screen (GitHub #96, BabApps #536); a call that ended while no listener ran clears its wait.
+        isOnScreen = true
+        PlaybackSession.setAppState(visible = true, unlocked = isUnlocked)
+        PlaybackSession.refreshCallGate()
     }
 
     override fun onResume() {
@@ -274,6 +282,11 @@ class MainActivity : AppCompatActivity() {
             // stale door left over from a prompt dismissed last time.
             promptDismissed = false
         }
+        // A rotation is not leaving the screen: the notice keeps its state.
+        if (!isChangingConfigurations) {
+            isOnScreen = false
+            PlaybackSession.setAppState(visible = false, unlocked = isUnlocked)
+        }
     }
 
     /**
@@ -294,6 +307,9 @@ class MainActivity : AppCompatActivity() {
         lockEnabled = AppLock.isEnabled(this)
         isUnlocked = AppLock.unlockedAfterToggle(lockEnabled, isUnlocked)
         applySecureFlag()
+        // The lock was switched while the notice may be up: from now on it hides the name and offers no Play outside the app (design F14).
+        PlaybackSession.setAppState(visible = isOnScreen, unlocked = isUnlocked)
+        PlaybackSession.republish()
     }
 
     fun applySecureFlag() {
@@ -322,6 +338,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     isPrompting = false
                     isUnlocked = true
+                    PlaybackSession.setAppState(visible = isOnScreen, unlocked = true)
                 }
 
                 override fun onAuthenticationError(code: Int, message: CharSequence) {

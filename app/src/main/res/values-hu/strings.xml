@@ -1140,4 +1140,9 @@
     <string name="unrepaired_save_raw_body">A legtöbb lejátszó nem nyitja meg; asztali eszközök, például az untrunc, talán igen. A CallVault megtartja a saját másolatát.</string>
     <string name="unrepaired_sounds_right_body">Ez törli a saját nyers fájlt. A javított felvétel megmarad.</string>
     <string name="unrepaired_kept_storage">Az itt tárolt befejezetlen felvételek most %1$s helyet foglalnak. Nézze át őket alább.</string>
+    <string name="playback_notice_channel">Felvételek lejátszása</string>
+    <string name="playback_notice_title_private">Hívásfelvétel</string>
+    <string name="playback_notice_state_playing">Lejátszás</string>
+    <string name="playback_notice_state_paused">Szüneteltetve</string>
+    <string name="playback_waits_for_call">A lejátszás a hívás végéig vár</string>
 </resources>

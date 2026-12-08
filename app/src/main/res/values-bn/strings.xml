@@ -1159,4 +1159,9 @@
     <string name="unrepaired_save_raw_body">বেশিরভাগ প্লেয়ার এটি খুলতে পারে না; untrunc-এর মতো ডেস্কটপ টুল হয়তো পারে। CallVault নিজের কপি রাখে।</string>
     <string name="unrepaired_sounds_right_body">এতে ব্যক্তিগত কাঁচা ফাইল মুছে যাবে। মেরামত করা রেকর্ডিং থাকবে।</string>
     <string name="unrepaired_kept_storage">এখানে রাখা অসম্পূর্ণ রেকর্ডিংগুলো এখন %1$s জায়গা নিচ্ছে। নিচে দেখে নিন।</string>
+    <string name="playback_notice_channel">রেকর্ডিং চলছে</string>
+    <string name="playback_notice_title_private">কল রেকর্ডিং</string>
+    <string name="playback_notice_state_playing">চলছে</string>
+    <string name="playback_notice_state_paused">বিরতি</string>
+    <string name="playback_waits_for_call">কল শেষ না হওয়া পর্যন্ত প্লেব্যাক অপেক্ষা করবে</string>
 </resources>

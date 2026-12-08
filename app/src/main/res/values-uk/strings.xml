@@ -1160,4 +1160,9 @@
     <string name="unrepaired_save_raw_body">Більшість програвачів його не відкриють; інструменти на кшталт untrunc, можливо, зможуть. CallVault зберігає власну копію.</string>
     <string name="unrepaired_sounds_right_body">Приватний вихідний файл буде видалено. Відновлений запис залишиться.</string>
     <string name="unrepaired_kept_storage">Незавершені записи, що зберігаються тут, займають %1$s. Перевірте їх нижче.</string>
+    <string name="playback_notice_channel">Відтворення записів</string>
+    <string name="playback_notice_title_private">Запис дзвінка</string>
+    <string name="playback_notice_state_playing">Відтворюється</string>
+    <string name="playback_notice_state_paused">Призупинено</string>
+    <string name="playback_waits_for_call">Відтворення зачекає, доки дзвінок завершиться</string>
 </resources>

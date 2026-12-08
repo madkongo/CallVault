@@ -33,3 +33,5 @@ androidx.work.impl.foreground.SystemForegroundService	CONTAINED	hosts workers on
 androidx.startup.InitializationProvider	NO_DB	AndroidX startup; WorkManager's initializer is removed from it (G17-C)
 .services.recording.NoticeSwipeReceiver	NO_DB	only the notice run kept in its own small preferences file (cv_error_notice); no database is opened
 .services.boot.StartupWindowAlarmReceiver	NO_DB	start-up window end alarm: judges the window, no database
+.services.playback.PlaybackNoticeService	CONTAINED	it opens no database itself; the session it serves watches the catalog inside PlaybackSession.startWatching, whose collect is wrapped (a newer-schema throw is caught and logged as PLAYBACK_NOTICE_CALL_FAILED(CATALOG_WATCH)), and it is only started from a played recording
+.services.playback.PlaybackActionReceiver	NO_DB	buttons of the playback notice; reads the in-memory playback state and cancels a notification only

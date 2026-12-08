@@ -1294,4 +1294,9 @@
     <string name="unrepaired_save_raw_body">Τα περισσότερα προγράμματα δεν μπορούν να το ανοίξουν· εργαλεία όπως το untrunc ίσως. Το CallVault κρατά δικό του αντίγραφο.</string>
     <string name="unrepaired_sounds_right_body">Διαγράφεται το ιδιωτικό ακατέργαστο αρχείο. Η επιδιορθωμένη ηχογράφηση μένει.</string>
     <string name="unrepaired_kept_storage">Οι ημιτελείς ηχογραφήσεις που κρατούνται εδώ πιάνουν %1$s. Ελέγξτε τες παρακάτω.</string>
+    <string name="playback_notice_channel">Αναπαραγωγή ηχογραφήσεων</string>
+    <string name="playback_notice_title_private">Ηχογράφηση κλήσης</string>
+    <string name="playback_notice_state_playing">Αναπαραγωγή</string>
+    <string name="playback_notice_state_paused">Σε παύση</string>
+    <string name="playback_waits_for_call">Η αναπαραγωγή περιμένει να τελειώσει η κλήση</string>
 </resources>

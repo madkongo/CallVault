@@ -1144,4 +1144,9 @@
     <string name="unrepaired_save_raw_body">La plupart des lecteurs ne peuvent pas l’ouvrir ; des outils comme untrunc le peuvent parfois. CallVault garde sa propre copie.</string>
     <string name="unrepaired_sounds_right_body">Cela supprime le fichier brut privé. L’enregistrement réparé reste.</string>
     <string name="unrepaired_kept_storage">Les enregistrements inachevés conservés ici occupent %1$s. Vérifiez-les ci-dessous.</string>
+    <string name="playback_notice_channel">Lecture des enregistrements</string>
+    <string name="playback_notice_title_private">Enregistrement d\'appel</string>
+    <string name="playback_notice_state_playing">Lecture en cours</string>
+    <string name="playback_notice_state_paused">En pause</string>
+    <string name="playback_waits_for_call">La lecture attend la fin de l\'appel</string>
 </resources>

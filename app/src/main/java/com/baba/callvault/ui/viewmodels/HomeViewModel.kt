@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.viewmodels
 
+import com.baba.callvault.services.playback.PlaybackSession
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.templates.UiLines
 import com.baba.callvault.utils.safelog.Arg
@@ -129,12 +130,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
     private val preferences = AppPreferences(appContext)
 
-    /** Inline-player controller; its state is exposed directly to the UI. */
-    val playbackController = RecordingPlaybackController(
-        scope = viewModelScope,
-        // Only for the one log line of an open that timed out: is the track a copy in the Drive folder?
-        isDriveUri = { uri -> _uiState.value.recordings.any { it.driveUri == uri } },
-    )
+    /**
+     * Inline-player controller; its state is exposed directly to the UI. It belongs to the process, not to this ViewModel
+     * ([PlaybackSession], GitHub #96): pressing Home or leaving the screen no longer decides whether audio goes on.
+     */
+    val playbackController = PlaybackSession.controller
 
     /**
      * The best-effort app health status surfaced in the Home status card. The order of [HomeStatus]
@@ -1656,7 +1656,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // since delete removes every same-named copy across the configured folders.
         val active = playback.value.activeUri
         if (active == item.uri || active == item.localUri || active == item.driveUri) {
-            playbackController.stop()
+            PlaybackSession.stop(PlaybackSession.StopReason.USER)
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + item.uri) }
         // The deleter is not cancellable and records the tap first, so leaving the screen (or the process dying) cannot leave a
@@ -1676,7 +1676,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun deleteUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        if (playback.value.activeUri in uris) playbackController.stop()
+        if (playback.value.activeUri in uris) PlaybackSession.stop(PlaybackSession.StopReason.USER)
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
         viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, uris), uris.toSet()) }
     }
@@ -1705,27 +1705,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         // Stop the inline player if it is on any copy of anything being removed.
         val active = playback.value.activeUri
         if (active != null && items.any { active == it.uri || active == it.localUri || active == it.driveUri }) {
-            playbackController.stop()
+            PlaybackSession.stop(PlaybackSession.StopReason.USER)
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
         viewModelScope.launch { finishDelete(RecordingDeleter.deleteRecordings(appContext, items), uris.toSet()) }
     }
 
     /** Starts inline playback of [item]'s primary copy. */
-    fun play(item: RecordingItem) = playbackController.play(appContext, item.uri)
+    fun play(item: RecordingItem) = PlaybackSession.play(appContext, item.displayName, item.uri)
+
+    /** The catalogued name of the recording whose copy is at [uri], or null (the notice then shows no name). */
+    private fun nameOf(uri: Uri): String? =
+        _uiState.value.recordings.firstOrNull { it.uri == uri || it.localUri == uri || it.driveUri == uri }?.displayName
 
     /**
      * Starts inline playback of a specific [uri]. Used by a BOTH item's expanded section so the
      * device and Drive copies are individually playable; playback state is keyed by this Uri so the
      * correct sub-entry highlights as active.
      */
-    fun play(uri: Uri) = playbackController.play(appContext, uri)
+    fun play(uri: Uri) = PlaybackSession.play(appContext, nameOf(uri), uri)
 
     /** Pauses the inline player. */
     fun pausePlayback() = playbackController.pause()
 
     /** Resumes the inline player. */
-    fun resumePlayback() = playbackController.resume()
+    fun resumePlayback() = PlaybackSession.resume(appContext)
 
     /** Seeks the inline player to [positionMs]. */
     fun seekTo(positionMs: Int) = playbackController.seekTo(positionMs)
@@ -1744,9 +1748,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 // Then play. Tapping a line asks to *hear* it, not to move a cursor — and a seek
                 // that left a paused player paused read as the tap having done nothing at all.
                 // Harmless while already playing: start() on a started MediaPlayer is a no-op.
-                playbackController.resume()
+                PlaybackSession.resume(appContext)
             }
-            PlaybackJump.LOAD_THEN_SEEK -> playbackController.play(appContext, uri, positionMs)
+            PlaybackJump.LOAD_THEN_SEEK -> PlaybackSession.play(appContext, nameOf(uri), uri, positionMs)
         }
     }
 
@@ -1757,7 +1761,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun seekOrStart(uri: Uri, positionMs: Int) {
         when (PlaybackControls.seekOrStart(playback.value, uri)) {
             PlaybackControls.SeekPlan.SEEK_LOADED -> playbackController.seekTo(positionMs)
-            PlaybackControls.SeekPlan.START_THERE -> playbackController.play(appContext, uri, positionMs)
+            PlaybackControls.SeekPlan.START_THERE -> PlaybackSession.play(appContext, nameOf(uri), uri, positionMs)
         }
     }
 
@@ -1772,7 +1776,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Stops playback and unloads the track. Used when leaving the screen that started it. */
-    fun stopPlayback() = playbackController.stop()
+    fun stopPlayback() = PlaybackSession.stop(PlaybackSession.StopReason.USER)
 
     /** Moves playback by [deltaMs], clamped inside the recording. */
     fun skipPlayback(deltaMs: Int) = playbackController.skip(deltaMs)
@@ -1789,7 +1793,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         preferences.unregisterChangeListener(prefsListener)
         healthListener?.let { SetupHealthStore(appContext).unregisterCardListener(it) }
-        playbackController.release()
+        // The player is the process's ([PlaybackSession]); the ViewModel ending is not a reason to stop it (GitHub #96).
         super.onCleared()
     }
 

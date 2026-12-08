@@ -1147,4 +1147,9 @@
     <string name="unrepaired_save_raw_body">A maioria dos players não abre esse arquivo; ferramentas como o untrunc talvez abram. O CallVault mantém a própria cópia.</string>
     <string name="unrepaired_sounds_right_body">Isso exclui o arquivo bruto privado. A gravação reparada continua.</string>
     <string name="unrepaired_kept_storage">As gravações inacabadas guardadas aqui ocupam %1$s. Confira-as abaixo.</string>
+    <string name="playback_notice_channel">Reprodução de gravações</string>
+    <string name="playback_notice_title_private">Gravação de chamada</string>
+    <string name="playback_notice_state_playing">Reproduzindo</string>
+    <string name="playback_notice_state_paused">Pausado</string>
+    <string name="playback_waits_for_call">A reprodução espera a chamada terminar</string>
 </resources>

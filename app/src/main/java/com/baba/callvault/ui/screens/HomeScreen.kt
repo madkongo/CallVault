@@ -1022,7 +1022,8 @@ fun HomeScreen(
     // closed — except when the list was left for the playing recording's own page, which takes it on.
     val recordingsListShowing = section == HomeSection.Recordings && playbackFor == null && readingFor == null && clipFor == null
     LaunchedEffect(recordingsListShowing) {
-        if (ListPlayback.stopsOnLeavingList(recordingsListShowing, playbackFor) &&
+        // A pending open of the PLAYING recording (the notice's tap) is going to its page; one of another recording is not (BabApps #536).
+        if (ListPlayback.stopsOnLeavingList(recordingsListShowing, ListPlayback.openTarget(playbackFor, openWhenListed, com.baba.callvault.services.playback.PlaybackSession.playingRecordingName())) &&
             playback.phase != RecordingPlaybackController.Phase.IDLE
         ) viewModel.stopPlayback()
     }
@@ -2234,7 +2235,7 @@ fun HomeScreen(
                     ?: transcript?.segments?.maxOfOrNull { it.endMs }
                     ?: 0L,
             isPlaying = isThisTrack && playback.phase == RecordingPlaybackController.Phase.PLAYING,
-            isLoading = isThisTrack && playback.phase == RecordingPlaybackController.Phase.LOADING,
+            isLoading = isThisTrack && playback.phase == RecordingPlaybackController.Phase.LOADING, blockedByCall = isThisTrack && playback.blockedByCall,
             // The catalog row IS the answer, and it is already looked up above for the Uri. A
             // transcript outliving its recording is ordinary — every finished "Transcribe only"
             // import is one — and until this the page drew it the full transport anyway: play, skip,
@@ -4341,8 +4342,8 @@ private fun RecordingRow(
             RecordingSource.BOTH -> R.string.row_stored_both
         }
     )
-    val errorText = if (isRowActive && playback.phase == RecordingPlaybackController.Phase.ERROR)
-        stringResource(R.string.home_player_error) else null
+    val errorText = if (isRowActive && playback.phase == RecordingPlaybackController.Phase.ERROR) stringResource(R.string.home_player_error)
+        else if (isRowActive && playback.blockedByCall) stringResource(R.string.playback_waits_for_call) else null // a call is on: Play says why (BabApps #536)
     val whenText = buildCardMeta(item, mergedPartCount)
     val discAction = ListPlayback.discAction(isRowActive, playback.phase)
     val durationText = item.durationSeconds?.let { formatDuration(it) }

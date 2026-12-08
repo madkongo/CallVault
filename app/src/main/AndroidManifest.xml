@@ -58,6 +58,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Android 11+ Onwards () -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Playing a recording while the app is in the background (GitHub #96, BabApps #536): a mediaPlayback service shows the notice. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <!--
       Package visibility (Android 11+). Without this an app sees almost no other packages, so the VoIP
@@ -253,6 +255,21 @@
             android:showWhenLocked="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!--
+            The playback notice (GitHub #96, BabApps #536). Same process as the recorder on purpose: the player and the merge hook
+            live there. Not exported, no intent filter, never a MediaBrowserService, so nothing about a call lingers in Quick
+            Settings after Stop. stopWithTask=false: swiping CallVault from recents reaches onTaskRemoved, which stops playback.
+        -->
+        <service
+            android:name=".services.playback.PlaybackNoticeService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".services.playback.PlaybackActionReceiver"
+            android:exported="false" />
 
         <!-- Foreground service that drives ADB wireless pairing via a notification -->
         <service

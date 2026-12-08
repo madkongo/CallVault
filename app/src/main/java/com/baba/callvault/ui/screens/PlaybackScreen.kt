@@ -691,7 +691,7 @@ private fun PlayerCard(
 
                 SpeedChip(speed = playback.speed, onClick = onCycleSpeed)
             }
-
+            WaitsForCallLine(isActive && playback.blockedByCall) // a call is on: Play says why (BabApps #536)
             // Kept below, and kept large. Skipping back over a sentence you missed is the thing that
             // makes a long call reviewable, and it is pressed while listening rather than looked at
             // — so it stays a comfortable target instead of being folded into the row above.

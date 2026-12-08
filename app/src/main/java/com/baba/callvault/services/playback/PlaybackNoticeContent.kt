@@ -1,0 +1,59 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.services.playback
+
+import com.baba.callvault.ui.viewmodels.RecordingPlaybackController.Phase
+
+/**
+ * What the playback notice says and offers (design §7.2, review R2-L1). One pure function, so the privacy rules are one
+ * table. The title and the media metadata use the same answer; the call's name never leaves the app with the app lock on,
+ * and never shows on a locked phone.
+ */
+object PlaybackNoticeContent {
+
+    enum class Title { PRIVATE, LABEL }
+
+    enum class StateLine { PLAYING, PAUSED, WAITS_FOR_CALL }
+
+    data class Content(val title: Title, val stateLine: StateLine, val offersPlay: Boolean)
+
+    /**
+     * Whether the phone counts as locked for the name. A screen that is off or not interactive counts as locked even when the
+     * keyguard has not engaged yet (a delayed lock), and anything unreadable counts as locked (review R2-M1).
+     */
+    fun hiddenFromLockScreen(interactive: Boolean?, keyguardLocked: Boolean?): Boolean = interactive != true || keyguardLocked != false
+
+    /**
+     * @param appUsable CallVault is on screen and, with the app lock on, unlocked (not merely visible behind the lock prompt).
+     * @param modeListenerAvailable whether a mode change is announced; without it a "waits for the call" notice must still offer Play, or it never clears.
+     */
+    fun of(
+        appLockOn: Boolean,
+        keyguardLocked: Boolean,
+        appUsable: Boolean,
+        phase: Phase,
+        blockedByCall: Boolean,
+        label: String?,
+        modeListenerAvailable: Boolean,
+    ): Content {
+        val active = phase == Phase.PLAYING || phase == Phase.LOADING
+        val showsName = !appLockOn && !keyguardLocked && label != null && (active || appUsable)
+        val line = when {
+            blockedByCall -> StateLine.WAITS_FOR_CALL
+            active -> StateLine.PLAYING
+            else -> StateLine.PAUSED
+        }
+        val callBlocksPlay = blockedByCall && modeListenerAvailable
+        val lockAllows = !appLockOn || appUsable
+        return Content(
+            title = if (showsName) Title.LABEL else Title.PRIVATE,
+            stateLine = line,
+            offersPlay = phase == Phase.PAUSED && !callBlocksPlay && lockAllows,
+        )
+    }
+}

@@ -248,7 +248,11 @@ object MergeService {
         //    and the Drive copy of each consumed part — a Drive-only part's Drive original is
         //    replaced by the merged file, same as a local merge replaces the local originals.
         val keepOriginals = AppPreferences(context).isKeepOriginalsAfterMerge()
-        if (!keepOriginals && inputsCarried && partsCarried) entries.forEach { retireMergedInput(context, it) }
+        if (!keepOriginals && inputsCarried && partsCarried) {
+            // Only here are files really consumed: a refused, failed or keep-originals merge never cuts a playing recording (BabApps #536).
+            PlaybackStopHook.beforeConsuming(context, entries.map { it.displayName })
+            entries.forEach { retireMergedInput(context, it) }
+        }
         else if (!keepOriginals) AppLogger.w(TAG, "The inputs' data was not carried; the inputs are kept this time")
 
         // Same reason as on the way back: the merged recording is a new file, and the parts' Drive
@@ -416,6 +420,8 @@ object MergeService {
             staging.deleteRecursively()
             return Outcome.Failed(MergeFailure.CATALOGUE_FAILED_PARTIAL, "The merged call's star, tags and note could not be moved to its calls, so it was kept")
         }
+        // The merged file goes now: a playing merged recording is stopped first, never left on a deleted file (BabApps #536).
+        PlaybackStopHook.beforeConsuming(context, listOf(mergedName))
         removeEverywhere(context, entry)
         db.mergePartDao().deleteParts(mergedName)
         MergeMetadata.onUnMerge(context, mergedName)

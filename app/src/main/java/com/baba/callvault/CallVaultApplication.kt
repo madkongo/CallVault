@@ -102,6 +102,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             return
         }
         AppLogger.init(applicationContext)
+        // BabApps #536: a playback notice a dead process left behind has no player to answer its buttons. Main process only (after the
+        // :restart, :lockedboot and :drive returns above); nothing plays at process start, so any 4755 on screen is stale.
+        com.baba.callvault.services.playback.PlaybackSession.init(applicationContext)
+        com.baba.callvault.services.playback.PlaybackSession.clearStaleNotice(applicationContext)
         // G17-C: the schema guard's once-per-process verdict, read on IO before anything asks on Main; and, only when the data is
         // usable, the newest version that opened it, which the "newer data" card of an OLDER build names. Never throws.
         ProcessScope.scope.launch {

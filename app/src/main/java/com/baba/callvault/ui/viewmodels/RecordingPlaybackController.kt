@@ -14,6 +14,8 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.CancellationSignal
+import com.baba.callvault.services.playback.AndroidCallAudioGate
+import com.baba.callvault.services.playback.CallAudioGate
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.safelog.Arg
@@ -60,6 +62,8 @@ class RecordingPlaybackController(
     private val note: (Context, SafeLine) -> Unit = { context, line -> CallEndLog.record(context, line) },
     private val focusFor: (Context) -> PlaybackFocus = { AndroidPlaybackFocus(it) },
     private val noisyFor: (Context) -> NoisyWatcher = { AndroidNoisyWatcher(it) },
+    /** The audio-mode check that keeps a recording from playing into a call (GitHub #96, BabApps #536). */
+    private val callGateFor: (Context) -> CallAudioGate = { AndroidCallAudioGate(it) },
 ) {
 
     /** Opens a recording's bytes; may block for as long as its provider does. A seam for tests. */
@@ -93,13 +97,17 @@ class RecordingPlaybackController(
      * @param positionMs   Current playback position in millis (0 unless playing/paused).
      * @param durationMs   Track duration in millis (0 until prepared / unknown).
      * @param speed        Playback rate; 1f is normal. Survives a seek, not a new track.
+     * @param blockedByCall True when playing was refused or paused because the phone's audio mode says a call is on.
+     * @param seekEpoch    Counts seeks, so the playback notice can republish on a seek and not on every position tick.
      */
     data class PlaybackState(
         val activeUri: Uri? = null,
         val phase: Phase = Phase.IDLE,
         val positionMs: Int = 0,
         val durationMs: Int = 0,
-        val speed: Float = 1f
+        val speed: Float = 1f,
+        val blockedByCall: Boolean = false,
+        val seekEpoch: Int = 0,
     )
 
     private val _state = MutableStateFlow(PlaybackState())
@@ -119,6 +127,8 @@ class RecordingPlaybackController(
 
     private var focus: PlaybackFocus? = null
     private var noisyWatcher: NoisyWatcher? = null
+    private var callGate: CallAudioGate? = null
+    private var modeListener: AutoCloseable? = null
 
     /** A seek asked for while [Phase.LOADING]: applied in the prepared callback, never on an unprepared player. */
     private var pendingSeekMs: Int? = null
@@ -186,6 +196,8 @@ class RecordingPlaybackController(
     private fun startPlayer(uri: Uri, startAtMs: Int, afd: AssetFileDescriptor) {
         runCatching {
             MediaPlayer().apply {
+                // Held from the start, so a failure below releases it (the failure handler releases [player]).
+                player = this
                 setAudioAttributes(PLAYBACK_AUDIO_ATTRIBUTES)
                 binder.bind(this, afd)
                 setOnPreparedListener { mp ->
@@ -196,13 +208,18 @@ class RecordingPlaybackController(
                     val start = (pendingSeekMs ?: startAtMs).coerceIn(0, duration)
                     pendingSeekMs = null
                     if (start > 0) mp.seekTo(start)
+                    if (!callAllowed()) {
+                        // The phone's audio mode says a call is on: never play into it. Prepared and paused, and the user is told.
+                        _state.update { it.copy(phase = Phase.PAUSED, positionMs = start, durationMs = duration, blockedByCall = true) }
+                        return@setOnPreparedListener
+                    }
                     if (!acquireFocus()) {
                         // A call or another app holds the audio: stay prepared and paused, the user can resume (GitHub #96).
                         _state.update { it.copy(phase = Phase.PAUSED, positionMs = start, durationMs = duration) }
                         return@setOnPreparedListener
                     }
                     _state.update {
-                        it.copy(phase = Phase.PLAYING, positionMs = start, durationMs = duration)
+                        it.copy(phase = Phase.PLAYING, positionMs = start, durationMs = duration, blockedByCall = false)
                     }
                     mp.start()
                     applySpeed(_state.value.speed)
@@ -218,7 +235,7 @@ class RecordingPlaybackController(
                     true // handled — prevents the default crash/reset path.
                 }
                 prepareAsync()
-                player = this
+                watchMode()
             }
         }.onFailure { e ->
             AppLogger.w(TAG, "Failed to start playback for $uri: ${e.message}")
@@ -307,9 +324,13 @@ class RecordingPlaybackController(
             Phase.PLAYING, Phase.PAUSED -> runCatching {
                 player?.let {
                     // Already playing: nothing to ask. Otherwise a refusal leaves it paused.
+                    if (s.phase == Phase.PAUSED && !callAllowed()) {
+                        _state.update { cur -> cur.copy(blockedByCall = true) }
+                        return@let
+                    }
                     if (s.phase == Phase.PAUSED && !acquireFocus()) return@let
                     it.start()
-                    _state.update { cur -> cur.copy(phase = Phase.PLAYING) }
+                    _state.update { cur -> cur.copy(phase = Phase.PLAYING, blockedByCall = false) }
                     applySpeed(_state.value.speed)
                 }
             }
@@ -340,7 +361,7 @@ class RecordingPlaybackController(
                 player?.let {
                     val clamped = positionMs.coerceIn(0, _state.value.durationMs)
                     it.seekTo(clamped)
-                    _state.update { s -> s.copy(positionMs = clamped) }
+                    _state.update { s -> s.copy(positionMs = clamped, seekEpoch = s.seekEpoch + 1) }
                 }
             }
             Phase.ERROR, Phase.IDLE -> Unit
@@ -385,6 +406,60 @@ class RecordingPlaybackController(
         }
     }
 
+    /** The player's own position right now, or null when there is no prepared player. The notice reads this: the UI ticker stops in the background. */
+    fun livePositionMs(): Int? = runCatching { player?.currentPosition }.getOrNull()
+
+    /**
+     * Whether the audio mode allows playing now (one line in the always-on log when it does not). An unreadable mode is
+     * refused. Main thread only.
+     */
+    private fun callAllowed(): Boolean {
+        val ctx = appContext ?: return false
+        val gate = callGate ?: callGateFor(ctx).also { callGate = it }
+        val mode = gate.mode()
+        if (gateOpen(gate, mode)) return true
+        note(ctx, SafeLine.of(UiLines.PLAYBACK_REFUSED_IN_CALL, Arg.status(mode)))
+        return false
+    }
+
+    /**
+     * Re-reads the audio mode and drops "waits for the call" when it is back to normal. Android 11 has no mode listener, so
+     * the app calls this when it comes to the screen; later versions also get it from the listener.
+     */
+    fun recheckCallGate() {
+        val ctx = appContext ?: return
+        if (!_state.value.blockedByCall) return
+        val gate = callGate ?: callGateFor(ctx).also { callGate = it }
+        if (gateOpen(gate, gate.mode())) _state.update { it.copy(blockedByCall = false) }
+    }
+
+    /** Pauses a playing track when the audio mode leaves normal, and clears the "waits" state when it returns (API 31+). */
+    private fun watchMode() {
+        val ctx = appContext ?: return
+        runCatching { modeListener?.close() }
+        modeListener = runCatching {
+            val gate = callGate ?: callGateFor(ctx).also { callGate = it }
+            gate.listen { mode -> onModeChanged(ctx, mode) }
+        }.getOrNull()
+    }
+
+    /** The mode allows playing and no other call (a normal-mode VoIP call, a carrier call) is live (review R2-M2). */
+    private fun gateOpen(gate: CallAudioGate, mode: Int): Boolean = CallAudioGate.allows(mode) && !gate.otherCallLive()
+
+    private fun onModeChanged(ctx: Context, mode: Int) {
+        // The one NORMAL event arrives while the recorder or telephony may still report the call, so the mode alone clears
+        // the wait and Play is offered again; the Play tap re-runs the full gate (mode, carrier, tracked VoIP call).
+        if (CallAudioGate.allows(mode)) {
+            if (_state.value.blockedByCall) _state.update { it.copy(blockedByCall = false) }
+            return
+        }
+        if (_state.value.phase == Phase.PLAYING) {
+            pause()
+            note(ctx, SafeLine.of(UiLines.PLAYBACK_PAUSED_MODE, Arg.status(mode)))
+        }
+        if (_state.value.phase == Phase.PAUSED || _state.value.phase == Phase.LOADING) _state.update { it.copy(blockedByCall = true) }
+    }
+
     /** Stops playback and resets to idle. */
     fun stop() {
         cancelOpen()
@@ -400,6 +475,8 @@ class RecordingPlaybackController(
     }
 
     private fun releasePlayer() {
+        runCatching { modeListener?.close() }
+        modeListener = null
         giveUpAudio()
         runCatching { player?.release() }
         player = null
