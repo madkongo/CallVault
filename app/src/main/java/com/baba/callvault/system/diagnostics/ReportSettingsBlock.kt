@@ -8,6 +8,9 @@
 
 package com.baba.callvault.system.diagnostics
 
+import com.baba.callvault.data.isAfterCallAskOnOpen
+import com.baba.callvault.data.isAfterCallBackupWhileWaiting
+import com.baba.callvault.data.getAfterCallUnansweredHours
 import com.baba.callvault.data.AppPreferences
 
 /**
@@ -49,7 +52,7 @@ object ReportSettingsBlock {
         Item("Contacts mode incoming") { contacts(p.getIgnoreContactsModeIncoming().name, p.getIgnoredContactsIncoming().size, p.getRecordOnlyContactsIncoming().size) },
         Item("Contacts mode outgoing") { contacts(p.getIgnoreContactsModeOutgoing().name, p.getIgnoredContactsOutgoing().size, p.getRecordOnlyContactsOutgoing().size) },
         Item("Minimum length") { "${p.getMinDurationSeconds()} s" },
-        Item("After the call: mode / ask style / unanswered") { "${p.getAfterCallMode().name} / ${p.getAfterCallAskStyle().name} / ${p.getAfterCallUnanswered().name}" },
+        Item("After the call: mode / ask style / unanswered") { "${p.getAfterCallMode().name} / ${p.getAfterCallAskStyle().name} / ${p.getAfterCallUnanswered().name} / ${p.getAfterCallUnansweredHours()}h / backup ${onOff(p.isAfterCallBackupWhileWaiting())} / on open ${onOff(p.isAfterCallAskOnOpen())}" },
         Item("Retention: linked / device days / Drive days / time") {
             "${onOff(p.isRetentionLinked())} / ${p.getRetentionLocalDays()} / ${p.getRetentionDriveDays()} / ${clock(p.getRetentionTimeHour(), p.getRetentionTimeMinute())}"
         },

@@ -80,7 +80,7 @@ object SettingsSchema {
         "voip_apply_ignored_contacts", "record_stereo", "show_sim_label", "dynamic_color", "show_toasts",
         "vibration_enabled", "retention_linked", "write_metadata_file", "write_transcript_sidecar", "hide_recordings",
         "keep_originals_after_merge", "backup_other_audio", "drive_wifi_only", "transcription_requires_charging",
-        "transcription_confirm_before_run", "transcription_ask_language", "summary_confirm_requirements",
+        "after_call_backup_while_waiting", "after_call_ask_on_open", "transcription_confirm_before_run", "transcription_ask_language", "summary_confirm_requirements",
         "voip_recording_enabled", "voip_auto_start", "wifi_both_sides", "update_check_enabled",
     )
 
@@ -109,6 +109,7 @@ object SettingsSchema {
         rules["transcription_language"] = strings { it == TranscriptionLanguageChoice.AUTO || it in SUPPORTED_LANGUAGES }
         rules["summary_language"] = strings { it in SUPPORTED_LANGUAGES }
         rules["file_name_template"] = strings { CustomFileNameTemplate.problemOf(it) == null }
+        rules["after_call_unanswered_hours"] = intsOneOf(com.baba.callvault.services.recording.aftercall.AfterCallPolicy.DELAY_HOURS)
         rules["audio_bitrate"] = intsOneOf(AUDIO_BIT_RATE_OPTIONS)
         rules["retention_local_days"] = ints(0..MAX_RETENTION_DAYS)
         rules["retention_drive_days"] = ints(0..MAX_RETENTION_DAYS)

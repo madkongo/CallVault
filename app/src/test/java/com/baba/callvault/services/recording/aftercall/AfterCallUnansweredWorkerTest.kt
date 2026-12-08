@@ -75,7 +75,7 @@ class AfterCallUnansweredWorkerTest {
     @Test
     fun `an untouched recording is deleted under delete after 24 hours once its question had its day`() = runBlocking {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
-        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false, askedAt = System.currentTimeMillis() - AfterCallPolicy.UNANSWERED_DELAY_MS - 5_000L)
         AfterCallDecisions.markShown(context, name, now = System.currentTimeMillis() - AfterCallPolicy.UNANSWERED_DELAY_MS - 1_000L)
 
         runCheck()
@@ -98,7 +98,7 @@ class AfterCallUnansweredWorkerTest {
     @Test
     fun `a question shown only an hour ago keeps its recording and is checked again later`() = runBlocking {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
-        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false, askedAt = System.currentTimeMillis() - 2 * 3_600_000L)
         AfterCallDecisions.markShown(context, name, now = System.currentTimeMillis() - 3_600_000L)
 
         runCheck()
