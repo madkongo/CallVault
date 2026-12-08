@@ -108,7 +108,8 @@ class CustomOrderNamesParseTest {
 
     @Test
     fun `an empty contact leaves no leading, trailing or doubled separator`() {
-        orders.forEach { template ->
+        // Only a template with the full {date} drops the separator; the others render as they always did.
+        orders.filter { "{date}" in it }.forEach { template ->
             listOf(person to number, "" to number, person to "", "" to "").forEach { (c, ph) ->
                 val base = render(template, c, ph).removeSuffix(".m4a")
                 assertFalse("$template -> $base", base.startsWith("_") || base.endsWith("_") || base.contains("__"))

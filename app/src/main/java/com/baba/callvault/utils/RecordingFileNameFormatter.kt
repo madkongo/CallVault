@@ -135,8 +135,10 @@ object RecordingFileNameFormatter {
      * [template] filled in, with no Context: the one place a name is built, for the real file and for the
      * Settings preview, so the two cannot drift (BabApps #464). An empty [phone] or [contact] drops its tag
      * together with ONE adjacent separator (the one before it, else the one after), so a number that is not in
-     * the contacts leaves no leading, trailing or doubled "_". The date keeps its milliseconds, so two calls
-     * never share a name.
+     * the contacts leaves no leading, trailing or doubled "_". This holds ONLY when [template] has the full `{date}`
+     * tag: a name with no unique stamp (`{day}`/`{time}`, `{date_compact}`, the Honor shape) keeps its separator, as it
+     * always did, because the bare remainder could be another app's file. The date keeps its milliseconds, so two
+     * calls never share a name.
      */
     internal fun renderTemplate(
         template: String,
@@ -153,7 +155,10 @@ object RecordingFileNameFormatter {
             if (phone.isEmpty()) add(FileNamePlaceholder.PHONE_NUMBER.tag)
             if (contact.isEmpty()) add(FileNamePlaceholder.CONTACT_NAME.tag)
         }
-        return dropEmptyTags(template, empties)
+        // Only a template with the full {date} drops: its stamp (ms + zone) is unique, so a name written with an empty tag
+        // cannot be mistaken for another app's file. Every other template renders as it always did (BabApps #464 r2).
+        val filled = if (template.contains(FileNamePlaceholder.DATE.tag)) dropEmptyTags(template, empties) else template
+        return filled
             .replace(DATE_COMPACT_TAG, format("yyyyMMddHHmmss", Locale.US))
             .replace(FileNamePlaceholder.DATE.tag, format("yyyyMMdd_HHmmss.SSSZ", Locale.CANADA))
             // Local time, Western digits whatever the phone's language, like the other date forms.

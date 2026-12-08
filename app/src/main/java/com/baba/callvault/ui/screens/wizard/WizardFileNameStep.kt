@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
@@ -33,13 +34,16 @@ internal fun FileNameStep(
 ) {
     // Friendly preset label as primary text + a resolved example as the per-item preview line —
     // never the raw "{token}" template.
+    // The preview is rebuilt only when its template (or the phone's zone) changes, not on every recomposition.
+    val zoneId = java.util.TimeZone.getDefault().id
+    val presetExamples = remember(zoneId) { FILE_NAME_TEMPLATE_PRESETS.associate { it.template to fileNameTemplateExample(it.template) } }
     val options = FILE_NAME_TEMPLATE_PRESETS.map {
         OptionItem(
             key = it.template,
             label = stringResource(it.labelRes),
             description = stringResource(
                 R.string.settings_file_name_template_example,
-                fileNameTemplateExample(it.template)
+                presetExamples.getValue(it.template)
             )
         )
     }
@@ -58,7 +62,7 @@ internal fun FileNameStep(
         SettingsHint(
             stringResource(
                 R.string.settings_file_name_template_example,
-                fileNameTemplateExample(selectedTemplate)
+                presetExamples.getValue(selectedTemplate)
             )
         )
         if (selectedTemplate.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag)) {

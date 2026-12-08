@@ -70,7 +70,7 @@ internal object AuthoredName {
 
     /**
      * [template] as an anchored pattern: each tag by the shape the formatter writes, everything else literal.
-     * A number or contact tag may be empty, and then the formatter drops one separator beside it (the one before,
+     * With `{date}` in the template, a number or contact tag may be empty, and then the formatter drops one separator beside it (the one before,
      * else the one after; BabApps #464), so that separator is optional together with the text.
      */
     internal fun compile(template: String): Regex {
@@ -84,8 +84,11 @@ internal object AuthoredName {
         }
         literals += template.substring(at)
         val patterns = tags.map { patternFor(it) }.toMutableList()
+        // The optional form only with the unique {date} stamp, as the formatter drops only then; without it, a bare
+        // day/time stamp would be claimed as ours and aged out by retention (BabApps #464 r2, C1).
+        val mayBeEmpty = FileNamePlaceholder.DATE.tag in tags
         for (i in tags.indices) {
-            if (!isFreeText(tags[i])) continue
+            if (!mayBeEmpty || !isFreeText(tags[i])) continue
             val before = literals[i].lastOrNull()?.takeIf { it in SEPARATORS }
             val after = literals[i + 1].firstOrNull()?.takeIf { it in SEPARATORS }
             when {

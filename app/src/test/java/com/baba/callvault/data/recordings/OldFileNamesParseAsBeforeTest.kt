@@ -38,10 +38,17 @@ class OldFileNamesParseAsBeforeTest {
     }
 
     @Test
-    fun `date direction contact keeps reading the text after the marker as the number slot`() {
+    fun `date direction contact reads a text that is not a number as the contact (BabApps #464 r2 M1)`() {
         val p = parse("${stamp}_in_John Doe")
         assertEquals(RecordingDirection.INCOMING, p.direction)
-        assertEquals("John Doe", p.number)
+        assertNull(p.number)
+        assertEquals("John Doe", p.contactName)
+    }
+
+    @Test
+    fun `date direction number-like text stays the number, as before`() {
+        val p = parse("${stamp}_in_+351939991986")
+        assertEquals("+351939991986", p.number)
         assertNull(p.contactName)
     }
 

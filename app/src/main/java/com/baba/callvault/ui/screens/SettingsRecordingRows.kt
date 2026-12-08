@@ -165,6 +165,8 @@ internal fun IgnoreContactsOutgoingRow(
 internal fun FileNameTemplateRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val fileNameFormat = remember(updateTrigger) { preferences.getFileNameTemplate() }
     var showFileNameFormatDialog by rememberSaveable { mutableStateOf(false) }
+    val zoneId = java.util.TimeZone.getDefault().id
+    val example = remember(fileNameFormat, zoneId) { fileNameTemplateExample(fileNameFormat) }
     NavigationRow(
         icon = Icons.Filled.DriveFileRenameOutline,
         label = stringResource(R.string.settings_file_name_template),
@@ -172,7 +174,7 @@ internal fun FileNameTemplateRow(preferences: AppPreferences, updateTrigger: Int
             else stringResource(R.string.settings_file_name_preset_custom),
         supporting = stringResource(
             R.string.settings_file_name_template_example,
-            fileNameTemplateExample(fileNameFormat)
+            example
         ),
         onClick = { showFileNameFormatDialog = true },
         // An example of the chosen name: a value, not an explanation.

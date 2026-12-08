@@ -65,10 +65,18 @@ internal object CallFileNameParser {
         }
         val rest = before + after
         // "{date}_{direction}_{number}" and its older kin: after the marker alone, the text is the number slot as it
-        // always was. This also keeps "{date}_{direction}_{contact}", which has nothing to tell a name from a number.
+        // always was; a number-like text stays the number (below), anything else is the contact (BabApps #464 r2, M1).
         val legacyNumberSlot = direction != null && inPost >= 0 && before.isEmpty() && rest.none(R::looksLikePhoneNumber)
         if (legacyNumberSlot) {
-            return ParsedName(direction, R.formatDate(rawDate), R.parseStartedAt(rawDate), after.joinToString("_").ifBlank { null })
+            // The slot text is not number-like here (rest.none above). With a letter in it, it is the contact: set
+            // contactName and leave number null, or the resolver would look "John Doe" up as a number (BabApps #464 r2,
+            // M1). Without a letter ("-1", a placeholder) it stays in the number slot exactly as before.
+            val slot = after.joinToString("_").ifBlank { null }
+            val isName = slot != null && slot.any { it.isLetter() }
+            return ParsedName(
+                direction, R.formatDate(rawDate), R.parseStartedAt(rawDate),
+                number = if (isName) null else slot, contactName = if (isName) slot else null,
+            )
         }
         return splitNumberAndName(direction, rawDate, rest)
     }
