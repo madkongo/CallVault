@@ -75,9 +75,20 @@ object AfterCallSettings {
         // `since` is committed to disk BEFORE the stricter setting lands: a crash in between leaves a clock that only delays a delete.
         if (isStricter(before, after)) AfterCallPrefs.setSinceMs(app, System.currentTimeMillis())
         // The choice and the period go in ONE edit, so no reader ever sees a new choice with the old period.
-        prefs.applySettings(mapOf("after_call_unanswered" to choice.key, "after_call_unanswered_hours" to safeHours))
+        val saved = settingsWriter(prefs, mapOf("after_call_unanswered" to choice.key, "after_call_unanswered_hours" to safeHours))
+        if (!saved) {
+            // Not stored: the old setting stands, so nothing is re-scheduled on a choice the next reader will not see. A `since` stamped
+            // above only delays a delete (the safe direction).
+            AppLogger.w(TAG, "The timeout setting could not be saved; the waiting calls keep the old setting")
+            com.baba.callvault.system.diagnostics.CallEndLog.record(app, SafeLine.of(CallLines.AFTERCALL_SETTING_NOT_SAVED))
+            return
+        }
         rescheduleAndRepost(app)
     }
+
+    /** Writes the timeout pair in one edit; false when it did not land. A seam so a test can stand in for a failed write. */
+    @androidx.annotation.VisibleForTesting
+    internal var settingsWriter: (AppPreferences, Map<String, Any>) -> Boolean = { prefs, values -> prefs.applySettings(values) }
 
     private val IMPORT_KEYS = setOf("after_call_unanswered", "after_call_unanswered_hours", "after_call_backup_while_waiting")
 

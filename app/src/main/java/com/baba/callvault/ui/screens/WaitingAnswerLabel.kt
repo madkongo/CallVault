@@ -62,7 +62,7 @@ internal object WaitingAnswerState {
      */
     fun of(context: Context, displayName: String): WaitingAnswer? {
         val held = AfterCallDecisions.peek(context, displayName) ?: return null
-        if (held.deleteRequested || held.isClaimed()) return null
+        if (held.deleteRequested || held.isBusy()) return null
         return WaitingAnswer(notBackedUp = AfterCallText.isNotBackedUp(held))
     }
 }

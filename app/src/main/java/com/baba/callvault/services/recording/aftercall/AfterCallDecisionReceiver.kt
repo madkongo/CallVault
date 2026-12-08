@@ -78,7 +78,7 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
                     }
                     AfterCallDecision.delete(context, name)
                 }
-                ACTION_UNDO -> AfterCallDecision.undo(context, name)
+                ACTION_UNDO -> AfterCallDecision.undoAndTell(context, name)
                 ACTION_DISMISSED -> AfterCallDecision.dismissed(context, name)
                 else -> AppLogger.w(TAG, "Unknown after-call action ignored")
             }

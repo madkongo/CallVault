@@ -31,6 +31,7 @@
     <string name="after_call_waiting_delete_all_message">They are deleted from this phone and from Drive.</string>
     <string name="after_call_waiting_deleted_row">Recording deleted</string>
     <string name="after_call_already_deleted_by_timeout">This call was already deleted when its time ran out.</string>
+    <string name="after_call_undo_too_late">Too late to undo: this call is being deleted.</string>
     <string name="waiting_answer_label">Waiting for your answer</string>
     <string name="waiting_answer_label_not_backed_up">Waiting for your answer · not backed up until you decide</string>
 </resources>

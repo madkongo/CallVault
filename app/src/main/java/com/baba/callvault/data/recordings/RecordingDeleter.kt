@@ -81,24 +81,37 @@ object RecordingDeleter {
     /** Whether a delete holds the lock now. For the test that proves the after-call withdraw runs after it is released. */
     internal val isBusy: Boolean get() = deleteLock.isLocked
 
-    /** Deletes every copy of [items] in every configured folder, the way a whole-recording delete always did, per copy. */
-    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>): DeleteOutcome =
+    /**
+     * Deletes every copy of [items] in every configured folder, the way a whole-recording delete always did, per copy.
+     * [stillWanted], when given, is asked INSIDE the delete lock, right before anything is touched: false (or a throw) deletes nothing
+     * and the outcome reads as failed. The after-call question uses it so an answer that lands while the delete waits for the lock wins.
+     */
+    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>, stillWanted: (() -> Boolean)? = null): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (items.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             // The pairs come from the items themselves: a screen's URI belongs to its own name, whatever the catalog holds.
-            deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.displayName to it.uri })
+            deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.displayName to it.uri }, stillWanted)
         }
+
+    /** The outcome of a delete whose [deleteRecordings]/[deleteCopies] precondition said no: nothing was touched. */
+    private val NOT_WANTED = DeleteOutcome(deleted = false, survivors = emptyList(), failed = true)
+
+    /** Asks [stillWanted] under the lock; a throw is UNKNOWN, which deletes nothing. */
+    private fun isStillWanted(stillWanted: (() -> Boolean)?): Boolean =
+        stillWanted == null || runCatching(stillWanted).onFailure { AppLogger.w(TAG, "A delete precondition failed: ${it.javaClass.simpleName}") }.getOrDefault(false)
 
     /**
      * Deletes only the files at [uris] (one copy each: the Device or the Drive copy of a recording, or a retry). The tap's record
      * names THESE copies and nothing wider, so an interrupted or refused single-copy delete is never finished as a whole-call
      * delete; the user's data goes only with the LAST copy. Guarded and serialised exactly like the name path.
      */
-    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true): DeleteOutcome =
+    suspend fun deleteCopies(context: Context, uris: List<Uri>, recordPending: Boolean = true, stillWanted: (() -> Boolean)? = null): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
             val marks = RunMarks()
-            val outcome = deleteLock.withLock { deleteCopiesLocked(context, uris.distinct(), marks, recordPending) }
+            val outcome = deleteLock.withLock {
+                if (!isStillWanted(stillWanted)) NOT_WANTED else deleteCopiesLocked(context, uris.distinct(), marks, recordPending)
+            }
             // After the lock is released (Q8): the withdraw does no provider I/O, but it must never hold up the next delete.
             withdrawAfter(context, marks)
             outcome
@@ -222,9 +235,13 @@ object RecordingDeleter {
     private fun kindOf(context: Context, uri: Uri) =
         if (RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE) CopyKind.DRIVE else CopyKind.DEVICE
 
-    private suspend fun deleteByNames(context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>): DeleteOutcome {
+    private suspend fun deleteByNames(
+        context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, stillWanted: (() -> Boolean)? = null,
+    ): DeleteOutcome {
         val marks = RunMarks()
-        val outcome = deleteLock.withLock { deleteByNamesLocked(context, names, knownCopies, marks) }
+        val outcome = deleteLock.withLock {
+            if (!isStillWanted(stillWanted)) NOT_WANTED else deleteByNamesLocked(context, names, knownCopies, marks)
+        }
         // After the lock is released (Q8); see deleteCopies.
         withdrawAfter(context, marks)
         return outcome

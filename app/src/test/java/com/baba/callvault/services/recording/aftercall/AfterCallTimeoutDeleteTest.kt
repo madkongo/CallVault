@@ -63,6 +63,7 @@ class AfterCallTimeoutDeleteTest {
     private var realByName = AfterCallDecision.recordingDeleter
     private var realVerdict = AfterCallDecision.timeoutVerdict
     private var realExists = AfterCallDecision.fileStillExists
+    private var realClock = AfterCallDecisions.clock
 
     @Before
     fun setUp() = runBlocking {
@@ -73,8 +74,8 @@ class AfterCallTimeoutDeleteTest {
         RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         copyCalls.clear(); byNameCalls = 0
-        AfterCallDecision.copyDeleter = { _, uris, record -> copyCalls += uris to record; phoneOutcome }
-        AfterCallDecision.recordingDeleter = { _, _ -> byNameCalls++; true }
+        AfterCallDecision.copyDeleter = { _, uris, record, _ -> copyCalls += uris to record; phoneOutcome }
+        AfterCallDecision.recordingDeleter = { _, _, _ -> byNameCalls++; true }
         AfterCallDecision.fileStillExists = { _, _ -> false }
     }
 
@@ -84,6 +85,7 @@ class AfterCallTimeoutDeleteTest {
         AfterCallDecision.recordingDeleter = realByName
         AfterCallDecision.timeoutVerdict = realVerdict
         AfterCallDecision.fileStillExists = realExists
+        AfterCallDecisions.clock = realClock
         prefs.setAfterCallMode(AfterCallMode.KEEP)
     }
 
@@ -195,7 +197,7 @@ class AfterCallTimeoutDeleteTest {
         hold()
         var keepDuringDelete: AfterCallDecision.KeepResult? = null
         AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
-        AfterCallDecision.copyDeleter = { _, uris, record ->
+        AfterCallDecision.copyDeleter = { _, uris, record, _ ->
             if (copyCalls.isEmpty()) keepDuringDelete = AfterCallDecision.keepResult(context, name) // stands in for a Keep waiting behind the delete lock
             copyCalls += uris to record; phoneOutcome
         }
@@ -231,5 +233,93 @@ class AfterCallTimeoutDeleteTest {
 
         assertEquals(0L, AfterCallDecisions.peek(context, name)!!.timeoutClaimedAt)
         assertEquals(AfterCallDecision.KeepResult.KEPT, AfterCallDecision.keepResult(context, name))
+    }
+
+    // ---- Round 3, N1: the claim is re-checked inside the delete lock, before EACH delete ----------------------------------
+
+    /** A stand-in for [RecordingDeleter.deleteCopies]: [whileWaiting] runs as if the worker waited for the lock, then the precondition. */
+    private fun lockedCopyDeleter(whileWaiting: (callIndex: Int) -> Unit) {
+        var calls = 0
+        AfterCallDecision.copyDeleter = { _, uris, record, stillWanted ->
+            whileWaiting(calls++)
+            if (!stillWanted()) RecordingDeleter.DeleteOutcome(false, emptyList(), failed = true)
+            else { copyCalls += uris to record; phoneOutcome }
+        }
+    }
+
+    @Test
+    fun `a Keep tapped after the claim ran out while the timeout waited for the delete lock wins, and nothing is deleted`() = runBlocking {
+        val start = System.currentTimeMillis()
+        AfterCallDecisions.clock = { start }
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+        var keep: AfterCallDecision.KeepResult? = null
+        lockedCopyDeleter { call ->
+            if (call == 0) {
+                AfterCallDecisions.clock = { start + AfterCallDecisions.CLAIM_TTL_MS + 60_000L } // a library delete held the lock 6 min
+                keep = AfterCallDecision.keepResult(context, name)
+            }
+        }
+
+        val deleted = AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals("the screen says kept", AfterCallDecision.KeepResult.KEPT, keep)
+        assertFalse(deleted)
+        assertTrue("the file survives: nothing deleted, phone or Drive", copyCalls.isEmpty())
+        assertNull("kept: the wait is over", AfterCallDecisions.peek(context, name))
+        assertFalse(AfterCallDecisions.wasDeletedByTimeout(context, name))
+    }
+
+    @Test
+    fun `a claim that ran out with nobody answering deletes nothing and gives the call back`() = runBlocking {
+        val start = System.currentTimeMillis()
+        AfterCallDecisions.clock = { start }
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+        lockedCopyDeleter { AfterCallDecisions.clock = { start + AfterCallDecisions.CLAIM_TTL_MS + 1 } }
+
+        assertFalse(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true))
+
+        assertTrue(copyCalls.isEmpty())
+        assertEquals("still waiting, unclaimed", 0L, AfterCallDecisions.peek(context, name)!!.timeoutClaimedAt)
+    }
+
+    @Test
+    fun `a claim taken over by a second check while the first waited deletes nothing in the first and leaves the second's claim alone`() = runBlocking {
+        val start = System.currentTimeMillis()
+        AfterCallDecisions.clock = { start }
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+        var second: AfterCallDecisions.Held? = null
+        lockedCopyDeleter {
+            AfterCallDecisions.clock = { start + AfterCallDecisions.CLAIM_TTL_MS + 1 }
+            if (second == null) second = AfterCallDecisions.claimTimeout(context, name)
+        }
+
+        assertFalse(AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true))
+
+        assertTrue(copyCalls.isEmpty())
+        assertEquals("the second check still owns it", second!!.timeoutClaimedAt, AfterCallDecisions.peek(context, name)!!.timeoutClaimedAt)
+    }
+
+    @Test
+    fun `once the phone copy is being deleted a Keep is refused however long the Drive delete waits, and the delete finishes whole`() = runBlocking {
+        val start = System.currentTimeMillis()
+        AfterCallDecisions.clock = { start }
+        hold()
+        AfterCallDecision.timeoutVerdict = { _, _ -> AfterCallTimeoutDrive.Verdict.Delete(listOf(driveUri)) }
+        var keep: AfterCallDecision.KeepResult? = null
+        lockedCopyDeleter { call ->
+            if (call == 1) { // the Drive delete waits for the lock past the claim's lifetime; the phone copy is already gone
+                AfterCallDecisions.clock = { start + AfterCallDecisions.CLAIM_TTL_MS + 60_000L }
+                keep = AfterCallDecision.keepResult(context, name)
+            }
+        }
+
+        AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
+
+        assertEquals("never 'kept' for a call whose phone copy went", AfterCallDecision.KeepResult.ALREADY_DELETED_BY_TIMEOUT, keep)
+        assertEquals(listOf(listOf(uri) to true, listOf(driveUri) to false), copyCalls)
+        assertNull(AfterCallDecisions.peek(context, name))
     }
 }

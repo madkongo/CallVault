@@ -458,8 +458,8 @@ object RecordingsRepository {
      *
      * @return true if at least one underlying file was deleted.
      */
-    suspend fun deleteRecording(context: Context, item: RecordingItem): Boolean =
-        RecordingDeleter.deleteRecordings(context, listOf(item)).deleted
+    suspend fun deleteRecording(context: Context, item: RecordingItem, stillWanted: (() -> Boolean)? = null): Boolean =
+        RecordingDeleter.deleteRecordings(context, listOf(item), stillWanted).deleted
 
     /**
      * Deletes a whole set of recordings as thoroughly as [deleteRecording] does one — every copy in

@@ -190,4 +190,23 @@ class AfterCallSettingsTimeoutTest {
         assertTrue("no half-written choice and period: $seen", seen.all { it == "keep" to 24 || it == "delete_after_24h" to 6 })
         assertTrue("the final pair landed", seen.last() == "delete_after_24h" to 6)
     }
+
+    // ---- round 3, Kotlin LOW: a write that did not land changes nothing ---------------------------------------------------
+
+    @Test
+    fun `a timeout setting that could not be saved keeps the old setting and re-schedules nothing`() {
+        AfterCallDecisions.hold(context, "a.ogg", uri, "audio/ogg", isVoip = false)
+        val wm = WorkManager.getInstance(context)
+        val realWriter = AfterCallSettings.settingsWriter
+        AfterCallSettings.settingsWriter = { _, _ -> false }
+        try {
+            AfterCallSettings.setUnanswered(context, AfterCallUnanswered.DELETE_AFTER_24H, 6)
+        } finally {
+            AfterCallSettings.settingsWriter = realWriter
+        }
+
+        assertEquals(AfterCallUnanswered.KEEP, prefs.getAfterCallUnanswered())
+        assertTrue("no check was re-scheduled on a setting that is not stored",
+            wm.getWorkInfosForUniqueWork("after_call_unanswered_a.ogg").get().none { it.state == WorkInfo.State.ENQUEUED })
+    }
 }

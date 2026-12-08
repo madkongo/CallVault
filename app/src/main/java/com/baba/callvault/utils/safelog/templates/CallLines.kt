@@ -72,6 +72,8 @@ enum class CallLines(override val text: String) : LogTemplate {
     AFTERCALL_ROUTED_AT_END("held call {} backed up at call end: copy queued={}"),
     AFTERCALL_BACKUP_SWITCH("waiting-calls backup switched {}: copies cancelled={}, calls routed={}"),
     AFTERCALL_CLOCK_UNKNOWN("unanswered check of {}: the first showing cannot be trusted; kept"),
+    AFTERCALL_DELETE_STOOD_DOWN("delete of held call {} stood down inside the delete lock, nothing deleted ({})"),
+    AFTERCALL_SETTING_NOT_SAVED("timeout setting not saved; waiting calls keep the old setting"),
     AFTERCALL_UPLOAD_ID_FAILED("held call {}: the upload's identity could not be stored; a timeout will keep its Drive copy"),
     AFTERCALL_ONOPEN_SHOWN("waiting-calls list shown on open: {} call(s)"),
     AFTERCALL_ONOPEN_SKIPPED("waiting-calls list not shown on open ({})"),
