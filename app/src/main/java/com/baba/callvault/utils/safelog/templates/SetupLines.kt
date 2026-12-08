@@ -143,6 +143,7 @@ enum class SetupLines(override val text: String) : LogTemplate {
     BOOT_SVC_FOREGROUND_FAILED("startForeground failed"),
     BOOT_SVC_CONNECTED("Boot: recorder daemon connected={}"),
     BOOT_RECV_IGNORED("ignored boot broadcast android.intent.action.QUICKBOOT_POWERON, uptime={}s"),
+    BOOT_RECV_QUICKBOOT_REPEAT("ignored boot broadcast android.intent.action.QUICKBOOT_POWERON: this boot's boot handling already ran, uptime={}s"),
     BOOT_RECV_COMPLETED("Boot completed; starting ADB connection service + post-boot call monitor"),
     BOOT_RECV_NO_REBOOT("BOOT_COMPLETED without a reboot (the boot count is unchanged): no post-boot call monitor window"),
     BOOT_RECV_START_FAILED_SERVICE("Boot: could not start the boot connection service: {}"),

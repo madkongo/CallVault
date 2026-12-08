@@ -42,6 +42,10 @@ class BootReceiver : BroadcastReceiver() {
             if (action == ACTION_QUICKBOOT_POWERON) SetupLog.i(SetupTag.BOOT_RECEIVER, SafeLine.of(SetupLines.BOOT_RECV_IGNORED, Arg.seconds(uptime / 1000)))
             return
         }
+        if (action == ACTION_QUICKBOOT_POWERON && RepeatedBootBroadcast.noteQuickBootAndIsRepeat(context)) {
+            SetupLog.i(SetupTag.BOOT_RECEIVER, SafeLine.of(SetupLines.BOOT_RECV_QUICKBOOT_REPEAT, Arg.seconds(uptime / 1000)))
+            return
+        }
         // #463: the first unlock of this boot (BOOT_COMPLETED is delivered after it), confirmed with UserManager. Memory only, no disk here.
         if (action == Intent.ACTION_BOOT_COMPLETED) {
             com.baba.callvault.integrations.adb.FirstUnlock.onBootCompleted(context)
