@@ -149,7 +149,7 @@ class RecordingPlaybackControllerCallGateTest {
         val c = RecordingPlaybackController(
             scope = CoroutineScope(dispatcher + SupervisorJob()),
             opener = RecordingPlaybackController.DescriptorOpener { _, _, _ ->
-                AssetFileDescriptor(ParcelFileDescriptor.open(File.createTempFile("g", ".ogg").apply { deleteOnExit() }, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+                AssetFileDescriptor(ParcelFileDescriptor.open(File.createTempFile("gate-nl", ".ogg").apply { deleteOnExit() }, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
             },
             binder = RecordingPlaybackController.SourceBinder { player, _ -> player.setDataSource(context, uri) },
             ioDispatcher = dispatcher,
