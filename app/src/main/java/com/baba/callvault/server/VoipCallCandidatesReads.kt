@@ -31,10 +31,13 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
 
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
-            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()))
+            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)
         }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
             // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
             .getOrDefault("v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0")
+
+    /** The mode owner read from the dump, kept for the call (BabApps #545 S1-M3). */
+    private val modeMemo = VoipCallCandidates.ModeMemo()
 
     override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
 
