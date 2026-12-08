@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import com.baba.callvault.data.getAfterCallUnansweredHours
 import android.os.Parcelable
 import androidx.annotation.StringRes
 import com.baba.callvault.R
@@ -30,7 +31,7 @@ internal data class PendingDeletingChange(
     val to: Long,
 ) : Parcelable {
 
-    enum class Kind { LOCAL, DRIVE, LINKED_PERIOD, LINK, CAP, ASK_PAIR }
+    enum class Kind { LOCAL, DRIVE, LINKED_PERIOD, LINK, CAP, ASK_PAIR, ASK_DELAY }
 
     /** True when the thing was OFF and is being switched on, which is asked with the longer "enable" words. */
     val isTurningOn: Boolean
@@ -38,11 +39,13 @@ internal data class PendingDeletingChange(
             Kind.LOCAL, Kind.DRIVE, Kind.CAP -> from <= 0L
             Kind.LINKED_PERIOD, Kind.LINK -> from <= 0L || fromOther <= 0L
             Kind.ASK_PAIR -> true
+            Kind.ASK_DELAY -> false
         }
 
     @get:StringRes val titleRes: Int
         get() = when (kind) {
             Kind.ASK_PAIR -> R.string.g09_unanswered_delete_title
+            Kind.ASK_DELAY -> R.string.g09_shorter_delay_title
             Kind.LINK -> R.string.retention_confirm_title
             Kind.CAP -> if (isTurningOn) R.string.retention_confirm_title else R.string.g09_lower_cap_title
             else -> if (isTurningOn) R.string.retention_confirm_title else R.string.g09_shorten_title
@@ -51,6 +54,7 @@ internal data class PendingDeletingChange(
     @get:StringRes val messageRes: Int
         get() = when (kind) {
             Kind.ASK_PAIR -> R.string.g09_unanswered_delete_message
+            Kind.ASK_DELAY -> R.string.g09_shorter_delay_message
             Kind.LINK -> R.string.retention_link_confirm_message
             Kind.CAP -> R.string.storage_cap_confirm_message
             else -> R.string.retention_confirm_message
@@ -64,7 +68,7 @@ internal data class PendingDeletingChange(
 internal object DeletingChangeRules {
 
     /** What the deleting rows read now: the values a pending change was asked from. */
-    data class Snapshot(val local: Int, val drive: Int, val cap: Long, val modeIsAsk: Boolean, val unansweredDeletes: Boolean) {
+    data class Snapshot(val local: Int, val drive: Int, val cap: Long, val modeIsAsk: Boolean, val unansweredDeletes: Boolean, val unansweredHours: Int = 24) {
         companion object {
             fun read(prefs: AppPreferences) = Snapshot(
                 local = prefs.getRetentionLocalDays(),
@@ -72,6 +76,7 @@ internal object DeletingChangeRules {
                 cap = prefs.getStorageCapBytes(),
                 modeIsAsk = prefs.getAfterCallMode() == AppPreferences.AfterCallMode.ASK,
                 unansweredDeletes = prefs.getAfterCallUnanswered() == AppPreferences.AfterCallUnanswered.DELETE_AFTER_24H,
+                unansweredHours = prefs.getAfterCallUnansweredHours(),
             )
         }
     }
@@ -108,6 +113,12 @@ internal object DeletingChangeRules {
     fun unansweredDelete(modeIsAsk: Boolean, wasDelete: Boolean): PendingDeletingChange? =
         if (modeIsAsk && !wasDelete) PendingDeletingChange(PendingDeletingChange.Kind.ASK_PAIR, 0L, 0L, DELETE_HALF) else null
 
+    /** "Decide after" made shorter while Ask is on and Delete is chosen: calls already waiting would be deleted sooner. */
+    fun shorterDelay(modeIsAsk: Boolean, unansweredDeletes: Boolean, fromHours: Int, toHours: Int): PendingDeletingChange? =
+        if (modeIsAsk && unansweredDeletes && toHours < fromHours) {
+            PendingDeletingChange(PendingDeletingChange.Kind.ASK_DELAY, fromHours.toLong(), 0L, toHours.toLong())
+        } else null
+
     /** True while the value [change] was asked from is still what is stored. A mismatch closes the dialog, nothing applied. */
     fun isCurrent(change: PendingDeletingChange, now: Snapshot): Boolean = when (change.kind) {
         PendingDeletingChange.Kind.LOCAL -> now.local.toLong() == change.from
@@ -115,6 +126,7 @@ internal object DeletingChangeRules {
         PendingDeletingChange.Kind.LINKED_PERIOD, PendingDeletingChange.Kind.LINK ->
             now.local.toLong() == change.from && now.drive.toLong() == change.fromOther
         PendingDeletingChange.Kind.CAP -> now.cap == change.from
+        PendingDeletingChange.Kind.ASK_DELAY -> now.modeIsAsk && now.unansweredDeletes && now.unansweredHours.toLong() == change.from
         PendingDeletingChange.Kind.ASK_PAIR ->
             if (change.to == ASK_HALF) !now.modeIsAsk && now.unansweredDeletes
             else now.modeIsAsk && !now.unansweredDeletes

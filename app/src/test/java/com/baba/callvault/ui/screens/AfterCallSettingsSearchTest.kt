@@ -43,7 +43,7 @@ class AfterCallSettingsSearchTest {
 
     @Test
     fun `if I don't answer is found by its words and by 24 hours`() {
-        finds("24 hours", "AfterCallUnansweredRow")
+        finds("24 hours", "AfterCallDelayRow")
         finds("don't answer", "AfterCallUnansweredRow")
         finds("starred", "AfterCallUnansweredRow")
     }

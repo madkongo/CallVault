@@ -118,4 +118,20 @@ class DeletingChangeRulesTest {
         p.recycle()
         assertEquals(c, back)
     }
+
+    @Test
+    fun `a shorter period while ask and delete are on is asked, a longer one or another mode is not`() {
+        assertEquals(PendingDeletingChange.Kind.ASK_DELAY, DeletingChangeRules.shorterDelay(true, true, 24, 6)!!.kind)
+        assertEquals(null, DeletingChangeRules.shorterDelay(true, true, 6, 24))
+        assertEquals(null, DeletingChangeRules.shorterDelay(true, false, 24, 6))
+        assertEquals(null, DeletingChangeRules.shorterDelay(false, true, 24, 6))
+    }
+
+    @Test
+    fun `the shorter-period question stands only while the period it was asked from is still stored`() {
+        val change = DeletingChangeRules.shorterDelay(true, true, 24, 6)!!
+        assertTrue(DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot(0, 0, 0L, true, true, unansweredHours = 24)))
+        assertFalse(DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot(0, 0, 0L, true, true, unansweredHours = 72)))
+        assertFalse(DeletingChangeRules.isCurrent(change, DeletingChangeRules.Snapshot(0, 0, 0L, true, false, unansweredHours = 24)))
+    }
 }

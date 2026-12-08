@@ -321,7 +321,7 @@ internal object AfterCallOverlay {
                 val next = withContext(Dispatchers.IO) {
                     runCatching {
                         AfterCallDecisions.nextToAsk(context)?.let { held ->
-                            Question(held.displayName, AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)))
+                            Question(held.displayName, listOfNotNull(AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)), AfterCallText.detailLines(context, held)).joinToString("\n"))
                         }
                     }.getOrNull()
                 }
