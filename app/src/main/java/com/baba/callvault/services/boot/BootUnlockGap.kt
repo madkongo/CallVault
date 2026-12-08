@@ -23,6 +23,7 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.SystemLines
 import com.baba.callvault.utils.safelog.templates.WdLines
 import com.baba.callvault.ProcessScope
 import kotlinx.coroutines.CoroutineScope
@@ -449,11 +450,29 @@ object BootUnlockGap {
     internal fun sayLockedBootOutcome(context: Context, lockedWallMs: Long, bootWallMs: Long) {
         val noted = LockedBootMirror.takeOutcome(context)
         val outcome = if (clockUnmoved(lockedWallMs, bootWallMs)) noted else LockedBootMirror.Outcome.NOT_RUN
-        say(
-            context,
-            if (outcome == LockedBootMirror.Outcome.POSTED) SafeLine.of(WdLines.BG_NOTICE_POSTED)
-            else SafeLine.of(WdLines.BG_NOTICE_NOT_POSTED, Arg.code(outcome)),
-        )
+        say(context, lockedOutcomeLine(context, outcome))
+    }
+
+    /**
+     * BabApps #538: the locked-boot broadcast can arrive AFTER this count has read the file (Android 14+ delivers it per process), so the outcome is
+     * said once more by the ready step ([StartupNotices.onRecorderReady]): only an outcome that is on record for THIS boot (the locked-boot wall clock
+     * matches), and nothing for a boot where it never arrived. Reading resets it, so the next boot cannot repeat it and the count's own read cannot lose it.
+     */
+    internal fun sayLateLockedBootOutcome(context: Context, bootWallMs: Long) {
+        if (!clockUnmoved(LockedBootMirror.lockedBootWall(context), bootWallMs)) return
+        val noted = LockedBootMirror.takeOutcome(context)
+        if (noted == LockedBootMirror.Outcome.NOT_RUN) return
+        say(context, lockedOutcomeLine(context, noted))
+    }
+
+    private fun lockedOutcomeLine(context: Context, outcome: LockedBootMirror.Outcome): SafeLine {
+        val receivedSeconds = (LockedBootMirror.receivedAtUptimeMs(context).coerceAtLeast(0L)) / 1000
+        return when (outcome) {
+            LockedBootMirror.Outcome.POSTED -> SafeLine.of(WdLines.BG_NOTICE_POSTED)
+            LockedBootMirror.Outcome.SKIPPED_ALREADY_UNLOCKED -> SafeLine.of(SystemLines.BG_LOCKED_LATE_SKIPPED, Arg.seconds(receivedSeconds))
+            LockedBootMirror.Outcome.POSTED_THEN_WITHDRAWN -> SafeLine.of(SystemLines.BG_LOCKED_LATE_WITHDRAWN, Arg.seconds(receivedSeconds))
+            else -> SafeLine.of(WdLines.BG_NOTICE_NOT_POSTED, Arg.code(outcome))
+        }
     }
 
     /** The boot broadcast was released at its deadline while the count was still running (a provider that ignores its cancellation): said once, always on. */

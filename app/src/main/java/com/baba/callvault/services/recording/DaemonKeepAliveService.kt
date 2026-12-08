@@ -42,6 +42,8 @@ import com.baba.callvault.integrations.adb.ShutdownWdHook
 import com.baba.callvault.integrations.adb.WdState
 import com.baba.callvault.integrations.adb.WirelessDebuggingReading
 import com.baba.callvault.integrations.adb.ShutdownWdReceiver
+import com.baba.callvault.services.boot.StartupNotices
+import com.baba.callvault.services.boot.StartupWindow
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
@@ -232,20 +234,10 @@ class DaemonKeepAliveService : Service() {
                 // Shizuku mode: one status read and the cause line, on the worker (§3.2); coalesced, never on main.
                 if (!usesAdb()) downDiagnosisThread.handler()?.let { h -> h.removeCallbacks(shizukuDiagnosisWork); h.post(shizukuDiagnosisWork) }
             }
-            // A boot alert held back for Wi-Fi (audit #13): due once the grace is over and the recorder is still down.
-            runCatching {
-                if (com.baba.callvault.services.boot.DeferredBootAlert.shared.dueOnTick(alive, SystemClock.elapsedRealtime())) {
-                    AppLogger.i(TAG, "keep-alive: the recorder is still down after the boot grace; posting the held-back alert")
-                    // Off main (the cause read, a binder post and its line). The worker is gone only while this service tears down:
-                    // then the next keep-alive's R1 alert tells the user, and nothing is posted from main (G07-B r2, Kotlin L1).
-                    val held = Runnable { SilentFailureNotifier.warnRecorderDownNow(applicationContext, DownSource.BOOT_HELD) }
-                    if (!downDiagnosisThread.post(held)) {
-                        // Stopping: nothing posted from main, and the alert is put back (owed at the next tick), never consumed.
-                        com.baba.callvault.services.boot.DeferredBootAlert.shared.putBack(SystemClock.elapsedRealtime())
-                        AppLogger.w(TAG, "keep-alive: stopping; the held-back boot alert is put back for the next tick")
-                    }
-                }
-            }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
+            // BabApps #538: a start-up window that has run out is judged here (it replaces the old held-back boot alert): the cause is read fresh and ONE notice for it
+            // is posted. requestJudge is coalesced (one judgement queued at a time) and off main; a process killed here is judged by the window's end alarm or the backup alarm.
+            runCatching { if (StartupWindow.currentOpen(applicationContext) != null) StartupNotices.requestJudge(applicationContext) }
+                .onFailure { AppLogger.w(TAG, "Start-up window check failed: ${it.javaClass.simpleName}") }
             runCatching { downAlert.onTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             runCatching { autoBlockerTick(alive) }
@@ -395,7 +387,11 @@ class DaemonKeepAliveService : Service() {
                 shizukuMode = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
             )
         },
-        post = { reason -> SilentFailureNotifier.warnRecorderDown(applicationContext, reason) },
+        // One notice for one cause (BabApps #538): a lost pairing is told as its own 4719, never as a 4716 beside it.
+        post = { reason ->
+            if (ReadinessNoticeText.current(applicationContext, ready = false) == ReadinessNotice.PAIRING_LOST) SilentFailureNotifier.warnPairingLost(applicationContext)
+            else SilentFailureNotifier.warnRecorderDown(applicationContext, reason)
+        },
         clear = { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) },
         alwaysOnLog = { line -> com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, line) },
     )
@@ -431,6 +427,7 @@ class DaemonKeepAliveService : Service() {
      */
     private fun repostAsForeground(ready: Boolean) {
         if (ready) runCatching { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) }
+        if (ready) StartupNotices.launcher { runCatching { StartupNotices.onRecorderReady(applicationContext, StartupNotices.ReadySource.KEEP_ALIVE_REPOST) } }
         if (SharedStatusNotice.isHeldByRecording) return
         ensureOwnChannel()
         runCatching {
@@ -2057,6 +2054,8 @@ class DaemonKeepAliveService : Service() {
         // user their phone was broken while it was recording. Cleared here because this is the one place
         // that knows the recorder is up, whoever brought it up.
         if (ready) runCatching { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) }
+        // BabApps #538: the one ready step (closes the start-up window, takes down 4742 and 4741, says any quirk), off main.
+        if (ready) StartupNotices.launcher { runCatching { StartupNotices.onRecorderReady(applicationContext, StartupNotices.ReadySource.KEEP_ALIVE) } }
         // A recorded call owns the notification — posting now would replace Pause, Mark and Stop, the only
         // controls during a call, with "Ready to record calls". The release puts this back afterwards.
         if (SharedStatusNotice.isHeldByRecording) return
@@ -2087,7 +2086,8 @@ class DaemonKeepAliveService : Service() {
         val voipRecording = voipDetector?.isRecording == true
         // Text from the app's language, not only the phone's (BabApps item 123); this service lives for days.
         val loc = LocalizedContext.of(this)
-        val notice = ReadinessNoticeText.current(this, ready)
+        // BabApps #538: while the per-boot start-up window is open and the cause is one start-up resolves, the notice reads "starting up", which is the truth.
+        val notice = StartupWindow.shownNotice(this, ReadinessNoticeText.current(this, ready), ready)
         lastBuiltNoticeName = if (voipRecording) "${notice.name}+VOIP_RECORDING" else notice.name
         // One line when the "tap Allow" notice goes up (and when it comes down), not one per rebuild (BabApps item 143).
         if ((notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT) != (lastNoticeWasAllowPrompt)) {

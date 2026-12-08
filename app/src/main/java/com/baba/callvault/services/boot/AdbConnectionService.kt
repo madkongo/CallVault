@@ -66,8 +66,6 @@ class AdbConnectionService : Service() {
                 .notify(NOTIF_ID, buildNotification(getString(R.string.notif_startup_preparing)))
         }
 
-        // BOOT_COMPLETED starts this service, so its start is the clock of the boot grace (audit #13).
-        val bootCompletedAtMs = android.os.SystemClock.elapsedRealtime()
         CoroutineScope(Dispatchers.IO).launch {
             // Always bring up the persistent recorder daemon on boot so calls record hands-free.
             // ensureServerRunning (transiently) enables Wireless debugging, launches the daemon, waits
@@ -78,37 +76,17 @@ class AdbConnectionService : Service() {
                 runCatching { RecorderBackend.ensureRunning(applicationContext) }.getOrDefault(false)
             SetupLog.i(SetupTag.ADB_CONNECTION_SERVICE, SafeLine.of(SetupLines.BOOT_SVC_CONNECTED, Arg.flag(started)))
 
-            // The one place this failure is genuinely invisible. Off Wi-Fi after a reboot the ADB
-            // listener cannot be re-armed, so `started` is false and, until now, the entire user-facing
-            // consequence was this log line — the next thing that happened was a call not being
-            // recorded. Warned here and nowhere else: with the app open the status card already says
-            // it, and two mouths saying the same thing is how a warning becomes noise.
+            // The one place this failure is genuinely invisible. Off Wi-Fi after a reboot the ADB listener cannot be re-armed, so `started` is false and, until
+            // now, the entire user-facing consequence was this log line: the next thing that happened was a call not being recorded. Warned here and nowhere
+            // else: with the app open the status card already says it, and two mouths saying the same thing is how a warning becomes noise.
+            // BabApps #538: this run is one of several a normal start-up needs (Wi-Fi joining, Shizuku starting), so the alert is asked of the per-boot start-up
+            // window (SilentFailureNotifier.warnRecorderDownNow): held while start-up may still fix it, told once for its cause if it really failed. It replaces the
+            // 90 s Wi-Fi-only hold, which was kept in memory and lost with the process.
             if (started) {
-                DeferredBootAlert.shared.cancel()
                 SilentFailureNotifier.clearRecorderUnavailable(applicationContext)
+                runCatching { StartupNotices.onRecorderReady(applicationContext, StartupNotices.ReadySource.BOOT_SERVICE) }
             } else {
-                // Wi-Fi is often still associating this soon after boot, and its join relaunches the recorder by itself
-                // (C48): no alert for NO_WIFI inside the grace. The keep-alive tick posts it if the recorder is still down
-                // when the grace is over (audit #13, C48c). Any other reason alerts at once, as before.
-                val reason = BootDownReason.of(
-                    com.baba.callvault.integrations.adb.WifiState.of(applicationContext),
-                    shizukuMode = runCatching { com.baba.callvault.data.AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
-                )
-                val sinceBoot = android.os.SystemClock.elapsedRealtime() - bootCompletedAtMs
-                when (BootAlertPolicy.decide(reason, sinceBoot)) {
-                    BootAlertPolicy.Action.POST -> {
-                        DeferredBootAlert.shared.cancel()
-                        SilentFailureNotifier.warnRecorderDownNow(applicationContext, com.baba.callvault.services.recording.DownSource.BOOT)
-                    }
-                    BootAlertPolicy.Action.DEFER -> {
-                        DeferredBootAlert.shared.defer(bootCompletedAtMs)
-                        val held = SafeLine.of(
-                            SetupLines.BOOT_SVC_ALERT_HELD, Arg.code(reason), Arg.seconds(sinceBoot / 1000), Arg.seconds(BootAlertPolicy.BOOT_GRACE_MS / 1000),
-                        )
-                        SetupLog.i(SetupTag.ADB_CONNECTION_SERVICE, held)
-                        runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, held) }
-                    }
-                }
+                SilentFailureNotifier.warnRecorderDownNow(applicationContext, com.baba.callvault.services.recording.DownSource.BOOT)
             }
             // Boot is the reliable moment for this. A phone that has not been opened in months is
             // exactly the case worth catching, and it still reboots.

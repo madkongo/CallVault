@@ -192,8 +192,8 @@ object RecorderBackend {
      * The last standalone run that COMPLETED (G06-A, review M5), or null in Shizuku mode. Written only by the run's own
      * leader, as its last step, so a run still in flight never changes what a caller of [recordingDaemonSpared] reads.
      */
-    @Volatile
-    private var lastCompletedRun: LaunchResult? = null
+    @Volatile private var lastCompletedRun: LaunchResult? = null
+    private val ledRunThisCall = ThreadLocal<Boolean>() // BabApps #538: a caller that only joined shares the leader's one result and counts no failed run
 
     /**
      * Asks the host to clear other recorder processes. Before it does, the always-on timeline gets the shell-user process
@@ -276,7 +276,7 @@ object RecorderBackend {
             SetupLog.i(SetupTag.RECORDER_BACKEND, SafeLine.of(SetupLines.RB_RECORDING_STOPPED))
             return false
         }
-        val mode = prefs.getPrivilegedMode()
+        val mode = prefs.getPrivilegedMode().also { ledRunThisCall.set(false) }
         return when (BackendChoice.of(mode)) {
             BackendChoice.ADB -> {
                 val caller = callerOf()
@@ -311,7 +311,7 @@ object RecorderBackend {
                 lastCompletedRun = null
                 ensureShizukuRunning(context, shizukuBindWaitMs, isCall = BringUpDeadline.isSet(), caller = callerOf()) == ShizukuBind.ReadyBound
             }
-        }
+        }.also { up -> runCatching { com.baba.callvault.services.boot.StartupNotices.onRunEnded(context, up, BringUpDeadline.isSet(), ledRunThisCall.get() == true || BackendChoice.of(mode) == BackendChoice.SHIZUKU) } } // BabApps #538: one counted run per led run
     }
 
     /** Test seam: the caller the stack would name. Null in production. */
@@ -347,7 +347,7 @@ object RecorderBackend {
                     LaunchResult(false, LaunchContext(caller, isCall))
                 },
             ) {
-                ledThisRun = true
+                ledThisRun = true; ledRunThisCall.set(true)
                 // This run's own context (G06-A): the launcher writes only here, so no other run can read or reset it.
                 // It carries the CALLER's own call fact (G06-D): read on the caller's thread, never from the leader's stop.
                 val launch = LaunchContext(caller, isCall)
@@ -695,7 +695,7 @@ object RecorderBackend {
         // nothing else would clear it. Seen on the OP9: Shizuku died in Shizuku mode (warning correct), the
         // switch to standalone succeeded, and the Shizuku warning stayed up over a working recorder.
         if (up.connected && !voip.timedOut) {
-            runCatching { com.baba.callvault.system.health.SilentFailureNotifier.clearRecorderUnavailable(context) }
+            runCatching { com.baba.callvault.services.boot.StartupNotices.onRecorderReady(context, com.baba.callvault.services.boot.StartupNotices.ReadySource.MODE_SWITCH) }
         }
         val cause = when {
             voip.timedOut -> SwitchCause(VOIP_NO_ANSWER, com.baba.callvault.R.string.mode_switch_cause_voip_no_answer)

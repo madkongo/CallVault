@@ -342,6 +342,12 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- BabApps #538: the start-up window's end alarm (a killed process still tells). Not exported. -->
+        <receiver
+            android:name=".services.boot.StartupWindowAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <!-- BabApps #496: the pairing refresh's wake-up alarm. Internal only; it hands a wakelock to the worker. -->
         <receiver
             android:name=".integrations.adb.PairingAlarmReceiver"

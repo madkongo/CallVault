@@ -42,4 +42,10 @@ object RecorderDownState {
 }
 
 /** Which surface posted a recorder-down alert (design W3-G07 §3.1); named on its always-on line. */
-enum class DownSource { BOOT, BOOT_HELD, SHIZUKU_DIED, SHIZUKU_NO_BIND }
+enum class DownSource {
+    /** BOOT_HELD is the old 90 s Wi-Fi hold, replaced by the start-up window (BabApps #538); kept so old log lines still name it. */
+    BOOT, BOOT_HELD, SHIZUKU_DIED, SHIZUKU_NO_BIND,
+
+    /** BabApps #538: the start-up window ended and this is the one notice for its cause; never held by the window. */
+    STARTUP_END,
+}

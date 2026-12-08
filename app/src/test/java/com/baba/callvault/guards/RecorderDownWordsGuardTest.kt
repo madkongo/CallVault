@@ -65,7 +65,8 @@ class RecorderDownWordsGuardTest {
     fun everyBootAndShizukuSurfacePostsThroughTheOneFunctionWithItsSource() {
         val expected = mapOf(
             "services/boot/AdbConnectionService.kt" to "DownSource.BOOT",
-            "services/recording/DaemonKeepAliveService.kt" to "DownSource.BOOT_HELD",
+            // BabApps #538: the held-back boot alert is the start-up window's end, judged by StartupNotices (the keep-alive tick only asks it to).
+            "services/boot/StartupNotices.kt" to "DownSource.STARTUP_END",
             "server/ShizukuLifecycleWatcher.kt" to "DownSource.SHIZUKU_DIED",
         )
         expected.forEach { (path, source) ->

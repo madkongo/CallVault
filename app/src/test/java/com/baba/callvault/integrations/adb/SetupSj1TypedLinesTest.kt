@@ -13,7 +13,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.scrcpy.ServerExtractor
-import com.baba.callvault.services.boot.BootDownReason
 import com.baba.callvault.system.updates.PostUpdateRecovery
 import com.baba.callvault.utils.SetupJournal
 import com.baba.callvault.utils.SetupLog
@@ -234,8 +233,6 @@ class SetupSj1TypedLinesTest {
 
     @Test
     fun `the boot and update lines keep the old text`() {
-        assertEquals("boot alert held back: recorder not up, reason=NO_WIFI, 12s after boot (grace 45s); posted later if still down",
-            SafeLine.of(SetupLines.BOOT_SVC_ALERT_HELD, Arg.code(BootDownReason.NO_WIFI), Arg.seconds(12), Arg.seconds(45)).render())
         assertEquals("ignored boot broadcast android.intent.action.QUICKBOOT_POWERON, uptime=4000s", SafeLine.of(SetupLines.BOOT_RECV_IGNORED, Arg.seconds(4000)).render())
         val plan = PostUpdateRecovery.plan(PrivilegedMode.STANDALONE, grantSurvived = false)
         val planLine = SafeLine.of(SetupLines.UPDATE_PLAN, Arg.flag(plan.healGrant), Arg.flag(plan.ensureRecorder), Arg.flag(plan.restartShizukuService), Arg.flag(plan.restartKeepAlive))

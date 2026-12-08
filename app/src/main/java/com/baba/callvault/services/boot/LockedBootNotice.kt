@@ -14,6 +14,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.os.UserManager
 import androidx.core.app.NotificationCompat
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
@@ -35,7 +36,18 @@ class LockedBootNotice : BroadcastReceiver() {
         // The wall time of this locked boot, kept for the count after the unlock (a clock that moved in between voids it).
         val outcome = try {
             LockedBootMirror.noteLockedBoot(app, System.currentTimeMillis() - SystemClock.elapsedRealtime())
-            if (LockedBootMirror.wanted(app)) post(app) else LockedBootMirror.Outcome.FLAG_OFF
+            runCatching { LockedBootMirror.noteReceivedAtUptime(app, SystemClock.elapsedRealtime()) }
+            if (LockedBootMirror.wanted(app)) {
+                // BabApps #538: Android 14+ can deliver this broadcast AFTER the unlock (the OnePlus 12 did, ~7 s after the main process had started
+                // and run both withdrawals), and nothing withdraws a notice posted later: "until you unlock" then stood next to "Ready". Posted only
+                // while the phone really is locked, checked before AND after the post; an unreadable state counts as locked (the case it is for).
+                val users = app.getSystemService(UserManager::class.java)
+                LockedBootDecision.run(
+                    isUnlocked = { users?.isUserUnlocked == true },
+                    post = { post(app) },
+                    withdraw = { cancel(app) },
+                )
+            } else LockedBootMirror.Outcome.FLAG_OFF
         } catch (e: SecurityException) {
             LockedBootMirror.Outcome.FAILED_SECURITY
         } catch (e: Exception) {
