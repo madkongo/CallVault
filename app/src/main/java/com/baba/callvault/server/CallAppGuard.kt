@@ -120,6 +120,9 @@ internal class NearGuard(
         /** The call app's capture appeared or changed source: the list must be checked before any re-take is allowed. */
         fun callAppChanged() {}
 
+        /** The recording configuration changed since the last reading (any capture appeared, ended or changed its silenced/active flag, or our own near's silenced flag changed): cost-free hint that the accessibility list may have been rewritten (BabApps #545 S1-H3). */
+        fun configChanged() {}
+
         /** Stops re-taking for this call and fails the recording, saying why ([uid] is the call app). */
         fun giveUp(uid: Int)
     }
@@ -156,12 +159,14 @@ internal class NearGuard(
         val near = runCatching(nearSilenced).getOrNull()
         val muted = runCatching(userMuted).getOrNull()
         if (muted == true && !muteSnapshotTaken) { muteSnapshotTaken = true; runCatching { actions.trackSnapshot(A11yWord.FIRST_MUTE) } }
+        if (nearSaid && near != lastNear) runCatching { actions.configChanged() }
         if (near != lastNear || !nearSaid) { lastNear = near; nearSaid = true; note(SafeLine.of(V.RT_A11Y_NEAR, Arg.code(A11yWord.tri(near)), Arg.ms(nowMs))) }
         if (routeReadAtMs == Long.MIN_VALUE || nowMs - routeReadAtMs >= ROUTE_PERIOD_MS) { routeReadAtMs = nowMs; noteRoute(runCatching(nearRoute).getOrNull(), nowMs) }
         runCatching(capsReadStart)
         val caps = readCaps()
         lastCaps = caps; lastCapsAtMs = nowMs
         if (caps == null) { totalUnread++; noteUnreadable(nowMs); return false } // unreadable is unknown: nothing changes
+        noteConfigChange(caps)
         val uid = callUid().also { lastUid = it }
         if (uid < 0 && !uidSaid) { uidSaid = true; note(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_UNKNOWN), Arg.uid(uid))) }
         val mine = CallAppCaptures.of(caps, uid)
@@ -173,6 +178,16 @@ internal class NearGuard(
             CallAppGuard.Step.GIVE_UP -> { release(A11yWord.GUARD_RELEASED_NEAR, uid); actions.giveUp(uid); true }
             CallAppGuard.Step.ACT -> { act(uid, nowMs); true }
         }
+    }
+
+    private var lastCapsShape: Set<String>? = null
+
+    /** The captures as a set of (uid, source, silenced, active): a change from the last reading is a recording-configuration change, told to [Actions.configChanged]. Order and repeats do not count. */
+    private fun noteConfigChange(caps: List<VoipCallCandidates.RawCap>) {
+        val shape = caps.mapTo(HashSet()) { "${it.uid}/${it.source}/${it.silenced}/${it.active}" }
+        val before = lastCapsShape
+        lastCapsShape = shape
+        if (before != null && before != shape) runCatching { actions.configChanged() }
     }
 
     private fun act(uid: Int, nowMs: Long) {

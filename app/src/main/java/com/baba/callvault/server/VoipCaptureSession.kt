@@ -142,9 +142,8 @@ internal class VoipCaptureSession(
     /** Audit #3: whether the call app's own capture is live, read off the capture thread when a stale mute is suspected. */
     private val callAppLiveProbe = CallAppLiveProbe(run = { r -> Thread(r, "cv-callapp-live").apply { isDaemon = true }.start() }, read = {
         val uid = callUidNow()
-        val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
-        // Unknown without a uid or a dump; "not capturing" (false) when the dump shows no live capture of the call app.
-        dump?.let { d -> MicYield.callAppState(d, uid)?.let { !it.silenced } ?: false }
+        // #545 S1-M4: the binder first, the dump only when it cannot say; unknown without a uid or a reading, false when the call app has no live capture.
+        CallAppSilence.liveNotSilenced(uid, { VoipCallCandidatesReads.callAppCaptures() }, { VoipAppIdentity.readAudioDump() })
     })
     @Volatile private var callAppUid = VoipAppIdentity.UID_UNKNOWN
 
@@ -203,7 +202,7 @@ internal class VoipCaptureSession(
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
     private val a11yWorker = A11yWorker()
     private val guardKit: NearGuardKit = NearGuardKit(
-        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
+        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }, a11ySet = A11yWatchReal::enabledUids, deathWatch = A11yWatchReal::watchAudioServer), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
         { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null }, { FlingerTracks.snapshot(it, { startedNanos }, guardKit.hold::recordDiag) }, { VoipCallCandidatesReads.callAppDevice(it, OtherCaptures.READ_CAP_MS) },
     )
 
@@ -719,12 +718,13 @@ internal class VoipCaptureSession(
                 val begun = System.nanoTime()
                 Thread.sleep(CONTENTION_SETTLE_MS)
                 val uid = callUidNow()
-                val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
                 val ourSession = nearSlot.current?.audioSessionId ?: MicYield.NO_SESSION
-                val state = dump?.let { MicYield.callAppState(it, uid, ourSession) }
+                val look = CallAppSilence.look(uid, ourSession, { VoipCallCandidatesReads.callAppCaptures() }, { VoipAppIdentity.readAudioDump() }) // #545 S1-M4: binder first; the dump only when silenced (evidence order) or unreadable
                 val checkMs = (System.nanoTime() - begun) / 1_000_000L
+                look.settledBy?.let { if (contentionBudget.stateChanged("binder $it")) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: call app uid=$uid src=${look.source} $it (binder, no dump), ${checkMs}ms"); return@Thread }
+                val state = look.state
                 if (state == null) {
-                    val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${dump != null}"
+                    val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${look.dumpRead}"
                     if (contentionBudget.stateChanged(key)) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: call app state unknown ($key), ${checkMs}ms")
                     return@Thread
                 }

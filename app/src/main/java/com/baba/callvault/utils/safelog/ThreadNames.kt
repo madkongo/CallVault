@@ -17,6 +17,7 @@ package com.baba.callvault.utils.safelog
 internal object ThreadNames {
     val NAMES: Set<String> = setOf(
         "cv-a11y-guard",
+        "cv-a11y-set-read",
         "cv-a11y-watch",
         "cv-a11y-worker",
         "cv-adb-connect",
@@ -38,6 +39,7 @@ internal object ThreadNames {
         "cv-call-hold-read",
         "cv-callapp-device",
         "cv-callapp-live",
+        "cv-callapp-silence",
         "cv-cand-audio",
         "cv-cand-reflect",
         "cv-cand-telecom",
@@ -101,6 +103,7 @@ internal object ThreadNames {
         "cv-phone-profile",
         "cv-post-update-recover",
         "cv-probe-isrec",
+        "cv-proof-sessions",
         "cv-recorder-level",
         "cv-recorder-ping",
         "cv-recorder-setting-read",

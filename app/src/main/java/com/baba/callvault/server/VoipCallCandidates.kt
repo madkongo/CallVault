@@ -96,7 +96,7 @@ internal object VoipCallCandidates {
         object Unread : Src<Nothing>()
     }
 
-    private sealed class Mode {
+    internal sealed class Mode {
         data class Owner(val uid: Int) : Mode()
         object Empty : Mode()
         object Unread : Mode()
@@ -105,7 +105,31 @@ internal object VoipCallCandidates {
 
     private val MODE_OWNER_LINE = Regex("""mUid=(\d+)""")
 
-    fun collect(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int, reads: Reads, faults: Faults = NO_FAULTS): String {
+    /**
+     * The mode owner read from `dumpsys audio`, kept for one call (BabApps #545 S1-M3: on AOSP the reflected mode is always not-read, so every identity
+     * read that saw an excluded app ran the full dump again, 4+ per call). The holder clears it when a call starts and when it ends ([clear]); it also
+     * answers only for the same set of capturing/playing uids ([key]) and only for [TTL_MS], so a different app reads afresh, and a long call re-reads. Only a found owner is kept: an unread mode (a failed read must not answer for a good one) and an empty one (nobody holds communication mode YET, which can change a second later) are read again.
+     */
+    class ModeMemo {
+        private var key: Set<Int>? = null
+        private var mode: Mode? = null
+        private var atMs = 0L
+
+        @Synchronized internal fun recall(key: Set<Int>, nowMs: Long): Mode? =
+            if (this.key == key && nowMs - atMs in 0..TTL_MS) mode else null
+
+        @Synchronized fun clear() { key = null; mode = null }
+
+        @Synchronized internal fun remember(key: Set<Int>, mode: Mode, nowMs: Long) {
+            if (mode is Mode.Owner) { this.key = key; this.mode = mode; atMs = nowMs }
+        }
+
+        companion object {
+            const val TTL_MS = 30_000L
+        }
+    }
+
+    fun collect(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int, reads: Reads, faults: Faults = NO_FAULTS, memo: ModeMemo? = null): String {
         val t0 = reads.nowMs()
         fun left(): Long = TOTAL_BUDGET_MS - (reads.nowMs() - t0)
         var filtered = 0
@@ -142,10 +166,13 @@ internal object VoipCallCandidates {
         val skipPossible = seen.any { it in excludedUids }
         var tel: String = NOT_READ
         if (skipPossible) {
-            val needDump = mode == Mode.NotRead || cap == Src.Unread
+            val modeWasNotRead = mode == Mode.NotRead
+            val remembered = if (modeWasNotRead) memo?.recall(seen, reads.nowMs()) else null
+            if (remembered != null) mode = remembered
+            val needDump = (modeWasNotRead && remembered == null) || cap == Src.Unread
             if (needDump) {
                 val dump = if (left() > 0) reads.audioDump(minOf(DUMP_CAP_MS, left())) else null
-                if (mode == Mode.NotRead) mode = modeFromDump(dump)
+                if (modeWasNotRead) { mode = modeFromDump(dump); memo?.remember(seen, mode, reads.nowMs()) }
                 if (cap == Src.Unread && dump != null) cap = capturesFromDump(dump, hostUid)
             }
         }

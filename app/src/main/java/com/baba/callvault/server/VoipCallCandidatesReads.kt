@@ -29,12 +29,21 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
     private const val SHELL = "/system/bin/sh"
     private const val USAGE_VOICE_COMMUNICATION = 2
 
+    /** The bound of [callAppCaptures]; a timeout is unread, and the caller's dump answers as before. */
+    private const val CALLAPP_CAPS_CAP_MS = 300L
+
     fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
         runCatching {
-            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()))
+            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()), modeMemo)
         }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
             // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
             .getOrDefault("v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0")
+
+    /** The mode owner read from the dump, kept for one VoIP call: [endCall] (and the next call's start) clears it (BabApps #545 S1-M3). */
+    private val modeMemo = VoipCallCandidates.ModeMemo()
+
+    /** A VoIP call starts or ends: the mode owner of the last one answers for nothing. */
+    fun endCall() = modeMemo.clear()
 
     override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
 
@@ -76,9 +85,12 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
 
     private val modeOwnerMethod = ResolveOnce { Class.forName("android.media.IAudioService").getMethod("getModeOwnerUid") }
 
+    /** A system service's binder by name (the same hidden ServiceManager lookup [audioService] makes); null when there is none. For the accessibility and audio-policy watches (BabApps #545 S1-H3). */
+    internal fun serviceBinder(name: String): android.os.IBinder? =
+        Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, name) as? android.os.IBinder
+
     private fun audioService(): Any? {
-        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "audio")
-            ?: return null
+        val binder = serviceBinder("audio") ?: return null
         return Class.forName("android.media.IAudioService\$Stub")
             .getMethod("asInterface", Class.forName("android.os.IBinder")).invoke(null, binder)
     }
@@ -125,6 +137,25 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
                 OtherRecordersLive.Seen(c, if (needsName) runCatching { packagesForUid(c.uid) }.getOrNull() else null)
             }
         }
+
+    /**
+     * The recording configurations for the call app's silenced flag after a re-take and for the stale-mute probe (BabApps #545 S1-M4): bounded, in-process,
+     * under its own name so a slow read can never make the guard's read busy. Null = unread: the caller then takes the dump, as before.
+     */
+    fun callAppCaptures(capMs: Long = CALLAPP_CAPS_CAP_MS): List<VoipCallCandidates.RawCap>? =
+        (BoundedCall.run(BoundedName.CALLAPP_SILENCE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
+
+    /**
+     * The audio session ids of every recording the audio service lists, for the release proof's "is it still listed" look between dump passes (BabApps #545
+     * S1-M6). Bounded, in-process; null = unread (the proof then takes its dumps at its normal pace). Used after a call, never beside a guard read.
+     */
+    fun recordingSessionIds(capMs: Long): Set<Int>? =
+        (BoundedCall.run(BoundedName.PROOF_SESSIONS, capMs, log = { AppLogger.d(TAG, it.render()) }) {
+            val service = audioService() ?: return@run null
+            val list = service.javaClass.getMethod("getActiveRecordingConfigurations").invoke(service) as? List<*> ?: return@run null
+            val ids = list.filterNotNull().map { c -> c.javaClass.getMethod("getClientAudioSessionId").invoke(c) as? Int ?: return@run null }
+            ids.toSet()
+        } as? BoundedResult.Done)?.value
 
     /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
     fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? {

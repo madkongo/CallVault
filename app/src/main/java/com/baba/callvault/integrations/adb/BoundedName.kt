@@ -101,6 +101,9 @@ internal enum class BoundedName(val word: MiscLines) {
     STARTUP_READ(MiscLines.BC_STARTUP_READ),
     SELF_CHECK(MiscLines.BC_SELF_CHECK),
     STARTUP_SYNC(MiscLines.BC_STARTUP_SYNC),
+    A11Y_SET_READ(MiscLines.BC_A11Y_SET_READ),
+    CALLAPP_SILENCE(MiscLines.BC_CALLAPP_SILENCE),
+    PROOF_SESSIONS(MiscLines.BC_PROOF_SESSIONS),
     ;
 
     val key: String get() = word.text

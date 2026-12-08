@@ -78,48 +78,63 @@ internal object VoipAppIdentity {
      * communication mode, set at the same instant as the mode change we react to, so it is the one
      * source that cannot lose the race.
      */
-    fun currentVoiceCommUid(skip: Set<Int> = emptySet()): Int {
-        val deadline = System.currentTimeMillis() + RESOLVE_BUDGET_MS
+    fun currentVoiceCommUid(skip: Set<Int> = emptySet()): Int =
+        resolve(skip, binder = ::uidFromPlaybackConfigurations, dump = { readAudioDump() }, nowMs = android.os.SystemClock::elapsedRealtime, sleepMs = { Thread.sleep(it) })
+
+    /**
+     * The retry loop, with its two sources injected (BabApps #545 S1-H4). The binder read ([binder], throws when unavailable) is the one that is retried
+     * every [RETRY_GAP_MS]. The full `dumpsys audio` ([dump]) is read ONCE per attempt, on the first pass where the binder has nothing: it is the one place the
+     * mode owner can be read, and the owner is there at the instant of the mode change, so waiting would only delay the capture start. Before, every 150 ms
+     * pass ran it (about 8 dumps under the audio locks, up to twice a call). Whenever the binder found nothing for the whole budget (it cannot be read, or
+     * it answers empty or anonymised) the dump gets one last look when the budget is spent, so an owner or track that shows only later is still found (two
+     * dumps per attempt at most, never eight).
+     */
+    internal fun resolve(
+        skip: Set<Int>,
+        binder: (Set<Int>) -> Int,
+        dump: () -> String?,
+        nowMs: () -> Long,
+        sleepMs: (Long) -> Unit,
+    ): Int {
+        val deadline = nowMs() + RESOLVE_BUDGET_MS
         var attempt = 0
+        var dumpsTaken = 0
         while (true) {
             attempt++
-            val uid = resolveOnce(skip)
+            var uid = UID_UNKNOWN
+            val viaBinder = runCatching { binder(skip) }
+                .onFailure { AppLogger.d(TAG, "Playback-configuration lookup unavailable: ${it.message}") }
+                .getOrDefault(UID_UNKNOWN)
+            if (viaBinder != UID_UNKNOWN) uid = viaBinder
+            else if (dumpsTaken == 0) { dumpsTaken++; uid = uidFromDump(dump, skip) }
             if (uid != UID_UNKNOWN) {
                 AppLogger.i(TAG, "VoIP app resolved to uid $uid on attempt $attempt" + if (skip.isEmpty()) "" else " (skipping $skip)")
                 return uid
             }
-            if (System.currentTimeMillis() >= deadline) {
+            if (nowMs() >= deadline) {
+                // The binder found nothing for the whole budget (never answered, or answered empty/anonymised): one last look at the dump before giving up.
+                val last = if (dumpsTaken == 1) uidFromDump(dump, skip) else UID_UNKNOWN
+                if (last != UID_UNKNOWN) {
+                    AppLogger.i(TAG, "VoIP app resolved to uid $last on attempt $attempt" + if (skip.isEmpty()) "" else " (skipping $skip)")
+                    return last
+                }
                 AppLogger.w(TAG, "No VoIP app uid after $attempt attempts")
                 return UID_UNKNOWN
             }
-            runCatching { Thread.sleep(RETRY_GAP_MS) }.onFailure { return UID_UNKNOWN }
+            runCatching { sleepMs(RETRY_GAP_MS) }.onFailure { return UID_UNKNOWN }
         }
     }
 
-    /**
-     * One pass over every source.
-     *
-     * Order matters and was settled on-device: during a Telegram call the playback track did not exist
-     * yet when the mode changed (measured: mode owner present, no track), while during a Signal call it
-     * did. The mode owner is checked whenever the structured lookup comes up empty precisely because it
-     * is the one source that is always already there.
-     */
-    private fun resolveOnce(skip: Set<Int>): Int {
-        val viaBinder = runCatching { uidFromPlaybackConfigurations(skip) }
-            .onFailure { AppLogger.d(TAG, "Playback-configuration lookup unavailable: ${it.message}") }
-            .getOrDefault(UID_UNKNOWN)
-        if (viaBinder != UID_UNKNOWN) return viaBinder
-
-        val dump = runCatching { readAudioDump() }.getOrNull().orEmpty()
-        if (dump.isEmpty()) return UID_UNKNOWN
-
-        // A skipped mode owner must not hide the playback track behind it.
-        val owner = parseModeOwnerUid(dump, skip)
+    /** One look at the audio dump: the mode owner first (a skipped owner must not hide the playback track behind it), then the playback track. */
+    private fun uidFromDump(dump: () -> String?, skip: Set<Int>): Int {
+        val text = runCatching(dump).getOrNull().orEmpty()
+        if (text.isEmpty()) return UID_UNKNOWN
+        val owner = parseModeOwnerUid(text, skip)
         if (owner != UID_UNKNOWN) {
             AppLogger.i(TAG, "VoIP app uid $owner (mode owner in dump)")
             return owner
         }
-        return parseVoiceCommUid(dump, skip)
+        return parseVoiceCommUid(text, skip)
     }
 
     /**

@@ -63,6 +63,10 @@ internal class A11yHold(
     private val ownUid: Int = A11yUids.SHELL_UID,
     /** BabApps #523: what the recorder's uid may do, said once at the start; null (the default) says nothing. */
     private val shellPermissions: (() -> A11yPermissions)? = null,
+    /** BabApps #545 S1-H3: the uids of the enabled accessibility services over the binder (null result = unreadable); null = no such watch (the 3 s dump stays). */
+    private val a11ySet: (() -> Set<Int>?)? = null,
+    /** BabApps #545 S1-H3: links the callback to the audio server's death; the closeable unlinks; a null result = could not link. Null = no such watch. */
+    private val deathWatch: ((() -> Unit) -> AutoCloseable?)? = null,
 ) : A11yNear {
     private val lines = CopyOnWriteArrayList<String>()
     private val keeper = A11yUidKeeper(access, nowMs, ownUid, sink = ::record, marker = marker)
@@ -156,6 +160,7 @@ internal class A11yHold(
                 val p = runCatching(probe).getOrDefault(A11yPermissions.UNKNOWN)
                 recordDiag(SafeLine.of(V.RT_A11Y_PERMS, Arg.code(p.captureOutput), Arg.code(p.concurrentBypass)))
             }
+            if (outcome.isOn) validateWatch()
         })
         val inTime = runCatching { done.await(beginWaitMs, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrDefault(false)
         if (!inTime) synchronized(this) {
@@ -185,6 +190,7 @@ internal class A11yHold(
 
     private fun postReassert(why: A11yWord): Boolean {
         if (!reassertPending.compareAndSet(false, true)) return false
+        readPosted()
         post(0L, Runnable {
             try {
                 if (closed) return@Runnable
@@ -211,9 +217,102 @@ internal class A11yHold(
         if (!held || closed || path.path == A11yWord.NO_LIST) return
         keeper.clearConfirmation()
         if (!postReassert(why)) {
+            readPosted() // the check waits for the running job and reads right after it: that read answers the change event
             waitingCheck.set(why)
             if (!reassertPending.get()) waitingCheck.getAndSet(null)?.let { postReassert(it) } // the running job ended in between
         }
+    }
+
+    /** Set by the guard when its own binder reading of the captures changed (BabApps #545 S1-H3); read by [periodicCheck], cleared when a read is posted. */
+    @Volatile private var configChanged = false
+
+    /**
+     * The recording configuration changed (a capture appeared, ended, was silenced or un-silenced), seen by the guard's binder reading at no cost. This is
+     * NOT the signal that the list was just dropped: writing the list does not make Android recalculate who is silenced (design note §3.4, measured), so
+     * the first change after a silent drop is usually the harm itself (someone got silenced), which the guard acts on. It is an extra, cheap reason to read
+     * the list soon, at most every [CHANGE_MIN_GAP_MS], while the dump runs on the slow backstop.
+     */
+    fun noteConfigChange() { configChanged = true }
+
+    /** True while the dump runs on the [BACKSTOP_MS] turn (the binder watch agreed with a dump at the start); false = the 3 s dump. Only ever goes true -> false. */
+    @Volatile private var slow = false
+    @Volatile private var lastBinder: Set<Int>? = null
+    @Volatile private var lastBinderChangeMs = NEVER_MS
+    @Volatile private var watchLink: AutoCloseable? = null
+    @Volatile private var lastWatchMs = NEVER_MS
+
+    /**
+     * Self-validation of the cheap watch, on the list worker right after the start's list answer (BabApps #545 S1-H3). Takes a dump AND the binder's set of
+     * enabled accessibility uids: only when both the set and the audio-server link are available and the set equals the dump's list without our own uid
+     * does the dump slow to [BACKSTOP_MS]. Anything else (unreadable, throws, no link, disagrees) keeps the 3 s dump for the whole call. One always-on line
+     * says which mode is in use and why. Without a configured watch (a root host, a test) nothing is said and the 3 s dump stays.
+     */
+    private fun validateWatch() {
+        val source = a11ySet ?: return
+        val link = deathWatch ?: return
+        if (path.path != A11yWord.A11Y) return
+        val list = guarded<List<Int>?>(null) { keeper.snapshot() }
+        val set = guarded<Set<Int>?>(null) { source() }
+        val handle = guarded<AutoCloseable?>(null) { link(::onAudioServerDied) }
+        val word = when {
+            set == null || handle == null || list == null -> A11yWord.WATCH_FAST_UNAVAILABLE
+            list.filter { it != ownUid }.toSet() != set -> A11yWord.WATCH_FAST_DISAGREE
+            else -> A11yWord.WATCH_SLOW
+        }
+        if (word != A11yWord.WATCH_SLOW) { runCatching { handle?.close() }; record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(ownUid))); return }
+        synchronized(this) {
+            if (closed) { runCatching { handle?.close() }; return }
+            watchLink = handle; lastBinder = set; slow = true
+        }
+        record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(ownUid)))
+    }
+
+    /** The cheap watch can no longer be trusted (unreadable, disagreed with a dump, or the audio server died): the 3 s dump for the rest of the call, said once. */
+    private fun fallBack(word: A11yWord) {
+        synchronized(this) {
+            if (!slow) return
+            slow = false
+            runCatching { watchLink?.close() }; watchLink = null
+        }
+        record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(word), Arg.uid(ownUid)))
+    }
+
+    /** The audio server died (a binder thread): our uid is not in what it re-pushes. The 3 s dump from here, and the list is put back once it is up again. */
+    private fun onAudioServerDied() {
+        if (!slow) return
+        fallBack(A11yWord.WATCH_FAST_SERVER_DIED)
+        keeper.clearConfirmation()
+        if (held && !closed) startSettle(null, emptySet(), A11yWord.AUDIO_SERVER_DIED, SERVER_BACK_MS)
+    }
+
+    /**
+     * One reading of the enabled accessibility uids, on the guard's tick (about 1 Hz, in process, no fork). A change is the pre-harm signal (a service
+     * disabled, crashed and re-bound, updated: no Settings change, so the app's observer never fires): the list is put back at once through the settle chain.
+     * An unreadable set drops to the 3 s dump. Does nothing unless the watch was validated. The guard polls every 250 ms; the read runs at most once per
+     * [WATCH_MIN_GAP_MS] (elapsedRealtime), so a validated call makes one binder read (one bounded thread) a second, never four.
+     */
+    fun watchTick() {
+        if (!slow || !held || closed) return
+        val now = nowMs()
+        val lastRead = lastWatchMs
+        if (lastRead != NEVER_MS && now - lastRead < WATCH_MIN_GAP_MS) return
+        lastWatchMs = now
+        val set = guarded<Set<Int>?>(null) { a11ySet?.invoke() }
+        if (set == null) { fallBack(A11yWord.WATCH_FAST_UNAVAILABLE); return }
+        val before = lastBinder
+        lastBinder = set
+        if (before != null && before != set) {
+            lastBinderChangeMs = nowMs()
+            startSettle(null, emptySet(), A11yWord.A11Y_SET_CHANGED)
+        }
+    }
+
+    /** A dump's list against the binder's set: a disagreement (outside the moment right after a binder-seen change, while the list settles) drops to the 3 s dump. */
+    private fun compareWithWatch(list: List<Int>) {
+        val set = lastBinder ?: return
+        val changed = lastBinderChangeMs
+        if (changed != NEVER_MS && nowMs() - changed < SETTLE_MAX_MS + RECHECK_MS) return
+        if (list.filter { it != ownUid }.toSet() != set) fallBack(A11yWord.WATCH_FAST_DISAGREE)
     }
 
     @Volatile private var lastPeriodicMs = NEVER_MS
@@ -221,22 +320,33 @@ internal class A11yHold(
     @Volatile private var periodicUnreadableSaid = false
 
     /**
-     * Driven by the call being live (the guard's tick), every [PERIODIC_MS]: the worker reads the list once. Nothing is written or logged when ours is
-     * there. When it is gone (Android rewrote the list with no Settings change, so the app's observer never fired) the confirmation is cleared and the
-     * normal settle/merge path puts it back, reason [A11yWord.PERIODIC_CHECK]. Only the list path is checked; one list job at a time; no I/O on the caller's thread.
+     * Driven by the call being live (the guard's tick). The worker reads the list once, every [PERIODIC_MS] (3 s), or every [BACKSTOP_MS] when the binder
+     * watch was validated ([slow]); then also when the guard saw the capture configuration change ([noteConfigChange], at most every [CHANGE_MIN_GAP_MS]).
+     * A read that another path just posted (a check, an observer change, a binder-seen change) counts as this turn's read: never two in one tick.
+     * Nothing is written or logged when ours is there. When it is gone (Android rewrote the list with no Settings change, so the app's observer never
+     * fired) the confirmation is cleared and the normal settle/merge path puts it back, reason [A11yWord.PERIODIC_CHECK] or, when the configuration
+     * change brought the read, [A11yWord.CONFIG_CHANGED]. Only the list path is checked; one list job at a time; no I/O on the caller's thread.
      */
     fun periodicCheck() {
         if (!held || closed || (path.path != A11yWord.A11Y && path.path != A11yWord.QUIRK)) return
         val now = nowMs()
         val last = lastPeriodicMs
-        if (last != NEVER_MS && now - last < PERIODIC_MS) return
+        val byChange = slow && configChanged
+        if (last != NEVER_MS) {
+            val sinceLast = now - last
+            val due = sinceLast >= (if (slow) BACKSTOP_MS else PERIODIC_MS) || (byChange && sinceLast >= CHANGE_MIN_GAP_MS)
+            if (!due) return
+        }
         if (!reassertPending.compareAndSet(false, true)) return
         lastPeriodicMs = now
+        configChanged = false
+        val why = if (byChange) A11yWord.CONFIG_CHANGED else A11yWord.PERIODIC_CHECK
         post(0L, Runnable {
             try {
                 if (closed) return@Runnable
-                when (guarded<Boolean?>(null) { keeper.checkPresent() }) {
-                    true -> periodicUnreadableSaid = false
+                val list = guarded<List<Int>?>(null) { keeper.checkList() }
+                when (list?.let { A11yUids.holds(it, ownUid) }) {
+                    true -> { periodicUnreadableSaid = false; compareWithWatch(list!!) }
                     null -> if (!periodicUnreadableSaid) { periodicUnreadableSaid = true; record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.FAILED_UNREADABLE), Arg.uid(-1))) }
                     false -> {
                         periodicUnreadableSaid = false
@@ -244,12 +354,15 @@ internal class A11yHold(
                         val n = periodicRepairs.incrementAndGet()
                         if (n <= MAX_PERIODIC_REPAIRS) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.UID_MISSING), Arg.uid(ownUid)))
                         else if (n == MAX_PERIODIC_REPAIRS + 1) record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.PERIODIC_CAPPED), Arg.uid(ownUid)))
-                        startSettle(null, emptySet(), A11yWord.PERIODIC_CHECK)
+                        startSettle(null, emptySet(), why)
                     }
                 }
             } finally { jobDone() }
         })
     }
+
+    /** A list read was just posted by another path: it is this turn's read, so the periodic clock restarts and a pending change event is answered by it. */
+    private fun readPosted() { lastPeriodicMs = nowMs(); configChanged = false }
 
     private val reassertPending = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -297,6 +410,7 @@ internal class A11yHold(
         if (!held) return
         held = false
         closed = true
+        synchronized(this) { slow = false; runCatching { watchLink?.close() }; watchLink = null }
         guarded(A11yWord.FAILED_SETTER_THREW) { keeper.closeAndRemove(A11yWord.REMOVE, A11yWord.CALL_END) }
     }
 
@@ -314,9 +428,10 @@ internal class A11yHold(
         startSettle(app, removed, A11yWord.APP_OBSERVER)
     }
 
-    private fun startSettle(app: Set<Int>?, removed: Set<Int>, why: A11yWord) {
+    private fun startSettle(app: Set<Int>?, removed: Set<Int>, why: A11yWord, delayMs: Long = 0L) {
         val mine = generation.incrementAndGet()
-        post(0L, Runnable { settle(mine, app, removed, null, 0L, why) })
+        readPosted()
+        post(delayMs, Runnable { settle(mine, app, removed, null, 0L, why) })
     }
 
     /** One per observer change: an older settle chain stops at its next step, so two overlapping chains never write each other's stale sets. */
@@ -358,8 +473,21 @@ internal class A11yHold(
         const val EVIDENCE_CAP_MS = 1_000L
         const val ZERO_RUN_CAP_MS = 2_000L
 
-        /** How often the live call's list is read to see that our uid is still on it, and how many of its repairs one call logs (repairs themselves are never capped). */
+        /**
+         * How often the live call's list is read to see that our uid is still on it: every [PERIODIC_MS] (the old 3 s) unless the binder watch was validated
+         * at the start of the call, then every [BACKSTOP_MS]. The read is a full `dumpsys media.audio_policy` under AudioPolicyService's lock (about 20 ms on
+         * the OP9, seconds on a big phone: GitHub #97). Repairs themselves are never capped; only [MAX_PERIODIC_REPAIRS] of their log lines are.
+         */
         const val PERIODIC_MS = 3_000L
+        const val BACKSTOP_MS = 15_000L
+
+        /** The fewest ms between two list reads brought by a capture-configuration change while the dump is on the backstop. */
+        const val CHANGE_MIN_GAP_MS = 3_000L
+
+        /** How long after the audio server died the list is put back (it needs to be up again to be written). */
+        const val SERVER_BACK_MS = 1_000L
+        /** The binder watch reads at most this often, however fast the guard polls (BabApps #545 S1-H3 r3). */
+        const val WATCH_MIN_GAP_MS = 1_000L
         const val MAX_PERIODIC_REPAIRS = 10
         private const val NEVER_MS = Long.MIN_VALUE
 
