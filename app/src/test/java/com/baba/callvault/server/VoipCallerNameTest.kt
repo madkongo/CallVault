@@ -269,36 +269,51 @@ class VoipCallerNameTest {
         assertEquals(listOf("0|com.whatsapp|201|null|10135", "0|com.whatsapp|1|null|10135"), VoipCallerName.keysFor(list, "com.whatsapp"))
     }
 
-    // ---- #545 H1: the full notification dump is not part of the answer poll ----
+    // ---- #545 H1: the full notification dump is throttled, never part of every poll ----
 
     private val listWithOthers = "0|com.baba.callvault|4720|null|10200\n0|org.telegram.messenger|2|null|10304\n"
+    private val ringingRecord = whatsappRecord.replace("showChronometer=Boolean (true)", "showChronometer=Boolean (false)")
+    private val namedRecord = whatsappRecord.replace("android.showChronometer", "android.title=String (Dana) android.showChronometer")
 
-    private class Shell(val list: String?, val get: String? = null, val dump: String? = whatsappRecord) {
+    /** A fake shell: [list] is the raw output of the list command (its rc line is appended), null = the command failed. */
+    private class Shell(val list: String?, val get: String? = null, var dump: () -> String? = { whatsappRecord }) {
         val commands = ArrayList<String>()
         var dumps = 0
-        fun install(now: () -> Long = { 0L }) {
-            VoipCallerName.resetFallbackBudget()
-            VoipCallerName.clockMs = now
-            VoipCallerName.runShell = { c -> commands += c; if (c == "cmd notification list") list else get }
-            VoipCallerName.readNotificationDump = { dumps++; dump }
-        }
+        var t = 0L
+        fun install() = VoipCallerName.installForTest(
+            clock = { t },
+            shell = { c -> commands += c; if (c == VoipCallerName.LIST_COMMAND) list?.let { it + "rc=0\n" } else get },
+            dump = { dumps++; dump() },
+        )
     }
 
     @org.junit.After
-    fun restoreHooks() {
-        VoipCallerName.runShell = { VoipCallerName.shell(it) }
-        VoipCallerName.readNotificationDump = { VoipCallerName.shell("dumpsys notification --noredact") }
-        VoipCallerName.resetFallbackBudget()
-    }
+    fun restoreHooks() = VoipCallerName.restoreProduction()
 
     @Test
     fun `a list with no key for the app answers no notification and runs no full dump, however often it is polled`() {
         val sh = Shell(listWithOthers).also { it.install() }
-        repeat(240) { assertEquals(VoipCallerName.AnswerState.NO_NOTIFICATION, VoipCallerName.answerState("com.whatsapp")) }
+        repeat(240) { sh.t += 500; assertEquals(VoipCallerName.AnswerState.NO_NOTIFICATION, VoipCallerName.answerState("com.whatsapp")) }
         assertNull(VoipCallerName.resolve("com.whatsapp"))
         assertNull(VoipCallerName.callFacts("com.whatsapp"))
         assertEquals(0, sh.dumps)
-        assertEquals(242, sh.commands.size) // one cheap list per read, nothing else
+        assertEquals(242, sh.commands.size)
+    }
+
+    @Test
+    fun `an empty list is valid and means no key, not a failure`() {
+        val sh = Shell("").also { it.install() }
+        assertEquals(VoipCallerName.AnswerState.NO_NOTIFICATION, VoipCallerName.answerState("com.whatsapp"))
+        assertEquals(0, sh.dumps)
+    }
+
+    @Test
+    fun `a list command that failed, exited non-zero or printed usage is unavailable`() {
+        assertNull(VoipCallerName.parseList(null))
+        assertNull(VoipCallerName.parseList("Unknown command: list\nrc=1\n"))
+        assertNull(VoipCallerName.parseList("Usage: cmd notification a|b|c|d|e\nrc=0\n"))
+        assertNull(VoipCallerName.parseList("0|com.whatsapp|1|null|10135\n"))
+        assertEquals("", VoipCallerName.parseList("rc=0\n"))
     }
 
     @Test
@@ -309,52 +324,76 @@ class VoipCallerNameTest {
     }
 
     @Test
-    fun `when the list command fails, 240 polls run the full dump once`() {
-        var t = 0L
-        val sh = Shell(list = null).also { it.install { t } }
-        repeat(240) { t += 500; VoipCallerName.answerState("com.whatsapp") }
-        assertEquals(1, sh.dumps)
+    fun `when the list is unavailable 240 polls over two minutes run the dump once per throttle window`() {
+        val sh = Shell(list = null).also { it.install() }
+        repeat(240) { sh.t += 500; assertEquals(VoipCallerName.AnswerState.ANSWERED, VoipCallerName.answerState("com.whatsapp")) }
+        assertEquals(60, sh.dumps) // 120 s / 2 s, against 240 before
     }
 
     @Test
-    fun `the first answer read falls back to the dump and gets the real answer`() {
+    fun `a throttled poll reuses the last dump, and a result older than the window is read again`() {
+        var ringing = true
+        val sh = Shell(list = null, dump = { if (ringing) ringingRecord else whatsappRecord }).also { it.install() }
+        sh.t = 100
+        assertEquals(VoipCallerName.AnswerState.RINGING, VoipCallerName.answerState("com.whatsapp"))
+        ringing = false
+        sh.t = 1_900
+        assertEquals("within the window: the cached ringing result", VoipCallerName.AnswerState.RINGING, VoipCallerName.answerState("com.whatsapp"))
+        sh.t = 2_100
+        assertEquals("after the window: read again, now answered", VoipCallerName.AnswerState.ANSWERED, VoipCallerName.answerState("com.whatsapp"))
+        assertEquals(2, sh.dumps)
+    }
+
+    @Test
+    fun `a failed dump is unknown, never no notification, and is retried after the window`() {
+        var fail = true
+        val sh = Shell(list = null, dump = { if (fail) null else whatsappRecord }).also { it.install() }
+        assertEquals(VoipCallerName.AnswerState.UNKNOWN, VoipCallerName.answerState("com.whatsapp"))
+        sh.t = 500
+        assertEquals("the failure is cached for the window, still unknown", VoipCallerName.AnswerState.UNKNOWN, VoipCallerName.answerState("com.whatsapp"))
+        assertEquals(1, sh.dumps)
+        fail = false
+        sh.t = 2_500
+        assertEquals(VoipCallerName.AnswerState.ANSWERED, VoipCallerName.answerState("com.whatsapp"))
+    }
+
+    @Test
+    fun `usage text from a ROM without the list command is unknown, so the dump answers`() {
         val sh = Shell(list = null).also { it.install() }
         assertEquals(VoipCallerName.AnswerState.ANSWERED, VoipCallerName.answerState("com.whatsapp"))
-        assertEquals(VoipCallerName.AnswerState.NO_NOTIFICATION, VoipCallerName.answerState("com.whatsapp"))
         assertEquals(1, sh.dumps)
     }
 
     @Test
-    fun `usage text from a ROM without the list command is unknown, not no key, so the dump still answers once`() {
-        val sh = Shell(list = "Unknown command: list\nUsage: cmd notification ...").also { it.install() }
-        assertEquals(VoipCallerName.AnswerState.ANSWERED, VoipCallerName.answerState("com.whatsapp"))
-        assertEquals(1, sh.dumps)
-    }
-
-    @Test
-    fun `the dump is allowed again for the next call after the window`() {
-        var t = 0L
-        val sh = Shell(list = null).also { it.install { t } }
-        VoipCallerName.answerState("com.whatsapp"); VoipCallerName.answerState("com.whatsapp")
-        assertEquals(1, sh.dumps)
-        t += 400_000
-        VoipCallerName.answerState("com.whatsapp")
-        assertEquals(2, sh.dumps)
-    }
-
-    @Test
-    fun `each reader has its own once-per-call dump so the name is not lost to the answer poll`() {
-        val sh = Shell(list = null, dump = whatsappRecord.replace("android.showChronometer", "android.title=String (Dana) android.showChronometer")).also { it.install() }
-        VoipCallerName.answerState("com.whatsapp")
+    fun `the name and the direction are filled once the notice appears, from the same cache, after at most one window`() {
+        var posted = false
+        val sh = Shell(list = null, dump = { if (posted) namedRecord else "" }).also { it.install() }
+        sh.t = 100
+        assertNull(VoipCallerName.callFacts("com.whatsapp"))
+        assertNull(VoipCallerName.resolve("com.whatsapp"))
+        assertEquals("one dump served both readers", 1, sh.dumps)
+        posted = true
+        sh.t = 2_200
         assertEquals("Dana", VoipCallerName.resolve("com.whatsapp"))
+        assertEquals(true, VoipCallerName.callFacts("com.whatsapp") != null)
         assertEquals(2, sh.dumps)
     }
 
     @Test
-    fun `a listed key whose get fails is unknown and falls back once`() {
-        val sh = Shell("0|com.whatsapp|1|null|10135\n", get = null).also { it.install() }
-        assertEquals(VoipCallerName.AnswerState.ANSWERED, VoipCallerName.answerState("com.whatsapp"))
-        assertEquals(VoipCallerName.AnswerState.NO_NOTIFICATION, VoipCallerName.answerState("com.whatsapp"))
-        assertEquals(1, sh.dumps)
+    fun `a redial minutes later still gets dumps`() {
+        val sh = Shell(list = null).also { it.install() }
+        VoipCallerName.answerState("com.whatsapp")
+        sh.t = 200_000
+        VoipCallerName.answerState("com.whatsapp")
+        assertEquals(2, sh.dumps)
+    }
+
+    @Test
+    fun `a call start forgets the cached dump`() {
+        val sh = Shell(list = null).also { it.install() }
+        VoipCallerName.answerState("com.whatsapp")
+        VoipCallerName.resetFallbackBudget()
+        VoipCallerName.answerState("com.whatsapp")
+        assertEquals(2, sh.dumps)
     }
 }

@@ -40,7 +40,7 @@ class WdEvidenceProbeCollectTest {
     private val psText = "USER PID STIME ARGS\nshell 5 16:19:53 sleep 300\n"
     private val logText = "11-26 16:19:50.000  1  1 I adbd    : adb wifi stopped\n"
 
-    private fun collect(f: Fake) = WdEvidenceProbe.collect(at, "com.baba.callvault", at, f, { f.nowNanos })
+    private fun collect(f: Fake, sdk: Int = 34) = WdEvidenceProbe.collect(at, "com.baba.callvault", at, f, { f.nowNanos }, sdkInt = sdk)
 
     private fun field(wire: String, key: String) = wire.split(';').first { it.startsWith("$key=") }.removePrefix("$key=")
 
@@ -157,5 +157,39 @@ class WdEvidenceProbeCollectTest {
         val lines = displaysFixture.lines().filter { "mCurrentFocus=" in it || "mAwake=" in it || "isKeyguardShowing=" in it }.joinToString("\n")
         assertTrue(WdEvidenceProbe.hasFocusFields(lines))
         assertEquals("pkg:com.baba.callvault", WdEvidenceProbe.focusOf(lines))
+    }
+
+    private val noKeyguardLine = "mCurrentFocus=Window{1 u0 com.android.settings/x}\nmAwake=true\n"
+
+    @Test
+    fun `on Android 11 a missing keyguard line is not asked for again with the full dump`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text(noKeyguardLine) else good(it) }
+        val w = collect(f, sdk = 30)
+        assertEquals("na", field(w, "focus"))
+        assertEquals(1, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `from Android 12 a missing keyguard line does fall back to the full dump once`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text(noKeyguardLine) else good(it) }
+        collect(f, sdk = 31)
+        assertEquals(2, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `the default display decides, not a virtual display printed before it`() {
+        val text = """
+            WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
+              Display: mDisplayId=7 (organized)
+              mCurrentFocus=Window{9 u0 com.cast.app/x}
+                mAwake=true
+                isKeyguardShowing=false
+              Display: mDisplayId=0 (organized)
+              mCurrentFocus=Window{1 u0 com.android.settings/x}
+                mAwake=false
+                isKeyguardShowing=false
+        """.trimIndent() + "\n"
+        val w = collect(Fake { if (it == "dumpsys") Answer.Text(text) else good(it) })
+        assertEquals("asleep", field(w, "focus"))
     }
 }

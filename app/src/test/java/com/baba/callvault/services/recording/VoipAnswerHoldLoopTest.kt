@@ -13,12 +13,15 @@ import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_NO_NOTIFICAT
 import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_NO_TIMER
 import com.baba.callvault.server.RecorderServiceImpl.Companion.VOIP_RINGING
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import com.baba.callvault.server.RecorderServiceImpl
+import com.baba.callvault.server.VoipCallerName
 
 /**
  * Review N17 (OP9, rf4, 2026-11-19): a WhatsApp call rang 22 s with "Start when they answer" on and was never
@@ -154,5 +157,92 @@ class VoipAnswerHoldLoopTest {
         val calls = Regex("""showRecordingStarted\(\)""").findAll(source).count()
         assertEquals("showRecordingStarted() calls in the coordinator", 2, calls)
         assertTrue(source.contains("if (!holdApplies) RecordingNotificationHelper(context).showRecordingStarted()"))
+    }
+
+    // ---- #545 S3 H1: the real notification reader behind the loop, on a ROM without `cmd notification list` ----
+
+    private val ringing = "NotificationRecord(0x1 pkg=com.whatsapp user=UserHandle{0} id=1 flags=0x62 category=call android.showChronometer=Boolean (false))"
+    private val answered = ringing.replace("(false)", "(true)")
+
+    /** A host whose poll is the production reader (VoipCallerName.answerState mapped as the daemon maps it); [clock] is the test's virtual time. */
+    private class ReaderHost(val clock: () -> Long) : VoipAnswerHoldLoop.Host {
+        val events = mutableListOf<String>()
+        var live = true
+        var polls = 0
+        override fun isLive(): Boolean = live && polls < 400
+        override fun poll(): VoipAnswerPoll.Result {
+            polls++
+            return VoipAnswerPoll.Result.Done(RecorderServiceImpl.answerCode(VoipCallerName.answerState("com.whatsapp")), 0)
+        }
+        override fun ringAnswered(): Boolean = false
+        override suspend fun awaitRingAnswer(ms: Long): Boolean { delay(ms); return false }
+        override fun setHeld(hold: Boolean): Boolean { events += "held:$hold"; return true }
+        override fun recordingFromNow(): Boolean { events += "started"; return true }
+        override fun record(line: com.baba.callvault.utils.safelog.SafeLine) { events += "log:" + line.render().substringAfter("app call answer hold: ").substringBefore(" (") }
+        override fun debug(line: String) = Unit
+    }
+
+    @Test
+    fun `list unavailable, ringing then answered, the call is released within one throttle window of the pickup`() = runTest {
+        var pickupAt = 0L
+        VoipCallerName.installForTest(
+            clock = { currentTime },
+            shell = { null },
+            dump = { if (currentTime < 8_000L) ringing else answered.also { if (pickupAt == 0L) pickupAt = currentTime } },
+        )
+        try {
+            val host = ReaderHost { currentTime }
+            VoipAnswerHoldLoop(host, normalMode = false, now = { currentTime }).run()
+            assertEquals(listOf("held:true", "log:held until the call is answered", "held:false", "started"), host.events.take(4))
+            assertTrue("released after ${currentTime} ms; the pickup was at 8000", currentTime in 8_000L..10_600L)
+            assertTrue(host.events.toString(), host.events.last().endsWith("call answered"))
+        } finally {
+            VoipCallerName.restoreProduction()
+        }
+    }
+
+    @Test
+    fun `list unavailable and the dump fails, so the notice is unknown and the hold is released, not kept to two minutes`() = runTest {
+        VoipCallerName.installForTest(clock = { currentTime }, shell = { null }, dump = { null })
+        try {
+            val host = ReaderHost { currentTime }
+            VoipAnswerHoldLoop(host, normalMode = false, now = { currentTime }).run()
+            assertEquals(listOf("started", "log:not held: the host could not read the call notice"), host.events)
+            assertEquals(1, host.polls)
+        } finally {
+            VoipCallerName.restoreProduction()
+        }
+    }
+
+    @Test
+    fun `a held ringing call whose dump later fails is released at once, never discarded as unanswered after two minutes`() = runTest {
+        VoipCallerName.installForTest(clock = { currentTime }, shell = { null }, dump = { if (currentTime < 1_000L) ringing else null })
+        try {
+            val host = ReaderHost { currentTime }
+            VoipAnswerHoldLoop(host, normalMode = false, now = { currentTime }).run()
+            assertEquals("held:true", host.events.first())
+            assertTrue(host.events.toString(), "started" in host.events)
+            assertTrue("released at ${currentTime} ms", currentTime < 10_000L)
+        } finally {
+            VoipCallerName.restoreProduction()
+        }
+    }
+
+    @Test
+    fun `a list that works never runs the dump through the loop`() = runTest {
+        var dumps = 0
+        VoipCallerName.installForTest(
+            clock = { currentTime },
+            shell = { c -> if (c == VoipCallerName.LIST_COMMAND) "0|com.baba.callvault|4720|null|10200\nrc=0\n" else null },
+            dump = { dumps++; null },
+        )
+        try {
+            val host = ReaderHost { currentTime }
+            host.live = true
+            VoipAnswerHoldLoop(host, normalMode = false, now = { currentTime }).run()
+            assertEquals(0, dumps)
+        } finally {
+            VoipCallerName.restoreProduction()
+        }
     }
 }
