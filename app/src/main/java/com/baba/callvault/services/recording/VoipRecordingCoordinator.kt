@@ -1983,14 +1983,13 @@ object VoipRecordingCoordinator {
                             }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
                         }
                         AppLogger.i(TAG, "VoIP recording catalogued: $name ($size bytes)")
-                        // The Drive copy and the details-file copy wait for the answer too; Keep runs them.
-                        if (isHeld) return@runCatching
-                        StorageRouter.route(context, safUri, name, c.codecMime)
+                        // A held call is backed up now only with "Back up waiting calls right away" on; its transcription waits (BabApps #548).
+                        AfterCallDecision.routeAtCallEnd(context, safUri, name, c.codecMime, isHeld)
                         // Route the .json details to Drive too (issue #49). The sidecar was written
                         // earlier in this block, so it exists by now. IMMEDIATE only; the sweep handles
                         // DAILY/WEEKLY; no-op if the user did not ask for a details file. The .md transcript
                         // is routed later, from the transcription-complete hook, since it does not exist yet.
-                        StorageRouter.routeSidecar(context, name, MetadataSidecar.sidecarNameFor(name), "application/json")
+                        if (!isHeld || AfterCallDecision.backsUpWhileHeld(context)) StorageRouter.routeSidecar(context, name, MetadataSidecar.sidecarNameFor(name), "application/json")
                     } finally {
                             // Asked last, once the catalog row exists, and in a finally so a step above that
                             // throws can never leave a held recording with no question.

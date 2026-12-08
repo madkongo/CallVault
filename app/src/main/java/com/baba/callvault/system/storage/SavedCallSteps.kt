@@ -12,6 +12,7 @@ import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.waveform.WaveformDrawWorker
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
+import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.transcription.TranscriptionScheduler
@@ -71,6 +72,9 @@ object SavedCallSteps {
         suspend fun storeLength(name: String, uri: Uri)
         fun recordHealth(saved: Saved)
         fun route(uri: Uri, name: String, mimeType: String)
+
+        /** Whether a held call is routed to Drive before its answer. A seam: the real answer is the Settings switch. */
+        fun backsUpWhileHeld(): Boolean = false
         fun ask(name: String)
         fun record(line: SafeLine)
     }
@@ -110,6 +114,8 @@ object SavedCallSteps {
         val heldIgnored = saved.held && saved.kind != Kind.FINISHED
         if (heldIgnored) env.record(SafeLine.of(RescueLines.SAVED_STEPS_HELD_IGNORED, Arg.code(saved.kind)))
         val held = saved.held && !heldIgnored
+        // A held call is backed up at once only with "Back up waiting calls right away" on; its transcription always waits (BabApps #548).
+        val backsUp = held && env.backsUpWhileHeld()
         val cut = saved.kind != Kind.FINISHED
         val results = LinkedHashMap<String, String>()
         val failedWith = LinkedHashMap<String, kotlin.reflect.KClass<*>>()
@@ -126,12 +132,12 @@ object SavedCallSteps {
             }
         }
         try {
-            step("sidecar", !held && !saved.sidecarAlreadyCopied) { env.routeSidecar(saved.name) }
+            step("sidecar", (!held || backsUp) && !saved.sidecarAlreadyCopied) { env.routeSidecar(saved.name) }
             step("transcribe", !held) { env.transcribe(saved.name) }
             step("waveform", true) { env.waveform(saved.name, saved.uri) }
             step("length", saved.storeLength) { env.storeLength(saved.name, saved.uri) }
             step("health", cut) { env.recordHealth(saved) }
-            step("route", !held) { env.route(saved.uri, saved.name, saved.mimeType) }
+            step("route", !held || backsUp) { env.route(saved.uri, saved.name, saved.mimeType) }
         } finally {
             if (held) {
                 try {
@@ -167,7 +173,11 @@ object SavedCallSteps {
             )
         }
 
-        override fun route(uri: Uri, name: String, mimeType: String) = StorageRouter.route(context, uri, name, mimeType)
+        override fun route(uri: Uri, name: String, mimeType: String) {
+            AfterCallDecision.routeAtCallEnd(context, uri, name, mimeType, isHeld = AfterCallDecisions.peek(context, name) != null)
+        }
+
+        override fun backsUpWhileHeld(): Boolean = AfterCallDecision.backsUpWhileHeld(context)
 
         override fun ask(name: String) = AfterCallDecision.ask(context, name)
 

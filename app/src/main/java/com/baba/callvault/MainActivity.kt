@@ -9,6 +9,7 @@
 
 package com.baba.callvault
 
+import com.baba.callvault.data.isAfterCallAskOnOpen
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,6 +29,11 @@ import kotlinx.coroutines.launch
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
+import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
+import com.baba.callvault.ui.screens.AfterCallWaitingDialog
+import com.baba.callvault.ui.screens.AfterCallWaitingState
+import kotlinx.coroutines.withContext
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.system.AppLock
 import com.baba.callvault.system.permissions.PermissionChecks
@@ -103,6 +109,14 @@ class MainActivity : AppCompatActivity() {
      */
     private var openTranscript by mutableStateOf<String?>(null)
 
+    /** The waiting-calls list is up (GitHub #94). Saved across a rotation; the rows themselves are read again. */
+    private var waitingListOpen by mutableStateOf(false)
+
+    /** Session tracking for the list: a fresh creation, or a return after 30 s in the background (elapsedRealtime). */
+    private var createdFresh = false
+    private var stoppedAtElapsed = -1L
+    private var sessionCheckPending = false
+
     /**
      * The start-screen gate (G17-C): read on IO before the app is drawn. While it reads, nothing is drawn (the window background
      * shows); NEWER draws the "newer data" card instead of the app, so no screen or ViewModel meets a database it cannot read.
@@ -123,6 +137,8 @@ class MainActivity : AppCompatActivity() {
         // switch, process restore) restores what was still waiting, because the Intent keeps the
         // request that was already acted on. C75: the read is guarded against hostile extras.
         applyRequests(LaunchRequests.forCreate(savedInstanceState, intent))
+        createdFresh = savedInstanceState == null
+        waitingListOpen = savedInstanceState?.getBoolean(KEY_WAITING_LIST_OPEN) == true
         // "Restart now": a start that came by that route says so in the always-on log (first creation only).
         if (savedInstanceState == null) {
             com.baba.callvault.data.RestoreRestart.noteArrival(applicationContext, intent)
@@ -156,6 +172,7 @@ class MainActivity : AppCompatActivity() {
                         openTranscript = openTranscript,
                         onOpenTranscriptHandled = { openTranscript = null }
                     )
+                    if (waitingListOpen) AfterCallWaitingDialog(onClose = { waitingListOpen = false })
                     }
                 }
                 // Background only. The prompt is coming or already up, so there is nothing to act on
@@ -198,6 +215,9 @@ class MainActivity : AppCompatActivity() {
         lockEnabled = AppLock.isEnabled(this)
         applySecureFlag()
         if (AppLock.isEnabled(this) && !isUnlocked) promptForUnlock()
+        val away = if (stoppedAtElapsed >= 0L) android.os.SystemClock.elapsedRealtime() - stoppedAtElapsed else -1L
+        sessionCheckPending = AfterCallPolicy.isNewSession(createdFresh, away)
+        createdFresh = false
     }
 
     override fun onResume() {
@@ -218,6 +238,56 @@ class MainActivity : AppCompatActivity() {
         // A listener a hop left open is closed when the app opens, whatever the mode (the keep-alive may be dead; one marker read on IO, nothing when none).
         com.baba.callvault.integrations.adb.DuringCallsWd.requestPairingClose(applicationContext, com.baba.callvault.integrations.adb.PairingRefreshRunner.CloseTrigger.APP_START)
         requestOutgoingCallsPermissionOnce()
+        AfterCallWaitingState.isOpen = waitingListOpen
+        if (sessionCheckPending) {
+            sessionCheckPending = false
+            maybeShowWaitingList()
+        }
+    }
+
+    override fun onPause() {
+        // The call-end pop-up is suppressed only while the list is in front of the user (R2-M3).
+        AfterCallWaitingState.isOpen = false
+        super.onPause()
+    }
+
+    /**
+     * Opens the waiting-calls list when every condition of [AfterCallPolicy.shouldShowWaitingOnOpen] holds. The store and the catalog
+     * are read off the main thread; the overlay is read, and the decision taken, back on it (the overlay's flag is main-thread only).
+     * The reason it was skipped is written once per session.
+     */
+    private fun maybeShowWaitingList() {
+        val app = applicationContext
+        val prefs = AppPreferences(app)
+        if (!prefs.isAfterCallAskOnOpen()) return
+        val hasDestination = notificationDestination != NotificationDestination.None || openRecording != null || openTranscript != null
+        lifecycleScope.launch {
+            val waiting = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    AfterCallDecisions.all(app).filterNot { it.deleteRequested }
+                        .count { com.baba.callvault.data.recordings.RecordingCatalog.contains(app, it.displayName) != false }
+                }.getOrNull()
+            }
+            val keyguard = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked ?: true
+            val reason = if (waiting == null) null else AfterCallPolicy.shouldShowWaitingOnOpen(
+                askOnOpen = prefs.isAfterCallAskOnOpen(), modeIsAsk = prefs.getAfterCallMode() == AppPreferences.AfterCallMode.ASK,
+                wizardDone = prefs.isWizardCompleted(), keyguardLocked = keyguard,
+                callInProgress = com.baba.callvault.ui.screens.AfterCallOverlay.isCallInProgress(app),
+                overlayShowing = com.baba.callvault.ui.screens.AfterCallOverlay.isShowing, waitingCount = waiting,
+                newSession = true, launchHasDestination = hasDestination,
+            )
+            when (reason) {
+                AfterCallPolicy.OnOpen.SHOW -> {
+                    waitingListOpen = true
+                    AfterCallWaitingState.isOpen = true
+                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_ONOPEN_SHOWN, com.baba.callvault.utils.safelog.Arg.count(waiting ?: 0)))
+                }
+                null -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_ONOPEN_SKIPPED, com.baba.callvault.utils.safelog.Arg.code(AfterCallPolicy.OnOpen.NONE)))
+                else -> if (reason != AfterCallPolicy.OnOpen.OFF && reason != AfterCallPolicy.OnOpen.NONE) {
+                    com.baba.callvault.system.diagnostics.CallEndLog.record(app, com.baba.callvault.utils.safelog.SafeLine.of(com.baba.callvault.utils.safelog.templates.CallLines.AFTERCALL_ONOPEN_SKIPPED, com.baba.callvault.utils.safelog.Arg.code(reason)))
+                }
+            }
+        }
     }
 
     /**
@@ -260,11 +330,13 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         // Requests not yet acted on (for instance waiting behind the lock) outlive the recreation (C160).
         LaunchRequests(notificationDestination, openRecording, openTranscript).writeTo(outState)
+        outState.putBoolean(KEY_WAITING_LIST_OPEN, waitingListOpen)
         if (isChangingConfigurations) outState.putBoolean(KEY_IS_UNLOCKED, isUnlocked)
     }
 
     override fun onStop() {
         super.onStop()
+        stoppedAtElapsed = android.os.SystemClock.elapsedRealtime()
         // Re-lock on the way out, so returning from the recents list asks again — but a rotation is
         // not a way out. Without this guard the recreated Activity's onStart would fire a second
         // biometric prompt before the restored flag above could be of any use.
@@ -353,6 +425,7 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         /** Survives an Activity recreation only; never written when the process is going away. */
         const val KEY_IS_UNLOCKED = "is_unlocked"
+        const val KEY_WAITING_LIST_OPEN = "waiting_list_open"
 
         /** Key of the app subtree's saved state while the lock surface is up (C157). */
         const val APP_STATE_KEY = "app_navigation"

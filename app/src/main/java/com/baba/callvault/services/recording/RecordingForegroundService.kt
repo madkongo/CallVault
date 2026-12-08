@@ -2279,7 +2279,7 @@ class RecordingForegroundService : Service() {
                 writeMetadataSidecar(name, lastModified, "com.android.phone", mix.appCallMix, mix.gapsNow(), mix.sources)
                 // While a keep-or-delete answer is pending, neither hand-off runs: AfterCallDecision.keep
                 // runs both (and the Drive route below) once the user says keep.
-                if (!isHeld) {
+                if (!isHeld || AfterCallDecision.backsUpWhileHeld(applicationContext)) {
                     // Route the .json details to Drive too (issue #49). Must be here, after the write above,
                     // because the audio's StorageRouter.route runs synchronously below while this coroutine is
                     // still going — routing the sidecar from there could fire before the file exists. In
@@ -2290,7 +2290,7 @@ class RecordingForegroundService : Service() {
                     )
                     // After the catalog entry exists, never before: the transcription runner resolves the
                     // audio through the catalog, so queueing first would race it to "no longer in the catalog".
-                    TranscriptionScheduler.transcribeAfterCallIfEnabled(applicationContext, name)
+                    if (!isHeld) TranscriptionScheduler.transcribeAfterCallIfEnabled(applicationContext, name)
                 }
                 // Draw it now rather than when the user opens it, and read the audio's own length once (BabApps #530); this phone has just come
                 // off a call, and they have not asked to wait for anything yet.
@@ -2303,7 +2303,7 @@ class RecordingForegroundService : Service() {
             }
         }
         recordHealth(sizeBytes, name, mix, mix.callAtMs, judged)
-        if (!isHeld) StorageRouter.route(applicationContext, uri, name, mimeType)
+        AfterCallDecision.routeAtCallEnd(applicationContext, uri, name, mimeType, isHeld) // held: only with backup on (BabApps #548)
     }
 
     /**
