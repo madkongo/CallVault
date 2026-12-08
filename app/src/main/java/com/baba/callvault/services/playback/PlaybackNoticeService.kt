@@ -203,18 +203,26 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
 
     // ---- the media session (headset buttons, media controls, Stop on Android 13+) ----
 
+    /** What the headset, the media controls and the Stop custom action call. Every one goes to the one command entry. */
+    @androidx.annotation.VisibleForTesting
+    internal val sessionCallback = object : MediaSession.Callback() {
+        override fun onPlay() = fromSession { PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.MEDIA_SESSION) }
+        override fun onPause() = fromSession { PlaybackSession.command(PlaybackSession.Command.PAUSE, PlaybackSession.Source.MEDIA_SESSION) }
+        override fun onStop() = fromSession { PlaybackSession.command(PlaybackSession.Command.STOP, PlaybackSession.Source.MEDIA_SESSION) }
+        override fun onSeekTo(pos: Long) = fromSession { PlaybackSession.controller.seekTo(pos.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()) }
+        override fun onCustomAction(action: String, extras: Bundle?) = fromSession {
+            if (action == PlaybackNotice.CUSTOM_STOP) PlaybackSession.command(PlaybackSession.Command.STOP, PlaybackSession.Source.MEDIA_SESSION)
+        }
+    }
+
+    /** The state last given to the session, so a test can read what the media controls would draw. */
+    @androidx.annotation.VisibleForTesting
+    internal var lastPlaybackState: PlaybackState? = null
+
     private fun createSession() {
         PlaybackLog.ran(this, PlaybackOp.SESSION) {
             val session = MediaSession(this, "CallVaultPlayback")
-            session.setCallback(object : MediaSession.Callback() {
-                override fun onPlay() = fromSession { PlaybackSession.command(PlaybackSession.Command.PLAY, PlaybackSession.Source.MEDIA_SESSION) }
-                override fun onPause() = fromSession { PlaybackSession.command(PlaybackSession.Command.PAUSE, PlaybackSession.Source.MEDIA_SESSION) }
-                override fun onStop() = fromSession { PlaybackSession.command(PlaybackSession.Command.STOP, PlaybackSession.Source.MEDIA_SESSION) }
-                override fun onSeekTo(pos: Long) = fromSession { PlaybackSession.controller.seekTo(pos.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()) }
-                override fun onCustomAction(action: String, extras: Bundle?) = fromSession {
-                    if (action == PlaybackNotice.CUSTOM_STOP) PlaybackSession.command(PlaybackSession.Command.STOP, PlaybackSession.Source.MEDIA_SESSION)
-                }
-            }, Handler(Looper.getMainLooper()))
+            session.setCallback(sessionCallback, Handler(Looper.getMainLooper()))
             mediaSession = session
         }
     }
@@ -224,18 +232,9 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     }
 
     private fun updateSession() {
-        val session = mediaSession ?: return
         PlaybackLog.ran(this, PlaybackOp.SESSION) {
             val ctx = LocalizedContext.of(this)
             val snap = snapshot()
-            val title = PlaybackNotice.titleOf(ctx, snap.content, snap.label)
-            session.setMetadata(
-                MediaMetadata.Builder()
-                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
-                    .putLong(MediaMetadata.METADATA_KEY_DURATION, snap.state.durationMs.toLong())
-                    .build(),
-            )
             val playing = snap.state.phase == Phase.PLAYING
             val code = when (snap.state.phase) {
                 Phase.LOADING -> PlaybackState.STATE_BUFFERING
@@ -245,14 +244,23 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
             var actions = PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO
             if (snap.content.offersPlay) actions = actions or PlaybackState.ACTION_PLAY
             val position = (PlaybackSession.controller.livePositionMs() ?: snap.state.positionMs).toLong()
-            session.setPlaybackState(
-                PlaybackState.Builder()
-                    .setActions(actions)
-                    // Always present while the session lives: on Android 13+ this is the only Stop the media controls can draw.
-                    .addCustomAction(PlaybackState.CustomAction.Builder(PlaybackNotice.CUSTOM_STOP, ctx.getString(R.string.home_player_stop), R.drawable.ic_stop).build())
-                    .setState(code, position, if (playing) snap.state.speed else 0f, android.os.SystemClock.elapsedRealtime())
+            val state = PlaybackState.Builder()
+                .setActions(actions)
+                // Always present while the session lives: on Android 13+ this is the only Stop the media controls can draw.
+                .addCustomAction(PlaybackState.CustomAction.Builder(PlaybackNotice.CUSTOM_STOP, ctx.getString(R.string.home_player_stop), R.drawable.ic_stop).build())
+                .setState(code, position, if (playing) snap.state.speed else 0f, android.os.SystemClock.elapsedRealtime())
+                .build()
+            lastPlaybackState = state
+            val session = mediaSession ?: return@ran
+            val title = PlaybackNotice.titleOf(ctx, snap.content, snap.label)
+            session.setMetadata(
+                MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, title)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, snap.state.durationMs.toLong())
                     .build(),
             )
+            session.setPlaybackState(state)
             session.setSessionActivity(PlaybackNotice.openIntent(ctx, PlaybackSession.playingRecordingName()))
             session.isActive = true
         }
