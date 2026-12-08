@@ -111,6 +111,24 @@ class BootReceiverTest {
     }
 
     @Test
+    fun `QUICKBOOT_POWERON after this boot's BOOT_COMPLETED was handled does nothing`() {
+        // L3 (security review 2.5.2): the action is unprotected, so any app can send it in the first 10 minutes. Once the
+        // system's own BOOT_COMPLETED has run the boot path, a QUICKBOOT_POWERON (real or spoofed) must start nothing.
+        setBootCount(11)
+        assertTrue(askedAfter(Intent.ACTION_BOOT_COMPLETED, 30_000L).any { it.endsWith("DaemonKeepAliveService") })
+        assertTrue("nothing is started again", askedAfter("android.intent.action.QUICKBOOT_POWERON", 60_000L).isEmpty())
+    }
+
+    @Test
+    fun `only the first QUICKBOOT_POWERON of a boot runs the boot path, and a new boot gets its own`() {
+        setBootCount(12)
+        assertTrue(askedAfter("android.intent.action.QUICKBOOT_POWERON", 60_000L).any { it.endsWith("DaemonKeepAliveService") })
+        assertTrue("a second one in the same boot is ignored", askedAfter("android.intent.action.QUICKBOOT_POWERON", 90_000L).isEmpty())
+        setBootCount(13)
+        assertTrue("a new boot is handled", askedAfter("android.intent.action.QUICKBOOT_POWERON", 60_000L).any { it.endsWith("DaemonKeepAliveService") })
+    }
+
+    @Test
     fun `other actions are never a boot`() {
         assertFalse(BootReceiver.isGenuineBoot("android.intent.action.MY_PACKAGE_REPLACED", uptimeMs = 1_000L))
     }

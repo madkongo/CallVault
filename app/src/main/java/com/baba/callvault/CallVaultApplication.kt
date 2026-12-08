@@ -101,6 +101,10 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             )
             return
         }
+        // E1 (owner, 2026-12-08): "Hide recordings" is decided once per install, before anything reads it: ON for a new install,
+        // unchanged for every existing one. Two small prefs reads and one package-info read; nothing after the first start.
+        runCatching { com.baba.callvault.system.storage.HideRecordingsDefault.settle(applicationContext) }
+            .onFailure { com.baba.callvault.utils.AppLogger.w("CV:HideRecordings", "Could not settle the default: ${it.javaClass.simpleName}") }
         AppLogger.init(applicationContext)
         // BabApps #536: a playback notice a dead process left behind has no player to answer its buttons. Main process only (after the
         // :restart, :lockedboot and :drive returns above); nothing plays at process start, so any 4755 on screen is stale.

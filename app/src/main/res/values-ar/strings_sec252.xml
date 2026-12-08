@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="after_call_tap_obscured">تطبيق آخر يعرض فوق CallVault، لذلك تم تجاهل هذه النقرة. أغلق نافذة ذلك التطبيق أو أجب من الإشعار.</string>
+    <string name="hide_recordings_suggest_title">إخفاء التسجيلات عن التطبيقات الأخرى؟</string>
+    <string name="hide_recordings_suggest_text">التطبيقات التي يمكنها قراءة الموسيقى والصوت لديك يمكنها أيضًا قراءة مكالماتك.</string>
+    <string name="hide_recordings_suggest_turn_on">تشغيل</string>
+    <string name="hide_recordings_suggest_not_now">ليس الآن</string>
+</resources>

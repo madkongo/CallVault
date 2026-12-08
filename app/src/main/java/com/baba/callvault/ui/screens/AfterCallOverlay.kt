@@ -181,6 +181,33 @@ internal object AfterCallOverlay {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) view.findOnBackInvokedDispatcher() else null
     }
 
+    /** Whether the app lock is on; a seam for tests. Read off the main thread (prefs and BiometricManager). */
+    @androidx.annotation.VisibleForTesting
+    internal var isAppLockOn: (Context) -> Boolean = { AppLock.isEnabled(it) }
+
+    /**
+     * The card's text under "Keep this recording?". With the app lock on, the card is drawn outside the app before any unlock, so it
+     * names neither the person, the number nor the calling app: "Call · 4:07" (security review 2.5.2, E9). The outcome and backup
+     * lines carry no name and stay.
+     */
+    internal fun subtitleFor(context: Context, held: AfterCallDecisions.Held, appLockOn: Boolean): String =
+        listOfNotNull(
+            AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held), hideWho = appLockOn),
+            AfterCallText.detailLines(context, held),
+        ).joinToString("\n")
+
+    /** What the shown card says, or null with no card; for tests. Main thread. */
+    @androidx.annotation.VisibleForTesting
+    internal fun shownSubtitleForTest(): String? = window?.subtitleForTest()
+
+    /** The window's root view while it is on screen, for tests. Main thread. */
+    @androidx.annotation.VisibleForTesting
+    internal fun rootForTest(): View? = window?.rootForTest()
+
+    /** Whether the last gesture on the window was obscured by another app's window, for tests. Main thread. */
+    @androidx.annotation.VisibleForTesting
+    internal fun lastGestureObscuredForTest(): Boolean = window?.obscuredForTest() == true
+
     private class Question(val displayName: String, val subtitle: String)
 
     /** One shown window: its view, its Compose owners, and the state the card draws. */
@@ -200,7 +227,19 @@ internal object AfterCallOverlay {
         /** Held strongly: SharedPreferences keeps listeners only weakly. Called on the main thread. */
         private val storeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
 
+        /** The last gesture on the card: a Delete under another app's window is refused (security review 2.5.2, L4). */
+        private val obscured = ObscuredTouch.Tracker()
+
+        fun subtitleForTest(): String? = question?.subtitle
+        fun rootForTest(): View = root
+        fun obscuredForTest(): Boolean = obscured.lastGestureObscured
+
         private val root = object : FrameLayout(context) {
+            override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+                obscured.onMotion(event.actionMasked, event.flags)
+                return super.dispatchTouchEvent(event)
+            }
+
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
                     AfterCallOverlay.closeUnanswered(context)
@@ -321,7 +360,7 @@ internal object AfterCallOverlay {
                 val next = withContext(Dispatchers.IO) {
                     runCatching {
                         AfterCallDecisions.nextToAsk(context)?.let { held ->
-                            Question(held.displayName, listOfNotNull(AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)), AfterCallText.detailLines(context, held)).joinToString("\n"))
+                            Question(held.displayName, subtitleFor(context, held, isAppLockOn(context)))
                         }
                     }.getOrNull()
                 }
@@ -336,6 +375,10 @@ internal object AfterCallOverlay {
         }
 
         private fun answer(displayName: String, keep: Boolean) {
+            if (!keep && obscured.lastGestureObscured) {
+                ObscuredTouch.refuse(context, ObscuredTouch.Answer.OVERLAY_DELETE)
+                return
+            }
             if (isAnswering) return
             if (!AfterCallPolicy.acceptsTap(shownAtMs, SystemClock.elapsedRealtime())) return
             isAnswering = true

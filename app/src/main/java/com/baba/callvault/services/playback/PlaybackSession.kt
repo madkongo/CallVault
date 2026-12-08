@@ -204,6 +204,12 @@ object PlaybackSession {
             PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_REFUSED_LOCKED, Arg.code(source)))
             return
         }
+        // Security review 2.5.2, N1: with the app lock off too, a locked phone never starts a call's audio (the lock-screen media
+        // controls, a headset button, the notice). Unreadable counts as locked. Pause and Stop are not refused.
+        if (isKeyguardLocked(ctx)) {
+            PlaybackLog.record(ctx, SafeLine.of(UiLines.PLAYBACK_REFUSED_KEYGUARD, Arg.code(source)))
+            return
+        }
         controller.recheckCallGate()
         // The service goes to the foreground first, then focus is asked for (Android 15+ gives focus only to such an app).
         if (!ensureForeground(ctx)) {
@@ -215,6 +221,9 @@ object PlaybackSession {
         val after = controller.state.value.phase
         if (after != Phase.PLAYING && after != Phase.LOADING) host?.end(StopReason.PLAY_REFUSED)
     }
+
+    private fun isKeyguardLocked(ctx: Context): Boolean =
+        runCatching { ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull() != false
 
     private fun ensureForeground(ctx: Context): Boolean = host?.promote() ?: startNotice(ctx)
 

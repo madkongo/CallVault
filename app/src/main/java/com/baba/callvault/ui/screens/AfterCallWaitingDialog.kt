@@ -73,6 +73,10 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
     val committing = remember { mutableStateOf(emptySet<String>()) }
     val openedAt = rememberSaveable { SystemClock.elapsedRealtime() }
     fun guardOpen() = WaitingListModel.acceptsTap(openedAt, SystemClock.elapsedRealtime())
+    // Security review 2.5.2, L4: Delete, Delete all and Keep all are refused when another app's window covered the list during the tap.
+    val obscured = remember { ObscuredTouch.Tracker() }
+    fun refusedObscured(answer: ObscuredTouch.Answer): Boolean =
+        obscured.lastGestureObscured.also { if (it) ObscuredTouch.refuse(context, answer) }
 
     /** Commits the marks of [names] (the real delete), once each; the row leaves when the store says so. */
     fun commit(names: Collection<String>) {
@@ -135,9 +139,13 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
                         row = row,
                         isDeleted = row.name in model.pending,
                         canUndo = row.name !in committing.value,
-                        onKeep = { if (guardOpen()) runIo { AfterCallDecision.keepAndTell(context, row.name) } },
+                        onKeep = {
+                            if (guardOpen() && !refusedObscured(ObscuredTouch.Answer.LIST_KEEP)) runIo { AfterCallDecision.keepAndTell(context, row.name) }
+                        },
+                        deleteModifier = Modifier.trackObscured(obscured),
+                        keepModifier = Modifier.trackObscured(obscured),
                         onDelete = {
-                            if (!guardOpen() || isLocked(context)) return@WaitingRow
+                            if (!guardOpen() || isLocked(context) || refusedObscured(ObscuredTouch.Answer.LIST_DELETE)) return@WaitingRow
                             model = model.delete(row.name, SystemClock.elapsedRealtime())
                         },
                         onUndo = { model = model.undo(row.name) },
@@ -150,13 +158,13 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
                 if (model.batch.any { it in model.pending && it !in committing.value }) {
                     TextButton(onClick = { model = model.undoAll() }) { Text(stringResource(R.string.after_call_waiting_undo_all)) }
                 } else {
-                    TextButton(onClick = {
-                        if (!guardOpen()) return@TextButton
+                    TextButton(modifier = Modifier.trackObscured(obscured), onClick = {
+                        if (!guardOpen() || refusedObscured(ObscuredTouch.Answer.LIST_KEEP_ALL)) return@TextButton
                         val names = rows.filter { it.name !in model.pending }.map { it.name }
                         runIo { names.forEach { AfterCallDecision.keepAndTell(context, it) } }
                     }) { Text(stringResource(R.string.after_call_waiting_keep_all)) }
-                    TextButton(onClick = {
-                        if (!guardOpen() || isLocked(context)) return@TextButton
+                    TextButton(modifier = Modifier.trackObscured(obscured), onClick = {
+                        if (!guardOpen() || isLocked(context) || refusedObscured(ObscuredTouch.Answer.LIST_DELETE_ALL)) return@TextButton
                         confirmDeleteAll = ArrayList(rows.filter { it.name !in model.pending }.map { it.name })
                     }) { Text(stringResource(R.string.after_call_waiting_delete_all), color = MaterialTheme.colorScheme.error) }
                 }
@@ -173,7 +181,8 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
             title = { Text(pluralStringResource(R.plurals.after_call_waiting_delete_all_title, names.size, names.size)) },
             text = { Text(stringResource(R.string.after_call_waiting_delete_all_message)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.trackObscured(obscured), onClick = {
+                    if (refusedObscured(ObscuredTouch.Answer.LIST_DELETE_ALL)) return@TextButton
                     confirmDeleteAll = null
                     if (isLocked(context)) return@TextButton
                     model = model.deleteAll(names, SystemClock.elapsedRealtime())
@@ -187,7 +196,16 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
 private val ModelSaver = Saver<WaitingListModel, ArrayList<String>>(save = { it.encode() }, restore = { WaitingListModel.decode(it) })
 
 @Composable
-private fun WaitingRow(row: Row, isDeleted: Boolean, canUndo: Boolean, onKeep: () -> Unit, onDelete: () -> Unit, onUndo: () -> Unit) {
+private fun WaitingRow(
+    row: Row,
+    isDeleted: Boolean,
+    canUndo: Boolean,
+    onKeep: () -> Unit,
+    onDelete: () -> Unit,
+    onUndo: () -> Unit,
+    deleteModifier: Modifier = Modifier,
+    keepModifier: Modifier = Modifier,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(row.title, style = MaterialTheme.typography.bodyLarge)
         row.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -198,8 +216,8 @@ private fun WaitingRow(row: Row, isDeleted: Boolean, canUndo: Boolean, onKeep: (
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.after_call_delete), color = MaterialTheme.colorScheme.error) }
-                Button(onClick = onKeep) { Text(stringResource(R.string.after_call_keep)) }
+                OutlinedButton(onClick = onDelete, modifier = deleteModifier) { Text(stringResource(R.string.after_call_delete), color = MaterialTheme.colorScheme.error) }
+                Button(onClick = onKeep, modifier = keepModifier) { Text(stringResource(R.string.after_call_keep)) }
             }
         }
     }

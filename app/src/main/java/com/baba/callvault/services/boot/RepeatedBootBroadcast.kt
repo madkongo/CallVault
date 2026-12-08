@@ -20,6 +20,7 @@ object RepeatedBootBroadcast {
     const val NONE = -1
     private const val PREFS = "boot_window_gate"
     private const val KEY_BOOT_COUNT = "last_boot_completed_count"
+    private const val KEY_QUICKBOOT_COUNT = "last_quickboot_count"
 
     /** True only when both counts are known and equal: this boot already got its window. */
     fun isRepeat(storedCount: Int, currentCount: Int): Boolean = storedCount != NONE && currentCount != NONE && storedCount == currentCount
@@ -28,6 +29,23 @@ object RepeatedBootBroadcast {
     fun seenThisBoot(context: Context): Boolean {
         val current = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, NONE) }.getOrDefault(NONE)
         return isRepeat(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_BOOT_COUNT, NONE), current)
+    }
+
+    /**
+     * QUICKBOOT_POWERON is not a protected broadcast: any app can send it (security review 2.5.2, L3). It is acted on only while this
+     * boot's own boot handling has not run yet: true (ignore it) when BOOT_COMPLETED of this boot was noted, or a QUICKBOOT_POWERON of
+     * this boot was already accepted. The one accepted is remembered, so a second one, real or not, does nothing.
+     *
+     * An unreadable boot count is not a repeat (the uptime window alone decides, as before): the system's BOOT_COMPLETED still comes on
+     * every phone and is the boot path that counts, so this broadcast is only ever an early extra.
+     */
+    fun noteQuickBootAndIsRepeat(context: Context): Boolean {
+        val current = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, NONE) }.getOrDefault(NONE)
+        if (current == NONE) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (isRepeat(prefs.getInt(KEY_BOOT_COUNT, NONE), current) || isRepeat(prefs.getInt(KEY_QUICKBOOT_COUNT, NONE), current)) return true
+        prefs.edit().putInt(KEY_QUICKBOOT_COUNT, current).apply()
+        return false
     }
 
     /**

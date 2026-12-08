@@ -157,6 +157,8 @@ fun PermissionsScreen(
             AppPreferences(activityContext).setRecordingFolderUri(uri)
             // Calls kept while the folder was not usable are saved into it (review N5).
             com.baba.callvault.system.storage.FolderProtection.onFolderChosen(activityContext)
+            AppPreferences(activityContext).setNomediaCreatedByUs(false)
+            com.baba.callvault.system.storage.HideRecordings.applyAsync(activityContext)
         }
         onPermissionGranted()
     }

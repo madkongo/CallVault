@@ -27,8 +27,8 @@ internal object AfterCallText {
     private const val SEPARATOR = " · "
 
     /** "Call with Dana recorded · 4:07", "WhatsApp call recorded", or "Call recorded". */
-    fun notificationTitle(context: Context, displayName: String, durationMs: Long): String {
-        val (party, app) = whoOf(displayName)
+    fun notificationTitle(context: Context, displayName: String, durationMs: Long, hideWho: Boolean = false): String {
+        val (party, app) = if (hideWho) NOBODY else whoOf(displayName)
         val head = when {
             party != null -> context.getString(R.string.after_call_title_party, party)
             app != null -> context.getString(R.string.after_call_title_app, app)
@@ -42,8 +42,8 @@ internal object AfterCallText {
      * The pop-up's line under "Keep this recording?": "Dana · 4:07". No "just now": the card can be looked at
      * long after the call, behind other calls' questions.
      */
-    fun popupSubtitle(context: Context, displayName: String, durationMs: Long): String {
-        val (party, app) = whoOf(displayName)
+    fun popupSubtitle(context: Context, displayName: String, durationMs: Long, hideWho: Boolean = false): String {
+        val (party, app) = if (hideWho) NOBODY else whoOf(displayName)
         val who = party ?: app ?: context.getString(R.string.after_call_popup_call)
         val line = listOfNotNull(who, AfterCallPolicy.formatDuration(durationMs)).joinToString(SEPARATOR)
         // G09-A F2: while the distribution is frozen the question never states a 24-hour outcome (design 3.5, r3-M2).
@@ -82,6 +82,12 @@ internal object AfterCallText {
     /** The recording's length from its container; 0 (unknown, omitted) when it cannot be read. Blocking. */
     fun durationOf(context: Context, held: AfterCallDecisions.Held): Long =
         runCatching { AudioDecoder.durationMs(context, held.uri) }.getOrDefault(0L)
+
+    /**
+     * Who, when [hideWho]: nobody. With the app lock on, the question is asked outside the app before any unlock, so it names neither
+     * the person, the number nor the calling app ("Call · 4:07"; security review 2.5.2, E9).
+     */
+    private val NOBODY: Pair<String?, String?> = null to null
 
     private fun whoOf(displayName: String): Pair<String?, String?> {
         val parsed = runCatching { RecordingsRepository.parseName(displayName) }.getOrNull()

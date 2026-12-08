@@ -1414,7 +1414,7 @@ fun HomeScreen(
                     // Settings this version could not read, and paused backups and clean-up while a skip list is unreadable (G09-A).
                     UnreadableSettingsCard(recordings = uiState.recordings, onDelete = viewModel::deleteRecording)
                     // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
-                    FolderPausedCard()
+                    FolderPausedCard(); HideRecordingsCard() // the one-time "Hide recordings from other apps?" (E1, existing installs)
                     // App calls not recorded on purpose: a switched-off app, or a phone that cannot tell the app (G03-A, #433).
                     SkippedAppCallsCard()
                     // What the recorder's trust checks refused or held back (W3-G13 §17.3).
