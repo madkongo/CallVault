@@ -76,6 +76,9 @@ object StartupNotices {
         if (closed != null) {
             StartupWindow.say(app, SafeLine.of(SystemLines.SW_READY_AFTER, Arg.seconds((StartupWindow.elapsedNow() - closed.openedAtElapsedMs).coerceAtLeast(0L) / 1000), Arg.count(closed.failedRuns), Arg.code(source)))
             closed.held.forEach { StartupWindow.say(app, SafeLine.of(SystemLines.SW_HELD_DROPPED, Arg.code(it), Arg.code(Close.READY))) }
+            // What this window's own end may have posted before the recorder connected: a lost pairing (4719) and a "check Wireless debugging" (4739) are moot now.
+            runCatching { SilentFailureNotifier.clearPairingLost(app) }
+            if (Held.WD_CHECK in closed.held) runCatching { SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(app) }
         }
         val now = SystemClock.elapsedRealtime()
         val sweep = closed != null || lastSweepAt == Long.MIN_VALUE || now - lastSweepAt >= SWEEP_EVERY_MS
@@ -133,7 +136,8 @@ object StartupNotices {
 
     private fun tellPairingLost(context: Context, gate: StartupWindow.Gate): Boolean {
         val told = SilentFailureNotifier.warnPairingLost(context)
-        StartupWindow.say(context, SafeLine.of(SystemLines.SW_NOTICE, Arg.code(EndNotice.PAIRING_LOST_4719), Arg.code(ReadinessNotice.PAIRING_LOST), Arg.flag(told)))
+        // Only reached with no window open (a held cause returns earlier), so the line says so: a reader must not infer a window ran.
+        StartupWindow.say(context, SafeLine.of(SystemLines.SW_NOTICE_NO_WINDOW, Arg.code(EndNotice.PAIRING_LOST_4719), Arg.code(ReadinessNotice.PAIRING_LOST), Arg.flag(told)))
         closeAfterPost(context, gate, told)
         return told
     }
@@ -147,15 +151,16 @@ object StartupNotices {
 
     /**
      * One bring-up run ended. Free when no window is open. Up: the ready step. Down in a call's own bring-up: the window ends now and the cause is told
-     * during the call (the ring itself is no evidence: the call's bring-up may well succeed). Down otherwise: one more failed run.
+     * during the call (the ring itself is no evidence: the call's bring-up may well succeed). Down otherwise: one more failed run, but only for the caller
+     * that LED the run ([ledRun]): callers that joined it share its one result, which is one failure, not one each (GP M1).
      */
-    fun onRunEnded(context: Context, up: Boolean, isCall: Boolean) {
+    fun onRunEnded(context: Context, up: Boolean, isCall: Boolean, ledRun: Boolean) {
         val app = context.applicationContext
         if (StartupWindow.currentOpen(app) == null) return
         when {
             up -> launcher { runCatching { onRecorderReady(app, ReadySource.BRING_UP_RUN) } }
             isCall -> launcher { runCatching { judge(app, Close.CALL_BRINGUP_FAILED) } }
-            else -> StartupWindow.noteFailedRun(app)
+            ledRun -> StartupWindow.noteFailedRun(app)
         }
     }
 
@@ -190,23 +195,52 @@ object StartupNotices {
         }
     }
 
-    /** Posts the ONE notice for [cause], then (after the post) closes the window. */
+    /** A notice that cannot be posted is tried again at every judgement for this long; then the window ends without one (a post that never works must not loop for ever). */
+    internal const val GIVE_UP_AFTER_MS = 2 * StartupWindowPolicy.HARD_CAP_MS
+
+    /**
+     * Posts the ONE notice for [cause], then (only if it really went out) closes the window. A notice that was not posted (the re-read inside it found the cause gone,
+     * or the post failed) leaves the window open for the next judgement: closed and nobody told is the one outcome never allowed.
+     */
     private fun tell(app: Context, snap: StartupWindow.Snapshot, why: Close, cause: ReadinessNotice?) {
         val wdCheckHeld = Held.WD_CHECK in snap.held
-        val end = StartupWindowPolicy.endNotice(cause, wdCheckHeld, wdProvenOff = wdCheckHeld && wdState(app) == WdState.OFF)
+        val wd = if (wdCheckHeld) wdState(app) else null
+        val end = StartupWindowPolicy.endNotice(cause, wdCheckHeld, wdProvenOff = wd == WdState.OFF, wdUnreadable = wd == WdState.UNKNOWN || wd == WdState.NO_INFO)
         val posted = when (end) {
             EndNotice.PAIRING_LOST_4719 -> SilentFailureNotifier.warnPairingLost(app)
             EndNotice.WD_SWITCH_ON_4739 -> SilentFailureNotifier.askToSwitchWirelessDebuggingOn(app, WdAsk.SWITCH_ON)
+            EndNotice.WD_CHECK_4739 -> SilentFailureNotifier.askToSwitchWirelessDebuggingOn(app, WdAsk.CHECK)
             EndNotice.RECORDER_DOWN_4716 -> SilentFailureNotifier.warnRecorderDownNow(app, DownSource.STARTUP_END)
         }
-        StartupWindow.say(
-            app,
-            if (cause != null) SafeLine.of(SystemLines.SW_NOTICE, Arg.code(end), Arg.code(cause), Arg.flag(posted))
-            else SafeLine.of(SystemLines.SW_NOTICE, Arg.code(end), Arg.code(Unreadable.UNREADABLE), Arg.flag(posted)),
-        )
-        // A late binder may have connected while the notice went out: then it is false, and the ready step takes it down.
-        if (RecorderConnection.isConnected) return onRecorderReady(app, ReadySource.END_RECHECK)
+        val shownCause: Enum<*> = cause ?: Unreadable.UNREADABLE
+        // A late binder may have connected while the notice went out: then it is false, and the ready step takes it (and what it just posted) down.
+        if (RecorderConnection.isConnected) {
+            StartupWindow.say(app, SafeLine.of(SystemLines.SW_NOTICE, Arg.code(end), Arg.code(shownCause), Arg.flag(posted)))
+            onRecorderReady(app, ReadySource.END_RECHECK)
+            return cancelPosted(app, end)
+        }
+        if (!posted) return notPosted(app, snap, why, end, shownCause)
+        StartupWindow.say(app, SafeLine.of(SystemLines.SW_NOTICE, Arg.code(end), Arg.code(shownCause), Arg.flag(true)))
         dropped(app, StartupWindow.close(app, why), why, nothingPosted = false, kept = end)
+    }
+
+    private fun notPosted(app: Context, snap: StartupWindow.Snapshot, why: Close, end: EndNotice, shownCause: Enum<*>) {
+        val age = StartupWindow.elapsedNow() - snap.openedAtElapsedMs
+        if (age < GIVE_UP_AFTER_MS) {
+            StartupWindow.say(app, SafeLine.of(SystemLines.SW_NOTICE_NOT_POSTED, Arg.code(end), Arg.code(shownCause), Arg.seconds(age / 1000)))
+            return
+        }
+        StartupWindow.say(app, SafeLine.of(SystemLines.SW_GAVE_UP, Arg.code(end), Arg.code(shownCause), Arg.seconds(age / 1000)))
+        dropped(app, StartupWindow.close(app, why), why, nothingPosted = true)
+    }
+
+    /** What the window's own end posted, taken down because the recorder connected meanwhile (4716 is the ready step's own). */
+    private fun cancelPosted(app: Context, end: EndNotice) {
+        when (end) {
+            EndNotice.PAIRING_LOST_4719 -> runCatching { SilentFailureNotifier.clearPairingLost(app) }
+            EndNotice.WD_SWITCH_ON_4739, EndNotice.WD_CHECK_4739 -> runCatching { SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(app) }
+            EndNotice.RECORDER_DOWN_4716 -> Unit
+        }
     }
 
     private enum class Unreadable { UNREADABLE }
@@ -219,7 +253,7 @@ object StartupNotices {
     private fun coveredBy(held: Held, end: EndNotice?): Boolean = when (end) {
         EndNotice.RECORDER_DOWN_4716 -> held == Held.RECORDER_DOWN
         EndNotice.PAIRING_LOST_4719 -> held == Held.PAIRING_LOST
-        EndNotice.WD_SWITCH_ON_4739 -> held == Held.WD_CHECK
+        EndNotice.WD_SWITCH_ON_4739, EndNotice.WD_CHECK_4739 -> held == Held.WD_CHECK
         null -> false
     }
 

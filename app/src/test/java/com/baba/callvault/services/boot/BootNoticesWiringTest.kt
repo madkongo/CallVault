@@ -22,7 +22,6 @@ import com.baba.callvault.services.recording.DownSource
 import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.system.health.SilentFailureNotifier
 import io.mockk.unmockkAll
-import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,15 +130,14 @@ class BootNoticesWiringTest {
         assertTrue("proven: the shell read says off", 4739 in ids())
     }
 
-    @Test fun `the 'was that you' question is held inside the window and not marked as asked`() {
+    @Test fun `the 'was that you' question is never held by the window - start-up cannot answer it, so it is asked at once`() {
         var posted = 0
         WdAsking.poster = { _, _ -> posted++; true }
         open()
-        assertFalse(WdAsking.askOnce(app, nobodyKnows = true))
-        assertEquals(0, posted)
-        assertTrue(log(), log().contains("SW_HELD WD_ASK"))
-        StartupWindow.close(app, Close.READY)
-        assertTrue("asked after the window", WdAsking.askOnce(app, nobodyKnows = true))
+        assertTrue(WdAsking.askOnce(app, nobodyKnows = true))
+        assertEquals(1, posted)
+        assertFalse(log(), log().contains("SW_HELD WD_ASK"))
+        assertFalse("asked once for this ASKING", WdAsking.askOnce(app, nobodyKnows = true))
         assertEquals(1, posted)
     }
 
@@ -188,44 +186,73 @@ class BootNoticesWiringTest {
         assertTrue("no window: posted as before", SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT))
     }
 
-    // ---- who calls what: the production wiring, by name ----
+    // ---- what the production wiring does, by behaviour ----
 
-    private fun src(rel: String) = File("src/main/java/com/baba/callvault/$rel").readText()
-
-    @Test fun `every place that knows the recorder is up calls the one ready step`() {
-        listOf(
-            "services/recording/DaemonKeepAliveService.kt" to listOf("ReadySource.KEEP_ALIVE)", "ReadySource.KEEP_ALIVE_REPOST)"),
-            "services/boot/AdbConnectionService.kt" to listOf("ReadySource.BOOT_SERVICE"),
-            "CallVaultApplication.kt" to listOf("ReadySource.APP_START"),
-            "server/RecorderBackend.kt" to listOf("ReadySource.MODE_SWITCH"),
-            "server/ShizukuLifecycleWatcher.kt" to listOf("ReadySource.SHIZUKU_BOUND"),
-        ).forEach { (file, needles) -> needles.forEach { assertTrue("$file must call onRecorderReady with $it", src(file).contains(it)) } }
-        // the two that clear for other reasons stay as they are
-        assertFalse(src("services/recording/RecordingSwitch.kt").contains("onRecorderReady"))
-        assertFalse(src("server/ModeSwitchTransaction.kt").contains("onRecorderReady"))
-    }
-
-    @Test fun `the 4720 text is built from the window's view of the cause`() {
-        assertTrue(src("services/recording/DaemonKeepAliveService.kt").contains("StartupWindow.shownNotice(this, ReadinessNoticeText.current(this, ready), ready)"))
-    }
-
-    @Test fun `the keep-alive tick, the backup alarm and the app start all judge a window`() {
-        assertTrue(src("services/recording/DaemonKeepAliveService.kt").contains("StartupNotices.judge(applicationContext)"))
-        assertTrue(src("services/recording/KeepAliveBackupAlarm.kt").contains("StartupNotices.judge(it)"))
-        assertTrue(src("CallVaultApplication.kt").contains("StartupWindow.openAtAppStart(applicationContext)"))
-        assertTrue(src("services/boot/BootReceiver.kt").contains("StartupWindow.openWindow("))
-    }
-
-    @Test fun `the old in-memory boot hold is gone`() {
-        assertFalse(File("src/main/java/com/baba/callvault/services/boot/BootAlertPolicy.kt").exists())
-        listOf("services/boot/AdbConnectionService.kt", "services/recording/DaemonKeepAliveService.kt").forEach {
-            assertFalse(it, src(it).contains("DeferredBootAlert") || src(it).contains("BootAlertPolicy"))
+    private class OrderContext(base: android.content.Context, private val app: Application) : android.content.ContextWrapper(base) {
+        /** Whether the window already existed at the moment each service was asked to start. */
+        val windowOpenAtStart = mutableListOf<Boolean>()
+        override fun startForegroundService(service: Intent): android.content.ComponentName? {
+            windowOpenAtStart += StartupWindow.currentOpen(app) != null
+            throw IllegalStateException("not allowed")
+        }
+        override fun startService(service: Intent): android.content.ComponentName? {
+            windowOpenAtStart += StartupWindow.currentOpen(app) != null
+            throw IllegalStateException("not allowed")
         }
     }
 
-    @Test fun `every call of ensureRunning counts as a run through the one wrapper`() {
-        val backend = src("server/RecorderBackend.kt")
-        assertTrue(backend.contains("StartupNotices.onRunEnded(context, up, BringUpDeadline.isSet())"))
-        assertTrue("one wrapper on the one result of ensureRunning, not a second copy of its body", backend.contains("}.also { up -> runCatching { com.baba.callvault.services.boot.StartupNotices.onRunEnded("))
+    @Test fun `the boot receiver opens the window before the first service is asked to start, so no first run can fail ahead of it`() {
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        val context = OrderContext(app, app)
+        BootReceiver().also { it.uptimeMs = { 5_000L } }.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertTrue("services were asked to start", context.windowOpenAtStart.size >= 3)
+        assertTrue("the window existed at every start: ${context.windowOpenAtStart}", context.windowOpenAtStart.all { it })
+        assertTrue(log(), log().contains("SW_OPENED start-up window opened by BOOT_RECEIVER"))
+    }
+
+    @Test fun `a first run that fails right after the boot broadcast is held and counted, not posted`() {
+        StartupTestKit.cause(ReadinessNotice.NEEDS_WIFI_TO_RESTART)
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        BootReceiver().also { it.uptimeMs = { 5_000L } }.onReceive(OrderContext(app, app), Intent(Intent.ACTION_BOOT_COMPLETED))
+        StartupNotices.onRunEnded(app, up = false, isCall = false, ledRun = true)
+        assertFalse(SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT))
+        assertEquals(1, StartupWindow.currentOpen(app)!!.failedRuns)
+        assertFalse(4716 in ids())
+    }
+
+    @Test fun `the keep-alive notice reads starting up while a start-up cause is held, then names the cause once the window ran out`() {
+        open()
+        assertEquals(ReadinessNotice.STARTING, StartupWindow.shownNotice(app, ReadinessNotice.NEEDS_WIFI, ready = false))
+        StartupTestKit.elapsed += StartupWindowPolicy.HARD_CAP_MS
+        assertEquals(ReadinessNotice.NEEDS_WIFI, StartupWindow.shownNotice(app, ReadinessNotice.NEEDS_WIFI, ready = false))
+    }
+
+    @Test fun `a window that ran out is judged by the tick's coalesced request, once however many ticks ask`() {
+        StartupTestKit.cause(ReadinessNotice.SHIZUKU_NOT_RUNNING)
+        val queued = mutableListOf<() -> Unit>()
+        StartupNotices.launcher = { queued += it }
+        open()
+        StartupTestKit.elapsed += StartupWindowPolicy.HARD_CAP_MS
+        repeat(3) { StartupNotices.requestJudge(app) }
+        assertEquals("one judgement queued at a time", 1, queued.size)
+        queued.single()()
+        assertEquals(1, ids().count { it == 4716 })
+        StartupNotices.requestJudge(app)
+        assertEquals("the next request is accepted once the first has run", 2, queued.size)
+    }
+
+    @Test fun `a failure after the window ended is posted at once, nothing remembers the old boot hold`() {
+        StartupTestKit.cause(ReadinessNotice.NEEDS_WIFI)
+        open()
+        StartupWindow.close(app, Close.TIMED_OUT)
+        assertTrue(SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT))
+        assertTrue(4716 in ids())
+    }
+
+    @Test fun `a run that failed for a caller that only joined another's run is not a second failed run`() {
+        open()
+        StartupNotices.onRunEnded(app, up = false, isCall = false, ledRun = true)
+        repeat(2) { StartupNotices.onRunEnded(app, up = false, isCall = false, ledRun = false) }
+        assertEquals("one real run, three callers", 1, StartupWindow.currentOpen(app)!!.failedRuns)
     }
 }

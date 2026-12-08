@@ -79,10 +79,10 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
 
 ### Also in 2.5.2 (CHANGELOG only, not on the card)
 
-- **No false "can't record" notices while the phone starts up.** After a restart CallVault gives itself two minutes to come up
-  before it says calls are not being recorded, the notification then reads "starting up", and one notice tells the cause if
-  it really failed. The lock-screen "can't record yet" notice is shown only while the phone is locked, and "ready" clears
-  every "can't record" notice.
+- **No false "can't record" notices while the phone starts up.** After a restart CallVault gives itself a few minutes to come
+  up before it says calls are not being recorded, the notification reads "starting up" meanwhile, and one notice tells the
+  cause if it really failed (at once when nothing at start-up can fix it). The lock-screen "can't record yet" notice is
+  shown only while the phone is locked, and "ready" clears the start-up warnings.
   <!-- 🧪 VERIFYING (BabApps #538): unit- and Robolectric-tested; the 120 s and 3 min limits are 📐 CALCULATED from one OnePlus 12
   boot. To settle it: restart the OnePlus 12 twice (unlock at once; leave it locked for 2 min) and report what the shade shows. -->
 - **Wireless debugging only during calls (Wi-Fi only).** A new choice for the built-in mode: Wireless debugging stays off

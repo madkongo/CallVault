@@ -235,10 +235,9 @@ class DaemonKeepAliveService : Service() {
                 if (!usesAdb()) downDiagnosisThread.handler()?.let { h -> h.removeCallbacks(shizukuDiagnosisWork); h.post(shizukuDiagnosisWork) }
             }
             // BabApps #538: a start-up window that has run out is judged here (it replaces the old held-back boot alert): the cause is read fresh and ONE notice for it
-            // is posted. Off main on the diagnosis worker; the worker is gone only while this service tears down, and then the backup alarm or the next process judges it.
-            runCatching {
-                if (StartupWindow.currentOpen(applicationContext) != null) downDiagnosisThread.post(Runnable { StartupNotices.judge(applicationContext) })
-            }.onFailure { AppLogger.w(TAG, "Start-up window check failed: ${it.javaClass.simpleName}") }
+            // is posted. requestJudge is coalesced (one judgement queued at a time) and off main; a process killed here is judged by the window's end alarm or the backup alarm.
+            runCatching { if (StartupWindow.currentOpen(applicationContext) != null) StartupNotices.requestJudge(applicationContext) }
+                .onFailure { AppLogger.w(TAG, "Start-up window check failed: ${it.javaClass.simpleName}") }
             runCatching { downAlert.onTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             runCatching { autoBlockerTick(alive) }
@@ -388,7 +387,11 @@ class DaemonKeepAliveService : Service() {
                 shizukuMode = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
             )
         },
-        post = { reason -> SilentFailureNotifier.warnRecorderDown(applicationContext, reason) },
+        // One notice for one cause (BabApps #538): a lost pairing is told as its own 4719, never as a 4716 beside it.
+        post = { reason ->
+            if (ReadinessNoticeText.current(applicationContext, ready = false) == ReadinessNotice.PAIRING_LOST) SilentFailureNotifier.warnPairingLost(applicationContext)
+            else SilentFailureNotifier.warnRecorderDown(applicationContext, reason)
+        },
         clear = { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) },
         alwaysOnLog = { line -> com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, line) },
     )

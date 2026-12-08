@@ -76,7 +76,9 @@ class StartupWindowPolicyTest {
     @Test fun `the end notice is 4719 for PAIRING_LOST, 4739 for proven WD off, 4716 otherwise, never two`() {
         assertEquals(EndNotice.PAIRING_LOST_4719, StartupWindowPolicy.endNotice(ReadinessNotice.PAIRING_LOST, wdCheckHeld = true, wdProvenOff = true))
         assertEquals(EndNotice.WD_SWITCH_ON_4739, StartupWindowPolicy.endNotice(ReadinessNotice.STARTING, wdCheckHeld = true, wdProvenOff = true))
-        assertEquals("an unreadable WD state is never proof", EndNotice.RECORDER_DOWN_4716, StartupWindowPolicy.endNotice(ReadinessNotice.STARTING, wdCheckHeld = true, wdProvenOff = false))
+        assertEquals("an unreadable WD state is never proof, so it never says 'turn on'", EndNotice.WD_CHECK_4739, StartupWindowPolicy.endNotice(ReadinessNotice.STARTING, wdCheckHeld = true, wdProvenOff = false, wdUnreadable = true))
+        assertEquals("a named cause keeps its own words", EndNotice.RECORDER_DOWN_4716, StartupWindowPolicy.endNotice(ReadinessNotice.NEEDS_WIFI, wdCheckHeld = true, wdProvenOff = false, wdUnreadable = true))
+        assertEquals("a readable state that is on holds nothing to say", EndNotice.RECORDER_DOWN_4716, StartupWindowPolicy.endNotice(ReadinessNotice.STARTING, wdCheckHeld = true, wdProvenOff = false))
         assertEquals("no 4739 was held", EndNotice.RECORDER_DOWN_4716, StartupWindowPolicy.endNotice(ReadinessNotice.NEEDS_WIFI, wdCheckHeld = false, wdProvenOff = true))
         assertEquals(EndNotice.RECORDER_DOWN_4716, StartupWindowPolicy.endNotice(null, wdCheckHeld = false, wdProvenOff = false))
     }

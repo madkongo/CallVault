@@ -76,9 +76,6 @@ object StartupWindowPolicy {
         /** 4719, Android forgot the pairing. */
         PAIRING_LOST(4719),
 
-        /** 4736, "was that you?" about Wireless debugging turned off. */
-        WD_ASK(4736),
-
         /** 4739 in its "check it" form (the state could not be read). */
         WD_CHECK(4739),
     }
@@ -121,15 +118,17 @@ object StartupWindowPolicy {
     }
 
     /** The one notice that follows a close that tells (section 4.4): never two. */
-    enum class EndNotice { PAIRING_LOST_4719, WD_SWITCH_ON_4739, RECORDER_DOWN_4716 }
+    enum class EndNotice { PAIRING_LOST_4719, WD_SWITCH_ON_4739, WD_CHECK_4739, RECORDER_DOWN_4716 }
 
     /**
      * 4719 for a lost pairing (it says what to do: pair again), 4739 only when Wireless debugging is PROVEN off and a 4739 was held (the write is
-     * blocked, the user must switch it on), 4716 with the cause's words otherwise.
+     * blocked, the user must switch it on), the "check it" 4739 when it was held and Wireless debugging still cannot be read (Android 17 hides it) and no better
+     * cause is named, 4716 with the cause's words otherwise.
      */
-    fun endNotice(cause: ReadinessNotice?, wdCheckHeld: Boolean, wdProvenOff: Boolean): EndNotice = when {
+    fun endNotice(cause: ReadinessNotice?, wdCheckHeld: Boolean, wdProvenOff: Boolean, wdUnreadable: Boolean = false): EndNotice = when {
         cause == ReadinessNotice.PAIRING_LOST -> EndNotice.PAIRING_LOST_4719
         wdCheckHeld && wdProvenOff -> EndNotice.WD_SWITCH_ON_4739
+        wdCheckHeld && wdUnreadable && (cause == null || cause == ReadinessNotice.STARTING || cause == ReadinessNotice.STUCK) -> EndNotice.WD_CHECK_4739
         else -> EndNotice.RECORDER_DOWN_4716
     }
 

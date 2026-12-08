@@ -13,6 +13,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.server.ShizukuStatus
+import com.baba.callvault.server.ShizukuStatusCache
 import com.baba.callvault.services.boot.StartupWindowPolicy.Close
 import com.baba.callvault.services.boot.StartupWindowPolicy.Held
 import com.baba.callvault.services.recording.ReadinessNotice
@@ -64,10 +66,16 @@ object StartupWindow {
     private val lock = Any()
     @Volatile private var cache: Snapshot? = null
     @Volatile private var loaded = false
+
+    /** The last read of the saved window failed: unknown is not "absent", so no new window is opened over it (it is read again on the next call). */
+    @Volatile private var unreadable = false
     private val saidOnce: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     @Volatile internal var elapsedNow: () -> Long = { SystemClock.elapsedRealtime() }
     @Volatile internal var wallNow: () -> Long = { System.currentTimeMillis() }
+    /** Whether this is the main thread (a test runs on it, so it is a seam): the keep-alive notice, built there, never makes the first file read of the saved window. */
+    @Volatile internal var onMainThread: () -> Boolean = { Looper.myLooper() == Looper.getMainLooper() }
+    @Volatile internal var shizukuNotInstalled: () -> Boolean = { ShizukuStatusCache.fresh(SystemClock.elapsedRealtime()) == ShizukuStatus.NOT_INSTALLED }
     @Volatile internal var bootCountOf: (Context) -> Int = { c -> runCatching { Settings.Global.getInt(c.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1) }
 
     // ---- reading ----
@@ -92,16 +100,18 @@ object StartupWindow {
 
     private fun loadedSnapshot(context: Context): Snapshot? {
         if (loaded) return cache
-        synchronized(lock) {
-            if (loaded) return cache
-            cache = try {
-                read(context)
-            } catch (e: Exception) {
-                say(context, SafeLine.of(SystemLines.SW_WINDOW_UNREADABLE, Arg.failure(e)))
-                null
-            }
-            loaded = true
-            return cache
+        return synchronized(lock) { loadedSnapshotLocked(context) }
+    }
+
+    private fun loadedSnapshotLocked(context: Context): Snapshot? {
+        if (loaded) return cache
+        return try {
+            read(context).also { cache = it; loaded = true; unreadable = false }
+        } catch (e: Exception) {
+            // Not "loaded, absent": the next call reads again, and nothing opens a new window over one that may exist (BabApps #538 round 2).
+            unreadable = true
+            if (saidOnce.add("unreadable")) say(context, SafeLine.of(SystemLines.SW_WINDOW_UNREADABLE, Arg.failure(e)))
+            null
         }
     }
 
@@ -121,16 +131,21 @@ object StartupWindow {
         )
     }
 
-    /** Kept in memory first; the file follows. `commit()` off the main thread, `apply()` on it (no disk wait on the looper): a lost apply only shortens a hold. */
-    private fun save(context: Context, snap: Snapshot) {
+    /**
+     * Kept in memory first; the file follows. `commit()` off the main thread, `apply()` on it (no disk wait on the looper) for what only shortens a hold
+     * (a failed run, a held kind). The OPEN and the CLOSE are committed: a lost open restarts the hold from a later `openedAt`, a lost close reopens a
+     * window that ended, so they are committed wherever they are made (one small file, once each per boot).
+     */
+    private fun save(context: Context, snap: Snapshot, commit: Boolean = false) {
         cache = snap
         loaded = true
+        unreadable = false
         try {
             val editor = prefs(context).edit()
                 .putInt(KEY_BOOT_COUNT, snap.bootCount).putLong(KEY_BOOT_WALL, snap.bootWallMs).putLong(KEY_OPENED_AT, snap.openedAtElapsedMs)
                 .putInt(KEY_FAILED_RUNS, snap.failedRuns).putString(KEY_HELD, snap.held.joinToString(",") { it.name })
                 .putString(KEY_CLOSED, snap.closed?.name)
-            if (Looper.myLooper() == Looper.getMainLooper()) editor.apply() else if (!editor.commit()) throw java.io.IOException("commit returned false")
+            if (commit || !onMainThread()) { if (!editor.commit()) throw java.io.IOException("commit returned false") } else editor.apply()
         } catch (e: Exception) {
             say(context, SafeLine.of(SystemLines.SW_WINDOW_NOT_SAVED, Arg.failure(e)))
         }
@@ -148,11 +163,19 @@ object StartupWindow {
             if (saidOnce.add("not_reopened")) say(context, SafeLine.of(SystemLines.SW_NOT_REOPENED, Arg.code(by)))
             return false
         }
+        // A saved window that cannot be read may be this boot's: a new one over it would restart its hold. Nothing is held until it can be read.
+        if (unreadable) {
+            if (saidOnce.add("not_opened_unreadable")) say(context, SafeLine.of(SystemLines.SW_NOT_OPENED_UNREADABLE, Arg.code(by)))
+            return false
+        }
+        val earlier = cache
+        if (earlier != null && earlier.closed == null) say(context, SafeLine.of(SystemLines.SW_PREVIOUS_UNFINISHED, Arg.count(earlier.failedRuns)))
         val count = bootCountOf(context)
         val elapsed = elapsedNow()
         if (count < 0) say(context, SafeLine.of(SystemLines.SW_BOOT_ID_FALLBACK))
-        save(context, Snapshot(count, wallNow() - elapsed, elapsed, failedRuns = 0, held = emptySet(), closed = null))
+        save(context, Snapshot(count, wallNow() - elapsed, elapsed, failedRuns = 0, held = emptySet(), closed = null), commit = true)
         saidOnce.clear()
+        StartupWindowAlarm.arm(context, elapsed + StartupWindowPolicy.HARD_CAP_MS + StartupWindowAlarm.MARGIN_MS)
         say(
             context,
             SafeLine.of(SystemLines.SW_OPENED, Arg.code(by), Arg.code(if (count >= 0) BootIdBy.BOOT_COUNT else BootIdBy.WALL_CLOCK), Arg.seconds(StartupWindowPolicy.HARD_CAP_MS / 1000)),
@@ -187,7 +210,7 @@ object StartupWindow {
      */
     fun gate(context: Context, kind: Held, cause: ReadinessNotice?, source: String): Gate {
         val snap = currentOpen(context) ?: return Gate.POST
-        return when (StartupWindowPolicy.classify(cause)) {
+        return when (classNow(cause)) {
             StartupWindowPolicy.CauseClass.NOT_DOWN -> Gate.POST
             StartupWindowPolicy.CauseClass.PROVEN -> Gate(held = false, closeAfterPost = Close.PROVEN_CAUSE)
             StartupWindowPolicy.CauseClass.STARTUP -> {
@@ -204,12 +227,16 @@ object StartupWindow {
         }
     }
 
+    /** The policy's class, with one fact only the status cache knows: Shizuku not installed folds into "not running", but nothing at boot can install it (proven). */
+    private fun classNow(cause: ReadinessNotice?): StartupWindowPolicy.CauseClass =
+        if (cause == ReadinessNotice.SHIZUKU_NOT_RUNNING && shizukuNotInstalled()) StartupWindowPolicy.CauseClass.PROVEN else StartupWindowPolicy.classify(cause)
+
     private enum class CauseWord { UNREADABLE }
 
     private fun causeWord(cause: ReadinessNotice?): Enum<*> = cause ?: CauseWord.UNREADABLE
 
     /** The source of a held notice as a closed word: only the sources this change gates exist. */
-    private enum class HeldSource { BOOT, BOOT_HELD, SHIZUKU_NO_BIND, PAIRING, WD_ASK, WD_CHECK, UNNAMED_SOURCE }
+    private enum class HeldSource { BOOT, BOOT_HELD, SHIZUKU_NO_BIND, PAIRING, WD_CHECK, UNNAMED_SOURCE }
 
     private fun heldSourceOf(source: String): Enum<*> = HeldSource.entries.firstOrNull { it.name == source } ?: HeldSource.UNNAMED_SOURCE
 
@@ -233,9 +260,10 @@ object StartupWindow {
     fun close(context: Context, why: Close): Snapshot? {
         val before = synchronized(lock) {
             val snap = currentOpen(context) ?: return null
-            save(context, snap.copy(closed = why))
+            save(context, snap.copy(closed = why), commit = true)
             snap
         }
+        StartupWindowAlarm.cancel(context)
         say(context, SafeLine.of(SystemLines.SW_CLOSED, Arg.code(why), Arg.seconds(ageSeconds(before)), Arg.count(before.failedRuns)))
         return before
     }
@@ -243,8 +271,10 @@ object StartupWindow {
     /** What 4720 shows while the window is open and the cause is one start-up resolves: "starting up", the truth. Otherwise [notice] as it is. */
     fun shownNotice(context: Context, notice: ReadinessNotice, ready: Boolean): ReadinessNotice {
         if (ready || notice == ReadinessNotice.STARTING) return notice
+        // The first read of the saved window is a file read: never on the looper that builds this text. It is started off main, and the next text has it.
+        if (!loaded && onMainThread()) { StartupNotices.launcher { runCatching { current(context) } }; return notice }
         val snap = currentOpen(context) ?: return notice
-        if (StartupWindowPolicy.classify(notice) != StartupWindowPolicy.CauseClass.STARTUP) return notice
+        if (classNow(notice) != StartupWindowPolicy.CauseClass.STARTUP) return notice
         if (StartupWindowPolicy.dueClose(elapsedNow() - snap.openedAtElapsedMs, snap.failedRuns) != null) return notice
         if (saidOnce.add("starting:$notice")) say(context, SafeLine.of(SystemLines.SW_STARTING_SHOWN, Arg.code(notice)))
         return ReadinessNotice.STARTING
@@ -255,8 +285,10 @@ object StartupWindow {
     }
 
     internal fun resetForTest() {
-        synchronized(lock) { cache = null; loaded = false; saidOnce.clear() }
+        synchronized(lock) { cache = null; loaded = false; unreadable = false; saidOnce.clear() }
+        onMainThread = { Looper.myLooper() == Looper.getMainLooper() }
         elapsedNow = { SystemClock.elapsedRealtime() }
         wallNow = { System.currentTimeMillis() }
+        shizukuNotInstalled = { ShizukuStatusCache.fresh(SystemClock.elapsedRealtime()) == ShizukuStatus.NOT_INSTALLED }
     }
 }

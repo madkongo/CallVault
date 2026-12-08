@@ -32,3 +32,4 @@ androidx.work.impl.foreground.SystemForegroundService	CONTAINED	hosts workers on
 .services.recording.VoipRingListenerService	NO_DB	ring structure in memory only
 androidx.startup.InitializationProvider	NO_DB	AndroidX startup; WorkManager's initializer is removed from it (G17-C)
 .services.recording.NoticeSwipeReceiver	NO_DB	only the notice run kept in its own small preferences file (cv_error_notice); no database is opened
+.services.boot.StartupWindowAlarmReceiver	NO_DB	start-up window end alarm: judges the window, no database

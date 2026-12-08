@@ -36,6 +36,8 @@ internal object StartupTestKit {
         StartupWindow.elapsedNow = { elapsed }
         StartupWindow.wallNow = { 1_700_000_000_000L + elapsed }
         StartupWindow.bootCountOf = { BOOT_COUNT }
+        StartupWindow.onMainThread = { false }
+        StartupWindow.shizukuNotInstalled = { false }
         StartupNotices.launcher = { work -> work() }
         StartupNotices.keepAliveRunning = { true }
         File(app.filesDir, "usb_debugging_events.txt").delete()

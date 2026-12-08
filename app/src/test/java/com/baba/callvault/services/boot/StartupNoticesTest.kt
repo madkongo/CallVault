@@ -121,7 +121,7 @@ class StartupNoticesTest {
         StartupNotices.judge(app)
         assertEquals(1, ids().count { it == 4716 })
         assertTrue(log(), log().contains("SW_CLOSED TIMED_OUT after"))
-        assertTrue(log(), log().contains("SW_NOTICE RECORDER_DOWN_4716 for cause=NEEDS_WIFI_TO_RESTART after the window closed: posted=true"))
+        assertTrue(log(), log().contains("SW_NOTICE RECORDER_DOWN_4716 for cause=NEEDS_WIFI_TO_RESTART at the window's end: posted=true"))
         StartupNotices.judge(app)
         assertEquals("closed once, told once", 1, Regex("SW_NOTICE").findAll(log()).count())
     }
@@ -145,13 +145,23 @@ class StartupNoticesTest {
         assertTrue(log(), log().contains("SW_NOTICE PAIRING_LOST_4719"))
     }
 
-    @Test fun `Wireless debugging proven off with a held check is told as 4739, an unreadable state is not`() {
+    @Test fun `an unreadable Wireless debugging state with a held check is told as the check-it 4739, when no better cause is named`() {
         StartupTestKit.cause(ReadinessNotice.STARTING)
         openWindowWithRuns(2)
         StartupWindow.gate(app, Held.WD_CHECK, null, "WD_CHECK")
         StartupTestKit.elapsed += StartupWindowPolicy.STARTUP_GRACE_MS
         StartupNotices.wdState = { WdState.UNKNOWN }
-        // unreadable: the generic 4716, the check is dropped
+        StartupNotices.judge(app)
+        assertEquals(setOf(4739), ids())
+        assertTrue(log(), log().contains("SW_NOTICE WD_CHECK_4739"))
+    }
+
+    @Test fun `an unreadable Wireless debugging state does not hide a named cause - 4716 with its words, the check dropped`() {
+        StartupTestKit.cause(ReadinessNotice.NEEDS_WIFI_TO_RESTART)
+        openWindowWithRuns(2)
+        StartupWindow.gate(app, Held.WD_CHECK, null, "WD_CHECK")
+        StartupTestKit.elapsed += StartupWindowPolicy.STARTUP_GRACE_MS
+        StartupNotices.wdState = { WdState.UNKNOWN }
         StartupNotices.judge(app)
         assertEquals(setOf(4716), ids())
         assertTrue(log(), log().contains("SW_HELD_DROPPED WD_CHECK was held and is never shown (TIMED_OUT)"))
@@ -202,28 +212,28 @@ class StartupNoticesTest {
     @Test fun `a call's bring-up that fails ends the window at once and tells the cause during the call`() {
         StartupTestKit.cause(ReadinessNotice.NEEDS_WIFI_TO_RESTART)
         openWindowWithRuns(0)
-        StartupNotices.onRunEnded(app, up = false, isCall = true)
+        StartupNotices.onRunEnded(app, up = false, isCall = true, ledRun = true)
         assertTrue(4716 in ids())
         assertTrue(log(), log().contains("SW_CLOSED CALL_BRINGUP_FAILED"))
     }
 
     @Test fun `a call's bring-up that succeeds says nothing and ends the window ready`() {
         openWindowWithRuns(0)
-        StartupNotices.onRunEnded(app, up = true, isCall = true)
+        StartupNotices.onRunEnded(app, up = true, isCall = true, ledRun = true)
         assertTrue(ids().isEmpty())
         assertEquals(Close.READY, StartupWindow.current(app)!!.closed)
     }
 
     @Test fun `a background run that fails is one more failed run, not an alert`() {
         openWindowWithRuns(0)
-        StartupNotices.onRunEnded(app, up = false, isCall = false)
+        StartupNotices.onRunEnded(app, up = false, isCall = false, ledRun = true)
         assertEquals(1, StartupWindow.currentOpen(app)!!.failedRuns)
         assertTrue(ids().isEmpty())
     }
 
     @Test fun `with no window a run costs nothing and logs nothing`() {
-        StartupNotices.onRunEnded(app, up = false, isCall = true)
-        StartupNotices.onRunEnded(app, up = true, isCall = false)
+        StartupNotices.onRunEnded(app, up = false, isCall = true, ledRun = true)
+        StartupNotices.onRunEnded(app, up = true, isCall = false, ledRun = true)
         assertTrue(ids().isEmpty())
         assertFalse(log().contains("SW_"))
     }
