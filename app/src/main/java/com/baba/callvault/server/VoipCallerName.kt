@@ -63,7 +63,7 @@ internal object VoipCallerName {
         // One record at a time through `cmd notification get`, unredacted and a few KB each, rather
         // than the whole multi-megabyte dump under a timeout. The dump stays as the fallback for a
         // ROM whose shell command answers differently.
-        val dump = readPackageRecords(packageName) ?: readNotificationDump() ?: return null
+        val dump = readDump(packageName, Reader.NAME) ?: return null
         extractFromDump(dump, packageName)
     }.onFailure { AppLogger.d(TAG, "Caller lookup failed: ${it.message}") }.getOrNull()
 
@@ -83,7 +83,7 @@ internal object VoipCallerName {
      * is read instead of the text, which belongs to the app and the locale. Blocking, like [resolve].
      */
     fun answerState(packageName: String): AnswerState = runCatching {
-        val dump = readPackageRecords(packageName) ?: readNotificationDump() ?: return AnswerState.NO_NOTIFICATION
+        val dump = readDump(packageName, Reader.ANSWER) ?: return AnswerState.NO_NOTIFICATION
         extractAnswerState(dump, packageName)
     }.onFailure { AppLogger.d(TAG, "Answer lookup failed: ${it.message}") }.getOrDefault(AnswerState.NO_NOTIFICATION)
 
@@ -129,7 +129,7 @@ internal object VoipCallerName {
      * item 113); null when it has none. Blocking, like [resolve].
      */
     fun callFacts(packageName: String): VoipCallFacts? = runCatching {
-        val dump = readPackageRecords(packageName) ?: readNotificationDump() ?: return null
+        val dump = readDump(packageName, Reader.FACTS) ?: return null
         extractFacts(dump, packageName)
     }.onFailure { AppLogger.d(TAG, "Call facts lookup failed: ${it.message}") }.getOrNull()
 
@@ -257,21 +257,61 @@ internal object VoipCallerName {
 
     private val GENERIC_PACKAGE_PARTS = setOf("com", "org", "net", "android", "messenger", "app", "mobile")
 
-    /**
-     * [packageName]'s notification records, each from `cmd notification get <key>`, joined; null when
-     * the list command is unavailable or lists nothing for the package — the caller then falls back to
-     * the whole dump, which answers the same question more slowly.
-     */
-    private fun readPackageRecords(packageName: String): String? {
-        val list = shell("cmd notification list") ?: return null
-        val keys = keysFor(list, packageName)
-        if (keys.isEmpty()) return null
-        return keys.mapNotNull { key -> shell("cmd notification get ${ShellArg.quote(key)}") }
-            .joinToString("\n")
-            .takeIf { it.isNotBlank() }
+    /** What `cmd notification list` + `get` said for one package. */
+    internal sealed interface PackageRead {
+        /** The package's records, each from `cmd notification get`. */
+        class Records(val text: String) : PackageRead
+        /** The list command ran and holds no key for the package: no notification yet. Final, no dump can differ (#545 H1). */
+        object NoKey : PackageRead
+        /** The list command failed, or every `get` for a listed key failed: unknown, the whole dump may still answer. */
+        object Unavailable : PackageRead
     }
 
-    private fun readNotificationDump(): String? = shell("dumpsys notification --noredact")
+    private enum class Reader { NAME, ANSWER, FACTS }
+
+    /** One full dump per package and reader per call at most (#545 H1); a later one is allowed after this window, for the next call. */
+    private const val FALLBACK_WINDOW_MS = 300_000L
+    private val fallbackAt = HashMap<String, Long>()
+    internal var clockMs: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    internal var runShell: (String) -> String? = { shell(it) }
+
+    /** Test hook: forget the once-per-call dump budget. */
+    internal fun resetFallbackBudget() = synchronized(fallbackAt) { fallbackAt.clear() }
+
+    /**
+     * The text to parse for [packageName], or null for "no notification (yet)". The whole `dumpsys notification --noredact`
+     * runs only when the list command itself is unavailable, and then once per call per reader: it serialises every
+     * notification under the notification service's lock, and this is polled every 500 ms for up to 120 s (GitHub #97).
+     */
+    private fun readDump(packageName: String, reader: Reader): String? = when (val r = readPackageRecords(packageName)) {
+        is PackageRead.Records -> r.text
+        PackageRead.NoKey -> null
+        PackageRead.Unavailable -> if (takeFallback("$packageName|$reader")) readNotificationDump() else null
+    }
+
+    private fun takeFallback(key: String): Boolean = synchronized(fallbackAt) {
+        val now = clockMs()
+        val last = fallbackAt[key]
+        if (last != null && now - last in 0 until FALLBACK_WINDOW_MS) return false
+        fallbackAt[key] = now
+        true
+    }
+
+    internal fun looksLikeList(list: String): Boolean =
+        list.lineSequence().any { it.trim().split('|').size >= 5 }
+
+    internal fun readPackageRecords(packageName: String): PackageRead {
+        val list = runShell("cmd notification list") ?: return PackageRead.Unavailable
+        // An error or usage text from a ROM without the command is not a list: no line has the five `|` fields. Unknown, not "no key".
+        if (!looksLikeList(list)) return PackageRead.Unavailable
+        val keys = keysFor(list, packageName)
+        if (keys.isEmpty()) return PackageRead.NoKey
+        val text = keys.mapNotNull { key -> runShell("cmd notification get ${ShellArg.quote(key)}") }
+            .joinToString("\n")
+        return if (text.isBlank()) PackageRead.Unavailable else PackageRead.Records(text)
+    }
+
+    internal var readNotificationDump: () -> String? = { shell("dumpsys notification --noredact") }
 
     internal fun shell(command: String, shellPath: String = SHELL, timeoutMs: Long = DUMP_TIMEOUT_MS): String? =
         // Absolute path — see VoipAppIdentity. resolve() already returns null on any failure, so a
