@@ -863,7 +863,7 @@ internal class VoipCaptureSession(
         // the muxer or the descriptor, so nothing is stopped or released under a live writer.
         if (!writerDone) reportFault("VoIP stop: the capture thread is still finishing the file after ${STOP_JOIN_MS}ms; it finishes on its own")
         encoder = null; muxer = null; endLook?.closeOut({ startedNanos }, guardKit.hold::recordDiag) // never waited for: a look still reading says ONE TRACKS_LATE line
-        guardKit.hold.end()
+        guardKit.end()
         AppLogger.i(TAG, "VoIP capture stopped: ${finishLine()}")
         CaptureAudit.assertNoneLive("after stopping VoIP capture")
     }
@@ -881,7 +881,7 @@ internal class VoipCaptureSession(
         if (farAuditId != 0) { CaptureAudit.released(farAuditId); farAuditId = 0 }
         nearSlot.take()?.let(::releaseRecord)
         nearAuditId.getAndSet(0).let { if (it != 0) CaptureAudit.released(it) }
-        guardKit.hold.end()
+        guardKit.end()
         a11yWorker.shutdown()
         runCatching { encoder?.release() }
         runCatching { muxer?.release() }

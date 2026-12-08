@@ -202,8 +202,9 @@ internal class NearGuard(
     private var thirdPartySaid = false
     private var unreadableAtMs = Long.MIN_VALUE
     private var lastUid = -1 // the call app's uid at the last reading that had one; only said, never acted on. Like every field here it is touched by tick() only, and tick() runs on the call's one worker thread
-    private var hiddenUnread = 0 // unreadable readings since the last line said it; [totalUnread] is the call's count
-    private var totalUnread = 0
+    @Volatile private var hiddenUnread = 0 // unreadable readings since the last line said it; [totalUnread] is the call's count
+    @Volatile private var totalUnread = 0
+    private val finished = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /** The call app's captures could not be read: said with the uid last looked for, why, how many readings the gap hid since the last line and how many in all; at most once per [UNREADABLE_GAP_MS]. */
     private fun noteUnreadable(nowMs: Long) {
@@ -212,6 +213,15 @@ internal class NearGuard(
         hiddenUnread = 0
         unreadableAtMs = nowMs
         note(SafeLine.of(V.RT_A11Y_GUARD_READ, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.uid(lastUid), Arg.code(runCatching(capsWhy).getOrNull() ?: A11yWord.CAPS_NO_VALUE), Arg.count(hidden), Arg.count(totalUnread)))
+    }
+
+    /**
+     * The guard stops for this call: says, once and only when any reading was ever unreadable, how many were lost since the last [A11yWord.CAPS_UNREADABLE] line
+     * and in all, so readings hidden after the last line show too. Log only; may come from the stopping thread.
+     */
+    fun finish() {
+        if (totalUnread == 0 || !finished.compareAndSet(false, true)) return
+        diagOut(SafeLine.of(V.RT_A11Y_GUARD_FINAL, Arg.code(A11yWord.CAPS_UNREADABLE), Arg.count(hiddenUnread), Arg.count(totalUnread)))
     }
 
     /** Both silenced: said once per episode. */

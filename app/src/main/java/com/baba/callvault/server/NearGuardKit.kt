@@ -67,6 +67,9 @@ internal class NearGuardKit(
         return false
     }
 
+    /** The call's guard is done: its final unread count is said, then the list hold ends. */
+    fun end() { runCatching { near.finish() }; hold.end() }
+
     fun clearRetakeRequest() { retakeWantedAtMs.set(NO_REQUEST) }
 
     /** Why the guard gave up, for the evidence the app reads: the real cause, never a generic word. */

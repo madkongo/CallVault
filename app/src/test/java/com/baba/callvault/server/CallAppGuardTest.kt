@@ -461,6 +461,24 @@ class CallAppGuardTest {
         )
     }
 
+    @Test fun `the final line says the readings lost after the last line, once, and only when any were lost`() {
+        val f = Fake(caps = null)
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { A11yWord.CAPS_BUSY }) { lines += it }
+        r.tick(0) { false }; r.tick(1_000) { false }; r.tick(2_000) { false }
+        r.finish(); r.finish()
+        val last = lines.map { it.render() }.filter { it.contains("final:") }
+        assertEquals(listOf("VoIP a11y guard: CAPS_UNREADABLE final: 2 unread since the last line, 3 in all"), last)
+        assertTrue(f.calls.isEmpty())
+    }
+
+    @Test fun `no final line when every reading was readable`() {
+        val f = Fake(silencedCall.map { it.copy(silenced = false) })
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f) { lines += it }
+        r.tick(0) { false }
+        r.finish()
+        assertTrue(lines.none { it.render().contains("final:") })
+    }
+
     @Test fun `a reason that throws still gives the line and changes nothing`() {
         val f = Fake(caps = null)
         assertFalse(NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { error("x") }) { lines += it }.tick(0) { false })
