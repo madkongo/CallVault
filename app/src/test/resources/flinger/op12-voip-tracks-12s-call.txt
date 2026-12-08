@@ -1,0 +1,45 @@
+# Provenance: rows of the 2026-12-08 OnePlus 12 call log (12.8 s dump). Only the three tokens the log redacted to 0x[id] (Flags Format ChnMask) are put back on the input rows, with the values of the same phone's real idle row; the header is the real one. Output rows and the logger's own (cut) are verbatim.
+Output thread 0x[id], name AudioOut_D, tid 3763, type 0 (MIXER):
+Output devices: 0x1 (AUDIO_DEVICE_OUT_EARPIECE)
+9 Tracks of which 0 are active
+Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+Spat Meta Sce Silent Top
+S     99     no    4998/  10208     665      81 S  0x[id]  44100  1   d  4    -6     0     0     0         -8.3      false 00260DF3  69567       0 f         0        0      false        false   55.71 k    0    1   0      1    0
+S   2278     no    4998/  10208   18201    2909 S  0x[id]  44100  1   d  4   -12    -6    -6     0         -8.3      false 000015F4   5620       0 f         0        0      false        false   59.53 k    0    1   0      0    0
+S   2253     no     681/  10394   17993    2873 S  0x[id]  44100  5   5  4  -inf     0     0     0          -16      false 00002AF8  11000       0 f         0        0      false        false   55.02 k    0    1  10      0    1
+F3 S    733     no   23033/  10152    5985     758 S  0x[id]  48000  1   d  4   -22     0     0     0         -8.3      false [PHONE_REDACTED]       0 f         0        0      false        false   21.00 t    0    0   0      0    0
+S     59     no    4998/  10208     313      37 S  0x[id]  44100  1   d  4   -22     0     0     0         -8.3      false [PHONE_REDACTED]  12354       0 f         0        0      false        false   58.82 k    0    1   0      0    0
+F2 S    732     no   23033/  10152    5977     757 S  0x[id]  48000  1   d  4   -22     0     0     0         -8.3      false [PHONE_REDACTED]     48       0 f         0        0      false        false   unavail    0    0   0      1    0
+F4      827     no    5103/   1001    6857     873 I  0x[id]  48000  8   3  0  -inf   -10   -10 ...(cut)
+2245     no   28881/  10510   17929    2863 I  0x[id]  44100  3   1  0  -inf   -60   -60     0          -14      false [PHONE_REDACTED]  28288   28288 I         0        0      false        false       new    0    0   0      0    0
+Output thread 0x[id], name AudioOut_3D, tid 3798, type 0 (MIXER):
+Output devices: 0x10000 (AUDIO_DEVICE_OUT_TELEPHONY_TX)
+0 Tracks
+Output thread 0x[id], name AudioOut_45, tid 3799, type 0 (MIXER):
+Output devices: 0x1 (AUDIO_DEVICE_OUT_EARPIECE)
+1 Tracks of which 1 are active
+Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+Spat Meta Sce Silent Top
+2280    yes     681/  10394   18217    2913 A  0x[id]  48000  0   2  1     0     0     0     0            0      false [PHONE_REDACTED]  16320   12480 A         0        0      false        false  319.78 t    0    1   0      1    1
+Output thread 0x[id], name AudioOut_4D, tid 3812, type 0 (MIXER):
+Output devices: 0x10000 (AUDIO_DEVICE_OUT_TELEPHONY_TX)
+0 Tracks
+Output thread 0x[id], name AudioOut_43D, tid 7090, type 0 (MIXER):
+Output devices: 0x8000 (AUDIO_DEVICE_OUT_REMOTE_SUBMIX)
+1 Tracks of which 1 are active
+Type     Id Active Client(pid/uid) Session Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db  L dB  R dB  VS dB  PortVol dB  PortMuted   Server FrmCnt  FrmRdy F Underruns  Flushed BitPerfect InternalMute   Latency
+Spat Meta Sce Silent Top
+P   2284    yes    2130/   1041       0       0 A  0x[id]  48000  0   2  1     0     0     0     0            0      false 0003C400   6976    2816 A         0        0      false        false  122.59 t    0    0   0      1    0
+Output devices: 0x1 (AUDIO_DEVICE_OUT_EARPIECE)
+1 Tracks of which 0 are active
+Active     Id Client(pid/uid) Session Port Id  S  Flags   Format Chn mask  SRate Source   Server FrmCnt FrmRdy Sil   Latency
+yes   2279     681/  10394   18209    2911  A  0x000 00000001 00000010  48000      7 00043440   2880      0   n    0.06 t
+Output devices:  (Empty device types)
+1 Tracks of which 1 are active
+Active     Id Client(pid/uid) Session Port Id  S  Flags   Format Chn mask  SRate Source   Server FrmCnt FrmRdy Sil   Latency
+yes   2281     670/   2000   18225    2916  A  0x000 00000001 00000010  48000      8 0003CC00   3840      0   n   63.96 t
+Output devices:  (Empty device types)
+1 Tracks of which 1 are active
+Active     Id Client(pid/uid) Session Port Id  S  Flags   Format Chn mask  SRate Source   Server FrmCnt FrmRdy Sil   Latency
+yes   2282     670/   2000   18233    2918  A  0x000 00000001 00000010  48000      1 0003C000   7680      0   n   40.77 t
+-   Output devices:  (Empty device types)

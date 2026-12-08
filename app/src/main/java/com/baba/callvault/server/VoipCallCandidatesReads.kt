@@ -114,8 +114,30 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
         else (BoundedCall.run(BoundedName.CALLAPP_DEVICE, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let { captures(it, uid) } } as? BoundedResult.Done)?.value
 
     /** The live recording configurations, bounded by [capMs]; null when they could not be read (timed out, busy or threw). In-process: no fork. */
-    fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? =
-        (BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) } as? BoundedResult.Done)?.value
+    fun liveCaptures(capMs: Long): List<VoipCallCandidates.RawCap>? {
+        val r = BoundedCall.run(BoundedName.RETAKE_CAPTURES, capMs, log = { AppLogger.d(TAG, it.render()) }) { audioService()?.let(::captures) }
+        liveFailure.set(if (r is BoundedResult.Done) null else whyUnread(r))
+        return (r as? BoundedResult.Done)?.value
+    }
+
+    private val liveFailure = ThreadLocal<A11yWord?>()
+
+    /**
+     * Why the last [liveCaptures] CALLED BY THIS THREAD gave nothing; null when it read. Per thread, so the guard's worker is told about its own read and never about
+     * the feeder's or the service start's. Said by the guard (BabApps #523b), never acted on.
+     */
+    fun lastLiveFailure(): A11yWord? = liveFailure.get()
+
+    /** Clears this thread's answer; called before the guard's read so a read that never reached [liveCaptures] cannot leave an older word. */
+    fun clearLiveFailure() = liveFailure.remove()
+
+    /** The word for a bounded read that gave no list. */
+    internal fun whyUnread(r: BoundedResult<*>): A11yWord = when (r) {
+        BoundedResult.Busy -> A11yWord.CAPS_BUSY
+        BoundedResult.TimedOut -> A11yWord.CAPS_TIMED_OUT
+        is BoundedResult.Threw -> A11yWord.CAPS_THREW
+        else -> A11yWord.CAPS_NO_VALUE
+    }
 
     private val activeFlagNoted = java.util.concurrent.atomic.AtomicBoolean(false)
 

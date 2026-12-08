@@ -432,6 +432,84 @@ class CallAppGuardTest {
         assertEquals(2, lines.count { it.render().contains("CAPS_UNREADABLE") })
     }
 
+    @Test fun `an unreadable list says the uid it was looking for and why, after a reading that knew the uid`() {
+        val f = Fake(silencedCall.map { it.copy(silenced = false) })
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { A11yWord.CAPS_BUSY }) { lines += it }
+        r.tick(0) { false }
+        f.caps = null
+        r.tick(11_000) { false }
+        assertEquals("VoIP a11y guard: CAPS_UNREADABLE (call app uid $telegram, read CAPS_BUSY, 0 unread since the last line, 1 in all)", lines.single { it.render().contains("CAPS_UNREADABLE") }.render())
+        assertTrue("an unreadable list changes nothing", f.calls.isEmpty())
+    }
+
+    @Test fun `an unreadable list with no reason given says CAPS_NO_VALUE, and no uid yet says -1`() {
+        val f = Fake(caps = null)
+        NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f) { lines += it }.tick(0) { false }
+        assertEquals("VoIP a11y guard: CAPS_UNREADABLE (call app uid -1, read CAPS_NO_VALUE, 0 unread since the last line, 1 in all)", lines.single { it.render().contains("CAPS_UNREADABLE") }.render())
+    }
+
+    @Test fun `the hidden readings are counted and said with the next line`() {
+        val f = Fake(caps = null)
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { A11yWord.CAPS_BUSY }) { lines += it }
+        r.tick(0) { false }; r.tick(1_000) { false }; r.tick(2_000) { false }; r.tick(11_000) { false }
+        assertEquals(
+            listOf(
+                "VoIP a11y guard: CAPS_UNREADABLE (call app uid -1, read CAPS_BUSY, 0 unread since the last line, 1 in all)",
+                "VoIP a11y guard: CAPS_UNREADABLE (call app uid -1, read CAPS_BUSY, 2 unread since the last line, 4 in all)",
+            ),
+            lines.map { it.render() }.filter { it.contains("CAPS_UNREADABLE") },
+        )
+    }
+
+    @Test fun `the final line says the readings lost after the last line, once, and only when any were lost`() {
+        val f = Fake(caps = null)
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { A11yWord.CAPS_BUSY }) { lines += it }
+        r.tick(0) { false }; r.tick(1_000) { false }; r.tick(2_000) { false }
+        r.finish(); r.finish()
+        val last = lines.map { it.render() }.filter { it.contains("final:") }
+        assertEquals(listOf("VoIP a11y guard: CAPS_UNREADABLE final: 2 unread since the last line, 3 in all"), last)
+        assertTrue(f.calls.isEmpty())
+    }
+
+    @Test fun `no final line when every reading was readable`() {
+        val f = Fake(silencedCall.map { it.copy(silenced = false) })
+        val r = NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f) { lines += it }
+        r.tick(0) { false }
+        r.finish()
+        assertTrue(lines.none { it.render().contains("final:") })
+    }
+
+    @Test fun `a reason that throws still gives the line and changes nothing`() {
+        val f = Fake(caps = null)
+        assertFalse(NearGuard(CallAppGuard(), { f.caps }, { telegram }, { false }, f, capsWhy = { error("x") }) { lines += it }.tick(0) { false })
+        assertTrue(lines.single { it.render().contains("CAPS_UNREADABLE") }.render().contains("read CAPS_NO_VALUE"))
+        assertTrue(f.calls.isEmpty())
+    }
+
+    @Test fun `the reason belongs to the thread that read, and a busy slot says CAPS_BUSY`() {
+        val hold = java.util.concurrent.CountDownLatch(1)
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val holder = Thread { com.baba.callvault.integrations.adb.BoundedCall.run(com.baba.callvault.integrations.adb.BoundedName.RETAKE_CAPTURES, 5_000) { inside.countDown(); hold.await(10, java.util.concurrent.TimeUnit.SECONDS); "x" } }.apply { start() }
+        try {
+            assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            VoipCallCandidatesReads.clearLiveFailure()
+            assertNull(VoipCallCandidatesReads.liveCaptures(50))
+            assertEquals(A11yWord.CAPS_BUSY, VoipCallCandidatesReads.lastLiveFailure())
+            var other: A11yWord? = A11yWord.TRUE
+            Thread { other = VoipCallCandidatesReads.lastLiveFailure() }.apply { start(); join() }
+            assertNull("another thread sees none of this thread's reason", other)
+            VoipCallCandidatesReads.clearLiveFailure()
+            assertNull(VoipCallCandidatesReads.lastLiveFailure())
+        } finally { hold.countDown(); holder.join(5_000) }
+    }
+
+    @Test fun `each way the bounded read can fail has its own word`() {
+        assertEquals(A11yWord.CAPS_BUSY, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.Busy))
+        assertEquals(A11yWord.CAPS_TIMED_OUT, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.TimedOut))
+        assertEquals(A11yWord.CAPS_THREW, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.Threw(IllegalStateException("x"))))
+        assertEquals(A11yWord.CAPS_NO_VALUE, VoipCallCandidatesReads.whyUnread(com.baba.callvault.integrations.adb.BoundedResult.NoValue))
+    }
+
     @Test fun `an unknown call uid is said once and the guard cannot act`() {
         val f = Fake(silencedCall)
         val r = NearGuard(CallAppGuard(), { f.caps }, { -1 }, { false }, f) { lines += it }

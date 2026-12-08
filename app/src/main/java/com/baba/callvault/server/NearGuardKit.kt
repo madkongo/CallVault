@@ -39,7 +39,7 @@ internal class NearGuardKit(
     override fun trackSnapshot(moment: A11yWord) = tracksSnapshot(moment)
 
     val guard = CallAppGuard()
-    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, callAppDevice = callAppDevice, log = hold::record)
+    val near = NearGuard(guard, readCaps, callUid, userMuted, this, diag = hold::recordDiag, capped = hold::capped, callAppDevice = callAppDevice, log = hold::record, capsWhy = VoipCallCandidatesReads::lastLiveFailure, capsReadStart = VoipCallCandidatesReads::clearLiveFailure)
     private val retakeWantedAtMs = AtomicLong(NO_REQUEST)
 
     init {
@@ -66,6 +66,9 @@ internal class NearGuardKit(
         if (retakeWantedAtMs.compareAndSet(at, NO_REQUEST)) hold.record(SafeLine.of(V.RT_A11Y_GUARD, Arg.code(A11yWord.RETAKE_EXPIRED), Arg.uid(-1)))
         return false
     }
+
+    /** The call's guard is done: its final unread count is said, then the list hold ends. */
+    fun end() { runCatching { near.finish() }; hold.end() }
 
     fun clearRetakeRequest() { retakeWantedAtMs.set(NO_REQUEST) }
 
