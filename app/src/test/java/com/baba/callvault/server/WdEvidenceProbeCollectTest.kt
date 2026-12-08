@@ -21,9 +21,11 @@ class WdEvidenceProbeCollectTest {
     private class Fake(val answer: (String) -> Answer) : WdEvidenceProbe.Runner {
         var nowNanos = 0L
         val calls = mutableListOf<Pair<String, Long>>()
+        val commands = mutableListOf<List<String>>()
         override fun <T> run(command: Array<String>, capMs: Long, read: (InputStream) -> T): BoundedProcess.Outcome<T> {
             val name = command[0].substringAfterLast('/')
             calls += name to capMs
+            commands += command.drop(1)
             return when (val a = answer(name)) {
                 is Answer.Text -> { nowNanos += 5_000_000L; BoundedProcess.Outcome(read(ByteArrayInputStream(a.text.toByteArray())), false, a.exit, capMs) }
                 // A killed process: the cap passes, then BoundedProcess's two graces (the worst case it can take).
@@ -109,5 +111,51 @@ class WdEvidenceProbeCollectTest {
         assertEquals("the focus is capped at 600 ms", 600L, f.calls.first().second)
         assertEquals("na", field(w, "focus")); assertEquals("na", field(w, "adbmgr")); assertEquals("na", field(w, "proc"))
         assertTrue("the last read did not fit and was never started", f.calls.size < 3)
+    }
+
+    // ---- #545 M5: `dumpsys window displays`, the full dump only when a field is missing ----
+
+    private val displaysFixture: String by lazy {
+        requireNotNull(javaClass.classLoader!!.getResourceAsStream("op9-dumpsys-window-displays.txt")) { "fixture missing" }
+            .bufferedReader().readText()
+    }
+
+    @Test
+    fun `the real OP9 displays dump answers the focus in one small read, and the full dump is never run`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text(displaysFixture) else good(it) }
+        val w = collect(f)
+        assertEquals("pkg:com.baba.callvault", field(w, "focus"))
+        assertEquals(listOf(listOf("window", "displays")), f.commands.filter { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `a displays dump without a needed field falls back to the full dump once and the same decision is made`() {
+        var n = 0
+        val f = Fake { if (it == "dumpsys") { n++; Answer.Text(if (n == 1) "mCurrentFocus=Window{1 u0 com.android.settings/x}\n" else focusText) } else good(it) }
+        val w = collect(f)
+        assertEquals("pkg:com.android.settings", field(w, "focus"))
+        assertEquals(listOf(listOf("window", "displays"), listOf("window")), f.commands.filter { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `when the full dump also lacks the fields the focus is na and no third read is made`() {
+        val f = Fake { if (it == "dumpsys") Answer.Text("nothing useful\n") else good(it) }
+        val w = collect(f)
+        assertEquals("na", field(w, "focus"))
+        assertEquals(2, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `a displays read that timed out is unknown and is not retried with the full dump`() {
+        val f = Fake { if (it == "dumpsys") Answer.Hang("") else good(it) }
+        collect(f)
+        assertEquals(1, f.commands.count { it.firstOrNull() == "window" })
+    }
+
+    @Test
+    fun `the parser finds all three fields in the real fixture`() {
+        val lines = displaysFixture.lines().filter { "mCurrentFocus=" in it || "mAwake=" in it || "isKeyguardShowing=" in it }.joinToString("\n")
+        assertTrue(WdEvidenceProbe.hasFocusFields(lines))
+        assertEquals("pkg:com.baba.callvault", WdEvidenceProbe.focusOf(lines))
     }
 }

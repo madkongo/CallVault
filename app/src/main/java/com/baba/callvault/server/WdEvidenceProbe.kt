@@ -76,7 +76,13 @@ object WdEvidenceProbe {
             return r.value
         }
         // Measured 80-116 ms on the OP9: a short cap here leaves the rest of the budget to the log, and a slow phone's focus read is "na" (asked about), never a guess.
-        val window = read(arrayOf("/system/bin/dumpsys", "window"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
+        // `dumpsys window displays` (about a third of the full dump, BabApps #545 M5) holds all three lines on the OP9 (fixture). A ROM whose
+        // `displays` answer lacks one of them gets ONE read of the full dump; a read that failed or timed out is unknown, not a reason to retry.
+        var window = read(arrayOf("/system/bin/dumpsys", "window", "displays"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
+        if (window != null && !hasFocusFields(window)) {
+            WdEvidenceLog.displaysIncomplete()
+            window = read(arrayOf("/system/bin/dumpsys", "window"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
+        }
         // adbd logs to the MAIN buffer only; AdbDebuggingManager to the system buffer. Filtered by tag, then by time here.
         val log = read(arrayOf("/system/bin/logcat", "-b", "main", "-b", "system", "-d", "-T", epochArg(atEpochMs - WINDOW_MS), "-s", "AdbDebuggingManager:*", "adbd:*"), mustExitCleanly = true) { readLines(it) }
             ?.let { inWindow(it, atEpochMs, nowMs) }
@@ -122,6 +128,10 @@ object WdEvidenceProbe {
      * `dumpsys window` is long; only three lines matter, and the read ends as soon as all three are seen. A dump that ends or hits the limit without
      * all three still answers with the lines it found: [focusOf] says "na" when a line it needs is missing.
      */
+    /** All three lines [focusOf] needs are in [lines]. */
+    internal fun hasFocusFields(lines: String): Boolean =
+        lines.contains("mCurrentFocus=") && lines.contains("mAwake=") && lines.contains("isKeyguardShowing=")
+
     private fun readFocusLines(stream: InputStream): Read<String> {
         val keep = ArrayList<String>()
         var chars = 0
