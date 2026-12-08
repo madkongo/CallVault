@@ -41,9 +41,8 @@ import java.util.Locale
  */
 object SystemLogCollector {
 
-    /** See the call site: keeps uid/package/op headers and running markers, drops the bulk. */
-    private const val MIC_OPS_COMMAND =
-        "dumpsys appops | grep -E '^[[:space:]]*(Uid [0-9]+:|Package |[A-Z_]+ \\(|Running start at:)'"
+    /** Filtered at the source (BabApps #543): never the full `dumpsys appops`, which freezes some phones for seconds. */
+    private const val MIC_OPS_COMMAND = "dumpsys appops --op RECORD_AUDIO"
 
     private const val TAG = "CV:SystemLog"
 
@@ -160,17 +159,11 @@ object SystemLogCollector {
         // at all, and it evicts old events once full. `dumpsys appops` marks a started-and-unfinished
         // mic op with `Running start at:`, which is the only direct evidence of a stuck indicator —
         // and the user cannot be asked to run it by hand.
-        // Filtered on the device, not here: the full dump is ~2.3 MB on a well-used phone (measured
-        // on an OP12), and pulling that through the ADB stream into a String in a 256 MB heap is
-        // waste for the handful of lines that matter. The filter keeps uid, package, EVERY op header
-        // and the running markers — 2.3 MB drops to ~156 KB.
-        //
-        // Every op header is kept deliberately. Narrowing to just the mic ops would let a
-        // `Running start at:` belonging to some later non-mic op (CAMERA, say) follow a mic op header
-        // directly, and the parser would credit the microphone to it. Falls back to the raw dump if
-        // the device's grep does not take the expression, so a picky ROM loses speed, not the section.
-        val opsDump = dump(context, "appops_mic", MIC_OPS_COMMAND) ?: dump(context, "appops_all", "dumpsys appops")
-        if (opsDump == null) gaps += "microphone app-op (dumpsys appops gave nothing)"
+        // Filtered at the source (BabApps #543, GitHub #97): `dumpsys appops --op RECORD_AUDIO`. The full dump is megabytes on a
+        // well-used phone and, worse, holds AppOpsService's global lock for seconds (touch and TalkBack froze on a Samsung S10+),
+        // so it is never asked for, not even as a fallback. An answer that is not an appops dump counts as nothing read.
+        val opsDump = dump(context, "appops_mic", MIC_OPS_COMMAND)?.takeIf { MicOpReport.looksLikeAppOpsDump(it) }
+        if (opsDump == null) gaps += "microphone app-op (the filtered appops read gave nothing)"
         val micOps = MicOpReport.render(opsDump, recorderUid)
 
         // How many privileged recorders are alive. Paired with the section above on purpose: an open

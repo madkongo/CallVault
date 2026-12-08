@@ -30,7 +30,7 @@ class DiagnosticDumpsTest {
     @Test
     fun `each known dump maps to a command`() {
         listOf(
-            "logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "appops_all", "processes",
+            "logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "processes",
             "processes_times", "logcat_grow_host",
             "setting_adb_enabled", "setting_adb_wifi_enabled", "setting_dev_options", "call_state", "audio_latency",
             "voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props",
@@ -118,7 +118,7 @@ class DiagnosticDumpsTest {
         val direct = DiagnosticDumps.commandFor("dumpsys_audio", null)!!
         assertEquals("/system/bin/dumpsys", direct.first())
 
-        val piped = DiagnosticDumps.commandFor("appops_mic", null)!!
+        val piped = DiagnosticDumps.commandFor("logcat_lifecycle", null)!!
         assertEquals("/system/bin/sh", piped.first())
     }
 
@@ -126,7 +126,7 @@ class DiagnosticDumpsTest {
     fun `every command is an absolute path`() {
         // A relative name is resolved against PATH, which is not ours to trust in a privileged
         // process. Flagged by CodeQL on this codebase before.
-        listOf("logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "appops_all", "processes")
+        listOf("logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "processes")
             .forEach { key ->
                 val command = DiagnosticDumps.commandFor(key, null)!!
                 assertTrue("$key must exec an absolute path, got ${command.first()}", command.first().startsWith("/"))

@@ -85,10 +85,22 @@ object MicOpReport {
 
     private const val MAX_SHELL_PROCS = 40
 
-    private val UID = Regex("""^\s*Uid (\d+):""")
+    private val UID = Regex("""^\s*Uid (\d+|u\d+[as]\d+):""")
     private val PACKAGE = Regex("""^\s*Package (\S+):""")
     private val OP = Regex("""^\s*([A-Z_]+) \(""")
     private val RUNNING = Regex("""^\s*Running start at:\s*(\S+)""")
+
+    private val ANY_UID_LINE = Regex("""^\s*Uid \S+:""", RegexOption.MULTILINE)
+
+    /** True when [text] has the shape of an appops dump: at least one `Uid <n>:` header. Error text, usage and blank are not. */
+    fun looksLikeAppOpsDump(text: String?): Boolean = !text.isNullOrBlank() && ANY_UID_LINE.containsMatchIn(text)
+
+    /**
+     * [heldMicOps], or null (UNKNOWN) when [dumpsysAppops] is not an appops dump at all (null, blank, "Unknown option", an error).
+     * An empty list means a real dump with no running mic op; never confuse the two.
+     */
+    fun heldMicOpsOrNull(dumpsysAppops: String?): List<HeldOp>? =
+        if (looksLikeAppOpsDump(dumpsysAppops)) heldMicOps(dumpsysAppops!!) else null
 
     /**
      * Every microphone op currently running, in dump order.
@@ -121,11 +133,11 @@ object MicOpReport {
      * runs as (§3.6); "another app" is said only for an op of a uid that is neither root nor the shell user.
      */
     fun render(dumpsysAppops: String?, recorder: RecorderUid = RecorderUid.SHELL): String {
-        if (dumpsysAppops.isNullOrBlank()) {
+        if (!looksLikeAppOpsDump(dumpsysAppops)) {
             return "--- Microphone app-op (what the green dot actually follows) ---\n" +
                 "Could not read `dumpsys appops` — section unavailable."
         }
-        val held = heldMicOps(dumpsysAppops)
+        val held = heldMicOps(dumpsysAppops!!)
         return buildString {
             appendLine("--- Microphone app-op (what the green dot actually follows) ---")
             if (held.isEmpty()) {

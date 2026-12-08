@@ -94,13 +94,10 @@ object DiagnosticDumps {
         // Fixed command; any argument is ignored.
         LOGCAT_LIFECYCLE -> arrayOf(SH, "-c", lifecycleScript(LOGCAT))
         "dumpsys_audio" -> arrayOf(DUMPSYS, "audio")
-        "appops_all" -> arrayOf(DUMPSYS, "appops")
-        // Filtered on the device: the raw dump is megabytes and most of it is irrelevant. A pipeline
-        // is the one case that needs a shell.
-        "appops_mic" -> arrayOf(
-            SH, "-c",
-            "$DUMPSYS appops | grep -E '^[[:space:]]*(Uid [0-9]+:|Package |[A-Z_]+ \\(|Running start at:)'",
-        )
+        // Filtered AT THE SOURCE (BabApps #543, GitHub #97): an unfiltered `dumpsys appops` holds AppOpsService's global lock for
+        // 3.6-4.2 s on a phone with a large dump (76k lines, Samsung S10+) and freezes touch and TalkBack. `--op RECORD_AUDIO`
+        // is ~330 lines on an OP9. No shell is needed. There is deliberately NO unfiltered key.
+        "appops_mic" -> arrayOf(DUMPSYS, "appops", "--op", "RECORD_AUDIO")
         "processes" -> arrayOf(PS, "-A", "-o", "USER,PID,ARGS")
         // The same list with the parent and the start time, for BabApps #95: who launched a process, and when, next to
         // the microphone app-op's own "running since". A separate key so the three-column parser of "processes" stays as is.
