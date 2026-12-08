@@ -22,6 +22,7 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 object RecordingFileNameFormatter {
     const val TAG = "CV:RecordingFileNameFormatter"
@@ -78,14 +79,6 @@ object RecordingFileNameFormatter {
         // Honor's phone app matches the number as its call log holds it, not the E.164 form.
         val isHonorDialer = template == HONOR_DIALER_TEMPLATE
 
-        val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss.SSSZ", Locale.CANADA).format(startedAt)
-        val compactDateStr = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(startedAt)
-        // Local time, Western digits whatever the phone's language, like the other date forms.
-        val dayStr = SimpleDateFormat("yyyyMMdd", Locale.US).format(startedAt)
-        val dayDashedStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(startedAt)
-        val timeStr = SimpleDateFormat("HHmmss", Locale.US).format(startedAt)
-        val timeDashedStr = SimpleDateFormat("HH-mm-ss", Locale.US).format(startedAt)
-
         val directionStr = when (metadata.direction) {
             RecordingDirection.INCOMING -> "in"
             RecordingDirection.OUTGOING -> "out"
@@ -116,19 +109,14 @@ object RecordingFileNameFormatter {
             contactStr = if (contactStr == phoneStr) numberAsName else honorSafeName(contactStr).ifBlank { numberAsName }
         }
 
-        val crossCountryStr = metadata.isCrossCountry.toString()
-
-        val baseName = template
-            .replace(DATE_COMPACT_TAG, compactDateStr)
-            .replace(FileNamePlaceholder.DATE.tag, dateStr)
-            .replace(FileNamePlaceholder.DAY.tag, dayStr)
-            .replace(FileNamePlaceholder.DAY_DASHED.tag, dayDashedStr)
-            .replace(FileNamePlaceholder.TIME.tag, timeStr)
-            .replace(FileNamePlaceholder.TIME_DASHED.tag, timeDashedStr)
-            .replace(FileNamePlaceholder.DIRECTION.tag, directionStr)
-            .replace(FileNamePlaceholder.PHONE_NUMBER.tag, phoneStr)
-            .replace(FileNamePlaceholder.CONTACT_NAME.tag, contactStr)
-            .replace(FileNamePlaceholder.CROSS_COUNTRY.tag, crossCountryStr)
+        val baseName = renderTemplate(
+            template = template,
+            startedAt = startedAt,
+            direction = directionStr,
+            phone = phoneStr,
+            contact = contactStr,
+            crossCountry = metadata.isCrossCountry.toString(),
+        )
 
         // Log the FINAL name, not the base one. AppLogger's redaction recognises a recording filename
         // by its extension, so a base name would have walked past it with the contact still in it —
@@ -136,6 +124,74 @@ object RecordingFileNameFormatter {
         val fileName = "$baseName${codec.containerExtension}"
         AppLogger.v(TAG, "Formatted filename: '$fileName' with template '$template'")
         return fileName
+    }
+
+    /** What can sit between two tags and be dropped with an empty one. Not '@': the Honor shape needs its own. */
+    private const val SEPARATORS = "_- "
+
+    private val TAG_PATTERN = Regex("""\{[^{}]*\}""")
+
+    /**
+     * [template] filled in, with no Context: the one place a name is built, for the real file and for the
+     * Settings preview, so the two cannot drift (BabApps #464). An empty [phone] or [contact] drops its tag
+     * together with ONE adjacent separator (the one before it, else the one after), so a number that is not in
+     * the contacts leaves no leading, trailing or doubled "_". The date keeps its milliseconds, so two calls
+     * never share a name.
+     */
+    internal fun renderTemplate(
+        template: String,
+        startedAt: Date,
+        direction: String,
+        phone: String,
+        contact: String,
+        crossCountry: String,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        fun format(pattern: String, locale: Locale) =
+            SimpleDateFormat(pattern, locale).apply { this.timeZone = timeZone }.format(startedAt)
+        val empties = buildSet {
+            if (phone.isEmpty()) add(FileNamePlaceholder.PHONE_NUMBER.tag)
+            if (contact.isEmpty()) add(FileNamePlaceholder.CONTACT_NAME.tag)
+        }
+        return dropEmptyTags(template, empties)
+            .replace(DATE_COMPACT_TAG, format("yyyyMMddHHmmss", Locale.US))
+            .replace(FileNamePlaceholder.DATE.tag, format("yyyyMMdd_HHmmss.SSSZ", Locale.CANADA))
+            // Local time, Western digits whatever the phone's language, like the other date forms.
+            .replace(FileNamePlaceholder.DAY.tag, format("yyyyMMdd", Locale.US))
+            .replace(FileNamePlaceholder.DAY_DASHED.tag, format("yyyy-MM-dd", Locale.US))
+            .replace(FileNamePlaceholder.TIME.tag, format("HHmmss", Locale.US))
+            .replace(FileNamePlaceholder.TIME_DASHED.tag, format("HH-mm-ss", Locale.US))
+            .replace(FileNamePlaceholder.DIRECTION.tag, direction)
+            .replace(FileNamePlaceholder.PHONE_NUMBER.tag, phone)
+            .replace(FileNamePlaceholder.CONTACT_NAME.tag, contact)
+            .replace(FileNamePlaceholder.CROSS_COUNTRY.tag, crossCountry)
+    }
+
+    /**
+     * [template] without each tag in [empties] and ONE separator next to it: the one before, else the one after.
+     * Left to right on what is left, so "{contact_name}_{phone_number}_{date}" with both empty is "{date}".
+     * [com.baba.callvault.data.recordings.AuthoredName.compile] reads the same rule back.
+     */
+    internal fun dropEmptyTags(template: String, empties: Set<String>): String {
+        if (empties.isEmpty()) return template
+        val literals = mutableListOf<String>()
+        val tags = mutableListOf<String>()
+        var at = 0
+        TAG_PATTERN.findAll(template).forEach { m ->
+            literals += template.substring(at, m.range.first)
+            tags += m.value
+            at = m.range.last + 1
+        }
+        literals += template.substring(at)
+        for (i in tags.indices) {
+            if (tags[i] !in empties) continue
+            tags[i] = ""
+            when {
+                literals[i].lastOrNull()?.let { it in SEPARATORS } == true -> literals[i] = literals[i].dropLast(1)
+                literals[i + 1].firstOrNull()?.let { it in SEPARATORS } == true -> literals[i + 1] = literals[i + 1].drop(1)
+            }
+        }
+        return buildString { tags.indices.forEach { append(literals[it]).append(tags[it]) }; append(literals.last()) }
     }
 
     /** Characters Honor's phone app cannot take in the name: it strips '_' and then uses the name as a regex. */

@@ -71,7 +71,8 @@ class RecordingFileNameFormatterVoicemailTest {
             context, metadata, ScrcpyAudioCodec.OPUS, customFormat = "{phone_number}_{contact_name}"
         )
 
-        assertEquals("0612345678_.ogg", fileName)
+        // An empty tag takes one separator with it (BabApps #464): no trailing "_".
+        assertEquals("0612345678.ogg", fileName)
     }
 
     @Test

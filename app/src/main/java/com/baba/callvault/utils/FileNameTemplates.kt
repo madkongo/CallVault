@@ -10,6 +10,9 @@ package com.baba.callvault.utils
 
 import androidx.annotation.StringRes
 import com.baba.callvault.R
+import java.util.Calendar
+import java.util.Date
+import java.util.TimeZone
 
 /**
  * A predefined file-name template offered to the user as a single dropdown choice.
@@ -58,24 +61,30 @@ val FILE_NAME_TEMPLATE_PRESETS = listOf(
 fun presetForTemplateOrFirst(template: String): FileNameTemplatePreset =
     FILE_NAME_TEMPLATE_PRESETS.firstOrNull { it.template == template } ?: FILE_NAME_TEMPLATE_PRESETS.first()
 
+/** The moment every preview is rendered at: 2026-06-11 14:30:52.850 in [timeZone], so the zone shown is the phone's. */
+internal fun fileNamePreviewSampleStart(timeZone: TimeZone = TimeZone.getDefault()): Date =
+    Calendar.getInstance(timeZone).apply {
+        clear()
+        set(2026, Calendar.JUNE, 11, 14, 30, 52)
+        set(Calendar.MILLISECOND, 850)
+    }.time
+
 /**
- * Renders a small, realistic, deterministic example for a template using fixed sample values
- * (e.g. "{date}_{direction}_{contact_name}" -> "20260611_143052_in_John Doe"). Intentionally a
- * lightweight local substitution so the preview is stable and free of the live timestamp/contacts
- * lookup the real formatter performs — and free of the raw "yyyyMMdd_HHmmss.SSSZ" date pattern.
- * No raw "{token}" should ever leak into the result.
+ * The example shown for a template: the name [RecordingFileNameFormatter.renderTemplate] would write, with fixed
+ * sample values for the call (e.g. "{date}_{direction}_{contact_name}" -> "20260611_143052.850+0200_in_John Doe").
+ * Built by the formatter's own renderer, so the date carries its milliseconds and the phone's time zone exactly as
+ * in a real name and the two cannot drift (BabApps #464). Free of the live timestamp and the contacts lookup.
  */
-fun fileNameTemplateExample(template: String): String = template
-    .replace(RecordingFileNameFormatter.DATE_COMPACT_TAG, "20260611143052")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag, "20260611_143052")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.DAY.tag, "20260611")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.DAY_DASHED.tag, "2026-06-11")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.TIME.tag, "143052")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.TIME_DASHED.tag, "14-30-52")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.DIRECTION.tag, "in")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.PHONE_NUMBER.tag, "+15551234")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.CONTACT_NAME.tag, "John Doe")
-    .replace(RecordingFileNameFormatter.FileNamePlaceholder.CROSS_COUNTRY.tag, "false")
+fun fileNameTemplateExample(template: String, timeZone: TimeZone = TimeZone.getDefault()): String =
+    RecordingFileNameFormatter.renderTemplate(
+        template = template,
+        startedAt = fileNamePreviewSampleStart(timeZone),
+        direction = "in",
+        phone = "+15551234",
+        contact = "John Doe",
+        crossCountry = "false",
+        timeZone = timeZone,
+    )
 
 /**
  * A file-name template the user typed, as ShizuCallRecorder allowed (removed here in June 2026 for the presets,

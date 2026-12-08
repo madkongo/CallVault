@@ -122,6 +122,14 @@ fun FileNameFormatDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    // What the .850 and the +0000 in the preview mean (BabApps #464).
+                    if (template.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag)) {
+                        Text(
+                            text = stringResource(R.string.settings_file_name_date_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (template == HONOR_DIALER_TEMPLATE) HonorDialerHint()

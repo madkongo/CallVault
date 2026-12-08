@@ -282,6 +282,7 @@
     <string name="settings_file_name_template_placeholders">Placeholders:</string>
     <string name="settings_file_name_template_placeholders_preview">Preview: %1$s</string>
     <string name="settings_file_name_template_example">Example: %1$s</string>
+    <string name="settings_file_name_date_help">In the date, .850 is milliseconds, kept so two recordings never share a name, and +0000 is the phone\'s time zone.</string>
     <string name="placeholder_date_desc">The current date and time</string>
     <string name="placeholder_day_desc">The day, like 20261112</string>
     <string name="placeholder_day_dashed_desc">The day with dashes, like 2026-11-12</string>

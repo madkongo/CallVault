@@ -62,16 +62,46 @@ internal object AuthoredName {
         return compile(activeTemplate).matches(base)
     }
 
-    /** [template] as an anchored pattern: each tag by the shape the formatter writes, everything else literal. */
+    /** The separators [RecordingFileNameFormatter.dropEmptyTags] drops together with an empty tag. */
+    private const val SEPARATORS = "_- "
+
+    private fun isFreeText(tag: String) =
+        tag == FileNamePlaceholder.PHONE_NUMBER.tag || tag == FileNamePlaceholder.CONTACT_NAME.tag
+
+    /**
+     * [template] as an anchored pattern: each tag by the shape the formatter writes, everything else literal.
+     * A number or contact tag may be empty, and then the formatter drops one separator beside it (the one before,
+     * else the one after; BabApps #464), so that separator is optional together with the text.
+     */
     internal fun compile(template: String): Regex {
-        val pattern = StringBuilder()
+        val literals = mutableListOf<String>()
+        val tags = mutableListOf<String>()
         var at = 0
         TAG.findAll(template).forEach { m ->
-            pattern.append(Regex.escape(template.substring(at, m.range.first)))
-            pattern.append(patternFor(m.value))
+            literals += template.substring(at, m.range.first)
+            tags += m.value
             at = m.range.last + 1
         }
-        pattern.append(Regex.escape(template.substring(at)))
+        literals += template.substring(at)
+        val patterns = tags.map { patternFor(it) }.toMutableList()
+        for (i in tags.indices) {
+            if (!isFreeText(tags[i])) continue
+            val before = literals[i].lastOrNull()?.takeIf { it in SEPARATORS }
+            val after = literals[i + 1].firstOrNull()?.takeIf { it in SEPARATORS }
+            when {
+                before != null -> {
+                    literals[i] = literals[i].dropLast(1)
+                    patterns[i] = "(?:" + Regex.escape(before.toString()) + patterns[i] + ")?"
+                }
+                after != null -> {
+                    literals[i + 1] = literals[i + 1].drop(1)
+                    patterns[i] = "(?:" + patterns[i] + Regex.escape(after.toString()) + ")?"
+                }
+            }
+        }
+        val pattern = StringBuilder()
+        tags.indices.forEach { pattern.append(Regex.escape(literals[it])).append(patterns[it]) }
+        pattern.append(Regex.escape(literals.last()))
         return Regex(pattern.toString())
     }
 

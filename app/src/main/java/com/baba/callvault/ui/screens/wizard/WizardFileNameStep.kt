@@ -21,6 +21,7 @@ import com.baba.callvault.ui.common.M3DropdownField
 import com.baba.callvault.ui.common.OptionItem
 import com.baba.callvault.utils.FILE_NAME_TEMPLATE_PRESETS
 import com.baba.callvault.utils.HONOR_DIALER_TEMPLATE
+import com.baba.callvault.utils.RecordingFileNameFormatter
 import com.baba.callvault.utils.fileNameTemplateExample
 import com.baba.callvault.utils.presetForTemplateOrFirst
 
@@ -60,6 +61,9 @@ internal fun FileNameStep(
                 fileNameTemplateExample(selectedTemplate)
             )
         )
+        if (selectedTemplate.contains(RecordingFileNameFormatter.FileNamePlaceholder.DATE.tag)) {
+            SettingsHint(stringResource(R.string.settings_file_name_date_help))
+        }
         if (selectedTemplate == HONOR_DIALER_TEMPLATE) {
             CvCard { HonorDialerHint(refreshKey = settingsVersion) }
         }
