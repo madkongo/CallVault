@@ -17,6 +17,8 @@ import com.baba.callvault.data.isAfterCallBackupWhileWaiting
 import com.baba.callvault.data.setAfterCallUnansweredHours
 import com.baba.callvault.data.getAfterCallUnansweredHours
 import android.content.Context
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.AfterCallMode
 import com.baba.callvault.utils.AppLogger
@@ -29,6 +31,18 @@ import com.baba.callvault.utils.AppLogger
 object AfterCallSettings {
 
     private const val TAG = "CV:AfterCall"
+
+    private val serial = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Runs a settings change on the process scope, one at a time: two quick taps must not read each other's half-written before and
+     * after (the stricter check compares them). A failure is logged, never swallowed.
+     */
+    fun launchSerialised(block: () -> Unit) {
+        com.baba.callvault.ProcessScope.scope.launch {
+            serial.withLock { runCatching(block).onFailure { AppLogger.w(TAG, "A timeout setting change failed: ${it.javaClass.simpleName}") } }
+        }
+    }
 
     /** Stores [mode]; on Keep, keeps the waiting recordings on a background thread — only if there are any. */
     fun setMode(context: Context, mode: AfterCallMode) {
@@ -58,11 +72,40 @@ object AfterCallSettings {
         val before = AfterCallPolicy.effectiveChoice(prefs.getAfterCallUnanswered(), prefs.getAfterCallUnansweredHours(), prefs.isAfterCallBackupWhileWaiting())
         val safeHours = AfterCallPolicy.delayHoursOf(hours)
         val after = AfterCallPolicy.effectiveChoice(choice, safeHours, prefs.isAfterCallBackupWhileWaiting())
+        // `since` is committed to disk BEFORE the stricter setting lands: a crash in between leaves a clock that only delays a delete.
         if (isStricter(before, after)) AfterCallPrefs.setSinceMs(app, System.currentTimeMillis())
-        prefs.setAfterCallUnanswered(choice)
-        prefs.setAfterCallUnansweredHours(safeHours)
+        // The choice and the period go in ONE edit, so no reader ever sees a new choice with the old period.
+        prefs.applySettings(mapOf("after_call_unanswered" to choice.key, "after_call_unanswered_hours" to safeHours))
         rescheduleAndRepost(app)
     }
+
+    private val IMPORT_KEYS = setOf("after_call_unanswered", "after_call_unanswered_hours", "after_call_backup_while_waiting")
+
+    /**
+     * A settings import (or a restore) is about to write [toWrite] over [stored]. When it touches the timeout and makes the delete
+     * stricter, `since` is committed FIRST, so calls already waiting get the full new period from now, exactly as a tap in the settings
+     * does (round 2, M2). Returns whether any timeout key is touched: the caller re-schedules after the write ([afterImport]).
+     */
+    fun beforeImport(context: Context, stored: Map<String, Any?>, toWrite: Map<String, Any>): Boolean {
+        if (toWrite.keys.none { it in IMPORT_KEYS }) return false
+        fun effective(values: Map<String, Any?>) = AfterCallPolicy.effectiveChoice(
+            AppPreferences.AfterCallUnanswered.fromKey(values["after_call_unanswered"] as? String),
+            values["after_call_unanswered_hours"] as? Int ?: AfterCallPrefs.DEFAULT_HOURS,
+            values["after_call_backup_while_waiting"] as? Boolean ?: AfterCallPrefs.DEFAULT_BACKUP_WHILE_WAITING,
+        )
+        if (isStricter(effective(stored), effective(stored + toWrite))) AfterCallPrefs.setSinceMs(context.applicationContext, System.currentTimeMillis())
+        return true
+    }
+
+    /** After an import wrote the timeout keys: every held check follows the new setting now, not at the next app start (round 2, M6). */
+    fun afterImport(context: Context) {
+        val app = context.applicationContext
+        importRunner { rescheduleAndRepost(app) }
+    }
+
+    /** Runs the re-schedule after an import. A seam so a test can run it inline. */
+    @androidx.annotation.VisibleForTesting
+    internal var importRunner: (() -> Unit) -> Unit = { launchSerialised(it) }
 
     /** True when [after] deletes where [before] did not, or deletes sooner. */
     internal fun isStricter(before: AfterCallPolicy.Effective, after: AfterCallPolicy.Effective): Boolean {

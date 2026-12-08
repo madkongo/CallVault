@@ -75,10 +75,12 @@ class SettingsImportPlan(
             plan.skipped.forEach {
                 AppLogger.w(TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_SKIPPED, Arg.key(it.key), Arg.code(it.reason)).render())
             }
+            val touchesTimeout = com.baba.callvault.services.recording.aftercall.AfterCallSettings.beforeImport(preferences.logContext(), now, toWrite)
             if (!preferences.applySettings(toWrite)) {
                 AppLogger.w(TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_WRITE_FAILED).render())
                 return Outcome.WriteFailed
             }
+            if (touchesTimeout) com.baba.callvault.services.recording.aftercall.AfterCallSettings.afterImport(preferences.logContext())
             val kept = plan.accepted.keys.count { it in skips }
             if (kept > 0) AppLogger.i(TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_KEPT, Arg.count(kept)).render())
             AppLogger.i(TAG, SafeLine.of(LibraryLines.IMPORT_SETTINGS_DONE, Arg.count(toWrite.size)).render())

@@ -62,12 +62,37 @@ class AfterCallTimeoutDriveTest {
     }
 
     @Test
-    fun `a fresh call written by another phone keeps the Drive copy, an own or old one does not (S9)`() {
+    fun `a fresh call that this phone did not write keeps the Drive copy, one in its catalog or an old one does not (S9)`() {
         val other = Listed("20261206_120000_in_0509999999.ogg", "content://drive/doc/o", 1, asked + 10_000)
         assertEquals(KeepReason.OTHER_PHONE, ((decide(held(), listOf(audioDoc, other), own = { false })) as Verdict.Keep).reason)
-        assertTrue("this install published it", decide(held(), listOf(audioDoc, other), own = { true }) is Verdict.Delete)
+        assertTrue("this phone's catalog has it", decide(held(), listOf(audioDoc, other), own = { true }) is Verdict.Delete)
         assertTrue("older than the question", decide(held(), listOf(audioDoc, other.copy(mtime = asked - 1)), own = { false }) is Verdict.Delete)
-        assertEquals("ledger unreadable", KeepReason.UNREADABLE, ((decide(held(), listOf(audioDoc, other), own = { null })) as Verdict.Keep).reason)
+        assertEquals("catalog unreadable", KeepReason.UNREADABLE, ((decide(held(), listOf(audioDoc, other), own = { null })) as Verdict.Keep).reason)
         assertTrue("not a CallVault name", AfterCallTimeoutDrive.decide(held(), listOf(audioDoc, other), { false }) { false } is Verdict.Delete)
+    }
+
+    @Test
+    fun `an audio whose modified time is unknown counts as fresh, so another phone's call is never missed`() {
+        val unknownAge = Listed("20261206_120000_in_0509999999.ogg", "content://drive/doc/o", 1, -1L)
+        assertEquals(KeepReason.OTHER_PHONE, ((decide(held(), listOf(audioDoc, unknownAge), own = { false })) as Verdict.Keep).reason)
+        assertTrue("unless this phone wrote it", decide(held(), listOf(audioDoc, unknownAge), own = { true }) is Verdict.Delete)
+    }
+
+    @Test
+    fun `a Drive copy that was renamed is not ours any more`() {
+        val renamed = audioDoc.copy(name = "Dinner with Dana.ogg")
+        assertEquals(KeepReason.CHANGED, ((decide(held(), listOf(renamed))) as Verdict.Keep).reason)
+        val sidecarRenamed = jsonDoc.copy(name = "notes.json")
+        assertTrue("a sidecar under another name is no sidecar of this call", decide(held(sidecar = jsonId), listOf(audioDoc, sidecarRenamed)) is Verdict.Keep)
+    }
+
+    @Test
+    fun `the same document under another URI spelling is still the same document`() {
+        val h = held(audio = AfterCallDecisions.UploadId("content://com.example.docs/document/abc123", 5_000, 1_700_000_000_000))
+        val listed = Listed(name, "content://com.example.docs/tree/folder1/document/abc123", 5_000, 1_700_000_000_000)
+        val v = decide(h, listOf(listed))
+        assertTrue("by document id, not by text: $v", v is Verdict.Delete)
+        val otherDoc = listed.copy(uri = "content://com.example.docs/tree/folder1/document/zzz")
+        assertEquals(KeepReason.CHANGED, ((decide(h, listOf(otherDoc))) as Verdict.Keep).reason)
     }
 }

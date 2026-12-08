@@ -42,30 +42,45 @@ import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
-import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 import com.baba.callvault.services.recording.aftercall.AfterCallText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import android.os.SystemClock
+import androidx.compose.runtime.saveable.Saver
+import com.baba.callvault.ProcessScope
+import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.withContext
 
 /**
  * The calls waiting for a keep-or-delete answer, in one list shown when the app opens (GitHub #94, opt-in "Also ask when I open
  * CallVault"). One list rather than one modal per call: a day of swiped questions would otherwise be ten dialogs.
  *
- * Rows are the held calls without a Delete tapped, oldest first, re-read whenever the store changes, so an answer given elsewhere
- * removes its row and the list closes when it is empty. Every Delete re-checks the keyguard (C77). Keep all and Delete all act on the
- * names shown when the button was tapped, so a call that ended while the list was open is never included. A deleted row stays for the
- * Undo window; Delete all offers one Undo all, which re-asks nothing.
+ * Rows are the held calls without a Delete committed, oldest first, re-read whenever the store changes. A Delete tap changes nothing
+ * in the store: the row reads "Deleted, Undo" and its question notification stays ([WaitingListModel]). The delete is committed after
+ * the 10 s Undo window or when the list closes, whichever comes first. Every Delete re-checks the keyguard (C77). The list ignores
+ * taps for its first 600 ms (it opens by itself, under the finger that opened the app). It closes itself when nothing is undecided
+ * and no Undo is pending. The marks survive a rotation.
  */
 @Composable
 internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     var rows by remember { mutableStateOf<List<Row>>(emptyList()) }
-    var deleted by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var model by rememberSaveable(stateSaver = ModelSaver) { mutableStateOf(WaitingListModel()) }
     var confirmDeleteAll by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
-    var undoAll by remember { mutableStateOf<List<String>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
+    val committing = remember { mutableStateOf(emptySet<String>()) }
+    val openedAt = rememberSaveable { SystemClock.elapsedRealtime() }
+    fun guardOpen() = WaitingListModel.acceptsTap(openedAt, SystemClock.elapsedRealtime())
+
+    /** Commits the marks of [names] (the real delete), once each; the row leaves when the store says so. */
+    fun commit(names: Collection<String>) {
+        val fresh = names.filter { it !in committing.value }
+        if (fresh.isEmpty()) return
+        committing.value = committing.value + fresh
+        ProcessScope.scope.launch { commitDeletes(context, fresh) }
+    }
 
     // The listener is held in a remembered field: SharedPreferences keeps listeners weakly.
     val listener = remember { SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> version++ } }
@@ -80,60 +95,75 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
     LaunchedEffect(version) {
         rows = withContext(Dispatchers.IO) { readRows(context) }
         loaded = true
+        model = model.onlyIn(rows.mapTo(HashSet()) { it.name })
+        committing.value = committing.value.filterTo(HashSet()) { n -> rows.any { it.name == n } }
     }
-    // Closes when nothing waits any more, but not while a deleted row or Undo all is still showing.
-    LaunchedEffect(rows, loaded, deleted, undoAll) {
-        if (loaded && rows.isEmpty() && deleted.isEmpty() && undoAll.isEmpty()) onClose()
+    // The Undo window: a mark is committed when its ten seconds are up.
+    LaunchedEffect(model.pending) {
+        while (true) {
+            val open = WaitingListModel(model.pending.filterKeys { it !in committing.value })
+            val wait = open.nextDueInMs(SystemClock.elapsedRealtime()) ?: break
+            delay(wait)
+            val due = open.due(SystemClock.elapsedRealtime())
+            if (due.isNotEmpty()) commit(due)
+        }
+    }
+    // Closes when nothing is undecided and no Undo is pending; the last row's own Undo keeps it open until the delete is committed.
+    LaunchedEffect(rows, loaded, model) {
+        val undecided = rows.count { it.name !in model.pending }
+        if (WaitingListModel.shouldClose(loaded, undecided, model.pending.size)) onClose()
+    }
+
+    /** Leaves the list: pending Deletes are committed first (the user chose them), then what is still waiting is asked in the shade. */
+    fun leave() {
+        val marked = model.pending.keys.toList()
+        committing.value = committing.value + marked
+        ProcessScope.scope.launch {
+            commitDeletes(context, marked)
+            runIoLogged { AfterCallDecision.askByNotification(context) }
+        }
+        onClose()
     }
 
     AlertDialog(
-        onDismissRequest = {
-            // Later: the waiting questions move to the shade, as when the call-end pop-up is closed.
-            withLater(context)
-            onClose()
-        },
+        onDismissRequest = { leave() },
         title = { Text(pluralStringResource(R.plurals.after_call_waiting_title, rows.size, rows.size)) },
         text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(rows, key = { it.name }) { row ->
                     WaitingRow(
                         row = row,
-                        isDeleted = row.name in deleted,
-                        onKeep = { runIo { AfterCallDecision.keep(context, row.name) } },
+                        isDeleted = row.name in model.pending,
+                        canUndo = row.name !in committing.value,
+                        onKeep = { if (guardOpen()) runIo { AfterCallDecision.keepAndTell(context, row.name) } },
                         onDelete = {
-                            if (isLocked(context)) return@WaitingRow
-                            deleted = deleted + row.name
-                            runIo { AfterCallDecision.delete(context, row.name, notify = false) }
+                            if (!guardOpen() || isLocked(context)) return@WaitingRow
+                            model = model.delete(row.name, SystemClock.elapsedRealtime())
                         },
-                        onUndo = {
-                            deleted = deleted - row.name
-                            runIo { AfterCallDecision.undo(context, row.name, repost = false) }
-                        },
+                        onUndo = { model = model.undo(row.name) },
                     )
                 }
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (undoAll.isNotEmpty()) {
-                    TextButton(onClick = {
-                        val names = undoAll
-                        undoAll = emptyList()
-                        runIo { names.forEach { AfterCallDecision.undo(context, it, repost = false) } }
-                    }) { Text(stringResource(R.string.after_call_waiting_undo_all)) }
+                if (model.batch.any { it in model.pending && it !in committing.value }) {
+                    TextButton(onClick = { model = model.undoAll() }) { Text(stringResource(R.string.after_call_waiting_undo_all)) }
                 } else {
                     TextButton(onClick = {
-                        val names = rows.filter { it.name !in deleted }.map { it.name }
-                        runIo { names.forEach { AfterCallDecision.keep(context, it) } }
+                        if (!guardOpen()) return@TextButton
+                        val names = rows.filter { it.name !in model.pending }.map { it.name }
+                        runIo { names.forEach { AfterCallDecision.keepAndTell(context, it) } }
                     }) { Text(stringResource(R.string.after_call_waiting_keep_all)) }
                     TextButton(onClick = {
-                        if (!isLocked(context)) confirmDeleteAll = ArrayList(rows.filter { it.name !in deleted }.map { it.name })
+                        if (!guardOpen() || isLocked(context)) return@TextButton
+                        confirmDeleteAll = ArrayList(rows.filter { it.name !in model.pending }.map { it.name })
                     }) { Text(stringResource(R.string.after_call_waiting_delete_all), color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = { withLater(context); onClose() }) { Text(stringResource(R.string.after_call_waiting_later)) }
+            TextButton(onClick = { leave() }) { Text(stringResource(R.string.after_call_waiting_later)) }
         },
     )
 
@@ -146,31 +176,25 @@ internal fun AfterCallWaitingDialog(onClose: () -> Unit) {
                 TextButton(onClick = {
                     confirmDeleteAll = null
                     if (isLocked(context)) return@TextButton
-                    undoAll = names
-                    runIo { names.forEach { AfterCallDecision.delete(context, it, notify = false) } }
+                    model = model.deleteAll(names, SystemClock.elapsedRealtime())
                 }) { Text(stringResource(R.string.after_call_delete)) }
             },
             dismissButton = { TextButton(onClick = { confirmDeleteAll = null }) { Text(stringResource(R.string.general_cancel)) } },
         )
     }
-    // The Undo window is the delete work's own delay: after it the rows are gone from the store and the list closes by itself.
-    LaunchedEffect(undoAll) {
-        if (undoAll.isNotEmpty()) {
-            delay(AfterCallPolicy.DELETE_UNDO_WINDOW_MS)
-            undoAll = emptyList()
-        }
-    }
 }
 
+private val ModelSaver = Saver<WaitingListModel, ArrayList<String>>(save = { it.encode() }, restore = { WaitingListModel.decode(it) })
+
 @Composable
-private fun WaitingRow(row: Row, isDeleted: Boolean, onKeep: () -> Unit, onDelete: () -> Unit, onUndo: () -> Unit) {
+private fun WaitingRow(row: Row, isDeleted: Boolean, canUndo: Boolean, onKeep: () -> Unit, onDelete: () -> Unit, onUndo: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(row.title, style = MaterialTheme.typography.bodyLarge)
         row.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (isDeleted) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.after_call_waiting_deleted_row), Modifier.padding(end = 8.dp))
-                TextButton(onClick = onUndo) { Text(stringResource(R.string.after_call_undo)) }
+                if (canUndo) TextButton(onClick = onUndo) { Text(stringResource(R.string.after_call_undo)) }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,24 +208,36 @@ private fun WaitingRow(row: Row, isDeleted: Boolean, onKeep: () -> Unit, onDelet
 /** One waiting call as the list shows it. */
 internal data class Row(val name: String, val title: String, val detail: String?)
 
-/** Reads the waiting calls off the main thread: who and how long (a header read), and the outcome and backup lines. */
-private fun readRows(context: Context): List<Row> =
+/** Reads the waiting calls off the main thread: who and how long (a header read), and the outcome and backup lines. A call with a committed Delete is not waiting. */
+internal fun readRows(context: Context): List<Row> =
     AfterCallDecisions.all(context).filterNot { it.deleteRequested }.sortedBy { it.askedAt }.map { held ->
         Row(held.displayName, AfterCallText.popupSubtitle(context, held.displayName, AfterCallText.durationOf(context, held)), AfterCallText.detailLines(context, held))
     }
 
+/**
+ * Commits the Deletes the user chose in the list (after their Undo window, or when the list closed): the real delete is scheduled and
+ * the question notification goes. Nothing here touches a name that is not in [names].
+ */
+internal fun commitDeletes(context: Context, names: Collection<String>) {
+    names.forEach { name -> runCatching { AfterCallDecision.delete(context, name, notify = false) }.onFailure { logFailure(it) } }
+}
+
 private fun isLocked(context: Context): Boolean =
     context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked ?: true
 
-private fun withLater(context: Context) {
-    runIo { AfterCallDecision.askByNotification(context) }
-}
-
 private fun runIo(block: () -> Unit) {
-    Thread { runCatching(block) }.apply { isDaemon = true; name = "cv-after-call" }.start()
+    ProcessScope.scope.launch { runIoLogged(block) }
 }
 
-/** Process-wide: true only while the list is composed AND MainActivity is resumed (see MainActivity). Read by [AfterCallDecision.ask]. */
+private fun runIoLogged(block: () -> Unit) {
+    runCatching(block).onFailure { logFailure(it) }
+}
+
+private fun logFailure(t: Throwable) {
+    AppLogger.w("CV:AfterCall", "A waiting-list answer failed: ${t.javaClass.simpleName}")
+}
+
+/** Process-wide: true only while the list is composed AND MainActivity is resumed (see MainActivity). Read by [AfterCallDecision.askByNotification]'s callers. */
 internal object AfterCallWaitingState {
     @Volatile
     @JvmField

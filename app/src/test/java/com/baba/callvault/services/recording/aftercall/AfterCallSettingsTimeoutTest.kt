@@ -112,4 +112,82 @@ class AfterCallSettingsTimeoutTest {
         assertEquals(168, AfterCallDecision.effectiveChoice(context).hours)
         prefs.setAfterCallMode(AppPreferences.AfterCallMode.KEEP)
     }
+
+    // ---- round 2: M2 / M6, an import is a timeout change too -------------------------------------------------------------
+
+    private fun importSettings(vararg pairs: Pair<String, Any>) {
+        val entries = org.json.JSONObject()
+        for ((key, value) in pairs) {
+            val type = when (value) { is Boolean -> "bool"; is Int -> "int"; else -> "string" }
+            entries.put(key, org.json.JSONObject().put("type", type).put("value", value))
+        }
+        val json = org.json.JSONObject().put("app", "CallVault").put("format", 1).put("settings", entries).toString()
+        assertTrue("the import applied", prefs.importFromJson(json) > 0)
+    }
+
+    @Test
+    fun `an import that shortens the period restarts the clock of every waiting call, and one that lengthens it does not`() {
+        val realRunner = AfterCallSettings.importRunner
+        AfterCallSettings.importRunner = { it() }
+        try {
+            prefs.setAfterCallUnanswered(AfterCallUnanswered.DELETE_AFTER_24H)
+            AfterCallDecisions.hold(context, "a.ogg", uri, "audio/ogg", isVoip = false, askedAt = 1_000L)
+
+            importSettings("after_call_unanswered_hours" to 72)
+            assertEquals("longer is not stricter", 0L, AfterCallPrefs.sinceMs(context))
+
+            importSettings("after_call_unanswered_hours" to 1)
+            assertTrue("shorter stamps since", AfterCallPrefs.sinceMs(context) > 0L)
+            assertEquals(1, prefs.getAfterCallUnansweredHours())
+        } finally {
+            AfterCallSettings.importRunner = realRunner
+        }
+    }
+
+    @Test
+    fun `an import that turns delete on stamps since too`() {
+        val realRunner = AfterCallSettings.importRunner
+        AfterCallSettings.importRunner = { it() }
+        try {
+            importSettings("after_call_unanswered" to "delete_after_24h")
+            assertTrue(AfterCallPrefs.sinceMs(context) > 0L)
+        } finally {
+            AfterCallSettings.importRunner = realRunner
+        }
+    }
+
+    @Test
+    fun `an import of keep asking with backup off schedules the held calls' check now, not at the next start`() {
+        val realRunner = AfterCallSettings.importRunner
+        AfterCallSettings.importRunner = { it() }
+        try {
+            prefs.setAfterCallUnanswered(AfterCallUnanswered.WAIT)
+            AfterCallDecisions.hold(context, "w.ogg", uri, "audio/ogg", isVoip = false)
+            val wm = WorkManager.getInstance(context)
+            fun enqueued() = wm.getWorkInfosForUniqueWork("after_call_unanswered_w.ogg").get().any { it.state == WorkInfo.State.ENQUEUED }
+            assertFalse("keep asking has no check", enqueued())
+
+            importSettings("after_call_backup_while_waiting" to false)
+
+            assertEquals("keep asking cannot stand without backup", AfterCallUnanswered.KEEP, AfterCallDecision.effectiveChoice(context).choice)
+            assertTrue("the held call now has its check", enqueued())
+        } finally {
+            AfterCallSettings.importRunner = realRunner
+        }
+    }
+
+    @Test
+    fun `the choice and the period are written in one edit`() {
+        val seen = mutableListOf<Pair<String?, Int>>()
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, _ ->
+            seen += sp.getString("after_call_unanswered", null) to sp.getInt("after_call_unanswered_hours", -1)
+        }
+        val sp = context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE)
+        sp.registerOnSharedPreferenceChangeListener(listener)
+        AfterCallSettings.setUnanswered(context, AfterCallUnanswered.DELETE_AFTER_24H, 6)
+        sp.unregisterOnSharedPreferenceChangeListener(listener)
+        // (the `since` commit may notify first, with the old pair; what must never show is a half-written pair)
+        assertTrue("no half-written choice and period: $seen", seen.all { it == "keep" to 24 || it == "delete_after_24h" to 6 })
+        assertTrue("the final pair landed", seen.last() == "delete_after_24h" to 6)
+    }
 }

@@ -36,7 +36,8 @@ object AfterCallPrefs {
         context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE).getLong(KEY_SINCE, 0L)
 
     fun setSinceMs(context: Context, atMs: Long) =
-        context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE).edit { putLong(KEY_SINCE, atMs) }
+        // commit(), not apply(): this is the anchor of a stricter delete, so it must be on disk before that setting is.
+        context.getSharedPreferences(AppPreferences.PREFS_FILE, Context.MODE_PRIVATE).edit(commit = true) { putLong(KEY_SINCE, atMs) }
 
     internal fun hours(prefs: AppPreferences): Int = (prefs.rawValues()[KEY_HOURS] as? Int) ?: DEFAULT_HOURS
     internal fun backup(prefs: AppPreferences): Boolean = (prefs.rawValues()[KEY_BACKUP] as? Boolean) ?: DEFAULT_BACKUP_WHILE_WAITING

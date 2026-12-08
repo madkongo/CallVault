@@ -69,7 +69,7 @@ class AfterCallDecisionReceiver : BroadcastReceiver() {
             sleep: (Long) -> Unit,
         ) {
             when (action) {
-                ACTION_KEEP -> AfterCallDecision.keep(context, name)
+                ACTION_KEEP -> AfterCallDecision.keepAndTell(context, name)
                 ACTION_DELETE -> {
                     if (AfterCallPolicy.shouldRefuseDelete(AfterCallPolicy.isLockedAfterSettling(isLocked, sleep))) {
                         AppLogger.i(TAG, "Delete on the after-call question refused: the phone is locked")

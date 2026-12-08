@@ -33,6 +33,7 @@ class SupersededConsumersTest {
         "transcription/TranscriptionRunner.kt" to "URI lookup for a name the queue already chose",
         "transcription/TranscriptionWorker.kt" to "URI lookup for a name the queue already chose",
         "system/storage/repair/ReferenceConfig.kt" to "candidates need a known length; a cut-off original has none",
+        "services/recording/aftercall/AfterCallTimeoutDrive.kt" to "S9 (BabApps #548): asks whether this phone wrote a Drive file, by the catalog origin of its name; a superseded original is still this phone's own file; it deletes nothing from the answer",
         "ui/viewmodels/HomeViewModel.kt" to "reads listRecordings, which applies the predicate (visibleRows)",
     )
 

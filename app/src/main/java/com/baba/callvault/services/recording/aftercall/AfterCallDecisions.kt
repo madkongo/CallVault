@@ -54,6 +54,12 @@ object AfterCallDecisions {
     private const val FIELD_SHOWN_HWM = "shownHwm"
     private const val FIELD_UPLOADED_AUDIO = "uploadedAudio"
     private const val FIELD_UPLOADED_SIDECAR = "uploadedSidecar"
+    private const val FIELD_TIMEOUT_CLAIMED_AT = "timeoutClaimedAt"
+    private const val KEY_TIMEOUT_DELETED = "timeout_deleted"
+    private const val TIMEOUT_DELETED_KEEP_MS = 48 * 3_600_000L
+    private const val TIMEOUT_DELETED_MAX = 40
+    /** A claim older than this is a worker that died: it no longer blocks an answer, and a later timeout may claim again. */
+    const val CLAIM_TTL_MS = 5 * 60_000L
     private const val KEY_LAST_WALL_SEEN = "last_wall_seen"
     private const val MAX_ID_TRIES = 1000
     private const val MS_PER_HOUR = 3_600_000L
@@ -95,7 +101,12 @@ object AfterCallDecisions {
         /** What THIS phone's own upload of the audio / the .json made on Drive during this wait. Null: not uploaded by us, so a timeout never deletes it. */
         val uploadedAudio: UploadId? = null,
         val uploadedSidecar: UploadId? = null,
-    )
+        /** When the unanswered check claimed this call to delete it (0: not claimed). While claimed, only the timeout may act on it. */
+        val timeoutClaimedAt: Long = 0L,
+    ) {
+        /** True while a live timeout delete owns this call; a claim past [CLAIM_TTL_MS] is a dead worker's and counts for nothing. */
+        fun isClaimed(now: Long = System.currentTimeMillis()): Boolean = timeoutClaimedAt != 0L && now - timeoutClaimedAt in 0..CLAIM_TTL_MS
+    }
 
     /** A Drive document as this phone's upload left it: where, how big, and its provider modified time. */
     data class UploadId(val uri: String, val size: Long, val mtime: Long)
@@ -136,9 +147,16 @@ object AfterCallDecisions {
      * Read and removed under one lock, so two answers arriving together (the notification and the pop-up, or
      * a tap racing the 24-hour check) cannot both act on the same recording: exactly one gets the entry.
      */
-    fun release(context: Context, displayName: String): Held? = runCatching {
+    fun release(context: Context, displayName: String): Held? = releaseInternal(context, displayName, ignoreClaim = false)
+
+    /** [release] for the timeout delete that holds the claim itself. */
+    internal fun releaseClaimed(context: Context, displayName: String): Held? = releaseInternal(context, displayName, ignoreClaim = true)
+
+    private fun releaseInternal(context: Context, displayName: String, ignoreClaim: Boolean): Held? = runCatching {
         synchronized(lock) {
             val held = peek(context, displayName) ?: return@synchronized null
+            // A live timeout delete owns the call: an answer arriving now loses cleanly instead of racing the delete (M1).
+            if (!ignoreClaim && held.isClaimed()) return@synchronized null
             if (commit(prefs(context)) { remove(displayName) }) held else null
         }
     }.getOrElse {
@@ -147,8 +165,58 @@ object AfterCallDecisions {
     }
 
     /** Sets or clears "Delete was tapped". Returns the updated entry, or null when it is not waiting. */
-    fun setDeleteRequested(context: Context, displayName: String, requested: Boolean): Held? =
-        update(context, displayName) { it.copy(deleteRequested = requested) }
+    fun setDeleteRequested(context: Context, displayName: String, requested: Boolean): Held? = runCatching {
+        synchronized(lock) {
+            val held = peek(context, displayName) ?: return@synchronized null
+            if (requested && held.isClaimed()) return@synchronized null // the timeout is already deleting it
+            val updated = held.copy(deleteRequested = requested)
+            if (write(context, updated)) updated else null
+        }
+    }.getOrElse {
+        AppLogger.w(TAG, "Could not update a held recording: ${it.message}")
+        null
+    }
+
+    /**
+     * Claims [displayName] for a timeout delete: one compare-and-set under the store lock. Returns the entry when it was waiting, not
+     * answered (no Delete tapped) and not claimed by a live worker; null otherwise, and the caller deletes nothing. The claim covers
+     * the whole delete (the phone copy and the Drive copy): [release] and a Delete tap refuse while it stands.
+     */
+    fun claimTimeout(context: Context, displayName: String, now: Long = System.currentTimeMillis()): Held? = runCatching {
+        synchronized(lock) {
+            val held = peek(context, displayName) ?: return@synchronized null
+            if (held.deleteRequested || held.isClaimed(now)) return@synchronized null
+            val claimed = held.copy(timeoutClaimedAt = now)
+            if (write(context, claimed)) claimed else null
+        }
+    }.getOrElse {
+        AppLogger.w(TAG, "Could not claim a held recording for its timeout: ${it.message}")
+        null
+    }
+
+    /** Gives a claim back (the delete did not finish): the call is waiting again and an answer is honoured. */
+    fun unclaimTimeout(context: Context, displayName: String): Held? =
+        update(context, displayName) { if (it.timeoutClaimedAt == 0L) it else it.copy(timeoutClaimedAt = 0L) }
+
+    /** Remembers that the timeout deleted [displayName], so a late Keep can be told so. Kept two days, at most [TIMEOUT_DELETED_MAX] names. */
+    fun markTimeoutDeleted(context: Context, displayName: String, now: Long = System.currentTimeMillis()) {
+        runCatching {
+            synchronized(lock) {
+                val ids = ids(context)
+                val kept = ids.getStringSet(KEY_TIMEOUT_DELETED, emptySet()).orEmpty()
+                    .filter { (it.substringBefore('|').toLongOrNull() ?: 0L).let { at -> now - at in 0..TIMEOUT_DELETED_KEEP_MS } }
+                val next = (kept + "$now|$displayName").sortedByDescending { it.substringBefore('|').toLongOrNull() ?: 0L }.take(TIMEOUT_DELETED_MAX)
+                commit(ids) { putStringSet(KEY_TIMEOUT_DELETED, next.toSet()) }
+            }
+        }.onFailure { AppLogger.w(TAG, "Could not remember a timeout delete: ${it.javaClass.simpleName}") }
+    }
+
+    /** Whether the timeout deleted [displayName] (within the last two days). */
+    fun wasDeletedByTimeout(context: Context, displayName: String, now: Long = System.currentTimeMillis()): Boolean = runCatching {
+        ids(context).getStringSet(KEY_TIMEOUT_DELETED, emptySet()).orEmpty().any {
+            it.substringAfter('|') == displayName && now - (it.substringBefore('|').toLongOrNull() ?: 0L) in 0..TIMEOUT_DELETED_KEEP_MS
+        }
+    }.getOrDefault(false)
 
     /** Sets or clears "the user started a delete in the app" (N2-083). Returns the updated entry, or null when it is not waiting. */
     fun setUserDeleteStarted(context: Context, displayName: String, started: Boolean): Held? =
@@ -269,7 +337,7 @@ object AfterCallDecisions {
         val tombstoned = com.baba.callvault.data.recordings.UploadTombstones.liveNamesOrNull(context) ?: return null
         if (!backupOn) return all.keys.toSet() + tombstoned
         // An entry that cannot be read counts as on its way out: nothing is uploaded on a guess.
-        val leaving = all.filter { (name, value) -> (value as? String)?.let { parse(name, it) }?.deleteRequested != false }.keys
+        val leaving = all.filter { (name, value) -> (value as? String)?.let { parse(name, it) }.let { it == null || it.deleteRequested || it.isClaimed() } }.keys
         return leaving + tombstoned
     }
 
@@ -335,6 +403,7 @@ object AfterCallDecisions {
             .apply {
                 held.uploadedAudio?.let { put(FIELD_UPLOADED_AUDIO, idJson(it)) }
                 held.uploadedSidecar?.let { put(FIELD_UPLOADED_SIDECAR, idJson(it)) }
+                if (held.timeoutClaimedAt != 0L) put(FIELD_TIMEOUT_CLAIMED_AT, held.timeoutClaimedAt)
             }
             .toString()
         return commit(prefs(context)) { putString(held.displayName, value) }
@@ -359,6 +428,7 @@ object AfterCallDecisions {
             shownHwm = json.optLong(FIELD_SHOWN_HWM, 0L),
             uploadedAudio = json.optJSONObject(FIELD_UPLOADED_AUDIO)?.let(::idOf),
             uploadedSidecar = json.optJSONObject(FIELD_UPLOADED_SIDECAR)?.let(::idOf),
+            timeoutClaimedAt = json.optLong(FIELD_TIMEOUT_CLAIMED_AT, 0L),
         )
     }.getOrNull()
 

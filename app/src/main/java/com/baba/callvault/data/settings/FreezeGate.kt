@@ -18,7 +18,7 @@ import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.LibraryLines
 
 /** The consumers that stop while the distribution is frozen (G09-A F2). A closed set, so the log line carries a word, never text. */
-enum class FrozenConsumer { DRIVE_COPY, SYNC_SWEEP, TRANSCRIPTION_QUEUE, TRANSCRIPTION_RUN, CLIP_TRANSCRIPTION, SUMMARY, RETENTION, MERGE, SHARE }
+enum class FrozenConsumer { DRIVE_COPY, SYNC_SWEEP, TRANSCRIPTION_QUEUE, TRANSCRIPTION_RUN, CLIP_TRANSCRIPTION, SUMMARY, RETENTION, MERGE, SHARE, AFTERCALL_TIMEOUT_DELETE, UPLOAD_TOMBSTONE }
 
 /** Each acting consumer asks once per run: when it is true the consumer does nothing, and one line says which one waited. */
 object FreezeGate {

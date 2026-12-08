@@ -12,11 +12,13 @@ import android.content.Context
 import android.net.Uri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.AuthoredName
-import com.baba.callvault.data.recordings.OwnPublishLedger
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.safelog.templates.CallLines
@@ -28,6 +30,11 @@ import com.baba.callvault.utils.safelog.templates.CallLines
  * the Drive audio, and its `.json` sidecar if there is one, must still be at the URI with the size and modified time this phone
  * recorded when its own upload finished ([AfterCallDecisions.Held.uploadedAudio] / `uploadedSidecar`). Anything different, missing or
  * unreadable keeps the Drive copy; only the phone copy goes. The deleted URIs are exactly those, never a name.
+ *
+ * S9: a CallVault-named audio file in the folder that this phone did not write, and that is newer than the question (or whose time
+ * cannot be read), means another phone may be recording into the same folder: the Drive copy stays. "This phone wrote it" is read
+ * from the catalog (a row whose origin is one of the five own writers), never from the own-publish ledger, which holds only
+ * failed catalog writes: this phone's own next call is a catalog row and must not trip it.
  */
 internal object AfterCallTimeoutDrive {
 
@@ -48,36 +55,40 @@ internal object AfterCallTimeoutDrive {
     private val AUDIO_EXTENSIONS = setOf("ogg", "opus", "m4a", "mp4", "aac", "mp3", "wav", "flac", "3gp", "amr")
 
     /**
-     * The pure decision. [listing] null = the Drive folder could not be read. [isOwnPublished] says whether this install published a
-     * file of that name (its ledger); null = the ledger is unreadable. [isCallVaultName] says whether a name is one CallVault writes.
+     * The pure decision. [listing] null = the Drive folder could not be read. [isOwnCatalogued] says whether this phone's catalog holds
+     * a row of that name with a proven own origin (RECORDED, MERGED, RESCUED, WAITING, REPAIRED); null = the catalog is unreadable.
+     * [isCallVaultName] says whether a name is one CallVault writes.
      */
     fun decide(
         held: AfterCallDecisions.Held,
         listing: List<Listed>?,
-        isOwnPublished: (String) -> Boolean?,
+        isOwnCatalogued: (String) -> Boolean?,
         isCallVaultName: (String) -> Boolean,
     ): Verdict {
         val audioId = held.uploadedAudio ?: return Verdict.Keep(KeepReason.NO_UPLOAD_ID)
         if (listing == null) return Verdict.Keep(KeepReason.UNREADABLE)
-        val audio = listing.firstOrNull { it.uri == audioId.uri }
-        if (audio == null || audio.size != audioId.size || audio.mtime != audioId.mtime) return Verdict.Keep(KeepReason.CHANGED)
+        // The document by identity, not by URI text (a listing and the copier name the same file differently), and still under its name.
+        val audio = listing.firstOrNull { sameDocument(it.uri, audioId.uri) }
+        if (audio == null || audio.name != held.displayName || audio.size != audioId.size || audio.mtime != audioId.mtime) return Verdict.Keep(KeepReason.CHANGED)
         val base = held.displayName.substringBeforeLast('.')
         val sidecarName = MetadataSidecar.sidecarNameFor(held.displayName)
-        val siblings = listing.filter { it.uri != audio.uri && it.name.substringBeforeLast('.') == base }
+        val siblings = listing.filter { !sameDocument(it.uri, audio.uri) && it.name.substringBeforeLast('.') == base }
         val sidecars = siblings.filter { it.name == sidecarName }
         if (siblings.any { it.name != sidecarName }) return Verdict.Keep(KeepReason.OTHER_FILE)
         val sidecarId = held.uploadedSidecar
         val sidecarDocs = sidecars.takeIf { it.isNotEmpty() }
         if (sidecarDocs != null && sidecarId == null) return Verdict.Keep(KeepReason.SIDECAR_MISSING)
         if (sidecarId != null) {
-            val doc = sidecarDocs?.singleOrNull { it.uri == sidecarId.uri }
+            val doc = sidecarDocs?.singleOrNull { sameDocument(it.uri, sidecarId.uri) }
             if (doc == null || sidecarDocs.size != 1 || doc.size != sidecarId.size || doc.mtime != sidecarId.mtime) return Verdict.Keep(KeepReason.CHANGED)
         }
-        // S9: another phone wrote a call into this folder after the question was asked.
-        val fresh = listing.filter { it.uri != audio.uri && isAudioName(it.name) && it.mtime > held.askedAt && it.name.substringBeforeLast('.') != base }
+        // S9: a CallVault-named audio this phone did not write, newer than the question or of unknown age, may be another phone's call.
+        val fresh = listing.filter {
+            !sameDocument(it.uri, audio.uri) && isAudioName(it.name) && (it.mtime < 0L || it.mtime > held.askedAt) && it.name.substringBeforeLast('.') != base
+        }
         for (file in fresh) {
             if (!isCallVaultName(file.name)) continue
-            when (isOwnPublished(file.name)) {
+            when (isOwnCatalogued(file.name)) {
                 null -> return Verdict.Keep(KeepReason.UNREADABLE)
                 false -> return Verdict.Keep(KeepReason.OTHER_PHONE)
                 true -> Unit
@@ -86,21 +97,23 @@ internal object AfterCallTimeoutDrive {
         return Verdict.Delete(listOfNotNull(audioId.uri, sidecarId?.uri).map(Uri::parse))
     }
 
+    private fun sameDocument(a: String, b: String) = RecordingDeleter.keyOf(Uri.parse(a)) == RecordingDeleter.keyOf(Uri.parse(b))
+
     private fun isAudioName(name: String) = name.substringAfterLast('.', "").lowercase() in AUDIO_EXTENSIONS
 
     /** Reads the Drive folder and the ledger, decides, and writes the always-on line. Any failure along the way is a Keep. */
-    fun verdict(context: Context, held: AfterCallDecisions.Held): Verdict {
+    suspend fun verdict(context: Context, held: AfterCallDecisions.Held): Verdict {
         val prefs = AppPreferences(context)
-        val listing = runCatching {
+        val listing = runCatchingSuspend {
             val folder = prefs.getDriveFolderUri()
             if (folder == null) null else lister(context, folder)
         }.getOrNull()
-        val ledger = runCatching { OwnPublishLedger.read(context) }.getOrNull()
+        val origins = RecordingCatalog.allOrNull(context)?.associate { it.displayName to it.origin }
         val template = prefs.getFileNameTemplate()
-        val verdict = runCatching {
+        val verdict = runCatchingSuspend {
             decide(
                 held, listing,
-                isOwnPublished = { name -> ledger?.let { r -> OwnPublishLedger.hashOf(name) in r.entries.map { it.nameHash } } },
+                isOwnCatalogued = { name -> origins?.let { it[name]?.isOwnWriter == true } },
                 isCallVaultName = { AuthoredName.isCallVaultName(it, template) },
             )
         }.getOrElse { Verdict.Keep(KeepReason.UNREADABLE) }

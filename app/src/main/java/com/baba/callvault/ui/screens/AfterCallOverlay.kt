@@ -343,7 +343,7 @@ internal object AfterCallOverlay {
                 try {
                     withContext(Dispatchers.IO) {
                         runCatching {
-                            if (keep) AfterCallDecision.keep(context, displayName) else AfterCallDecision.delete(context, displayName)
+                            if (keep) AfterCallDecision.keepAndTell(context, displayName) else AfterCallDecision.delete(context, displayName)
                         }.onFailure { AppLogger.e(TAG, "The pop-up answer could not be applied", it) }
                     }
                 } finally {

@@ -271,7 +271,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
      */
     private suspend fun removedBecauseDeleted(name: String, src: Uri, srcSize: Long, driveUri: Uri, isSidecar: Boolean): Boolean {
         // An automatic delete: it waits while a distribution freeze holds (the upload then stays on Drive, the safe side).
-        if (com.baba.callvault.data.settings.DistributionFreeze.active(applicationContext)) return false
+        if (com.baba.callvault.data.settings.FreezeGate.holds(applicationContext, com.baba.callvault.data.settings.FrozenConsumer.UPLOAD_TOMBSTONE)) return false
         val matched = if (isSidecar) {
             val live = UploadTombstones.liveNamesOrNull(applicationContext)
             live?.any { com.baba.callvault.system.interop.MetadataSidecar.sidecarNameFor(it) == name }
