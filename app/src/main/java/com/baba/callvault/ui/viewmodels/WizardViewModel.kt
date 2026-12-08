@@ -63,6 +63,11 @@ class WizardViewModel(application: Application) : AndroidViewModel(application) 
         preferences.setRecordingFolderUri(uri)
         // Calls kept while the folder was not usable are saved into it (review N5).
         if (uri != null) com.baba.callvault.system.storage.FolderProtection.onFolderChosen(getApplication<Application>())
+        // A new folder starts unhidden; "Hide recordings" (ON for a new install, E1) is carried over to it now, not at the next start.
+        if (uri != null) {
+            preferences.setNomediaCreatedByUs(false)
+            com.baba.callvault.system.storage.HideRecordings.applyAsync(getApplication<Application>())
+        }
         bump()
     }
 

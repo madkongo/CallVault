@@ -282,7 +282,7 @@ class AppPreferences(context: Context) {
         const val WRITE_METADATA_FILE = false
         const val SHOW_SIM_LABEL = false
         const val WRITE_TRANSCRIPT_SIDECAR = false
-        // Off. Hiding recordings from every media app is a privacy choice for the user to make.
+        // Off as the read default, so no existing install changes; a NEW install gets ON written at first start (HideRecordingsDefault, E1).
         const val HIDE_RECORDINGS = false
         // Off (G16 §4.2, #343): a file another app put in the recording folder is not uploaded until the user says so.
         const val BACKUP_OTHER_AUDIO = false

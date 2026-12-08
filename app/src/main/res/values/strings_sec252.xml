@@ -2,4 +2,8 @@
 <!-- Security review 2.5.2 (rf/fix-sec-252) strings, in a group-owned file. -->
 <resources>
     <string name="after_call_tap_obscured">Another app is drawing over CallVault, so this tap was ignored. Close that app\'s window, or answer from the notification.</string>
+    <string name="hide_recordings_suggest_title">Hide recordings from other apps?</string>
+    <string name="hide_recordings_suggest_text">Apps that can read your music and audio can also read your calls.</string>
+    <string name="hide_recordings_suggest_turn_on">Turn on</string>
+    <string name="hide_recordings_suggest_not_now">Not now</string>
 </resources>

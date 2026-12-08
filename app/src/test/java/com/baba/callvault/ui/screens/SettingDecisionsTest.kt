@@ -94,7 +94,7 @@ class SettingDecisionsTest {
         "write_metadata_file" to Decision(SettingsOnly("only for users of BCR-compatible tools")),
         "show_sim_label" to Decision(SettingsOnly("only matters on dual-SIM phones; off by default")),
         "write_transcript_sidecar" to Decision(SettingsOnly("PC-backup users; changeable any time and back-fills")),
-        "hide_recordings" to Decision(SettingsOnly("privacy opt-in; changeable any time and applies at once")),
+        "hide_recordings" to Decision(SettingsOnly("ON for new installs (E1, written at first start, applied when the wizard picks the folder); existing installs keep theirs and get a one-time Home card; changeable any time")),
         "keep_originals_after_merge" to Decision(SettingsOnly("only meaningful once merging is used")),
         // G16 §4.2 (#343): the row appears only once a backup run met audio CallVault did not write; off keeps a stranger's file private.
         // G16 §4.1 (#371): for people on metered mobile data; off keeps today's behaviour (any network that is not roaming).
