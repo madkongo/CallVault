@@ -53,6 +53,14 @@ class VoipCallCandidatesModeMemoTest {
         assertEquals(3, f.dumps)
     }
 
+    @Test fun `clearing the memo at a call's end makes the next call read afresh`() {
+        val memo = VoipCallCandidates.ModeMemo(); val f = Fake(seen(10500), owner)
+        VoipCallCandidates.collect(setOf(10500), false, host, f, memo = memo)
+        memo.clear()
+        VoipCallCandidates.collect(setOf(10500), false, host, f, memo = memo)
+        assertEquals(2, f.dumps)
+    }
+
     @Test fun `an unreadable dump is never remembered`() {
         val memo = VoipCallCandidates.ModeMemo(); val f = Fake(seen(10500), null)
         repeat(3) { assertEquals("unread", field(VoipCallCandidates.collect(setOf(10500), false, host, f, memo = memo), "mode")) }

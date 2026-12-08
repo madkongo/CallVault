@@ -47,6 +47,9 @@ internal enum class A11yWord {
     // which built-in microphone our near capture is routed to (the address Android gives it; any other address is never printed)
     MIC_BOTTOM, MIC_BACK, MIC_TOP, MIC_FRONT, MIC_OTHER, MIC_NONE,
 
+    // how the live call's list is watched (BabApps #545 S1-H3): SLOW = the binder agreed with the dump at the start; FAST = the 3 s dump, and why
+    WATCH_SLOW, WATCH_FAST_UNAVAILABLE, WATCH_FAST_DISAGREE, WATCH_FAST_SERVER_DIED, A11Y_SET_CHANGED, AUDIO_SERVER_DIED, CONFIG_CHANGED,
+
     // a flag the platform may not answer: printed as the word, never null as false
     TRUE, FALSE, NULL;
 

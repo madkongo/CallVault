@@ -46,6 +46,7 @@ internal class NearGuardKit(
         // The worker put our uid back because it was gone: a start makes Android recalculate who is silenced, so one re-take now, and a reading soon.
         hold.onListWritten = { retakeWantedAtMs.set(elapsedMs()); near.soon(elapsedMs()) }
         hold.uidKnownProvider = uidKnown
+        VoipCallCandidatesReads.endCall() // a new call: the last call's mode owner answers for nothing
     }
 
     /** One guard reading, on the worker. The feeder is told (through the hold) that the guard is acting, so it neither re-takes nor reads the released record as a failure. */
@@ -55,7 +56,7 @@ internal class NearGuardKit(
             if (!mayHold() || !hasNear()) return false // suspended or ended: the capture is not ours to guard now, and a give-up here would end a call that resumes
             return try { near.tick(nowMs, nearRoute, nearSilenced) } finally { hold.guardActing(false) }
         } finally {
-            if (mayHold()) hold.periodicCheck() // the call being live drives it, guard evidence or not; it only posts to the list worker
+            if (mayHold()) { hold.watchTick(); hold.periodicCheck() } // the call being live drives them, guard evidence or not; the watch is one in-process binder read, the check only posts to the list worker
         }
     }
 
@@ -72,7 +73,7 @@ internal class NearGuardKit(
     }
 
     /** The call's guard is done: its final unread count is said, then the list hold ends. */
-    fun end() { runCatching { near.finish() }; hold.end() }
+    fun end() { runCatching { near.finish() }; hold.end(); VoipCallCandidatesReads.endCall() }
 
     fun clearRetakeRequest() { retakeWantedAtMs.set(NO_REQUEST) }
 

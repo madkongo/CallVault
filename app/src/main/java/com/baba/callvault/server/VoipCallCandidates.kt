@@ -107,8 +107,8 @@ internal object VoipCallCandidates {
 
     /**
      * The mode owner read from `dumpsys audio`, kept for one call (BabApps #545 S1-M3: on AOSP the reflected mode is always not-read, so every identity
-     * read that saw an excluded app ran the full dump again, 4+ per call). It answers only for the same set of capturing/playing uids ([key]) and only
-     * for [TTL_MS], so a different app, or the next call, reads afresh. Only a found owner is kept: an unread mode (a failed read must not answer for a good one) and an empty one (nobody holds communication mode YET, which can change a second later) are read again.
+     * read that saw an excluded app ran the full dump again, 4+ per call). The holder clears it when a call starts and when it ends ([clear]); it also
+     * answers only for the same set of capturing/playing uids ([key]) and only for [TTL_MS], so a different app reads afresh, and a long call re-reads. Only a found owner is kept: an unread mode (a failed read must not answer for a good one) and an empty one (nobody holds communication mode YET, which can change a second later) are read again.
      */
     class ModeMemo {
         private var key: Set<Int>? = null
@@ -117,6 +117,8 @@ internal object VoipCallCandidates {
 
         @Synchronized internal fun recall(key: Set<Int>, nowMs: Long): Mode? =
             if (this.key == key && nowMs - atMs in 0..TTL_MS) mode else null
+
+        @Synchronized fun clear() { key = null; mode = null }
 
         @Synchronized internal fun remember(key: Set<Int>, mode: Mode, nowMs: Long) {
             if (mode is Mode.Owner) { this.key = key; this.mode = mode; atMs = nowMs }

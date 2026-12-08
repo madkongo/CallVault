@@ -51,6 +51,7 @@ server/VoipAudioPolicy.kt	Class.forName("android.media.audiopolicy.AudioMix\$Bui
 server/VoipAudioPolicy.kt	Class.forName("android.media.audiopolicy.AudioMixingRule")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 server/VoipAudioPolicy.kt	Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 server/A11yUidAccessReal.kt	Class.forName("android.media.AudioSystem")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
+server/A11yWatchReal.kt	Class.forName("android.view.accessibility.IAccessibilityManager\$Stub")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 server/VoipAudioPolicy.kt	Class.forName("android.media.audiopolicy.AudioPolicy")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 server/VoipAudioPolicy.kt	Class.forName("android.media.audiopolicy.AudioPolicy")	foreign:hidden-framework-class: no public type, reached by name (privileged host)
 server/VoipAudioPolicy.kt	Class.forName("android.media.audiopolicy.AudioPolicy")	foreign:hidden-framework-class: no public type, reached by name (privileged host)

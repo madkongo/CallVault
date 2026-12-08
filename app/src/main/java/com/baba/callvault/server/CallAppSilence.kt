@@ -27,36 +27,40 @@ internal object CallAppSilence {
     fun verdictOf(caps: List<RawCap>?, uid: Int): Verdict? {
         if (caps == null || uid < 0) return null
         val live = caps.filter { it.uid == uid && it.active != false }
-        if (live.isEmpty()) return Verdict.NO_CAPTURE
+        if (live.isEmpty()) return Verdict.NO_CAPTURE // only a hint: an empty or short list (anonymised, filtered) is not proof of "none", so callers confirm with the dump
         if (live.any { it.silenced == true }) return Verdict.SILENCED
         return if (live.all { it.silenced == false }) Verdict.NOT_SILENCED else null
     }
 
     /**
-     * For the stale-mute probe: true when the call app has a live capture that is not silenced, false when it has none or is silenced, null when neither the
+     * For the stale-mute probe: true when the call app has a live capture that is not silenced, false when it is silenced (or the dump shows none), null when neither the
      * binder nor the dump could say (as before: no uid, or no dump).
      */
     fun liveNotSilenced(uid: Int, liveCaps: () -> List<RawCap>?, dump: () -> String?): Boolean? {
         if (uid == VoipAppIdentity.UID_UNKNOWN) return null
         when (verdictOf(runCatching(liveCaps).getOrNull(), uid)) {
             Verdict.NOT_SILENCED -> return true
-            Verdict.NO_CAPTURE, Verdict.SILENCED -> return false
-            null -> Unit
+            Verdict.SILENCED -> return false
+            Verdict.NO_CAPTURE, null -> Unit // an empty list is not proof of "no capture": the dump confirms
         }
         return dump()?.let { d -> MicYield.callAppState(d, uid)?.let { !it.silenced } ?: false }
     }
 
     /**
-     * What the contention check after a re-take learned. [settledBy] is NO_CAPTURE or NOT_SILENCED when the binder settled it with no dump (so there is no
+     * What the contention check after a re-take learned. [settledBy] is NOT_SILENCED when the binder settled it with no dump (a list with no capture of the call app is never settled: the dump confirms it) (so there is no
      * evidence to write); otherwise the dump was the source ([dumpRead] says whether it was read, [state] what it showed): the binder could not say, or the
      * call app IS silenced and the evidence needs the dump's event order and package.
      */
-    data class Look(val settledBy: Verdict?, val dumpRead: Boolean, val state: MicYield.ClientState?)
+    data class Look(val settledBy: Verdict?, val dumpRead: Boolean, val state: MicYield.ClientState?, val source: Int? = null)
+
+    /** The audio source of the call app's live capture, from the binder (the move to MIC is the #522 signal the old debug line carried). */
+    private fun binderSource(caps: List<RawCap>?, uid: Int): Int? = caps?.firstOrNull { it.uid == uid && it.active != false }?.source
 
     fun look(uid: Int, ourSession: Int, liveCaps: () -> List<RawCap>?, dump: () -> String?): Look {
         if (uid == VoipAppIdentity.UID_UNKNOWN) return Look(null, false, null)
-        val verdict = verdictOf(runCatching(liveCaps).getOrNull(), uid)
-        if (verdict == Verdict.NOT_SILENCED || verdict == Verdict.NO_CAPTURE) return Look(verdict, false, null)
+        val caps = runCatching(liveCaps).getOrNull()
+        val verdict = verdictOf(caps, uid)
+        if (verdict == Verdict.NOT_SILENCED) return Look(verdict, false, null, binderSource(caps, uid))
         val text = dump()
         return Look(null, text != null, text?.let { MicYield.callAppState(it, uid, ourSession) })
     }

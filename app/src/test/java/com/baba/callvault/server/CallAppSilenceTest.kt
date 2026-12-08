@@ -45,7 +45,10 @@ class CallAppSilenceTest {
         for ((caps, dump, expected) in cases) {
             val c = Counter()
             assertEquals(expected, oldLive(dump))
-            assertEquals(expected, newLive(c, caps, dump)); assertEquals("no dump needed: $caps", 0, c.dumps)
+            assertEquals(expected, newLive(c, caps, dump))
+            // a capture found by the binder needs no dump; an empty or short list is not proof of "none", so the dump confirms it
+            val found = caps.any { it.uid == uid && it.active != false }
+            assertEquals("$caps", if (found) 0 else 1, c.dumps)
         }
     }
 
@@ -56,11 +59,17 @@ class CallAppSilenceTest {
         }
     }
 
-    @Test fun `the contention look settles on the binder when the call app is not silenced or not capturing`() {
-        for (caps in listOf(listOf(RawCap(uid, 7, false, true)), emptyList(), listOf(RawCap(10999, 7, true, true)))) {
+    @Test fun `the contention look settles on the binder only when the call app is found and not silenced, and keeps its source`() {
+        val c = Counter()
+        val look = CallAppSilence.look(uid, 3, { c.binders++; listOf(RawCap(uid, 7, false, true)) }, { c.dumps++; dumpOf(false) })
+        assertEquals(CallAppSilence.Verdict.NOT_SILENCED, look.settledBy); assertEquals(7, look.source); assertEquals(0, c.dumps)
+    }
+
+    @Test fun `an empty, short or other-uid list is not proof of no capture, the dump confirms`() {
+        for (caps in listOf(emptyList(), listOf(RawCap(10999, 7, true, true)))) {
             val c = Counter()
-            val look = CallAppSilence.look(uid, 3, { c.binders++; caps }, { c.dumps++; dumpOf(false) })
-            assertTrue("$look", look.settledBy != null); assertEquals(0, c.dumps)
+            val look = CallAppSilence.look(uid, 3, { c.binders++; caps }, { c.dumps++; dumpOf(true) })
+            assertNull(look.settledBy); assertEquals(1, c.dumps); assertEquals(true, look.state?.silenced)
         }
     }
 

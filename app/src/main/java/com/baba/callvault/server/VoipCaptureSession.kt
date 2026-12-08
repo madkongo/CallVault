@@ -202,7 +202,7 @@ internal class VoipCaptureSession(
     /** #522: the accessibility-uid list hold and the safety guard of this call. */
     private val a11yWorker = A11yWorker()
     private val guardKit: NearGuardKit = NearGuardKit(
-        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
+        A11yHold(post = { delay, job -> a11yWorker.post(delay, job) }, marker = A11yMarkerFile, ownUid = android.os.Process.myUid(), shellPermissions = { A11yPermissions.read(android.os.Process.myUid()) }, a11ySet = A11yWatchReal::enabledUids, deathWatch = A11yWatchReal::watchAudioServer), { VoipCallCandidatesReads.liveCaptures(OtherCaptures.READ_CAP_MS) }, ::callUidNow,
         { muteWatch.readNow() }, ::releaseNearNow, ::reopenNear, ::giveUpNear, { (System.nanoTime() - startedNanos) / 1_000_000L }, { callAppUid != VoipAppIdentity.UID_UNKNOWN }, ::mayHoldRecords, { nearSlot.current != null }, { FlingerTracks.snapshot(it, { startedNanos }, guardKit.hold::recordDiag) }, { VoipCallCandidatesReads.callAppDevice(it, OtherCaptures.READ_CAP_MS) },
     )
 
@@ -721,7 +721,7 @@ internal class VoipCaptureSession(
                 val ourSession = nearSlot.current?.audioSessionId ?: MicYield.NO_SESSION
                 val look = CallAppSilence.look(uid, ourSession, { VoipCallCandidatesReads.callAppCaptures() }, { VoipAppIdentity.readAudioDump() }) // #545 S1-M4: binder first; the dump only when silenced (evidence order) or unreadable
                 val checkMs = (System.nanoTime() - begun) / 1_000_000L
-                look.settledBy?.let { if (contentionBudget.stateChanged("binder $it")) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: call app $it (binder, no dump), ${checkMs}ms"); return@Thread }
+                look.settledBy?.let { if (contentionBudget.stateChanged("binder $it")) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: call app uid=$uid src=${look.source} $it (binder, no dump), ${checkMs}ms"); return@Thread }
                 val state = look.state
                 if (state == null) {
                     val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${look.dumpRead}"

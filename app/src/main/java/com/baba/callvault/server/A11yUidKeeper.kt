@@ -80,13 +80,15 @@ internal class A11yUidKeeper(
      * One read, no write: whether [uid] is on the list now. Null when unreadable. A missing uid forgets the confirmation at once, so no re-take
      * trusts a list that no longer holds us (Android can rewrite it when a service binds or unbinds, with no Settings change).
      */
-    @Synchronized fun checkPresent(): Boolean? {
+    @Synchronized fun checkPresent(): Boolean? = checkList()?.let { A11yUids.holds(it, uid) }
+
+    /** [checkPresent] that hands back the list it read (BabApps #545 S1-H3: the hold compares it with the binder's set); null when closed or unreadable. */
+    @Synchronized fun checkList(): List<Int>? {
         if (closed) return null
         val epochAtStart = epoch.get()
         val read = readList(retry = false) ?: return null
-        val has = A11yUids.holds(read, uid)
-        if (!has && epoch.get() == epochAtStart) clearConfirmation()
-        return has
+        if (!A11yUids.holds(read, uid) && epoch.get() == epochAtStart) clearConfirmation()
+        return read
     }
 
     /** An accessibility change was seen: "ON" is no longer known, so no re-take trusts it until a read says so. */

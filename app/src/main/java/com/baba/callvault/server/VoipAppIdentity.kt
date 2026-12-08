@@ -79,14 +79,15 @@ internal object VoipAppIdentity {
      * source that cannot lose the race.
      */
     fun currentVoiceCommUid(skip: Set<Int> = emptySet()): Int =
-        resolve(skip, binder = ::uidFromPlaybackConfigurations, dump = { readAudioDump() }, nowMs = System::currentTimeMillis, sleepMs = { Thread.sleep(it) })
+        resolve(skip, binder = ::uidFromPlaybackConfigurations, dump = { readAudioDump() }, nowMs = android.os.SystemClock::elapsedRealtime, sleepMs = { Thread.sleep(it) })
 
     /**
      * The retry loop, with its two sources injected (BabApps #545 S1-H4). The binder read ([binder], throws when unavailable) is the one that is retried
      * every [RETRY_GAP_MS]. The full `dumpsys audio` ([dump]) is read ONCE per attempt, on the first pass where the binder has nothing: it is the one place the
      * mode owner can be read, and the owner is there at the instant of the mode change, so waiting would only delay the capture start. Before, every 150 ms
-     * pass ran it (about 8 dumps under the audio locks, up to twice a call). One exception keeps the decision the same on a phone whose binder read cannot
-     * be made at all: there the dump is the only source, so it gets one last look when the budget is spent (two dumps at most, never eight).
+     * pass ran it (about 8 dumps under the audio locks, up to twice a call). Whenever the binder found nothing for the whole budget (it cannot be read, or
+     * it answers empty or anonymised) the dump gets one last look when the budget is spent, so an owner or track that shows only later is still found (two
+     * dumps per attempt at most, never eight).
      */
     internal fun resolve(
         skip: Set<Int>,
@@ -98,13 +99,11 @@ internal object VoipAppIdentity {
         val deadline = nowMs() + RESOLVE_BUDGET_MS
         var attempt = 0
         var dumpsTaken = 0
-        var binderEverAnswered = false
         while (true) {
             attempt++
             var uid = UID_UNKNOWN
             val viaBinder = runCatching { binder(skip) }
                 .onFailure { AppLogger.d(TAG, "Playback-configuration lookup unavailable: ${it.message}") }
-                .onSuccess { binderEverAnswered = true }
                 .getOrDefault(UID_UNKNOWN)
             if (viaBinder != UID_UNKNOWN) uid = viaBinder
             else if (dumpsTaken == 0) { dumpsTaken++; uid = uidFromDump(dump, skip) }
@@ -113,8 +112,8 @@ internal object VoipAppIdentity {
                 return uid
             }
             if (nowMs() >= deadline) {
-                // The binder never answered once: the dump is the only source there is, so look once more before giving up.
-                val last = if (!binderEverAnswered && dumpsTaken == 1) uidFromDump(dump, skip) else UID_UNKNOWN
+                // The binder found nothing for the whole budget (never answered, or answered empty/anonymised): one last look at the dump before giving up.
+                val last = if (dumpsTaken == 1) uidFromDump(dump, skip) else UID_UNKNOWN
                 if (last != UID_UNKNOWN) {
                     AppLogger.i(TAG, "VoIP app resolved to uid $last on attempt $attempt" + if (skip.isEmpty()) "" else " (skipping $skip)")
                     return last

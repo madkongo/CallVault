@@ -14,7 +14,7 @@ import org.junit.Test
 
 /**
  * BabApps #545 S1-H4: the identity retry used to run the full `dumpsys audio` on every 150 ms pass (about 8 per attempt). The binder is the retried read; the dump
- * runs once per attempt (plus one last look at the end of the budget only when the binder was unavailable for the whole attempt).
+ * runs once per attempt (plus one last look at the end of the budget whenever the binder found nothing).
  */
 class VoipAppIdentityCostTest {
     private val ownerDump = "  mAudioModeOwner: AudioModeInfo: mMode=MODE_IN_COMMUNICATION, mPid=1, mUid=10304"
@@ -71,13 +71,13 @@ class VoipAppIdentityCostTest {
         assertEquals(oldUid, e.run()); assertEquals(3, oldDumps); assertEquals(1, e.dumps)
     }
 
-    @Test fun `nothing ever found is unknown with one dump instead of nine`() {
+    @Test fun `nothing ever found is unknown with two dumps (first pass and the last look) instead of nine`() {
         val b: (Int) -> Int? = { -1 }
         val d: (Int) -> String? = { "" }
         val (oldUid, oldDumps) = oldDecision(b, d)
         val e = Env(b, d)
         assertEquals(oldUid, e.run()); assertEquals(VoipAppIdentity.UID_UNKNOWN, oldUid)
-        assertTrue("old $oldDumps", oldDumps >= 8); assertEquals(1, e.dumps)
+        assertTrue("old $oldDumps", oldDumps >= 8); assertEquals(2, e.dumps)
     }
 
     @Test fun `binder unavailable for the whole attempt keeps the dump as the only source, at most twice`() {
@@ -87,6 +87,13 @@ class VoipAppIdentityCostTest {
         val e = Env({ null }, { n -> if (n >= 2) trackDump else "idle" })
         assertEquals(10417, oldUid)
         assertEquals(10417, e.run()); assertTrue(e.dumps <= 2)
+    }
+
+    @Test fun `a binder that answers but finds nothing still gets the last dump look, so a late owner is found as before`() {
+        val d: (Int) -> String? = { n -> if (n >= 2) ownerDump else "idle" }
+        val (oldUid, _) = oldDecision({ -1 }, { n -> if (n >= 4) ownerDump else "idle" })
+        val e = Env({ -1 }, d)
+        assertEquals(oldUid, e.run()); assertEquals(2, e.dumps)
     }
 
     @Test fun `a skipped mode owner does not hide the playback track behind it`() {
