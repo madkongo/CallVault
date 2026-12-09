@@ -533,4 +533,132 @@ class PlaybackNoticeServiceTest {
         assertEquals("one receiver for the unlock", 1, forUnlock.size)
         assertEquals("not registered as not-exported", 0, forUnlock.single().flags and Context.RECEIVER_NOT_EXPORTED)
     }
+
+    // ---- device test 2026-12-09 on the OP12 (fix-96-lock): pause, THEN lock ----
+
+    private val keyguard get() = shadowOf(context.getSystemService(android.app.KeyguardManager::class.java))
+
+    /** A screen broadcast as Android sends it; the main looper runs what it posts, without moving the clock. */
+    private fun screen(action: String) {
+        context.sendBroadcast(Intent(action))
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun offersPlay(service: PlaybackNoticeService): Boolean =
+        advertises(service, PlaybackState.ACTION_PLAY) || advertises(service, PlaybackState.ACTION_PLAY_PAUSE)
+
+    private fun noticeOffersPlay(): Boolean = notice()!!.actions.orEmpty().any { it.title.toString() == "Play" }
+
+    private fun screenLines() = lines.filter { it.startsWith("playback notice: screen") }
+
+    private fun pausedService(): PlaybackNoticeService {
+        play()
+        val service = started().get()
+        PlaybackSession.pause()
+        ShadowLooper.idleMainLooper()
+        assertTrue("paused on an unlocked, lit phone: Play is offered", offersPlay(service))
+        assertTrue(noticeOffersPlay())
+        return service
+    }
+
+    @Test
+    fun lock_pause_then_screen_off_withdraws_play_from_the_session_and_the_notice() {
+        val service = pausedService()
+        // The keyguard engages only after the lock delay, and isInteractive may still read true: the screen-off alone decides.
+        screen(Intent.ACTION_SCREEN_OFF)
+        assertFalse("no PLAY", advertises(service, PlaybackState.ACTION_PLAY))
+        assertFalse("no PLAY_PAUSE", advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+        assertTrue("Stop stays", advertises(service, PlaybackState.ACTION_STOP))
+        assertFalse("the notification has no Play action", noticeOffersPlay())
+        assertEquals(screenLines().toString(), listOf("playback notice: screen SCREEN_OFF while PAUSED (keyguard UNLOCKED, Play offered: false)"), screenLines())
+    }
+
+    @Test
+    fun lock_screen_on_with_the_keyguard_locked_still_offers_no_play_and_user_present_brings_it_back() {
+        val service = pausedService()
+        screen(Intent.ACTION_SCREEN_OFF)
+        keyguard.setKeyguardLocked(true)
+        screen(Intent.ACTION_SCREEN_ON)
+        assertFalse("keyguard showing: still no Play", offersPlay(service))
+        assertFalse(noticeOffersPlay())
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertFalse("the settle re-check agrees", offersPlay(service))
+        keyguard.setKeyguardLocked(false)
+        screen(Intent.ACTION_USER_PRESENT)
+        assertTrue("unlocked: Play is back", advertises(service, PlaybackState.ACTION_PLAY))
+        assertTrue(advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+        assertTrue(noticeOffersPlay())
+        assertEquals(
+            screenLines().toString(),
+            listOf(
+                "playback notice: screen SCREEN_OFF while PAUSED (keyguard UNLOCKED, Play offered: false)",
+                "playback notice: screen SCREEN_ON while PAUSED (keyguard LOCKED, Play offered: false)",
+                "playback notice: screen USER_PRESENT while PAUSED (keyguard UNLOCKED, Play offered: true)",
+            ),
+            screenLines(),
+        )
+    }
+
+    @Test
+    fun lock_screen_on_with_no_keyguard_brings_play_back() {
+        val service = pausedService()
+        screen(Intent.ACTION_SCREEN_OFF)
+        assertFalse(offersPlay(service))
+        screen(Intent.ACTION_SCREEN_ON)
+        assertTrue("no secure lock: Play is back at once", advertises(service, PlaybackState.ACTION_PLAY))
+        assertTrue(noticeOffersPlay())
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertTrue("and stays after the re-check", advertises(service, PlaybackState.ACTION_PLAY))
+        assertEquals("the re-check found nothing new, so it wrote no line", 2, screenLines().size)
+    }
+
+    @Test
+    fun lock_a_keyguard_that_settles_after_screen_on_is_caught_by_the_re_check() {
+        val service = pausedService()
+        screen(Intent.ACTION_SCREEN_OFF)
+        screen(Intent.ACTION_SCREEN_ON)
+        assertTrue("the keyguard has not settled yet", advertises(service, PlaybackState.ACTION_PLAY))
+        keyguard.setKeyguardLocked(true)
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertFalse("the re-check a second later withdraws Play", offersPlay(service))
+        assertFalse(noticeOffersPlay())
+        assertEquals(screenLines().toString(), "playback notice: screen SCREEN_ON_RECHECK while PAUSED (keyguard LOCKED, Play offered: false)", screenLines().last())
+    }
+
+    @Test
+    fun lock_the_re_check_is_cancelled_when_the_session_ends() {
+        val service = pausedService()
+        screen(Intent.ACTION_SCREEN_OFF)
+        screen(Intent.ACTION_SCREEN_ON)
+        PlaybackSession.stop(PlaybackSession.StopReason.USER)
+        ShadowLooper.idleMainLooper()
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        keyguard.setKeyguardLocked(true)
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        assertEquals("no re-check ran after the end", 2, screenLines().size)
+        assertNull("nothing drew the notice back", notice())
+    }
+
+    @Test
+    fun lock_playing_then_screen_off_still_offers_pause() {
+        play()
+        val service = started().get()
+        screen(Intent.ACTION_SCREEN_OFF)
+        assertEquals(Phase.PLAYING, PlaybackSession.controller.state.value.phase)
+        assertTrue("Pause", advertises(service, PlaybackState.ACTION_PAUSE))
+        assertTrue("the play/pause button draws Pause", advertises(service, PlaybackState.ACTION_PLAY_PAUSE))
+        assertTrue(screenLines().toString(), screenLines().single().contains("SCREEN_OFF while PLAYING"))
+    }
+
+    @Test
+    fun lock_screen_events_reach_the_service_none_is_registered_as_not_exported() {
+        play()
+        started()
+        val app = context as android.app.Application
+        listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT).forEach { action ->
+            val receivers = shadowOf(app).registeredReceivers.filter { it.intentFilter.hasAction(action) }
+            assertEquals("one receiver for $action", 1, receivers.size)
+            assertEquals("$action not registered as not-exported", 0, receivers.single().flags and Context.RECEIVER_NOT_EXPORTED)
+        }
+    }
 }
