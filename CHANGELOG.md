@@ -119,8 +119,12 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   <!-- 🧪 VERIFYING (N2-095, W0/#444). -->
 - **Ask mode decides for you after a time you choose (BabApps #548 / #468, GitHub #94).** In Settings ▸ Recording ▸ "When a
   call ends" ▸ "Ask me: keep or delete", "If I don't answer" is Keep it, Delete it or Keep asking, and "Decide after" is 1 hour,
-  6 hours, 24 hours, 3 days or 7 days. "Also ask when I open CallVault" lists the calls still waiting, with Keep all, Delete all
-  and Later; a Delete there reads "Recording deleted" with Undo and is final after 10 seconds or when the list closes.
+  6 hours, 24 hours, 3 days or 7 days. "Also ask when I open CallVault" opens a full screen of the calls still waiting, in
+  the app's colours, each time you come into the app: search by name or number, filter (All, Incoming, Outgoing, No contact),
+  sort (newest, oldest, longest, shortest), tick calls, and Keep or Delete the ticked or the shown calls; Later hides it until
+  you next come in. "Delete all shown" and "Select all shown" leave out starred, marked, tagged, noted and transcribed calls;
+  deleting one you ticked by hand always asks first. A Delete there reads "Recording deleted" with Undo and is final after 10
+  seconds or when the list closes, and survives turning the phone.
   "Back up waiting calls right away" (on by default) sends a waiting call to Drive at once; a timeout Delete removes the Drive
   copy too, but only if it is still the file this phone uploaded, and a call you starred, tagged, noted or transcribed is always
   kept. Keep asking needs backup on; turning backup off asks first. Choosing a shorter time asks "Delete unanswered calls sooner?".
@@ -137,8 +141,24 @@ The ten changes on the What's New card (owner-approved selection, 2026-12-03). T
   the app lock on, Play is offered only while CallVault is open and unlocked, and no Play is offered on a locked phone.
   <!-- 🧪 VERIFYING (BabApps #536, GitHub #96): JVM tests and the cv-a16 emulator only. To settle it on the OnePlus 12: Play, go
   Home, Pause, swipe the player away and check it ends after 10 minutes; lock the phone and check there is no Play, unlock and
-  check it is back; press Play during a call and check the notice stays with "waits", then Play after hang-up. Not guaranteed:
+  check it is back; also Play, Pause, then lock: the lock-screen card must show no Play (owner's OP12 test 2026-12-09 found
+  Play there; fixed in rf/fix-96-lock, emulator only); press Play during a call and check the notice stays with "waits", then
+  Play after hang-up. Not guaranteed:
   a visible Stop on every maker's media panel (OxygenOS 14 shows none; check OxygenOS 16). -->
+- **After a restart away from Wi-Fi, recording comes back in the built-in mode (BabApps #554).** With "Keep recording off
+  Wi-Fi" on, CallVault now adds each Wi-Fi network the phone joins to Android's list of networks where wireless debugging is
+  allowed (Settings ▸ "Trust each Wi-Fi you join", on unless you switched it off), so after a restart the recorder starts by
+  itself on any of them, with no prompt. The note that said "Any network will do" is corrected; when the recorder cannot start,
+  the Home card and the call notice say why (no Wi-Fi yet, or this Wi-Fi is not allowed) with "Allow this Wi-Fi" and "Open
+  Wireless debugging" buttons; app calls missed while the recorder is down are told once per outage. If Android switches
+  wireless debugging on by itself while a network is being added, CallVault switches it back off.
+  <!-- 🧪 VERIFYING (BabApps #554, reporter pratik, Motorola edge 70 fusion): JVM tests and shell-level checks on cv-a16/cv-a17.
+  Only a real phone proves it: restart the phone away from Wi-Fi, join a Wi-Fi it joined before, and check the next call
+  records with no prompt; on Android 17 the hidden-server check (NEW-HIGH-5) needs a real Android 17 phone. Shizuku mode has
+  the same gap: BabApps #555. -->
+- **Settings dropdowns look like menus.** A dropdown opens as a rounded card with a shadow; the chosen option is a coloured
+  pill with a check, and each option shows its description. The "Voice call" description typo ("a phone calls") is fixed.
+  <!-- 🧪 VERIFYING (rf/feat-dropdown): cv-a16 screenshots only; open Settings ▸ Audio source on the OnePlus 12. -->
 - **Less load on the phone during calls, and fewer freezes (BabApps #543 / GitHub #97, #325, #545).** CallVault no longer asks
   Android for its full list of every app's microphone permission, which could freeze some phones for about 4 seconds; it asks
   only about the microphone. Detecting a Wi-Fi or app call, naming the caller, and checking who else is recording now ask
