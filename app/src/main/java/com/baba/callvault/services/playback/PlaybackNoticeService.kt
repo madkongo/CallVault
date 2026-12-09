@@ -24,7 +24,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import androidx.core.content.ContextCompat
 import com.baba.callvault.R
 import com.baba.callvault.services.playback.PlaybackSession.StopReason
 import com.baba.callvault.system.LocalizedContext
@@ -66,7 +65,19 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
          * limit would end a pause the user can still see and resume.
          */
         const val PAUSED_UNSEEN_END_MS = 10 * 60_000L
+
+        /**
+         * The keyguard can come up just after SCREEN_ON and read unlocked for that moment (OP12, OxygenOS 16, 2026-12-09: a
+         * paused card offered Play on the lock screen), so the notice is checked once more this long after SCREEN_ON.
+         */
+        const val KEYGUARD_SETTLE_MS = 1_000L
     }
+
+    /** The screen event that re-evaluated the notice, for its always-on line. */
+    private enum class ScreenEvent { SCREEN_OFF, SCREEN_ON, SCREEN_ON_RECHECK, USER_PRESENT }
+
+    /** The keyguard as read for that line; a read that threw is UNREADABLE (and counts as locked). */
+    private enum class KeyguardRead { LOCKED, UNLOCKED, UNREADABLE }
 
     private data class NoticeKey(
         val phase: Phase,
@@ -83,7 +94,16 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     private var pausedUnseen: Job? = null
     private var mediaSession: MediaSession? = null
     private var screenReceiver: BroadcastReceiver? = null
-    private var unlockReceiver: BroadcastReceiver? = null
+
+    /**
+     * Set by SCREEN_OFF, cleared by SCREEN_ON and USER_PRESENT (main thread only). While the screen is off the notice offers
+     * no Play: the keyguard engages only after the lock delay and isInteractive can lag, and nobody looks at the card then.
+     * SCREEN_ON is sent for every screen-on, so this cannot stay set past the next one; a wrong "off" only hides Play.
+     */
+    private var screenOff = false
+
+    /** The one re-check KEYGUARD_SETTLE_MS after SCREEN_ON. Cancelled by the next screen event and by the end. */
+    private var keyguardRecheck: Job? = null
 
     /** True once the first onStartCommand ran startForeground. Before it, a stop does nothing (stopSelf first would crash the process). */
     private var foregroundCalled = false
@@ -186,14 +206,20 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
 
     // ---- the notice ----
 
-    private data class Snapshot(val state: com.baba.callvault.ui.viewmodels.RecordingPlaybackController.PlaybackState, val content: PlaybackNoticeContent.Content, val label: String?)
+    private data class Snapshot(
+        val state: com.baba.callvault.ui.viewmodels.RecordingPlaybackController.PlaybackState,
+        val content: PlaybackNoticeContent.Content,
+        val label: String?,
+        val keyguardLocked: Boolean?,
+    )
 
     private fun snapshot(): Snapshot {
         val state = PlaybackSession.controller.state.value
         val ui = PlaybackSession.ui.value
         val lockOn = PlaybackSession.isLockOn(this)
         // A screen that is off counts as locked (a delayed lock has not engaged yet), and so does anything unreadable: the name stays out.
-        val interactive = PlaybackLog.guard(this, PlaybackOp.SESSION) { getSystemService(PowerManager::class.java).isInteractive }
+        // A SCREEN_OFF seen counts as off even if isInteractive still reads true.
+        val interactive = if (screenOff) false else PlaybackLog.guard(this, PlaybackOp.SESSION) { getSystemService(PowerManager::class.java).isInteractive }
         val locked = PlaybackLog.guard(this, PlaybackOp.SESSION) { getSystemService(KeyguardManager::class.java).isKeyguardLocked }
         val keyguard = PlaybackNoticeContent.hiddenFromLockScreen(interactive, locked)
         val content = PlaybackNoticeContent.of(
@@ -205,7 +231,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
             label = ui.label,
             modeListenerAvailable = AndroidCallAudioGate(this).canListen,
         )
-        return Snapshot(state, content, ui.label)
+        return Snapshot(state, content, ui.label, locked)
     }
 
     private fun buildNotice(ongoing: Boolean): Notification {
@@ -327,26 +353,77 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     private fun registerScreenReceiver() {
         PlaybackLog.ran(this, PlaybackOp.RECEIVER_REGISTER) {
             val receiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) { PlaybackSession.republish() }
+                override fun onReceive(context: Context, intent: Intent) {
+                    PlaybackLog.ran(this@PlaybackNoticeService, PlaybackOp.SESSION) { onScreenEvent(intent.action) }
+                }
             }
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
             }
-            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            // No export flag, on purpose. USER_PRESENT comes from SystemUI's own uid, which a RECEIVER_NOT_EXPORTED receiver
+            // never hears (13+ "Exported Denial"; cv-a16 broadcast history, 2026-12-09), so Play never came back after an
+            // unlock. SCREEN_OFF and SCREEN_ON share the one receiver so that the lock and the unlock cannot be delivered
+            // differently. All three are protected broadcasts (frameworks/base core/res AndroidManifest.xml <protected-broadcast>):
+            // only the system and SystemUI can send them, which is also why Android 14+ accepts a flagless register here.
+            // The receiver only re-reads live state (precedent: LockedActionSettle).
+            registerReceiver(receiver, filter)
             screenReceiver = receiver
         }
-        PlaybackLog.ran(this, PlaybackOp.RECEIVER_REGISTER) {
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) { PlaybackSession.republish() }
-            }
-            // The unlock brings Play back. Android 14+ sends USER_PRESENT from SystemUI's own uid, so a RECEIVER_NOT_EXPORTED
-            // receiver never gets it (cv-a16 broadcast history, 2026-12-09). It is a protected broadcast (only the system and
-            // SystemUI can send it) and the receiver only re-reads the live state, so no export flag is needed: the same form
-            // as LockedActionSettle.
-            registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_PRESENT))
-            unlockReceiver = receiver
+    }
+
+    /**
+     * The phone locked, lit up or was unlocked: the notice and the media session are drawn again from the live state, so the
+     * lock-screen card never keeps a Play from before the lock (OP12, 2026-12-09: pause, then lock, still showed Play). One
+     * always-on line per event. Outside Play is still re-checked against the real lock when pressed (playFromOutside).
+     */
+    private fun onScreenEvent(action: String?) {
+        if (ended) return
+        val event = when (action) {
+            Intent.ACTION_SCREEN_OFF -> ScreenEvent.SCREEN_OFF
+            Intent.ACTION_SCREEN_ON -> ScreenEvent.SCREEN_ON
+            Intent.ACTION_USER_PRESENT -> ScreenEvent.USER_PRESENT
+            else -> return
         }
+        screenOff = event == ScreenEvent.SCREEN_OFF
+        keyguardRecheck?.cancel()
+        keyguardRecheck = null
+        val offered = republishFor(event, previous = null)
+        if (event == ScreenEvent.SCREEN_ON) armKeyguardRecheck(offered)
+    }
+
+    /** Once, [KEYGUARD_SETTLE_MS] after SCREEN_ON: a keyguard that settled late withdraws the Play it offered. */
+    private fun armKeyguardRecheck(offeredAtScreenOn: Boolean) {
+        keyguardRecheck = scope.launch {
+            kotlinx.coroutines.delay(KEYGUARD_SETTLE_MS)
+            PlaybackLog.ran(this@PlaybackNoticeService, PlaybackOp.SESSION) {
+                if (!ended && !screenOff) republishFor(ScreenEvent.SCREEN_ON_RECHECK, previous = offeredAtScreenOn)
+            }
+        }
+    }
+
+    /**
+     * Draws the notice again and writes the event's one line, read from the same live state the drawing uses. With
+     * [previous] set (the re-check), the line is written only when the answer changed: the decision key, not a time window.
+     * @return whether Play is offered now.
+     */
+    private fun republishFor(event: ScreenEvent, previous: Boolean?): Boolean {
+        PlaybackSession.republish()
+        val snap = snapshot()
+        val offered = snap.content.offersPlay
+        if (previous == null || previous != offered) {
+            val keyguard = when (snap.keyguardLocked) {
+                true -> KeyguardRead.LOCKED
+                false -> KeyguardRead.UNLOCKED
+                null -> KeyguardRead.UNREADABLE
+            }
+            PlaybackLog.record(
+                this,
+                SafeLine.of(UiLines.PLAYBACK_NOTICE_SCREEN, Arg.code(event), Arg.code(snap.state.phase), Arg.code(keyguard), Arg.flag(offered)),
+            )
+        }
+        return offered
     }
 
     // ---- the end ----
@@ -374,6 +451,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         ended = true
         observing?.cancel()
         pausedUnseen?.cancel()
+        keyguardRecheck?.cancel()
         PlaybackLog.ran(this, PlaybackOp.STOP_FOREGROUND) { stopForeground(STOP_FOREGROUND_REMOVE) }
         inForeground = false
         // A paused notice is detached, so stopForeground no longer removes it: always cancel (M2).
@@ -394,11 +472,9 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
     }
 
     private fun unregisterScreenReceiver() {
-        listOfNotNull(screenReceiver, unlockReceiver).forEach { receiver ->
-            PlaybackLog.ran(this, PlaybackOp.RECEIVER_UNREGISTER) { unregisterReceiver(receiver) }
-        }
+        val receiver = screenReceiver ?: return
         screenReceiver = null
-        unlockReceiver = null
+        PlaybackLog.ran(this, PlaybackOp.RECEIVER_UNREGISTER) { unregisterReceiver(receiver) }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -411,6 +487,7 @@ class PlaybackNoticeService : Service(), PlaybackSession.Host {
         // The system can stop a detached, paused service on its own (design F21): playback ends with it, nothing stays behind.
         PlaybackLog.ran(this, PlaybackOp.SESSION) {
             observing?.cancel()
+            keyguardRecheck?.cancel()
             PlaybackSession.detachHost(this)
             if (!ended && !taskRemoved) PlaybackSession.stop(StopReason.SERVICE_DESTROYED)
         }
