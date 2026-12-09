@@ -104,6 +104,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 50, IRecorderService.Stub.TRANSACTION_switchCallSource)
         // BabApps #522: the app tells the recorder the accessibility settings changed during an app call (first+51, no API level change).
         assertEquals(first + 51, IRecorderService.Stub.TRANSACTION_reassertA11yUid)
+        // BabApps #554: the trusted-Wi-Fi ops (snapshot, identity, allow, disableProven, guard) share one slot.
+        assertEquals(first + 52, IRecorderService.Stub.TRANSACTION_wifiTrust)
     }
 
     @Test

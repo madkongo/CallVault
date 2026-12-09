@@ -159,11 +159,15 @@ object WirelessDebuggingApproval {
      * keystore (no file yet: nothing trusted); null when the output is not an adb dump at all (refused, failed).
      */
     fun parseTrustedBssids(dump: String?): Set<String>? {
-        if (dump == null || !dump.contains(ADB_DUMP_HEADER)) return null
-        val start = KEYSTORE_FIELD.find(dump) ?: return emptySet()
-        val indent = start.value.removeSuffix("keystore=")
-        val section = keystoreSection(dump.substring(start.range.last + 1), indent)
+        val section = keystoreText(dump) ?: return null
         return COLON_HEX_RUN.findAll(section).filter { isBssidRun(section, it.range) }.map { it.value.lowercase() }.toSet()
+    }
+
+    /** The keystore field's own text in an adb dump (BabApps #554 reads the A17 names from it); empty with no keystore, null for no adb dump. */
+    fun keystoreText(dump: String?): String? {
+        if (dump == null || !dump.contains(ADB_DUMP_HEADER)) return null
+        val start = KEYSTORE_FIELD.find(dump) ?: return ""
+        return keystoreSection(dump.substring(start.range.last + 1), start.value.removeSuffix("keystore="))
     }
 
     /**
@@ -273,6 +277,10 @@ object WirelessDebuggingApproval {
      * The argument list for the shape of `allowWirelessDebugging` this phone has, or null for one we do not
      * know. Android 11-16: `(boolean alwaysAllow, String bssid)`. Android 17: `(boolean, String bssid, String ssid)`.
      */
+    /** BabApps #554: how many arguments this phone's allow takes (2 on 11-16, 3 on 17); null for a shape we do not know. */
+    fun allowShape(adbManager: Any): Int? =
+        adbManager.javaClass.methods.filter { it.name == "allowWirelessDebugging" }.map { it.parameterCount }.firstOrNull { it == 2 || it == 3 }
+
     fun argumentsFor(parameterCount: Int, identity: WifiIdentity, alwaysAllow: Boolean): Array<Any>? =
         when (parameterCount) {
             2 -> arrayOf(alwaysAllow, identity.bssid)

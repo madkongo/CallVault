@@ -122,6 +122,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     /** Shizuku mode's Wi-Fi join watch (review N15); idle, with no thread, until the app arms it. */
     private val wifiJoin = WifiJoinHost(RecorderBinderProvider.AUTHORITY)
     private val approvalCalls = RecorderApprovalCalls()
+    private val wifiTrustOps = WifiTrustOps()
 
     init {
         // Which package this process presents to the audio stack differs between hosts. AudioFlinger authorises a capture against (uid, package): our daemon
@@ -654,6 +655,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun wdEvidence(atEpochMs: Long): String = WdEvidenceProbe.collect(atEpochMs, com.baba.callvault.BuildConfig.APPLICATION_ID)
 
     override fun wdWatchSince(bootId: Int, seq: Long): Array<String>? = RecorderWdWatchHost.since(bootId, seq)
+
+    override fun wifiTrust(op: String?, args: Array<String>?): String = wifiTrustOps.handle(op, args, ::busyReason) // BabApps #554
 
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
